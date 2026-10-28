@@ -176,10 +176,11 @@ A major lift the code cannot meet stays where it stands, so the table keeps list
 
 ### Rechecking the Eager Packages
 
-`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. Either workaround goes once a release carries the fix, so a lift checks both:
+`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. `tidemark.swot.schemas` imports `xarray.backends.netCDF4_` by name for the same reason, because only that import registers the `netcdf4` engine `Subset.cut` opens a whole pass through. Each workaround goes once a release carries the fix, so a lift checks every one:
 
 - When `mise lift` moves one of the packages `EAGER` names to a new release, run that entry's reproduction below with the entry removed, drop the entry once it passes, and read the state of the upstream issue the entry's comment names
 - Drop the explicit pandera import once `mise x -- uv run --locked python -c "from pandera.polars import Field; Field(isin=[1])"` passes without it rather than raising `KeyError: 'isin'`
+- Drop the explicit xarray import once `mise x -- uv run --locked python -c "from xarray.backends.plugins import list_engines; assert 'netcdf4' in list_engines()"` passes without it rather than raising `AssertionError`
 
 A reproduction runs with its entry removed through the command below, which lets that one package's imports load lazily for the run, so it fails while the defect stands, whereas the reproduction alone passes with the entry in place:
 

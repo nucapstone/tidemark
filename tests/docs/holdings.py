@@ -116,16 +116,17 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the Hohonu "
-            "dashboard[^hohonu2026]",
+            "NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], and the "
+            "Hohonu dashboard[^hohonu2026]",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
             "with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
             id = "shipped"
         ),
         param(
             "series",
-            "Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026] and NOAA "
-            f"CO-OPS[^coops2026] by [`mise run data:fetch:gauges`]({TASKS})",
+            "Fetched into `data/gauges/` from the NERACOOS "
+            "ERDDAP[^gmri2026][^usgs1994] and NOAA CO-OPS[^coops2026] by "
+            f"[`mise run data:fetch:gauges`]({TASKS})",
             "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS",
             id = "fetched"
         ),
@@ -144,7 +145,7 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "schedule",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes a fetch keeps, rebuilt by "
+            "SWOT passes a fetch keeps[^swot2025], rebuilt by "
             f"[`mise run data:schedule`]({TASKS}), and "
             f"[`mise run data:schedule -- --check`]({TASKS}) compares them with a "
             "rebuild",
@@ -162,9 +163,10 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
     a rebuild where it is computed from another kind, and a kind a fetch
     writes names its directory, then each service beside the fetch that
     reads it and any login that fetch needs, each command linked to the
-    group of the tasks page listing it and each service beside the marker
-    citing its entry, and each sentence set above those commands leaving the
-    commands and the markers out.
+    group of the tasks page listing it, each service beside the markers
+    citing its entries, and a computed kind's source beside the markers
+    citing the data it is computed from, and each sentence set above those
+    commands leaving the commands and the markers out.
     """
     assert (
         SHIPPED.held(holding(key)),

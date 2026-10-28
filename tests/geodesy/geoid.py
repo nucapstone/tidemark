@@ -118,6 +118,23 @@ def test_fetching_again_keeps_the_grid_without_a_request(
 
 
 @mark.usefixtures("data")
+def test_a_refresh_downloads_the_grid_it_holds_again(
+    answering : Answering,
+    grid      : GeoidGrid
+):
+    """
+    Asserts that a fetch under `refresh` downloads the grid again where
+    the directory already holds it under the same request, checking the new
+    bytes against the digest before writing them over the grid held.
+    """
+    session = answering(Fetched, Answered(content=b"grid"), Answered(content=b"grid"))
+    grid.fetch()
+
+    assert grid.fetch(refresh=True)
+    assert len(session.calls) == 2
+
+
+@mark.usefixtures("data")
 def test_fetch_refuses_bytes_whose_digest_differs_and_writes_no_grid(
     answering : Answering,
     grid      : GeoidGrid

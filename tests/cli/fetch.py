@@ -10,10 +10,10 @@ and the closing each of the two prints once it fetches or keeps.
 from collections.abc    import Callable, Iterable
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, kin, ledger, listed
+from common.granules    import Archive, kin, ledger, listed, result
 from common.midas       import line
 from common.releases    import Releasing, tarred
-from common.series      import saved_levels, utc, whole_month
+from common.series      import fresh, saved_levels, utc, whole_month
 from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future
 from datetime           import date
@@ -36,15 +36,15 @@ from tidemark.cli               import fetch, login
 from tidemark.cli.fetch         import estimated
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
-from tidemark.gauges.ranges     import Extent, Range
+from tidemark.gauges.ranges     import Extent
 from tidemark.gauges.schemas    import Fetched
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Store
+from tidemark.storage.store     import Evidence, Replacements, Store
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
@@ -144,24 +144,24 @@ def fetching(
         asked.append((series.station, refresh))
         return landed(series)
 
-    def months(series: CoopsSeries, *, refresh: bool) -> list[Range]:
+    def months(series: CoopsSeries, *, refresh: bool) -> list[Month]:
         """
         Records what `series` was asked with and names one month for it.
         """
         asked.append((series.station, refresh))
-        return [whole_month(2025, 6)]
+        return fresh(whole_month(2025, 6))
 
     def sent(
         self     : CoopsSeries,
-        months   : Iterable[Range],
+        months   : Iterable[Month],
         requests : Executor
-    ) -> list[Future[Range]]:
+    ) -> list[Future[Month]]:
         """
         Hands back each month it is handed through `requests`, sending none.
         """
         return [requests.submit(lambda month: month, month) for month in months]
 
-    def save(self: CoopsSeries, answers: Iterable[Future[Range]]) -> Fetch:
+    def save(self: CoopsSeries, answers: Iterable[Future[Month]]) -> Fetch:
         """
         Reads each month it is handed and returns a fetch of the station
         that added one reading for each.
@@ -272,18 +272,20 @@ def estimate(result: CliRun) -> str:
     is the notice naming about how long its months from NOAA take, as one
     line, or nothing where it prints none.
     """
-    return result.unwrapped.partition("gauge fetched from to")[0].strip()
+    return result.unwrapped.partition("gauge fetched new revised from to")[0].strip()
 
 
 def landed(series: Series, *, added: int = 1) -> Fetch:
     """
     Writes a fetch of `series` that added `added` readings to a series
-    holding none before it.
+    holding none before it, in one range new to it and none revised.
     """
     return Fetch(
         added     = added,
         directory = series.directory,
         extent    = Extent(first=None, last=None, rows=added),
+        new       = 1,
+        revised   = 0,
         station   = series.station
     )
 
@@ -297,7 +299,8 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     station through the months it asks for, and that the row each fetch
     lands as prints under the column names in the order the gauges were
     first named, every gauge fetched from the ERDDAP ahead of every NOAA
-    station.
+    station, each naming its readings, its ranges fetched new, and its
+    ranges replaced as revised, above the totals.
     """
     result = invoke(
         "fetch",
@@ -310,12 +313,12 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     )
 
     assert result.code == 0
-    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
-        f"  Fetched   {station:<19}{' ' * 12}1"
+    assert " ".join(
+        f"Fetched {station} 1 1 0"
         for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
-    ]
+    ) in result.unwrapped
     assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
+        r" 3 3 0 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
         result.unwrapped
     )
     assert sorted(fetching) == [
@@ -1028,6 +1031,152 @@ def test_a_gnss_refresh_reads_no_release(released: Releasing):
     process = released()
 
     assert (invoke("fetch", "gnss", "--refresh").code, list(process.calls)) == (0, [])
+
+
+@mark.parametrize(
+    "held",
+    [param(True, id="holding-the-grid"), param(False, id="lacking-the-grid")]
+)
+@mark.usefixtures("data")
+def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
+    answering   : Answering,
+    held        : bool,
+    monkeypatch : MonkeyPatch,
+    release     : FakeProcess
+):
+    """
+    Asserts that `tidemark fetch geoid --refresh` downloads the grid from
+    PROJ's CDN, again where the directory holds it and without the seed a
+    fetch lacking it takes otherwise, checking its digest, and closes on
+    `Fetched` without reading any release, where the stand-in for PROJ's CDN
+    holds one answer alone.
+    """
+    grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
+    monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
+
+    if held:
+        Store.prepare(grid.directory, grid)
+        grid.write(b"grid")
+
+    answering(Fetched, Answered(content=b"grid"))
+
+    result = invoke("fetch", "geoid", "--refresh")
+
+    assert (result.code, result.output.split()[0], list(release.calls)) == (
+        0, "Fetched",
+        []
+    )
+
+
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 2, id="holding-every-pass"),
+        param(False, 2, 0, id="holding-no-pass")
+    ]
+)
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
+    archive   : Archive,
+    fetched   : int,
+    granules  : list[Granule],
+    held      : bool,
+    refreshed : int,
+    release   : FakeProcess
+):
+    """
+    Asserts that `tidemark fetch swot --refresh` reads no release, whether
+    the directories hold every listed pass or none, where a fetch holding
+    none seeds from one otherwise, and downloads every pass of both files,
+    counting each as fetched again where it was held and new where it was
+    not.
+    """
+    if held:
+        invoke("fetch", "swot")
+        archive.asked.clear()
+        release.calls.clear()
+
+    result = invoke("fetch", "swot", "--refresh")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert len(archive.asked) == 2 * len(granules)
+    assert search(
+        fetches(
+            expert = closing(
+                fetched   = fetched,
+                refreshed = refreshed,
+                samples   = 12,
+                variant   = Variant.EXPERT
+            ),
+            seeded     = (),
+            unsmoothed = closing(
+                fetched   = fetched,
+                refreshed = refreshed,
+                samples   = 24,
+                variant   = Variant.UNSMOOTHED
+            )
+        ),
+        result.unwrapped
+    )
+
+
+@mark.usefixtures("archive", "threaded")
+def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
+    data    : Store,
+    listing : Searching,
+    release : FakeProcess
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch kept,
+    the next fetch keeps the newer file in place of the older one, counts
+    it as replaced in the Expert file's ledger, and records it among the
+    replacements beside the older file it removed, on the evidence of its
+    product counter.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+
+    fetched = invoke("fetch", "swot", "--variant", "expert")
+    subset  = Subset.over(variant=Variant.EXPERT)
+
+    assert fetched.code == 0
+    assert ledger(
+        fetched  = 0,
+        listed   = 1,
+        replaced = 1,
+        samples  = 6
+    ) in fetched.unwrapped
+    assert [part.name for part in subset.passes] == [newer.name]
+    assert [
+        (each.evidence, each.revised, each.replaced)
+        for each in Replacements.read(subset.directory).root
+    ] == [(Evidence.COUNTER, newer.name, older.name)]
+
+
+@mark.usefixtures("data", "release", "threaded")
+def test_a_newer_file_that_fails_to_download_records_no_replacement(
+    archive : Archive,
+    listing : Searching
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch
+    kept and that file fails to download, the fetch exits 1 and records no
+    replacement, since no part takes the older one's place.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+    archive.failing = {newer.name}
+
+    assert (
+        invoke("fetch", "swot", "--variant", "expert").code,
+        Replacements.read(Subset.over(variant=Variant.EXPERT).directory).root
+    ) == (1, [])
 
 
 @mark.usefixtures("data")

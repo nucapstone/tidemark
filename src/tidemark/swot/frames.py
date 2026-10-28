@@ -87,6 +87,18 @@ class Held(StrEnum):
     VARIABLE   = auto()
 
 
+class Temporality(StrEnum):
+    """
+    The directory AVISO's catalog lists a Level 3 file under, which the file
+    carries as its `temporality`, `REPROC` for the files calibrated from the
+    delayed-time nadir products and `FORWARD` for those calibrated from the
+    near-real-time ones (§5.8 of the DUACS Level 3 handbook).
+    """
+
+    FORWARD = auto()
+    REPROC  = auto()
+
+
 class Orbit(StrEnum):
     """
     The orbit SWOT flew a pass on, which JPL's `SWOT Science Data Products
@@ -462,6 +474,17 @@ class SampleSchema(PartSchema):
             "The sea surface height anomaly in meters, calibrated and edited and "
             "with every correction applied"
         )
+    )
+    temporality: str = sourced(
+        Held.ATTRIBUTE,
+        Level.L3,
+        description = (
+            "The directory AVISO serves the pass's file from, `reproc` for a file "
+            "calibrated from the delayed-time nadir products and `forward` for one "
+            "calibrated from the near-real-time ones"
+        ),
+        isin     = list(Temporality),
+        nullable = True
     )
     time: Instant = measured(
         *Level,

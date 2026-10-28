@@ -6,7 +6,7 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland, so the catalog reads no USGS service of its own.
 
-The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) reports a revision of any of them. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
+The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/)[^coops2026] lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) reports a revision of any of them. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
 
 ### The Vendors
 
@@ -40,7 +40,7 @@ Two filters decide which gauges the catalog reads:
 
 The catalog then writes a gauge it reads only where it declares the vendor its dataset id opens on, as [The Vendors](#the-vendors) sets out, and leaves any other out of the table. Each gauge it writes from the ERDDAP reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml).
 
-The map below sets every gauge the catalog keeps on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021] and the states' file the U.S. Census Bureau publishes[^census2024], as every map on the site does.
+The map below sets every gauge the catalog keeps, each NOAA station where CO-OPS places it[^coops2026], on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021] and the states' file the U.S. Census Bureau publishes[^census2024], as every map on the site does.
 
 ## The Machias Pair
 
@@ -81,7 +81,7 @@ A rebuild and a check both print a notice for anything the services left unread 
 
 ## The Station Table
 
-[`mise run docs:render`](../reproduce/tasks.md#docs) writes the table below from `StationSchema`, each column beside the service that fills it. The columns no service publishes are read from the table a rebuild is about to replace, so a gauge's Hohonu station and the stakeholder's survey values survive one. Since `vendor` comes from the ERDDAP alone, it stays empty on a row that reached the table from CO-OPS, whereas `datum` takes the one spelling `Datum` declares for both services, `navd` for NAVD 88 and `mllw` for mean lower low water.
+[`mise run docs:render`](../reproduce/tasks.md#docs) writes the table below from `StationSchema`, each column beside the service that fills it, whether the NERACOOS ERDDAP[^gmri2026] or CO-OPS[^coops2026]. The columns no service publishes are read from the table a rebuild is about to replace, so a gauge's Hohonu station and the stakeholder's survey values survive one. Since `vendor` comes from the ERDDAP alone, it stays empty on a row that reached the table from CO-OPS, whereas `datum` takes the one spelling `Datum` declares for both services, `navd` for NAVD 88 and `mllw` for mean lower low water.
 
 <!-- tidemark-tables-catalog -->
 
@@ -115,12 +115,14 @@ A rebuild and a check both print a notice for anything the services left unread 
 
 The first steps of [the analysis graph](../methods/graph.md#anchors-and-targets) read the table the package ships and hold its anchors and its targets apart.
 
-[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>. These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
 
-[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>. Credit: U.S. Geological Survey
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
 
 [^hohonu2026]: Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.
 
-[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
 
 [^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.

@@ -321,7 +321,7 @@ The citation takes each part from the study's BibTeX entry:
 | Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
 | Year | The year, followed by a period |
 | Title | Title case inside double quotes, followed by a period, unless the title ends in its own question mark or exclamation mark |
-| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number`, and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and `: Pages` where the journal numbers neither, and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
 | Link | The DOI inside angle brackets, `<https://doi.org/…>`, which GitHub and the published site both turn into a link, as each does for a bare URL |
 
 A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
@@ -330,7 +330,7 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*). A second study by the same first author in the same year adds a `b` to its key, and the key already in the file stays as it is, since issues, pull requests, and pages already cite it.
 3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
 4. Write the title in title case, since Crossref returns some titles in sentence case.
-5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
+5. Take the page range or article number from the paper itself, where the journal numbers one, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
 6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
 7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
 
@@ -341,7 +341,7 @@ A table, a drawing, or a chart showing data a product supplies cites that produc
 ```markdown
 The map below sets every gauge the catalog keeps on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021].
 
-[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
 ```
 
 The citation takes each part from the product's entry:
@@ -354,14 +354,13 @@ The citation takes each part from the product's entry:
 | Version | `Version 3.` where the entry holds a `version` |
 | Publisher | Italics, followed by a period, where the entry holds a `publisher`, the one who publishes a product someone else produces |
 | Link | The DOI, or else the `url`, inside angle brackets as a study's DOI and followed by a period |
-| Notice | The `addendum`, closing the citation, where the entry holds one |
 
 A product is added once a page shows its data:
 
 1. Read the citation of a product carrying a DOI from the resolver as CSL-JSON with `curl -sL -H "Accept: application/vnd.citationstyles.csl+json" https://doi.org/<doi>`, since its BibTeX comes back as `@misc` and drops the version, and take each other product's from the publisher's own page.
 2. Save the entry in its alphabetical place under the key `<name><year>`, built from the first producer's short name (*`statcan2021`, `aviso2024`*).
-3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
-4. Add an `addendum` holding the notice the publisher's license requires, word for word and naming any change the project makes to the data, and none where the terms word no notice, since the citation then carries what the publisher's template sets out.
+3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from, or the publisher's own page for it where the project reads it from more than one address or reads none of it. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
+4. Add an `addendum` holding the acknowledgment the publisher's terms ask work using the product to carry, word for word and naming any change the project makes to the data, and none where the terms ask for none, since the citation then carries what the publisher's template sets out. The definition leaves it out, and `mise run docs:render` writes it once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, whereas the `CREDITS.md` of each release tar holding the product's data sets it beneath the citation.
 5. Add a `shorthand`, the producer and the publisher as a caption shows them (*`AVISO/DUACS, CNES`*).
 6. Add an `annote` saying what the project reads from the product.
 

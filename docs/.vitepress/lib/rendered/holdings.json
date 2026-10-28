@@ -478,6 +478,11 @@
                         "name"  : "ssha_unfiltered"
                     },
                     {
+                        "holds" :
+                            "The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones",
+                        "name"  : "temporality"
+                    },
+                    {
                         "holds" : "The instant the sample was measured at, in UTC",
                         "name"  : "time"
                     }
@@ -721,7 +726,7 @@
         {
             "anchor"  : "the-samples-table",
             "code"    : false,
-            "columns" : 30,
+            "columns" : 31,
             "page"    : "data/swot.md",
             "row"     : "SWOT sample within reach of a gauge",
             "schema"  : "SampleSchema",

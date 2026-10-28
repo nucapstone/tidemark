@@ -36,6 +36,7 @@ from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from task_io       import GhCall
 from tempfile      import mkdtemp
+from time          import monotonic
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
@@ -46,9 +47,10 @@ from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
 from tidemark.docs.talks          import Talk
+from tidemark.gauges              import pacing
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.pacing       import Pace
-from tidemark.gauges.schemas      import Fetched
+from tidemark.gauges.schemas      import CoopsInventory, Fetched
 from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
@@ -765,6 +767,26 @@ def typed(request: FixtureRequest) -> Iterator[MagicMock]:
         side_effect = getattr(request, "param", ["jybbs", "secret"])
     ) as ask:
         yield ask
+
+
+@fixture
+def waited(monkeypatch: MonkeyPatch) -> list[float]:
+    """
+    Records each wait a refused request would sleep through before it is
+    sent again, and each wait before the CO-OPS inventory is asked again,
+    in place of sleeping, on a clock every pace reads that moves on by each
+    wait recorded, so a host reopens once its wait is recorded.
+
+    Returns:
+        The waits in the order they were drawn, in seconds.
+    """
+    waits: list[float] = []
+    started            = monotonic()
+    monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
+    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
+    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
+
+    return waits
 
 
 def withhold(patch: MonkeyPatch, root: Path):

@@ -106,6 +106,40 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
     assert pack.counted(files) == counted
 
 
+@mark.parametrize(
+    "refresh, commands",
+    [
+        param(
+            False,
+            [
+                "mise run data:fetch:gauges", "mise run data:fetch:geoid",
+                "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
+                "mise run data:fetch:swot l3 --yes"
+            ],
+            id = "release day"
+        ),
+        param(
+            True,
+            [
+                "mise run data:fetch:gauges --refresh",
+                "mise run data:fetch:geoid --refresh",
+                "mise run data:fetch:gnss --refresh",
+                "mise run data:fetch:swot --yes --refresh",
+                "mise run data:fetch:swot l3 --yes --refresh"
+            ],
+            id = "refresh"
+        )
+    ]
+)
+def test_each_tar_names_the_fetch_that_fills_it(commands: list[str], refresh: bool):
+    """
+    Asserts that the tars name each fetch once, in their order, asking NGL
+    for its newest table on every release day and every other source for
+    every file again under `refresh` alone.
+    """
+    assert list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack)) == commands
+
+
 @mark.parametrize("pack", Pack)
 def test_each_tar_is_attached_under_its_sources_name(pack: Pack):
     """
@@ -624,25 +658,40 @@ def test_a_tar_no_published_release_carries_is_named(released: Releasing):
 
 
 @mark.parametrize(
-    "cited",
-    [param((), id="no entry"), param(("aviso2024", "swot2025"), id="two entries")]
+    "cited, acknowledged",
+    [
+        param((), (), id="no entry"),
+        param(("aviso2024", "swot2025"), ("aviso2024",), id="acknowledged-then-plain"),
+        param(("blewitt2018",), (), id="study")
+    ]
 )
 def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
-    cited      : tuple[str, ...],
-    references : Bibliography
+    acknowledged : tuple[str, ...],
+    cited        : tuple[str, ...],
+    references   : Bibliography
 ):
     """
     Asserts that the credits file opens on a heading naming its source,
-    then how the fetch cut the files, who produced them, the citation of
-    each entry it cites as the entry's definition gives it, and the terms'
-    address above each passage quoted from them, a paragraph apiece, closing
-    on one newline.
+    then how the fetch cut the files, who produced them, the citation
+    of each entry it cites as the entry's definition gives it, with the
+    acknowledgment the publisher of each entry in `acknowledged` asks for
+    beneath it, and the terms' address above each passage quoted from them,
+    a paragraph apiece, closing on one newline.
     """
+    citations = [
+        passage
+        for key in cited
+        for passage in [
+            references.entries[key].reference,
+            *([references.datasets[key].addendum] if key in acknowledged else [])
+        ]
+    ]
+
     assert CREDIT.model_copy(update={"cited": cited}).text == "\n\n".join(
         [
             "# Credits for a test", "This tar holds what a test packed.",
             "The data are a test's own.",
-            *(references.entries[key].reference for key in cited),
+            *citations,
             "The terms at <https://example.org/terms> read, in part:",
             "> Use them freely."
         ]

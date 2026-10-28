@@ -13,7 +13,8 @@ from pathlib         import Path
 from pydantic        import ValidationError
 from pytest          import mark, param, raises
 
-from tidemark.gauges.ranges   import Extent, Range, Ranges
+from tidemark.gauges.ranges import Extent, Range, Ranges
+from tidemark.storage.store import Evidence, Replacement
 
 
 def test_a_month_opening_at_now_is_left_out_and_the_running_one_ends_at_now():
@@ -87,6 +88,21 @@ def test_a_range_refuses_an_instant_without_a_time_zone():
         Range(end=datetime(2025, 6, 3), start=utc(2025, 6, 1))
 
 
+def test_a_range_replaced_once_revised_records_its_span_and_its_evidence():
+    """
+    Asserts that a range a fetch replaced records the two instants its file
+    name joins, without the suffix, beside the instant of the fetch and the
+    evidence of the revision, naming no file it removed.
+    """
+    covered = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))
+
+    assert covered.revised(Evidence.TALLY, utc(2025, 6, 10)) == Replacement(
+        evidence = Evidence.TALLY,
+        fetched  = utc(2025, 6, 10),
+        revised  = "20250602T000000Z--20250603T000000Z"
+    )
+
+
 def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):
     """
     Asserts that a file whose footer records no smallest or largest time
@@ -131,3 +147,26 @@ def test_taking_ranges_moves_each_one_no_held_range_covers_and_drops_what_it_cov
         [whole_month(2025, 4), whole_month(2025, 5), whole_month(2025, 6)],
         [whole_month(2025, 4)]
     )
+
+
+@mark.parametrize(
+    "first, last, held, new",
+    [
+        param(None, None, None, 0, id="no reading"),
+        param(utc(2025, 6, 1), utc(2025, 6, 3), None, 1, id="none held"),
+        param(utc(2025, 6, 1), utc(2025, 6, 3), utc(2025, 6, 2), 1, id="past"),
+        param(utc(2025, 6, 1), utc(2025, 6, 3), utc(2025, 6, 3), 0, id="at")
+    ]
+)
+def test_an_extent_counts_as_new_where_it_holds_a_reading_past_the_newest_held(
+    first : datetime | None,
+    held  : datetime | None,
+    last  : datetime | None,
+    new   : int
+):
+    """
+    Asserts that files count as one range new to a gauge where they hold
+    a reading past the newest the gauge held, or any reading where it held
+    none, and as none where they hold no reading or none past it.
+    """
+    assert Extent(first=first, last=last, rows=int(last is not None)).past(held) == new

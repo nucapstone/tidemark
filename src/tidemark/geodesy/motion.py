@@ -42,7 +42,8 @@ class MidasTable(Download):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cut = (
+        cited = ("blewitt2018",),
+        cut   = (
             "This tar holds NGL's table of MIDAS velocities in the IGS20 frame, "
             "unmodified, as `tidemark fetch gnss` downloaded it from NGL's server, "
             "beside the `manifest.json` recording the day NGL wrote it."

@@ -16,7 +16,7 @@ Hamilton's own [glossary](https://hamilton.apache.org/concepts/glossary/), like 
 
 The [station catalog](../data/stations.md) holds two kinds of gauge, the [anchors and the targets](../data/stations.md#anchors-and-targets), and its `anchor` column says which is which. The graph's first steps read the catalog the package ships, and two of them narrow it to each kind, `anchors` to the anchors and `targets` to the targets. The comparison holds an anchor's vertical reference rather than estimating it, and judges a target that has a Global Navigation Satellite System (*GNSS*) survey against that survey.
 
-The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services) sit up two rivers, where a pass covers only the one at Camp Ellis, as [Across the Network](schedule.md#across-the-network) sets out.
+The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations[^coops2026] all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services)[^usgs1994] sit up two rivers, where a pass covers only the one at Camp Ellis[^swot2025], as [Across the Network](schedule.md#across-the-network) sets out.
 
 `Catalog.shipped()` reads the catalog, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 
@@ -28,7 +28,7 @@ The split matters because the comparison reads a satellite pass across every gau
 - **The data**, *the fingerprint of each result the step reads, a table's covering each column's name and type beside its rows*
 - **The settings**, *every field of `PipelineConfig`, for a step that reads `config`*
 
-A step reading a directory under `data/` reads it through a snapshot, which holds the text of the directory's `manifest.json` and the SHA-256 of every other file its record names, and reads exactly the files the snapshot lists. Four steps each take one:
+A step reading a directory under `data/` reads it through a snapshot, which holds the text of the directory's `manifest.json` and the SHA-256 of every other file its record names, the directory's `revisions.json` among them, and reads exactly the files the snapshot lists other than those two records. Four steps each take one:
 
 - `parts`, of the passes the fetch kept, which `tracks` reads
 - `samples`, of the samples table once it brings the table up to date, which `heights` and `selection` read
@@ -63,3 +63,9 @@ Hamilton records its own hash of every step's source beside these, which its vie
 ## Checking Each Table
 
 Every step that returns a table is checked against a [pandera](https://pandera.readthedocs.io/) schema naming the columns the table carries and the values each column accepts. A table that breaks its schema stops the run at the step that computed it.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.

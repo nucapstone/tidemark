@@ -12,7 +12,7 @@ catalog` and the `data:catalog` task make those requests when they rebuild
 the inventory, and the water levels.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, date, datetime, timedelta
 from erddapy            import ERDDAP
@@ -142,9 +142,10 @@ class Fetched(Retrieved):
 
     Every request to one host goes through the `Pace` that host's refusals
     set, and `patience` sends a request again wherever `refused` reads its
-    failure as one a later attempt may pass, once the host reopens, until
-    the host has answered nothing for 10 minutes or the request has been
-    refused on 10 attempts, when the last failure raises.
+    failure, or the failure of reading its answer, as one a later attempt
+    may pass, once the host reopens, until the host has answered nothing for
+    10 minutes or the request has been refused on 10 attempts, when the last
+    failure raises.
     """
 
     patience : ClassVar[Retrying]       = Retrying(reraise=True)
@@ -164,24 +165,35 @@ class Fetched(Retrieved):
         )
 
     @classmethod
-    def answered(cls, url: str, **params: str) -> Response:
+    def answered[T = Response](
+        cls,
+        url      : str,
+        *,
+        read     : Callable[[Response], T] = lambda response: response,
+        **params : str
+    ) -> T:
         """
         Requests `url` through the session the calling thread holds, with
-        `params` as the query, at the pace the host's refusals set and sent
-        again as `patience` sets out.
+        `params` as the query, at the pace the host's refusals set, and
+        reads the response through `read` in the same attempt, sending the
+        request again as `patience` sets out wherever the request or the
+        read raises an error `refused` reads as a refusal.
 
         The request carries a timeout, because a request without one can
         hang a rebuild indefinitely.
 
         Returns:
-            The response the service answered with.
+            What `read` reads from the response the service answered with,
+            which is the response itself unless a caller names a `read`.
 
         Raises:
-            HTTPError: When the service answers with an error status
-                       `refused` does not read as a refusal to retry, or
-                       still refuses once `patience` stops, so a refused
-                       request names the address and the status rather than
-                       failing later on an unreadable body.
+            Exception : Whatever `read` raises, at once where `refused`
+                        reads it as no refusal, or once `patience` stops.
+            HTTPError : When the service answers with an error status
+                        `refused` does not read as a refusal to retry, or
+                        still refuses once `patience` stops, so a refused
+                        request names the address and the status rather than
+                        failing later on an unreadable body.
         """
         pace = Pace.of(urlsplit(url).netloc)
 
@@ -193,8 +205,9 @@ class Fetched(Retrieved):
             with attempt, pace.sending(cls.refused):
                 response = cls.connection().get(url, params=params, timeout=60)
                 response.raise_for_status()
+                answer = read(response)
 
-        return response
+        return answer
 
     @classmethod
     def connection(cls) -> Session:

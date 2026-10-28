@@ -94,13 +94,20 @@ def dataset(**fields: str) -> str:
             {},
             '[^smith2024]: Gómez-Enri et al. 2024. "Tides Along a Coast." '
             "*Ocean Science* 4: 1–9. <https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
+            {"pages": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science* 4. '
+            "<https://doi.org/10.1000/example>"
         )
     ],
     ids = [
         "one-author-no-issue", "two-authors-issue-range",
         "three-authors-article-number", "question-mark",
         "exclamation-mark", "surname-particle",
-        "braced-and-escaped-title", "latex-accented-surname"
+        "braced-and-escaped-title", "latex-accented-surname",
+        "no-pages"
     ]
 )
 def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(
@@ -117,7 +124,8 @@ def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(
       `van der` in place
     - The title closed on a period unless it ends on a question mark or an
       exclamation mark
-    - The issue left out where the entry has none
+    - The issue, and the pages or the article number, each left out where
+      the entry has none
     - Each range of pages or of issues written with an en dash
     - A title's braced capitals and escaped characters printed as plain text
     """
@@ -129,8 +137,8 @@ def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(
 def entry(author: str, **fields: str) -> str:
     """
     Writes one article under the key `smith2024`, holding `author` and the
-    fields every citation reads, each of which `fields` can replace or add
-    to.
+    fields every citation reads, each of which `fields` can replace, add to,
+    or, given as an empty string, leave out.
     """
     held = {
         "author"  : author,
@@ -141,7 +149,9 @@ def entry(author: str, **fields: str) -> str:
         "volume"  : "4",
         "year"    : "2024"
     } | fields
-    lines = "".join(f"    {name} = {{{value}}},\n" for name, value in held.items())
+    lines = "".join(
+        f"    {name} = {{{value}}},\n" for name, value in held.items() if value
+    )
     return f"@article{{smith2024,\n{lines}}}\n"
 
 
@@ -345,8 +355,8 @@ def test_the_check_resolves_each_entry_carrying_a_doi_or_those_named(
                 "version"   : "3"
             },
             '[^noaa2024]: NOAA CO-OPS 2026. "Water Levels." Version 3. *NOAA*. '
-            "<https://doi.org/10.1000/levels>. Credit: NOAA.",
-            id = "doi-version-publisher-notice"
+            "<https://doi.org/10.1000/levels>.",
+            id = "doi-version-publisher-acknowledgment-left-out"
         ),
         param(
             {"author": "{U.S. Census Bureau} and {Brown University}"},
@@ -366,12 +376,95 @@ def test_each_form_of_data_product_takes_the_definition_citing_a_study_sets_out(
 
     - Each producer written whole, as an organization is, joined by `&`
     - The version and the publisher only where the entry holds them
-    - The DOI, or else the address
-    - The notice its license requires, closing the definition
+    - The DOI, or else the address, closing the definition, which leaves
+      out the acknowledgment the publisher's terms ask for
     """
     read = bibliography(dataset(**fields), tmp_path)
 
     assert (read.datasets["noaa2024"].definition, read.studies) == (cited, {})
+
+
+@mark.parametrize(
+    ("text", "credited"),
+    [
+        param(
+            dataset(addendum="Credit: NOAA."),
+            [
+                'NOAA CO-OPS 2026. "Water Levels." <https://example.org/api>.',
+                "Credit: NOAA."
+            ],
+            id = "product-with-acknowledgment"
+        ),
+        param(
+            dataset(),
+            ['NOAA CO-OPS 2026. "Water Levels." <https://example.org/api>.'],
+            id = "product-without"
+        ),
+        param(
+            entry("Smith, Anna").replace("smith2024", "noaa2024"),
+            [
+                'Smith 2024. "Tides Along a Coast." *Ocean Science* 4: 1–9. '
+                "<https://doi.org/10.1000/example>"
+            ],
+            id = "study"
+        )
+    ]
+)
+def test_a_credits_file_sets_each_entry_s_acknowledgment_beneath_its_citation(
+    credited : list[str],
+    text     : str,
+    tmp_path : Path
+):
+    """
+    Asserts that `credited` lists an entry's citation, followed by the
+    acknowledgment its publisher's terms ask for where the entry holds one,
+    a study and a data product holding none giving the citation alone.
+    """
+    assert bibliography(text, tmp_path).entries["noaa2024"].credited == credited
+
+
+def test_the_credits_list_each_acknowledgment_once_in_the_order_of_its_key(
+    tmp_path: Path
+):
+    """
+    Asserts that `credits` writes one item for each data product holding an
+    acknowledgment, in the order of its key, naming the product by its short
+    name beside the marker citing it ahead of the acknowledgment in italics,
+    and leaves out a product holding none and every study.
+    """
+    text = (
+        dataset(addendum="Credit: NOAA.")
+        + dataset(addendum="Credit: USGS.", shorthand="USGS").replace(
+            "noaa2024",
+            "aaa2024"
+        )
+        + dataset().replace("noaa2024", "zzz2024")
+        + entry("Smith, Anna")
+    )
+
+    assert bibliography(text, tmp_path).credits == (
+        "- **USGS**[^aaa2024], *Credit: USGS.*\n"
+        "- **NOAA CO-OPS**[^noaa2024], *Credit: NOAA.*"
+    )
+
+
+@mark.parametrize(
+    ("keys", "marked"),
+    [
+        param(("a",), "[^a]", id="one"),
+        param(("gmri2026", "usgs1994"), "[^gmri2026][^usgs1994]", id="a-run"),
+        param((), "", id="none")
+    ]
+)
+def test_the_markers_citing_entries_run_one_straight_after_another(
+    keys   : tuple[str, ...],
+    marked : str
+):
+    """
+    Asserts that `marked` writes the marker citing each key in the order
+    given, with nothing between them, as a run of citations reads.
+    """
+    assert Cited.marked(keys) == marked
 
 
 @mark.parametrize(
