@@ -8,6 +8,7 @@ import { Layout }       from '../../../../theme/components/layout/layout.ts'
 import { Wordmark }     from '../../../../theme/components/layout/marks.ts'
 import { MotionSwitch } from '../../../../theme/components/layout/motion.ts'
 import { NotFound }     from '../../../../theme/components/orbit/not-found.ts'
+import { reloading }    from '../../../common/harness/mounting.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -21,6 +22,8 @@ vi.mock('vitepress', () => ({
     page        : { value: { relativePath: open.relativePath } }
   })
 }))
+
+reloading()
 
 const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
 

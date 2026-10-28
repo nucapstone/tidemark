@@ -25,8 +25,10 @@ vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () =>
 import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
 import { type Site, built }      from '../../../../common/front/front.ts'
-import { test }                  from '../../../../common/harness/mounting.ts'
+import { reloading, test }       from '../../../../common/harness/mounting.ts'
 import { staffed }               from '../../../../common/front/staff.ts'
+
+reloading()
 
 Object.assign(site, built())
 
