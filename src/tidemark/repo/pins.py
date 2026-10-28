@@ -120,11 +120,11 @@ class ParityCheck(Check):
     declares it, since shields.io takes that color as a hex the README
     spells out.
 
-    The runner image each job names, alone or as the image the shipyard's
-    expression falls back on, is compared with the first job's across every
-    workflow, each `runs-on` carrying an expression with that expression as
-    `Shipyard.expression` writes it, and each third-party action's pin with
-    the pin its first workflow step names.
+    The runner image each job's routing to the shipyard falls back on
+    is compared with the first job's across every workflow, each job's
+    `runs-on` with the expression `Shipyard.expression` writes over that
+    image, and each third-party action's pin with the pin its first workflow
+    step names.
     """
 
     @property
@@ -369,11 +369,10 @@ class ParityCheck(Check):
     @property
     def runners(self) -> list[Parity]:
         """
-        Pairs the runner image each job names across every workflow
-        with the first job's, and the `runs-on` of each job carrying an
-        expression with the shipyard's expression over the image that job
-        names, leaving out a job calling a reusable workflow, which names
-        no runner.
+        Pairs the runner image each job names across every workflow with
+        the first job's, and the `runs-on` of each job with the shipyard's
+        expression over the image that job names, leaving out a job calling
+        a reusable workflow, which names no runner.
         """
         named = {
             f"{path} {name}": job
@@ -398,7 +397,6 @@ class ParityCheck(Check):
                 subject = "runner expression"
             )
             for home, job in named.items()
-            if "${{" in job.runs_on
         ]
 
     @property
