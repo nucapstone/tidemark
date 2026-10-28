@@ -354,7 +354,7 @@ class Store(BaseModel, extra="forbid"):
     def packs(self) -> Path:
         """
         Locates the directory `tidemark pack` writes the tar of each source
-        into.
+        into, beside the record of what each was packed from.
 
         Returns:
             `data/packs/`, which `clean` removes with every other packed or
