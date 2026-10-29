@@ -1,7 +1,7 @@
+import { fixed }                from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { CHART }    from '../../../../lib/shared/drawing/schemas.ts'
-import { fixed }    from '../../../../lib/shared/drawing/svg.ts'
 import * as marks   from '../../../../lib/shared/front/cycle/marks.ts'
 import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'

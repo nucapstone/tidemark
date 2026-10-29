@@ -1,10 +1,10 @@
-import { useEventListener, useRafFn } from '@vueuse/core'
-import { useData, withBase } from 'vitepress'
+import { WORDS }                                     from '@tidemark/kit/chrome'
+import { useEventListener, useRafFn }                from '@vueuse/core'
+import { useData, withBase }                         from 'vitepress'
 import { defineComponent, h, onMounted, shallowRef } from 'vue'
 
 import { routeOf, tablesOn } from '../../../lib/shared/data/holdings.ts'
 import { ROWS }              from '../../../lib/shared/tables/drawings.ts'
-import { WORDS }             from '../../controls/values.ts'
 import { breaking }          from './keyed.ts'
 
 /**

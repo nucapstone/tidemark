@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import { DURATIONS }                             from '@tidemark/kit/drawing'
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 import { describe, expect }                      from 'vitest'
 import { h }                                     from 'vue'
 
-import { DURATIONS }              from '../../../../../lib/shared/drawing/timing.ts'
 import { contrast }               from '../../../../../lib/shared/identity/color.ts'
 import * as palette               from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }                from '../../../../../lib/shared/identity/schemas.ts'
@@ -37,7 +37,7 @@ const note = (widget: VueWrapper): string => widget.get('.tm-palette-card .tm-st
  * Picks a shade of the open row by the name it goes by.
  */
 const pick = (widget: VueWrapper, token: palette.PaletteName): Promise<void> =>
-  widget.get(`.tm-picker-picked .tm-picker-shade[aria-label="${palette.NAMES[token]}"]`).trigger('click')
+  widget.get(`.tm-picker-picked .tm-picker-shade input[aria-label="${palette.NAMES[token]}"]`).trigger('click')
 
 /**
  * The palette's widget over a table standing for the region's own, on a page
@@ -77,7 +77,7 @@ describe('the palette’s card', () => {
       palette.NAMES[start],
       palette.RECIPES[start]
     ].join(' | '))
-    expect(widget.get('.tm-picker-picked .tm-picker-shade[aria-checked=true]').attributes('aria-label'))
+    expect(widget.get('.tm-picker-picked .tm-picker-shade[data-state=checked] input').attributes('aria-label'))
       .toBe(palette.NAMES[start])
   })
 
@@ -162,8 +162,7 @@ describe('the palette’s bar', () => {
 
   test('rings the tick of the color itself and fades those past the end of a shorter ladder', async () => {
     const widget = await opened()
-    await widget.findAll('.tm-picker-color').find(color => color.attributes('aria-label') === 'Celadon')!
-      .trigger('click')
+    await widget.get('.tm-picker-color input[aria-label="Celadon"]').trigger('click')
     expect(widget.findAll('.tm-palette-tick:not(.tm-palette-gone)')).toHaveLength(palette.LADDERS.celadon.length)
     expect(widget.findAll('.tm-palette-root')).toHaveLength(1)
     expect(widget.get('.tm-palette-rule').attributes('style')).toContain(palette.swatch('celadon'))
@@ -200,13 +199,13 @@ describe('the foot of the palette’s card', () => {
 
   test('lists where the palette sets a declared color once a reader picks it', async () => {
     const widget = await opened()
-    await widget.get('.tm-picker-color[aria-label="Toronto"]').trigger('click')
+    await widget.get('.tm-picker-color input[aria-label="Toronto"]').trigger('click')
     expect(note(widget)).toBe(['Set in', ...palette.USES.toronto].join(''))
   })
 
   test('says so where no role, mark, or series takes a color', async () => {
     const widget = await opened()
-    await widget.get('.tm-picker-color[aria-label="Eureka"]').trigger('click')
+    await widget.get('.tm-picker-color input[aria-label="Eureka"]').trigger('click')
     expect(note(widget)).toContain('No role, mark, or series takes it.')
   })
 

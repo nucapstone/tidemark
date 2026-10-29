@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import { range }                               from '@tidemark/kit/drawing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope }                         from 'vue'
 
 import { driving, ticking } from '../../../lib/shared/drawing/frames.ts'
-import { range }            from '../../../lib/shared/drawing/svg.ts'
 import { SEA, TIMING }      from '../../../lib/shared/front/strip/schemas.ts'
 import type { Frame }       from '../../../lib/shared/front/strip/strip.ts'
 

@@ -1,12 +1,22 @@
+import { Reach }                           from '@tidemark/kit/chrome'
+import { DURATIONS }                       from '@tidemark/kit/drawing'
 import { useResizeObserver, useTimeoutFn } from '@vueuse/core'
-import { type PropType, type SlotsType, type VNode, computed, defineComponent, h, nextTick, ref, watch } from 'vue'
+import {
+  type PropType,
+  type SlotsType,
+  type VNode,
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  ref,
+  watch
+} from 'vue'
 
 import { HOLDINGS, KEPT, holdingOf }                from '../../../lib/shared/data/holdings.ts'
 import { CHAINS, type Chain, FETCHED, sideOf }      from '../../../lib/shared/data/clone.ts'
 import { SCENES }                                   from '../../../lib/shared/data/drawings.ts'
-import { DURATIONS }                                from '../../../lib/shared/drawing/timing.ts'
-import { Reach }                                    from '../../controls/reaching.ts'
-import { iconed }                                   from '../gauges/lanes/glyph.ts'
+import { iconed }                                   from '../../shared/glyph.ts'
 import { cards, tile }                              from './cards.ts'
 import { type Box, type Wire, fed, tileOf, traced } from './wires.ts'
 

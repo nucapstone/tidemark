@@ -4,6 +4,7 @@ import { describe, expect } from 'vitest'
 
 import * as analysis                  from '../../../../lib/shared/analysis/graph.ts'
 import { TablePromises, promiseCard } from '../../../../theme/components/analysis/promises.ts'
+import { pressOn }                    from '../../../common/harness/controls.ts'
 import { test }                       from '../../../common/harness/mounting.ts'
 
 const ORDER = analysis.laid().bands.flat()
@@ -16,9 +17,9 @@ const ORDER = analysis.laid().bands.flat()
 const promises = () => {
   const drawn = mount(TablePromises, { attachTo: document.body })
   return {
-    key   : (key: string) => drawn.find('.tm-tick[aria-checked="true"]').trigger('keydown', { key }),
+    key   : (key: string) => pressOn(drawn, key),
     shown : () => drawn.findAll('.tm-stack-now .tm-promise'),
-    tick  : (name: string) => drawn.find(`.tm-tick[aria-label="${name}"]`).trigger('click'),
+    tick  : (name: string) => drawn.find(`.tm-tick input[aria-label="${name}"]`).trigger('click'),
     turn  : (by: number) => drawn.find(`.tm-turn[data-turn="${by}"]`).trigger('click'),
     wrap  : drawn
   }
@@ -105,23 +106,23 @@ describe('picking the step', () => {
     expect(named(widget)).toBe(ORDER[0])
   })
 
-  test('moves along the rule with the arrow keys, and leaves every other key alone', async () => {
+  test('moves to either end of the rule on Home and End, and leaves every other key alone', async () => {
     const widget = promises()
     const from   = named(widget)
     await widget.key('Enter')
     expect(named(widget)).toBe(from)
-    await widget.key('ArrowRight')
-    await widget.key('ArrowLeft')
-    await widget.key('ArrowLeft')
-    expect(named(widget)).toBe(ORDER[ORDER.indexOf(from) - 1])
+    await widget.key('End')
+    expect(named(widget)).toBe(ORDER.at(-1))
+    await widget.key('Home')
+    expect(named(widget)).toBe(ORDER[0])
   })
 
   test('raises the tick of the step shown, and draws hollow the tick no schema checks', async () => {
     const widget = promises()
     await widget.tick('looks')
-    expect(widget.wrap.findAll('.tm-tick[aria-checked="true"]').map(tick => tick.attributes('aria-label')))
+    expect(widget.wrap.findAll('.tm-tick[data-state=checked] input').map(tick => tick.attributes('aria-label')))
       .toStrictEqual(['looks'])
-    expect(widget.wrap.find('.tm-tick[aria-label="catalog"]').classes()).toContain('tm-tick-open')
+    expect(widget.wrap.find('.tm-tick:has(input[aria-label="catalog"])').classes()).toContain('tm-tick-open')
   })
 
   test('lays every step’s card in one stack at once, so each stands at the height of the tallest', () => {

@@ -149,8 +149,8 @@
   > img { border-radius: 22%; }
 }
 
-/* The site's page inside the window, its navigation bar and its hero, whose words stand back
-   behind the marks the window carries. */
+/* The site's page inside the window, its navigation bar and its hero, whose words read quiet
+   beside the marks the window carries. */
 .tm-browser-nav {
   display       : flex;
   align-items   : center;
@@ -166,7 +166,6 @@
     text-overflow  : ellipsis;
     text-transform : uppercase;
     white-space    : nowrap;
-    opacity        : 0.45;
   }
 }
 
@@ -181,7 +180,6 @@
     font-size   : 0.875rem;
     line-height : 1.55;
     text-align  : center;
-    opacity     : 0.45;
   }
 }
 
@@ -299,12 +297,12 @@
     box-shadow : 0 0 0 1px var(--tm-link);
   }
 
-  &[aria-checked='true'] {
+  &[data-state='checked'] {
     background : var(--tm-elevated);
     box-shadow : 0 0 0 2px var(--tm-link);
   }
 
-  &:focus-visible {
+  &[data-focus-visible] {
     outline        : 2px solid var(--tm-link);
     outline-offset : 2px;
   }

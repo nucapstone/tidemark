@@ -6,10 +6,10 @@
  * thanks, the sources, and each of us with our GitHub account typed in, the
  * repository under them.
  */
-import authors  from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
-import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
+import * as svg from '@tidemark/kit/drawing'
 
-import * as svg                        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import authors                         from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
+import measured                        from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
 import type { Scene, Slide }           from '../../beats/scene.ts'
 import { H, W }                        from '../../stage/schemas.ts'
 import type { Plated }                 from '../../stage/site.ts'

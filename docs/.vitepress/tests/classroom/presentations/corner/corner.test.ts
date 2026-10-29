@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import { node }                                 from '@tidemark/kit/drawing'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { Corner, ENTRANCE }            from '../../../../../classroom/presentations/corner/corner.ts'
 import { PORTRAITS }                   from '../../../../../classroom/presentations/corner/portraits.ts'
-import { node }                        from '../../../../lib/shared/drawing/svg.ts'
 import { after, holding }              from '../../../common/harness/mounting.ts'
 import { voiced }                      from '../../../common/presentations/audio.ts'
 import { BLUE, framed, staging, test } from '../../../common/presentations/stage.ts'

@@ -1,5 +1,6 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import type { Drawing }        from '../../drawing/paint.ts'
-import * as svg                from '../../drawing/svg.ts'
 import { Frame }               from './frame.ts'
 import { Layout }              from './layout.ts'
 import { CYCLE_SAID, Network } from './network.ts'

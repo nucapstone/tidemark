@@ -1,11 +1,11 @@
 import { type EdgeLabel, type GraphLabel, type NodeLabel, graphlib, layout } from '@dagrejs/dagre'
+import type { Point } from '@tidemark/kit/drawing'
 
 import { GRAPH, type Graph }     from './schemas.ts'
 import { closure }               from '../common/closure.ts'
 import source                    from '../../rendered/graph.json' with { type: 'json' }
 import { type Slot, token }      from '../drawing/paint.ts'
 import { type RoleName, swatch } from '../identity/palette.ts'
-import type { Point }            from '../drawing/svg.ts'
 
 export interface Edge {
   from : string

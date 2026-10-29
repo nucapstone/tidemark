@@ -1,3 +1,4 @@
+import * as svg from '@tidemark/kit/drawing'
 import { type GeoGeometryObjects, type GeoPermissibleObjects, geoBounds, geoMercator, geoPath } from 'd3-geo'
 
 import { closure }           from '../../common/closure.ts'
@@ -6,7 +7,6 @@ import { of }                from '../../drawing/paint.ts'
 import * as recorder         from '../../drawing/recorder.ts'
 import { CHART, type Chart } from '../../drawing/schemas.ts'
 import * as gauges           from './stations.ts'
-import * as svg              from '../../drawing/svg.ts'
 
 export type Located = Pick<gauges.Station, 'latitude' | 'longitude'>
 

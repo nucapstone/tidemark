@@ -4,9 +4,9 @@
  * the chips, the speaker's stamp among them, a schematic tag, a heading, a
  * counter, and the faint plate that backs words over a map.
  */
-import values from '../../../.vitepress/lib/rendered/values.json' with { type: 'json' }
+import * as svg from '@tidemark/kit/drawing'
+import values   from '@tidemark/kit/manifest.json' with { type: 'json' }
 
-import * as svg       from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { WIDGETS }    from '../../../.vitepress/lib/shared/identity/schemas.ts'
 import type { Scene } from '../beats/scene.ts'
 import * as schemas   from './schemas.ts'

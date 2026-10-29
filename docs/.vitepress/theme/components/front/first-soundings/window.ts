@@ -1,8 +1,8 @@
+import { Stack }                   from '@tidemark/kit/controls'
 import { withBase }                from 'vitepress'
 import { type Ref, type VNode, h } from 'vue'
 
 import * as plateSchemas from '../../../../lib/shared/front/plate/schemas.ts'
-import { Stack }         from '../../../controls/stack.ts'
 import { lock }          from '../../identity/emblems/browser.ts'
 import type { Held }     from './live.ts'
 

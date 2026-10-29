@@ -1,5 +1,6 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import type { Letters, Rim } from './schemas.ts'
-import * as svg              from '../../drawing/svg.ts'
 
 /**
  * Which path a line of lettering runs along, over the top of the rim or under

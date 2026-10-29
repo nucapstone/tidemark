@@ -1,7 +1,6 @@
+import { DURATIONS, EASED }                         from '@tidemark/kit/drawing'
 import { useIntervalFn, usePreferredReducedMotion } from '@vueuse/core'
 import { type VNode, computed, h, ref, useId }      from 'vue'
-
-import { DURATIONS, EASED } from '../../../lib/shared/drawing/timing.ts'
 
 const RETURN = '<svg viewBox="0 0 16 16" aria-hidden="true">'
   + '<path d="M12.5 3.5 V8.5 Q12.5 10 11 10 H4.2 M6.8 7.4 L4.2 10 L6.8 12.6"/></svg>'

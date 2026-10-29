@@ -1,7 +1,7 @@
+import * as svg                                 from '@tidemark/kit/drawing'
 import { cumsum, max, pairs, range, sort, sum } from 'd3-array'
 
 import { ROLL, type Roll } from './schemas.ts'
-import * as svg            from '../../drawing/svg.ts'
 
 /**
  * A part's middle in one state of the section, beside the scale it stands at

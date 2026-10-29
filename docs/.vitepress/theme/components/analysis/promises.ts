@@ -1,10 +1,9 @@
+import { inline }                                     from '@tidemark/kit/chrome'
+import { Choice, Stack }                              from '@tidemark/kit/controls'
 import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import { listed }    from '../../../lib/shared/common/listed.ts'
-import { Choice }    from '../../controls/choice.ts'
-import { inline }    from '../../controls/inline.ts'
-import { Stack }     from '../../controls/stack.ts'
 import { hued }      from './card.ts'
 
 const TICK = '<svg class="tm-promise-tick" viewBox="0 0 12 12" aria-hidden="true">'
@@ -104,14 +103,12 @@ export const TablePromises = defineComponent({
       onClick      : () => { held.value = order.at((order.indexOf(held.value) + one.by) % order.length)! },
       type         : 'button'
     })
-    const ticked = (step: analysis.Step): VNode => h('button', {
+    const ticked = (step: analysis.Step): VNode => h('label', {
       ...choice.option(step),
-      'aria-label' : step.name,
-      class        : ['tm-tick', { 'tm-tick-open': !step.promises }],
-      style        : { '--tm-tick-ink': analysis.inkOf(step) },
-      title        : step.name,
-      type         : 'button'
-    }, [h('i')])
+      class : ['tm-tick', { 'tm-tick-open': !step.promises }],
+      style : { '--tm-tick-ink': analysis.inkOf(step) },
+      title : step.name
+    }, [choice.radio(step, { 'aria-label': step.name }), h('i')])
 
     return () => h('div', { class: 'tr tm-promises' }, [
       h('div', { 'aria-label': 'The step the card shows', class: 'tm-turns', role: 'group' }, [

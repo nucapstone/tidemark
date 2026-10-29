@@ -1,9 +1,9 @@
+import { touching }                                 from '@tidemark/kit/chrome'
+import { DURATIONS, PAUSES }                        from '@tidemark/kit/drawing'
 import { onClickOutside, useTimeout, useTimeoutFn } from '@vueuse/core'
 import { computed, shallowRef, watchEffect }        from 'vue'
 
-import { DURATIONS, PAUSES } from '../../../../lib/shared/drawing/timing.ts'
-import * as stage            from '../../../../lib/shared/front/team/stage.ts'
-import { touching }          from '../../../controls/reaching.ts'
+import * as stage from '../../../../lib/shared/front/team/stage.ts'
 
 /**
  * The state each key sets the section at, the arrows bringing one side out or

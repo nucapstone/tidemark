@@ -49,12 +49,14 @@ describe('the card’s band', () => {
       figure.findAll('.tm-catalog-arc').length,
       figure.findAll('.tm-catalog-arc.tm-catalog-hollow').length,
       figure.get('.tm-catalog-ring-number').text(),
-      figure.get('.tm-catalog-count').attributes('aria-label')
+      figure.get('.tm-catalog-count').attributes('aria-label'),
+      figure.get('.tm-catalog-count').attributes('role')
     ]).toStrictEqual([
       catalog.GAUGES,
       catalog.GAUGES - catalog.heldBy(name),
       String(catalog.heldBy(name)),
-      `${catalog.heldBy(name)} of the ${catalog.GAUGES} gauges hold a value`
+      `${catalog.heldBy(name)} of the ${catalog.GAUGES} gauges hold a value`,
+      'img'
     ])
   })
 })

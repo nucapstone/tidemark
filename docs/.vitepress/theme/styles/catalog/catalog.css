@@ -430,7 +430,8 @@
   &.tm-catalog-off { opacity: 0.4; }
 }
 
-:is(.tm-catalog-head, .tm-catalog-chip, .tm-catalog-key-row):focus-visible {
+:is(.tm-catalog-chip, .tm-catalog-key-row):focus-visible,
+.tm-catalog-head[data-focus-visible] {
   outline        : 2px solid var(--tm-link);
   outline-offset : 1px;
 }
@@ -560,14 +561,11 @@
 
 /* The foot, saying who holds the column or what the gauge in focus holds, each reading in the room of
    two lines and the gap between them, since a gauge's longest name wraps, so the well stands one height
-   whichever column is shown. Its readings stand in one stack, and it cuts straight to the one reached,
-   since a fade between two readings dips to nothing on every move. */
+   whichever column is shown. Its readings stand in one stack, which cuts straight to the one reached. */
 .tm-catalog-foot {
   padding    : 12px 22px 10px;
   border-top : var(--tm-hairline);
 }
-
-.tm-catalog-readings .tm-stack-layer { transition-property: none; }
 
 .vp-doc .tm-catalog-reading-line {
   display       : flex;

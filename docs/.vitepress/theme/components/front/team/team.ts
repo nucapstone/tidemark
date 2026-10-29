@@ -3,6 +3,7 @@ import { type VNode, type VNodeChild, computed, defineComponent, h } from 'vue'
 
 import { Calling }               from './calling.ts'
 import * as parties              from './parties.ts'
+import { joined, listed }        from '../../../../lib/shared/common/listed.ts'
 import { badge, column }         from '../../../../lib/shared/front/team/badge.ts'
 import { face, reverse }         from '../../../../lib/shared/front/team/disk.ts'
 import * as stage                from '../../../../lib/shared/front/team/stage.ts'
@@ -69,10 +70,14 @@ const legs = (inside: VNodeChild): VNode =>
 /**
  * The column of names on `side` of the badge's plumb line, laid over the badge
  * as a button that brings out the side's coins, each name lighting its party.
+ * The names stand joined as a sentence lists them, which the button's name
+ * repeats after the side, so the name a reader hears carries the names the
+ * column shows.
  */
 function roster(calling: Calling, side: stage.Side): VNode {
   const members                 = STAGE.membersOf(side)
-  const laid                    = column(members.map(at => parties.PARTIES[at]!.called), side, STAGE.longest)
+  const called                  = members.map(at => parties.PARTIES[at]!.called)
+  const laid                    = column(called, side, STAGE.longest)
   const [left, top, wide, high] = laid.placed
   const names                   = laid.calls.map((call, at) => {
     const [x, y, width, height] = call.row
@@ -91,12 +96,12 @@ function roster(calling: Calling, side: stage.Side): VNode {
 
   return h('div', { class: 'tm-team-roster tm-team-piece', style: STAGE.badge(calling.open.value) }, [legs(
     h('button', {
-      'aria-label' : `The ${side}`,
+      'aria-label' : `The ${side}: ${listed(called)}`,
       class        : 'tm-team-side',
       style        : { height: high, left, top, width: wide },
       type         : 'button',
       ...calling.opener(side)
-    }, [h('svg', { 'aria-hidden': 'true', class: 'tm-team-column', viewBox: laid.box.join(' ') }, names)])
+    }, [h('svg', { 'aria-hidden': 'true', class: 'tm-team-column', viewBox: laid.box.join(' ') }, joined(names))])
   )])
 }
 

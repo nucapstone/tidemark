@@ -1,12 +1,11 @@
-import { useClipboard, useElementSize, usePreferredReducedMotion }           from '@vueuse/core'
-import { type Ref, type VNode, Transition, defineComponent, h, ref, watch } from 'vue'
+import { Meter, Stack }     from '@tidemark/kit/controls'
+import { DURATIONS, EASED } from '@tidemark/kit/drawing'
+import { useClipboard, useElementSize, usePreferredReducedMotion } from '@vueuse/core'
+import { type Ref, Transition, type VNode, defineComponent, h, ref, watch } from 'vue'
 
-import { DURATIONS, EASED }   from '../../../../lib/shared/drawing/timing.ts'
 import { contrast, unscaled } from '../../../../lib/shared/identity/color.ts'
 import * as palette           from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }            from '../../../../lib/shared/identity/schemas.ts'
-import { Meter }              from '../../../controls/meter.ts'
-import { Stack }              from '../../../controls/stack.ts'
 
 type Rung = (typeof palette.RAMP_STEPS)[keyof typeof palette.RAMP_STEPS]
 
@@ -204,7 +203,7 @@ export const ColorCard = defineComponent({
             ]),
             crossed('tm-caps tm-palette-says', palette.RECIPES[token]),
             h('div', { class: 'tm-palette-meters' }, palette.SCHEMES.map(scheme =>
-              h(Meter, { key: scheme, label: `On ${scheme}`, ratio: onPage(hex, scheme) })))
+              h(Meter, { key: scheme, label: `On ${scheme}`, ratio: onPage(hex, scheme), thresholds: palette.CONTRASTS })))
           ])
         ]),
         h(Stack, { shown: token }, () => TOKENS.map(said)),

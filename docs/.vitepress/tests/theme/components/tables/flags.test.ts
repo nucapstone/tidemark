@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
+import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 import { type VNode, h }                           from 'vue'
 
 import { CODES }       from '../../../../lib/shared/data/holdings.ts'
-import { PAUSES }      from '../../../../lib/shared/drawing/timing.ts'
 import { FlagScale }   from '../../../../theme/components/tables/flags.ts'
 import { after, test } from '../../../common/harness/mounting.ts'
 
@@ -53,6 +53,12 @@ describe('the scale of the codes a QARTOD column holds', () => {
       ['1', 'Good', 'graded'], ['3', 'Suspect', 'graded'], ['4', 'Fail', 'graded'],
       ['2', 'Unknown', 'ungraded'], ['9', 'Missing', 'missing']
     ])
+  })
+
+  test('names each stop by the number and the word it shows, parted as a reader hears them', () => {
+    expect(placed().findAll('.tm-flags-stop').map(stop => [stop.text(), stop.attributes('aria-label')]))
+      .toStrictEqual([['1 Good', '1, Good'], ['3 Suspect', '3, Suspect'], ['4 Fail', '4, Fail'],
+        ['2 Unknown', '2, Unknown'], ['9 Missing', '9, Missing']])
   })
 
   test('runs the band beneath the graded codes through each one’s color, from Pass to Fail', () => {
@@ -127,9 +133,9 @@ describe('the scale in its region', () => {
   test('sets the region’s words beneath the card and folds the table shut beneath the scale', () => {
     const scale = placed()
     expect([
-      [...scale.get('.tm-flags-figure').element.children].map(child => child.className),
+      [...scale.get('.tm-flags-figure').element.children].map(child => child.classList[0]),
       scale.get('.tm-flags-foot').text(),
       scale.get('details').text().includes('every code')
-    ]).toStrictEqual([['tm-flags-scale', 'tm-stack tm-flags-card', 'tm-flags-foot'], 'beforeafter', true])
+    ]).toStrictEqual([['tm-flags-scale', 'tm-stack', 'tm-flags-foot'], 'beforeafter', true])
   })
 })

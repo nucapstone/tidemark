@@ -1,10 +1,10 @@
-import { type VNode, h } from 'vue'
+import { Menu, type Offered } from '@tidemark/kit/controls'
+import { type VNode, h }      from 'vue'
 
-import * as network           from '../../../../lib/shared/schedule/network.ts'
-import * as schedule          from '../../../../lib/shared/schedule/schedule.ts'
-import { Menu, type Offered } from '../../../controls/menu.ts'
-import { offered, toneOf }    from '../places.ts'
-import type { Held }          from './picked.ts'
+import * as network        from '../../../../lib/shared/schedule/network.ts'
+import * as schedule       from '../../../../lib/shared/schedule/schedule.ts'
+import { offered, toneOf } from '../places.ts'
+import type { Held }       from './picked.ts'
 
 /**
  * What the column beside the map shows, meaning the place picked, if any, the

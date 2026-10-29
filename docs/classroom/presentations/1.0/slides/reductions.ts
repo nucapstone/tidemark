@@ -3,7 +3,8 @@
  * helpers, and the moment each sample a beat takes away goes, with the pace
  * every motion of the slide keeps.
  */
-import { clamp } from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { clamp } from '@tidemark/kit/drawing'
+
 import * as pass from '../../../../.vitepress/lib/shared/heights/pass.ts'
 
 /**

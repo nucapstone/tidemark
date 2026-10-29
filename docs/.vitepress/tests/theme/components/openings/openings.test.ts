@@ -25,7 +25,7 @@ vi.mock('vitepress', async original => ({
 }))
 
 import { SOURCES }                    from '../../../../lib/config/sources.ts'
-import { OPENINGS }                   from '../../../../lib/shared/site/content-schemas.ts'
+import { KIT_KEY, OPENINGS }          from '../../../../lib/shared/site/content-schemas.ts'
 import * as paint                     from '../../../../lib/shared/drawing/paint.ts'
 import { opening }                    from '../../../../theme/components/openings/openings.ts'
 import { THEMED }                     from '../../../common/drawing/drawn.ts'
@@ -37,6 +37,8 @@ reloading()
 Object.assign(site, await built())
 // The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.
 Object.assign(site.frontmatter, overview)
+// The kit's catalog reads the modules reading each piece, which the configuration sets on its page alone.
+Object.assign(site.frontmatter, { [KIT_KEY]: {} })
 
 const drawn = (named: string): VueWrapper => mount({ render: () => opening(named, { of: TABLES[0]!.anchor }) })
 

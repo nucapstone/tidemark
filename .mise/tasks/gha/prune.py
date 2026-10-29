@@ -3,11 +3,11 @@
 """
 Deletes the Actions cache entries that newer workflow runs have replaced,
 as the `gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow
-runs with the runner's own interpreter and the `gh` installed on it. The
-task reads every entry into `Caches` as an `Entry`, groups the entries by
-`Generation`, the cache each one's `Key` names beside the branch or pull
-request that saved it, and keeps the newest of each. It deletes the older
-ones through `gh cache delete` under the prune job's `actions: write`
+runs with the runner's own interpreter and the `gh` mise installs for the
+job. The task reads every entry into `Caches` as an `Entry`, groups the
+entries by `Generation`, the cache each one's `Key` names beside the branch
+or pull request that saved it, and keeps the newest of each. It deletes the
+older ones through `gh cache delete` under the prune job's `actions: write`
 permission, and prints a line for each deleted entry and then the total
 number of bytes freed.
 """

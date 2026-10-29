@@ -1,5 +1,6 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import { DAY }       from '../../common/dates.ts'
-import * as svg      from '../../drawing/svg.ts'
 import * as schedule from '../../schedule/schedule.ts'
 import { Flight }    from './flight.ts'
 import { Plate }     from './plate.ts'

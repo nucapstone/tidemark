@@ -1,9 +1,9 @@
+import { markKey }      from '@tidemark/kit/chrome'
+import { Grip, leftAt } from '@tidemark/kit/controls'
 import { type PropType, type VNode, computed, defineComponent, h, mergeProps, ref } from 'vue'
 
 import { type Stop, toneOf } from '../../../../lib/shared/gauges/lanes/route.ts'
 import { STEPS, spoken }     from '../../../../lib/shared/gauges/lanes/steps.ts'
-import { Grip, leftAt }      from '../../../controls/grip.ts'
-import { markKey }          from '../../../controls/key.ts'
 import type { Reading }      from './reading.ts'
 
 /**

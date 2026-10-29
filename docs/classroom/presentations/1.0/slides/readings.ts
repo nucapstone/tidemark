@@ -6,9 +6,10 @@
  * z's, and the gap Dr. Baranes's comparison reads, which on her turn pushes the
  * sum past z's end by exactly that gap.
  */
+import * as svg       from '@tidemark/kit/drawing'
+import { cubicInOut } from '@tidemark/kit/drawing'
+
 import { beamWash, swaths }                   from '../../../../.vitepress/lib/shared/drawing/marks.ts'
-import * as svg                               from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut }                         from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import type { Scene, Slide }                  from '../../beats/scene.ts'
 import { BOX, H }                             from '../../stage/schemas.ts'
 import { craft }                              from '../../stage/site.ts'

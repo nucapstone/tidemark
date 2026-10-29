@@ -2,10 +2,10 @@
  * A part's look read off the page: its colors, a blend between two, and a copy
  * of the part in the veil carrying its look.
  */
+import { clamp, node }                   from '@tidemark/kit/drawing'
 import { formatRgb, interpolate, parse } from 'culori'
 
-import { clamp, node } from '../../../.vitepress/lib/shared/drawing/svg.ts'
-import { matrixOf }    from './geometry.ts'
+import { matrixOf } from './geometry.ts'
 
 /**
  * Every property a copy reads off its part, so the two match to the pixel and

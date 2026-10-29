@@ -1,10 +1,9 @@
+import { PAUSED }               from '@tidemark/kit/motion'
+import navBar                   from 'vitepress/dist/client/theme-default/components/VPNavBar.vue?raw'
+import vpSwitch                 from 'vitepress/dist/client/theme-default/components/VPSwitch.vue?raw'
+import appearance               from 'vitepress/dist/client/theme-default/components/VPSwitchAppearance.vue?raw'
 import { describe, expect, it } from 'vitest'
 
-import navBar     from 'vitepress/dist/client/theme-default/components/VPNavBar.vue?raw'
-import vpSwitch   from 'vitepress/dist/client/theme-default/components/VPSwitch.vue?raw'
-import appearance from 'vitepress/dist/client/theme-default/components/VPSwitchAppearance.vue?raw'
-
-import { PAUSED }           from '../../../../theme/controls/motion.ts'
 import { Sheet }            from '../../../common/sheet/sheet.ts'
 import { WRITTEN, sheetAt } from '../../../common/sheet/written.ts'
 
@@ -13,14 +12,13 @@ import { WRITTEN, sheetAt } from '../../../common/sheet/written.ts'
  * switch, as the part of each that sets it.
  */
 const PAIRED = [
-  { ours: 'tm-switch-track', property: 'width', theirs: 'VPSwitch' },
-  { ours: 'tm-switch-track', property: 'height', theirs: 'VPSwitch' },
-  { ours: 'tm-switch-track', property: 'border', theirs: 'VPSwitch' },
-  { ours: 'tm-switch-track', property: 'border-radius', theirs: 'VPSwitch' },
-  { ours: 'tm-switch-thumb', property: 'top', theirs: 'check' },
-  { ours: 'tm-switch-thumb', property: 'left', theirs: 'check' },
-  { ours: 'tm-switch-thumb', property: 'width', theirs: 'check' },
-  { ours: 'tm-switch-thumb', property: 'height', theirs: 'check' }
+  { ours: '[data-switch-control]', property: 'width', theirs: 'VPSwitch' },
+  { ours: '[data-switch-control]', property: 'height', theirs: 'VPSwitch' },
+  { ours: '[data-switch-control]', property: 'border', theirs: 'VPSwitch' },
+  { ours: '[data-switch-control]', property: 'border-radius', theirs: 'VPSwitch' },
+  { ours: '[data-switch-thumb]', property: 'top', theirs: 'check' },
+  { ours: '[data-switch-thumb]', property: 'width', theirs: 'check' },
+  { ours: '[data-switch-thumb]', property: 'height', theirs: 'check' }
 ] as const
 
 /**
@@ -54,8 +52,8 @@ describe('the switch in the bar beside the scheme switch', () => {
   it('stands as far from what comes before it as the default theme keeps on either side '
    + 'of the scheme switch', () => {
     const gap  = OURS.declaredFor('tm-motion')['padding-left']?.values
-    const kept = [BAR.declaredFor('menu', 'appearance')['margin-right'],
-      BAR.declaredFor('appearance', 'social-links')['margin-left']]
+    const kept = [BAR.declaredFor('menu', 'appearance')['margin-inline-end'],
+      BAR.declaredFor('appearance', 'social-links')['margin-inline-start']]
     expect([gap, gap]).toStrictEqual(kept.map(one => one?.values))
   })
 
@@ -65,8 +63,13 @@ describe('the switch in the bar beside the scheme switch', () => {
     expect([OURS.declaredFor('tm-motion', ours)[property]?.values, set.length > 0]).toStrictEqual([set, true])
   })
 
+  it('stands the thumb as far in from the track’s start as the default theme’s, which sets the side a line starts on', () => {
+    expect(OURS.declaredFor('tm-motion', '[data-switch-thumb]').left?.values)
+      .toStrictEqual(SWITCH.declaredFor('check')['inset-inline-start']!.values)
+  })
+
   it('moves the thumb as far along the track as the scheme switch moves its own', () => {
-    const [moved] = OURS.declaredFor('tm-motion', 'tm-switch-thumb').translate!.values
+    const [moved] = OURS.declaredFor('tm-motion', '[data-switch-thumb]').translate!.values
     expect([moved]).toStrictEqual(SCHEME.declaredFor('dark', 'VPSwitchAppearance').transform!.values)
   })
 })

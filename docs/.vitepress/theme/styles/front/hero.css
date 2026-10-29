@@ -5,6 +5,10 @@
   width     : 100%;
 }
 
+/* The wordmark is the hero's heading, so the default theme's own heading, empty without a name
+   or a text in the front page's hero, stays out of the page. */
+.VPHero .heading:empty { display: none; }
+
 .tm-wordmark {
   display : block;
   width   : min(32rem, 86%);

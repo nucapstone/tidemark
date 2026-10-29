@@ -1,6 +1,5 @@
+import values                             from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { Features, type Rule, transform } from 'lightningcss'
-
-import values from '../../../lib/rendered/values.json' with { type: 'json' }
 
 import { SLOTS, slotted }          from '../../../lib/shared/drawing/paint.ts'
 import { ContainerRule }           from './container.ts'

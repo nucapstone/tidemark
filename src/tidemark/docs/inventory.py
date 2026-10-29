@@ -16,6 +16,7 @@ from tidemark.cli               import app
 from tidemark.docs.captions     import Caption
 from tidemark.docs.commands     import Commands
 from tidemark.docs.holdings     import Holdings
+from tidemark.docs.kit          import Kit
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
@@ -68,6 +69,7 @@ class Outputs(RootModel[list[Output]]):
         bibliography = Bibliography.shipped()
         holdings     = Holdings.shipped()
         identity     = Identity()
+        kit          = Kit.read()
         marks        = Marks()
         pins         = Pins.read(tree)
         records      = Records.documented()
@@ -132,17 +134,17 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document(
                 name     = "properties",
-                page     = RENDERED / "values.css",
+                page     = Kit.root / "styles" / "values.css",
                 rendered = lambda: values.stylesheet
             ),
             Document(
                 name     = "theme",
-                page     = RENDERED / "theme.css",
+                page     = Kit.root / "styles" / "theme.css",
                 rendered = lambda: values.tailwind
             ),
             Document.json(
                 name  = "values",
-                page  = RENDERED / "values.json",
+                page  = Kit.root / "manifest" / "values.json",
                 value = lambda: values.model_dump()
             ),
             Document.json(
@@ -205,6 +207,16 @@ class Outputs(RootModel[list[Output]]):
                 name     = "example",
                 page     = Path("docs/pages/methods/heights.md"),
                 rendered = lambda: Columns(model=ExampleSchema).table
+            ),
+            Region(
+                name     = "kit",
+                page     = Path(".claude/docs/docs-site.md"),
+                rendered = lambda: kit.table
+            ),
+            Region(
+                name     = "kit-sources",
+                page     = Path("docs/pages/identity/kit.md"),
+                rendered = lambda: kit.sources
             ),
             Region(
                 name     = "labels",

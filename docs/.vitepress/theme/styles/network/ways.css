@@ -102,7 +102,7 @@
   translate   : -50% 0;
   white-space : nowrap;
   font        : italic 15px/1 var(--vp-font-family-base);
-  color       : var(--tr-accent);
+  color       : var(--tm-apricot-text);
 }
 
 @media (width < 40rem) {

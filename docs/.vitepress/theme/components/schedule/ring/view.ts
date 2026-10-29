@@ -1,10 +1,10 @@
+import * as svg                       from '@tidemark/kit/drawing'
+import { DURATIONS }                  from '@tidemark/kit/drawing'
+import { useSettled }                 from '@tidemark/kit/motion'
 import { type ComputedRef, computed } from 'vue'
 
-import * as svg                from '../../../../lib/shared/drawing/svg.ts'
-import { DURATIONS }           from '../../../../lib/shared/drawing/timing.ts'
 import { PLATE }               from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
-import { useSettled }          from '../../../controls/motion.ts'
 
 /**
  * Where a reader sees the plate from, meaning how many times nearer than the

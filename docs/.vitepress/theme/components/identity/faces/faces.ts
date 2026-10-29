@@ -1,10 +1,9 @@
-import { tv } from 'tailwind-variants/lite'
+import { everyValue }    from '@tidemark/kit/chrome'
+import { Choice, Stack } from '@tidemark/kit/controls'
+import { tv }            from 'tailwind-variants/lite'
 import { type VNode, defineComponent, h, mergeProps, ref } from 'vue'
 
-import * as faces     from '../../../../lib/shared/identity/faces.ts'
-import { Choice }     from '../../../controls/choice.ts'
-import { Stack }      from '../../../controls/stack.ts'
-import { everyValue } from '../../../controls/values.ts'
+import * as faces from '../../../../lib/shared/identity/faces.ts'
 
 /**
  * The widget's parts, a card holding the sample over what the face sets and
@@ -12,7 +11,8 @@ import { everyValue } from '../../../controls/values.ts'
  * where the widget runs narrow. The sample stands at the type size the site
  * declares for it, which shrinks with the card where the card leaves it too
  * little room. A tile lifts under the pointer, and the picked one takes the
- * link's color along its top edge and a ring of the same color around it.
+ * link's color along its top edge and a ring of the same color around it, as
+ * the label Zag.js marks checked.
  */
 const PARTS = tv({
   slots: {
@@ -28,8 +28,8 @@ const PARTS = tv({
     tile: [
       'flex cursor-pointer items-center gap-x-10 rounded-b-5 border border-t-2 border-rule bg-sunken px-10 py-8',
       'text-left text-ink hover:-translate-y-2 hover:bg-elevated hover:shadow-rise',
-      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link',
-      'aria-checked:border-t-link aria-checked:bg-elevated aria-checked:shadow-rise aria-checked:ring-1 aria-checked:ring-link',
+      'data-focus-visible:focus-ring',
+      'on:border-t-link on:bg-elevated on:shadow-rise on:ring-1 on:ring-link',
       'motion-safe:transition'
     ]
   }
@@ -65,12 +65,11 @@ const sample = (kind: faces.Kind): VNode => h('p', {
  * One face a reader picks, as a tile naming the face in its own letters.
  */
 function tile(kind: faces.Kind, picking: Choice<faces.Kind>): VNode {
-  const option = picking.option(kind)
-  return h('button', mergeProps(option, {
+  return h('label', mergeProps(picking.option(kind), {
     class : PARTS.tile(),
-    style : { fontFamily: faces.familyOf(kind) },
-    type  : 'button'
+    style : { fontFamily: faces.familyOf(kind) }
   }), [
+    picking.radio(kind),
     h('span', { 'aria-hidden': 'true', class: PARTS.letters() }, 'Aa'),
     h('span', { class: PARTS.name() }, faces.FACES[kind].family)
   ])

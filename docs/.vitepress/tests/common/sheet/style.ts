@@ -139,6 +139,14 @@ export class StyleRule {
   }
 
   /**
+   * Every state a selector of the rule asks an element to be in, such as
+   * `hover`, once for each selector asking it.
+   */
+  get states(): string[] {
+    return this.selectors.flatMap(statesOf)
+  }
+
+  /**
    * Whether the rule's most specific selector outranks every selector of
    * `other`, so its declarations win where that selector and any of `other`'s
    * match one element.
@@ -156,12 +164,14 @@ export class StyleRule {
   }
 
   /**
-   * Whether one selector of the rule names every one of `names`, each a class
-   * or an element type such as `a`.
+   * Whether one selector of the rule names every one of `names`, each a class,
+   * an element type such as `a`, or an attribute written in its brackets, such
+   * as `[data-switch-thumb]`, whatever value the selector asks of it.
    */
   names(...names: string[]): boolean {
     return this.selectors.some(selector => names.every(name => classesOf(selector).includes(name)
-      || selector.some(part => part.type === 'type' && part.name === name)))
+      || selector.some(part => part.type === 'type' && part.name === name)
+      || matchedBy(selector).some(matched => `[${matched.name}]` === name)))
   }
 
   /**

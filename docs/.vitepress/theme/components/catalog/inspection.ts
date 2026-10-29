@@ -1,8 +1,8 @@
+import { Reach }                from '@tidemark/kit/chrome'
 import { computed, ref, watch } from 'vue'
 
 import { GROUPS, filledBy } from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }          from '../../../lib/shared/catalog/schemas.ts'
-import { Reach }            from '../../controls/reaching.ts'
 
 /**
  * Everything the Station Catalog's figure reads and a reader moves, which its

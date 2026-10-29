@@ -1,8 +1,8 @@
+import * as svg                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { of }        from '../../../lib/shared/drawing/paint.ts'
 import { HALF }      from '../../../lib/shared/drawing/schemas.ts'
-import * as svg      from '../../../lib/shared/drawing/svg.ts'
 import { markAt }    from '../../../lib/shared/gauges/map/coast.ts'
 import * as network  from '../../../lib/shared/schedule/network.ts'
 import { PLATE }     from '../../../lib/shared/schedule/ring.ts'

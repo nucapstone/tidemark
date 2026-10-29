@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Menu }             from '@tidemark/kit/controls'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
@@ -6,7 +7,6 @@ import { nextTick }         from 'vue'
 import { NETWORK, NETWORK_SAID } from '../../../../../lib/shared/schedule/network.ts'
 import * as schedule             from '../../../../../lib/shared/schedule/schedule.ts'
 import { RingMap }               from '../../../../../theme/components/schedule/ring/map.ts'
-import { Menu }                  from '../../../../../theme/controls/menu.ts'
 import { test }                  from '../../../../common/harness/mounting.ts'
 import { ringed }                from '../../../../common/schedule/ring.ts'
 

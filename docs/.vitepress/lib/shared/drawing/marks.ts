@@ -1,7 +1,8 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import * as paint            from './paint.ts'
 import * as schemas          from './schemas.ts'
 import { STRIP, type Strip } from '../front/strip/schemas.ts'
-import * as svg              from './svg.ts'
 
 export type Swatch = paint.Length | 'band' | 'bench' | 'gauge' | 'pass' | 'place'
 

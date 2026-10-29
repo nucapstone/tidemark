@@ -1,10 +1,10 @@
+import { Grip, leftAt } from '@tidemark/kit/controls'
 import { type PropType, type VNode, computed, defineComponent, h, mergeProps, ref } from 'vue'
 
-import * as calendar            from '../../../../lib/shared/schedule/calendar.ts'
-import * as dates               from '../../../../lib/shared/common/dates.ts'
-import { SCHEDULE }             from '../../../../lib/shared/schedule/schemas.ts'
-import * as schedule            from '../../../../lib/shared/schedule/schedule.ts'
-import { Grip, leftAt }         from '../../../controls/grip.ts'
+import * as calendar from '../../../../lib/shared/schedule/calendar.ts'
+import * as dates    from '../../../../lib/shared/common/dates.ts'
+import { SCHEDULE }  from '../../../../lib/shared/schedule/schemas.ts'
+import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
 
 const DATE = new Intl.DateTimeFormat('en-US', {
   day      : 'numeric',
@@ -40,15 +40,18 @@ function spanned(day: number): string {
 }
 
 /**
- * A ring for looks the fetched passes lack, which takes the calendar to the
- * first of them when pressed, and never starts a drag of the window beneath
- * it.
+ * A ring for looks the fetched passes lack, named first by the count it shows
+ * where it holds more than one and then by each look, which takes the calendar
+ * to the first of them when pressed, and never starts a drag of the window
+ * beneath it.
  */
 function ring(ringed: calendar.Ringed, reach: (look: schedule.Look) => void): VNode {
   const count = ringed.looks.length
   const said  = ringed.looks.map(look => schedule.lookSaid(look)).join(' ')
   return h('button', {
-    'aria-label'    : `${said} Show it in the calendar.`,
+    'aria-label'    : count > 1
+      ? `${count} looks the fetched passes lack. ${said} Show the first in the calendar.`
+      : `${said} Show it in the calendar.`,
     'class'         : 'tm-span-ring',
     'onClick'       : () => { reach(ringed.looks[0]!) },
     'onPointerdown' : (event: PointerEvent) => { event.stopPropagation() },

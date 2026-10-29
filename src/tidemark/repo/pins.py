@@ -442,7 +442,8 @@ class ParityCheck(Check):
         needs one version:
 
         - A package `docs/package.json` pins loosely, which the lockfile
-          check would pass
+          check would pass, leaving out one of the site's own workspaces,
+          which the `workspace:*` protocol links from the repository
         - The hatchling build requirement
         - Each build constraint beneath it
 
@@ -451,7 +452,7 @@ class ParityCheck(Check):
         """
         if loose := [
             name for name, pin in self.site.items() if not fullmatch(
-                r"\d+\.\d+\.\d+(?:-[\w.]+)?",
+                r"workspace:\*|\d+\.\d+\.\d+(?:-[\w.]+)?",
                 pin
             )
         ]:

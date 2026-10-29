@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
+import values               from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
-
-import values from '../../../../../lib/rendered/values.json' with { type: 'json' }
 
 import { contoursAt, inkAt } from '../../../../../lib/shared/front/contours/contours.ts'
 import { DEPTHS }            from '../../../../../lib/shared/front/contours/schemas.ts'

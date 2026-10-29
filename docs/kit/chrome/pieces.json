@@ -1,0 +1,118 @@
+{
+    "name"   : "Chrome",
+    "says"   : "The cards, keys, and folds a widget sets around what it draws.",
+    "pieces" : [
+        {
+            "key"      : "card",
+            "name"     : "Card",
+            "replaces" : "A panel placed by hand that a page or a scroll can clip.",
+            "use"      : "A reader reaches for a mark, and a card says what it is.",
+            "examples" : [{
+                "name" : "On a Mark",
+                "says" :
+                    "The card opens beside the mark a reader reaches for and closes a beat after they leave."
+            }],
+            "exports"  : ["Card", "OPEN"],
+            "sources"  : ["card.tsx"]
+        },
+        {
+            "key"      : "mark-key",
+            "name"     : "Mark Key",
+            "replaces" :
+                "A legend set beside a chart, which takes the room the chart needs.",
+            "use"      : "A chart names its marks in a corner of the drawing.",
+            "examples" : [{
+                "name" : "Gauge Marks",
+                "says" :
+                    "Each name stays back until a reader reaches for its mark, so the key costs the drawing no room."
+            }],
+            "exports"  : ["Named", "drawn", "markKey"],
+            "sources"  : ["key.tsx"]
+        },
+        {
+            "key"      : "key-tiles",
+            "name"     : "Key Tiles",
+            "replaces" :
+                "A legend whose rows a drawing lights through classes written for that one drawing.",
+            "use": "A key names a drawing's entries as tiles above what each records.",
+            "examples" : [{
+                "name" : "The Data Key",
+                "says" :
+                    "A tile for each column the tables join on, where the tile a reader points at lights while the rest of the key dims."
+            }],
+            "exports"  : ["Lighting", "Tile", "keyTiles"],
+            "sources"  : ["key.tsx", "lighting.ts"]
+        },
+        {
+            "key"      : "reach",
+            "name"     : "Reach",
+            "replaces" :
+                "A hovered and a picked value kept apart by hand in each widget, with its own delay and its own test for a finger.",
+            "use"      :
+                "A widget shows the mark a reader points at or focuses ahead of the one they picked.",
+            "examples" : [{
+                "name" : "Picked and Reached",
+                "says" :
+                    "A press picks a mark, and pointing at another shows it in place of the picked one until the pointer leaves."
+            }],
+            "exports"  : ["Reach", "reaching", "touching"],
+            "sources"  : ["reaching.ts"]
+        },
+        {
+            "key"      : "fit",
+            "name"     : "Fit",
+            "replaces" : "Words cut off with an ellipsis, or a font shrunk to fit.",
+            "use": "A row or a foot sets the longest wording that fits its width.",
+            "examples" : [{
+                "name" : "Two Widths",
+                "says" :
+                    "Each line sets the longest of its readings that fits whole, and sets it again as its width changes."
+            }],
+            "exports"  : ["Fitting", "vFit"],
+            "sources"  : ["fitting.ts"]
+        },
+        {
+            "key"  : "every-value",
+            "name" : "Every Value",
+            "replaces": "A second copy of a table written for readers without scripts.",
+            "use"      :
+                "A widget keeps the table it draws, for a reader without scripts or one who wants the grid.",
+            "examples" : [{
+                "name" : "A Table Folded",
+                "says" :
+                    "The table a widget stands over stays on the page, folded shut beneath it."
+            }],
+            "exports"  : ["WORDS", "aroundTable", "everyValue", "ring"],
+            "sources"  : ["values.tsx"]
+        },
+        {
+            "key"      : "inline",
+            "name"     : "Inline Code",
+            "replaces" :
+                "A line split on its backticks in each widget that writes a docstring or a step's box.",
+            "use"      : "A widget sets a line whose backticks mark code.",
+            "examples" : [{
+                "name" : "A Step's Line",
+                "says" :
+                    "Each span between backticks sets as code, and the words around it as text."
+            }],
+            "exports"  : ["coded", "inline"],
+            "sources"  : ["coded.ts", "inline.tsx"]
+        },
+        {
+            "key"      : "pinned",
+            "name"     : "Pinned",
+            "replaces" :
+                "The heights of the default theme's bars read by hand at each width they change at.",
+            "use"      :
+                "A widget pins a block to the top of the window as the page scrolls.",
+            "examples" : [{
+                "name" : "Under the Bars",
+                "says" :
+                    "The block stands below whichever of the default theme's bars stays in place, and says once it has stuck."
+            }],
+            "exports"  : ["usePinned"],
+            "sources"  : ["pinning.ts"]
+        }
+    ]
+}

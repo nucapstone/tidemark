@@ -1,12 +1,12 @@
-import { geoInterpolate }       from 'd3-geo'
-import { describe, expect, it } from 'vitest'
+import { type Point, distance, range } from '@tidemark/kit/drawing'
+import { geoInterpolate }              from 'd3-geo'
+import { describe, expect, it }        from 'vitest'
 
-import { type Point, distance, range } from '../../../../lib/shared/drawing/svg.ts'
-import { Plate }                       from '../../../../lib/shared/front/cycle/plate.ts'
-import { SETTLING }                    from '../../../../lib/shared/front/cycle/schemas.ts'
-import { COASTLINE }                   from '../../../../lib/shared/gauges/map/coast.ts'
-import * as schedule                   from '../../../../lib/shared/schedule/schedule.ts'
-import * as markup                     from '../../../common/harness/markup.ts'
+import { Plate }     from '../../../../lib/shared/front/cycle/plate.ts'
+import { SETTLING }  from '../../../../lib/shared/front/cycle/schemas.ts'
+import { COASTLINE } from '../../../../lib/shared/gauges/map/coast.ts'
+import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
+import * as markup   from '../../../common/harness/markup.ts'
 
 const PLATE = new Plate(schedule.PLACES)
 const NAMES = {
