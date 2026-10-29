@@ -21,7 +21,9 @@ type Frame = 'clocked' | 'never'
  * whose root carries no season, and whose reader welcomes motion and has made
  * no choice about the site's drawings, which every component test starts
  * from, so an address one test opens reaches no other. Every component the
- * test mounts is taken off the page once it ends.
+ * test mounts is taken off the page once it ends, and its reader welcomes
+ * motion again after that, so a module the next file loads asks its
+ * reduced-motion query under no setting a test made.
  */
 export const test = base.extend<{ frame: Frame, page: void }>({
   frame : 'never',
@@ -30,14 +32,15 @@ export const test = base.extend<{ frame: Frame, page: void }>({
     document.documentElement.removeAttribute(OCTOBER)
     window.history.replaceState(null, '', '/')
     browser().setViewport({ height: 768, width: 1024 })
-    await asking('no-preference')
     useMotion().choice.value = null
     vi.useFakeTimers()
     if (frame === 'never') vi.stubGlobal('requestAnimationFrame', vi.fn())
-    finished(() => {
+    finished(async () => {
       disableAutoUnmount()
       // Zag.js treats every press and focus as inside a menu until two frames after it removes a layer.
       if (frame === 'clocked') vi.advanceTimersByTime(32)
+      // happy-dom sends a query's listener no change until the query matches, whatever it matched when added.
+      await asking('no-preference')
       vi.useRealTimers()
     })
     enableAutoUnmount(finished)
