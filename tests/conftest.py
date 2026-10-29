@@ -16,7 +16,7 @@ from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Releasing, viewed
-from common.services    import Answered, Answering, Recorded, responded
+from common.services    import Answering, responded
 from common.tasks       import Lister, ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
@@ -155,19 +155,10 @@ def answering(monkeypatch: MonkeyPatch) -> Answering:
     undone when the test ends so no patch reaches the next one.
 
     Returns:
-        A function pointing a record's session at a stand-in that returns
-        each response given and records every call.
+        The stand-in pointing each record's session at the responses a test
+        gives, which reads back every call each record sent.
     """
-    def point(record: type[BaseModel], *answers: Answered) -> Recorded:
-        """
-        Points `record`'s session at a stand-in answering with `answers`.
-        """
-        session = Recorded.answering(*answers)
-        monkeypatch.setattr(record, "connection", classmethod(lambda cls: session))
-
-        return session
-
-    return point
+    return Answering(monkeypatch)
 
 
 @fixture

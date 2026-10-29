@@ -284,10 +284,10 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
     and read from its second answer, whether it went to the metadata API,
     the data inventory, or the Data API.
     """
-    session = answering(record, coops_throttled(), Answered(text="answered"))
+    answering(record, coops_throttled(), Answered(text="answered"))
 
     assert record.answered(record.service).text == "answered"
-    assert len(session.calls) == 2
+    assert len(answering.calls(record)) == 2
 
 
 @mark.parametrize(
@@ -656,12 +656,12 @@ def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
     """
     monkeypatch.setattr(pacing, "monotonic", lambda: 600)
     Pace.paces[urlsplit(ErddapRecord.service).netloc] = Pace(answered=0)
-    session = answering(ErddapRecord, Answered(status_code=503))
+    answering(ErddapRecord, Answered(status_code=503))
 
     with raises(HTTPError, match="503"):
         ErddapRecord.answered(ErddapRecord.service)
 
-    assert (waited, len(session.calls)) == ([], 1)
+    assert (waited, len(answering.calls(ErddapRecord))) == ([], 1)
 
 
 @mark.parametrize(
@@ -720,10 +720,10 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
     reply the connection cut short partway, is sent again and read from its
     second answer, by every record, those of SWOT's two services among them.
     """
-    session = answering(record, failure, Answered(text="answered"))  # prose: ignore[inlinable-bindings]
+    answering(record, failure, Answered(text="answered"))
 
     assert record.answered("https://service.test/asked").text == "answered"
-    assert len(session.calls) == 2
+    assert len(answering.calls(record)) == 2
 
 
 @mark.parametrize(
@@ -960,7 +960,7 @@ def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locatio
     thousandth of a degree from it each way, west, south, east, and north,
     and that the tidal streams and the estuaries among them are kept.
     """
-    session = answering(
+    answering(
         UsgsLocations,
         Answered(
             body = {
@@ -977,7 +977,7 @@ def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locatio
 
     assert [location.identifier for location in found.tidal] == ["USGS-01", "USGS-03"]
     assert found.matched is None
-    assert session.calls[0]["params"]["bbox"] == (
+    assert answering.calls(UsgsLocations)[0]["params"]["bbox"] == (
         "-70.382700,43.460630,-70.380700,43.462630"
     )
 
@@ -988,14 +988,14 @@ def test_a_usgs_location_reads_its_gage_datum_and_position(answering: Answering)
     in feet, the accuracy and the datum of that altitude, and its position
     longitude first.
     """
-    session = answering(UsgsLocation, Answered(body=usgs_feature()))  # prose: ignore[inlinable-bindings]
+    answering(UsgsLocation, Answered(body=usgs_feature()))
     location = UsgsLocation.from_identifier("USGS-01049505")
 
     assert (
         location.identifier, location.altitude, location.accuracy,
         location.position, location.on_navd88, location.tidal
     ) == ("USGS-01049505", -0.9, 0.1, (-69.7694444444444, 44.2302777777778), True, True)
-    assert session.calls[0]["url"] == (
+    assert answering.calls(UsgsLocation)[0]["url"] == (
         f"{UsgsFetched.service}/monitoring-locations/items/USGS-01049505"
     )
 
@@ -1082,14 +1082,14 @@ def test_a_usgs_refusal_raises_at_once_naming_the_limit_or_the_key(
         case Source.ENVIRONMENT : monkeypatch.setenv(UsgsLogin.variables, "s3cret")
         case Source.NETRC       : stored(UsgsLogin.host, UsgsLogin.account, "s3cret")
 
-    session = answering(UsgsPage, answer)  # prose: ignore[inlinable-bindings]
+    answering(UsgsPage, answer)
 
     with raises(HTTPError) as refused:
         UsgsPage.collected(monitoring_location_id="USGS-01049505")
 
     assert str(refused.value).endswith(line)
     assert "s3cret" not in str(refused.value)
-    assert (len(session.calls), waited) == (1, [])
+    assert (len(answering.calls(UsgsPage)), waited) == (1, [])
 
 
 @mark.parametrize(
@@ -1176,7 +1176,7 @@ def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Ans
     gage height in feet, the approval as whether USGS approved the reading,
     and the qualifier codes as a list.
     """
-    session = answering(
+    answering(
         UsgsPage,
         usgs_page(
             (
@@ -1214,15 +1214,15 @@ def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Ans
             False
         )
     ]
-    assert [call["url"] for call in session.calls] == [
+    assert [call["url"] for call in answering.calls(UsgsPage)] == [
         f"{UsgsFetched.service}/continuous/items",
         "https://api.test/next"
     ]
-    assert session.calls[0]["params"] == UsgsPage.asked | {
+    assert answering.calls(UsgsPage)[0]["params"] == UsgsPage.asked | {
         "monitoring_location_id": "USGS-01049505",
         "time": "2026-03-01T00:00:00Z/.."
     }
-    assert session.calls[1]["params"] == {}
+    assert answering.calls(UsgsPage)[1]["params"] == {}
 
 
 def test_a_usgs_request_reads_its_answer_through_the_read_it_is_given(
@@ -1232,14 +1232,14 @@ def test_a_usgs_request_reads_its_answer_through_the_read_it_is_given(
     Asserts that a request to the API reads the response it answers with
     through the `read` a caller names, sending none of it as the query.
     """
-    session = answering(UsgsPage, Answered(body={"features": []}))
+    answering(UsgsPage, Answered(body={"features": []}))
 
     assert UsgsPage.answered(
         f"{UsgsPage.service}/continuous/items",
         limit = "1",
         read  = lambda response: response.json()["features"]
     ) == []
-    assert session.calls[0]["params"] == {"limit": "1"}
+    assert answering.calls(UsgsPage)[0]["params"] == {"limit": "1"}
 
 
 def test_coops_roster_keeps_the_maine_stations(answering: Answering):
@@ -1263,24 +1263,29 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
     that service needs and carries a timeout, since a request without one
     can hang a rebuild indefinitely.
     """
-    roster = answering(
+    answering(
         CoopsRoster, coops_listing(("8418150", "ME"))
     )
-    station = answering(CoopsStation, coops_station())
-    gauge   = answering(HohonuStation, hohonu_page())
+    answering(CoopsStation, coops_station())
+    answering(HohonuStation, hohonu_page())
 
     CoopsRoster.from_service()
     CoopsStation.from_identifier("8419317")
     HohonuStation.from_station("hohonu-246")
 
-    assert roster.calls == [{
+    assert answering.calls(CoopsRoster) == [{
         "timeout": 60,
         "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
         "params": {"type": "waterlevels"}
     }]
-    assert station.calls[0]["params"] == {"expand": "details,datums", "units": "metric"}
-    assert station.calls[0]["url"].endswith("/stations/8419317.json")
-    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
+    assert answering.calls(CoopsStation)[0]["params"] == {
+        "expand" : "details,datums",
+        "units"  : "metric"
+    }
+    assert answering.calls(CoopsStation)[0]["url"].endswith("/stations/8419317.json")
+    assert answering.calls(
+        HohonuStation
+    )[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
 @mark.network
@@ -1339,10 +1344,10 @@ def test_a_usgs_series_reads_the_instant_its_first_reading_was_taken(
     for under the statistic USGS files a series of points under, and that a
     location recording no such series reads as beginning at no instant.
     """
-    session = answering(UsgsTimeSeries, usgs_series(begin))  # prose: ignore[inlinable-bindings]
+    answering(UsgsTimeSeries, usgs_series(begin))
 
     assert UsgsTimeSeries.from_location("USGS-01049505").begin == expected
-    assert session.calls[0]["params"] == {
+    assert answering.calls(UsgsTimeSeries)[0]["params"] == {
         "f": "json",
         "monitoring_location_id" : "USGS-01049505",
         "parameter_code"         : "00065",
@@ -1398,7 +1403,7 @@ def test_a_usgs_page_the_api_leaves_unanswered_or_cuts_off_is_sent_again(
     once the host reopens, after a wait drawn from the first second, and
     read whole.
     """
-    session = answering(
+    answering(
         UsgsPage,
         failure,
         usgs_page(
@@ -1410,7 +1415,7 @@ def test_a_usgs_page_the_api_leaves_unanswered_or_cuts_off_is_sent_again(
     )
 
     assert UsgsPage.collected(monitoring_location_id="USGS-01049505").height == 1
-    assert session.calls[0] == session.calls[1]
+    assert answering.calls(UsgsPage)[0] == answering.calls(UsgsPage)[1]
     assert len(waited) == 1
     assert 0 <= waited[0] <= 1
 
@@ -1437,7 +1442,7 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     until a date, or after none where the header cannot be read, lengthened
     by the wait drawn from the window, here half of its first second.
     """
-    session = answering(
+    answering(
         ErddapRecord,
         Answered(headers={"Retry-After": header}, status_code=429),
         Answered(text="answered")
@@ -1445,7 +1450,7 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     monkeypatch.setattr(wait.random, "uniform", lambda low, high: high / 2)
 
     assert ErddapRecord.answered(ErddapRecord.service).text == "answered"
-    assert (waited, len(session.calls)) == ([slept], 2)
+    assert (waited, len(answering.calls(ErddapRecord))) == ([slept], 2)
 
 
 def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
@@ -1473,7 +1478,7 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
             '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
         ]
     )
-    server = answering(
+    answering(
         ErddapCatalog,
         Answered(
             content = b"\n".join(
@@ -1487,8 +1492,10 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
     )
     carried = ErddapCatalog.from_service()
 
-    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
-    assert "allDatasets" in server.calls[1]["url"]
+    assert "sea_surface_height_above_geopotential_datum" in answering.calls(
+        ErddapCatalog
+    )[0]["url"]
+    assert "allDatasets" in answering.calls(ErddapCatalog)[1]["url"]
     assert [dataset.identifier for dataset in carried.datasets] == [
         "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
     ]

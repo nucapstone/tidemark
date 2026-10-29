@@ -206,10 +206,9 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     """
     monkeypatch.setattr(Release, "largest", largest)
     invoke("pack")
-    before = stamps(filled)  # prose: ignore[inlinable-bindings]
-    result = invoke("pack")
+    before, result, after = stamps(filled), invoke("pack"), stamps(filled)
 
-    assert (result.code, stamps(filled), noted(result)) == (
+    assert (result.code, after, noted(result)) == (
         0, before,
         {pack.asset for pack in Pack}
     )

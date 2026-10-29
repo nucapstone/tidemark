@@ -2,8 +2,9 @@
 Holds the responses the station catalog's services, the gauge fetch's
 services, Earthdata's token request, and AVISO's THREDDS server answer with,
 so a test exercises the real request path offline and a malformed answer
-is as easy to pose as a well-formed one, beside `responded`, the response a
-stand-in transport hands a real session.
+is as easy to pose as a well-formed one, beside `responded`, the response
+a stand-in transport hands a real session, and `Answering`, which points a
+record's session at a stand-in and reads back the calls it recorded.
 
 `Answered` stands in for what `requests` hands back, meaning an object
 carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
@@ -14,22 +15,22 @@ an error status raises, whereas `raised` poses the error `requests` raises
 where no response arrives, over the error raised beneath it.
 """
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from http            import HTTPStatus
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
+from pydantic        import BaseModel
+from pytest          import MonkeyPatch
 from requests        import HTTPError, PreparedRequest, RequestException, Response
 from requests.structures import CaseInsensitiveDict
 from types               import MappingProxyType
-from typing              import Self
 
 from tidemark.gauges.ranges  import Tally
 from tidemark.gauges.schemas import ErddapDataset
 
-type Answering    = Callable[..., Recorded]
 type CoopsReading = tuple[str, float | None, str]
 type UsgsReading  = tuple[str, float, str, list[str] | None, str]
 # `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
@@ -107,18 +108,6 @@ class Recorded:
     answers : Iterator[Answered | RequestException]
     calls   : list[dict[str, object]] = field(default_factory=list)
 
-    @classmethod
-    def answering(cls, *answers: Answered | RequestException) -> Self:
-        """
-        Builds a session standing in for the one every record shares.
-
-        Returns:
-            A session answering with each of `answers` in turn, raising each
-            one that is an exception, as `requests` raises a timeout or a
-            connection it lost.
-        """
-        return cls(answers=iter(answers))
-
     def get(
         self,
         url     : str,
@@ -140,6 +129,37 @@ class Recorded:
             raise answer
 
         return answer
+
+
+@dataclass
+class Answering:
+    """
+    Points a record's session at a stand-in answering each request with the
+    responses a test gives, through `monkeypatch`, so the patch is undone
+    when the test ends, and keeps the stand-in each record was pointed at
+    last, so a test reads back the calls a record sent once it has sent
+    them.
+    """
+
+    monkeypatch : MonkeyPatch
+    sessions    : dict[type[BaseModel], Recorded] = field(default_factory=dict)
+
+    def __call__(self, record: type[BaseModel], *answers: Answered | RequestException):
+        """
+        Points `record`'s session at a stand-in answering with each of
+        `answers` in turn, raising each one that is an exception, as
+        `requests` raises a timeout or a connection it lost, in place of any
+        stand-in pointed at `record` before.
+        """
+        session = self.sessions[record] = Recorded(answers=iter(answers))
+        self.monkeypatch.setattr(record, "connection", classmethod(lambda cls: session))
+
+    def calls(self, record: type[BaseModel]) -> list[dict[str, object]]:
+        """
+        Reads each call `record` sent through the stand-in pointed at it
+        last, in the order it sent them.
+        """
+        return self.sessions[record].calls
 
 
 def erddap_dataset(

@@ -744,7 +744,7 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     asked for, while a request for its positions reads the lines and the
     pixels of each group it is given, each from its first to its last.
     """
-    session = answering(
+    answering(
         OpendapPass,
         Answered(
             content = (
@@ -780,7 +780,7 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
         path = tmp_path / "positions.nc"
     )
 
-    assert session.calls[-1]["params"]["dap4.ce"] == (
+    assert answering.calls(OpendapPass)[-1]["params"]["dap4.ce"] == (
         "/left/latitude[16:8:82984][120:1:120];/left/longitude[16:8:82984][120:1:120];"
         "/right/latitude[16:8:82984][0:8:232];/right/longitude[16:8:82984][0:8:232]"
     )
@@ -2234,7 +2234,7 @@ def test_the_opendap_service_describes_every_variable_of_a_pass(answering: Answe
     the global attributes, and that it is requested beside the pass's own
     address.
     """
-    session = answering(
+    answering(
         OpendapPass,
         Answered(
             content = (
@@ -2252,7 +2252,9 @@ def test_the_opendap_service_describes_every_variable_of_a_pass(answering: Answe
     assert described.sizes == {"/num_lines": 4}
     assert described.variables == ("/ssh_karin", "/polarization_karin")
     assert described.url == f"{OPENDAP}/pass"
-    assert [call["url"] for call in session.calls] == [f"{OPENDAP}/pass.dmr"]
+    assert [call["url"] for call in answering.calls(
+        OpendapPass
+    )] == [f"{OPENDAP}/pass.dmr"]
 
 
 def test_the_opendap_session_is_one_per_thread():

@@ -468,7 +468,7 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
         "undecodable"      : Answered(content=b"Datum" + body.removeprefix(b"Dataset")),
         "whole"            : Answered(content=body)
     }
-    session = answering(AvisoPass, *(bodies[answer] for answer in answers))
+    answering(AvisoPass, *(bodies[answer] for answer in answers))
 
     with outcome:
         answer = found.requested(names, stored)
@@ -481,7 +481,7 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
             for name in names
         }
 
-    assert [sent["url"] for sent in session.calls] == [
+    assert [sent["url"] for sent in answering.calls(AvisoPass)] == [
         f"{found.address}.dods?{','.join(names)}"
     ] * len(answers)
     assert waited == approx(waits)
