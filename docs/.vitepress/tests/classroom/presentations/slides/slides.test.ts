@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect } from 'vitest'
+import { describe, expect, vi } from 'vitest'
 
 import { SLIDES }                                        from '../../../../../classroom/presentations/1.0/slides/slides.ts'
 import type { Scene }                                    from '../../../../../classroom/presentations/beats/scene.ts'
@@ -18,6 +18,12 @@ const MOVING: Readonly<Record<string, readonly number[]>> = {
   'Who Reads Maine’s Tide'    : [3]
 }
 /**
+ * The most frames a slide takes to come to rest once an instant step to a
+ * beat lands, two frames in a row writing nothing to its drawing, past which a
+ * beat still writing moves on its own.
+ */
+const RESTING = 6
+/**
  * Each slide of the talk beside whether its drawing moves on its own on each
  * of its beats.
  */
@@ -26,6 +32,24 @@ const CASES = SLIDES.map(({ slide }) => ({
   name   : slide.name,
   slide  : slide
 }))
+
+/**
+ * Whether `scene` comes to rest within `RESTING` frames of an instant step to
+ * `beat`, two frames in a row writing nothing to its drawing, each frame's
+ * writes taken as the frame ends.
+ */
+function rests(scene: Scene, beat: number): boolean {
+  const watching = new MutationObserver(() => {})
+  scene.go(beat, true)
+  watching.observe(scene.svg, { attributes: true, characterData: true, childList: true, subtree: true })
+  let quiet = 0
+  for (let frame = 0; frame < RESTING && quiet < 2; frame++) {
+    vi.advanceTimersToNextFrame()
+    quiet = watching.takeRecords().length > 0 ? 0 : quiet + 1
+  }
+  watching.disconnect()
+  return quiet === 2
+}
 
 /**
  * What `scene` shows after it steps to each of its beats in turn and `waits`,
@@ -58,18 +82,8 @@ describe('each slide of the talk', () => {
     slide
   }) => {
     staging()
-    const scene    = staged(slide)
-    let seen       = 0
-    const watching = new MutationObserver(records => { seen += records.length })
-    const changed  = await stepped(scene, () => seen > 0, async beat => {
-      scene.go(beat, true)
-      await after(100)
-      seen = 0
-      watching.observe(scene.svg, { attributes: true, characterData: true, childList: true, subtree: true })
-      await after(500)
-      seen += watching.takeRecords().length
-      watching.disconnect()
-    })
-    expect(changed).toStrictEqual(moving)
+    const scene = staged(slide)
+    await document.fonts.ready
+    expect(slide.beats.map((_, beat) => !rests(scene, beat))).toStrictEqual(moving)
   })
 })
