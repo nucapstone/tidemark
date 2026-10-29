@@ -21,54 +21,6 @@ from task_io     import GhCall
 from typing      import Self
 
 
-@dataclass(frozen=True, kw_only=True)
-class Entry:
-    """
-    One Actions cache entry, holding the fields `gh cache list --json`
-    returns for it under the names GitHub gives them.
-    """
-
-    createdAt   : str
-    id          : int
-    key         : str
-    ref         : str
-    sizeInBytes : int
-
-    @property
-    def generation(self) -> Generation | None:
-        """
-        Works out which generation the entry belongs to, where every version
-        of the same cache shares one generation, so the archive a later run
-        saves for a new mise release replaces the one saved for the old.
-
-        Returns:
-            The generation of the cache the entry's key names, saved by the
-            branch or pull request its `ref` names, or `None` for a key
-            carrying no hash, which belongs to no generation.
-        """
-        key = Key.read(self.key)
-        return Generation(cache=key.cache, ref=self.ref) if key.hashed else None
-
-    def delete(self) -> bool:
-        """
-        Deletes the entry through `gh cache delete`.
-
-        It prints the entry's key and size when GitHub accepts the request,
-        and prints a warning with the error `gh` reported when GitHub
-        refuses it.
-
-        Returns:
-            Whether GitHub accepted the request.
-        """
-        deletion = GhCall.of("cache", "delete", str(self.id)).attempt()
-        if deletion.returncode:
-            print(f"::warning::{self.key} not deleted, {deletion.stderr.strip()}")
-            return False
-
-        print(f"{self.key} deleted, {self.sizeInBytes} bytes")
-        return True
-
-
 @dataclass(frozen=True, kw_only=True, order=True)
 class Generation:
     """
@@ -119,6 +71,54 @@ class Key:
             digest  = last if named else None,
             release = release
         )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Entry:
+    """
+    One Actions cache entry, holding the fields `gh cache list --json`
+    returns for it under the names GitHub gives them.
+    """
+
+    createdAt   : str
+    id          : int
+    key         : str
+    ref         : str
+    sizeInBytes : int
+
+    @property
+    def generation(self) -> Generation | None:
+        """
+        Works out which generation the entry belongs to, where every version
+        of the same cache shares one generation, so the archive a later run
+        saves for a new mise release replaces the one saved for the old.
+
+        Returns:
+            The generation of the cache the entry's key names, saved by the
+            branch or pull request its `ref` names, or `None` for a key
+            carrying no hash, which belongs to no generation.
+        """
+        key = Key.read(self.key)
+        return Generation(cache=key.cache, ref=self.ref) if key.hashed else None
+
+    def delete(self) -> bool:
+        """
+        Deletes the entry through `gh cache delete`.
+
+        It prints the entry's key and size when GitHub accepts the request,
+        and prints a warning with the error `gh` reported when GitHub
+        refuses it.
+
+        Returns:
+            Whether GitHub accepted the request.
+        """
+        deletion = GhCall.of("cache", "delete", str(self.id)).attempt()
+        if deletion.returncode:
+            print(f"::warning::{self.key} not deleted, {deletion.stderr.strip()}")
+            return False
+
+        print(f"{self.key} deleted, {self.sizeInBytes} bytes")
+        return True
 
 
 @dataclass(frozen=True)

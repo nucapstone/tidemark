@@ -1,9 +1,11 @@
 """
 Holds `Login`, the login to one service a fetch reads from, beside
-`AvisoLogin` and `EarthdataLogin`, which each declare their service's facts
-once, and `EarthdataSource`, each place `earthaccess` reads a NASA Earthdata
-login from without prompting. The `tidemark login` commands log in through
-them, as `tidemark fetch swot` does through `EarthdataLogin`.
+`AvisoLogin`, `EarthdataLogin`, and `UsgsLogin`, which each declare their
+service's facts once, `Source`, each place a login is read from without
+prompting, and `Keyed`, the transport sending a key to one host. The
+`tidemark login` commands log in through them, as `tidemark fetch swot`
+does through `EarthdataLogin`, and every request to the USGS Water Data API
+carries the key `UsgsLogin.found` reads.
 
 `earthaccess` reports a rejected login through `logger.exception` with no
 handler of its own attached, which Python's handler of last resort writes to
@@ -18,27 +20,77 @@ from earthaccess      import Auth, login as authenticate
 from earthaccess.auth import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from enum           import StrEnum, auto
-from http           import HTTPStatus
-from jwt            import InvalidTokenError
-from logging        import NullHandler, getLogger
-from netrc          import NetrcParseError
-from os             import environ
-from pathlib        import Path
-from pydantic       import BaseModel, InstanceOf
-from requests       import HTTPError, RequestException, head
-from requests.utils import get_netrc_auth
-from rich.console   import Console
-from sys            import stdin
-from typing         import ClassVar
-from unittest.mock  import patch
+from enum              import StrEnum, auto
+from http              import HTTPStatus
+from jwt               import InvalidTokenError
+from logging           import NullHandler, getLogger
+from netrc             import NetrcParseError
+from os                import environ
+from pathlib           import Path
+from pydantic          import BaseModel, InstanceOf, SecretStr
+from requests          import HTTPError, PreparedRequest, RequestException, Response, Session, head
+from requests.adapters import HTTPAdapter
+from requests.utils    import get_netrc_auth
+from rich.console      import Console
+from sys               import stdin
+from typing            import ClassVar
+from unittest.mock     import patch
 
 from tidemark.credentials.entries    import NetrcFile
-from tidemark.credentials.exceptions import Refused, Unsaved
+from tidemark.credentials.exceptions import Refused, Rejected, Unsaved
 from tidemark.credentials.prompts    import Entered
 from tidemark.credentials.schemas    import Credential, EarthdataAuth, EarthdataExpiry
 
 getLogger("earthaccess").addHandler(NullHandler())
+
+
+class Keyed(HTTPAdapter):
+    """
+    The transport a session sends every request to one host through, adding
+    a key as one header to a copy of each request, so a request the host
+    redirects elsewhere leaves through another transport without it, since
+    `requests` builds a redirected request from the one it sent rather than
+    from that copy.
+
+    Each copy also drops the HTTP Basic authorization `requests` adds from
+    a `~/.netrc` entry naming the host, so a key the entry holds reaches the
+    host in the one header alone.
+    """
+
+    def __init__(self, *, header: str, key: SecretStr):
+        """
+        Holds the `header` the host reads a key from beside the `key` it
+        sends.
+        """
+        super().__init__()
+
+        self.header = header
+        self.key    = key
+
+    def send(self, request: PreparedRequest, **kwargs: object) -> Response:
+        """
+        Sends a copy of `request` carrying the key, as `HTTPAdapter.send`
+        sends any request.
+
+        Returns:
+            What the host answered.
+        """
+        keyed = request.copy()
+        keyed.headers[self.header] = self.key.get_secret_value()
+        keyed.headers.pop("Authorization", None)
+
+        return super().send(keyed, **kwargs)
+
+
+class Source(StrEnum):
+    """
+    A place a login is read from without prompting, declared in the order
+    every login reads them, where each member's value is the strategy name
+    the `login` call of `earthaccess` takes.
+    """
+
+    ENVIRONMENT = auto()
+    NETRC       = auto()
 
 
 class Login(BaseModel, ABC, extra="forbid", frozen=True):
@@ -52,24 +104,42 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
     - `host`, the machine its entry is written under
     - `name`, what a line a reader sees calls the service, and `article`,
       the article that name takes
-    - `registration`, the page a free account is registered on, and
-      `status`, the page to check when the service cannot be reached
+    - `registration`, the page a free login is registered on, `kind`, what
+      that page registers, and `status`, the page to check when the service
+      cannot be reached
     - `task`, the task that saves its login
     - `unanswered` and `unsaved`, what a reader does where nothing answers
       the prompt and where the entry written does not read back
+    - `account` and `secret`, the fields the prompt asks for
+    - `sources`, each place a login is read from without prompting, in the
+      order they are read, where `variables` names the environment's and
+      `restated` names it again later in the same line
+    - `optional`, what a report closes on where no source holds a login,
+      `None` for a login every fetch needs
+
+    The prompt asks for a username, offering the one the entry already
+    holds, unless `account` names the login every entry of the service is
+    written under, then for `secret` without echoing what is typed.
     """
 
     console       : InstanceOf[Console]
     error_console : InstanceOf[Console]
 
+    account      : ClassVar[str | None] = None
     article      : ClassVar[str]
     host         : ClassVar[str]
+    kind         : ClassVar[str] = "account"
     name         : ClassVar[str]
+    optional     : ClassVar[str | None] = None
     registration : ClassVar[str]
+    restated     : ClassVar[str]                = ""
+    secret       : ClassVar[str]                = "Password"
+    sources      : ClassVar[tuple[Source, ...]] = (Source.NETRC,)
     status       : ClassVar[str]
     task         : ClassVar[str]
     unanswered   : ClassVar[str]
     unsaved      : ClassVar[str]
+    variables    : ClassVar[str] = ""
 
     def accepted(self, credential: Credential) -> object:
         """
@@ -80,10 +150,18 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
             What `recalled` read back out of the entry.
 
         Raises:
-            Unsaved: When the entry just written does not read back, which
-                     puts the file back as it was before the write.
+            Refused : When the service rejects the credential, before
+                      anything is written.
+            Unsaved : When the entry just written does not read back, which
+                      puts the file back as it was before the write.
         """
-        self.check(credential)
+        try:
+            self.check(credential)
+        except Rejected as rejection:
+            raise self.refused(
+                f"{self.name} rejected the login typed at the prompt ({rejection}), "
+                "so nothing was written."
+            ) from rejection
 
         with NetrcFile().kept():
             self.write(credential)
@@ -97,14 +175,13 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
         which each subclass does through the service's own client.
 
         Raises:
-            Refused: When the service rejects the credential.
+            Rejected: When the service turns the credential down.
         """
 
     def entered(self) -> Credential:
         """
-        Asks for a username and password at the prompt, opening on a line
-        naming where a free account is registered and offering the username
-        the service's entry already holds.
+        Asks at the prompt for the fields the record sets out, opening on a
+        line naming where a free login is registered.
 
         A first login has no username to offer and passes rich's own
         no-default sentinel in its place, since `PromptBase.__call__`
@@ -112,16 +189,16 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
         one runs.
         """
         self.console.print(
-            f"Log in to {self.name}, registering a free account at "
+            f"Log in to {self.name}, registering a free {self.kind} at "
             f"{self.registration} first if you do not have one."
         )
 
-        username = Entered.ask(
+        username = self.account or Entered.ask(
             "Username",
             console = self.console,
             default = NetrcFile().remembered(self.host) or ...
         )
-        password = Entered.ask("Password", console=self.console, password=True)
+        password = Entered.ask(self.secret, console=self.console, password=True)
 
         return Credential(password=password, username=username)
 
@@ -133,15 +210,61 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
         return f"the {cls.host} entry in ~/.netrc"
 
     @abstractmethod
+    def logged(self, source: Source, supplied: object) -> str:
+        """
+        Writes the line a login closes on, naming the login `source`
+        supplied as `supplied`, which is the entry just written for a login
+        typed at the prompt.
+        """
+
     def logged_in(self) -> str:
         """
-        Logs in to the service, prompting where a login is needed.
+        Logs in from the first source holding a login, as `sourced` reads
+        them, and prompts for a credential of its own when none of them
+        holds one.
+
+        A login the environment supplies that the service rejects ends the
+        run, because every fetch reads that source first and nothing written
+        here is reached past it, whereas a rejected entry in `~/.netrc` goes
+        on to the prompt, whose typed login replaces that entry.
 
         Returns:
-            The line the login closes on.
+            The line `logged` names the login with.
 
         Raises:
-            Refused: When the login meets a failure a reader sees.
+            Refused: When the service rejects the environment's login or the
+                     typed credential, or cannot be reached, when the entry
+                     cannot be written or read, or when nothing answers
+                     the prompt.
+        """
+        with self.refusing():
+            match self.sourced():
+                case Source.NETRC as source, Rejected() as rejection:
+                    self.error_console.print(
+                        f"{self.rejected(rejection, source)}, so the login typed "
+                        "below replaces it."
+                    )
+                case source, Rejected() as rejection:
+                    raise self.refused(
+                        f"{self.rejected(rejection, source)}, and every fetch reads "
+                        f"{self.restated} before ~/.netrc{self.remedy(source)}."
+                    )
+                case source, supplied: return self.logged(source, supplied)
+
+            return self.logged(Source.NETRC, self.accepted(self.entered()))
+
+    @classmethod
+    @abstractmethod
+    def missing(cls) -> str:
+        """
+        Writes the line saying that no source holds a login.
+        """
+
+    @abstractmethod
+    def named(self, source: Source, supplied: object) -> str:
+        """
+        Writes the line a report closes on, naming the login `source`
+        supplied as `supplied`.
         """
 
     @abstractmethod
@@ -160,7 +283,12 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
         beside the task that saves a login to the service and the page a
         free account is registered on.
         """
-        return Refused(problem, registration=self.registration, task=self.task)
+        return Refused(
+            problem,
+            kind         = self.kind,
+            registration = self.registration,
+            task         = self.task
+        )
 
     @contextmanager
     def refusing(self) -> Iterator[None]:
@@ -179,10 +307,7 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
                 f"so {self.unanswered}."
             ) from error
         except NetrcParseError as error:
-            raise self.refused(
-                f"{error.filename} does not parse at line {error.lineno}, so correct "
-                "or remove that file."
-            ) from error
+            raise self.refused(f"{NetrcFile.unparsed(error)}.") from error
         except RequestException as error:
             raise self.refused(
                 f"{self.name} could not be reached ({type(error).__name__}), so check "
@@ -196,18 +321,98 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
                 f"when the entry is read, so {self.unsaved}."
             ) from error
 
-    @abstractmethod
+    @classmethod
+    def rejected(cls, rejection: Rejected, source: Source) -> str:
+        """
+        Writes the opening of the line reporting that the service turned
+        down the login `source` supplies, carrying what the service
+        answered.
+        """
+        return (
+            f"{cls.name} rejected the login {cls.supplier(source)} supplies "
+            f"({rejection})"
+        )
+
+    @classmethod
+    def remedy(cls, source: Source) -> str:
+        """
+        Names what a reader does about a login `source` supplies that the
+        service turned down, which is nothing of their own for the entry the
+        prompt rewrites.
+        """
+        match source:
+            case Source.ENVIRONMENT : return f", so correct or unset {cls.restated}"
+            case Source.NETRC       : return ""
+
     def reported(self) -> str:
         """
-        Names the saved login without prompting and without writing
+        Names the source that supplies a login, reading each in the
+        order `sources` declares, without prompting and without writing
         `~/.netrc`.
 
         Returns:
-            The line naming that login.
+            The line `named` names that login with, or, where no source
+            holds a login and the login is optional, the line saying so
+            beside `optional`.
 
         Raises:
-            Refused: When the saved login fails.
+            Refused: When the service rejects the login a source supplies or
+                     cannot be reached, when `~/.netrc` cannot be read, or
+                     when no source holds a login every fetch needs.
         """
+        with self.refusing():
+            match self.sourced():
+                case source, Rejected() as rejection:
+                    raise self.refused(
+                        f"{self.rejected(rejection, source)}{self.remedy(source)}."
+                    )
+                case source, supplied: return self.named(source, supplied)
+
+            if self.optional is None:
+                raise self.refused(f"{self.missing()}.")
+
+        return f"{self.missing()}, {self.optional}"
+
+    def sourced(self) -> tuple[Source, object] | None:
+        """
+        Logs in from each source in the order `sources` declares, without
+        prompting, stopping at the first that holds a login.
+
+        Returns:
+            That source beside the login it supplied, or beside the
+            rejection the service answered that login with, or `None` where
+            no source holds a login.
+        """
+        for source in self.sources:
+            try:
+                if (supplied := self.supplied(source)) is not None:
+                    return source, supplied
+            except Rejected as rejection:
+                return source, rejection
+
+        return None
+
+    @abstractmethod
+    def supplied(self, source: Source) -> object | None:
+        """
+        Logs in from `source` without prompting, which each subclass does
+        through the service's own client.
+
+        Returns:
+            The login `source` supplied, or `None` where it holds none.
+
+        Raises:
+            Rejected: When the service turns that login down.
+        """
+
+    @classmethod
+    def supplier(cls, source: Source) -> str:
+        """
+        Names `source` the way a line a reader sees names it.
+        """
+        match source:
+            case Source.ENVIRONMENT : return cls.variables
+            case Source.NETRC       : return cls.entry()
 
     def write(self, credential: Credential):
         """
@@ -229,10 +434,13 @@ class AvisoLogin(Login):
     a login it rejects.
     """
 
-    article      : ClassVar[str] = "an"
-    host         : ClassVar[str] = "tds-odatis.aviso.altimetry.fr"
-    name         : ClassVar[str] = "AVISO+"
-    registration : ClassVar[str] = (
+    article  : ClassVar[str] = "an"
+    host     : ClassVar[str] = "tds-odatis.aviso.altimetry.fr"
+    name     : ClassVar[str] = "AVISO+"
+    optional : ClassVar[str] = (
+        "which only a comparison with the SWOT Level 3 products needs"
+    )
+    registration: ClassVar[str] = (
         "https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html"
     )
     status     : ClassVar[str] = "https://www.aviso.altimetry.fr"
@@ -252,19 +460,22 @@ class AvisoLogin(Login):
 
         Raises:
             HTTPError : When the server answers with a server error.
-            Refused   : When the server rejects the credential or answers
-                        with another client error.
+            Refused   : When the server answers with a client error other
+                        than 401.
+            Rejected  : When the server rejects the credential.
         """
-        self.opens(
-            credential.pair,
-            closing = ", so nothing was written",
-            whose   = "the login typed at the prompt"
-        )
+        self.opens(credential.pair)
+
+    def logged(self, source: Source, supplied: tuple[str, str]) -> str:
+        """
+        Names the account the login `supplied` logged in as.
+        """
+        return f"Logged in to {self.name} as {supplied[0]}"
 
     def logged_in(self) -> str:
         """
-        Asks for a credential at the prompt and saves it once the server
-        opens `probe` with it.
+        Asks for a credential at the prompt, whatever entry is saved, and
+        saves it once the server opens `probe` with it.
 
         Returns:
             The line naming the account it logged in as.
@@ -276,10 +487,9 @@ class AvisoLogin(Login):
                      the prompt.
         """
         with self.refusing():
-            credential = self.entered()
-            self.accepted(credential)
+            saved = self.accepted(self.entered())
 
-        return f"Logged in to {self.name} as {credential.username}"
+        return self.logged(Source.NETRC, saved)
 
     @classmethod
     def missing(cls) -> str:
@@ -288,20 +498,26 @@ class AvisoLogin(Login):
         """
         return f"No {cls.name} login is saved in {cls.entry()}"
 
-    def opens(self, login: tuple[str, str], whose: str, closing: str = ""):
+    def named(self, source: Source, supplied: tuple[str, str]) -> str:
         """
-        Asks the THREDDS server for the head of `probe` with `login`,
-        following any redirect the server answers with.
+        Names the account the entry holds and the file it opens.
+        """
+        return (
+            f"A login to {self.name} as {supplied[0]} comes from "
+            f"{self.supplier(source)} and opens a Level 3 file"
+        )
 
-        Args:
-            login   : The username and the password sent.
-            whose   : What the line a reader sees calls `login`.
-            closing : What that line closes on where the server rejects it.
+    def opens(self, login: tuple[str, str]):
+        """
+        Asks the THREDDS server for the head of `probe` with `login`, the
+        username and the password sent, following any redirect the server
+        answers with.
 
         Raises:
             HTTPError : When the server answers with a server error.
-            Refused   : When the server rejects `login`, answering 401, or
-                        answers with another client error.
+            Refused   : When the server answers with a client error other
+                        than 401.
+            Rejected  : When the server rejects `login`, answering 401.
         """
         try:
             head(
@@ -315,9 +531,7 @@ class AvisoLogin(Login):
             answered = f"{status} {error.response.reason}"
 
             if status == HTTPStatus.UNAUTHORIZED:
-                raise self.refused(
-                    f"AVISO rejected {whose} ({answered}){closing}."
-                ) from error
+                raise Rejected(answered) from error
 
             if status < HTTPStatus.INTERNAL_SERVER_ERROR:
                 raise self.refused(
@@ -346,35 +560,6 @@ class AvisoLogin(Login):
 
         return saved
 
-    def reported(self) -> str:
-        """
-        Asks the server for `probe` with the saved entry, without prompting
-        and without writing `~/.netrc`.
-
-        Returns:
-            The line naming the account the entry holds, or the line saying
-            that no entry is saved, since only a comparison with the Level 3
-            products reads one.
-
-        Raises:
-            Refused: When the server rejects the entry, answers with another
-                     error, or cannot be reached, or when `~/.netrc` cannot
-                     be read.
-        """
-        with self.refusing():
-            if (saved := self.saved()) is None:
-                return (
-                    f"{self.missing()}, which only a comparison with the SWOT Level 3 "
-                    "products needs"
-                )
-
-            self.opens(saved, whose=self.entry())
-
-        return (
-            f"A login to {self.name} as {saved[0]} comes from {self.entry()} and opens "
-            "a Level 3 file"
-        )
-
     @classmethod
     def saved(cls) -> tuple[str, str] | None:
         """
@@ -389,22 +574,44 @@ class AvisoLogin(Login):
         """
         return get_netrc_auth(cls.probe, raise_errors=True)
 
+    def supplied(self, source: Source) -> tuple[str, str] | None:
+        """
+        Asks the server for `probe` with the saved entry, the one source an
+        AVISO+ login is read from.
+
+        Returns:
+            The username and the password the entry holds, or `None` where
+            none is saved.
+
+        Raises:
+            HTTPError : When the server answers with a server error.
+            Refused   : When the server answers with a client error other
+                        than 401.
+            Rejected  : When the server rejects the entry.
+        """
+        if (saved := self.saved()) is not None:
+            self.opens(saved)
+
+        return saved
+
 
 class EarthdataLogin(Login):
     """
-    A login to NASA Earthdata, saved as the `urs.earthdata.nasa.gov`
-    entry the library reads back, where every source `earthaccess` reads
-    a login from without prompting is read through `sourced`, in the order
-    `EarthdataSource` declares.
+    A login to NASA Earthdata, saved as the `urs.earthdata.nasa.gov` entry
+    the library reads back, where each source is a strategy `earthaccess`
+    reads a login through without prompting, its environment strategy
+    reading `EARTHDATA_TOKEN` ahead of the variable pair.
     """
 
-    article      : ClassVar[str] = "a"
-    host         : ClassVar[str] = PROD.edl_hostname
-    name         : ClassVar[str] = "NASA Earthdata"
-    registration : ClassVar[str] = "https://urs.earthdata.nasa.gov"
-    status       : ClassVar[str] = "https://status.earthdata.nasa.gov"
-    task         : ClassVar[str] = "data:login:earthdata"
-    unanswered   : ClassVar[str] = (
+    article      : ClassVar[str]                = "a"
+    host         : ClassVar[str]                = PROD.edl_hostname
+    name         : ClassVar[str]                = "NASA Earthdata"
+    registration : ClassVar[str]                = "https://urs.earthdata.nasa.gov"
+    restated     : ClassVar[str]                = "both variables"
+    sources      : ClassVar[tuple[Source, ...]] = (Source.ENVIRONMENT, Source.NETRC)
+    status       : ClassVar[str]                = "https://status.earthdata.nasa.gov"
+    task         : ClassVar[str]                = "data:login:earthdata"
+    unanswered   : ClassVar[str]                = (
         "set EARTHDATA_TOKEN or the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair to "
         "log in where no terminal can answer"
     )
@@ -412,6 +619,7 @@ class EarthdataLogin(Login):
         "set EARTHDATA_TOKEN to a token instead, or change the password to one holding "
         "neither"
     )
+    variables: ClassVar[str] = "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"
 
     def check(self, credential: Credential):
         """
@@ -426,7 +634,7 @@ class EarthdataLogin(Login):
         command starts reads the password out of its environment.
 
         Raises:
-            Refused: When Earthdata rejects the credential.
+            Rejected: When Earthdata rejects the credential.
         """
         try:
             with patch.dict(
@@ -435,67 +643,58 @@ class EarthdataLogin(Login):
                 EARTHDATA_USERNAME = credential.username
             ):
                 environ.pop("EARTHDATA_TOKEN", None)
-                authenticate(strategy=EarthdataSource.ENVIRONMENT)
+                authenticate(strategy=Source.ENVIRONMENT)
         except LoginAttemptFailure as error:
-            raise self.refused(
-                f"{self.name} rejected the login typed at the prompt "
-                f"({reason(error)}), so nothing was written."
-            ) from error
+            raise Rejected(reason(error)) from error
 
-    def logged(self, auth: EarthdataAuth) -> str:
+    def logged(self, source: Source, supplied: EarthdataAuth) -> str:
         """
-        Names the account `auth` logged in as, or the variable its token
+        Names the account `supplied` logged in as, or the variable its token
         came from, beside the day that token expires and how much of its
         life is left.
 
         Raises:
             Refused: When the token is unusable.
         """
-        if auth.username:
+        if supplied.username:
             return (
-                f"Logged in to {self.name} as {auth.username}, with a token that "
-                f"{self.stated(auth)}"
+                f"Logged in to {self.name} as {supplied.username}, with a token that "
+                f"{self.stated(supplied)}"
             )
 
         return (
-            f"Logged in to {self.name} with EARTHDATA_TOKEN, which {self.stated(auth)}"
+            f"Logged in to {self.name} with EARTHDATA_TOKEN, which "
+            f"{self.stated(supplied)}"
         )
 
-    def logged_in(self) -> str:
+    @classmethod
+    def missing(cls) -> str:
         """
-        Logs in to NASA Earthdata from the sources `earthaccess` reads
-        without prompting, and prompts for a credential of its own when none
-        of them holds a login.
+        Names every source a login was looked for in where none holds one.
+        """
+        return (
+            f"No {cls.name} login is set in EARTHDATA_TOKEN, in "
+            f"{cls.supplier(Source.ENVIRONMENT)}, or in {cls.supplier(Source.NETRC)}"
+        )
 
-        A rejected pair ends the run, because `earthaccess.login` reads
-        those variables first in every fetch and nothing written here is
-        reached past them, whereas a rejected `urs.earthdata.nasa.gov` entry
-        goes on to the prompt, whose typed login replaces that entry.
-
-        Returns:
-            The line `logged` names the login with.
+    def named(self, source: Source, supplied: EarthdataAuth) -> str:
+        """
+        Names the account `supplied` logged in as, or the variable its token
+        came from, beside `source` and the day that token expires.
 
         Raises:
-            Refused: When Earthdata rejects the variable pair or the typed
-                     credential, or cannot be reached, when the token is
-                     unusable, when the entry cannot be written or read, or
-                     when nothing answers the prompt.
+            Refused: When the token is unusable.
         """
-        with self.refusing():
-            match self.sourced():
-                case EarthdataSource.NETRC as source, LoginAttemptFailure() as error:
-                    self.error_console.print(
-                        f"{source.rejected(error)}, so the login typed below "
-                        "replaces it."
-                    )
-                case source, LoginAttemptFailure() as error:
-                    raise self.refused(
-                        f"{source.rejected(error)}, and every fetch reads those "
-                        f"variables before ~/.netrc{source.remedy}."
-                    )
-                case _, auth: return self.logged(auth)
+        if supplied.username:
+            return (
+                f"A login to {self.name} as {supplied.username} comes from "
+                f"{self.supplier(source)} and {self.stated(supplied)}"
+            )
 
-            return self.logged(self.accepted(self.entered()))
+        return (
+            f"A login to {self.name} comes from EARTHDATA_TOKEN and "
+            f"{self.stated(supplied)}"
+        )
 
     def obtained(self) -> str | None:
         """
@@ -514,9 +713,9 @@ class EarthdataLogin(Login):
         """
         with self.refusing():
             match self.sourced():
-                case _, LoginAttemptFailure() as error:
+                case _, Rejected() as rejection:
                     raise self.refused(
-                        f"{self.name} rejected the saved login ({reason(error)}), so "
+                        f"{self.name} rejected the saved login ({rejection}), so "
                         "nothing was downloaded."
                     )
                 case _, _: return None
@@ -526,7 +725,7 @@ class EarthdataLogin(Login):
                     f"No {self.name} login is saved, so nothing was downloaded."
                 )
 
-            return self.logged(self.accepted(self.entered()))
+            return self.logged(Source.NETRC, self.accepted(self.entered()))
 
     def recalled(self, credential: Credential) -> EarthdataAuth:
         """
@@ -542,69 +741,9 @@ class EarthdataLogin(Login):
             Unsaved: When `earthaccess` cannot log in from the entry.
         """
         try:
-            return Auth().login(strategy=EarthdataSource.NETRC)
+            return Auth().login(strategy=Source.NETRC)
         except (LoginAttemptFailure, LoginStrategyUnavailable) as error:
             raise Unsaved from error
-
-    def reported(self) -> str:
-        """
-        Names the source that supplies a NASA Earthdata login, reading
-        the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
-        `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry
-        in `~/.netrc`, without prompting and without writing `~/.netrc`.
-
-        Returns:
-            The line naming that source beside the day the token expires and
-            how much of its life is left.
-
-        Raises:
-            Refused: When none of them supplies a login, Earthdata rejects
-                     the one it found or cannot be reached, or the token
-                     is unusable.
-        """
-        with self.refusing():
-            match self.sourced():
-                case source, LoginAttemptFailure() as error:
-                    raise self.refused(f"{source.rejected(error)}{source.remedy}.")
-                case source, auth if auth.username:
-                    return (
-                        f"A login to {self.name} as {auth.username} comes from "
-                        f"{source.supplier} and {self.stated(auth)}"
-                    )
-                case _, auth:
-                    return (
-                        f"A login to {self.name} comes from EARTHDATA_TOKEN and "
-                        f"{self.stated(auth)}"
-                    )
-
-            raise self.refused(
-                f"No {self.name} login is set in EARTHDATA_TOKEN, in "
-                f"{EarthdataSource.ENVIRONMENT.supplier}, or in "
-                f"{EarthdataSource.NETRC.supplier}."
-            )
-
-    def sourced(
-        self
-    ) -> tuple[EarthdataSource, EarthdataAuth | LoginAttemptFailure] | None:
-        """
-        Logs in to NASA Earthdata from each source in the order
-        `EarthdataSource` declares, without prompting, stopping at the first
-        that holds a login.
-
-        Returns:
-            That source beside the login it supplied, or beside the rejection
-            Earthdata answered that login with, or `None` where no source
-            holds a login.
-        """
-        for source in EarthdataSource:
-            try:
-                return source, authenticate(strategy=source)
-            except LoginAttemptFailure as error:
-                return source, error
-            except LoginStrategyUnavailable:
-                continue
-
-        return None
 
     def stated(self, auth: EarthdataAuth) -> str:
         """
@@ -623,6 +762,23 @@ class EarthdataLogin(Login):
                 f"The token in EARTHDATA_TOKEN is unusable ({error}), so replace it "
                 "with a new token or unset it to log in through ~/.netrc."
             ) from error
+
+    def supplied(self, source: Source) -> EarthdataAuth | None:
+        """
+        Logs in to NASA Earthdata through the strategy `source` names.
+
+        Returns:
+            The login it supplied, or `None` where that strategy holds none.
+
+        Raises:
+            Rejected: When Earthdata rejects that login.
+        """
+        try:
+            return authenticate(strategy=source)
+        except LoginAttemptFailure as error:
+            raise Rejected(reason(error)) from error
+        except LoginStrategyUnavailable:
+            return None
 
     def write(self, credential: Credential):
         """
@@ -645,50 +801,186 @@ class EarthdataLogin(Login):
             )
 
 
-class EarthdataSource(StrEnum):
+class UsgsLogin(Login):
     """
-    A place `earthaccess` reads a NASA Earthdata login from without
-    prompting, declared in the order it reads them, where each member's
-    value is the strategy name its `login` call takes.
+    A key to the USGS Water Data API, which raises the API's hourly
+    limit on requests, read from `API_USGS_PAT`, the variable USGS's
+    own `dataretrieval` clients for Python and R read, and then from the
+    `api.waterdata.usgs.gov` entry in `~/.netrc`, written under the login
+    `api_key`, the name of the query parameter the API also reads a key
+    from.
+
+    The API reads a key from the `X-Api-Key` header as well, which `Keyed`
+    sends on every request to the API's host over HTTPS, so the key never
+    enters an address. The check asks for one monitoring location with the
+    key, where the API answers 403 to a key it rejects even once the hourly
+    limit on requests without a key is spent, so a 429 accepts the key.
     """
 
-    ENVIRONMENT = auto()
-    NETRC       = auto()
+    account  : ClassVar[str] = "api_key"
+    article  : ClassVar[str] = "a"
+    header   : ClassVar[str] = "X-Api-Key"
+    host     : ClassVar[str] = "api.waterdata.usgs.gov"
+    kind     : ClassVar[str] = "API key"
+    name     : ClassVar[str] = "USGS"
+    optional : ClassVar[str] = (
+        "so every request to the Water Data API goes without one, under the lower "
+        "hourly limit"
+    )
+    registration : ClassVar[str] = "https://api.waterdata.usgs.gov/signup/"
+    restated     : ClassVar[str] = "it"
+    secret       : ClassVar[str] = "API key"
+    sources      : ClassVar[tuple[Source, ...]] = (Source.ENVIRONMENT, Source.NETRC)
+    status       : ClassVar[str]                = "https://api.waterdata.usgs.gov/"
+    task         : ClassVar[str]                = "data:login:usgs"
+    unanswered   : ClassVar[str]                = (
+        "set API_USGS_PAT to the key where no terminal can answer"
+    )
+    unsaved   : ClassVar[str] = "set API_USGS_PAT to the key instead"
+    variables : ClassVar[str] = "API_USGS_PAT"
 
-    @property
-    def remedy(self) -> str:
-        """
-        Names what a reader does about a login this source supplies that
-        Earthdata turned down, which is nothing of their own for the entry
-        the prompt rewrites.
-        """
-        match self:
-            case EarthdataSource.ENVIRONMENT:
-                return ", so correct or unset both variables"
-            case EarthdataSource.NETRC: return ""
+    probe: ClassVar[str] = (
+        f"https://{host}/ogcapi/v1/collections/monitoring-locations/items"
+    )
 
-    @property
-    def supplier(self) -> str:
+    def check(self, credential: Credential):
         """
-        Names this source the way a line a reader sees names it.
-        """
-        match self:
-            case EarthdataSource.ENVIRONMENT:
-                return "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"
-            case EarthdataSource.NETRC: return EarthdataLogin.entry()
+        Asks the API for one monitoring location with the key `credential`
+        holds as its password.
 
-    def rejected(self, error: LoginAttemptFailure) -> str:
+        Raises:
+            HTTPError : When the API answers with an error other than 403
+                        and 429.
+            Rejected  : When the API rejects the key.
         """
-        Writes the opening of the line reporting that Earthdata turned down
-        the login this source supplies, carrying what Earthdata answered.
+        self.opens(credential.password)
 
-        Args:
-            error: The rejection `earthaccess` raised.
+    @classmethod
+    def found(cls) -> tuple[Source, SecretStr] | None:
+        """
+        Reads the key from the first source holding one, in the order
+        `sources` declares, without asking the API.
+
+        Returns:
+            That source beside the key, or `None` where no source holds one.
+
+        Raises:
+            NetrcParseError: When `~/.netrc` holds a line the standard
+                             library cannot read.
+        """
+        return next(
+            ((source, key) for source in cls.sources if (key := cls.held(source))),
+            None
+        )
+
+    @classmethod
+    def held(cls, source: Source) -> SecretStr | None:
+        """
+        Reads the key `source` holds, where an empty `API_USGS_PAT` holds
+        none.
+
+        Raises:
+            NetrcParseError: When `~/.netrc` holds a line the standard
+                             library cannot read.
+        """
+        match source:
+            case Source.ENVIRONMENT : key = environ.get(cls.variables)
+            case Source.NETRC       : key = (NetrcFile().held(cls.host) or ("", ""))[1]
+
+        return SecretStr(key) if key else None
+
+    def logged(self, source: Source, supplied: SecretStr) -> str:
+        """
+        Names the source the key came from.
+        """
+        return f"Logged in to {self.name} with the key from {self.supplier(source)}"
+
+    @classmethod
+    def missing(cls) -> str:
+        """
+        Names both sources a key was looked for in where neither holds one.
+        """
+        return f"No {cls.name} login is set in {cls.variables} or in {cls.entry()}"
+
+    @classmethod
+    def mounted(cls, key: SecretStr, session: Session) -> Session:
+        """
+        Sends `key` on every request `session` makes to the API's host over
+        HTTPS, through `Keyed`.
+
+        Returns:
+            `session`.
+        """
+        session.mount(f"https://{cls.host}/", Keyed(header=cls.header, key=key))
+
+        return session
+
+    def named(self, source: Source, supplied: SecretStr) -> str:
+        """
+        Names the source the key came from.
         """
         return (
-            f"{EarthdataLogin.name} rejected the login {self.supplier} supplies "
-            f"({reason(error)})"
+            f"A login to {self.name} comes from {self.supplier(source)} and opens the "
+            "Water Data API"
         )
+
+    def opens(self, key: SecretStr):
+        """
+        Asks the API for one monitoring location with `key`.
+
+        Raises:
+            HTTPError : When the API answers with an error other than 403
+                        and 429.
+            Rejected  : When the API rejects `key`, answering 403.
+        """
+        with self.mounted(key, Session()) as session:
+            answer = session.get(
+                self.probe,
+                params  = {"f": "json", "limit": "1"},
+                timeout = 30
+            )
+
+        if answer.status_code == HTTPStatus.FORBIDDEN:
+            raise Rejected(f"{answer.status_code} {answer.reason}")
+
+        if answer.status_code != HTTPStatus.TOO_MANY_REQUESTS:
+            answer.raise_for_status()
+
+    def recalled(self, credential: Credential) -> SecretStr:
+        """
+        Reads the key back out of the entry, as every request to the API
+        reads it.
+
+        Returns:
+            The key the entry holds.
+
+        Raises:
+            Unsaved: When the entry reads back as anything other than the
+                     key `credential` holds, as a key holding a backslash
+                     does.
+        """
+        if (saved := self.held(Source.NETRC)) != credential.password:
+            raise Unsaved
+
+        return saved
+
+    def supplied(self, source: Source) -> SecretStr | None:
+        """
+        Asks the API for one monitoring location with the key `source`
+        holds.
+
+        Returns:
+            That key, or `None` where `source` holds none.
+
+        Raises:
+            HTTPError : When the API answers with an error other than 403
+                        and 429.
+            Rejected  : When the API rejects the key.
+        """
+        if key := self.held(source):
+            self.opens(key)
+
+        return key
 
 
 def reason(error: LoginAttemptFailure) -> str:

@@ -12,7 +12,9 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🪸 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress, a `🚢 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit`, a `🎒 Site Kit`, and a `🎒 Workflow Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that writes the workflow step summary* |
 
-Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` carries its own `python3` at 3.14, which `cut.py` and `prune.py` run on, so those two scripts and the `task_io.py` they import keep to the syntax Python 3.14 reads, whereas every other module runs on the 3.15 the project pins.
+Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` carries its own `python3` at 3.14 and the shipyard's image carries Ubuntu 24.04's at 3.12, and `cut.py` and `prune.py` run on whichever the runner carries, so those two scripts and the `task_io.py` they import keep to the syntax and the standard library Python 3.12 reads, whereas every other module runs on the 3.15 the project pins.
+
+Every job of every workflow names that image as the fallback of `runs-on : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}`, which `Shipyard.expression` in `tidemark.repo.shipyard` writes. Each job therefore runs on a runner `shipyard:serve` mints for it on a developer's machine while the repository variable `SHIPYARD` reads `true`, per `.github/CONTRIBUTING.md` → The Shipyard, `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` among them, since each runs `main`'s own code and a single-use runner's token lasts only as long as its job. Each runner's container starts from the image `.mise/tasks/shipyard/Containerfile` builds on GitHub's runner image, adding what `ubuntu-26.04` carries that the jobs call, `gh` among it. That image is pinned by tag and digest as `SHIPYARD_IMAGE` in the `shipyard:serve` block of `.mise/config.toml`, which `mise lift` names behind once `actions/runner` publishes a newer release.
 
 The CI rows, each a `mise run` of one task:
 
@@ -65,7 +67,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
 - An action is pinned to two different commits in two homes
-- Two jobs name different runner images
+- Two jobs name different runner images, alone or as the fallback of the shipyard's expression, or a job's `runs-on` is other than that expression
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
@@ -96,6 +98,17 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 - Every summary links each coverage report its workflow run attached, reading the `python-coverage` and `site-coverage` outputs a job exposes, and names the commit `COMMIT` carries, which `ci.yml` and `site.yml` set to the head of the pull request's branch rather than the merge commit the runner checks out
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
 - A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike, with the filter overlap that keeps every pull request firing one of the two set out under Workflows Skip With Their Paths below
+
+## Checks Waiting for a Runner
+
+While `SHIPYARD` reads `true`, a pull request's checks stay queued until a `shipyard:serve` on some machine mints a runner for each, and none falls back to GitHub's machines, per `.github/CONTRIBUTING.md` → The Shipyard.
+
+- The line each push prints says whether the push started a serve or which checkout already serves, and the end of that checkout's `.cache/shipyard/serve.log` holds each runner's lines and, once a serve stops, the reason it stopped, so the two together tell whether this machine serves
+- A run no push from this machine started, such as a merge in the browser or a rerun, gets its runners from whichever serve is running, which takes its jobs at once where that serve's own user started the run and otherwise once they have waited about 2 minutes, the wait `Shipyard.grace` declares
+- GitHub cancels a job that stays queued for 24 hours, per [GitHub's limits for Actions](https://docs.github.com/en/actions/reference/limits)
+- `/cleanup` removes a worktree through `shipyard:stop`, which starts the drained serve again from its checkout where that checkout remains, so a run's later jobs, the `⚓ All Clear` gate among them, still get a runner, whereas the jobs a serve from the removed worktree would have taken wait for the next serve, as one a push or `mise run shipyard:serve` starts
+
+Where no serve runs, start one with `mise run shipyard:serve` from a checkout kept on the machine, or push again, which starts one in the background.
 
 ## Workflows Skip With Their Paths
 
@@ -158,6 +171,8 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 |---|---|
 | The tools `.mise/config.toml` pins | *`mise outdated --bump --json --local`, each newest release dated through `mise ls-remote --json`* |
 | The `min_version` floor, the mise every CI row installs | *`mise outdated --bump --json aqua:jdx/mise@<floor>`, which reports the floor as that release of mise* |
+| Each tool a task's own `tools` table pins, such as Podman for `shipyard:serve` | *`mise outdated --bump --json <tool>@<version>`, since mise's report of the project leaves a task's tools out* |
+| The runner image `shipyard:serve` builds each runner's image on | *The latest release of `actions/runner` that `gh release view` names, whose tag the image carries, and the digest of that tag's index through `crane digest`, which `lock:lift` takes as a tool of its own on first use* |
 | `uv.lock` and each task script's lockfile | *`uv lock --upgrade --dry-run`, each release dated through the PEP 751 lockfile `uv pip compile --format pylock.toml` writes, which names each file's upload time* |
 | The hatchling build requirement, the build constraints, and each task script's inline pins | *That same `uv pip compile` lockfile, since no lockfile upgrade moves an exact requirement* |
 | `docs/package.json` | *`bun outdated`, each release dated through `bun info`* |
@@ -174,10 +189,11 @@ A major lift the code cannot meet stays where it stands, so the table keeps list
 
 ### Rechecking the Eager Packages
 
-`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. Either workaround goes once a release carries the fix, so a lift checks both:
+`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. `tidemark.swot.schemas` imports `xarray.backends.netCDF4_` by name for the same reason, because only that import registers the `netcdf4` engine `Subset.cut` opens a whole pass through. Each workaround goes once a release carries the fix, so a lift checks every one:
 
 - When `mise lift` moves one of the packages `EAGER` names to a new release, run that entry's reproduction below with the entry removed, drop the entry once it passes, and read the state of the upstream issue the entry's comment names
 - Drop the explicit pandera import once `mise x -- uv run --locked python -c "from pandera.polars import Field; Field(isin=[1])"` passes without it rather than raising `KeyError: 'isin'`
+- Drop the explicit xarray import once `mise x -- uv run --locked python -c "from xarray.backends.plugins import list_engines; assert 'netcdf4' in list_engines()"` passes without it rather than raising `AssertionError`
 
 A reproduction runs with its entry removed through the command below, which lets that one package's imports load lazily for the run, so it fails while the defect stands, whereas the reproduction alone passes with the entry in place:
 

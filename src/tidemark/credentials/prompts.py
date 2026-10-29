@@ -1,6 +1,5 @@
 """
-Holds `Entered`, the prompt each login reads a username and a password
-through.
+Holds `Entered`, the prompt each login reads each of its fields through.
 """
 
 from rich.prompt import InvalidResponse, Prompt
@@ -23,8 +22,8 @@ class Entered(Prompt):
         """
         if not (entered := super().process_response(value)):
             raise InvalidResponse(
-                "Neither field may be empty, because each service rejects a login "
-                "missing either one."
+                "No field may be empty, because each service rejects a login "
+                "missing one."
             )
 
         return entered

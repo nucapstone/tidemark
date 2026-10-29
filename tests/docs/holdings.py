@@ -116,17 +116,20 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the Hohonu "
-            "dashboard[^hohonu2026]",
+            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], the "
+            "Hohonu dashboard[^hohonu2026], and the USGS Water Data API[^usgs1994]",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
-            "with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
+            "with the NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS "
+            "Water Data API",
             id = "shipped"
         ),
         param(
             "series",
-            "Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026] and NOAA "
-            f"CO-OPS[^coops2026] by [`mise run data:fetch:gauges`]({TASKS})",
-            "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS",
+            "Fetched into `data/gauges/` from the NERACOOS "
+            "ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the USGS Water "
+            f"Data API[^usgs1994] by [`mise run data:fetch:gauges`]({TASKS})",
+            "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and "
+            "the USGS Water Data API",
             id = "fetched"
         ),
         param(
@@ -144,7 +147,7 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "schedule",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes a fetch keeps, rebuilt by "
+            "SWOT passes a fetch keeps[^swot2025], rebuilt by "
             f"[`mise run data:schedule`]({TASKS}), and "
             f"[`mise run data:schedule -- --check`]({TASKS}) compares them with a "
             "rebuild",
@@ -162,9 +165,10 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
     a rebuild where it is computed from another kind, and a kind a fetch
     writes names its directory, then each service beside the fetch that
     reads it and any login that fetch needs, each command linked to the
-    group of the tasks page listing it and each service beside the marker
-    citing its entry, and each sentence set above those commands leaving the
-    commands and the markers out.
+    group of the tasks page listing it, each service beside the markers
+    citing its entries, and a computed kind's source beside the markers
+    citing the data it is computed from, and each sentence set above those
+    commands leaving the commands and the markers out.
     """
     assert (
         SHIPPED.held(holding(key)),
@@ -521,7 +525,7 @@ def test_the_index_names_each_table_by_a_heading_its_page_carries(table: dict):
             ["station", "cycle_number", "pass_number"],
             id = "looks"
         ),
-        param("the-station-table", 23, ["station"], id="station-table"),
+        param("the-station-table", 24, ["station"], id="station-table"),
         param("means-parquet", 2, [], id="means")
     ]
 )
@@ -628,14 +632,16 @@ def test_the_series_is_built_from_every_service_supplying_a_row_of_the_catalog(
     """
     Asserts the services the gauge series is built from are those whose
     `source` the shipped station table writes on its rows, so a gauge whose
-    row one of them supplied reads its series from that service.
+    row one of them supplied reads its series from that service, beside the
+    USGS Water Data API, which every row naming a `usgs_id` reads it from.
     """
     supplying = [one for one in SHIPPED.publishers if one.source]
 
-    assert holding("series").built == [one.key for one in supplying]
+    assert holding("series").built == [*(one.key for one in supplying), "USGS"]
     assert {one.source for one in supplying} == set(
         catalog.stations["source"].unique()
     )
+    assert catalog.stations["usgs_id"].drop_nulls().len()
 
 
 def test_the_services_table_links_each_record_beside_where_its_service_documents_it():
@@ -647,7 +653,8 @@ def test_the_services_table_links_each_record_beside_where_its_service_documents
     rows = Table.read(SHIPPED.services).rows
 
     assert [row[0] for row in rows] == [
-        "The NERACOOS ERDDAP", "NOAA CO-OPS", "The Hohonu dashboard", "PO.DAAC", "AVISO"
+        "The NERACOOS ERDDAP", "NOAA CO-OPS", "The Hohonu dashboard",
+        "The USGS Water Data API", "PO.DAAC", "AVISO"
     ]
     assert [row[1] for row in rows] == [
         ", ".join(

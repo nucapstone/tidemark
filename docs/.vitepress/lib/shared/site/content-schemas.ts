@@ -1,4 +1,5 @@
 import type { Plates } from '../front/plate/schemas.ts'
+import type { Glyphs } from '../front/team/schemas.ts'
 
 /**
  * One word the site explains the first time a page uses it, so a reader meets
@@ -51,12 +52,14 @@ export interface Cloned {
 
 /**
  * What the front page's own sections read from the repository as the site
- * builds, meaning the address the site publishes at and the plate of each
- * section First Soundings stands on its staff, which the configuration sets on
- * the page's frontmatter under `FRONT_KEY`.
+ * builds, meaning the address the site publishes at, the glyph of each service
+ * a teammate's marks link to, and the plate of each section First Soundings
+ * stands on its staff, which the configuration sets on the page's frontmatter
+ * under `FRONT_KEY`.
  */
 export interface Front {
   address : string
+  glyphs  : Glyphs
   plates  : Plates
 }
 

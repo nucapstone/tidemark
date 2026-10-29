@@ -171,6 +171,12 @@ export function node<Name extends keyof SVGElementTagNameMap>(
   return made
 }
 
+/**
+ * Writes `share` as a percentage to thousandths, as a style places a part by a
+ * share of the box it stands in.
+ */
+export const percent = (share: number): string => `${fixed(share * 100, 3)}%`
+
 export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
 
 /**

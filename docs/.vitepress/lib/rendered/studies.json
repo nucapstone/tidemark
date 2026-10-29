@@ -32,6 +32,13 @@
         "year"    : "2016"
     },
     {
+        "authors" : "Blewitt et al.",
+        "journal" : "Eos",
+        "key"     : "blewitt2018",
+        "title"   : "Harnessing the GPS Data Explosion for Interdisciplinary Science",
+        "year"    : "2018"
+    },
+    {
         "authors" : "Chen et al.",
         "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
         "key"     : "chen2026",

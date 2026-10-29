@@ -2,7 +2,7 @@
     "holdings": [
         {
             "held":
-                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
+                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS Water Data API",
 
             "holds":
                 "Where each gauge sits, who runs it, and what measures the water there",
@@ -15,7 +15,7 @@
             "ships" : true,
             "side"  : "gauge",
             "title" : "Inside the Station Catalog",
-            "built" : ["ERDDAP", "CO-OPS", "Hohonu"],
+            "built" : ["ERDDAP", "CO-OPS", "Hohonu", "USGS"],
             "runs"  : ["mise run data:catalog -- --check"],
 
             "tables": [{
@@ -152,6 +152,12 @@
                         "name"   : "survey_uncertainty_m"
                     },
                     {
+                        "filled" : "The USGS Water Data API",
+                        "holds"  :
+                            "The USGS monitoring location a USGS gauge's series is read from, which stays empty on every other gauge",
+                        "name"   : "usgs_id"
+                    },
+                    {
                         "filled" : "The ERDDAP",
                         "holds"  :
                             "The gauge's maker or the network running it, read from the dataset id's prefix",
@@ -162,7 +168,7 @@
         },
         {
             "held":
-                "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS",
+                "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API",
 
             "holds" : "Every water level a gauge has published, with its quality flags",
             "key"   : "series",
@@ -173,7 +179,7 @@
             "ships" : false,
             "side"  : "gauge",
             "title" : "The Gauge Series",
-            "built" : ["ERDDAP", "CO-OPS"],
+            "built" : ["ERDDAP", "CO-OPS", "USGS"],
             "runs"  : ["mise run data:fetch:gauges"],
 
             "tables": [
@@ -234,7 +240,7 @@
                         },
                         {
                             "holds" :
-                                "The water surface elevation in meters above NAVD 88, as the network publishes it or, at a NOAA station, as worked out from its elevation above the station datum",
+                                "The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum",
                             "name"  : "navd88_meters"
                         },
                         {
@@ -269,6 +275,11 @@
                         },
                         {
                             "holds" :
+                                "The gage height a USGS gauge publishes, in feet above the gage datum, the altitude its monitoring location records",
+                            "name"  : "gage_feet"
+                        },
+                        {
+                            "holds" :
                                 "The QARTOD flag the flat line test set on the reading",
                             "name"  : "navd88_meters_qartod_flat_line_test"
                         },
@@ -296,6 +307,11 @@
                             "holds" :
                                 "The standard deviation of the one-second samples behind a NOAA reading, in meters",
                             "name"  : "sigma_meters"
+                        },
+                        {
+                            "holds" :
+                                "The codes USGS qualifies a reading with, such as FORCEINTERPOLATION, which stays empty where USGS gives none",
+                            "name"  : "usgs_qualifiers"
                         },
                         {
                             "holds" :
@@ -476,6 +492,11 @@
                         "holds" :
                             "The sea surface height anomaly in meters, calibrated and edited and with every correction applied",
                         "name"  : "ssha_unfiltered"
+                    },
+                    {
+                        "holds" :
+                            "The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones",
+                        "name"  : "temporality"
                     },
                     {
                         "holds" : "The instant the sample was measured at, in UTC",
@@ -674,6 +695,12 @@
             "runs"  : ["mise run data:catalog -- --check"]
         },
         {
+            "key"   : "USGS",
+            "name"  : "the USGS Water Data API",
+            "stamp" : "Public API",
+            "runs"  : ["mise run data:fetch:gauges"]
+        },
+        {
             "key"   : "PO.DAAC",
             "name"  : "PO.DAAC",
             "stamp" : "Free account",
@@ -691,7 +718,7 @@
         {
             "anchor"  : "the-station-table",
             "code"    : false,
-            "columns" : 23,
+            "columns" : 24,
             "page"    : "data/stations.md",
             "row"     : "gauge",
             "schema"  : "StationSchema",
@@ -701,7 +728,7 @@
         {
             "anchor"  : "the-series-table",
             "code"    : false,
-            "columns" : 16,
+            "columns" : 18,
             "page"    : "data/series.md",
             "row"     : "reading",
             "schema"  : "SeriesSchema",
@@ -721,7 +748,7 @@
         {
             "anchor"  : "the-samples-table",
             "code"    : false,
-            "columns" : 30,
+            "columns" : 31,
             "page"    : "data/swot.md",
             "row"     : "SWOT sample within reach of a gauge",
             "schema"  : "SampleSchema",

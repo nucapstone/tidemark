@@ -4,8 +4,8 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
-import { GlossaryTerm } from '../../../../theme/components/glossary/term.ts'
-import { after, test }  from '../../../common/harness/mounting.ts'
+import { GlossaryTerm }           from '../../../../theme/components/glossary/term.ts'
+import { after, reloading, test } from '../../../common/harness/mounting.ts'
 
 const LEAVING = ['pointerleave', 'blur']
 const SHUT    = PAUSES.glossary
@@ -14,6 +14,8 @@ const SHUT    = PAUSES.glossary
  * VitePress resolves this against the site's own base only inside a build.
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
+
+reloading()
 
 const opened = async (name: string) => {
   const one = term(name)

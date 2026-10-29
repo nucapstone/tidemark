@@ -5,36 +5,40 @@ lines a drift comparison reports.
 """
 
 from collections.abc import Callable, Iterator
-from common.series   import saved_levels, whole_month
+from common.series   import saved_levels, utc, whole_month
 from common.services     import (
+    Answered,
     Answering,
     coops_listing,
     coops_station,
     erddap_dataset,
     erddap_info,
-    hohonu_page
+    hohonu_page,
+    usgs_feature
 )
 from common.tables       import tabulated
 from datetime            import date
 from importlib.resources import files
 from pathlib             import Path
-from polars              import DataFrame, col, concat, read_parquet, when
+from polars              import DataFrame, List, String, col, concat, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark, param
 from threading           import Barrier
 
 from tidemark.docs.outputs   import Table
 from tidemark.gauges.catalog import Catalog, load_series
-from tidemark.gauges.frames  import COOPS, KEY, NERACOOS, SeriesSchema, StationSchema
+from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema, StationSchema
+from tidemark.gauges.ranges  import Range
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
-    HohonuStation
+    HohonuStation,
+    UsgsLocations
 )
-from tidemark.gauges.series     import ErddapSeries
+from tidemark.gauges.series     import ErddapSeries, UsgsSeries
 from tidemark.gauges.vendors    import Vendor
 from tidemark.geodesy.datums    import Datum
 from tidemark.identity.terminal import Item, Notice, Sheet
@@ -708,6 +712,18 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text(catalog: C
     assert positions[0].keys() == set(StationSchema.columns())
 
 
+def test_the_series_of_a_usgs_gauge_reads_from_the_location_its_row_names(
+    catalog: Catalog
+):
+    """
+    Asserts that a USGS gauge's series reads from the USGS Water Data API at
+    the monitoring location its row names, rather than from the ERDDAP.
+    """
+    assert catalog.series("USGS_tide_Gardiner_ME") == [
+        UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
+    ]
+
+
 def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
     catalog: Catalog
 ):
@@ -749,23 +765,13 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines(
     assert catalog.stations.columns == StationSchema.columns()
 
 
-def test_the_shipped_table_narrows_to_the_stations_noaa_numbers(catalog: Catalog):
-    """
-    Asserts that the stations CO-OPS supplied are exactly the rows carrying
-    a NOAA station id, every one of them an anchor.
-    """
-    assert_frame_equal(
-        catalog.coops,
-        catalog.stations.filter(col("coops_id").is_not_null() & col("anchor"))
-    )
-
-
 @mark.network
 def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     """
     Asserts that the committed table still matches what the NERACOOS ERDDAP,
-    the CO-OPS metadata API, and the Hohonu dashboard report today, which is
-    what `tidemark catalog --check` runs by hand before a release.
+    the CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data
+    API report today, which is what `tidemark catalog --check` runs by hand
+    before a release.
     """
     assert catalog.drift(Catalog.assembled()) == []
 
@@ -785,6 +791,17 @@ def test_the_shipped_table_holds_the_rockland_gauges_as_brown_university_targets
         "datum",
         "anchor"
     ).rows() == [("Brown University", Datum.NAVD, False)]
+
+
+def test_the_shipped_table_narrows_to_the_stations_noaa_numbers(catalog: Catalog):
+    """
+    Asserts that the stations CO-OPS supplied are exactly the rows carrying
+    a NOAA station id, every one of them an anchor.
+    """
+    assert_frame_equal(
+        catalog.coops,
+        catalog.stations.filter(col("coops_id").is_not_null() & col("anchor"))
+    )
 
 
 def test_the_shipped_table_separates_the_anchors_from_the_targets(catalog: Catalog):
@@ -864,17 +881,6 @@ def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
     )
 
 
-def test_written_puts_the_columns_in_the_order_the_schema_declares(
-    reordered: DataFrame
-):
-    """
-    Asserts that the table a write and a comparison read carries the
-    schema's column order whatever order the frame arrived in, so the
-    committed file stays reviewable as a diff.
-    """
-    assert Catalog(stations=reordered).written.columns == StationSchema.columns()
-
-
 @mark.parametrize(
     "row",
     [
@@ -911,6 +917,41 @@ def test_load_series_reads_the_series_a_fetch_saved_from_the_erddap(
     assert_frame_equal(load_series(span=june, station=bath.station), bath.frame(june))
 
 
+@mark.usefixtures("data")
+def test_load_series_reads_a_usgs_gauge_from_the_location_its_row_names(june: Span):
+    """
+    Asserts that `load_series` reads a USGS gauge through the series its
+    row's `usgs_id` names, carrying its gage height, its qualifier codes,
+    and whether USGS approved each reading.
+    """
+    series  = UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
+    covered = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))
+    series.directory.mkdir(parents=True)
+    DataFrame(
+        {
+            "gage_feet"       : [3.0],
+            "last_modified"   : [utc(2025, 6, 1, 0, 8)],
+            "navd88_meters"   : [(3.0 - 0.9) * 0.3048],
+            "time"            : [utc(2025, 6, 1)],
+            "usgs_qualifiers" : [["FORCEINTERPOLATION"]],
+            "verified"        : [True]
+        },
+        schema_overrides = {
+            "last_modified"   : Instant,
+            "time"            : Instant,
+            "usgs_qualifiers" : List(String)
+        }
+    ).write_parquet(series.ranges.unfinished(covered))
+    series.ranges.keep(covered)
+
+    loaded = load_series(span=june, station=series.station)
+
+    assert_frame_equal(loaded, series.frame(june))
+    assert loaded.select("gage_feet", "usgs_qualifiers", "verified").rows() == [
+        (3.0, ["FORCEINTERPOLATION"], True)
+    ]
+
+
 @mark.parametrize(
     "station, height",
     [("NWLON_8413320", "mllw_stnd_m"), ("NWLON_8418150", "navd88_stnd_m")]
@@ -942,3 +983,64 @@ def test_load_series_reads_a_noaa_station_on_the_datum_its_row_names(
     )[SeriesSchema.elevations()[series.datum]].to_list() == [
         5.0 - cell(catalog.stations, station, height)
     ]
+
+
+@mark.parametrize(
+    "features, identifier, reason",
+    [
+        param(
+            [usgs_feature(), usgs_feature("USGS-02", site_type="Stream")],
+            "USGS-01049505",
+            None,
+            id = "one tidal location"
+        ),
+        param(
+            [usgs_feature("USGS-02", site_type="Stream")],
+            None,
+            "matches no single USGS tidal stream or estuary location within a "
+            "thousandth of a degree, finding none",
+            id = "none"
+        ),
+        param(
+            [usgs_feature("USGS-01"), usgs_feature("USGS-02", site_type="Estuary")],
+            None,
+            "matches no single USGS tidal stream or estuary location within a "
+            "thousandth of a degree, finding USGS-01, USGS-02",
+            id = "two"
+        )
+    ]
+)
+@mark.usefixtures("rostered", "shipped")
+def test_assembled_names_the_one_usgs_location_each_usgs_gauge_reads(
+    answering  : Answering,
+    features   : list[dict[str, object]],
+    identifier : str | None,
+    publishing : Callable,
+    reason     : str | None
+):
+    """
+    Asserts that a USGS gauge's row names the one monitoring location on a
+    tidal stream or an estuary within a thousandth of a degree of it, and
+    that a gauge matching none or several leaves `usgs_id` empty beside a
+    notice naming what it found.
+    """
+    answering(ErddapVariables, erddap_info())
+    answering(UsgsLocations, Answered(body={"features": features}))
+    publishing(erddap_dataset("USGS_tide_Gardiner_ME", "Gardiner, ME USGS"))
+    built = Catalog.assembled()
+
+    assert cell(built.stations, "USGS_tide_Gardiner_ME", "usgs_id") == identifier
+    assert [
+        notice.reason for notice in built.notices if notice.reason.startswith("matches")
+    ] == ([reason] if reason else [])
+
+
+def test_written_puts_the_columns_in_the_order_the_schema_declares(
+    reordered: DataFrame
+):
+    """
+    Asserts that the table a write and a comparison read carries the
+    schema's column order whatever order the frame arrived in, so the
+    committed file stays reviewable as a diff.
+    """
+    assert Catalog(stations=reordered).written.columns == StationSchema.columns()

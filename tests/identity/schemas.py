@@ -381,13 +381,13 @@ def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
     palette = Palette.model_validate(
         SHIPPED | {
             "roles": SHIPPED["roles"] | {
-                "link": {"dark": "ground", "kind": "text", "light": "ground"}
+                "cite": {"dark": "ground", "kind": "text", "light": "ground"}
             }
         }
     )
 
-    assert "link · both" in palette.uses["ground"]
-    assert "link · light" not in palette.uses["ground"]
+    assert "cite · both" in palette.uses["ground"]
+    assert "cite · light" not in palette.uses["ground"]
 
 
 def test_a_terminal_refuses_a_style_naming_a_color_the_palette_lacks():

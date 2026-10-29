@@ -16,6 +16,7 @@ from bibtexparser.model             import Entry
 from collections.abc                import Callable, Iterable, Sequence
 from functools   import cache
 from html        import unescape
+from operator    import methodcaller
 from pathlib     import Path
 from pydantic    import AliasPath, BaseModel, Field, model_validator
 from re          import sub
@@ -23,8 +24,8 @@ from requests    import HTTPError, Session
 from typing      import ClassVar, Self
 from unicodedata import combining, normalize
 
-from tidemark.gauges.schemas import Fetched, Retrieved
-from tidemark.storage.store  import Store
+from tidemark.services.schemas import Fetched, Retrieved
+from tidemark.storage.store    import Store
 
 
 class Named(Retrieved):
@@ -152,6 +153,14 @@ class Cited(BaseModel, extra="ignore", frozen=True):
             case [first, *_]     : return f"{first} et al."
 
     @property
+    def credited(self) -> list[str]:
+        """
+        Lists each passage a credits file sets for the entry, its citation
+        alone.
+        """
+        return [self.reference]
+
+    @property
     def definition(self) -> str:
         """
         Writes the footnote definition citing the entry, its reference under
@@ -234,6 +243,14 @@ class Cited(BaseModel, extra="ignore", frozen=True):
         )
 
     @staticmethod
+    def marked(keys: Iterable[str]) -> str:
+        """
+        Writes the footnote marker citing the entry under each of `keys`,
+        one straight after another, as a run of citations reads.
+        """
+        return "".join(f"[^{key}]" for key in keys)
+
+    @staticmethod
     @abstractmethod
     def named(name: NameParts) -> str:
         """
@@ -269,8 +286,8 @@ class Dataset(Cited):
 
     addendum: str | None = None
     """
-    The notice the publisher's license requires a share to carry, as its
-    terms word it, where they word one.
+    The acknowledgment the publisher's terms ask work using the product to
+    carry, as they word it, where they word one.
     """
 
     publisher: str | None = None
@@ -289,6 +306,14 @@ class Dataset(Cited):
     """
 
     @property
+    def credited(self) -> list[str]:
+        """
+        Lists the product's citation followed by the acknowledgment its
+        publisher's terms ask work using it to carry, where they ask one.
+        """
+        return [self.reference, *filter(None, [self.addendum])]
+
+    @property
     def marker(self) -> str:
         """
         Writes the footnote marker citing the product ahead of the short
@@ -300,11 +325,9 @@ class Dataset(Cited):
     def reference(self) -> str:
         """
         Writes the citation of the product, its producers, its year, its
-        quoted title, its version and publisher where it has them, and
-        its DOI, or else its address, followed by the notice its license
-        requires.
+        quoted title, its version and publisher where it has them, and its
+        DOI, or else its address.
         """
-        link = f"<https://doi.org/{self.doi}>." if self.doi else f"<{self.url}>."
         return " ".join(
             filter(
                 None,
@@ -313,7 +336,7 @@ class Dataset(Cited):
                     self.quoted,
                     self.version and f"Version {self.version}.",
                     self.publisher and f"*{self.publisher}*.",
-                    link, self.addendum
+                    f"<https://doi.org/{self.doi}>." if self.doi else f"<{self.url}>."
                 ]
             )
         )
@@ -366,21 +389,23 @@ class Study(Cited):
 
     doi     : str
     journal : str
-    pages   : str
     volume  : str
     number  : str | None = None
+    pages   : str | None = None
 
     @property
     def reference(self) -> str:
         """
         Writes the citation of the study, its authors, its year, its quoted
         title, and the journal it appeared in with its volume, its issue
-        where the entry has one, and its pages, closing on its DOI.
+        and its pages or article number where the entry has them, closing on
+        its DOI.
         """
         issue = f"({self.number})" if self.number else ""
+        pages = f": {self.pages}" if self.pages else ""
         return (
             f"{self.authors} {self.year}. {self.quoted} *{self.journal}* "
-            f"{self.volume}{issue}: {self.pages}. <https://doi.org/{self.doi}>"
+            f"{self.volume}{issue}{pages}. <https://doi.org/{self.doi}>"
         )
 
     def compared(self, resolved: Resolved) -> list[tuple[str, object, object]]:
@@ -424,6 +449,21 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     """
     The kind of entry each BibTeX entry type reads as.
     """
+
+    @property
+    def credits(self) -> str:
+        """
+        Writes the list of every data product whose publisher's terms ask
+        work using it to carry an acknowledgment, in the order of their
+        keys, each item naming the product by its short name beside the
+        footnote marker citing it, ahead of the acknowledgment as the terms
+        word it.
+        """
+        return "\n".join(
+            f"- **{dataset.shorthand}**[^{key}], *{dataset.addendum}*"
+            for key, dataset in sorted(self.datasets.items())
+            if dataset.addendum
+        )
 
     @property
     def entries(self) -> frozendict[str, Cited]:
@@ -492,9 +532,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
             for key, entry in sorted(self.entries.items())
             if entry.doi and (not keys or key in keys)
         ]
-        with Fetched.pool(len(held)) as pool:
-            sent = {entry.key: pool.submit(entry.checked) for entry in held}
-            return [*sent[entry.key].result() for entry in track(held)]
+        return [*drift for drift in Fetched.sent(held, methodcaller("checked"), track)]
 
     @classmethod
     def located(cls) -> Path:

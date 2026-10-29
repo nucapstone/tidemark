@@ -34,13 +34,13 @@
   },
   "docs/.vitepress/theme/styles/layout/page.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 17
+      "count": 12
     },
     "no-unknown-custom-properties": {
       "count": 4
     },
     "unit-disallowed-list": {
-      "count": 26
+      "count": 21
     }
   },
   "docs/.vitepress/theme/styles/layout/tokens.css": {
@@ -144,13 +144,10 @@
   },
   "docs/.vitepress/theme/styles/front/team.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 14
-    },
-    "no-unknown-custom-properties": {
       "count": 1
     },
     "unit-disallowed-list": {
-      "count": 17
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/gauges/coast-map.css": {

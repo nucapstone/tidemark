@@ -1,0 +1,34 @@
+Usage: tidemark login usgs [OPTIONS]
+
+Logs in to USGS with a Water Data API key, which raises the API's hourly limit  
+on requests, or names the source that already supplies one.                     
+
+Reads these sources in order:                                                   
+
+ • The API_USGS_PAT variable, which USGS's own Python and R clients read        
+ • The api.waterdata.usgs.gov entry in ~/.netrc                                 
+
+Prompts for the key without showing it when neither holds one, and when the API 
+rejects the ~/.netrc entry, which the typed key then replaces. Asks the API for 
+one monitoring location with the key before writing that entry, leaving every   
+other entry in the file as it was.                                              
+
+Prints the source the key came from, and exits 1 when:                          
+
+ • The API rejects the key in API_USGS_PAT, since every fetch reads that        
+   variable first and would never reach a key the prompt saved                  
+ • The API rejects the key typed at the prompt                                  
+ • The key typed holds a space or a backslash, which the entry, written         
+   unquoted, cannot carry, so the command puts ~/.netrc back as it was and says 
+   to set API_USGS_PAT instead                                                  
+ • ~/.netrc holds a line the standard library cannot read                       
+ • Nothing answers the prompt                                                   
+ • The API cannot be reached at all, or answers with another error
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --check  Reads the same sources without prompting and without writing        │
+│          ~/.netrc, names the one that supplies the key, and exits 1 when the │
+│          API rejects it, answers with another error, or cannot be reached. A │
+│          clone with no key passes, since every request goes without one      │
+│          under a lower hourly limit. [default: False]                        │
+╰──────────────────────────────────────────────────────────────────────────────╯

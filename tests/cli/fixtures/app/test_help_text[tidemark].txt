@@ -5,9 +5,11 @@ surface heights against the water levels Maine's tide gauges record.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ cache        Lists the file under .cache/hamilton/ holding each step's kept  │
-│              result, and the steps the most recent run computed.             │
+│              result, beside computed where the most recent run computed it   │
+│              and kept where that run left it as kept.                        │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
-│              CO-OPS metadata API, and the Hohonu dashboard.                  │
+│              CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │
+│              Data API.                                                       │
 │ cite         Prints the footnote definition citing each study or data        │
 │              product named by its key in docs/references.bib, in the form    │
 │              .github/CONTRIBUTING.md → Citing a Study sets out for its kind. │
@@ -42,7 +44,9 @@ surface heights against the water levels Maine's tide gauges record.
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, and records the settings and the revision of the  │
 │              code that computed them under data/runs/, which mise run        │
-│              data:browse opens.                                              │
+│              data:browse opens. A step is read back from the cache wherever  │
+│              its code, the data it reads, and the settings read as they did  │
+│              when a run computed it.                                         │
 │ schedule     Rebuilds the pass schedule the package ships from the passes    │
 │              tidemark fetch swot kept, meaning how many passes cover each    │
 │              gauge, when each cycle began, where each gauge sits across      │

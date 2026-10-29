@@ -13,9 +13,6 @@
   initial-value : 0;
 }
 
-/* The ink the water rises in, the link's wherever a part names none of its own, as a citation does. */
-:root { --tm-water-ink: var(--tm-link); }
-
 /* One card, a face on the elevated ground under a hairline ring and a lift, a band washed in the
    card's own hue, and a well its foot sinks into. */
 .tm-card {
@@ -87,8 +84,8 @@
   border-radius       : var(--tm-radius-12);
   padding             : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
   background-color    : var(--tm-raised);
-  background-image    : radial-gradient(circle var(--tm-space-4) at 50% 0, transparent var(--tm-space-3), var(--tm-water-ink) var(--tm-space-4)),
-                        linear-gradient(var(--tm-water-ink), var(--tm-water-ink)), linear-gradient(var(--tm-tint), var(--tm-tint));
+  background-image    : radial-gradient(circle var(--tm-space-4) at 50% 0, transparent var(--tm-space-3), var(--tm-link) var(--tm-space-4)),
+                        linear-gradient(var(--tm-link), var(--tm-link)), linear-gradient(var(--tm-tint), var(--tm-tint));
   background-position : calc(var(--tm-water) * var(--tm-space-10)) 100%, 0 100%, 0 100%;
   background-repeat   : repeat-x, no-repeat, no-repeat;
   background-size     : var(--tm-space-10) calc(var(--tm-water) * (100% + var(--tm-space-4))), 100% calc(var(--tm-water) * 100%),
@@ -106,7 +103,7 @@
     &:hover {
       --tm-water : 1;
 
-      border-color : var(--tm-water-ink);
+      border-color : var(--tm-link);
       color        : var(--tm-page);
       transition   : --tm-water var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
                      border-color var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
@@ -119,9 +116,9 @@
   &:focus-visible {
     --tm-water : 1;
 
-    border-color   : var(--tm-water-ink);
+    border-color   : var(--tm-link);
     color          : var(--tm-page);
-    outline        : var(--tm-stroke-2) solid var(--tm-water-ink);
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
     outline-offset : var(--tm-space-2);
   }
 

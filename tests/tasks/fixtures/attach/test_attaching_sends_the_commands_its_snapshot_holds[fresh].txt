@@ -10,6 +10,8 @@ mise run data:fetch:gnss --refresh
 mise run data:fetch:swot --yes
 mise run data:fetch:swot l3 --yes
 mise run data:pack
+gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh release upload 0.4.0 data/packs/coops.tar.zst
 gh release upload 0.4.0 data/packs/erddap.tar.zst
 gh release upload 0.4.0 data/packs/geoid.tar.zst
@@ -17,6 +19,7 @@ gh release upload 0.4.0 data/packs/gnss.tar.zst
 gh release upload 0.4.0 data/packs/swot-expert.tar.zst
 gh release upload 0.4.0 data/packs/swot-l3-unsmoothed.tar.zst
 gh release upload 0.4.0 data/packs/swot-unsmoothed.tar.zst.1 data/packs/swot-unsmoothed.tar.zst.2
+gh release upload 0.4.0 data/packs/usgs.tar.zst
 attached coops.tar.zst to 0.4.0
 attached erddap.tar.zst to 0.4.0
 attached geoid.tar.zst to 0.4.0
@@ -24,3 +27,4 @@ attached gnss.tar.zst to 0.4.0
 attached swot-expert.tar.zst to 0.4.0
 attached swot-l3-unsmoothed.tar.zst to 0.4.0
 attached swot-unsmoothed.tar.zst.1, swot-unsmoothed.tar.zst.2 to 0.4.0
+attached usgs.tar.zst to 0.4.0

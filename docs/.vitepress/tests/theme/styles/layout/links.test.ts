@@ -1,3 +1,4 @@
+import type { Selector }         from 'lightningcss'
 import { describe, expect, it } from 'vitest'
 
 import type { StyleRule }    from '../../../common/sheet/style.ts'
@@ -5,7 +6,6 @@ import { WRITTEN, sheetAt } from '../../../common/sheet/written.ts'
 
 const BUTTON = sheetAt('surfaces.css')
 const LINKS  = sheetAt('layout/links.css')
-const PAGE   = sheetAt('layout/page.css')
 /**
  * Every longhand that draws the water, its crests, and the tint ahead of it.
  */
@@ -22,6 +22,20 @@ const raising = (rules: readonly StyleRule[]): StyleRule[] =>
  */
 const readIn = (rules: readonly StyleRule[], state: string, property: string): string[] | undefined =>
   raising(rules).find(rule => rule.states.includes(state))?.declared.find(one => one.name === property)?.reads
+
+/**
+ * Whether a `:not()` in `selector` sets apart an element standing in a
+ * citation, the number a pennant flies.
+ */
+const apartFromCitations = (selector: Selector): boolean => selector.some(part =>
+  part.type === 'pseudo-class' && part.kind === 'not'
+  && part.selectors.some(inner => inner.some(one => one.type === 'class' && one.name === 'footnote-ref')))
+
+/**
+ * Whether `selector` raises the water through a link's own words, rather than
+ * through the code chip of a record name inside one.
+ */
+const onWords = (selector: Selector): boolean => !selector.some(part => part.type === 'type' && part.name === 'code')
 
 /**
  * The waits among the values `reads` names, each pause and each lag.
@@ -71,10 +85,10 @@ describe('the water a link fills with', () => {
     expect([link?.values, link?.reads]).toStrictEqual([button?.values, button?.reads])
   })
 
-  it('rises in the link’s color wherever a part names none of its own, and a citation in its own hue', () => {
-    const root = BUTTON.rules.find(rule => rule.states.includes('root'))
-    expect([root?.declared.find(one => one.name === '--tm-water-ink')?.reads,
-      PAGE.declaredFor('footnote-ref', 'a')['--tm-water-ink']?.reads]).toStrictEqual([['--tm-link'], ['--tm-cite']])
+  it('rises in the link’s color, and never on a citation’s number, which fills its own panel', () => {
+    const words = raising(LINKS.rules).flatMap(rule => rule.selectors).filter(onWords)
+    expect([new Set(LINKS.declaredFor('a')['background-image']?.reads), words.map(apartFromCitations)])
+      .toStrictEqual([new Set(['--tm-link', '--tm-space-3', '--tm-space-4', '--tm-tint']), [true, true]])
   })
 
   it('stands a hair past the words on either side, which its margin takes back, so no word moves', () => {

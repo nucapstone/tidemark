@@ -1,12 +1,12 @@
 """
 Pins the record each service answers with, covering the request it sends,
 the session each thread sends it through, the refusals it sends again and
-the waits between, the pool its requests go through, the values it reads
-back, and what it does with an answer it cannot read, beside the codes each
-flag column pairs with a name.
+the waits between, the values it reads back, and what it does with an answer
+it cannot read, beside the codes each flag column pairs with a name.
 """
 
-from common.series       import utc
+from common.credentials import stored
+from common.series      import utc
 from common.services     import (
     Answered,
     Answering,
@@ -20,26 +20,29 @@ from common.services     import (
     erddap_dataset,
     erddap_info,
     hohonu_page,
-    raised
+    raised,
+    usgs_feature,
+    usgs_page,
+    usgs_series
 )
 from concurrent.futures  import ThreadPoolExecutor
 from datetime            import datetime
+from earthaccess.auth    import netrc_path
 from inspect             import getmembers, isclass
 from pydantic            import BaseModel, ValidationError
-from pytest              import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
-from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, ReadTimeout, RequestException
+from pytest              import MonkeyPatch, approx, mark, param, raises
+from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, PreparedRequest, ReadTimeout
+from requests            import RequestException
 from requests.exceptions import ChunkedEncodingError, SSLError
 from socket              import gaierror
 from ssl                 import SSLError as Untrusted
 from tenacity            import wait
-from threading           import Barrier
-from time                import monotonic
 from urllib.parse        import urlsplit
 
-from tidemark.gauges         import pacing, schemas
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY, QartodFlag, StationSchema
-from tidemark.gauges.pacing  import Pace
+from tidemark.credentials.logins import Source, UsgsLogin
+from tidemark.gauges             import schemas
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY, QartodFlag, StationSchema
 from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsFetched,
@@ -52,51 +55,22 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
-    Fetched,
     HohonuStation,
-    Positioned
+    Positioned,
+    UsgsFetched,
+    UsgsLocation,
+    UsgsLocations,
+    UsgsPage,
+    UsgsTimeSeries
 )
-from tidemark.gauges.vendors import Vendor
-from tidemark.geodesy.datums import Datum
-from tidemark.swot.aviso     import AvisoPass
-from tidemark.swot.schemas   import OpendapPass
-
-
-@fixture
-def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int, int]]:
-    """
-    Poses the process's limit on open files as the soft and hard pair a case
-    names through an indirect parameter, and records each limit a pool sets
-    in its place.
-
-    Returns:
-        The limits set, in the order they were set.
-    """
-    applied = []
-    monkeypatch.setattr(schemas, "getrlimit", lambda kind: request.param)
-    monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
-
-    return applied
-
-
-@fixture
-def waited(monkeypatch: MonkeyPatch) -> list[float]:
-    """
-    Records each wait a refused request would sleep through before it is
-    sent again, and each wait before the CO-OPS inventory is asked again,
-    in place of sleeping, on a clock every pace reads that moves on by each
-    wait recorded, so a host reopens once its wait is recorded.
-
-    Returns:
-        The waits in the order they were drawn, in seconds.
-    """
-    waits: list[float] = []
-    started            = monotonic()
-    monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
-    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
-    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
-
-    return waits
+from tidemark.gauges.vendors   import Vendor
+from tidemark.geodesy.datums   import Datum
+from tidemark.services         import pacing
+from tidemark.services.pacing  import Pace
+from tidemark.services.schemas import Fetched
+from tidemark.swot.aviso       import AvisoPass
+from tidemark.swot.exceptions  import Truncated
+from tidemark.swot.schemas     import OpendapPass
 
 
 @mark.parametrize("block", ["datums", "details"])
@@ -310,10 +284,10 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
     and read from its second answer, whether it went to the metadata API,
     the data inventory, or the Data API.
     """
-    session = answering(record, coops_throttled(), Answered(text="answered"))
+    answering(record, coops_throttled(), Answered(text="answered"))
 
     assert record.answered(record.service).text == "answered"
-    assert len(session.calls) == 2
+    assert len(answering.calls(record)) == 2
 
 
 @mark.parametrize(
@@ -649,13 +623,45 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
-def test_a_pool_for_no_request_still_holds_one_thread():
+def test_a_malformed_netrc_fails_a_usgs_request_naming_the_file(
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest]
+):
     """
-    Asserts that a pool opened for no request still runs one, since a pool
-    of no thread cannot be opened.
+    Asserts that a `~/.netrc` the standard library cannot read fails a
+    request to the API naming the file and the line it broke on, as an error
+    each fetch reports beside the gauge, before anything is sent.
     """
-    with Fetched.pool(0) as pool:
-        assert pool.submit(int).result() == 0
+    monkeypatch.setattr(
+        UsgsFetched,
+        "opened",
+        staticmethod(UsgsFetched.opened.__wrapped__)
+    )
+    netrc_path().write_text("machine\n", encoding="utf-8")
+
+    with raises(RequestException, match="does not parse at line 2"):
+        UsgsFetched.answered(f"{UsgsFetched.service}/continuous/items")
+
+    assert transport == []
+
+
+def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
+    answering   : Answering,
+    monkeypatch : MonkeyPatch,
+    waited      : list[float]
+):
+    """
+    Asserts that a request refused by a host that has answered nothing for
+    10 minutes raises at once rather than waiting for the host to reopen.
+    """
+    monkeypatch.setattr(pacing, "monotonic", lambda: 600)
+    Pace.paces[urlsplit(ErddapRecord.service).netloc] = Pace(answered=0)
+    answering(ErddapRecord, Answered(status_code=503))
+
+    with raises(HTTPError, match="503"):
+        ErddapRecord.answered(ErddapRecord.service)
+
+    assert (waited, len(answering.calls(ErddapRecord))) == ([], 1)
 
 
 @mark.parametrize(
@@ -714,10 +720,10 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
     reply the connection cut short partway, is sent again and read from its
     second answer, by every record, those of SWOT's two services among them.
     """
-    session = answering(record, failure, Answered(text="answered"))  # prose: ignore[inlinable-bindings]
+    answering(record, failure, Answered(text="answered"))
 
     assert record.answered("https://service.test/asked").text == "answered"
-    assert len(session.calls) == 2
+    assert len(answering.calls(record)) == 2
 
 
 @mark.parametrize(
@@ -761,6 +767,15 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
         param(ErddapRecord, ReadTimeout(), True, id="read timeout"),
         param(ErddapRecord, ConnectTimeout(), True, id="connect timeout"),
         param(ErddapRecord, ChunkedEncodingError(), True, id="cut short"),
+        param(AvisoPass, ChunkedEncodingError(), True, id="cut short at aviso"),
+        param(AvisoPass, Truncated(), True, id="a dods answer cut short"),
+        param(AvisoPass, Answered(status_code=404).refusal, False, id="an aviso 404"),
+        param(
+            ErddapRecord,
+            Truncated(),
+            False,
+            id = "a dods answer cut short at the erddap"
+        ),
         param(
             ErddapRecord,
             raised(Unreachable(), over=ConnectionResetError()),
@@ -799,7 +814,8 @@ def test_each_record_reads_which_failures_a_later_attempt_may_pass(
     body cut short, and a connection the service refused or dropped, whereas
     a status no attempt changes, a host the machine cannot resolve, and a
     certificate it cannot trust are not, and that only a CO-OPS record reads
-    the CO-OPS throttle's 403 as a refusal to retry.
+    the CO-OPS throttle's 403, and only an AVISO record a `.dods` answer cut
+    short, as a refusal to retry.
     """
     assert record.refused(error) is refused
 
@@ -936,23 +952,294 @@ def test_each_description_sits_on_the_field_it_documents(
     assert says in record.model_fields[field].description
 
 
-def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
+def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locations(
+    answering: Answering
+):
+    """
+    Asserts that the locations near a position are asked for inside a box a
+    thousandth of a degree from it each way, west, south, east, and north,
+    and that the tidal streams and the estuaries among them are kept.
+    """
+    answering(
+        UsgsLocations,
+        Answered(
+            body = {
+                "features": [
+                    usgs_feature("USGS-01"),
+                    usgs_feature("USGS-02", site_type="Stream"),
+                    usgs_feature("USGS-03", site_type="Estuary")
+                ]
+            }
+        )
+    )
+
+    found = UsgsLocations.from_position((-70.3817, 43.46163))
+
+    assert [location.identifier for location in found.tidal] == ["USGS-01", "USGS-03"]
+    assert found.matched is None
+    assert answering.calls(UsgsLocations)[0]["params"]["bbox"] == (
+        "-70.382700,43.460630,-70.380700,43.462630"
+    )
+
+
+def test_a_usgs_location_reads_its_gage_datum_and_position(answering: Answering):
+    """
+    Asserts that a location is asked for by its id and reads its altitude
+    in feet, the accuracy and the datum of that altitude, and its position
+    longitude first.
+    """
+    answering(UsgsLocation, Answered(body=usgs_feature()))
+    location = UsgsLocation.from_identifier("USGS-01049505")
+
+    assert (
+        location.identifier, location.altitude, location.accuracy,
+        location.position, location.on_navd88, location.tidal
+    ) == ("USGS-01049505", -0.9, 0.1, (-69.7694444444444, 44.2302777777778), True, True)
+    assert answering.calls(UsgsLocation)[0]["url"] == (
+        f"{UsgsFetched.service}/monitoring-locations/items/USGS-01049505"
+    )
+
+
+@mark.parametrize(
+    "answer, held, line",
+    [
+        param(
+            Answered(
+                status_code = 400,
+                text        = '{"code": "InvalidQuery", "description": "too large"}'
+            ),
+            None,
+            "400 for https://service.test/asked",
+            id = "another refusal"
+        ),
+        param(
+            Answered(
+                headers     = {"Retry-After": "1465"},
+                status_code = 429,
+                text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
+            ),
+            None,
+            "without an API key, which resets in 1465 seconds, and a key saved through "
+            "`mise run data:login:usgs` or set in API_USGS_PAT raises it",
+            id = "the hourly limit"
+        ),
+        param(
+            Answered(status_code=429),
+            None,
+            "which resets in an unstated number of seconds, and a key saved through "
+            "`mise run data:login:usgs` or set in API_USGS_PAT raises it",
+            id = "the hourly limit naming no reset"
+        ),
+        param(
+            Answered(headers={"Retry-After": "1465"}, status_code=429),
+            Source.ENVIRONMENT,
+            "past the hourly limit on requests with the key API_USGS_PAT supplies, "
+            "which resets in 1465 seconds",
+            id = "a keyed hourly limit"
+        ),
+        param(
+            Answered(reason="Forbidden", status_code=403),
+            Source.ENVIRONMENT,
+            "https://service.test/asked rejected the key API_USGS_PAT supplies (403 "
+            "Forbidden), so correct or unset it",
+            id = "a rejected variable"
+        ),
+        param(
+            Answered(reason="Forbidden", status_code=403),
+            Source.NETRC,
+            "https://service.test/asked rejected the key the api.waterdata.usgs.gov "
+            "entry in ~/.netrc supplies (403 Forbidden), so run `mise run "
+            "data:login:usgs` to save a new one",
+            id = "a rejected entry"
+        ),
+        param(
+            Answered(reason="Forbidden", status_code=403),
+            None,
+            "403 for https://service.test/asked",
+            id = "a keyless 403"
+        )
+    ]
+)
+def test_a_usgs_refusal_raises_at_once_naming_the_limit_or_the_key(
+    answer      : Answered,
     answering   : Answering,
+    held        : Source | None,
+    line        : str,
     monkeypatch : MonkeyPatch,
     waited      : list[float]
 ):
     """
-    Asserts that a request refused by a host that has answered nothing for
-    10 minutes raises at once rather than waiting for the host to reopen.
+    Asserts that a request the API refuses for any reason but its hourly
+    limit or a rejected key, such as a window longer than the collection
+    accepts, raises the refusal as it came, that the 429 past the limit
+    raises naming the seconds its `Retry-After` gives until the limit
+    resets, or an unstated number where it gives none, adding that a key
+    raises the limit where none was sent, and that the 403 rejecting a key
+    names where the key came from, each sent once, never waited on, and
+    never naming the key.
     """
-    monkeypatch.setattr(pacing, "monotonic", lambda: 600)
-    Pace.paces[urlsplit(ErddapRecord.service).netloc] = Pace(answered=0)
-    session = answering(ErddapRecord, Answered(status_code=503))
+    match held:
+        case Source.ENVIRONMENT : monkeypatch.setenv(UsgsLogin.variables, "s3cret")
+        case Source.NETRC       : stored(UsgsLogin.host, UsgsLogin.account, "s3cret")
 
-    with raises(HTTPError, match="503"):
-        ErddapRecord.answered(ErddapRecord.service)
+    answering(UsgsPage, answer)
 
-    assert (waited, len(session.calls)) == ([], 1)
+    with raises(HTTPError) as refused:
+        UsgsPage.collected(monitoring_location_id="USGS-01049505")
+
+    assert str(refused.value).endswith(line)
+    assert "s3cret" not in str(refused.value)
+    assert (len(answering.calls(UsgsPage)), waited) == (1, [])
+
+
+@mark.parametrize(
+    "variable, entry, key",
+    [
+        param("s3cret", None, "s3cret", id="variable"),
+        param(None, "saved", "saved", id="entry"),
+        param("s3cret", "saved", "s3cret", id="variable-first"),
+        param("", None, None, id="empty"),
+        param(None, None, None, id="unset")
+    ]
+)
+def test_a_usgs_request_carries_the_key_a_source_holds_in_one_header(
+    entry       : str | None,
+    key         : str | None,
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest],
+    variable    : str | None
+):
+    """
+    Asserts that a request to the API carries the key `API_USGS_PAT` holds,
+    or else the one the `~/.netrc` entry holds, in its `X-Api-Key` header
+    alone, never in its address and never as the HTTP Basic authorization
+    `requests` would read from that entry, and carries no such header where
+    neither holds a key, an empty variable holding none.
+    """
+    if variable is not None:
+        monkeypatch.setenv(UsgsLogin.variables, variable)
+    if entry:
+        stored(UsgsLogin.host, UsgsLogin.account, entry)
+
+    UsgsFetched.opened.__wrapped__(0).get(
+        f"{UsgsFetched.service}/continuous/items",
+        params = {"f": "json"}
+    )
+
+    (sent,) = transport
+
+    assert sent.headers.get(UsgsLogin.header) == key
+    assert "Authorization" not in sent.headers
+    assert not any(secret in sent.url for secret in ("s3cret", "saved"))
+
+
+@mark.parametrize(
+    "transport, address",
+    [
+        param([], "https://service.test/items", id="another host"),
+        param([], "http://api.waterdata.usgs.gov/ogcapi/v1/", id="plain http"),
+        param(
+            [(302, {"Location": "https://service.test/items"})],
+            "https://api.waterdata.usgs.gov/ogcapi/v1/",
+            id = "a redirect"
+        )
+    ],
+    indirect = ["transport"]
+)
+def test_the_usgs_key_reaches_no_other_host(
+    address     : str,
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest]
+):
+    """
+    Asserts that a USGS session sends the key to no address but the API's
+    host over HTTPS, whether a request names another host or plain HTTP or
+    the API redirects it elsewhere.
+    """
+    monkeypatch.setenv(UsgsLogin.variables, "s3cret")
+    UsgsFetched.opened.__wrapped__(0).get(address)
+
+    elsewhere = [
+        sent for sent in transport
+        if not sent.url.startswith(f"https://{UsgsLogin.host}/")
+    ]
+
+    assert elsewhere
+    assert all(UsgsLogin.header not in sent.headers for sent in elsewhere)
+
+
+def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Answering):
+    """
+    Asserts that a query sends the parameters every query shares with its
+    own on the first page alone, follows the address each page names as the
+    next, and reads every page's readings in the order they arrived, the
+    gage height in feet, the approval as whether USGS approved the reading,
+    and the qualifier codes as a list.
+    """
+    answering(
+        UsgsPage,
+        usgs_page(
+            (
+                "2026-03-01T00:00:00+00:00", 3.51, "Approved",
+                None, "2026-04-30T18:19:04.827271+00:00"
+            ),
+            following = "https://api.test/next"
+        ),
+        usgs_page(
+            (
+                "2026-03-01T00:06:00+00:00", 3.4, "Provisional",
+                ["FORCEINTERPOLATION"],
+                "2026-03-01T00:08:18+00:00"
+            )
+        )
+    )
+
+    frame = UsgsPage.collected(
+        monitoring_location_id = "USGS-01049505",
+        time = "2026-03-01T00:00:00Z/.."
+    )
+
+    assert frame.rows() == [
+        (
+            3.51,
+            utc(2026, 4, 30, 18, 19, 4, 827271),
+            utc(2026, 3, 1),
+            None, True
+        ),
+        (
+            3.4,
+            utc(2026, 3, 1, 0, 8, 18),
+            utc(2026, 3, 1, 0, 6),
+            ["FORCEINTERPOLATION"],
+            False
+        )
+    ]
+    assert [call["url"] for call in answering.calls(UsgsPage)] == [
+        f"{UsgsFetched.service}/continuous/items",
+        "https://api.test/next"
+    ]
+    assert answering.calls(UsgsPage)[0]["params"] == UsgsPage.asked | {
+        "monitoring_location_id": "USGS-01049505",
+        "time": "2026-03-01T00:00:00Z/.."
+    }
+    assert answering.calls(UsgsPage)[1]["params"] == {}
+
+
+def test_a_usgs_request_reads_its_answer_through_the_read_it_is_given(
+    answering: Answering
+):
+    """
+    Asserts that a request to the API reads the response it answers with
+    through the `read` a caller names, sending none of it as the query.
+    """
+    answering(UsgsPage, Answered(body={"features": []}))
+
+    assert UsgsPage.answered(
+        f"{UsgsPage.service}/continuous/items",
+        limit = "1",
+        read  = lambda response: response.json()["features"]
+    ) == []
+    assert answering.calls(UsgsPage)[0]["params"] == {"limit": "1"}
 
 
 def test_coops_roster_keeps_the_maine_stations(answering: Answering):
@@ -968,56 +1255,6 @@ def test_coops_roster_keeps_the_maine_stations(answering: Answering):
     assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
 
 
-@mark.parametrize(
-    ("requests", "running", "limits", "raised"),
-    [
-        (64, 0, (256, 10_000), []),
-        (512, 0, (256, 10_000), [(1152, 10_000)]),
-        (64, 100, (256, 10_000), [(456, 10_000)]),
-        (512, 0, (256, 1000), [(1000, 1000)]),
-        (512, 0, (4096, 10_000), [])
-    ],
-    ids = [
-        "the default fits", "raised", "raised for the threads running",
-        "held to the hard limit", "already high"
-    ],
-    indirect = ["limits"]
-)
-def test_a_pool_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
-    limits      : list[tuple[int, int]],
-    monkeypatch : MonkeyPatch,
-    raised      : list[tuple[int, int]],
-    requests    : int,
-    running     : int
-):
-    """
-    Asserts that a pool raises the process's soft limit on open files to two
-    for each request it sends and for each thread already running, such as
-    those of another pool open beside it, and 128 more, no further than the
-    hard limit, and leaves a limit already that high as it stands.
-    """
-    monkeypatch.setattr(schemas, "active_count", lambda: running)
-    Fetched.pool(requests).shutdown()
-
-    assert limits == raised
-
-
-@mark.parametrize("requests", [1, 24])
-def test_a_pool_holds_a_thread_for_each_request_so_all_are_in_flight_at_once(
-    requests: int
-):
-    """
-    Asserts that a pool runs every request it is opened for at once, each
-    waiting until every other has started before any finishes.
-    """
-    met = Barrier(requests, timeout=10)
-
-    with Fetched.pool(requests) as pool:
-        waits = [pool.submit(met.wait) for _ in range(requests)]
-
-    assert sorted(each.result() for each in waits) == list(range(requests))
-
-
 def test_each_record_asks_the_address_and_query_its_service_documents(
     answering: Answering
 ):
@@ -1026,24 +1263,29 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
     that service needs and carries a timeout, since a request without one
     can hang a rebuild indefinitely.
     """
-    roster = answering(
+    answering(
         CoopsRoster, coops_listing(("8418150", "ME"))
     )
-    station = answering(CoopsStation, coops_station())
-    gauge   = answering(HohonuStation, hohonu_page())
+    answering(CoopsStation, coops_station())
+    answering(HohonuStation, hohonu_page())
 
     CoopsRoster.from_service()
     CoopsStation.from_identifier("8419317")
     HohonuStation.from_station("hohonu-246")
 
-    assert roster.calls == [{
+    assert answering.calls(CoopsRoster) == [{
         "timeout": 60,
         "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
         "params": {"type": "waterlevels"}
     }]
-    assert station.calls[0]["params"] == {"expand": "details,datums", "units": "metric"}
-    assert station.calls[0]["url"].endswith("/stations/8419317.json")
-    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
+    assert answering.calls(CoopsStation)[0]["params"] == {
+        "expand" : "details,datums",
+        "units"  : "metric"
+    }
+    assert answering.calls(CoopsStation)[0]["url"].endswith("/stations/8419317.json")
+    assert answering.calls(
+        HohonuStation
+    )[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
 @mark.network
@@ -1086,6 +1328,99 @@ def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
 
 
 @mark.parametrize(
+    "begin, expected",
+    [
+        param("2007-10-01T05:00:00+00:00", utc(2007, 10, 1, 5), id="a series"),
+        param(None, None, id="no series")
+    ]
+)
+def test_a_usgs_series_reads_the_instant_its_first_reading_was_taken(
+    answering : Answering,
+    begin     : str | None,
+    expected  : datetime | None
+):
+    """
+    Asserts that the series metadata of a location's gage height is asked
+    for under the statistic USGS files a series of points under, and that a
+    location recording no such series reads as beginning at no instant.
+    """
+    answering(UsgsTimeSeries, usgs_series(begin))
+
+    assert UsgsTimeSeries.from_location("USGS-01049505").begin == expected
+    assert answering.calls(UsgsTimeSeries)[0]["params"] == {
+        "f": "json",
+        "monitoring_location_id" : "USGS-01049505",
+        "parameter_code"         : "00065",
+        "skipGeometry"           : "true",
+        "statistic_id"           : "00011"
+    }
+
+
+@mark.parametrize(
+    "method, surveyed",
+    [
+        param(
+            "GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System",
+            True,
+            id = "gnss"
+        ),
+        param("Differentially corrected Global Positioning System.", True, id="dgps"),
+        param("Interpolated from Digital Elevation Model", False, id="elevation model"),
+        param("Interpolated from topographic map", False, id="map"),
+        param(None, False, id="no method")
+    ]
+)
+def test_a_usgs_altitude_counts_as_surveyed_unless_usgs_interpolated_it(
+    method   : str | None,
+    surveyed : bool
+):
+    """
+    Asserts that a location's altitude reads as set by a survey wherever
+    USGS names a method that did not interpolate it from a map or a model.
+    """
+    assert UsgsLocation.model_validate(usgs_feature(method=method)).surveyed is surveyed
+
+
+@mark.parametrize(
+    "failure",
+    [
+        param(ReadTimeout("read timed out"), id="unanswered"),
+        param(ChunkedEncodingError("connection broken"), id="cut off"),
+        param(
+            raised(Unreachable("connection aborted"), over=ConnectionResetError()),
+            id = "dropped"
+        )
+    ]
+)
+def test_a_usgs_page_the_api_leaves_unanswered_or_cuts_off_is_sent_again(
+    answering : Answering,
+    failure   : Exception,
+    waited    : list[float]
+):
+    """
+    Asserts that a page the API leaves unanswered past the timeout, cuts off
+    partway, or drops the connection on is sent again to the same address
+    once the host reopens, after a wait drawn from the first second, and
+    read whole.
+    """
+    answering(
+        UsgsPage,
+        failure,
+        usgs_page(
+            (
+                "2026-03-01T00:00:00+00:00", 3.5, "Approved",
+                None, "2026-04-30T18:19:04+00:00"
+            )
+        )
+    )
+
+    assert UsgsPage.collected(monitoring_location_id="USGS-01049505").height == 1
+    assert answering.calls(UsgsPage)[0] == answering.calls(UsgsPage)[1]
+    assert len(waited) == 1
+    assert 0 <= waited[0] <= 1
+
+
+@mark.parametrize(
     "header, slept",
     [
         param("30", 30.5, id="seconds"),
@@ -1107,7 +1442,7 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     until a date, or after none where the header cannot be read, lengthened
     by the wait drawn from the window, here half of its first second.
     """
-    session = answering(
+    answering(
         ErddapRecord,
         Answered(headers={"Retry-After": header}, status_code=429),
         Answered(text="answered")
@@ -1115,7 +1450,7 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     monkeypatch.setattr(wait.random, "uniform", lambda low, high: high / 2)
 
     assert ErddapRecord.answered(ErddapRecord.service).text == "answered"
-    assert (waited, len(session.calls)) == ([slept], 2)
+    assert (waited, len(answering.calls(ErddapRecord))) == ([slept], 2)
 
 
 def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
@@ -1143,7 +1478,7 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
             '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
         ]
     )
-    server = answering(
+    answering(
         ErddapCatalog,
         Answered(
             content = b"\n".join(
@@ -1157,8 +1492,10 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
     )
     carried = ErddapCatalog.from_service()
 
-    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
-    assert "allDatasets" in server.calls[1]["url"]
+    assert "sea_surface_height_above_geopotential_datum" in answering.calls(
+        ErddapCatalog
+    )[0]["url"]
+    assert "allDatasets" in answering.calls(ErddapCatalog)[1]["url"]
     assert [dataset.identifier for dataset in carried.datasets] == [
         "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
     ]

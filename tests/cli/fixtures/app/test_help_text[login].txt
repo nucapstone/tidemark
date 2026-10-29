@@ -7,4 +7,7 @@ Logs in to a service a fetch reads from, saving the login to ~/.netrc.
 │            Level 3 file.                                                     │
 │ earthdata  Logs in to NASA Earthdata, or names the source that already       │
 │            supplies a login.                                                 │
+│ usgs       Logs in to USGS with a Water Data API key, which raises the API's │
+│            hourly limit on requests, or names the source that already        │
+│            supplies one.                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯

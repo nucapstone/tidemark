@@ -1,12 +1,12 @@
 """
 Defines a small set of analysis steps the pipeline's tests run in place of
 the real ones. The set covers the kinds of step the shipped modules do not
-carry, meaning a step standing for a fetch with its caching turned off, a
-step supplying the path a table is saved to, a step returning a table that
-is checked against a pandera schema, then kept as a Parquet file and saved
-to that path through the adapters `tidemark.pipeline.adapters` holds, and a
-step returning a record checked against a Pydantic model. Every step but the
-fetch opts in to reading its kept result back.
+carry, meaning a step standing for the snapshot of a fetch, computed on
+every run, a step supplying the path a table is saved to, a step returning a
+table that is checked against a pandera schema, then kept as a Parquet file
+and saved to that path through the adapters `tidemark.pipeline.adapters`
+holds, and a step returning a record checked against a Pydantic model. Every
+step but the fetch is read back on a later run.
 """
 
 from hamilton import registry
@@ -84,7 +84,7 @@ class HeightSchema(StepSchema):
 HeightFrame = DataFrame[HeightSchema]
 
 
-@cache(behavior="disable")
+@cache(behavior="recompute")
 def granules(config: PipelineConfig) -> list[str]:
     """
     Lists one granule name per pass, standing in for a fetch whose files sit
@@ -93,7 +93,6 @@ def granules(config: PipelineConfig) -> list[str]:
     return [f"{config.collection_short_name}_{index:03d}" for index in range(2)]
 
 
-@cache(behavior="default")
 def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
     """
     Prefixes each granule with its collection, standing in for a step that
@@ -104,7 +103,6 @@ def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
 
 # The installed decorator takes an `importance` and a `target` alone, whatever
 # its docstring says about a model argument, so the model is the return annotation.
-@cache(behavior="default")
 @h_pydantic.check_output(importance="fail")
 def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
     """
@@ -114,7 +112,6 @@ def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
     return Coverage(collection=config.collection_short_name, granules=len(collected))
 
 
-@cache(behavior="default")
 def samples_path(config: PipelineConfig) -> str:
     """
     Supplies the path the samples table is saved to, creating its
@@ -127,7 +124,6 @@ def samples_path(config: PipelineConfig) -> str:
     return str(directory / "samples.parquet")
 
 
-@cache(behavior="default")
 @cache(format="polars_parquet", target_="samples")
 @save_to.polars_parquet(file=source("samples_path"), output_name_="saved_samples")
 # `h_pandera.check_output` reads the schema off the return annotation, as the

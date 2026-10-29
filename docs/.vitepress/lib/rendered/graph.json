@@ -19,7 +19,7 @@
                 "`vendor`, where filled, is `brown`, `greenstream`, `hohonu`, or `usgs`",
                 "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
                 "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
-                "It carries no column beyond its 23, each of its declared type or one that casts to it"
+                "It carries no column beyond its 24, each of its declared type or one that casts to it"
             ]
         },
 
@@ -29,8 +29,9 @@
         "kind"     : "object",
         "name"     : "catalog",
         "promises" : null,
-        "says"  : "Reads the station catalog the package ships from `stations.parquet`",
-        "reads" : []
+        "says"     :
+            "Reads the station catalog the package ships from `stations.parquet`, on every run",
+        "reads"    : []
     },
     {
         "kind" : "table",
@@ -109,6 +110,22 @@
         "reads": ["crossings"]
     },
     {
+        "kind"     : "object",
+        "name"     : "geoid",
+        "promises" : null,
+        "says"     :
+            "Takes a snapshot of the GEOID18 grid `tidemark fetch geoid` keeps in `data/geoid/`, on every run, one listing no file where the fetch has kept none",
+        "reads"    : []
+    },
+    {
+        "kind"     : "object",
+        "name"     : "gnss",
+        "promises" : null,
+        "says"     :
+            "Takes a snapshot of the Nevada Geodetic Laboratory's table of MIDAS velocities `tidemark fetch gnss` keeps in `data/gnss/`, on every run, one listing no file where the fetch has kept none",
+        "reads"    : []
+    },
+    {
         "kind" : "table",
         "name" : "ground_tracks",
 
@@ -153,7 +170,7 @@
             ]
         },
 
-        "reads": ["crossings", "nearby", "stations"]
+        "reads": ["crossings", "geoid", "gnss", "samples", "stations"]
     },
     {
         "kind" : "table",
@@ -175,18 +192,18 @@
     },
     {
         "kind"     : "object",
-        "name"     : "nearby",
+        "name"     : "parts",
         "promises" : null,
         "says"     :
-            "Gathers every Level 3 and Level 2 Unsmoothed sample of the samples table within `radius_m` of a gauge, as `SampleSchema.selected` reads each level, marking each sample that meets every condition as usable",
-        "reads"    : ["samples", "stations"]
+            "Takes a snapshot of the parts `tidemark fetch swot` kept of the file the settings name, on every run",
+        "reads"    : ["catalog"]
     },
     {
         "kind"     : "object",
         "name"     : "samples",
         "promises" : null,
         "says"     :
-            "Brings the samples table up to date with the parts each fetch kept, as `Samples.update` sets out, reading on every processor core at once each part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file whose samples file is missing or out of date, and starting no process where none is",
+            "Brings the samples table up to date with the parts each fetch kept, as `Samples.update` sets out, reading on every processor core at once each part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file whose samples file is missing or out of date, and starting no process where none is, then takes a snapshot of its folder, on every run",
         "reads"    : ["catalog"]
     },
     {
@@ -214,7 +231,7 @@
             ]
         },
 
-        "reads": ["heights", "nearby"]
+        "reads": ["heights", "samples", "stations"]
     },
     {
         "kind"     : "table",
@@ -233,7 +250,7 @@
                 "`vendor`, where filled, is `brown`, `greenstream`, `hohonu`, or `usgs`",
                 "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
                 "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
-                "It carries no column beyond its 23, each of its declared type or one that casts to it"
+                "It carries no column beyond its 24, each of its declared type or one that casts to it"
             ]
         },
         "reads"    : ["catalog"]
@@ -258,7 +275,7 @@
                 "`vendor`, where filled, is `brown`, `greenstream`, `hohonu`, or `usgs`",
                 "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
                 "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
-                "It carries no column beyond its 23, each of its declared type or one that casts to it"
+                "It carries no column beyond its 24, each of its declared type or one that casts to it"
             ]
         },
 
@@ -269,7 +286,7 @@
         "name" : "tracks",
 
         "says":
-            "Reads the nadir track of every pass `tidemark fetch swot` kept, from the collection and the file the settings name, one row per line of each pass, reading the passes on every processor core at once",
+            "Reads the nadir track of every pass `tidemark fetch swot` kept, from each part the snapshot of the fetch lists, one row per line of each pass, reading the parts on every processor core at once",
 
         "promises": {
             "model"     : "TrackSchema",
@@ -281,6 +298,6 @@
             ]
         },
 
-        "reads": ["catalog"]
+        "reads": ["parts"]
     }
 ]

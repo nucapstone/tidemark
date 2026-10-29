@@ -315,6 +315,12 @@
     "meanings": [
         {
             "color" : null,
+            "role"  : "cite",
+            "says"  :
+                "The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the rule a list of sources opens on and the arrow back to the citation a reader followed."
+        },
+        {
+            "color" : null,
             "role"  : "deep",
             "says"  :
                 "The color a link takes while the pointer rests on it, and the color of a link on a tinted ground."
@@ -868,6 +874,7 @@
     },
 
     "roles": {
+        "cite"     : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
         "deep"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
         "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
         "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
@@ -911,7 +918,8 @@
                 "light" : "celadon-deep"
             },
 
-            "deep": {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
+            "cite" : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
+            "deep" : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
             "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
             "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
             "link": {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
@@ -994,6 +1002,7 @@
             "cashmere-text"   : "var(--tm-cashmere)",
             "celadon-shown"   : "var(--tm-celadon)",
             "celadon-text"    : "var(--tm-celadon)",
+            "cite"            : "var(--tm-ube-lift)",
             "deep"            : "var(--tm-toronto-pale)",
             "elevated"        : "var(--tm-dark-lift)",
             "ink"             : "var(--tm-ground)",
@@ -1020,6 +1029,7 @@
             "cashmere-text"   : "var(--tm-cashmere-deep)",
             "celadon-shown"   : "var(--tm-celadon-ink)",
             "celadon-text"    : "var(--tm-celadon-deep)",
+            "cite"            : "var(--tm-ube-ink)",
             "deep"            : "var(--tm-toronto-deep)",
             "elevated"        : "var(--tm-ground)",
             "ink"             : "var(--tm-dark)",
@@ -1054,6 +1064,7 @@
             "cashmere-text"   : "#e3c3a3",
             "celadon-shown"   : "#8cc5a3",
             "celadon-text"    : "#8cc5a3",
+            "cite"            : "#9e97d5",
             "deep"            : "#9babd3",
             "elevated"        : "#232323",
             "ink"             : "#f2f1ee",
@@ -1077,6 +1088,7 @@
             "cashmere-text"   : "#5c4e40",
             "celadon-shown"   : "#4c6d59",
             "celadon-text"    : "#364f40",
+            "cite"            : "#5a5387",
             "deep"            : "#37497b",
             "elevated"        : "#f2f1ee",
             "ink"             : "#1a1a1a",
@@ -1134,7 +1146,7 @@
         ],
 
         "ube"      : ["series 4"],
-        "ube-ink"  : ["ube-shown · light", "ube-text · light"],
-        "ube-lift" : ["ube-shown · dark", "ube-text · dark"]
+        "ube-ink"  : ["cite · light", "ube-shown · light", "ube-text · light"],
+        "ube-lift" : ["cite · dark", "ube-shown · dark", "ube-text · dark"]
     }
 }

@@ -235,8 +235,8 @@ export function reduced(usable: readonly Sample[], reduction: Reduction, resampl
  * Separates out the samples within the radius `settings` names, then those
  * among them over a surface it admits and at least its coast distance out to
  * sea, where a coast distance of zero keeps every sample, and a sample whose
- * file states no coast distance is kept, as `nearby` in `tidemark.swot.steps`
- * keeps one.
+ * file states no coast distance is kept, as `Samples.nearby` in
+ * `tidemark.swot.samples` keeps one.
  */
 export function selected({ coast, radius, surfaces }: Settings): Selected {
   const within = SAMPLES.filter(sample => sample.distance <= radius)

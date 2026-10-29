@@ -42,7 +42,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 - A pass whose record names no address on the service, or that the service answers with a 404, downloads whole from PO.DAAC's archive instead and is cut to the same window and variables, so a part of either kind reads to the same samples. With any of the three logins, the fetch reads the pass from `archive.swot.podaac.earthdata.nasa.gov` through one redirect, which the `Authorization` header does not survive and need not, since only the first request authorizes.
 - A pass listed over the box on a track with no line crossing it is kept as a file holding no line, cut from the pass's first line, so the next fetch skips it.
 - The passes land in a directory under `data/swot/` named for their level and their file, `l2/expert`, `l2/unsmoothed`, or `l3/unsmoothed`, one file per pass under the archive's name for it, with a `manifest.json` recording the version, the reach, the box, and the variables each part keeps, beside the collection and the file for a Level 2 directory. Those variables include a few the samples table leaves out, such as the flags of rain and ice, so every part a release carries still matches the manifest. A gauge the catalog gains inside the box leaves that manifest as it was, so the next fetch requests nothing and reads every pass's samples again with the new gauge's. A gauge outside the box widens it, which empties the directory once the fetch starts, as a change of reach or a table reading another variable does, so the next fetch requests every pass again.
-- A pass with a newer file in the archive loses the part kept from its older one, so no pass is read twice.
+- A pass with a newer file in the archive loses the part kept from its older one, so no pass is read twice, and the fetch records the newer file in place of the older one, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 ## Fetching the Passes
 
@@ -51,6 +51,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 The fetch logs in from any of the three places [Save the Earthdata Login](../reproduce/clone.md#save-the-earthdata-login) names. Each request goes through its thread's session, which sends the login's token as a bearer token and keeps the cookies the service sets once it has checked the token, and the OPeNDAP service accepts that token without a redirect, as OPeNDAP's guide to [authenticating with an Earthdata Login token](https://opendap.github.io/documentation/tutorials/ClientAuthenticationWithEDLTokens.html) sets out.
 
 - A rerun requests only the passes published since and any whose request failed, then reads the samples of those passes and of any other pass whose samples file is out of date.
+- An option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) seeds nothing and requests every pass of each file again, replacing every part held.
 - A pass that fails leaves the others in place, and a response still cut short once the service is asked again, or holding another number of lines than the request named, fails its pass and leaves no part behind.
 - A request either service never answers, or answers with a 429, 502, 503, or 504, is sent again once that service reopens, at the pace its refusals set, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out for every source, whereas the 500 PO.DAAC's service answers a refused login with fails its pass at once. A pass downloaded whole from PO.DAAC's archive goes through `earthaccess`, which tries each file up to three times itself.
 
@@ -69,8 +70,10 @@ AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.av
 
 - The server delivers in proportion to the requests in flight, from 0.23 MB a second for one to 7.7 MB for 64, so the fetch requests every pass at once unless an option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) caps the count, under the login [`mise run data:login:aviso`](../reproduce/clone.md#save-the-aviso-login) saves.
 - Every request goes through a session the fetch holds over HTTPS alone, with pydap reading each answer, since pydap's own client retries a failed connection over plain HTTP, which would send the login unencrypted.
+- While many passes are in flight, the server cuts some answers short before all their data arrives. The fetch decodes each answer carrying data in the attempt that requests it, so an answer cut short counts as a refusal, as a 503 or a dropped connection does. The request is then sent again once the server reopens, at the pace its refusals set, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out for every source.
 - Each part keeps the variables the samples table reads as the product stores them, compressed with deflate as the product's own files are, and is written under `.partial` before it lands in `l3/unsmoothed`, so a fetch stopped partway leaves nothing behind.
 - A part whose file the catalog no longer lists is removed, as a Level 2 part is once the archive makes a newer file of its pass.
+- Each part keeps the `temporality` its file carries, `reproc` or `forward`, which the samples table reads into a column of its own. A part reading `forward` is requested again once the catalog lists its pass under `reproc`, since a file's name carries no directory, and the fetch records the replacement, as [The Weekly Release](index.md#the-weekly-release) sets out. The Level 3 file's `manifest.json` records the global attributes each part keeps beside its variables, so a directory of parts kept without `temporality` is emptied once the fetch starts and fetched again, and a release whose parts lack it seeds nothing.
 
 ### The AVISO License
 
@@ -78,7 +81,7 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 - Each part holds only the lines and the pixels of a pass within reach of a gauge and the variables the table reads, which the project reads as a Value-Added Product, modified from the product while keeping its data structure (*§1c*).
 - [`mise run gha:roll`](../reproduce/tasks.md#github-actions) therefore packs the parts into each weekly release, never a file as AVISO serves it, beneath a `CREDITS.md` naming AVISO as the producer and CNES as the licensor, the product's citation and DOI, the license, and a statement that the data were modified (*§3.1*), beside §3.2 itself.
-- A figure or a statistic computed from the Level 3 parts is published credited the same way, through the product's entry in `docs/references.bib`[^aviso2024], implying no endorsement by either (*§2.6*).
+- A figure or a statistic computed from the Level 3 parts is published citing the product's entry in `docs/references.bib`[^aviso2024], with the license and the statement that the project modified the data set out once in [Credits](index.md#credits) on the Data overview, implying no endorsement by either (*§2.6*).
 
 ### The Local Machine
 
@@ -88,7 +91,7 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 ## The Samples Table
 
-The samples table holds one row per sample within reach of a gauge across every pass of the three files, kept in `data/swot/samples/` as one Parquet file per part, named for the part, and [`tidemark run`](../reproduce/commands.md#tidemark-run) reads every file of the folder as one table through a single scan. Each row names its level and its file, `l2` or `l3` beside `Expert` or `Unsmoothed`, and the analysis reads the Level 3 and the Level 2 Unsmoothed rows for their heights and the Expert rows for the load tide each Level 3 sample takes. The folder is brought up to date before anything reads it, by [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) once it has fetched each file, by `tidemark run` in the step ahead of the one gathering the samples near each gauge, and by [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), each reading on its own processor core every part whose file is missing or out of date and starting no process where none is.
+The samples table holds one row per sample within reach of a gauge across every pass of the three files, kept in `data/swot/samples/` as one Parquet file per part, named for the part, and [`tidemark run`](../reproduce/commands.md#tidemark-run) reads every file of the folder as one table through a single scan. Each row names its level and its file, `l2` or `l3` beside `Expert` or `Unsmoothed`, and the analysis reads the Level 3 and the Level 2 Unsmoothed rows for their heights and the Expert rows for the load tide each Level 3 sample takes. The folder is brought up to date before anything reads it, by [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) once it has fetched each file, by `tidemark run` in its `samples` step, ahead of the steps reading the samples near each gauge, and by [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), each reading on its own processor core every part whose file is missing or out of date and starting no process where none is.
 
 - The folder's `manifest.json` records what every file is read with, meaning each fetch's manifest, the position of every gauge, the SHA-256 digest of the source of each `tidemark` module the read runs or takes a record from, and the versions of `polars`, `xarray`, `netCDF4`, `numpy`, and `pandera`, so a change to any of them empties the folder and every part is read again.
 - Each file records in its Parquet metadata the SHA-256 digest of the part it was read from and, for an Unsmoothed part, that of the Expert part its corrections come from, so a part holding other bytes under the same name, such as a Level 3 file AVISO has processed again, or whose Expert part changed, is read again. The time a file was written plays no part, since a part seeded from a release carries the tar's fixed time.
@@ -146,6 +149,7 @@ Each Level 2 height's quality flag is a set of bits naming what lowered the qual
 | `ssh_karin_quality` | *The quality band `ssh_karin_qual` falls in* |
 | `ssh_karin_uncert` | *The one-sigma random error in meters of either sea surface height* |
 | `ssha_unfiltered` | *The sea surface height anomaly in meters, calibrated and edited and with every correction applied* |
+| `temporality` | *The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones* |
 | `time` | *The instant the sample was measured at, in UTC* |
 
 <!-- /tidemark-tables-passes -->
@@ -166,7 +170,7 @@ AVISO builds its Level 3 product from the same Level 2 low rate product, applyin
 
 ## The Nadir Tracks
 
-Every Expert pass also carries, for each line across its swaths, the point directly beneath the satellite, the direction it was flying, and the instant the line was measured. The analysis's `tracks` step reads that track out of every Expert part the fetch kept on each run, and [Distance Across the Swath](../methods/schedule.md#distance-across-the-swath) measures how far each gauge sits from it. The pass schedule also ships each pass's ground track near a gauge as [`ground_tracks.parquet`](../methods/schedule.md#ground-tracks-parquet). [`mise run docs:render`](../reproduce/tasks.md#docs) writes the track's columns below from `TrackSchema`.
+Every Expert pass also carries, for each line across its swaths, the point directly beneath the satellite, the direction it was flying, and the instant the line was measured. The analysis's `tracks` step reads that track out of every Expert part the fetch kept, again whenever a part or a setting the fetch's request records changes, and [Distance Across the Swath](../methods/schedule.md#distance-across-the-swath) measures how far each gauge sits from it. The pass schedule also ships each pass's ground track near a gauge as [`ground_tracks.parquet`](../methods/schedule.md#ground-tracks-parquet). [`mise run docs:render`](../reproduce/tasks.md#docs) writes the track's columns below from `TrackSchema`.
 
 <!-- tidemark-tables-tracks -->
 
@@ -184,4 +188,4 @@ Every Expert pass also carries, for each line across its swaths, the point direc
 
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 
-[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>. "The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.
+[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>.

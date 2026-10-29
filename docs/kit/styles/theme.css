@@ -33,6 +33,7 @@
   --color-toronto-mid: var(--tm-toronto-mid);
   --color-toronto-night: var(--tm-toronto-night);
   --color-toronto-pale: var(--tm-toronto-pale);
+  --color-cite: var(--tm-cite);
   --color-deep: var(--tm-deep);
   --color-elevated: var(--tm-elevated);
   --color-ink: var(--tm-ink);
@@ -79,6 +80,7 @@
   --text-fit-sample: var(--tm-fit-sample);
   --tint-band: var(--tm-tint-band);
   --tint-card: var(--tm-tint-card);
+  --tint-cloth: var(--tm-tint-cloth);
   --tint-land: var(--tm-tint-land);
   --tint-track: var(--tm-tint-track);
   --transition-duration-compute: var(--tm-time-compute);

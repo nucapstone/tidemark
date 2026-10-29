@@ -11,6 +11,7 @@ Every request ***Tidemark*** sends to a public service is answered in that servi
 | The NERACOOS ERDDAP | [`ErddapCatalog`](#erddapcatalog), [`ErddapDataset`](#erddapdataset), [`ErddapVariables`](#erddapvariables) | The [ERDDAP documentation](https://data.neracoos.org/erddap/information.html) on its `allDatasets` table and its `info` responses |
 | NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
 | The Hohonu dashboard | [`HohonuStation`](#hohonustation), [`HohonuSensor`](#hohonusensor) | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
+| The USGS Water Data API | [`UsgsLocations`](#usgslocations), [`UsgsLocation`](#usgslocation), [`UsgsTimeSeries`](#usgstimeseries), [`UsgsPage`](#usgspage) | The [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/) on its `monitoring-locations`, `time-series-metadata`, and `continuous` collections |
 | PO.DAAC | [`Granule`](#granule), [`OpendapPass`](#opendappass) | The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) on the UMM record NASA Earthdata's search returns for each granule, and the [DAP4 specification](https://opendap.github.io/dap4-specification/DAP4.html) on the metadata response PO.DAAC's OPeNDAP service answers for each pass |
 | AVISO | [`AvisoPass`](#avisopass) | The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/tds/current/userguide/basic_client_catalog.html) on the `urlPath` of each `dataset` AVISO's THREDDS catalog lists, and the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) on the name each file takes (§3.3) |
 
@@ -122,6 +123,46 @@ One gauge's sensors and position as the Hohonu dashboard holds them, which is th
 | `longitude` | number | *Where the gauge sits in degrees east* |
 | `sensors` | list of `HohonuSensor` | *Every sensor installed at the gauge, which the page data spells `installation_sensors`* |
 
+### `UsgsLocation`
+
+One USGS monitoring location, as a feature of the API's `monitoring-locations` collection describes it, whose altitude is the gage datum a USGS gauge's gage height is measured above.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `latitude` | number | *Where the location sits in degrees north, the second coordinate of the feature's point* |
+| `longitude` | number | *Where the location sits in degrees east, the first coordinate of the feature's point* |
+| `accuracy` | number or empty | *How far the altitude may be off in feet, which the collection documents as half the contour interval for an altitude read off a map* |
+| `altitude` | number or empty | *The altitude of the location in feet above `vertical_datum`, which is empty where USGS records none* |
+| `identifier` | text | *The monitoring location id, the agency code and the site number joined by a hyphen, such as `USGS-01049505`* |
+| `method` | text or empty | *How USGS set the altitude, such as `Interpolated from Digital Elevation Model`* |
+| `site_type` | text | *The hydrologic setting the collection names for the location, such as `Tidal stream` or `Estuary`* |
+| `vertical_datum` | text or empty | *The datum the altitude is referenced to, which the collection spells `NAVD88` for NAVD 88* |
+
+### `UsgsLocations`
+
+The USGS monitoring locations inside one box, as features of the API's `monitoring-locations` collection.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `locations` | list of `UsgsLocation` | *Every location the box holds, which the collection lists as `features`* |
+
+### `UsgsPage`
+
+One page of the gage heights the API's `continuous` collection answers a query with, beside the address of the next page, where the query holds more readings than one page carries.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `following` | text or empty | *The address of the next page, which the page's `links` name under the relation `next`, and which is empty on the last page* |
+| `readings` | list of map from text to text or list of text or empty | *The properties of every reading the page carries, one for each of the page's `features`* |
+
+### `UsgsTimeSeries`
+
+The gage heights one USGS monitoring location records at its own interval, as the API's `time-series-metadata` collection describes the series whose statistic is `00011`, the code USGS gives a series of individual points.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `begin` | date and time or empty | *The instant of the series' first reading, which is empty where the location records no such series* |
+
 ### `Granule`
 
 One pass as the listing NASA Earthdata returns describes it, read from the UMM record `earthaccess.search_data` hands back for each granule.
@@ -156,6 +197,6 @@ One pass of the Level 3 Unsmoothed product as AVISO's THREDDS catalog lists it, 
 | `cycle_number` | whole number | *The cycle the pass belongs to, which the file's name carries as the handbook spells it (§3.3)* |
 | `pass_number` | whole number | *The pass within its cycle, which the file's name carries after its cycle* |
 | `path` | text | *The path the catalog gives the pass's file as the `urlPath` of its `dataset`, which follows the server's `fileServer` and `dodsC` services alike* |
-| `stream` | text | *The directory the catalog lists the file under, `forward` or `reproc`* |
+| `stream` | `Temporality` | *The directory the catalog lists the file under, `forward` or `reproc`* |
 
 <!-- /tidemark-records -->

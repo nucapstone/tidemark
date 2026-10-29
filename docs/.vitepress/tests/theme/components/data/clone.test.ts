@@ -22,7 +22,9 @@ import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/data/hol
 import * as clone                         from '../../../../lib/shared/data/clone.ts'
 import { FreshClone }                      from '../../../../theme/components/data/clone.ts'
 import { cloned, overview }                from '../../../common/front/front.ts'
-import { after, test }                     from '../../../common/harness/mounting.ts'
+import { after, reloading, test }          from '../../../common/harness/mounting.ts'
+
+reloading()
 
 Object.assign(site.frontmatter, overview)
 
