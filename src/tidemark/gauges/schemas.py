@@ -2,41 +2,41 @@
 Holds one typed record per response the station catalog and the gauge fetch
 read, covering the dataset listing the NERACOOS ERDDAP publishes about
 its own holdings and the information table it keeps for each dataset, the
-station listing and the single-station response the NOAA CO-OPS metadata API
-returns, the inventory of each NOAA station's readings and the water levels
-its Data API answers with, and the page the Hohonu dashboard renders for a
-gauge. Each record carries the request that returns it and reads the values
+station listing and the single-station response the NOAA CO-OPS metadata
+API returns, the inventory of each NOAA station's readings and the water
+levels its Data API answers with, and the page the Hohonu dashboard renders
+for a gauge, beside the monitoring locations, the gage height series
+metadata, and the pages of gage heights the USGS Water Data API answers
+with. Each record carries the request that returns it and reads the values
 the catalog stores out of its own fields through a property. `tidemark
 catalog` and the `data:catalog` task make those requests when they rebuild
-`stations.parquet`, and `tidemark fetch gauges` reads the information table,
-the inventory, and the water levels.
+`stations.parquet`, reading the monitoring locations among them, and
+`tidemark fetch gauges` reads the information table, the inventory, the
+water levels, and the gage heights.
 """
 
-from collections.abc    import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
-from datetime           import UTC, date, datetime, timedelta
-from erddapy            import ERDDAP
-from functools          import cache
-from importlib.metadata import metadata
-from io                 import StringIO
-from polars             import DataFrame, col, datetime_ranges, read_csv
-from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, field_validator
-from pydantic_core      import from_json
-from requests           import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
-from requests.exceptions   import ChunkedEncodingError
-from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
-from tenacity              import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
-from tenacity              import stop_any, wait_fixed
-from threading             import active_count, get_ident
-from typing                import Annotated, ClassVar, Literal, Self
-from urllib.parse          import urlsplit
+from collections.abc import Callable
+from datetime        import UTC, date, datetime, timedelta
+from erddapy         import ERDDAP
+from functools       import cache
+from http            import HTTPStatus
+from io              import StringIO
+from netrc           import NetrcParseError
+from polars          import DataFrame, Float64, List, String, col, concat, datetime_ranges, read_csv
+from pydantic        import AliasPath, AwareDatetime, BeforeValidator, Field, field_validator
+from pydantic_core   import from_json
+from requests        import HTTPError, RequestException, Response, Session
+from tenacity        import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
+from typing          import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
-from tidemark.gauges.exceptions import Unlisted
-from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
-from tidemark.gauges.pacing     import Pace
-from tidemark.gauges.vendors    import Vendor
-from tidemark.geodesy.datums    import Datum
+from tidemark.credentials.entries import NetrcFile
+from tidemark.credentials.logins  import UsgsLogin
+from tidemark.gauges.exceptions   import Unlisted
+from tidemark.gauges.frames       import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.gauges.vendors      import Vendor
+from tidemark.geodesy.datums      import Datum
+from tidemark.services.schemas    import Fetched, Retrieved
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
 # API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
@@ -48,14 +48,6 @@ Accepted = Annotated[
     )
 ]
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
-
-
-class Retrieved(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
-    """
-    The options every record read out of a service's response shares,
-    passing over any field the service adds beyond the record's own and
-    holding each value as the service gave it.
-    """
 
 
 class CoopsEntry(Retrieved):
@@ -74,6 +66,41 @@ class CoopsEntry(Retrieved):
     The two-letter state code the listing carries, which is absent where the
     listing files none.
     """
+
+
+class CoopsFetched(Fetched):
+    """
+    A record one of the CO-OPS services answers with, the metadata API, the
+    data inventory, and the Data API alike, every request to which is sent
+    again wherever the CO-OPS throttle refuses it.
+
+    CO-OPS limits the requests it accepts from one caller while its services
+    are under heavy load, naming no rate, and refuses a request it limits
+    with a 403 whose `x-amzn-ErrorType` header reads `ForbiddenException`
+    and which carries no `Retry-After`. Such a request narrows the host's
+    `Pace` and is sent again as `patience` sets out for every refusal.
+    """
+
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every record does, or the 403 of the CO-OPS throttle.
+        """
+        return super().refused(error) or cls.throttled(error)
+
+    @staticmethod
+    def throttled(error: BaseException) -> bool:
+        """
+        Reads whether `error` is the 403 CO-OPS answers a caller sending too
+        many requests with.
+        """
+        return (
+            isinstance(error, HTTPError)
+            and error.response             is not None
+            and error.response.status_code     == 403
+            and error.response.headers.get("x-amzn-ErrorType") == "ForbiddenException"
+        )
 
 
 class CoopsStretch(Retrieved):
@@ -126,456 +153,6 @@ class CoopsStretch(Retrieved):
         return given.replace(tzinfo=UTC)
 
 
-class Fetched(Retrieved):
-    """
-    A record that one request to a public service returns.
-
-    Every record below reaches its service the same way, so the request
-    lives here once. A subclass names the address it starts from, or
-    inherits it from an intermediate base holding the one address a whole
-    service answers at, and names how to read the values out of the response
-    where they do not arrive as plain JSON. A subclass whose service needs a
-    session of another kind declares its own `opened`.
-
-    A response the service refuses raises `HTTPError` before any field is
-    read.
-
-    Every request to one host goes through the `Pace` that host's refusals
-    set, and `patience` sends a request again wherever `refused` reads its
-    failure, or the failure of reading its answer, as one a later attempt
-    may pass, once the host reopens, until the host has answered nothing for
-    10 minutes or the request has been refused on 10 attempts, when the last
-    failure raises.
-    """
-
-    patience : ClassVar[Retrying]       = Retrying(reraise=True)
-    refusals : ClassVar[frozenset[int]] = frozenset({429, 500, 502, 503, 504})
-    service  : ClassVar[str]
-
-    @staticmethod
-    @cache
-    def addresses() -> frozendict[str, str]:
-        """
-        Reads the addresses `[project.urls]` names, as the installed
-        package's metadata carries them, keyed by their labels, such as
-        `Repository`.
-        """
-        return frozendict(
-            url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
-        )
-
-    @classmethod
-    def answered[T = Response](
-        cls,
-        url      : str,
-        *,
-        read     : Callable[[Response], T] = lambda response: response,
-        **params : str
-    ) -> T:
-        """
-        Requests `url` through the session the calling thread holds, with
-        `params` as the query, at the pace the host's refusals set, and
-        reads the response through `read` in the same attempt, sending the
-        request again as `patience` sets out wherever the request or the
-        read raises an error `refused` reads as a refusal.
-
-        The request carries a timeout, because a request without one can
-        hang a rebuild indefinitely.
-
-        Returns:
-            What `read` reads from the response the service answered with,
-            which is the response itself unless a caller names a `read`.
-
-        Raises:
-            Exception : Whatever `read` raises, at once where `refused`
-                        reads it as no refusal, or once `patience` stops.
-            HTTPError : When the service answers with an error status
-                        `refused` does not read as a refusal to retry, or
-                        still refuses once `patience` stops, so a refused
-                        request names the address and the status rather than
-                        failing later on an unreadable body.
-        """
-        pace = Pace.of(urlsplit(url).netloc)
-
-        for attempt in cls.patience.copy(
-            retry = retry_if_exception(cls.refused),
-            stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-            wait  = lambda state: pace.waiting
-        ):
-            with attempt, pace.sending(cls.refused):
-                response = cls.connection().get(url, params=params, timeout=60)
-                response.raise_for_status()
-                answer = read(response)
-
-        return answer
-
-    @classmethod
-    def connection(cls) -> Session:
-        """
-        Finds the session the calling thread's requests go through, one for
-        each thread, which every request that thread sends shares.
-
-        Returns:
-            The session the record's `opened` builds for this thread.
-        """
-        return cls.opened(get_ident())
-
-    @classmethod
-    def fetched(cls, path: str, **params: str) -> Self:
-        """
-        Requests `path` beneath the service's address with `params` as the
-        query.
-
-        Returns:
-            The record read from the response.
-        """
-        return cls.model_validate(
-            cls.payload(cls.answered(f"{cls.service}{path}", **params))
-        )
-
-    @staticmethod
-    def headed(answer: Response, header: str) -> StringIO:
-        """
-        Reads `answer` as the CSV table whose first line opens on `header`.
-
-        Raises:
-            HTTPError: When the answer opens on anything else, such as
-                       a service's error line or a page a server's front
-                       end answers with in place of the table, naming the
-                       address and what it answered.
-        """
-        if not answer.text.startswith(header):
-            raise HTTPError(
-                f"{answer.url} answered {answer.text.strip()}",
-                response = answer
-            )
-
-        return StringIO(answer.text)
-
-    @staticmethod
-    @cache
-    def opened(thread: int) -> Session:
-        """
-        Opens the session one thread's requests go through, held open for
-        every request that thread sends.
-
-        Every request through it names this project in its `User-Agent` by
-        its `Repository` address, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends.
-
-        Args:
-            thread: The number `threading.get_ident` gives the thread.
-
-        Returns:
-            That session, built once for each thread identity, which
-            Python may give a new thread once another has exited.
-        """
-        session = Session()
-        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
-            Fetched.addresses()
-        )
-
-        return session
-
-    @classmethod
-    def payload(cls, response: Response) -> dict[str, object]:
-        """
-        Reads the values that fill the record's fields.
-
-        Returns:
-            The JSON the response carries, which is what most services
-            answer with.
-        """
-        return response.json()
-
-    @staticmethod
-    def pool(requests: int) -> ThreadPoolExecutor:
-        """
-        Opens a pool of one thread for each of `requests` requests, so all
-        of them are in flight at once, once the process's soft limit on open
-        files fits two for each request and for each thread already running,
-        and 128 more, raised as far as the hard limit allows where it falls
-        short.
-
-        A request in flight holds a socket and the file it writes, a thread
-        already running holds at most one such request of another pool
-        open beside this one, and the rest of a fetch holds fewer than 128,
-        whereas macOS allows a process 256 by default.
-
-        Returns:
-            The pool, holding one thread at least.
-        """
-        soft, hard = getrlimit(RLIMIT_NOFILE)
-
-        if soft < (wanted := 2 * (requests + active_count()) + 128):
-            setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
-
-        return ThreadPoolExecutor(max(requests, 1))
-
-    @classmethod
-    def refused(cls, error: BaseException) -> bool:
-        """
-        Reads whether `error` is a refusal a later attempt may pass, meaning
-        a status `refusals` names, an answer slower than the timeout, a body
-        cut short, or a connection the service refused or dropped, which
-        `requests` raises over the operating system's own `ConnectionError`,
-        unlike a name the machine could not resolve.
-        """
-        if isinstance(error, HTTPError):
-            return getattr(error.response, "status_code", None) in cls.refusals
-
-        return isinstance(error, (ChunkedEncodingError, Timeout)) or (
-            isinstance(error, Unreachable)
-            and any(isinstance(cause, ConnectionError) for cause in causes(error))
-        )
-
-
-class HohonuSensor(Retrieved):
-    """
-    One water level sensor the Hohonu dashboard lists against a gauge.
-    """
-
-    sensor_type: str
-    """
-    How this sensor measures the water, in the dashboard's own wording.
-    """
-
-
-class Positioned(Retrieved):
-    """
-    A record naming where its gauge sits.
-
-    A subclass whose service spells the latitude and longitude pair
-    differently redeclares both fields with its own aliases. What every
-    subclass inherits is the order each pair in this package takes, which is
-    longitude first.
-    """
-
-    latitude: float
-    """
-    Where the gauge sits in degrees north.
-    """
-
-    longitude: float
-    """
-    Where the gauge sits in degrees east.
-    """
-
-    @property
-    def position(self) -> tuple[float, float]:
-        """
-        Orders this record's coordinates longitude first.
-
-        Returns:
-            The longitude and latitude, the order `always_xy=True` expects
-            and the order every pair in this package takes.
-        """
-        return self.longitude, self.latitude
-
-    def apart_from(self, other: Positioned) -> float:
-        """
-        Measures how far `other` sits from this record.
-
-        Returns:
-            The larger of the difference in latitude and the difference in
-            longitude, in degrees.
-        """
-        return max(
-            abs(mine - given) for mine, given in zip(self.position, other.position)
-        )
-
-
-class CoopsFetched(Fetched):
-    """
-    A record one of the CO-OPS services answers with, the metadata API, the
-    data inventory, and the Data API alike, every request to which is sent
-    again wherever the CO-OPS throttle refuses it.
-
-    CO-OPS limits the requests it accepts from one caller while its services
-    are under heavy load, naming no rate, and refuses a request it limits
-    with a 403 whose `x-amzn-ErrorType` header reads `ForbiddenException`
-    and which carries no `Retry-After`. Such a request narrows the host's
-    `Pace` and is sent again as `patience` sets out for every refusal.
-    """
-
-    @classmethod
-    def refused(cls, error: BaseException) -> bool:
-        """
-        Reads whether `error` is a refusal a later attempt may pass, as
-        every record does, or the 403 of the CO-OPS throttle.
-        """
-        return super().refused(error) or cls.throttled(error)
-
-    @staticmethod
-    def throttled(error: BaseException) -> bool:
-        """
-        Reads whether `error` is the 403 CO-OPS answers a caller sending too
-        many requests with.
-        """
-        return (
-            isinstance(error, HTTPError)
-            and error.response             is not None
-            and error.response.status_code     == 403
-            and error.response.headers.get("x-amzn-ErrorType") == "ForbiddenException"
-        )
-
-
-class ErddapDataset(Positioned):
-    """
-    One tide dataset as the NERACOOS ERDDAP's `allDatasets` table describes
-    it.
-
-    The state, the vendor, and the place name all come out of the dataset's
-    own id and title, since the server publishes no separate field for any
-    of them.
-    """
-
-    institution: str
-    """
-    The organization the server's listing names for the dataset, which the
-    catalog records as the gauge's operator.
-    """
-
-    title: str
-    """
-    The dataset's title, from which the record reads the gauge's place name
-    and, together with the id, its state.
-    """
-
-    identifier: str = Field(validation_alias="datasetID")
-    """
-    The dataset id the server files this gauge under, which the listing
-    spells `datasetID`.
-    """
-
-    latitude: float = Field(validation_alias="minLatitude")
-    """
-    Where the gauge sits in degrees north, which the listing spells
-    `minLatitude`.
-    """
-
-    longitude: float = Field(validation_alias="minLongitude")
-    """
-    Where the gauge sits in degrees east, which the listing spells
-    `minLongitude`.
-    """
-
-    @property
-    def anchor(self) -> bool:
-        """
-        Sorts this gauge by the vendor its dataset id names, as
-        `Vendor.known` declares it.
-
-        Returns:
-            Whether an agency has already established this gauge's
-            vertical reference.
-        """
-        return self.vendor.anchor
-
-    @property
-    def declared(self) -> bool:
-        """
-        Reads whether `Vendor.known` declares a vendor under the prefix the
-        dataset id opens on.
-        """
-        return self.prefix in Vendor.known()
-
-    @property
-    def in_maine(self) -> bool:
-        """
-        Reads whether this gauge sits on the coast the project covers.
-
-        Returns:
-            Whether the dataset's id or title places it in Maine.
-        """
-        return self.state == "ME"
-
-    @property
-    def place(self) -> str:
-        """
-        Cuts the dataset's title at the vendor's name, which removes that
-        name, the words after it such as `tide gauge`, and a trailing comma.
-
-        Returns:
-            The place the gauge sits.
-        """
-        return self.title.partition(f" {self.vendor.name}")[0].rstrip(",")
-
-    @property
-    def prefix(self) -> str:
-        """
-        Reads the prefix the dataset id opens on, lowercased, which is the
-        key `Vendor.known` declares each vendor under.
-        """
-        return self.identifier.partition("_")[0].lower()
-
-    @property
-    def row(self) -> dict[str, object]:
-        """
-        Builds the row this dataset contributes to the catalog.
-
-        Returns:
-            That row, keyed by the column names the schema declares.
-        """
-        return {
-            "anchor"    : self.anchor,
-            "latitude"  : self.latitude,
-            "longitude" : self.longitude,
-            "name"      : self.place,
-            "operator"  : self.institution,
-            "source"    : NERACOOS,
-            "station"   : self.identifier,
-            "vendor"    : self.prefix
-        }
-
-    @property
-    def state(self) -> str | None:
-        """
-        Reads the state out of the dataset's id and title together.
-
-        Both fields are read because neither carries the state for every
-        gauge, in that the Machias datasets name it only in the title and
-        the Squamscott one names it only in the id.
-
-        Returns:
-            The two-letter postal code of the one state the two name
-            between them, or `None` where they name no state at all or
-            name different ones.
-        """
-        spelled = {
-            "Maine"         : "ME",
-            "Massachusetts" : "MA",
-            "New Hampshire" : "NH",
-            "Rhode Island"  : "RI"
-        }
-        joined = f"{self.identifier} {self.title}"
-        tokens = (
-            joined.replace("_", " ")
-                  .replace(",", " ")
-                  .split()
-        )
-        named = {
-            code
-            for name, code in spelled.items()
-            if name in joined or code in tokens
-        }
-
-        return named.pop() if len(named) == 1 else None
-
-    @property
-    def vendor(self) -> Vendor:
-        """
-        Finds the vendor the prefix of the dataset id names, which is the
-        gauge's maker across the low-cost network and the operator of a
-        gauge another network runs.
-
-        Raises:
-            KeyError: When `Vendor.known` declares no vendor under the
-                      prefix.
-        """
-        return Vendor.known()[self.prefix]
-
-
 class ErddapRecord(Fetched):
     """
     A record the NERACOOS ERDDAP answers with, which every reader of that
@@ -617,66 +194,177 @@ class ErddapRecord(Fetched):
         return ERDDAP(protocol="tabledap", server=cls.service)
 
 
-class HohonuStation(Fetched, Positioned):
+class HohonuSensor(Retrieved):
     """
-    One gauge's sensors and position as the Hohonu dashboard holds them,
-    which is the only public source naming whether a gauge measures by
-    ultrasound or by radar.
+    One water level sensor the Hohonu dashboard lists against a gauge.
     """
 
-    service: ClassVar[str] = "https://dashboard.hohonu.io/station"
-
-    sensors: list[HohonuSensor] = Field(validation_alias="installation_sensors")
+    sensor_type: str
     """
-    Every sensor installed at the gauge, which the page data spells
-    `installation_sensors`.
+    How this sensor measures the water, in the dashboard's own wording.
+    """
+
+
+class Positioned(Retrieved):
+    """
+    A record naming where its gauge sits.
+
+    A subclass whose service spells the latitude and longitude pair
+    differently redeclares both fields with its own aliases. What every
+    subclass inherits is the order each pair in this package takes, which is
+    longitude first.
+    """
+
+    # A thousandth of a degree, about 111 meters north to south and about 80
+    # meters east to west at these latitudes, places two records at one gauge.
+    tolerance: ClassVar[float] = 0.001
+
+    latitude: float
+    """
+    Where the gauge sits in degrees north.
+    """
+
+    longitude: float
+    """
+    Where the gauge sits in degrees east.
     """
 
     @property
-    def sensed(self) -> str | None:
+    def position(self) -> tuple[float, float]:
         """
-        Reads the sensing technology off the first sensor the page lists.
+        Orders this record's coordinates longitude first.
 
         Returns:
-            That technology lowercased, or `None` where the page lists no
-            sensor at all.
+            The longitude and latitude, the order `always_xy=True` expects
+            and the order every pair in this package takes.
         """
-        return self.sensors[0].sensor_type.lower() if self.sensors else None
+        return self.longitude, self.latitude
+
+    def apart_from(self, other: Positioned) -> float:
+        """
+        Measures how far `other` sits from this record.
+
+        Returns:
+            The larger of the difference in latitude and the difference in
+            longitude, in degrees.
+        """
+        return max(
+            abs(mine - given) for mine, given in zip(self.position, other.position)
+        )
+
+
+class UsgsFetched(Fetched):
+    """
+    A record the USGS Water Data API answers with, which every reader of its
+    OGC API collections reaches beneath the one address below, sending the
+    key `UsgsLogin.found` reads, where a source holds one.
+
+    The API accepts a limited number of requests an hour from one caller,
+    which a key raises, and refuses the rest with a 429 whose `Retry-After`
+    names the seconds until the limit resets, which can run to an hour, so
+    `refusals` leaves the 429 out and `answered` raises it at once, naming
+    when the limit resets, as it raises the 403 rejecting a key at once,
+    naming where the key came from. A request the API leaves unanswered past
+    the timeout, cuts off partway, or drops is a refusal `refused` reads as
+    one a later attempt may pass, as for every record, so it is sent again
+    at the pace the host's refusals set.
+    """
+
+    # `gauged` is the parameter code USGS files gage height under, in feet.
+    gauged   : ClassVar[str]            = "00065"
+    refusals : ClassVar[frozenset[int]] = Fetched.refusals - {429}
+    service  : ClassVar[str] = f"https://{UsgsLogin.host}/ogcapi/v1/collections"
 
     @classmethod
-    def from_station(cls, station: str) -> Self:
+    def answered[T = Response](
+        cls,
+        url      : str,
+        *,
+        read     : Callable[[Response], T] = lambda response: response,
+        **params : str
+    ) -> T:
         """
-        Asks the dashboard for one gauge's page, where `station` is named as
-        `hohonu-<number>`.
-
-        Returns:
-            The record that page renders.
-        """
-        return cls.fetched(f"/{station}/x")
-
-    @classmethod
-    def payload(cls, response: Response) -> dict[str, object]:
-        """
-        Reads the `station` block under `props.pageProps` in the page's
-        `__NEXT_DATA__` element, which is where Next.js writes the data
-        behind every page it renders.
-
-        Returns:
-            The values that block carries, in place of the JSON body every
-            other service answers with.
+        Requests `url` and reads its response through `read` as every record
+        does.
 
         Raises:
-            ValueError: When the page carries no such element, naming the
-                        address rather than failing later on an empty body.
+            HTTPError        : When the API refuses the request past its
+                               hourly limit, naming the seconds until the
+                               limit resets, or rejects the key sent, naming
+                               where it came from, or still refuses the
+                               request once `patience` stops.
+            RequestException : When `~/.netrc` holds a line the standard
+                               library cannot read, so no key can be read.
         """
-        embedded = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
+        try:
+            return super().answered(url, read=read, **params)
+        except NetrcParseError as error:
+            raise RequestException(NetrcFile.unparsed(error)) from error
+        except HTTPError as refused:
+            answer = refused.response
+            found  = UsgsLogin.found()
+            saved  = f"`mise run {UsgsLogin.task}`"
+            status = getattr(answer, "status_code", None)
 
-        if not embedded:
-            raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
+            if status == HTTPStatus.FORBIDDEN and found:
+                remedy = (
+                    UsgsLogin.remedy(found[0]) or f", so run {saved} to save a new one"
+                )
 
-        return from_json(
-            embedded.partition("</script>")[0]
-        )["props"]["pageProps"]["station"]
+                raise HTTPError(
+                    f"{answer.url} rejected the key {UsgsLogin.supplier(found[0])} "
+                    f"supplies ({status} {answer.reason}){remedy}",
+                    response = answer
+                ) from refused
+
+            if status != HTTPStatus.TOO_MANY_REQUESTS:
+                raise
+
+            reset = answer.headers.get("Retry-After", "an unstated number of")
+            limit = (
+                f"with the key {UsgsLogin.supplier(found[0])} supplies"
+                if found else "without an API key"
+            )
+            raising = "" if found else (
+                f", and a key saved through {saved} or set in {UsgsLogin.variables} "
+                "raises it"
+            )
+
+            raise HTTPError(
+                f"{answer.url} refused the request past the hourly limit on requests "
+                f"{limit}, which resets in {reset} seconds{raising}",
+                response = answer
+            ) from refused
+
+    @classmethod
+    def fetched(cls, path: str, **params: str) -> Self:
+        """
+        Requests `path` beneath the API's address as every record does,
+        asking for the GeoJSON response every reader of the API reads.
+        """
+        return super().fetched(path, f="json", **params)
+
+    @staticmethod
+    @cache
+    def opened(thread: int) -> Session:
+        """
+        Opens the session one thread's requests go through, as every record
+        does, sending the key `UsgsLogin.found` reads on every request to
+        the API's host over HTTPS, where a source holds one.
+
+        Args:
+            thread: The number `threading.get_ident` gives the thread.
+
+        Raises:
+            NetrcParseError: When `~/.netrc` holds a line the standard
+                             library cannot read.
+        """
+        session = Fetched.opened.__wrapped__(thread)
+
+        if found := UsgsLogin.found():
+            UsgsLogin.mounted(found[1], session)
+
+        return session
 
 
 class CoopsInventory(CoopsFetched):
@@ -842,72 +530,168 @@ class CoopsRecord(CoopsFetched):
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
 
-class ErddapCatalog(ErddapRecord):
+class ErddapDataset(Positioned):
     """
-    Every dataset the NERACOOS ERDDAP publishes a water level for, read from
-    `allDatasets`, the table the server keeps about its own holdings.
+    One tide dataset as the NERACOOS ERDDAP's `allDatasets` table describes
+    it.
 
-    This one reads its two tables through the session the calling thread
-    holds, as every record does, building each address with `erddapy`, so
-    the whole catalog reaches every service under one retry policy.
+    The state, the vendor, and the place name all come out of the dataset's
+    own id and title, since the server publishes no separate field for any
+    of them.
     """
 
-    datasets: list[ErddapDataset]
+    institution: str
     """
-    Every dataset the `allDatasets` table returned, with one entry for each.
+    The organization the server's listing names for the dataset, which the
+    catalog records as the gauge's operator.
+    """
+
+    title: str
+    """
+    The dataset's title, from which the record reads the gauge's place name
+    and, together with the id, its state.
+    """
+
+    identifier: str = Field(validation_alias="datasetID")
+    """
+    The dataset id the server files this gauge under, which the listing
+    spells `datasetID`.
+    """
+
+    latitude: float = Field(validation_alias="minLatitude")
+    """
+    Where the gauge sits in degrees north, which the listing spells
+    `minLatitude`.
+    """
+
+    longitude: float = Field(validation_alias="minLongitude")
+    """
+    Where the gauge sits in degrees east, which the listing spells
+    `minLongitude`.
     """
 
     @property
-    def maine(self) -> list[ErddapDataset]:
+    def anchor(self) -> bool:
         """
-        Narrows the listing to the coast the project covers.
+        Sorts this gauge by the vendor its dataset id names, as
+        `Vendor.known` declares it.
 
         Returns:
-            Every dataset whose id or title places its gauge in Maine.
+            Whether an agency has already established this gauge's
+            vertical reference.
         """
-        return [dataset for dataset in self.datasets if dataset.in_maine]
+        return self.vendor.anchor
 
-    @classmethod
-    def from_service(cls) -> Self:
+    @property
+    def declared(self) -> bool:
         """
-        Searches the server for every dataset publishing a water level,
-        whoever makes or operates the gauge.
+        Reads whether `Vendor.known` declares a vendor under the prefix the
+        dataset id opens on.
+        """
+        return self.prefix in Vendor.known()
 
-        The search names the CF standard name every water level on this
-        server carries, so a gauge from any maker or operator that publishes
-        one is found rather than filtered out before anything reads it. A
-        second query then reads each one's title, operator, and position
-        out of `allDatasets`, naming one column per field `ErddapDataset`
-        declares and taking each column's name from that field's alias.
+    @property
+    def in_maine(self) -> bool:
+        """
+        Reads whether this gauge sits on the coast the project covers.
 
         Returns:
-            The catalog holding one record per dataset found.
+            Whether the dataset's id or title places it in Maine.
         """
-        server  = cls.tabledap()
-        heights = cls.frame(
-            "griddap,",
-            server.get_search_url(
-                response      = "csv",
-                standard_name = "sea_surface_height_above_geopotential_datum"
-            )
-        )
-        server.dataset_id = "allDatasets"
-        server.variables  = [
-            str(field.validation_alias or name)
-            for name, field in ErddapDataset.model_fields.items()
-        ]
-        # Line 2 of the `csv` response carries each column's units.
-        listing = cls.frame(
-            ",".join(server.variables),
-            server.get_download_url(response="csv"),
-            skip_rows_after_header = 1
-        )
+        return self.state == "ME"
 
-        return cls(
-            datasets = listing.filter(
-                col("datasetID").is_in(heights["Dataset ID"])
-            ).to_dicts()
+    @property
+    def place(self) -> str:
+        """
+        Cuts the dataset's title at the vendor's name, which removes that
+        name, the words after it such as `tide gauge`, and a trailing comma.
+
+        Returns:
+            The place the gauge sits.
+        """
+        return self.title.partition(f" {self.vendor.name}")[0].rstrip(",")
+
+    @property
+    def prefix(self) -> str:
+        """
+        Reads the prefix the dataset id opens on, lowercased, which is the
+        key `Vendor.known` declares each vendor under.
+        """
+        return self.identifier.partition("_")[0].lower()
+
+    @property
+    def row(self) -> dict[str, object]:
+        """
+        Builds the row this dataset contributes to the catalog.
+
+        Returns:
+            That row, keyed by the column names the schema declares.
+        """
+        return {
+            "anchor"    : self.anchor,
+            "latitude"  : self.latitude,
+            "longitude" : self.longitude,
+            "name"      : self.place,
+            "operator"  : self.institution,
+            "source"    : NERACOOS,
+            "station"   : self.identifier,
+            "vendor"    : self.prefix
+        }
+
+    @property
+    def state(self) -> str | None:
+        """
+        Reads the state out of the dataset's id and title together.
+
+        Both fields are read because neither carries the state for every
+        gauge, in that the Machias datasets name it only in the title and
+        the Squamscott one names it only in the id.
+
+        Returns:
+            The two-letter postal code of the one state the two name
+            between them, or `None` where they name no state at all or
+            name different ones.
+        """
+        spelled = {
+            "Maine"         : "ME",
+            "Massachusetts" : "MA",
+            "New Hampshire" : "NH",
+            "Rhode Island"  : "RI"
+        }
+        joined = f"{self.identifier} {self.title}"
+        tokens = (
+            joined.replace("_", " ")
+                  .replace(",", " ")
+                  .split()
         )
+        named = {
+            code
+            for name, code in spelled.items()
+            if name in joined or code in tokens
+        }
+
+        return named.pop() if len(named) == 1 else None
+
+    @property
+    def usgs(self) -> bool:
+        """
+        Reads whether the dataset id names USGS as the gauge's operator,
+        whose monitoring location the catalog then looks up.
+        """
+        return self.prefix == "usgs"
+
+    @property
+    def vendor(self) -> Vendor:
+        """
+        Finds the vendor the prefix of the dataset id names, which is the
+        gauge's maker across the low-cost network and the operator of a
+        gauge another network runs.
+
+        Raises:
+            KeyError: When `Vendor.known` declares no vendor under the
+                      prefix.
+        """
+        return Vendor.known()[self.prefix]
 
 
 class ErddapVariables(ErddapRecord):
@@ -1034,6 +818,297 @@ class ErddapVariables(ErddapRecord):
             names.
         """
         return cls.fetched(f"/info/{identifier}/index.json")
+
+
+class HohonuStation(Fetched, Positioned):
+    """
+    One gauge's sensors and position as the Hohonu dashboard holds them,
+    which is the only public source naming whether a gauge measures by
+    ultrasound or by radar.
+    """
+
+    service: ClassVar[str] = "https://dashboard.hohonu.io/station"
+
+    sensors: list[HohonuSensor] = Field(validation_alias="installation_sensors")
+    """
+    Every sensor installed at the gauge, which the page data spells
+    `installation_sensors`.
+    """
+
+    @property
+    def sensed(self) -> str | None:
+        """
+        Reads the sensing technology off the first sensor the page lists.
+
+        Returns:
+            That technology lowercased, or `None` where the page lists no
+            sensor at all.
+        """
+        return self.sensors[0].sensor_type.lower() if self.sensors else None
+
+    @classmethod
+    def from_station(cls, station: str) -> Self:
+        """
+        Asks the dashboard for one gauge's page, where `station` is named as
+        `hohonu-<number>`.
+
+        Returns:
+            The record that page renders.
+        """
+        return cls.fetched(f"/{station}/x")
+
+    @classmethod
+    def payload(cls, response: Response) -> dict[str, object]:
+        """
+        Reads the `station` block under `props.pageProps` in the page's
+        `__NEXT_DATA__` element, which is where Next.js writes the data
+        behind every page it renders.
+
+        Returns:
+            The values that block carries, in place of the JSON body every
+            other service answers with.
+
+        Raises:
+            ValueError: When the page carries no such element, naming the
+                        address rather than failing later on an empty body.
+        """
+        embedded = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
+
+        if not embedded:
+            raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
+
+        return from_json(
+            embedded.partition("</script>")[0]
+        )["props"]["pageProps"]["station"]
+
+
+class UsgsLocation(UsgsFetched, Positioned):
+    """
+    One USGS monitoring location, as a feature of the API's
+    `monitoring-locations` collection describes it, whose altitude is the
+    gage datum a USGS gauge's gage height is measured above.
+    """
+
+    accuracy: float | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "altitude_accuracy")
+    )
+    """
+    How far the altitude may be off in feet, which the collection documents
+    as half the contour interval for an altitude read off a map.
+    """
+
+    altitude: float | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "altitude")
+    )
+    """
+    The altitude of the location in feet above `vertical_datum`, which is
+    empty where USGS records none.
+    """
+
+    identifier: str = Field(validation_alias="id")
+    """
+    The monitoring location id, the agency code and the site number joined
+    by a hyphen, such as `USGS-01049505`.
+    """
+
+    latitude: float = Field(validation_alias=AliasPath("geometry", "coordinates", 1))
+    """
+    Where the location sits in degrees north, the second coordinate of the
+    feature's point.
+    """
+
+    longitude: float = Field(validation_alias=AliasPath("geometry", "coordinates", 0))
+    """
+    Where the location sits in degrees east, the first coordinate of the
+    feature's point.
+    """
+
+    method: str | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "altitude_method_name")
+    )
+    """
+    How USGS set the altitude, such as
+    `Interpolated from Digital Elevation Model`.
+    """
+
+    site_type: str = Field(validation_alias=AliasPath("properties", "site_type"))
+    """
+    The hydrologic setting the collection names for the location, such as
+    `Tidal stream` or `Estuary`.
+    """
+
+    vertical_datum: str | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "vertical_datum")
+    )
+    """
+    The datum the altitude is referenced to, which the collection spells
+    `NAVD88` for NAVD 88.
+    """
+
+    @property
+    def on_navd88(self) -> bool:
+        """
+        Reads whether the altitude is referenced to NAVD 88.
+        """
+        return self.vertical_datum == Datum.NAVD.listed
+
+    @property
+    def surveyed(self) -> bool:
+        """
+        Reads whether a survey set the altitude, which it did not where USGS
+        interpolated the altitude from a map or an elevation model and names
+        the method for that.
+        """
+        return self.method is not None and not self.method.startswith("Interpolated")
+
+    @property
+    def tidal(self) -> bool:
+        """
+        Reads whether the location sits on a tidal stream or an estuary,
+        where a tide gauge reads the water.
+        """
+        return self.site_type in {"Estuary", "Tidal stream"}
+
+    @classmethod
+    def from_identifier(cls, identifier: str) -> Self:
+        """
+        Asks the API for the monitoring location `identifier` names.
+
+        Returns:
+            The record its feature holds.
+        """
+        return cls.fetched(f"/monitoring-locations/items/{identifier}")
+
+
+class UsgsPage(UsgsFetched):
+    """
+    One page of the gage heights the API's `continuous` collection answers
+    a query with, beside the address of the next page, where the query holds
+    more readings than one page carries.
+    """
+
+    # `limit` sets the most readings the collection answers with on one page.
+    asked: ClassVar[dict[str, str]] = {
+        "f"              : "json",
+        "limit"          : "50000",
+        "parameter_code" : UsgsFetched.gauged,
+        "properties"     : "approval_status,last_modified,qualifier,time,value",
+        "skipGeometry"   : "true"
+    }
+
+    following: str | None = Field(default=None, validation_alias="links")
+    """
+    The address of the next page, which the page's `links` name under the
+    relation `next`, and which is empty on the last page.
+    """
+
+    readings: list[dict[str, str | list[str] | None]] = Field(
+        validation_alias = "features"
+    )
+    """
+    The properties of every reading the page carries, one for each of the
+    page's `features`.
+    """
+
+    @property
+    def frame(self) -> DataFrame:
+        """
+        Reads the page's readings as a table, `time` and `last_modified`
+        as instants in UTC, `value` as `gage_feet`, `approval_status`
+        as `verified`, true where USGS has approved the reading, and the
+        `qualifier` codes as `usgs_qualifiers`.
+        """
+        return DataFrame(
+            self.readings,
+            schema = {
+                "approval_status" : String,
+                "last_modified"   : String,
+                "qualifier"       : List(String),
+                "time"            : String,
+                "value"           : String
+            }
+        ).select(
+            gage_feet       = col("value").cast(Float64),
+            last_modified   = col("last_modified").str.to_datetime(time_zone="UTC"),
+            time            = col("time").str.to_datetime(time_zone="UTC"),
+            usgs_qualifiers = "qualifier",
+            verified        = col("approval_status") == "Approved"
+        )
+
+    @classmethod
+    def collected(cls, **query: str) -> DataFrame:
+        """
+        Asks the collection for every gage height `query` matches, beside
+        the parameters every query shares, one page after another.
+
+        Returns:
+            The readings of every page, as `frame` reads them, in the order
+            the pages arrived.
+        """
+        url, params = f"{cls.service}/continuous/items", cls.asked | query
+        pages       = []
+
+        while url:
+            page = cls.model_validate(cls.payload(cls.answered(url, **params)))
+            pages.append(page.frame)
+            url, params = page.following, {}
+
+        return concat(pages)
+
+    @field_validator("following", mode="before")
+    @classmethod
+    def linked(cls, links: list[dict[str, str]]) -> str | None:
+        """
+        Picks the address `links` name under the relation `next`.
+        """
+        return next((link["href"] for link in links if link["rel"] == "next"), None)
+
+    @field_validator("readings", mode="before")
+    @classmethod
+    def properties(cls, features: list[dict[str, object]]) -> list[object]:
+        """
+        Reads the properties out of each feature, which carry the reading.
+        """
+        return [feature["properties"] for feature in features]
+
+
+class UsgsTimeSeries(UsgsFetched):
+    """
+    The gage heights one USGS monitoring location records at its own
+    interval, as the API's `time-series-metadata` collection describes
+    the series whose statistic is `00011`, the code USGS gives a series of
+    individual points.
+    """
+
+    begin: AwareDatetime | None = Field(
+        default          = None,
+        validation_alias = AliasPath("features", 0, "properties", "begin")
+    )
+    """
+    The instant of the series' first reading, which is empty where the
+    location records no such series.
+    """
+
+    @classmethod
+    def from_location(cls, identifier: str) -> Self:
+        """
+        Asks the collection for the gage height series of the location
+        `identifier` names.
+
+        Returns:
+            The record the collection's first feature holds.
+        """
+        return cls.fetched(
+            "/time-series-metadata/items",
+            monitoring_location_id = identifier,
+            parameter_code         = cls.gauged,
+            skipGeometry           = "true",
+            statistic_id           = "00011"
+        )
 
 
 class CoopsRoster(CoopsRecord):
@@ -1214,11 +1289,120 @@ class CoopsStation(CoopsRecord, Positioned):
         return {datum["name"]: datum["value"] for datum in table}
 
 
-def causes(error: BaseException | None) -> Iterator[BaseException]:
+class ErddapCatalog(ErddapRecord):
     """
-    Yields `error` and then each exception it was raised from or while
-    handling, in turn, back to the first.
+    Every dataset the NERACOOS ERDDAP publishes a water level for, read from
+    `allDatasets`, the table the server keeps about its own holdings.
+
+    This one reads its two tables through the session the calling thread
+    holds, as every record does, building each address with `erddapy`, so
+    the whole catalog reaches every service under one retry policy.
     """
-    while error is not None:
-        yield error
-        error = error.__cause__ or error.__context__
+
+    datasets: list[ErddapDataset]
+    """
+    Every dataset the `allDatasets` table returned, with one entry for each.
+    """
+
+    @property
+    def maine(self) -> list[ErddapDataset]:
+        """
+        Narrows the listing to the coast the project covers.
+
+        Returns:
+            Every dataset whose id or title places its gauge in Maine.
+        """
+        return [dataset for dataset in self.datasets if dataset.in_maine]
+
+    @classmethod
+    def from_service(cls) -> Self:
+        """
+        Searches the server for every dataset publishing a water level,
+        whoever makes or operates the gauge.
+
+        The search names the CF standard name every water level on this
+        server carries, so a gauge from any maker or operator that publishes
+        one is found rather than filtered out before anything reads it. A
+        second query then reads each one's title, operator, and position
+        out of `allDatasets`, naming one column per field `ErddapDataset`
+        declares and taking each column's name from that field's alias.
+
+        Returns:
+            The catalog holding one record per dataset found.
+        """
+        server  = cls.tabledap()
+        heights = cls.frame(
+            "griddap,",
+            server.get_search_url(
+                response      = "csv",
+                standard_name = "sea_surface_height_above_geopotential_datum"
+            )
+        )
+        server.dataset_id = "allDatasets"
+        server.variables  = [
+            str(field.validation_alias or name)
+            for name, field in ErddapDataset.model_fields.items()
+        ]
+        # Line 2 of the `csv` response carries each column's units.
+        listing = cls.frame(
+            ",".join(server.variables),
+            server.get_download_url(response="csv"),
+            skip_rows_after_header = 1
+        )
+
+        return cls(
+            datasets = listing.filter(
+                col("datasetID").is_in(heights["Dataset ID"])
+            ).to_dicts()
+        )
+
+
+class UsgsLocations(UsgsFetched):
+    """
+    The USGS monitoring locations inside one box, as features of the API's
+    `monitoring-locations` collection.
+    """
+
+    locations: list[UsgsLocation] = Field(validation_alias="features")
+    """
+    Every location the box holds, which the collection lists as `features`.
+    """
+
+    @property
+    def matched(self) -> UsgsLocation | None:
+        """
+        Picks the one location on a tidal stream or an estuary the box
+        holds, or `None` where it holds none or several.
+        """
+        return tidal[0] if len(tidal := self.tidal) == 1 else None
+
+    @property
+    def tidal(self) -> list[UsgsLocation]:
+        """
+        Narrows the box to the locations on a tidal stream or an estuary.
+        """
+        return [location for location in self.locations if location.tidal]
+
+    @classmethod
+    def from_position(cls, position: tuple[float, float]) -> Self:
+        """
+        Asks the API for every location within a thousandth of a degree of
+        `position`, given longitude first.
+
+        Returns:
+            The record the box's features hold.
+        """
+        longitude, latitude = position
+
+        return cls.fetched(
+            "/monitoring-locations/items",
+            bbox = ",".join(
+                f"{edge:.6f}"
+                for edge in (
+                    longitude - Positioned.tolerance,
+                    latitude  - Positioned.tolerance,
+                    longitude + Positioned.tolerance,
+                    latitude  + Positioned.tolerance
+                )
+            )
+        )

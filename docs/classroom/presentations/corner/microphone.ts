@@ -4,9 +4,8 @@
  * bright it sounds, each from zero to one and read from one analyser into
  * arrays made once, so reading a frame allocates nothing.
  */
+import { clamp }        from '@tidemark/kit/drawing'
 import { useUserMedia } from '@vueuse/core'
-
-import { clamp } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 
 /**
  * How the voice is read: the span of levels in decibels below full scale the

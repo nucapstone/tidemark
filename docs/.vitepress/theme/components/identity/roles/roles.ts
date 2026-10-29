@@ -1,13 +1,10 @@
+import { everyValue }           from '@tidemark/kit/chrome'
+import { Grip, Pager, written } from '@tidemark/kit/controls'
 import { type VNode, computed, defineComponent, h, mergeProps, ref } from 'vue'
 
 import { contrast }            from '../../../../lib/shared/identity/color.ts'
 import * as palette            from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }             from '../../../../lib/shared/identity/schemas.ts'
-import { Choice }              from '../../../controls/choice.ts'
-import { Grip }                from '../../../controls/grip.ts'
-import { written }             from '../../../controls/meter.ts'
-import { pager }               from '../../../controls/pager.ts'
-import { everyValue }          from '../../../controls/values.ts'
 import { type Role, mockPage } from './mock-page.ts'
 
 type Meaning = (typeof palette.MEANINGS)[number]
@@ -121,9 +118,8 @@ function takes(role: Role, scheme: palette.Scheme): string {
 
 /**
  * The role the widget shows, the card shown before it, and the way the deck
- * last moved, forward or back, beside what moves it, whether the pager's
- * dots, which are one radio group, or its turns back and on, which wrap at
- * either end.
+ * last moved, forward or back, as the pager's dots or its turns back and on
+ * move it.
  */
 function useDeck() {
   const roles = PAGED.map(meaning => meaning.role)
@@ -132,10 +128,9 @@ function useDeck() {
   const going = ref(1)
   const moved = ref(false)
   const go    = (to: number, toward: number): void => {
-    const next = (to + roles.length) % roles.length
-    if (next === at.value) return
+    if (to === at.value) return
     left.value  = at.value
-    at.value    = next
+    at.value    = to
     going.value = toward
     moved.value = true
   }
@@ -147,13 +142,11 @@ function useDeck() {
     }
   })
   return {
-    choice  : new Choice(chosen, roles),
     chosen  : chosen,
     going   : going,
     moved   : moved,
     placing : (index: number): Placing => index === at.value ? 'now' : index === left.value ? 'left' : 'rest',
-    roles   : roles,
-    turn    : (by: number) => { go(at.value + by, by) }
+    roles   : roles
   }
 }
 
@@ -211,7 +204,12 @@ export const Roles = defineComponent({
     const deck = useDeck()
     return () => h('div', { class: 'tm-roles', style: MARKER }, [
       h(Seam, { lit: deck.chosen.value }),
-      pager({ choice: deck.choice, items: deck.roles, label: 'Roles', shown: deck.chosen.value, turn: deck.turn }),
+      h(Pager, {
+        'items'          : deck.roles,
+        'label'          : 'Roles',
+        'onUpdate:shown' : (role: Role) => { deck.chosen.value = role },
+        'shown'          : deck.chosen.value
+      }),
       h('div', {
         class : ['tm-roles-deck', { 'tm-roles-moved': deck.moved.value }],
         style : { '--tm-roles-going': deck.going.value }

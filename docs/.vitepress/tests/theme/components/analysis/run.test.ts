@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
-import { defineComponent }  from 'vue'
+import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
+import { mount }             from '@vue/test-utils'
+import { describe, expect }  from 'vitest'
+import { defineComponent }   from 'vue'
 
-import * as plate            from '../../../../lib/shared/analysis/plate.ts'
-import * as analysis         from '../../../../lib/shared/analysis/graph.ts'
-import { DURATIONS, PAUSES } from '../../../../lib/shared/drawing/timing.ts'
-import { Run }               from '../../../../theme/components/analysis/run.ts'
-import { after, test }       from '../../../common/harness/mounting.ts'
+import * as plate      from '../../../../lib/shared/analysis/plate.ts'
+import * as analysis   from '../../../../lib/shared/analysis/graph.ts'
+import { Run }         from '../../../../theme/components/analysis/run.ts'
+import { after, test } from '../../../common/harness/mounting.ts'
 
 const PLAN  = analysis.laid()
 

@@ -3,7 +3,7 @@ import type { PageData } from 'vitepress'
 import { RUNS }                   from '../shared/data/clone.ts'
 import { CLONE_KEY, type Cloned } from '../shared/site/content-schemas.ts'
 import { projectFacts }           from '../shared/site/manifest.ts'
-import { PLACED }                 from './placements.ts'
+import { withPlaced }             from './placements.ts'
 import { rendering }              from './rendering.ts'
 
 /**
@@ -34,7 +34,5 @@ export function withClone(
   page   : Pick<PageData, 'frontmatter' | 'relativePath'>,
   cloned : Cloned
 ): Partial<PageData> | undefined {
-  return PLACED[page.relativePath]?.some(placement => placement.draw === 'clone')
-    ? { frontmatter: { ...page.frontmatter, [CLONE_KEY]: cloned } }
-    : undefined
+  return withPlaced(page, 'clone', CLONE_KEY, cloned)
 }

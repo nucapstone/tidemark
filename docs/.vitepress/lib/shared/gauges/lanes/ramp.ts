@@ -1,5 +1,6 @@
+import { clamp } from '@tidemark/kit/drawing'
+
 import { LANES, type Lanes } from './schemas.ts'
-import { clamp }             from '../../drawing/svg.ts'
 
 /**
  * The dot's move from one place along the course to another, easing into the

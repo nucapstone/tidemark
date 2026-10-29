@@ -161,6 +161,15 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             "worktree is removed, so it stops."
         )
 
+    def record(self, locked: TextIO):
+        """
+        Writes this serve into the lock file `locked` in place of what it
+        held, flushed so a probe reading the file finds it at once.
+        """
+        locked.truncate(0)
+        locked.write(self.model_dump_json())
+        locked.flush()
+
 
 class Image(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -924,10 +933,7 @@ class Berth(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     "it runs ends."
                 ) from None
 
-            holder = Holder.read()  # prose: ignore[inlinable-bindings]
-            locked.truncate(0)
-            locked.write(holder.model_dump_json())
-            locked.flush()
+            Holder.read().record(locked)
             yield
 
     def holder(self) -> Holder | None:
@@ -1026,16 +1032,30 @@ class Survey(BaseModel, extra="forbid", frozen=True):
         """
         return sum(job.queued for job in self.jobs)
 
+    def filled(self) -> Self:
+        """
+        Lists every job routed to the shipyard where the variable reads
+        `true`, after the runners this survey already lists, so a job a
+        runner takes between the two listings lists as running rather than
+        as queued beside a runner already busy with it.
+
+        Returns:
+            The survey holding those jobs, or this one where the variable
+            reads otherwise.
+        """
+        if not self.switched:
+            return self
+
+        return self.model_copy(update={"jobs": WorkflowJob.listed()})
+
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the repository's visibility, and while it is private, the
-        variable `Shipyard.variable`, every runner the repository registers,
-        then every job routed to the shipyard where the variable reads
-        `true`, so a job a runner takes between the two listings lists as
-        running rather than as queued beside a runner already busy with it,
-        once `Holder.read` finds git still reading the checkout the serve
-        runs from.
+        Reads the repository's visibility, and while it is private,
+        every runner the repository registers and the variable
+        `Shipyard.variable`, then every job `filled` lists, once
+        `Holder.read` finds git still reading the checkout the serve runs
+        from.
 
         Raises:
             Unready: Where git reads no checkout at the working directory.
@@ -1044,14 +1064,11 @@ class Survey(BaseModel, extra="forbid", frozen=True):
         if Shipyard.public():
             return cls(public=True)
 
-        switched = Shipyard.switched()
-        runners  = Runner.listed()  # prose: ignore[inlinable-bindings]
         return cls(
-            jobs     = WorkflowJob.listed() if switched else [],
             public   = False,
-            runners  = runners,
-            switched = switched
-        )
+            runners  = Runner.listed(),
+            switched = Shipyard.switched()
+        ).filled()
 
 
 class Shipyard(BaseModel, extra="forbid", frozen=True):
@@ -1420,8 +1437,8 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         machine's lock, as `shipyard:stop` does, so no serve takes the lock
         until `command` ends, and starts the drained serve again through
         `spawn` from the checkout it ran from where git still reads that
-        checkout once `command` ends, as where `command` removed another
-        worktree.
+        checkout once `command` ends or fails to start, as where `command`
+        removed another worktree.
 
         Returns:
             The status `command` exits with, or 0 where none is given.
@@ -1437,14 +1454,15 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
             if not command:
                 return 0
 
-            status = run(command).returncode  # prose: ignore[inlinable-bindings]
-            if drained and drained.standing:
-                cls.spawn(drained.checkout)
-                print(
-                    f"Started shipyard:serve again from {drained.checkout}, which "
-                    f"writes to {cls.log} there."
-                )
-            return status
+            try:
+                return run(command).returncode
+            finally:
+                if drained and drained.standing:
+                    cls.spawn(drained.checkout)
+                    print(
+                        f"Started shipyard:serve again from {drained.checkout}, "
+                        f"which writes to {cls.log} there."
+                    )
 
     @classmethod
     def switched(cls) -> bool:

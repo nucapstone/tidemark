@@ -3,53 +3,6 @@
   font-weight : 400;
 }
 
-/* One card, which the glossary and the map lay alike: a face on the elevated ground under a
-   hairline ring and a lift, a band washed in the card's own hue, and a well its foot sinks into. */
-.tm-card {
-  border-radius : 6px;
-  overflow      : hidden;
-  background    : var(--vp-c-bg-elv);
-  box-shadow    : 0 0 0 1px var(--vp-c-divider), var(--tm-lift);
-}
-
-.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) 16%, var(--vp-c-bg-elv)); }
-
-.tm-card-well {
-  background : var(--vp-c-bg);
-  box-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
-}
-
-/* A card seated beside its mark stands in the window over everything else the page lays. */
-.tm-card-seated {
-  position : fixed;
-  z-index  : 100;
-}
-
-/* A card eases in beside its mark and out again rather than appearing whole, rising from the
-   side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
-.tm-card-enter-active,
-.tm-card-leave-active {
-  transition : opacity var(--tm-time-move) var(--tm-glide), translate var(--tm-time-move) var(--tm-glide);
-}
-
-.tm-card-enter-from,
-.tm-card-leave-to {
-  opacity   : 0;
-  translate : 0 -4px;
-
-  &[data-above] { translate: 0 4px; }
-}
-
-/* The bubble every widget over the front page's water stands on, which the cards under The Data, the
-   strip's key, First Soundings, and the team lay alike, meaning the sheer surface under a rounded
-   corner with its content set in from the edge. */
-.tm-bubble {
-  box-sizing    : border-box;
-  padding       : 24px;
-  border-radius : 12px;
-  background    : var(--tm-sheer, var(--vp-c-bg-soft));
-}
-
 /* The small capitals every caption, label, and key name is set in, which the default
    theme's code label, its copied notice, and the list of sources take as well. */
 .tm-caps,
@@ -63,27 +16,21 @@
   text-transform : uppercase;
 }
 
-/* A stamp, a word in small capitals framed in its own ink, which the front page's inputs, the
-   Station Catalog's held gauge, and the clone's cards each set. */
-.tm-stamp {
-  font           : 500 10.5px/1 var(--vp-font-family-mono);
-  letter-spacing : 0.14em;
-  text-transform : uppercase;
-  color          : var(--tm-cashmere-text);
-  border         : 1.5px solid currentColor;
-  border-radius  : 3px;
-  padding        : 5px 7px 4px;
-}
-
-/* The name keeps the project's own blue in both schemes rather than the lifted one a dark
-   ground would take, wherever a page writes it out in its own prose. */
+/* The name keeps the project's own blue on the light ground and takes the lifted step on the dark
+   one, which reads on it as words, wherever a page writes it out in its own prose. */
 .tm-name {
   font-weight : 600;
   color       : var(--tm-toronto);
 }
 
+.dark .tm-name { color: var(--tm-toronto-mid); }
+
 /* A run that reads as one word, such as a measurement and its unit, never breaks across lines. */
 .tm-whole { white-space: nowrap; }
+
+/* A drawing's title holds the words its tooltip shows and is never drawn, so it lays out as
+   nothing, and the words a control in a drawing shows are its own alone. */
+svg title { display: none; }
 
 /* A citation takes the one hue the site keeps for published research, so a reader can tell a
    study from a link to another page and from a word the glossary explains. Its cloth, the

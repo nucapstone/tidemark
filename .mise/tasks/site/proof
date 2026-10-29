@@ -5,8 +5,8 @@
 #MISE dir         = "docs"
 
 node --input-type=module <<'NODE'
-import { readFileSync } from "node:fs"
-import { globSync }     from "tinyglobby"
+import { globSync, readFileSync } from "node:fs"
+import { join }                   from "node:path"
 
 import { PLATE_MARK, SLOTS, slotted } from "./.vitepress/lib/shared/drawing/paint.ts"
 import { declaredIn }                 from "./.vitepress/tests/common/sheet/declared.ts"
@@ -15,8 +15,8 @@ import {
   HIGHLIGHTED, elementsIn, figured, marksIn, nested, styledIn, stylesIn
 } from "./.vitepress/tests/common/harness/markup.ts"
 
-const under = (suffix) => globSync(`**/*${suffix}`, { absolute: true, cwd: ".vitepress/dist" })
-  .map((file) => readFileSync(file, "utf8"))
+const under = (suffix) => globSync(`**/*${suffix}`, { cwd: ".vitepress/dist" })
+  .map((file) => readFileSync(join(".vitepress/dist", file), "utf8"))
 
 const sheet   = Sheet.read(under(".css").join(""))
 const pages   = under(".html")

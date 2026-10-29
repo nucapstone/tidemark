@@ -1,6 +1,6 @@
+import * as svg                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import * as svg     from '../../../lib/shared/drawing/svg.ts'
 import * as circuit from '../../../lib/shared/orbit/circuit.ts'
 import * as orbit   from '../../../lib/shared/orbit/orbit.ts'
 import { ORBIT }    from '../../../lib/shared/orbit/schemas.ts'

@@ -1,3 +1,4 @@
+import { scoped }        from '@tidemark/kit/drawing'
 import { type VNode, h } from 'vue'
 
 import * as coast             from '../../../lib/shared/gauges/map/coast.ts'
@@ -6,8 +7,7 @@ import * as marks             from '../../../lib/shared/drawing/marks.ts'
 import { ANCHORED, SURVEYED } from '../../../lib/shared/network/schemas.ts'
 import { embedded }           from '../../../lib/shared/drawing/paint.ts'
 import type { Chain }         from '../../../lib/shared/drawing/schemas.ts'
-import { scoped }             from '../../../lib/shared/drawing/svg.ts'
-import * as stripKey          from '../front/strip/key.ts'
+import * as stripKey          from '../../shared/readings.ts'
 
 /**
  * One panel of the pair, as the chain it draws, what a reader hears in place

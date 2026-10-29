@@ -1,12 +1,12 @@
 import { icons }         from '@iconify-json/simple-icons'
 import type { PageData } from 'vitepress'
 
-import type { Plates }           from '../shared/front/plate/schemas.ts'
-import * as schemas              from '../shared/front/team/schemas.ts'
-import { FRONT_KEY, type Front } from '../shared/site/content-schemas.ts'
-import { FRONT_PAGE, TAGLINE }   from '../shared/site/constants.ts'
-import { projectFacts }          from '../shared/site/manifest.ts'
-import { pageRoute }             from '../shared/site/routes.ts'
+import type { Plates }               from '../shared/front/plate/schemas.ts'
+import * as schemas                  from '../shared/front/team/schemas.ts'
+import { FRONT_KEY, type Front }     from '../shared/site/content-schemas.ts'
+import { FRONT_PAGE, HOME, TAGLINE } from '../shared/site/constants.ts'
+import { projectFacts }              from '../shared/site/manifest.ts'
+import { pageRoute }                 from '../shared/site/routes.ts'
 
 /**
  * The front page's frontmatter, meaning the default theme's home layout and its
@@ -25,7 +25,7 @@ export function frontPage(metaUrl: string, plates: Plates): PageData['frontmatte
 
   return {
     [FRONT_KEY] : front,
-    layout      : 'home',
+    layout      : HOME,
 
     hero: {
       tagline : TAGLINE,

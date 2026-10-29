@@ -19,7 +19,7 @@
                 "`vendor`, where filled, is `brown`, `greenstream`, `hohonu`, or `usgs`",
                 "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
                 "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
-                "It carries no column beyond its 23, each of its declared type or one that casts to it"
+                "It carries no column beyond its 24, each of its declared type or one that casts to it"
             ]
         },
 
@@ -250,7 +250,7 @@
                 "`vendor`, where filled, is `brown`, `greenstream`, `hohonu`, or `usgs`",
                 "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
                 "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
-                "It carries no column beyond its 23, each of its declared type or one that casts to it"
+                "It carries no column beyond its 24, each of its declared type or one that casts to it"
             ]
         },
         "reads"    : ["catalog"]
@@ -275,7 +275,7 @@
                 "`vendor`, where filled, is `brown`, `greenstream`, `hohonu`, or `usgs`",
                 "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
                 "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
-                "It carries no column beyond its 23, each of its declared type or one that casts to it"
+                "It carries no column beyond its 24, each of its declared type or one that casts to it"
             ]
         },
 

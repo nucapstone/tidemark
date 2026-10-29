@@ -35,8 +35,8 @@ from xml.etree.ElementTree import fromstring
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.schemas     import Fetched
 from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
+from tidemark.services.schemas   import Fetched
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Evidence
 from tidemark.swot.exceptions    import Truncated
@@ -214,8 +214,8 @@ class AvisoPass(Fetched):
         """
         Lists every pass on `tracks` the catalog holds, reading the catalog
         of both directories `Temporality` names at once and then the catalog
-        of every cycle they list at once, each on a pool `Fetched.pool`
-        opens, and taking the `reproc` file of a pass wherever the catalog
+        of every cycle they list at once, each through `Fetched.sent`,
+        and taking the `reproc` file of a pass wherever the catalog
         lists one beside its `forward` file, since the delayed-time nadir
         products calibrate it, which reading the directories in the order
         `Temporality` names them gives.
@@ -227,23 +227,18 @@ class AvisoPass(Fetched):
         kept    = set(tracks)
         streams = [f"{cls.folder}/{stream}" for stream in Temporality]
 
-        with Fetched.pool(len(streams)) as workers:
-            cycles = [
-                f"{stream}/{cycle.split('/')[0]}"
-                for stream, listed in zip(streams, workers.map(cls.catalogued, streams))
-                for cycle in listed
-                if cycle.startswith("cycle_")
-            ]
-
-        with Fetched.pool(len(cycles)) as workers:
-            passes = {
-                (found.cycle_number, found.pass_number): found
-                for listed in workers.map(cls.catalogued, cycles)
-                for found in (cls.named(path) for path in listed if path.endswith(
-                    ".nc"
-                ))
-                if found.pass_number in kept and found.orbit is Orbit.NOMINAL
-            }
+        cycles = [
+            f"{stream}/{cycle.split('/')[0]}"
+            for stream, listed in zip(streams, Fetched.sent(streams, cls.catalogued))
+            for cycle in listed
+            if cycle.startswith("cycle_")
+        ]
+        passes = {
+            (found.cycle_number, found.pass_number): found
+            for listed in Fetched.sent(cycles, cls.catalogued)
+            for found in (cls.named(path) for path in listed if path.endswith(".nc"))
+            if found.pass_number in kept and found.orbit is Orbit.NOMINAL
+        }
 
         return [passes[key] for key in sorted(passes)]
 

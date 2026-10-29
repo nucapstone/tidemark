@@ -22,12 +22,13 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
-| `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations from the newest release carrying them, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`* |
+| `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations and the USGS gauges from the newest release carrying each, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release carrying it, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, or every pass again under `-- --refresh`, and bring the samples table up to date* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
+| `mise run data:login:usgs` | `data:login:usgs` | *Log in to USGS once, saving a Water Data API key typed at the prompt to `~/.netrc`, which raises the hourly limit on requests* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
 
@@ -136,6 +137,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
@@ -160,6 +162,6 @@ The `workspace:` group reaches the directory that holds every worktree, which is
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, rules, and skills into the `.claude` directory above the worktrees* |
 
 <!-- /tidemark-tasks-workspace -->

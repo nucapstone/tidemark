@@ -1,5 +1,6 @@
+import type { Point } from '@tidemark/kit/drawing'
+
 import type { Edge, Laid } from './graph.ts'
-import type { Point }      from '../drawing/svg.ts'
 
 /**
  * An edge once routed, as the points its line passes through from the port it

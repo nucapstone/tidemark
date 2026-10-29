@@ -1,14 +1,14 @@
+import { WORDS, everyValue }       from '@tidemark/kit/chrome'
+import { useFolding }              from '@tidemark/kit/motion'
 import { defineComponent, h, ref } from 'vue'
 
-import * as network          from '../../../../lib/shared/schedule/network.ts'
-import * as schedule         from '../../../../lib/shared/schedule/schedule.ts'
-import { useFolding }        from '../../../controls/motion.ts'
-import { WORDS, everyValue } from '../../../controls/values.ts'
-import { toneOf }            from '../places.ts'
-import { RingChart }         from './chart.ts'
-import { networkKey }        from './network.ts'
-import type { Held }         from './picked.ts'
-import { side }              from './side.ts'
+import * as network   from '../../../../lib/shared/schedule/network.ts'
+import * as schedule  from '../../../../lib/shared/schedule/schedule.ts'
+import { toneOf }     from '../places.ts'
+import { RingChart }  from './chart.ts'
+import { networkKey } from './network.ts'
+import type { Held }  from './picked.ts'
+import { side }       from './side.ts'
 
 /**
  * Where a gauge sits across the swath of every pass that runs near it, opening

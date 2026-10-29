@@ -1,9 +1,9 @@
+import { smoothstep }           from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import { smoothstep } from '../../../../lib/shared/drawing/timing.ts'
-import { Cycle }      from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }    from '../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING }   from '../../../../lib/shared/front/cycle/schemas.ts'
+import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
 
 const NETWORK               = new Network()
 const { clock, fan, rings } = SETTLING

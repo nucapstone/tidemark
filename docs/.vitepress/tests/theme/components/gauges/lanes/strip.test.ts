@@ -6,6 +6,7 @@ import { nextTick }         from 'vue'
 import { Course }       from '../../../../../lib/shared/gauges/lanes/course.ts'
 import { RouteStrip }   from '../../../../../theme/components/gauges/lanes/strip.ts'
 import { newReading }   from '../../../../common/gauges/lanes.ts'
+import { stepOn }       from '../../../../common/harness/controls.ts'
 import { frames, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -55,11 +56,11 @@ describe('playing and scrubbing the dot', () => {
 
   test('eases the dot a step back and forth with the arrow keys', async () => {
     const { reading, slider } = stripped()
-    await slider.trigger('keydown', { key: 'ArrowLeft' })
+    await stepOn(slider, 'ArrowLeft')
     frames(1)
     await nextTick()
     const back = reading.run.step.value
-    await slider.trigger('keydown', { key: 'Home' })
+    await stepOn(slider, 'Home')
     frames(2)
     expect([back, reading.run.step.value]).toStrictEqual([9, 0])
   })

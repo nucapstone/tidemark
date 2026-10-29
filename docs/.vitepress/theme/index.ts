@@ -10,6 +10,7 @@ import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
 import './styles/layout/tokens.css'
 import './styles/layout/page.css'
+import './styles/layout/links.css'
 import './styles/front/contours.css'
 import './styles/front/hero.css'
 import './styles/front/strip.css'
@@ -27,7 +28,7 @@ import './styles/gauges/lanes.css'
 import './styles/analysis/graph.css'
 import './styles/analysis/promises.css'
 import './styles/command/line.css'
-import './styles/controls/controls.css'
+import './styles/common/glyphs.css'
 import './styles/layout/motion.css'
 import './styles/heights/pass.css'
 import './styles/identity/palette.css'
@@ -48,6 +49,7 @@ import './styles/orbit/not-found.css'
 import { FIGURE }       from '../lib/config/placements.ts'
 import { useCitations } from './components/citing/citations.ts'
 import { GlossaryTerm } from './components/glossary/term.ts'
+import { Home }         from './components/layout/home.ts'
 import { Layout }       from './components/layout/layout.ts'
 import { useOctober }   from './components/layout/season.ts'
 import { opening }      from './components/openings/openings.ts'
@@ -63,6 +65,7 @@ export default {
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
+    app.component(Home.name!, Home)
     useCitations()
   },
 

@@ -62,10 +62,10 @@ describe('the team’s badge', () => {
 })
 
 describe('the team’s columns and coins', () => {
-  test.for(SIDES)('calls the %s’ names in a column over the badge, a button that brings them out', side => {
-    const column = mounted().get(`button[aria-label='The ${side}']`)
-    expect([column.attributes('aria-label'), column.attributes('aria-expanded'), column.attributes('type')])
-      .toStrictEqual([`The ${side}`, 'false', 'button'])
+  test.for(SIDES)('calls the %s’ names in a column over the badge, a button named for the side and the names it shows', side => {
+    const column = mounted().get(`button[aria-label^='The ${side}:']`)
+    expect([column.attributes('aria-label')?.toLowerCase(), column.attributes('aria-expanded'), column.attributes('type')])
+      .toStrictEqual([`the ${side}: ${column.get('svg').text().toLowerCase()}`, 'false', 'button'])
     expect(column.findAll('text').map(name => name.text()))
       .toStrictEqual(STAGE.membersOf(side).map(at => parties.PARTIES[at]!.called.toUpperCase()))
   })
@@ -115,7 +115,7 @@ describe('the team’s drawings and marks', () => {
 
   test('brings a trio out from its column and reads out the party held on the badge’s rim', async () => {
     const team = mounted()
-    await team.get("button[aria-label='The partners']").trigger('click')
+    await team.get("button[aria-label^='The partners:']").trigger('click')
     const [root, trio] = [team.get('.tm-team'), team.get("ul[aria-label='The partners']")]
     expect([root.attributes('data-open'), trio.attributes('inert')]).toStrictEqual(['partners', undefined])
     const shown = (): (string | undefined)[] => team.findAll('.tm-team-badge [data-shown]')

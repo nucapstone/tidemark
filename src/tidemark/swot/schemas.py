@@ -32,11 +32,11 @@ from xarray             import DataTree, Dataset, concat as combined, decode_cf,
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.schemas    import Fetched, Retrieved
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig, Quality
 from tidemark.pipeline.config   import Variant
+from tidemark.services.schemas  import Fetched, Retrieved
 from tidemark.storage.releases  import Credit, Pack, Seeded
 from tidemark.storage.store     import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 from tidemark.swot.exceptions   import Unserved

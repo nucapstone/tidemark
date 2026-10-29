@@ -1,11 +1,10 @@
 import { compile, optimize } from '@tailwindcss/node'
-
-import values from '../../rendered/values.json' with { type: 'json' }
+import * as svg              from '@tidemark/kit/drawing'
+import values                from '@tidemark/kit/manifest.json' with { type: 'json' }
 
 import { FONTS, MATH } from '../identity/faces.ts'
 import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../identity/palette.ts'
 import * as paint      from './paint.ts'
-import * as svg        from './svg.ts'
 
 /**
  * Where a drawing's sheet is read: on a page of the site, where the default
@@ -77,7 +76,7 @@ async function sheetOf(classes: readonly string[], reading: Reading): Promise<st
     ...Object.keys(STACKS).map(name => `--font-${name}: ${declared(`font-${name}`)};`)
   ]
   const source   = [
-    `@import '../../rendered/theme.css';`,
+    `@import '@tidemark/kit/theme.css';`,
     reading.theme,
     `@theme inline { --color-*: initial; ${themed.join(' ')} }`,
     `@import '../../../theme/tailwind/shapes.css';`,

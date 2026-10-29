@@ -1,9 +1,8 @@
+import { Switch }             from '@tidemark/kit/controls'
+import * as svg               from '@tidemark/kit/drawing'
+import { useMotion }          from '@tidemark/kit/motion'
 import { useMounted }         from '@vueuse/core'
 import { defineComponent, h } from 'vue'
-
-import * as svg      from '../../../lib/shared/drawing/svg.ts'
-import { useMotion } from '../../controls/motion.ts'
-import { Switch }    from '../../controls/switch.ts'
 
 /**
  * What the switch's thumb draws, a swell while the drawings play and a level
@@ -19,7 +18,8 @@ const GLYPH = svg.root([0, 0, 12, 12], { class: 'tm-motion-glyph' }, [
  * The switch in the bar beside the scheme switch that plays the site's moving
  * drawings or holds them where they stand, named for a screen reader as the
  * drawings it turns, on while they play, with what a press does as its hint,
- * and standing in a seat that holds the gap before it. The page is drawn with
+ * and standing in a seat that holds the gap before it, where the bar's sheet
+ * sets its track and its thumb to the scheme switch's measures. The page is drawn with
  * the drawings playing, and the switch takes the reader's own state once it is
  * mounted, so the page the server renders and the page the browser hydrates
  * match.
@@ -34,6 +34,7 @@ export const MotionSwitch = defineComponent({
       const held = mounted.value && paused.value
       return h('div', { class: 'tm-motion' }, [h(Switch, {
         'aria-label'  : 'Moving drawings',
+        'bare'        : true,
         'on'          : !held,
         'onUpdate:on' : toggle,
         'title'       : held ? 'Play the moving drawings' : 'Pause the moving drawings'

@@ -3,11 +3,11 @@
  * of their own, every ring a slot of arrays made once, so a frame allocates
  * nothing.
  */
+import { TAU, clamp }                  from '@tidemark/kit/drawing'
 import { converter, formatCss, parse } from 'culori'
 
-import { TAU, clamp } from '../../../.vitepress/lib/shared/drawing/svg.ts'
-import * as loop      from '../beats/loop.ts'
-import { SPOT }       from '../stage/schemas.ts'
+import * as loop from '../beats/loop.ts'
+import { SPOT }  from '../stage/schemas.ts'
 
 /**
  * Where a speaker's voice is read from: how loud it is, how high it sits, and

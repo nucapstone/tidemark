@@ -7,14 +7,15 @@ task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 passes and, for `l3`, AVISO's Level 3 passes.
 """
 
-from collections.abc    import Callable, Iterator
+from collections.abc    import Callable, Iterator, Sequence
 from concurrent.futures import Future
 from contextlib         import suppress
 from cyclopts           import Parameter
 from datetime           import timedelta
 from functools          import cache, partial
 from math               import ceil
-from more_itertools     import partition
+from more_itertools     import map_reduce, partition
+from operator           import attrgetter
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
 from rich.prompt        import Confirm
@@ -27,10 +28,10 @@ from tidemark.cli.plans          import Planned
 from tidemark.cli.screen         import screen
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
-from tidemark.gauges.schemas     import Fetched
-from tidemark.gauges.series      import CoopsSeries, Fetch
+from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -38,7 +39,8 @@ from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
 from tidemark.pipeline.config    import Level, Variant
-from tidemark.storage.releases   import Pack, Seeded
+from tidemark.services.schemas   import Fetched
+from tidemark.storage.releases   import Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.samples       import Samples
@@ -59,15 +61,16 @@ def awaited[T](
 ) -> T | None:
     """
     Waits on `fetched` for the gauge `station` names, filing the error
-    under the gauge in `failed` where the server refused it or answered with
-    something other than the Parquet file or the CSV table asked for.
+    under the gauge in `failed` where the server refused it, answered with
+    something other than the Parquet file or the CSV table asked for, or
+    named a USGS gage datum on a datum other than NAVD 88, or none.
 
     Returns:
         What `fetched` returned, or `None` where it raised.
     """
     try:
         return fetched.result()
-    except (ArrowInvalid, RequestException) as error:
+    except (ArrowInvalid, RequestException, Unreferenced) as error:
         failed[station] = error
         return None
 
@@ -205,15 +208,16 @@ def gauges(
 ) -> int:
     """
     Fetches each gauge's water level series into `data/gauges/`, from its
-    first reading to now, every NOAA station's from NOAA's CO-OPS Data API
-    and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
+    first reading to now, every NOAA station's from NOAA's CO-OPS Data API,
+    every USGS gauge's from the USGS Water Data API, and every other gauge's
+    from the NERACOOS ERDDAP, every gauge at once.
 
-    For a gauge already holding part of its series, it compares the ERDDAP's
-    tally of each month, and then of each day from the first month that
-    differs on, with the readings it holds, fetches only the days that
-    differ, and joins the files those fetches leave into one once they span
-    30 days or number 30. Under `--refresh`, it compares the same tallies
-    and then fetches the whole series again.
+    For a gauge fetched from the ERDDAP already holding part of its series,
+    it compares the ERDDAP's tally of each month, and then of each day from
+    the first month that differs on, with the readings it holds, fetches
+    only the days that differ, and joins the files those fetches leave into
+    one once they span 30 days or number 30. Under `--refresh`, it compares
+    the same tallies and then fetches the whole series again.
 
     Except under `--refresh`, it first reads through `gh`, with whichever
     login `gh` holds, the newest release the repository has published that
@@ -224,8 +228,10 @@ def gauges(
     each month a station lacks into place. It prints a line naming how many
     months it seeded and the release they came from, beside how long ago
     it was published, or a notice naming why it seeded none, as where `gh`
-    holds no login reading the private repository or the release carries no
-    such tar, and goes on to fetch.
+    holds no login reading the private repository or the release carries
+    no such tar, and goes on to fetch. It seeds each USGS gauge holding no
+    range or recording another request the same way, from the tar of the
+    USGS gauges, once it has read the gauge's monitoring location.
 
     Where a NOAA station still holds no month, records another request, or
     is still operated with its newest reading more than a week old, or under
@@ -237,34 +243,53 @@ def gauges(
     it was fetched, or, at a station NOAA still operates, that is still
     preliminary, and keeping each station's months oldest first, whatever
     order they land in. A request any service refuses as too many, as busy,
-    or by dropping the connection, the CO-OPS throttle's 403 among them,
-    is sent again once its host reopens, every request to that host held
-    back while it is closed and fewer taken at once after each refusal. A
-    terminal shows a bar counting the gauges fetched beside one counting
-    the NOAA months while any is fetched. A NOAA station's months hold its
-    elevation above its station datum as `stnd_meters`, which the series
-    reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
-    `sigma_meters`, the four `coops_` flags, and `verified`, which every
-    other gauge leaves empty.
+    or by dropping the connection, the CO-OPS throttle's 403 among them but
+    not a USGS 429, is sent again once its host reopens, every request to
+    that host held back while it is closed and fewer taken at once after
+    each refusal. A terminal shows a bar counting the gauges fetched beside
+    one counting the NOAA months while any is fetched. A NOAA station's
+    months hold its elevation above its station datum as `stnd_meters`,
+    which the series reads on NAVD 88 or, at Bar Harbor, above mean
+    lower low water, beside `sigma_meters`, the four `coops_` flags, and
+    `verified`, which a USGS gauge also fills and every other gauge leaves
+    empty.
+
+    Each USGS gauge's series is read from its monitoring location's gage
+    height, parameter `00065`, in windows of at most 1,100 days across its
+    whole record on the first fetch, every window at once, and on a rerun
+    as every reading USGS modified since the newest modification the gauge
+    holds, which covers the readings published since and every one USGS
+    revised. Each reading keeps its gage height in feet as `gage_feet`
+    beside its elevation above NAVD 88, the gage height plus the altitude of
+    the gage datum the monitoring location records, and carries its approval
+    as `verified` and its qualifier codes as `usgs_qualifiers`. A notice
+    names each USGS gauge whose gage datum no survey set before anything is
+    fetched. Each request to the API carries the key `API_USGS_PAT` holds or
+    `tidemark login usgs` saved, which raises its hourly limit on requests,
+    and goes without one where neither holds a key.
 
     Each NOAA month a station held that NOAA has verified since or whose
-    verified monthly mean changed, and each run of days a gauge held whose
-    tally on the ERDDAP changed, leaving out the day of its newest reading,
-    is recorded in the `revisions.json` beside the gauge's `manifest.json`
-    once the fetch replaces it, beside the instant of the fetch and what
-    showed the revision.
+    verified monthly mean changed, each run of days a gauge held whose tally
+    on the ERDDAP changed, and each run of days a USGS gauge held in which
+    USGS modified a reading since, the last two leaving out the day of the
+    newest reading, is recorded in the `revisions.json` beside the gauge's
+    `manifest.json` once the fetch replaces it, beside the instant of the
+    fetch and what showed the revision.
 
     Prints a ledger row for each gauge as its series lands, every gauge
-    fetched from the ERDDAP ahead of every NOAA station, each in the
-    order the gauges were named or the catalog lists them, naming how
-    many readings it fetched, how many months or ranges it fetched new and
-    replaced as revised, and the days of the first and the newest reading
-    its series holds, and closes on the totals beside the time the command
-    took. Prints a failure line for each gauge the server refused or
-    answered with something other than the Parquet file or the CSV table
-    asked for, then exits 1 once every other gauge is fetched. Prints a
-    failure line for each name the station catalog does not list, over a
-    line listing the gauges it does, and exits 1 without fetching anything.
+    fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge
+    ahead of every NOAA station, each in the order the gauges were named or
+    the catalog lists them, naming how many readings it fetched, how many
+    months or ranges it fetched new and replaced as revised, and the days
+    of the first and the newest reading its series holds, and closes on
+    the totals beside the time the command took. Prints a failure line for
+    each gauge the server refused or answered with something other than the
+    Parquet file or the CSV table asked for, including a USGS gauge past
+    the API's hourly limit on requests, one whose key the API rejects, or
+    one whose gage datum sits on a datum other than NAVD 88 or on none, then
+    exits 1 once every other gauge is fetched. Prints a failure line for
+    each name the station catalog does not list, over a line listing the
+    gauges it does, and exits 1 without fetching anything.
 
     Examples:
         Fetch what each gauge's series lacks, from its first reading to now:
@@ -309,25 +334,21 @@ def gauges(
     sheet  = Sheet.fetches([relative(folder), *(each.station for each in series)])
     failed : dict[str, Exception] = {}
     landed : list[Fetch]          = []
-    others, noaa = map(
-        list,
-        partition(lambda each: isinstance(each, CoopsSeries), series)
+    kinds              = map_reduce(series, type)
+    erddap, usgs, noaa = (
+        kinds.get(kind, []) for kind in (ErddapSeries, UsgsSeries, CoopsSeries)
     )
 
     if noaa and not refresh:
-        seeding(
-            shown = shown,
-            seed  = partial(
-                Pack.COOPS.seed,
-                lagging = lambda instant: [each for each in noaa if each.lags(instant)],
-                take = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
-            )
-        )
+        seeding(seeded(noaa), shown)
 
     with Fetched.pool(len(series)) as gauge_requests:
         fetches = {
             each.station: gauge_requests.submit(each.fetch, refresh=refresh)
-            for each in others
+            for each in erddap
+        }
+        located = {
+            each: gauge_requests.submit(attrgetter("unsurveyed"), each) for each in usgs
         }
         asked = {
             each: gauge_requests.submit(each.months, refresh=refresh) for each in noaa
@@ -338,31 +359,41 @@ def gauges(
             if (months := awaited(future, failed=failed, station=each.station))
             is not None
         }
-        total = sum(map(len, chosen.values()))
-        week  = Range.now() - timedelta(weeks=1)
+        total   = sum(map(len, chosen.values()))
+        week    = Range.now() - timedelta(weeks=1)
+        notices = [
+            notice
+            for each, future in located.items()
+            if (notice := awaited(future, failed=failed, station=each.station))
+        ]
 
         if total and (refresh or any(each.lags(week) for each in chosen)):
-            shown.noted([estimated(total)])
+            notices.append(estimated(total))
+
+        if notices:
+            shown.noted(notices)
+
+        reached = [each for each in usgs if each.station not in failed]
+
+        if reached and not refresh:
+            seeding(seeded(reached), shown)
+
+        fetches |= {
+            each.station: gauge_requests.submit(each.fetch, refresh=refresh)
+            for each in reached
+        }
 
         shown.console.print(indented(sheet))
 
-        with shown.bar(Unit.GAUGE) as drawn, Fetched.pool(total) as month_requests:
-            gauged  = drawn.add_task("Fetching", total=len(fetches) + len(chosen))
-            answers = {
-                each: each.sent(months, month_requests)
-                for each, months in chosen.items()
-            }
-
-            if total:
-                monthly = drawn.add_task("Fetching", total=total, unit=Unit.MONTH)
-                answers = {
-                    each: drawn.counting(sent, monthly)
-                    for each, sent in answers.items()
-                }
-
+        with shown.bar(Unit.GAUGE) as drawn:
+            gauged = drawn.add_task("Fetching", total=len(fetches) + len(chosen))
+            track  = partial(
+                drawn.counting,
+                task = drawn.add_task("Fetching", total=total, unit=Unit.MONTH)
+            ) if total else iter
             fetches |= {
-                each.station: gauge_requests.submit(each.save, sent)
-                for each, sent in answers.items()
+                each.station: gauge_requests.submit(each.save, months, track)
+                for each, months in chosen.items()
             }
 
             for station, fetching in fetches.items():
@@ -624,6 +655,20 @@ def level3(
     )
 
 
+def seeded(series: Sequence[RequestedSeries]) -> Callable[[], Seeded | None]:
+    """
+    Writes the seed of `series`, every one a series of the same source, from
+    the newest release carrying the tar their `pack` names, as `Pack.seed`
+    sets out, taking what each of them that lags the release lacks, as
+    `RequestedSeries.lags` and `RequestedSeries.seed` set out.
+    """
+    return partial(
+        series[0].pack.seed,
+        lagging = lambda instant: [each for each in series if each.lags(instant)],
+        take    = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
+    )
+
+
 def seeding(seed: Callable[[], Seeded | None], shown: Screen):
     """
     Runs `seed` under a bar on `shown` with no count, printing the line
@@ -631,10 +676,10 @@ def seeding(seed: Callable[[], Seeded | None], shown: Screen):
     release.
     """
     with shown.waiting("Seeding"):
-        seeded = seed()
+        outcome = seed()
 
-    if seeded is not None:
-        shown.console.print(seeded)
+    if outcome is not None:
+        shown.console.print(outcome)
 
 
 def swot(

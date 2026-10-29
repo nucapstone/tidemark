@@ -1,11 +1,11 @@
+import { Stack }                         from '@tidemark/kit/controls'
 import { useElementSize, useMediaQuery } from '@vueuse/core'
 import { type PropType, type Ref, type VNode, computed, defineComponent, h, ref } from 'vue'
 
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
 import { sites }           from '../../../lib/shared/gauges/map/stations.ts'
-import { Stack }           from '../../controls/stack.ts'
-import { iconed }          from '../gauges/lanes/glyph.ts'
+import { iconed }          from '../../shared/glyph.ts'
 import { ColumnChart }     from './chart.ts'
 import type { Inspection } from './inspection.ts'
 
@@ -116,6 +116,7 @@ function foot(inspection: Inspection): VNode {
   const gauge = inspection.gauge.value
   return h('div', { class: 'tm-card-well tm-catalog-foot' }, h(Stack, {
     class : 'tm-catalog-readings',
+    cut   : true,
     shown : gauge === null ? '' : keyOf(gauge, inspection.pinned.value === gauge)
   }, () => [
     h('p', { class: 'tm-catalog-reading-line', key: '' }, catalog.whoHolds(shown)),
@@ -200,12 +201,16 @@ const reading = (name: string, station: string, held: boolean): VNode =>
 /**
  * How many gauges hold a value in the column `name`, as a ring of every gauge
  * in the order the coast runs, each in the hue of what it holds, around the
- * count.
+ * count, which a screen reader reads as one picture named by the count.
  */
 function ring(name: string): VNode {
   const { values } = catalog.valuesOf(name)
   const held       = catalog.heldBy(name)
-  return h('p', { 'aria-label': `${held} of the ${catalog.GAUGES} gauges hold a value`, 'class': 'tm-catalog-count' }, [
+  return h('p', {
+    'aria-label' : `${held} of the ${catalog.GAUGES} gauges hold a value`,
+    'class'      : 'tm-catalog-count',
+    'role'       : 'img'
+  }, [
     h('span', { 'aria-hidden': 'true', 'class': 'tm-caps tm-catalog-count-words' }, ['Gauges with', h('br'), 'a value']),
     h('span', { 'aria-hidden': 'true', 'class': 'tm-catalog-ring' }, [
       h('svg', { viewBox: `0 0 ${CATALOG.ring.size} ${CATALOG.ring.size}` }, catalog.ALONG.map((station, index) => {

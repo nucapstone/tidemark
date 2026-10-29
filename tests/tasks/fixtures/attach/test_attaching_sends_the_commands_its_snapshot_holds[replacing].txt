@@ -23,6 +23,7 @@ gh release upload 0.4.0 data/packs/swot-l3-unsmoothed.tar.zst
 gh release delete-asset 0.4.0 swot-unsmoothed.tar.zst.2 --yes
 gh release delete-asset 0.4.0 swot-unsmoothed.tar.zst.3 --yes
 gh release upload 0.4.0 data/packs/swot-unsmoothed.tar.zst.2
+gh release upload 0.4.0 data/packs/usgs.tar.zst
 kept coops.tar.zst on 0.4.0
 deleted erddap.tar.zst from 0.4.0
 attached erddap.tar.zst to 0.4.0
@@ -36,3 +37,4 @@ kept swot-unsmoothed.tar.zst.1 on 0.4.0
 deleted swot-unsmoothed.tar.zst.2 from 0.4.0
 deleted swot-unsmoothed.tar.zst.3 from 0.4.0
 attached swot-unsmoothed.tar.zst.2 to 0.4.0
+attached usgs.tar.zst to 0.4.0

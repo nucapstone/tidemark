@@ -10,7 +10,7 @@ import { leastOnSheer } from '../../common/front/sheer.ts'
 const RAMP_STEPS = Object.entries(palette.RAMP_STEPS)
   .map(([token, { color, step }]) => ({ color, step, token }))
 const ROLES   = Object.keys(palette.ROLES) as palette.RoleName[]
-const SERVED  = readFileSync(new URL('../../../lib/rendered/values.css', import.meta.url), 'utf8')
+const SERVED  = readFileSync(new URL('../../../../kit/styles/values.css', import.meta.url), 'utf8')
 const GROUNDS = ROLES.filter(role => palette.ROLES[role].kind === 'ground')
 const TEXTS   = ROLES.filter(role => palette.ROLES[role].kind === 'text')
 // A link on the sheer surface takes the deeper link, so the surface holds every other word role.

@@ -2,11 +2,15 @@
     "reportDescriptionlessDisables" : true,
     "reportInvalidScopeDisables"    : true,
     "reportNeedlessDisables"        : true,
-    "ignoreFiles" : ["../lib/rendered/**"],
+    "ignoreFiles" : [
+        "../lib/rendered/**", "../../kit/styles/theme.css",
+        "../../kit/styles/values.css"
+    ],
     "plugins"     : ["stylelint-declaration-strict-value"],
 
     "referenceFiles": [
-        "../lib/rendered/values.css", "../theme/styles/layout/tokens.css",
+        "../../kit/styles/values.css", "../../kit/styles/surfaces.css",
+        "../theme/styles/layout/tokens.css",
         "../../node_modules/vitepress/dist/client/theme-default/styles/vars.css"
     ],
 

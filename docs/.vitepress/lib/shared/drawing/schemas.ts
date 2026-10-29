@@ -1,4 +1,4 @@
-import values from '../../rendered/values.json' with { type: 'json' }
+import values from '@tidemark/kit/manifest.json' with { type: 'json' }
 
 import type { Length, Mark } from './paint.ts'
 
@@ -123,15 +123,6 @@ export interface Plate {
   width  : number
 }
 
-/**
- * How far a card stands from the window's edge, and from the mark that opened
- * it.
- */
-export interface Seating {
-  edge : number
-  gap  : number
-}
-
 export interface Swath {
   nadir : number
   reach : number
@@ -200,7 +191,6 @@ export const PLATE: Plate = {
     { every: 100, mark: 'tick-top', reach: 11 }
   ]
 }
-export const SEATING: Seating = { edge: 12, gap: 8 }
 // Each stands after PLATE, which it spreads.
 export const CHAIN: Chain = {
   ...PLATE,

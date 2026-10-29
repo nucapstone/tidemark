@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import * as svg                 from '@tidemark/kit/drawing'
 import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick }             from 'vue'
 
-import * as svg              from '../../../../../lib/shared/drawing/svg.ts'
 import { heroStrip }         from '../../../../../lib/shared/front/strip/hero.ts'
 import * as strip            from '../../../../../lib/shared/front/strip/strip.ts'
 import { Marquee, painting } from '../../../../../theme/components/front/strip/marquee.ts'

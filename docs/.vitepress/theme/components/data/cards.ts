@@ -1,3 +1,5 @@
+import { inline }                    from '@tidemark/kit/chrome'
+import { Stack }                     from '@tidemark/kit/controls'
 import { withBase }                  from 'vitepress'
 import { type VNode, capitalize, h } from 'vue'
 
@@ -7,8 +9,6 @@ import { CLONE, feeds, sideOf } from '../../../lib/shared/data/clone.ts'
 import { INSIDE }               from '../../../lib/shared/data/drawings.ts'
 import { OFFSITE }              from '../../../lib/shared/site/constants.ts'
 import { addressOf }            from '../../../lib/shared/site/routes.ts'
-import { Stack }                from '../../controls/stack.ts'
-import { inline }               from '../../controls/inline.ts'
 
 /**
  * A card's head: the name of what it describes, its stamp, and a link.
@@ -34,7 +34,7 @@ const block = (rendered: string): VNode => h('div', { class: 'tm-clone-code', in
  *   blocks : Each one's commands, as the site renders a code block.
  */
 export const cards = (shown: string, blocks: Readonly<Record<string, string>>): VNode => h('div', { 'aria-live': 'polite', 'class': 'tm-clone-strip' }, [
-  h(Stack, { shown }, () => [
+  h(Stack, { cut: true, shown }, () => [
     ...HOLDINGS.map(holding => h('div', { 'class': 'tm-card-well tm-clone-card', 'data-side': holding.side, 'key': holding.key }, holdingCard(holding, blocks[holding.key]!))),
     ...PUBLISHERS.map(publisher => h('div', { 'class': 'tm-card-well tm-clone-card', 'data-side': sideOf(publisher.key), 'key': publisher.key }, publisherCard(publisher, blocks[publisher.key]!)))
   ])

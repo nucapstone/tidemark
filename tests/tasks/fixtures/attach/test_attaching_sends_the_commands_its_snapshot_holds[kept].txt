@@ -20,3 +20,4 @@ kept swot-expert.tar.zst on 0.4.0
 kept swot-l3-unsmoothed.tar.zst on 0.4.0
 kept swot-unsmoothed.tar.zst.1 on 0.4.0
 kept swot-unsmoothed.tar.zst.2 on 0.4.0
+kept usgs.tar.zst on 0.4.0

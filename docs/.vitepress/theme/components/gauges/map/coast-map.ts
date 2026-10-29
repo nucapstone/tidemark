@@ -1,12 +1,10 @@
+import { Card, markKey, reaching }                   from '@tidemark/kit/chrome'
+import { PAUSES }                                     from '@tidemark/kit/drawing'
 import { type VNode, capitalize, defineComponent, h, mergeProps, withKeys, withModifiers } from 'vue'
 
-import * as coast                     from '../../../../lib/shared/gauges/map/coast.ts'
-import { of }                         from '../../../../lib/shared/drawing/paint.ts'
-import * as gauges                    from '../../../../lib/shared/gauges/map/stations.ts'
-import { PAUSES }                     from '../../../../lib/shared/drawing/timing.ts'
-import { Card }                       from '../../../controls/card.ts'
-import { type Named, drawn, markKey } from '../../../controls/key.ts'
-import { reaching }                   from '../../../controls/reaching.ts'
+import * as coast     from '../../../../lib/shared/gauges/map/coast.ts'
+import * as gauges    from '../../../../lib/shared/gauges/map/stations.ts'
+import { gaugeMarks } from '../../../shared/gauges.ts'
 
 type Site = readonly gauges.Station[]
 
@@ -15,16 +13,6 @@ const SITES   = gauges.sites()
 
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
-
-/**
- * Each mark the catalog's gauges take, as the gauge map draws it and names it,
- * in the hue of its kind.
- */
-export const gaugeMarks = (): Named[] => gauges.KEY.map(one => ({
-  hue  : of(gauges.toneOf(one.mark)),
-  mark : drawn(coast.keyMark(one.mark)),
-  name : one.name
-}))
 
 /**
  * The key in the chart's lower corner, naming each mark as a reader reaches for

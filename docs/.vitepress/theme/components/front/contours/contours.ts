@@ -1,9 +1,9 @@
+import { useDriven }                           from '@tidemark/kit/motion'
 import { type VNode, defineComponent, h, ref } from 'vue'
 
 import * as contours from '../../../../lib/shared/front/contours/contours.ts'
 import { DEPTHS }    from '../../../../lib/shared/front/contours/schemas.ts'
 import { swatch }    from '../../../../lib/shared/identity/palette.ts'
-import { useDriven } from '../../../controls/motion.ts'
 
 /**
  * What writes the water onto the lines already on the drawing each time it

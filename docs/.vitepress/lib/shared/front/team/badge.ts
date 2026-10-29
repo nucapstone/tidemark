@@ -1,3 +1,5 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import stamp from '../../../rendered/stamp.svg?raw'
 
 import measured from '../../../rendered/title.json' with { type: 'json' }
@@ -7,7 +9,6 @@ import type { Party }     from './disk.ts'
 import * as schemas       from './schemas.ts'
 import type { Side }      from './stage.ts'
 import { listed }         from '../../common/listed.ts'
-import * as svg           from '../../drawing/svg.ts'
 
 /**
  * One name a column of the badge calls, where its baseline stands, the rule

@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Log in to USGS once, saving a Water Data API key typed at the prompt to `~/.netrc`, which raises the hourly limit on requests"
+
+tidemark login usgs

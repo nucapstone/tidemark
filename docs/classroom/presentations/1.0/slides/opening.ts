@@ -3,9 +3,9 @@
  * 313 flying over it, settled into the ground toward the frame's edges, the
  * title on its horizon, and the team.
  */
-import authors from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
+import type { Point } from '@tidemark/kit/drawing'
 
-import { type Point }        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import authors               from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
 import { TAGLINE }           from '../../../../.vitepress/lib/shared/site/constants.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as schemas          from '../../stage/schemas.ts'

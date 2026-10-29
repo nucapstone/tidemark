@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
+import { Menu }             from '@tidemark/kit/controls'
 import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
 import { NETWORK }       from '../../../../../lib/shared/schedule/network.ts'
 import { PLATE }         from '../../../../../lib/shared/schedule/ring.ts'
 import * as schedule     from '../../../../../lib/shared/schedule/schedule.ts'
-import { Menu }          from '../../../../../theme/controls/menu.ts'
 import { clicked, test } from '../../../../common/harness/mounting.ts'
 import { START, ringed } from '../../../../common/schedule/ring.ts'
 

@@ -391,6 +391,7 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | The shapes a review round reports that are not defects | `false-positives.md` |
 | Standing `.claude/` up in another project | `adopting.md` |
 | The paths Claude Code reads under `.claude/` and the pieces of the hooks package | `.claude/rules/claude-code.md` |
+| Reusing the design kit's pieces in a widget | `.claude/rules/kit.md` |
 
 ---
 

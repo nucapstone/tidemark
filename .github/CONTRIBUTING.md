@@ -77,7 +77,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `startup`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `services`, `startup`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
@@ -173,7 +173,8 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪣 Cruft` | `mise scour` | knip reports no unused file, export, or dependency in the site, and no import cycle |
 | `⛓️ Links` | `mise linkcheck` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, curve, and color from a declared value, a length placing or sizing a box in a style aside |
-| `🪨 Ballast` | `mise weigh` | The built site's JavaScript and CSS stay within the budget `docs/.vitepress/config/.size-limit.json` sets |
+| `🛟 Access` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each one an annotation on the page's Markdown source |
+| `🪨 Ballast` | `mise weigh` | The built site's JavaScript, the theme chunk every page loads, and the CSS each stay within the budget `docs/.vitepress/config/.size-limit.json` sets for it |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
@@ -196,7 +197,7 @@ The one setup step is `mise run shipyard:install`, run once from any checkout of
 |---|---|
 | `mise run shipyard:install` | *Installs the shipyard's own tools on macOS, checks the machine through `mise doctor project`, then turns the pre-push hook on, refusing where the clone already sends its hooks to another folder, and removes the login service an earlier install registered* |
 | `mise run shipyard:uninstall` | *Turns the pre-push hook off and removes that login service* |
-| `mise run shipyard:serve` | *Polls the repository every 15 seconds and mints a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) for each job it takes, as many at once as one push queues jobs, or as `--runners` or `SHIPYARD_RUNNERS` names, each taking its job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `gh`, `xz`, and `zstd` added, a container that holds nothing of the machine's and that is removed once its job ends, and stops once it has had nothing of its own to serve for 30 minutes, whether a push or a hand started it* |
+| `mise run shipyard:serve` | *Polls the repository every 15 seconds and mints a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) for each job it takes, as many at once as one push queues jobs, or as `--runners` or `SHIPYARD_RUNNERS` names, each taking its job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `zstd`, the libraries Chromium links against, and the DejaVu fonts added, a container that holds nothing of the machine's and that is removed once its job ends, and stops once it has had nothing of its own to serve for 30 minutes, whether a push or a hand started it* |
 | `mise run shipyard:stop` | *Drains the machine's serve from whichever checkout it serves, so it takes no new job and stops once its runners finish the jobs they run, then holds the machine's lock while a command given after `--` runs, such as removing the worktree a serve ran from, starts the drained serve again from its checkout where that checkout remains, and exits with that command's status* |
 | `mise run shipyard:retire` | *Asks first, then turns the pre-push hook off, removes the login service, drains the serve, and, holding the machine's lock meanwhile, deletes the `SHIPYARD` variable and every runner named `shipyard-` the repository still registers* |
 
@@ -266,7 +267,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|---|
 | Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
 | Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
-| Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
+| Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, and the USGS Water Data API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
 | Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws, and `mise draw` rewrites* |
 

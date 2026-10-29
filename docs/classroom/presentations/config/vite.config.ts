@@ -9,9 +9,9 @@ import path                       from 'node:path'
 
 import { type Plugin, defineConfig } from 'vite'
 
-import { layered, stylesheets } from '../../../.vitepress/lib/config/stylesheets.ts'
-import { projectFacts }         from '../../../.vitepress/lib/shared/site/manifest.ts'
-import * as paths               from '../../../.vitepress/lib/shared/site/paths.ts'
+import { components, layered, stylesheets } from '../../../.vitepress/lib/config/plugins.ts'
+import { projectFacts }                     from '../../../.vitepress/lib/shared/site/manifest.ts'
+import * as paths                           from '../../../.vitepress/lib/shared/site/paths.ts'
 
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.
@@ -27,7 +27,7 @@ const READ = 'read.json'
  * library, which Tailwind reads without listing them among the build's
  * modules.
  */
-const SHEETS = 'docs/{classroom/presentations,.vitepress/theme,.vitepress/lib}/**/*.css'
+const SHEETS = 'docs/{classroom/presentations,.vitepress/theme,.vitepress/lib,kit}/**/*.css'
 /**
  * A file a sheet takes utilities from through an `@source` line, which
  * Tailwind scans for the classes it builds.
@@ -74,7 +74,7 @@ export default defineConfig({
   base     : './',
   build    : { emptyOutDir: true, reportCompressedSize: false },
   cacheDir : paths.cacheDir(import.meta.url, 'vite'),
-  plugins  : [...layered(ENTRY), stylesheets(), listed(paths.repoRoot(import.meta.url))],
+  plugins  : [...layered(ENTRY), stylesheets(), components(), listed(paths.repoRoot(import.meta.url))],
   preview  : { host: '127.0.0.1' },
 
   // The facts a slide names that the package's manifest declares: the site's host and the repository's path.

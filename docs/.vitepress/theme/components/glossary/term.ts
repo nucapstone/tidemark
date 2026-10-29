@@ -1,10 +1,10 @@
+import { Card }     from '@tidemark/kit/chrome'
+import { PAUSES }   from '@tidemark/kit/drawing'
 import { withBase } from 'vitepress'
 import { type VNode, computed, defineComponent, h, mergeProps, ref, withKeys } from 'vue'
 
 import { GLOSSARY, GLOSSARY_TERM } from '../../../lib/glossary/entries.ts'
-import { PAUSES }                  from '../../../lib/shared/drawing/timing.ts'
 import type { Entry }              from '../../../lib/shared/site/content-schemas.ts'
-import { Card }                    from '../../controls/card.ts'
 
 /**
  * The card that names a word, states what it means, and leads to more on it.

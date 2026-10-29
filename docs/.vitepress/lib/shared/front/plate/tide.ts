@@ -1,7 +1,8 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import { of }       from '../../drawing/paint.ts'
 import { rungs }    from '../../drawing/recorder.ts'
 import * as schemas from './schemas.ts'
-import * as svg     from '../../drawing/svg.ts'
 
 /**
  * Where First Soundings' staff stands once the page has laid it out, as

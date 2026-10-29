@@ -1,10 +1,10 @@
+import { useMotion }                        from '@tidemark/kit/motion'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import { ticking }           from '../../../../lib/shared/drawing/frames.ts'
 import { Course }            from '../../../../lib/shared/gauges/lanes/course.ts'
 import { Ramp }              from '../../../../lib/shared/gauges/lanes/ramp.ts'
 import { LANES, type Lanes } from '../../../../lib/shared/gauges/lanes/schemas.ts'
-import { useMotion }         from '../../../controls/motion.ts'
 
 /**
  * The dot's run down the route, which plays from any place along the course to

@@ -48,7 +48,11 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuSensor,
     HohonuStation,
-    Retrieved
+    Retrieved,
+    UsgsLocation,
+    UsgsLocations,
+    UsgsPage,
+    UsgsTimeSeries
 )
 from tidemark.gauges.series     import CoopsSeries
 from tidemark.pipeline.config   import Level, Quality
@@ -256,7 +260,7 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     The `source` the station table writes on each row the service supplies,
     where it supplies rows, whose gauge's series a fetch reads from the same
-    service.
+    service unless the row names a USGS monitoring location.
     """
 
     @property
@@ -892,7 +896,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         Declares every kind of data the project keeps, the gauge's side
         first, and each service one of them is built from, each gauge's
         series read from the service that supplied its row of the station
-        table, as `Catalog.series` reads it.
+        table, or from the USGS Water Data API where the row names a USGS
+        monitoring location, as `Catalog.series` reads it.
         """
         scheduled = [
             Kept(file=Schedule.destination(table).name, model=schema)
@@ -900,7 +905,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         ]
         publishers = [
             Publisher(
-                cited      = ("gmri2026", "usgs1994"),
+                cited      = ("gmri2026",),
                 documented = (
                     "The [ERDDAP documentation](https://data.neracoos.org/erddap/"
                     "information.html) on its `allDatasets` table and its `info` "
@@ -940,6 +945,18 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp   = "Public dashboard"
             ),
             Publisher(
+                cited      = ("usgs1994",),
+                documented = (
+                    "The [USGS Water Data OGC API](https://api.waterdata.usgs.gov/"
+                    "docs/ogcapi/) on its `monitoring-locations`, "
+                    "`time-series-metadata`, and `continuous` collections"
+                ),
+                key     = "USGS",
+                name    = "the USGS Water Data API",
+                records = [UsgsLocations, UsgsLocation, UsgsTimeSeries, UsgsPage],
+                stamp   = "Public API"
+            ),
+            Publisher(
                 account    = "a free NASA Earthdata login",
                 cited      = ("swot2025",),
                 documented = (
@@ -977,7 +994,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return cls(
             holdings = [
                 Holding(
-                    built = ["ERDDAP", "CO-OPS", "Hohonu"],
+                    built = ["ERDDAP", "CO-OPS", "Hohonu", "USGS"],
                     holds = (
                         "Where each gauge sits, who runs it, and what measures the "
                         "water there"
@@ -992,7 +1009,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 ),
                 Holding(
                     built = [
-                        publisher.key for publisher in publishers if publisher.source
+                        *(one.key for one in publishers if one.source),
+                        "USGS"
                     ],
                     holds = (
                         "Every water level a gauge has published, with its quality "

@@ -1,8 +1,8 @@
+import * as svg               from '@tidemark/kit/drawing'
 import { mean, pairs, range } from 'd3-array'
 
 import * as marks  from '../drawing/marks.ts'
 import * as paint  from '../drawing/paint.ts'
-import * as svg    from '../drawing/svg.ts'
 import { keyMark } from '../gauges/map/coast.ts'
 
 /**
@@ -18,10 +18,10 @@ const icon = (body: readonly string[]): string =>
  */
 export const JOINED: Readonly<Record<string, string>> = {
   cycle_number: icon([
-    svg.el('path', { class: 'tm-keyed-loop', d: 'M16.9 8.2 A7 7 0 1 1 13.2 3.8' }),
-    svg.el('path', { class: 'tm-keyed-arrow', d: 'M12.4 1.6 L15.4 4.1 L11.8 5.6 Z' }),
-    svg.el('rect', { class: 'tm-keyed-craft', height: 3.2, rx: 0.8, width: 5, x: 7.5, y: 7.6 }),
-    svg.el('path', { class: 'tm-keyed-wing', d: 'M5.6 9.2 H7.5 M12.5 9.2 H14.4' })
+    svg.el('path', { class: 'tm-keyed-loop', d: 'M16.73 8.07 A7 7 0 1 1 13.07 3.71' }),
+    svg.el('path', { class: 'tm-keyed-arrow', d: 'M12.27 1.51 L15.27 4.01 L11.67 5.51 Z' }),
+    svg.el('rect', { class: 'tm-keyed-craft', height: 3.2, rx: 0.8, width: 5, x: 7.5, y: 8.4 }),
+    svg.el('path', { class: 'tm-keyed-wing', d: 'M5.6 10 H7.5 M12.5 10 H14.4' })
   ]),
 
   pass_number: icon([

@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
+import { cubicInOut, node }     from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { away, take } from '../../../../../classroom/presentations/transition/take.ts'
-import { node }       from '../../../../lib/shared/drawing/svg.ts'
-import { cubicInOut } from '../../../../lib/shared/drawing/timing.ts'
 
 /**
  * A layer holding a slide's drawing, as a transition reads it.

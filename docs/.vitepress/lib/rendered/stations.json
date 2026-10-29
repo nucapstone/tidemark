@@ -22,6 +22,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Greenstream"
     },
     {
@@ -47,6 +48,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Greenstream"
     },
     {
@@ -72,6 +74,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : null
     },
     {
@@ -97,6 +100,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Greenstream"
     },
     {
@@ -122,6 +126,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -147,6 +152,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -172,6 +178,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : null
     },
     {
@@ -197,6 +204,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -222,6 +230,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -247,6 +256,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : null
     },
     {
@@ -272,6 +282,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -297,6 +308,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Greenstream"
     },
     {
@@ -322,6 +334,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -347,6 +360,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -372,6 +386,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : "USGS-01049320",
         "vendor"               : "USGS"
     },
     {
@@ -397,6 +412,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : "USGS-01049505",
         "vendor"               : "USGS"
     },
     {
@@ -422,6 +438,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : "USGS-01049330",
         "vendor"               : "USGS"
     },
     {
@@ -447,6 +464,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -472,6 +490,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Brown University"
     },
     {
@@ -497,6 +516,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -522,6 +542,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -547,6 +568,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -572,6 +594,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -597,6 +620,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : null
     },
     {
@@ -622,6 +646,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Brown University"
     },
     {
@@ -647,6 +672,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : "USGS-432742070225401",
         "vendor"               : "USGS"
     },
     {
@@ -672,6 +698,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -697,6 +724,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : null
     },
     {
@@ -722,6 +750,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -747,6 +776,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Hohonu"
     },
     {
@@ -772,6 +802,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : "Greenstream"
     },
     {
@@ -797,6 +828,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
+        "usgs_id"              : null,
         "vendor"               : null
     }
 ]

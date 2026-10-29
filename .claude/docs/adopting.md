@@ -14,7 +14,7 @@ This reference holds the steps a teammate takes to stand `.claude/` up in anothe
 
 | **Portable As Written** | **Rewrite for the Receiving Project** |
 |---|---|
-| *`.claude/docs/writing-style.md` and `.claude/docs/code-comments.md`, which are prose and comment conventions rather than project facts* | `.claude/CLAUDE.md`, whose Project Overview, Directory Layout, and Tooling sections describe *Tidemark* alone |
+| *`.claude/docs/writing-style.md` and `.claude/docs/code-comments.md`, which are prose and comment conventions rather than project facts* | `.claude/CLAUDE.md`, whose Project Overview, Directory Layout, and Tooling sections describe *Tidemark* alone, and `.claude/rules/kit.md`, whose paths and rules name *Tidemark*'s design kit |
 | *The hooks' module layout, its routing table, and its test layout* | The `[[rules]]` and `[[workspace]]` tables in `.claude/hooks/advice.toml`, whose patterns match this repository's directory names |
 | *The shape of each skill, meaning its rounds, its gates, and its approval modal* | Every skill's description and argument hint, each naming `tidemark` and its worktree layout |
 | *The advisory protocol, which shows each advisory once per session and agent* | The `[context]` and `[deny]` tables in `.claude/hooks/advice.toml`, whose text names this project's tasks, labels, and CI rows |

@@ -13,12 +13,12 @@ from pathlib     import Path
 from polars      import DataFrame, Float64, col, read_lines, when
 from typing      import ClassVar
 
-from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.terminal    import Item, Sheet
 from tidemark.pipeline.config      import PipelineConfig
+from tidemark.services.schemas     import Fetched
 from tidemark.storage.releases     import Credit, Pack
 from tidemark.storage.store        import Download, Source, Store
 from tidemark.swot.schemas         import Reach

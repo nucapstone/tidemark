@@ -1,10 +1,10 @@
+import { Lighting }                                    from '@tidemark/kit/chrome'
+import { Stack }                                       from '@tidemark/kit/controls'
 import { type VNodeArrayChildren, defineComponent, h } from 'vue'
 
 import { TABLES, type Table, holdersOf } from '../../../lib/shared/data/holdings.ts'
 import { joined, listed }                from '../../../lib/shared/common/listed.ts'
 import { JOINED, ROWS }                  from '../../../lib/shared/tables/drawings.ts'
-import { Lighting }                      from '../../controls/lighting.ts'
-import { Stack }                         from '../../controls/stack.ts'
 
 /**
  * The sentence a plate says of its shared keys at rest, each beside how many

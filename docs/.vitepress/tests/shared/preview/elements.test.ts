@@ -1,6 +1,6 @@
+import * as svg                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import * as svg                                  from '../../../lib/shared/drawing/svg.ts'
 import { FACES }                                 from '../../../lib/shared/identity/faces.ts'
 import { PALETTE }                               from '../../../lib/shared/identity/palette.ts'
 import * as elements                             from '../../../lib/shared/preview/elements.ts'

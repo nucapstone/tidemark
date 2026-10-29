@@ -1,8 +1,9 @@
 """
 Holds the ranges a gauge's directory under `data/gauges/` keeps, one
 file for each, as `Range`, beside `Extent`, how many readings files hold,
-`Ranges`, the bookkeeping both sources share, `ErddapRanges`, the joins,
-tallies, and patches an ERDDAP gauge's ranges take, and `Tally`, the stretch
+`Ranges`, the bookkeeping every source shares, `ErddapRanges`, the joins,
+tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`, the
+ranges of a USGS gauge, none replacing another, and `Tally`, the stretch
 a tally counts readings over. `tidemark fetch gauges` writes them through
 `tidemark.gauges.series`.
 """
@@ -10,12 +11,12 @@ a tally counts readings over. `tidemark fetch gauges` writes them through
 from collections.abc import Iterable, Sequence
 from datetime        import UTC, datetime, timedelta
 from enum            import StrEnum
-from itertools       import takewhile
+from itertools       import pairwise, takewhile
 from more_itertools  import consecutive_groups, minmax
 from operator        import attrgetter
 from pathlib         import Path
-from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat, read_parquet
-from polars          import scan_parquet
+from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat
+from polars          import datetime_range, lit, read_parquet, scan_parquet
 from pyarrow.parquet import read_metadata
 from pydantic        import AwareDatetime, BaseModel, model_validator
 from typing          import ClassVar, Self
@@ -35,9 +36,9 @@ class Extent(BaseModel, extra="forbid", frozen=True):
     smallest and the largest value of every column.
     """
 
-    first : AwareDatetime | None
-    last  : AwareDatetime | None
-    rows  : int
+    first : AwareDatetime | None = None
+    last  : AwareDatetime | None = None
+    rows  : int = 0
 
     @property
     def days(self) -> tuple[str, str]:
@@ -110,6 +111,15 @@ class Range(BaseModel, extra="forbid", frozen=True):
 
     end   : AwareDatetime
     start : AwareDatetime
+
+    @property
+    def interval(self) -> str:
+        """
+        Writes the range as the interval of RFC 3339 instants
+        a query of the USGS Water Data API reads, such as
+        `2007-10-01T05:00:00+00:00/2010-10-05T05:00:00+00:00`.
+        """
+        return f"{self.start.isoformat()}/{self.end.isoformat()}"
 
     @property
     def long(self) -> bool:
@@ -227,6 +237,35 @@ class Range(BaseModel, extra="forbid", frozen=True):
         `evidence` showed its source revised the readings held there.
         """
         return Replacement(evidence=evidence, fetched=fetched, revised=self.span)
+
+    @classmethod
+    def runs(cls, days: Iterable[datetime]) -> list[Self]:
+        """
+        Covers each run of consecutive days among `days`, each the first
+        instant of a day and in order, from the first day of the run up to
+        the day after its last.
+        """
+        return [
+            cls(end=last + timedelta(days=1), start=first)
+            for first, last in map(minmax, consecutive_groups(days, datetime.toordinal))
+        ]
+
+    @classmethod
+    def spanning(cls, *, end: datetime, longest: timedelta, start: datetime) -> list[Self]:
+        """
+        Splits the instants from `start` up to `end` into consecutive ranges
+        none longer than `longest`, the last ending at `end`.
+
+        Returns:
+            Those ranges in order, and none where `end` falls at or before
+            `start`.
+        """
+        bounds = [
+            *datetime_range(start, end, longest, closed="left", eager=True),
+            end
+        ]
+
+        return [cls(end=last, start=first) for first, last in pairwise(bounds)]
 
     @model_validator(mode="after")
     def the_range_ends_after_it_starts(self) -> Self:
@@ -368,6 +407,18 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         return answer
 
+    def newest(self, instant: Expr) -> datetime | None:
+        """
+        Finds the newest of the instants `instant` reads off the readings
+        the directory holds, or `None` where it holds none.
+        """
+        return (
+            self.scanned(self.held)
+                .select(instant.max())
+                .collect()
+                .item()
+        )
+
     def prepare(self, request: Request):
         """
         Readies the directory for `request`, which empties it where its
@@ -508,10 +559,7 @@ class ErddapRanges(Ranges):
 
         days = self.differ(Tally.DAY, request, Range(end=now, start=months[0]))
 
-        return [
-            Range(end=last + timedelta(days=1), start=first)
-            for first, last in map(minmax, consecutive_groups(days, datetime.toordinal))
-        ]
+        return Range.runs(days)
 
     def differ(
         self,
@@ -668,6 +716,69 @@ class ErddapRanges(Ranges):
         partial = self.unfinished(covered)
         readings.select(request.variables).sink_parquet(partial)
         partial.replace(self.directory / covered.name)
+
+
+class UsgsRanges(Ranges):
+    """
+    The ranges of one USGS gauge's series, each holding the readings one
+    query answered, either a window of the gauge's whole record or every
+    reading USGS modified since the newest the directory held, so no range
+    replaces the readings another holds and the series keeps, at each
+    instant, the reading USGS modified last.
+    """
+
+    def changed(self, kept: Sequence[Range], since: datetime) -> list[Range]:
+        """
+        Finds the days holding a reading of the ranges `kept` that USGS
+        modified after `since`.
+
+        Returns:
+            Each run of consecutive such days as one range, as `Range.runs`
+            covers them, in the order the runs fall.
+        """
+        return Range.runs(
+            (
+                self.scanned(kept)
+                    .filter(col("last_modified") > since)
+                    .select(
+                        (
+                            col("time").dt.truncate("1d")
+                                       .unique()
+                                       .sort()
+                        )
+                    )
+                    .collect()
+                    .to_series()
+            )
+        )
+
+    def discard(self):
+        """
+        Keeps every range, since a later one replaces no reading of another.
+        """
+
+    def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
+        """
+        Reads the files `ranges` names as `Ranges.scanned` does, led by an
+        empty `last_modified` column, so an empty list of ranges still reads
+        as no reading at all with the column every range of a USGS gauge
+        holds.
+        """
+        return concat(
+            [
+                DataFrame(schema={"last_modified": Instant}).lazy(),
+                super().scanned(ranges)
+            ],
+            how = "diagonal_relaxed"
+        )
+
+    @staticmethod
+    def superseded(order: int, ranges: Sequence[Range]) -> Expr:
+        """
+        Reads no reading as superseded, since a later range holds only the
+        readings USGS modified since the one before it.
+        """
+        return lit(False)
 
 
 class Tally(StrEnum):

@@ -5,9 +5,9 @@
  * sound, the speaker in the corner entering the first time they speak, and the
  * closing cue after the last slide's last beat.
  */
+import { landing }                         from '@tidemark/kit/controls'
 import { useEventListener, useFullscreen } from '@vueuse/core'
 
-import { landing }           from '../../../.vitepress/theme/controls/choice.ts'
 import * as loop             from '../beats/loop.ts'
 import { Scene, type Slide } from '../beats/scene.ts'
 import { Corner, ENTRANCE }  from '../corner/corner.ts'

@@ -1,3 +1,5 @@
+import type { PageData } from 'vitepress'
+
 import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
 import { FRONT_PAGE }              from '../shared/site/constants.ts'
@@ -20,6 +22,7 @@ export const IDENTITY = [
  */
 const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
+  [sectionPage('identity', 'kit')]       : [{ draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
@@ -81,3 +84,24 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = Object.fro
     }) as const)
   ]])
 )
+
+/**
+ * Gives a page that places the drawing `draw` what that drawing reads, set on
+ * its frontmatter under `key`, and leaves every other page as it was written.
+ *
+ * Args:
+ *   page  : The page VitePress is about to render.
+ *   draw  : The drawing whose page takes `value`.
+ *   key   : The frontmatter key the drawing reads `value` under.
+ *   value : What the drawing reads from the repository.
+ */
+export function withPlaced(
+  page  : Pick<PageData, 'frontmatter' | 'relativePath'>,
+  draw  : Opening,
+  key   : string,
+  value : unknown
+): Partial<PageData> | undefined {
+  return PLACED[page.relativePath]?.some(placement => placement.draw === draw)
+    ? { frontmatter: { ...page.frontmatter, [key]: value } }
+    : undefined
+}

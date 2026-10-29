@@ -3,16 +3,16 @@
  * gauge's rings, a pass's swaths and track, and SWOT flying it, each drawn by
  * the module that draws it on the site.
  */
-import { craft as swot }                     from '../../../.vitepress/lib/shared/drawing/marks.ts'
-import { distance, inserted, node, polygon } from '../../../.vitepress/lib/shared/drawing/svg.ts'
-import type { Box, Point }                   from '../../../.vitepress/lib/shared/drawing/svg.ts'
-import { ringAt }                            from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
-import { Plate }                             from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
-import { type Fitting, SETTLING }            from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import { FILTER }                            from '../../../.vitepress/lib/shared/schedule/network.ts'
-import * as schedule                         from '../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { GAUGES, type Located }              from './gauges.ts'
-import { bearing, pointed, share }           from './svg.ts'
+import { type Box, type Point, distance, inserted, node, polygon } from '@tidemark/kit/drawing'
+
+import { craft as swot }           from '../../../.vitepress/lib/shared/drawing/marks.ts'
+import { ringAt }                  from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
+import { Plate }                   from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
+import { type Fitting, SETTLING }  from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { FILTER }                  from '../../../.vitepress/lib/shared/schedule/network.ts'
+import * as schedule               from '../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { GAUGES, type Located }    from './gauges.ts'
+import { bearing, pointed, share } from './svg.ts'
 
 /**
  * What the stage reads of a scene: its own ids and its groups.

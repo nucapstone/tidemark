@@ -102,6 +102,7 @@ Open the matching reference before doing the work, not after:
 | filter, correct, or recombine a SWOT height, or describe the Level 3 product a study read | `.claude/docs/swot-data.md` |
 | add a label, a subpackage, a CLI subcommand, a task, or a config key, or name what a process does | `.claude/docs/taxonomy.md` |
 | write or edit a page under the repository's `docs/` | `.claude/docs/docs-site.md` |
+| write a widget, or a piece of the design kit under `docs/kit/` | `.claude/docs/docs-site.md` → The Design Kit, beside `.claude/rules/kit.md`, which Claude Code loads on its own once a session reads a file there |
 | write or edit a task script under `.mise/` | `.claude/docs/bash-style.md` |
 | touch a workflow, the composite action, a ruleset, a registry, or a CI row | `.claude/docs/ci.md` |
 | wait on a pull request's checks queued for a shipyard runner | `.claude/docs/ci.md` → Checks Waiting for a Runner |
@@ -237,7 +238,7 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 |---|---|---|
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
 | `bun` | `1.4.4` | The site's package manager and script runner, which `bunfig.toml` pins to exact installs that run no package's install script |
-| `gh` | `2.103.0` | The GitHub CLI the `gha` tasks and `lock:lift` call from a laptop |
+| `gh` | `2.103.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.12.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.1` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `uv` | `0.13.5` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |

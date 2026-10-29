@@ -1,3 +1,4 @@
+import { reaching }      from '@tidemark/kit/chrome'
 import type { PropType } from 'vue'
 import { computed, defineComponent, h, onMounted, ref, watch, withKeys, withModifiers } from 'vue'
 
@@ -6,7 +7,6 @@ import { CATALOG, type Town }        from '../../../lib/shared/catalog/schemas.t
 import { CHART }                     from '../../../lib/shared/drawing/schemas.ts'
 import { coastChart }                from '../../../lib/shared/gauges/map/coast.ts'
 import { STATIONS }                  from '../../../lib/shared/gauges/map/stations.ts'
-import { reaching }                  from '../../controls/reaching.ts'
 
 /**
  * What the chart paints its pins and names its towns by: the column picked,

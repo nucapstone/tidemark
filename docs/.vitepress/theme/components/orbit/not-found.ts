@@ -46,7 +46,7 @@ const holding = (page: HTMLElement | undefined, focus: Element | null | undefine
  * The page a reader meets at an address the site carries no page for, centered
  * on the orbit that reads every section's station and never the 404 in its
  * middle, which leads back to the front page and to whichever section a reader
- * chooses on the orbit.
+ * chooses on the orbit, all of it inside the page's main landmark.
  */
 export const NotFound = defineComponent({
   name: 'NotFound',
@@ -56,7 +56,7 @@ export const NotFound = defineComponent({
     const reached = ref<Reached | null>(null)
     const active  = useActiveElement()
     const held    = computed(() => holding(page.value, active.value))
-    return (): VNode => h('div', { class: 'tm-not-found vp-doc', ref: page }, [
+    return (): VNode => h('main', { class: 'tm-not-found vp-doc', ref: page }, [
       h(OrbitPlate, { held: held.value, onRead: (at: Reached) => { reached.value = at } }),
       h('h1', {}, 'Page Not Found'),
       h('p', {}, 'This site has no page at the address you reached. If you typed it, check that it is '

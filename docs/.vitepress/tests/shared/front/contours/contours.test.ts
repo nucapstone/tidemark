@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
+import { type Point, range }                   from '@tidemark/kit/drawing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type Point, range } from '../../../../lib/shared/drawing/svg.ts'
-import * as contours         from '../../../../lib/shared/front/contours/contours.ts'
-import { DEPTHS }            from '../../../../lib/shared/front/contours/schemas.ts'
-import { spread }            from '../../../common/harness/measure.ts'
+import * as contours from '../../../../lib/shared/front/contours/contours.ts'
+import { DEPTHS }    from '../../../../lib/shared/front/contours/schemas.ts'
+import { spread }    from '../../../common/harness/measure.ts'
 
 const LAST                  = DEPTHS.lines - 1
 const LINES                 = range(0, LAST, 1)

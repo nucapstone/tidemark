@@ -7,7 +7,7 @@ week's draft release.
 
 from tidemark.cli.screen        import screen
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented, relative
@@ -16,11 +16,19 @@ from tidemark.storage.store     import Store
 from tidemark.swot.aviso        import AvisoSubset
 from tidemark.swot.schemas      import Subset
 
+# `Holder` is every record whose files one of the tars packs.
+type Holder = (
+    CoopsSeries
+    | ErddapSeries
+    | UsgsSeries
+    | GeoidGrid
+    | MidasTable
+    | Subset
+    | AvisoSubset
+)
 
-def holders(catalog: Catalog) -> dict[
-    Pack,
-    list[CoopsSeries | ErddapSeries | GeoidGrid | MidasTable | Subset | AvisoSubset]
-]:
+
+def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
     Groups every record whose files a tar packs under the tar's `Pack`, in
     the order `Pack` declares them, meaning each gauge's series, the GEOID18
@@ -48,7 +56,9 @@ def pack() -> int:
 
     - `coops.tar.zst`, every NOAA station's manifest, months, and recorded
       monthly means
-    - `erddap.tar.zst`, every other gauge's manifest and ranges
+    - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS
+      ERDDAP serves
+    - `usgs.tar.zst`, every USGS gauge's manifest and ranges
     - `geoid.tar.zst`, the GEOID18 grid beside its manifest
     - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
     - `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each

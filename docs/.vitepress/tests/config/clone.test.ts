@@ -9,9 +9,10 @@ import { cloned }               from '../common/front/front.ts'
 
 /**
  * How VitePress opens a code block it renders, meaning the language it names,
- * the copy button its own click handler finds, and the label beside it.
+ * the direction it sets the code in, the copy button its own click handler
+ * finds, and the label beside it.
  */
-const COPYABLE = /^<div class="language-bash"><button [^>]*class="copy"><\/button><span class="lang">/u
+const COPYABLE = /^<div class="language-bash" dir="ltr"><button [^>]*class="copy"><\/button><span class="lang">/u
 
 /**
  * The words of a rendered block, its highlighting's markup left out.

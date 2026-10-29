@@ -1,7 +1,6 @@
-import session from '../../rendered/session.json' with { type: 'json' }
+import { DURATIONS, clamp } from '@tidemark/kit/drawing'
 
-import { clamp }     from '../drawing/svg.ts'
-import { DURATIONS } from '../drawing/timing.ts'
+import session from '../../rendered/session.json' with { type: 'json' }
 
 /**
  * Every moment of the replay, laid out once, meaning the lines each window

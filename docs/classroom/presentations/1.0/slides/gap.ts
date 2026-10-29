@@ -3,12 +3,13 @@
  * that pass measured across its half swaths with the gap at nadir between
  * them.
  */
-import { distance, trail } from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { SPAN, placeOf }    from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
-import type { Scene }      from '../../beats/scene.ts'
-import * as gauges         from '../../stage/gauges.ts'
-import * as site           from '../../stage/site.ts'
-import { bearing }         from '../../stage/svg.ts'
+import { distance, trail } from '@tidemark/kit/drawing'
+
+import { SPAN, placeOf } from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
+import type { Scene }    from '../../beats/scene.ts'
+import * as gauges       from '../../stage/gauges.ts'
+import * as site         from '../../stage/site.ts'
+import { bearing }       from '../../stage/svg.ts'
 
 /**
  * The pass whose track runs nearest the Kennebec, whose gap under its track

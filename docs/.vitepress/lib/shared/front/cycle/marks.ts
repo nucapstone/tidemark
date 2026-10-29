@@ -1,6 +1,7 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import { of }                              from '../../drawing/paint.ts'
 import { CHART, type Chart }               from '../../drawing/schemas.ts'
-import * as svg                            from '../../drawing/svg.ts'
 import * as gauges                         from '../../gauges/map/stations.ts'
 import type { Flight }                     from './flight.ts'
 import type { Cell }                       from './said.ts'

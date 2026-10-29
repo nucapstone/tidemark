@@ -22,7 +22,6 @@ from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
 from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
-from pytest_subprocess    import FakeProcess
 from re            import findall
 from requests      import ConnectionError as Unreachable, HTTPError
 from tenacity      import wait
@@ -468,7 +467,7 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
         "undecodable"      : Answered(content=b"Datum" + body.removeprefix(b"Dataset")),
         "whole"            : Answered(content=body)
     }
-    session = answering(AvisoPass, *(bodies[answer] for answer in answers))
+    answering(AvisoPass, *(bodies[answer] for answer in answers))
 
     with outcome:
         answer = found.requested(names, stored)
@@ -481,7 +480,7 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
             for name in names
         }
 
-    assert [sent["url"] for sent in session.calls] == [
+    assert [sent["url"] for sent in answering.calls(AvisoPass)] == [
         f"{found.address}.dods?{','.join(names)}"
     ] * len(answers)
     assert waited == approx(waits)
@@ -834,7 +833,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
 def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     catalogued  : MagicMock,
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess,
+    release     : Releasing,
     served      : dict[str, DatasetType]
 ):
     """
@@ -1193,7 +1192,7 @@ def test_a_refresh_requests_every_pass_and_reads_no_release(
     fetched    : int,
     held       : bool,
     refreshed  : int,
-    release    : FakeProcess,
+    release    : Releasing,
     served     : dict[str, DatasetType]
 ):
     """

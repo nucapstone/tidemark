@@ -1,7 +1,7 @@
+import * as svg                 from '@tidemark/kit/drawing'
 import type { ElementNode }     from '@vue/compiler-dom'
 import { describe, expect, it } from 'vitest'
 
-import * as svg              from '../../../lib/shared/drawing/svg.ts'
 import { COASTLINE, kindOf } from '../../../lib/shared/gauges/map/coast.ts'
 import { sites }             from '../../../lib/shared/gauges/map/stations.ts'
 import { PALETTE }           from '../../../lib/shared/identity/palette.ts'

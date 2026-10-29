@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { describe, expect } from 'vitest'
+import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
+import { describe, expect }  from 'vitest'
 
-import { DURATIONS, PAUSES }   from '../../../../../lib/shared/drawing/timing.ts'
 import { Stage }               from '../../../../../lib/shared/front/team/stage.ts'
 import { Calling }             from '../../../../../theme/components/front/team/calling.ts'
 import { COUNTS }              from '../../../../../theme/components/front/team/parties.ts'

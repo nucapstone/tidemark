@@ -1,8 +1,10 @@
 """
 Holds the responses the station catalog's services, the gauge fetch's
 services, Earthdata's token request, and AVISO's THREDDS server answer with,
-so a test exercises the real request path offline and a malformed answer is
-as easy to pose as a well-formed one.
+so a test exercises the real request path offline and a malformed answer
+is as easy to pose as a well-formed one, beside `responded`, the response
+a stand-in transport hands a real session, and `Answering`, which points a
+record's session at a stand-in and reads back the calls it recorded.
 
 `Answered` stands in for what `requests` hands back, meaning an object
 carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
@@ -13,21 +15,24 @@ an error status raises, whereas `raised` poses the error `requests` raises
 where no response arrives, over the error raised beneath it.
 """
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
+from http            import HTTPStatus
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
-from requests        import HTTPError, RequestException
-from types           import MappingProxyType
-from typing          import Self
+from pydantic        import BaseModel
+from pytest          import MonkeyPatch
+from requests        import HTTPError, PreparedRequest, RequestException, Response
+from requests.structures import CaseInsensitiveDict
+from types               import MappingProxyType
 
 from tidemark.gauges.ranges  import Tally
 from tidemark.gauges.schemas import ErddapDataset
 
-type Answering    = Callable[..., Recorded]
 type CoopsReading = tuple[str, float | None, str]
+type UsgsReading  = tuple[str, float, str, list[str] | None, str]
 # `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
 # CO-OPS data inventory lists, the last two holding six-minute water levels.
 HOURLY      = "Verified Hourly Height Water Level"
@@ -103,16 +108,6 @@ class Recorded:
     answers : Iterator[Answered | RequestException]
     calls   : list[dict[str, object]] = field(default_factory=list)
 
-    @classmethod
-    def answering(cls, *answers: Answered | RequestException) -> Self:
-        """
-        Builds a session standing in for the one every record shares.
-
-        Returns:
-            A session answering with each of `answers` in turn.
-        """
-        return cls(answers=iter(answers))
-
     def get(
         self,
         url     : str,
@@ -134,6 +129,37 @@ class Recorded:
             raise answer
 
         return answer
+
+
+@dataclass
+class Answering:
+    """
+    Points a record's session at a stand-in answering each request with the
+    responses a test gives, through `monkeypatch`, so the patch is undone
+    when the test ends, and keeps the stand-in each record was pointed at
+    last, so a test reads back the calls a record sent once it has sent
+    them.
+    """
+
+    monkeypatch : MonkeyPatch
+    sessions    : dict[type[BaseModel], Recorded] = field(default_factory=dict)
+
+    def __call__(self, record: type[BaseModel], *answers: Answered | RequestException):
+        """
+        Points `record`'s session at a stand-in answering with each of
+        `answers` in turn, raising each one that is an exception, as
+        `requests` raises a timeout or a connection it lost, in place of any
+        stand-in pointed at `record` before.
+        """
+        session = self.sessions[record] = Recorded(answers=iter(answers))
+        self.monkeypatch.setattr(record, "connection", classmethod(lambda cls: session))
+
+    def calls(self, record: type[BaseModel]) -> list[dict[str, object]]:
+        """
+        Reads each call `record` sent through the stand-in pointed at it
+        last, in the order it sent them.
+        """
+        return self.sessions[record].calls
 
 
 def erddap_dataset(
@@ -194,6 +220,57 @@ def raised(error: RequestException, *, over: BaseException) -> RequestException:
     error.__cause__ = over
 
     return error
+
+
+def responded(
+    prepared : PreparedRequest,
+    status   : int               = 200,
+    headers  : Mapping[str, str] = MappingProxyType({})
+) -> Response:
+    """
+    Builds the response a transport hands back for `prepared`, carrying
+    `status`, its reason phrase, and `headers` over an empty body, which a
+    real session reads as it reads one a service answered with.
+    """
+    response             = Response()
+    response._content    = b""
+    response.headers     = CaseInsensitiveDict(headers)
+    response.reason      = HTTPStatus(status).phrase
+    response.request     = prepared
+    response.status_code = status
+    response.url         = prepared.url
+
+    return response
+
+
+def usgs_feature(
+    identifier : str                    = "USGS-01049505",
+    *,
+    accuracy   : float | None = 0.1,
+    altitude   : float | None = -0.9,
+    datum      : str | None   = "NAVD88",
+    method     : str | None   =
+        "GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System",
+    position   : tuple[float, float] = (-69.7694444444444, 44.2302777777778),
+    site_type  : str                 = "Tidal stream"
+) -> dict[str, object]:
+    """
+    Builds one feature of the USGS Water Data API's `monitoring-locations`
+    collection, Gardiner's as the API describes it unless a caller names
+    otherwise, with `position` given longitude first.
+    """
+    return {
+        "geometry"   : {"coordinates": list(position), "type": "Point"},
+        "id"         : identifier,
+        "type"       : "Feature",
+        "properties" : {
+            "altitude"             : altitude,
+            "altitude_accuracy"    : accuracy,
+            "altitude_method_name" : method,
+            "site_type"            : site_type,
+            "vertical_datum"       : datum
+        }
+    }
 
 
 def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
@@ -533,3 +610,43 @@ def hohonu_page(
     element = f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
 
     return Answered(text=element if embedded else "<html>not a station page</html>")
+
+
+def usgs_page(*readings: UsgsReading, following: str | None = None) -> Answered:
+    """
+    Builds one page the `continuous` collection answers a gage height
+    query with, one feature for each `(time, feet, approval, qualifiers,
+    modified)` reading, each value written as text as the API writes it,
+    beside a link to `following` as the next page where it is given.
+    """
+    return Answered(
+        body = {
+            "features": [
+                {
+                    "properties": {
+                        "approval_status" : approval,
+                        "last_modified"   : modified,
+                        "qualifier"       : qualifiers,
+                        "time"            : time,
+                        "value"           : f"{feet}"
+                    }
+                }
+                for time, feet, approval, qualifiers, modified in readings
+            ],
+
+            "links": [
+                {"href": "https://api.test/self", "rel": "self"},
+                *([{"href": following, "rel": "next"}] if following else [])
+            ]
+        }
+    )
+
+
+def usgs_series(begin: str | None = "2025-06-01T00:00:00+00:00") -> Answered:
+    """
+    Builds the `time-series-metadata` answer for one location's gage height,
+    a series beginning at `begin`, or no series at all where it is `None`.
+    """
+    return Answered(
+        body = {"features": [] if begin is None else [{"properties": {"begin": begin}}]}
+    )

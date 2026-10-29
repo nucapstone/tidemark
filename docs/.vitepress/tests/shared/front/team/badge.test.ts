@@ -2,9 +2,9 @@ import stamp from '../../../../lib/rendered/stamp.svg?raw'
 
 import measured from '../../../../lib/rendered/title.json' with { type: 'json' }
 
+import * as svg                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import * as svg          from '../../../../lib/shared/drawing/svg.ts'
 import { badge, column } from '../../../../lib/shared/front/team/badge.ts'
 import { DISK }          from '../../../../lib/shared/front/team/schemas.ts'
 import { SIDES }         from '../../../../lib/shared/front/team/stage.ts'

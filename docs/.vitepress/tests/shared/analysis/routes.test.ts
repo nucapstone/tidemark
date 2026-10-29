@@ -1,8 +1,8 @@
+import type { Point }           from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import type { Route } from '../../../lib/shared/analysis/routes.ts'
 import * as analysis  from '../../../lib/shared/analysis/graph.ts'
-import type { Point } from '../../../lib/shared/drawing/svg.ts'
 import * as graphs    from '../../common/analysis/graphs.ts'
 
 type Stretch = readonly [Point, Point]

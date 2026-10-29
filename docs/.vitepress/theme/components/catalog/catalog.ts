@@ -1,10 +1,10 @@
+import { WORDS, everyValue }             from '@tidemark/kit/chrome'
 import { defineComponent, h, onMounted } from 'vue'
 
-import { STATIONS }          from '../../../lib/shared/gauges/map/stations.ts'
-import { WORDS, everyValue } from '../../controls/values.ts'
-import { RingCard }          from './card.ts'
-import { Inspection }        from './inspection.ts'
-import { Ledger }            from './ledger.ts'
+import { STATIONS }   from '../../../lib/shared/gauges/map/stations.ts'
+import { RingCard }   from './card.ts'
+import { Inspection } from './inspection.ts'
+import { Ledger }     from './ledger.ts'
 
 /**
  * The Station Catalog's figure, its ledger of every column over the card that

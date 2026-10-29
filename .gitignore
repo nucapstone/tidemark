@@ -18,6 +18,7 @@ __pycache__/
 docs/public/coverage*.json
 docs/.vitepress/.temp/
 docs/.vitepress/dist/
+docs/kit/node_modules/
 docs/node_modules/
 
 .DS_Store

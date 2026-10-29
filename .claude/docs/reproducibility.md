@@ -106,6 +106,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/config/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
+| The headless Chromium `site:axe` runs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in `.mise/tasks/site/axe` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The settings the shipyard's podman machine is created under, and the log a serve the pre-push hook starts writes | `.cache/shipyard/` | `PodmanMachine.settings` and `Shipyard.log` in `tidemark.repo.shipyard` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
@@ -150,6 +151,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The NOAA station metadata | The CO-OPS metadata API, read by `mise run data:catalog` into the station catalog with the heights of each station's datums above its station datum | *None* | `src/tidemark/gauges/` |
 | The weekly release's data | `gh release list`, `gh release view`, and `gh release download`, which the fetch tasks run on the newest release the repository has published that carries each tar, checking each against the SHA-256 digest GitHub lists for it | *A `gh` login that reads the private repository, or `GH_TOKEN`, and without one the fetch prints why and seeds nothing* | `data/`, through a staging directory beneath it |
 | The NOAA stations' series | The CO-OPS Data API on the station datum, a month at a time, every month of every station at once, each refused request sent again once its host reopens, at the pace that host's refusals set, over the months the CO-OPS data inventory lists, through `mise run data:fetch:gauges` | *None* | `data/gauges/` |
+| The USGS gauges' series | The USGS Water Data API through the fetch's own session, every request to the API alone carrying the key `API_USGS_PAT` holds or `mise run data:login:usgs` saved in its `X-Api-Key` header, through `mise run data:fetch:gauges` | *None, or a free API key, optional, which raises the API's hourly limit on requests and never enters the repository* | `data/gauges/` |
 | The GEOID18 grid | PROJ's CDN, which serves NGS's model as the GeoTIFF PROJ reads, seeded from the newest release carrying it or downloaded by `mise run data:fetch:geoid` and checked against the SHA-256 digest PROJ's catalog records | *None* | `data/geoid/` |
 | The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, seeded from the newest release carrying it or downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
 
@@ -175,7 +177,7 @@ A README instruction is a command a reader pastes, so it is exact. A link from t
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
 | Data | GitHub warns at 50 MB and blocks a file over 100 MB, a stakeholder's series must never sit in history, and the AVISO License forbids sharing an original, unmodified Level 3 file through a platform meant for onward mass distribution | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
-| A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
+| A credential | Every login and key belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |
 

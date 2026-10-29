@@ -47,6 +47,11 @@ const page = async () => {
 const sectioned = (file: string): boolean => SECTIONS.some(({ slug }) => file.startsWith(`${slug}/`))
 
 describe('the page a reader meets at an address the site carries no page for', () => {
+  test('sets the whole page inside its main landmark', async () => {
+    const { shown } = await page()
+    expect(shown.element.tagName).toBe('MAIN')
+  })
+
   test('says plainly that the site has no page at the address', async () => {
     const { shown } = await page()
     expect(shown.get('h1').text()).toBe('Page Not Found')

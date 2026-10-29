@@ -1,31 +1,34 @@
 """
 Reads each gauge's water level series into one frame, from every range the
-NERACOOS ERDDAP or NOAA's CO-OPS Data API answered with beside any file the
-stakeholder provides for the same gauge. `tidemark fetch gauges`, which the
-`data:fetch:gauges` task runs, fetches what each gauge's series lacks, and
-`load_series` in `tidemark.gauges.catalog` reads it.
+NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API answered
+with beside any file the stakeholder provides for the same gauge. `tidemark
+fetch gauges`, which the `data:fetch:gauges` task runs, fetches what each
+gauge's series lacks, and `load_series` in `tidemark.gauges.catalog` reads
+it.
 """
 
-from collections.abc    import Iterable, Mapping
-from concurrent.futures import Executor, Future
-from datetime           import date, datetime, time, timedelta
-from functools          import cached_property
-from pathlib            import Path
-from polars             import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
-from polars             import datetime as instant_from, lit, read_csv, read_parquet, when
-from pyarrow.parquet    import write_table
-from pydantic           import BaseModel, Field
-from pydantic_core      import to_json
-from requests           import HTTPError
-from typing             import ClassVar, Self
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime        import date, datetime, time, timedelta
+from functools       import cached_property, partial
+from pathlib         import Path
+from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
+from polars          import datetime as instant_from, lit, read_csv, read_parquet, when
+from pyarrow.parquet import write_table
+from pydantic        import BaseModel, Field
+from pydantic_core   import to_json
+from requests        import HTTPError
+from typing          import ClassVar, Self
 
+from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally
+from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
 from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
+from tidemark.gauges.schemas    import UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Item, Status
+from tidemark.identity.terminal import Item, Notice, Status
 from tidemark.pipeline.config   import Days, Identifier, Names
 from tidemark.pipeline.runs     import Revision
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Credit, Pack
 from tidemark.storage.store     import Evidence, Fingerprint, Replacements, Request, Source, Store
 
@@ -136,10 +139,8 @@ class CoopsRequest(Request):
         as whether NOAA has verified it, writing an empty series carrying
         the same columns where no reading matches.
 
-        The file is written with zstd at level 19, the time column delta
-        encoded and no column dictionary encoded, and its footer records,
-        under a `tidemark` key, the instant the answer was retrieved and the
-        query beside `provenance`.
+        The file is written as `stored` writes a range, its footer recording
+        the query beside `provenance`.
 
         Raises:
             HTTPError: When the Data API refuses the query, as
@@ -153,20 +154,11 @@ class CoopsRequest(Request):
             new_columns = self.columns,
             schema      = empty.schema | {"verified": String}
         ).with_columns(col("verified") == "v")
-
-        write_table(
-            readings.to_arrow().replace_schema_metadata(
-                {
-                    "tidemark": to_json(
-                        {"query": query, "retrieved": Range.now(), **provenance}
-                    )
-                }
-            ),
-            path,
-            column_encoding   = {"time": "DELTA_BINARY_PACKED"},
-            compression       = "zstd",
-            compression_level = 19,
-            use_dictionary    = False
+        stored(
+            path       = path,
+            provenance = provenance,
+            query      = query,
+            readings   = readings
         )
 
 
@@ -430,6 +422,103 @@ class Provided(BaseModel, extra="forbid", frozen=True):
         )
 
 
+class UsgsRequest(Request):
+    """
+    The USGS monitoring location a gauge's series is read from, the gage
+    datum each gage height is converted with, and the columns each range
+    holds, which `Store.prepare` records as the `manifest.json` of the
+    gauge's directory, so a gage datum USGS changes fetches the series
+    again.
+
+    The gage datum is the altitude the monitoring location records in feet
+    above NAVD 88, beside its accuracy and the method that set it, and each
+    reading's elevation above NAVD 88 is its gage height plus that altitude,
+    times 0.3048, the meters in the international foot, the one foot the
+    Federal Register notice at 85 FR 62698 left in use after the U.S. survey
+    foot was deprecated on 2022-12-31.
+    """
+
+    accuracy : float | None
+    altitude : float
+    location : str
+    method   : str | None
+    # The series' columns, in the order each range holds them.
+    columns: list[Identifier] = Field(
+        default_factory = lambda: [
+            "time", "gage_feet", "navd88_meters",
+            "last_modified", "usgs_qualifiers", "verified"
+        ]
+    )
+
+    @property
+    def elevation(self) -> Expr:
+        """
+        Computes each reading's elevation in meters above NAVD 88 from its
+        gage height.
+        """
+        return ((col("gage_feet") + self.altitude) * 0.3048).alias("navd88_meters")
+
+    @classmethod
+    def from_location(cls, location: UsgsLocation) -> Self:
+        """
+        Builds the request for the series `location` records.
+
+        Raises:
+            Unreferenced: When the location records no altitude, or one on a
+                          datum other than NAVD 88, naming the datum.
+        """
+        if location.altitude is None:
+            raise Unreferenced(f"{location.identifier} records no altitude")
+
+        if not location.on_navd88:
+            raise Unreferenced(
+                f"{location.identifier} records its altitude on "
+                f"{location.vertical_datum or 'no datum'} rather than NAVD 88"
+            )
+
+        return cls(
+            accuracy = location.accuracy,
+            altitude = location.altitude,
+            location = location.identifier,
+            method   = location.method
+        )
+
+    def save(
+        self,
+        path       : Path,
+        provenance : Mapping[str, object],
+        **query    : str
+    ) -> Extent:
+        """
+        Asks the API for every gage height `query` matches at the location
+        and writes them to `path` as `stored` writes a range, each beside
+        its elevation above NAVD 88, in time order, the footer recording the
+        query beside `provenance`.
+
+        Returns:
+            How many readings the file holds and the instants of its first and
+            newest.
+
+        Raises:
+            HTTPError: When the API refuses a page, as `UsgsFetched` sets
+                       out.
+        """
+        readings = (
+            UsgsPage.collected(monitoring_location_id=self.location, **query)
+                    .with_columns(self.elevation)
+                    .select(self.columns)
+                    .sort("time")
+        )
+        stored(
+            path       = path,
+            provenance = provenance,
+            query      = query,
+            readings   = readings
+        )
+
+        return Extent.read(path)
+
+
 class Series(BaseModel, extra="forbid", frozen=True):
     """
     One gauge's water level series, meaning the ranges its source answered
@@ -463,10 +552,15 @@ class Series(BaseModel, extra="forbid", frozen=True):
     def files(self) -> list[Path]:
         """
         Locates every file the gauge's directory keeps for its series, the
-        files `Store.records` names where a fetch has written them and the
-        file of each range it holds, which `tidemark pack` packs.
+        files `Store.records` names where a fetch has written them, the file
+        of each range it holds, and each of `sidecars` a fetch has written,
+        which `tidemark pack` packs.
         """
-        return [*Store.records(self.directory), *self.ranges.files]
+        return [
+            *Store.records(self.directory),
+            *self.ranges.files,
+            *filter(Path.is_file, self.sidecars)
+        ]
 
     @property
     def fingerprint(self) -> Fingerprint:
@@ -494,6 +588,15 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Reads the gauge's directory as the ranges of its series it holds.
         """
         return Ranges(directory=self.directory)
+
+    @property
+    def sidecars(self) -> list[Path]:
+        """
+        Locates each file the gauge's directory keeps beside its ranges
+        and its records, none for most gauges, whether or not a fetch has
+        written it.
+        """
+        return []
 
     @cached_property
     def store(self) -> Store:
@@ -574,398 +677,31 @@ class Series(BaseModel, extra="forbid", frozen=True):
             )
         ).select(SeriesSchema.columns())
 
-
-class CoopsSeries(Series):
-    """
-    One NOAA station's water level series, which NOAA's CO-OPS Data API
-    answers one calendar month at a time on the station datum, each month
-    saved as a range of its own, and which the frame reads on the datum the
-    station catalog names for the station, through the height of that datum
-    above the station datum the catalog keeps.
-    """
-
-    credit: ClassVar[Credit] = Credit(
-        cited = ("coops2026",),
-        cut   = (
-            "This tar holds the water levels Tidemark's fetch kept for each NOAA "
-            "station, a month to a file on the station datum, beside the verified "
-            "monthly means the station records, as `tidemark fetch gauges` requested "
-            "them from the CO-OPS Data API."
-        ),
-        producer = (
-            "The data are NOAA's, produced by the National Ocean Service's Center for "
-            "Operational Oceanographic Products and Services (CO-OPS)."
-        ),
-        quoted = (
-            "NOS requests that attribution be given whenever NOS material is "
-            "reproduced and re-disseminated.",
-            "These raw data have not been subjected to the National Ocean Service's "
-            "quality control or quality assurance procedures and do not meet the "
-            "criteria and standards of official National Ocean Service data. They "
-            "are released for limited public use as preliminary data to be used only "
-            "with appropriate caution."
-        ),
-        source = "NOAA CO-OPS",
-        terms  = "https://tidesandcurrents.noaa.gov/disclaimers.html"
-    )
-    """
-    NOS's request for attribution of re-disseminated data, beside CO-OPS's
-    caution on raw data, which covers each preliminary reading a month holds.
-    """
-
-    means_name: ClassVar[str] = "means.parquet"
-
-    pack: ClassVar[Pack] = Pack.COOPS
-    """
-    The name of the file in the station's directory that records the
-    verified monthly means.
-    """
-
-    coops_id       : Identifier
-    datum          : Datum
-    datum_accepted : str | None   = None
-    datum_epoch    : str | None   = None
-    mllw_stnd_m    : float | None = None
-    navd88_stnd_m  : float | None = None
-    retired        : date | None  = None
-
-    @property
-    def elevations(self) -> list[Expr]:
+    def replaced(
+        self,
+        evidence : Evidence,
+        last     : datetime,
+        now      : datetime,
+        runs     : Iterable[Range]
+    ) -> int:
         """
-        Computes the elevation above the datum the catalog names for the
-        station, as the elevation above the station datum less that datum's
-        height above it, which stays empty where the catalog keeps no
-        height.
-        """
-        height = {Datum.MLLW: self.mllw_stnd_m, Datum.NAVD: self.navd88_stnd_m}
+        Adds to the `Replacements` of the gauge's directory, as fetched at
+        `now` on `evidence`, the days of each of `runs` that fall before the
+        day holding `last`, the newest reading held, leaving out that day
+        and every day after it.
 
-        return [
-            (col("stnd_meters") - lit(height[self.datum], Float64)).alias(
-                SeriesSchema.elevations()[self.datum]
-            )
+        Returns:
+            How many runs of days it recorded.
+        """
+        day     = datetime.combine(last.date(), time(), last.tzinfo)
+        revised = [
+            Range(end=min(run.end, day), start=run.start).revised(evidence, now)
+            for run in runs
+            if run.start < day
         ]
+        Replacements.record(self.directory, revised)
 
-    @property
-    def files(self) -> list[Path]:
-        """
-        Locates every file the station's directory keeps for its series, as
-        `Series.files` does, beside `means_file` where a fetch has recorded
-        it.
-        """
-        return [*super().files, *filter(Path.is_file, [self.means_file])]
-
-    @cached_property
-    def inventory(self) -> CoopsInventory:
-        """
-        Asks the CO-OPS data inventory once for the stretches of readings
-        the station holds, as `CoopsInventory.from_station` reads them.
-        """
-        return CoopsInventory.from_station(self.coops_id)
-
-    @cached_property
-    def means(self) -> DataFrame:
-        """
-        Asks the Data API once for the verified monthly mean of every month
-        of the station's series, as `CoopsRequest.means` reads them.
-        """
-        return self.request.means()
-
-    @property
-    def means_file(self) -> Path:
-        """
-        Locates `means_name`, the verified monthly means the Data API gave
-        for the station when a fetch last saved its months, which a later
-        fetch compares the Data API's own with.
-        """
-        return self.directory / self.means_name
-
-    @property
-    def newest_verified(self) -> datetime | None:
-        """
-        Finds the instant of the newest verified reading the station's
-        directory holds, or `None` where it holds none.
-        """
-        return (
-            self.ranges.scanned(self.ranges.held)
-                .filter(col("verified"))
-                .select(col("time").max())
-                .collect()
-                .item()
-        )
-
-    @property
-    def operating(self) -> bool:
-        """
-        Reads whether NOAA still operates the station, which it does until
-        the catalog names the date NOAA removed it.
-        """
-        return self.retired is None
-
-    @cached_property
-    def provenance(self) -> dict[str, object]:
-        """
-        Gathers what the footer of each month a fetch saves records beside
-        its query, meaning the datum heights the catalog keeps for the
-        station and the `Revision` of the code fetching it.
-        """
-        return {
-            "datums"   : self.model_dump(
-                include = {
-                    "datum_accepted", "datum_epoch", "mllw_stnd_m", "navd88_stnd_m"
-                }
-            ),
-            "revision" : Revision.checked_out().model_dump()
-        }
-
-    @property
-    def recorded(self) -> DataFrame:
-        """
-        Reads the monthly means `means_file` records, and none where no
-        fetch has recorded them.
-        """
-        if not self.means_file.is_file():
-            return MeansSchema.empty()
-
-        return MeansSchema.validate(read_parquet(self.means_file))
-
-    @cached_property
-    def request(self) -> CoopsRequest:
-        """
-        Builds the request every month of the series is asked with.
-        """
-        return CoopsRequest(station=self.coops_id)
-
-    def asked(self, month: Month, provenance: Mapping[str, object]) -> Month:
-        """
-        Writes the Data API's answer to `month` under the name
-        `Ranges.unfinished` gives it, its footer recording `provenance`, as
-        `CoopsRequest.save` sets out.
-
-        Returns:
-            `month`, once its answer is written, which `save` keeps.
-        """
-        self.request.save(
-            month.covered,
-            self.ranges.unfinished(month.covered),
-            provenance
-        )
-
-        return month
-
-    def lags(self, instant: datetime) -> bool:
-        """
-        Reads whether the station holds no reading, records another request
-        than it is fetched with, or is one NOAA still operates whose newest
-        reading falls before `instant`, which a station NOAA has retired
-        never does once it holds its series.
-        """
-        last = self.ranges.extent.last
-
-        return (
-            last is None
-            or not Store.matches(self.directory, self.request)
-            or (self.operating and last < instant)
-        )
-
-    def months(self, *, refresh: bool = False) -> list[Month]:
-        """
-        Decides which calendar months of the series to ask the Data API for,
-        from the stretches `inventory` lists, beside whether the station
-        holds a range of each and what shows NOAA revised the readings it
-        holds there.
-
-        A station whose `manifest.json` records another request, or none,
-        and any station under `refresh` ask for every month the inventory
-        lists six-minute water levels in. Any other station asks for each
-        such month that is:
-
-        - Past the newest reading it holds
-        - Missing from its directory
-        - Holding a reading past the newest verified one it holds and one at
-          or before the newest verified one the inventory lists, which NOAA
-          has verified since
-        - Given a verified monthly mean other than the one `means_file`
-          records, where a fetch has recorded them, which NOAA has revised
-          since
-        - Holding a reading past the newest verified one the inventory
-          lists, at a station NOAA still operates
-
-        A month the station holds that NOAA has verified since takes
-        `Evidence.VERIFIED`, and one whose verified monthly mean NOAA
-        has revised since takes `Evidence.MEAN`, under `refresh` as well,
-        whereas a station recording another request holds no month, since
-        `sent` empties its directory.
-
-        Args:
-            refresh: Whether to ask for every month the inventory lists,
-                     whatever the station holds.
-
-        Returns:
-            One month for each, covering its first instant up to the next
-            month's, or up to now for the month still running, in order.
-        """
-        inventory = self.inventory
-        listed    = inventory.months(None)
-        last      = col("time").dt.offset_by("1mo") - CoopsStretch.step
-
-        if not Store.matches(self.directory, self.request):
-            return [
-                Month(covered=covered) for covered in Range.monthly(
-                    listed,
-                    now = Range.now()
-                )
-            ]
-
-        tested = (
-            DataFrame({"time": listed}, schema={"time": Instant})
-                .join(self.means, how="left", on="time")
-                .join(self.recorded, how="left", on="time", suffix="_recorded")
-                .with_columns(
-                    held = col("time").is_in(self.ranges.starts),
-                    mean = lit(self.means_file.is_file())
-                    & col("msl").ne_missing(col("msl_recorded")),
-                    verified = (last > (self.newest_verified or Range.epoch))
-                    & (col("time") <= lit(inventory.newest, Instant))
-                )
-                .with_columns(
-                    evidence = (
-                        when(col("held") & col("verified"))
-                        .then(lit(Evidence.VERIFIED))
-                        .when(col("held") & col("mean"))
-                        .then(lit(Evidence.MEAN))
-                    )
-                )
-        )
-        chosen = tested if refresh else tested.filter(
-            any_horizontal(
-                ~col("held"),
-                col("time").is_in(inventory.months(self.ranges.extent.last)),
-                "mean",
-                "verified",
-                lit(self.operating) & (last > (inventory.newest or Range.epoch))
-            )
-        )
-        covering = {
-            covered.start: covered
-            for covered in Range.monthly(chosen["time"], now=Range.now())
-        }
-
-        return [
-            Month(covered=covering[start], evidence=evidence, held=held)
-            for start, evidence, held in (
-                chosen.select("time", "evidence", "held")
-                      .iter_rows()
-            )
-            if start in covering
-        ]
-
-    def record(self):
-        """
-        Records the monthly means the Data API gives now as `means_file`, as
-        `Store.replacing` writes a file.
-        """
-        with Store.replacing(self.means_file) as partial:
-            self.means.write_parquet(partial)
-
-    def save(self, answers: Iterable[Future[Month]]) -> Fetch:
-        """
-        Keeps each month `sent` asked for as a range the station's directory
-        holds, oldest first, as `Ranges.keep` sets out, once its answer
-        is written, whatever order the answers land in, and then records
-        the monthly means as `record` sets out. A refused month stops the
-        keeping there, so every month before it stays in place and none
-        after it.
-
-        Each month kept that carries its `Evidence` is added to the
-        `Replacements` of the station's directory, the months kept before a
-        refusal among them.
-
-        Args:
-            answers: The months `sent` returns, in the order it returns
-                     them.
-
-        Returns:
-            What the fetch added, nothing where `answers` holds none, and
-            how many months it kept the station held no range of and
-            replaced as revised, beside the extent the series holds after
-            it.
-
-        Raises:
-            HTTPError: When the Data API refuses a month, as
-                       `CoopsLevels.table` sets out.
-        """
-        kept: list[tuple[Month, Extent]] = []
-
-        try:
-            for answer in answers:
-                if extent := self.ranges.keep((month := answer.result()).covered):
-                    kept.append((month, extent))
-        finally:
-            fetched  = Range.now()
-            replaced = [
-                month.covered.revised(month.evidence, fetched)
-                for month, _ in kept
-                if month.evidence
-            ]
-            Replacements.record(self.directory, replaced)
-
-        self.record()
-
-        return self.counted(
-            sum(extent.rows for _, extent in kept),
-            new     = sum(not month.held for month, _ in kept),
-            revised = len(replaced)
-        )
-
-    def seed(self, staged: Path) -> int:
-        """
-        Takes into the station's directory each month the release unpacked
-        under `staged` holds for the station that no range the directory
-        holds covers, as `Ranges.take` sets out, once the directory is
-        readied for the series' request, `means_file` where the station
-        holds none, and each of the release's `Replacements` the directory
-        does not record yet.
-
-        A release whose `manifest.json` for the station records another
-        request than the series asks with seeds nothing.
-
-        Args:
-            staged: The directory a release's tar of the NOAA stations was
-                    unpacked in, holding each file under its path below
-                    `data/`.
-
-        Returns:
-            How many months it took.
-        """
-        unpacked = Ranges(directory=self.store.staged(self.directory, staged))
-
-        if not Store.matches(unpacked.directory, self.request):
-            return 0
-
-        self.ranges.prepare(self.request)
-        means = unpacked.directory / self.means_name
-
-        if means.is_file() and not self.means_file.is_file():
-            means.rename(self.means_file)
-
-        Replacements.record(self.directory, Replacements.read(unpacked.directory))
-
-        return self.ranges.take(unpacked)
-
-    def sent(self, months: Iterable[Month], requests: Executor) -> list[Future[Month]]:
-        """
-        Readies the station's directory for the series' request and then
-        sends every one of `months` to the Data API through `requests` at
-        once, as far as the host's `Pace` takes them, as `asked` writes its
-        answer, with the provenance read once here.
-
-        Returns:
-            Each month's request, in the order of `months`, which `save`
-            keeps.
-        """
-        self.ranges.prepare(self.request)
-
-        return [requests.submit(self.asked, month, self.provenance) for month in months]
+        return len(revised)
 
 
 class ErddapSeries(Series):
@@ -976,17 +712,17 @@ class ErddapSeries(Series):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("gmri2026", "usgs1994"),
+        cited = ("gmri2026",),
         cut   = (
             "This tar holds the water levels Tidemark's fetch kept for each gauge "
             "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
             "requested from it."
         ),
         producer = (
-            "Each dataset names the Gulf of Maine Research Institute (GMRI), the U.S. "
-            "Geological Survey (USGS), or Brown University as its institution and "
-            "declares the license quoted below on its own page, as the Bath gauge's "
-            "dataset does, and NERACOOS serves them through its ERDDAP."
+            "Each dataset names the Gulf of Maine Research Institute (GMRI) or Brown "
+            "University as its institution and declares the license quoted below on "
+            "its own page, as the Bath gauge's dataset does, and NERACOOS serves them "
+            "through its ERDDAP."
         ),
         quoted = (
             "The data may be used and redistributed for free but is not intended for "
@@ -1032,11 +768,7 @@ class ErddapSeries(Series):
         the readings held in place, and counts it new where it holds a
         reading past `last`, as `Extent.past` reads it.
         """
-        answer = self.ranges.save(Range.whole(now), self.published) or Extent(
-            first = None,
-            last  = None,
-            rows  = 0
-        )
+        answer = self.ranges.save(Range.whole(now), self.published) or Extent()
 
         return self.counted(answer.rows, new=answer.past(last), revised=0)
 
@@ -1083,7 +815,11 @@ class ErddapSeries(Series):
                 fetched += patched
                 kept.append(run)
 
-        return self.counted(fetched, new=new, revised=self.replaced(last, now, kept))
+        return self.counted(
+            fetched,
+            new     = new,
+            revised = self.replaced(Evidence.TALLY, last, now, kept)
+        )
 
     def distinct(self, readings: DataFrame) -> DataFrame:
         """
@@ -1184,27 +920,722 @@ class ErddapSeries(Series):
         if not fetched.added:
             return fetched
 
-        return fetched.model_copy(update={"revised": self.replaced(last, now, runs)})
+        return fetched.model_copy(
+            update = {"revised": self.replaced(Evidence.TALLY, last, now, runs)}
+        )
 
-    def replaced(self, last: datetime, now: datetime, runs: Iterable[Range]) -> int:
+
+class RequestedSeries(Series):
+    """
+    One gauge's series whose request every range answers is known before any
+    reading is fetched, as the `request` of a NOAA station's series and of
+    a USGS gauge's builds it, so a release's tar seeds the gauge wherever it
+    lags, and each range a fetch writes records `provenance` in its footer.
+    """
+
+    @cached_property
+    def provenance(self) -> dict[str, object]:
         """
-        Adds to the `Replacements` of the gauge's directory, as fetched
-        at `now` on `Evidence.TALLY`, the days of each of `runs` that fall
-        before the day holding `last`, the newest reading held, leaving out
-        that day and every day after it.
+        Gathers what the footer of each range a fetch writes records beside
+        its query, the `Revision` of the code fetching it.
+        """
+        return {"revision": Revision.checked_out().model_dump()}
+
+    def behind(self, instant: datetime, last: datetime) -> bool:
+        """
+        Reads whether a gauge whose newest reading is `last` still lags a
+        release published at `instant`, which a gauge holding readings under
+        the request it is fetched with never does, since its next fetch asks
+        the source for every reading it lacks.
+        """
+        return False
+
+    def lags(self, instant: datetime) -> bool:
+        """
+        Reads whether the gauge holds no reading, records another request
+        than it is fetched with, or is `behind` a release published at
+        `instant`, any of which that release may fill.
+        """
+        return (
+            (last := self.ranges.extent.last) is None
+            or not Store.matches(self.directory, self.request)
+            or self.behind(instant, last)
+        )
+
+    def seed(self, staged: Path) -> int:
+        """
+        Takes into the gauge's directory each range the release unpacked
+        under `staged` holds for the gauge that no range the directory holds
+        covers, as `Ranges.take` sets out, once the directory is readied for
+        the series' request, each of `sidecars` the gauge holds none of, and
+        each of the release's `Replacements` the directory does not record
+        yet.
+
+        A release whose `manifest.json` for the gauge records another
+        request than the series asks with seeds nothing.
+
+        Args:
+            staged: The directory a release's tar was unpacked in, holding
+                    each file under its path below `data/`.
+
+        Returns:
+            How many ranges it took.
+        """
+        unpacked = Ranges(directory=self.store.staged(self.directory, staged))
+
+        if not Store.matches(unpacked.directory, self.request):
+            return 0
+
+        self.ranges.prepare(self.request)
+
+        for kept in self.sidecars:
+            if (
+                (released := unpacked.directory / kept.name).is_file()
+                and not kept.is_file()
+            ):
+                released.rename(kept)
+
+        Replacements.record(self.directory, Replacements.read(unpacked.directory))
+
+        return self.ranges.take(unpacked)
+
+
+class CoopsSeries(RequestedSeries):
+    """
+    One NOAA station's water level series, which NOAA's CO-OPS Data API
+    answers one calendar month at a time on the station datum, each month
+    saved as a range of its own, and which the frame reads on the datum the
+    station catalog names for the station, through the height of that datum
+    above the station datum the catalog keeps.
+    """
+
+    credit: ClassVar[Credit] = Credit(
+        cited = ("coops2026",),
+        cut   = (
+            "This tar holds the water levels Tidemark's fetch kept for each NOAA "
+            "station, a month to a file on the station datum, beside the verified "
+            "monthly means the station records, as `tidemark fetch gauges` requested "
+            "them from the CO-OPS Data API."
+        ),
+        producer = (
+            "The data are NOAA's, produced by the National Ocean Service's Center for "
+            "Operational Oceanographic Products and Services (CO-OPS)."
+        ),
+        quoted = (
+            "NOS requests that attribution be given whenever NOS material is "
+            "reproduced and re-disseminated.",
+            "These raw data have not been subjected to the National Ocean Service's "
+            "quality control or quality assurance procedures and do not meet the "
+            "criteria and standards of official National Ocean Service data. They "
+            "are released for limited public use as preliminary data to be used only "
+            "with appropriate caution."
+        ),
+        source = "NOAA CO-OPS",
+        terms  = "https://tidesandcurrents.noaa.gov/disclaimers.html"
+    )
+    """
+    NOS's request for attribution of re-disseminated data, beside CO-OPS's
+    caution on raw data, which covers each preliminary reading a month holds.
+    """
+
+    means_name: ClassVar[str] = "means.parquet"
+    """
+    The name of the file in the station's directory that records the
+    verified monthly means.
+    """
+
+    pack: ClassVar[Pack] = Pack.COOPS
+
+    coops_id       : Identifier
+    datum          : Datum
+    datum_accepted : str | None   = None
+    datum_epoch    : str | None   = None
+    mllw_stnd_m    : float | None = None
+    navd88_stnd_m  : float | None = None
+    retired        : date | None  = None
+
+    @property
+    def elevations(self) -> list[Expr]:
+        """
+        Computes the elevation above the datum the catalog names for the
+        station, as the elevation above the station datum less that datum's
+        height above it, which stays empty where the catalog keeps no
+        height.
+        """
+        height = {Datum.MLLW: self.mllw_stnd_m, Datum.NAVD: self.navd88_stnd_m}
+
+        return [
+            (col("stnd_meters") - lit(height[self.datum], Float64)).alias(
+                SeriesSchema.elevations()[self.datum]
+            )
+        ]
+
+    @cached_property
+    def inventory(self) -> CoopsInventory:
+        """
+        Asks the CO-OPS data inventory once for the stretches of readings
+        the station holds, as `CoopsInventory.from_station` reads them.
+        """
+        return CoopsInventory.from_station(self.coops_id)
+
+    @cached_property
+    def means(self) -> DataFrame:
+        """
+        Asks the Data API once for the verified monthly mean of every month
+        of the station's series, as `CoopsRequest.means` reads them.
+        """
+        return self.request.means()
+
+    @property
+    def means_file(self) -> Path:
+        """
+        Locates `means_name`, the verified monthly means the Data API gave
+        for the station when a fetch last saved its months, which a later
+        fetch compares the Data API's own with.
+        """
+        return self.directory / self.means_name
+
+    @property
+    def newest_verified(self) -> datetime | None:
+        """
+        Finds the instant of the newest verified reading the station's
+        directory holds, or `None` where it holds none.
+        """
+        return self.ranges.newest(col("time").filter(col("verified")))
+
+    @property
+    def operating(self) -> bool:
+        """
+        Reads whether NOAA still operates the station, which it does until
+        the catalog names the date NOAA removed it.
+        """
+        return self.retired is None
+
+    @cached_property
+    def provenance(self) -> dict[str, object]:
+        """
+        Gathers what the footer of each month a fetch saves records
+        beside its query, the `Revision` of the code fetching it as
+        `RequestedSeries.provenance` reads it beside the datum heights the
+        catalog keeps for the station.
+        """
+        return super().provenance | {
+            "datums": self.model_dump(
+                include = {
+                    "datum_accepted", "datum_epoch", "mllw_stnd_m", "navd88_stnd_m"
+                }
+            )
+        }
+
+    @property
+    def recorded(self) -> DataFrame:
+        """
+        Reads the monthly means `means_file` records, and none where no
+        fetch has recorded them.
+        """
+        if not self.means_file.is_file():
+            return MeansSchema.empty()
+
+        return MeansSchema.validate(read_parquet(self.means_file))
+
+    @cached_property
+    def request(self) -> CoopsRequest:
+        """
+        Builds the request every month of the series is asked with.
+        """
+        return CoopsRequest(station=self.coops_id)
+
+    @property
+    def sidecars(self) -> list[Path]:
+        """
+        Locates `means_file`, which the station's directory keeps beside
+        its months.
+        """
+        return [self.means_file]
+
+    def asked(self, month: Month, provenance: Mapping[str, object]) -> Month:
+        """
+        Writes the Data API's answer to `month` under the name
+        `Ranges.unfinished` gives it, its footer recording `provenance`, as
+        `CoopsRequest.save` sets out.
+
+        Returns:
+            `month`, once its answer is written, which `save` keeps.
+        """
+        self.request.save(
+            month.covered,
+            self.ranges.unfinished(month.covered),
+            provenance
+        )
+
+        return month
+
+    def behind(self, instant: datetime, last: datetime) -> bool:
+        """
+        Reads whether the station is one NOAA still operates whose newest
+        reading, `last`, falls before `instant`, which a station NOAA has
+        retired never is once it holds its series.
+        """
+        return self.operating and last < instant
+
+    def months(self, *, refresh: bool = False) -> list[Month]:
+        """
+        Decides which calendar months of the series to ask the Data API for,
+        from the stretches `inventory` lists, beside whether the station
+        holds a range of each and what shows NOAA revised the readings it
+        holds there.
+
+        A station whose `manifest.json` records another request, or none,
+        and any station under `refresh` ask for every month the inventory
+        lists six-minute water levels in. Any other station asks for each
+        such month that is:
+
+        - Past the newest reading it holds
+        - Missing from its directory
+        - Holding a reading past the newest verified one it holds and one at
+          or before the newest verified one the inventory lists, which NOAA
+          has verified since
+        - Given a verified monthly mean other than the one `means_file`
+          records, where a fetch has recorded them, which NOAA has revised
+          since
+        - Holding a reading past the newest verified one the inventory
+          lists, at a station NOAA still operates
+
+        A month the station holds that NOAA has verified since takes
+        `Evidence.VERIFIED`, and one whose verified monthly mean NOAA
+        has revised since takes `Evidence.MEAN`, under `refresh` as well,
+        whereas a station recording another request holds no month, since
+        `save` empties its directory.
+
+        Args:
+            refresh: Whether to ask for every month the inventory lists,
+                     whatever the station holds.
+
+        Returns:
+            One month for each, covering its first instant up to the next
+            month's, or up to now for the month still running, in order.
+        """
+        inventory = self.inventory
+        listed    = inventory.months(None)
+        last      = col("time").dt.offset_by("1mo") - CoopsStretch.step
+
+        if not Store.matches(self.directory, self.request):
+            return [
+                Month(covered=covered) for covered in Range.monthly(
+                    listed,
+                    now = Range.now()
+                )
+            ]
+
+        tested = (
+            DataFrame({"time": listed}, schema={"time": Instant})
+                .join(self.means, how="left", on="time")
+                .join(self.recorded, how="left", on="time", suffix="_recorded")
+                .with_columns(
+                    held = col("time").is_in(self.ranges.starts),
+                    mean = lit(self.means_file.is_file())
+                    & col("msl").ne_missing(col("msl_recorded")),
+                    verified = (last > (self.newest_verified or Range.epoch))
+                    & (col("time") <= lit(inventory.newest, Instant))
+                )
+                .with_columns(
+                    evidence = (
+                        when(col("held") & col("verified"))
+                        .then(lit(Evidence.VERIFIED))
+                        .when(col("held") & col("mean"))
+                        .then(lit(Evidence.MEAN))
+                    )
+                )
+        )
+        chosen = tested if refresh else tested.filter(
+            any_horizontal(
+                ~col("held"),
+                col("time").is_in(inventory.months(self.ranges.extent.last)),
+                "mean",
+                "verified",
+                lit(self.operating) & (last > (inventory.newest or Range.epoch))
+            )
+        )
+        covering = {
+            covered.start: covered
+            for covered in Range.monthly(chosen["time"], now=Range.now())
+        }
+
+        return [
+            Month(covered=covering[start], evidence=evidence, held=held)
+            for start, evidence, held in (
+                chosen.select("time", "evidence", "held")
+                      .iter_rows()
+            )
+            if start in covering
+        ]
+
+    def record(self):
+        """
+        Records the monthly means the Data API gives now as `means_file`, as
+        `Store.replacing` writes a file.
+        """
+        with Store.replacing(self.means_file) as partial:
+            self.means.write_parquet(partial)
+
+    def save(
+        self,
+        months : Sequence[Month],
+        track  : Callable[[Sequence[Month]], Iterable[Month]] = iter
+    ) -> Fetch:
+        """
+        Readies the station's directory for the series' request, sends every
+        one of `months` to the Data API at once through `Fetched.sent`, as
+        far as the host's `Pace` takes them, as `asked` writes each answer
+        with the provenance read once here, and keeps each month as a range
+        the station's directory holds, oldest first, as `Ranges.keep` sets
+        out, whatever order the answers land in, waiting on each as `track`
+        hands it over. It then records the monthly means as `record` sets
+        out. A refused month stops the keeping there, so every month before
+        it stays in place and none after it.
+
+        Each month kept that carries its `Evidence` is added to the
+        `Replacements` of the station's directory, the months kept before a
+        refusal among them.
+
+        Args:
+            months : The months `CoopsSeries.months` decides to ask for,
+                     in order.
+            track  : Hands over each month as its answer is awaited, which a
+                     bar counting the months passes through.
+
+        Returns:
+            What the fetch added, nothing where `months` holds none, and how
+            many months it kept the station held no range of and replaced as
+            revised, beside the extent the series holds after it.
+
+        Raises:
+            HTTPError: When the Data API refuses a month, as
+                       `CoopsLevels.table` sets out.
+        """
+        self.ranges.prepare(self.request)
+        kept: list[tuple[Month, Extent]] = []
+
+        try:
+            for month in Fetched.sent(
+                months,
+                partial(self.asked, provenance=self.provenance),
+                track
+            ):
+                if extent := self.ranges.keep(month.covered):
+                    kept.append((month, extent))
+        finally:
+            fetched  = Range.now()
+            replaced = [
+                month.covered.revised(month.evidence, fetched)
+                for month, _ in kept
+                if month.evidence
+            ]
+            Replacements.record(self.directory, replaced)
+
+        self.record()
+
+        return self.counted(
+            sum(extent.rows for _, extent in kept),
+            new     = sum(not month.held for month, _ in kept),
+            revised = len(replaced)
+        )
+
+
+class UsgsSeries(RequestedSeries):
+    """
+    One USGS gauge's water level series, which the USGS Water Data API's
+    `continuous` collection answers in pages, first a window of at most
+    1,100 days at a time across the gauge's whole record, the longest `time`
+    the collection accepts, and afterward as every reading USGS has modified
+    since the newest modification the gauge's directory holds, which covers
+    both the readings published since and the ones USGS has revised.
+    """
+
+    credit: ClassVar[Credit] = Credit(
+        cited = ("usgs1994",),
+        cut   = (
+            "This tar holds the gage heights Tidemark's fetch kept for each USGS "
+            "gauge, beside each one's elevation above NAVD 88, in the ranges `tidemark "
+            "fetch gauges` requested from the USGS Water Data API."
+        ),
+        producer = (
+            "The data are produced by the U.S. Geological Survey (USGS), whose "
+            "provisional data statement at "
+            "<https://waterdata.usgs.gov/provisional-data-statement/> opens: "
+            '"This information is preliminary or provisional and is subject to '
+            'revision."'
+        ),
+        quoted = (
+            "USGS-authored or produced data and information are considered to be "
+            "in the U.S. Public Domain.",
+            "When using information from USGS information products, publications, "
+            "or websites, we ask that proper credit be given."
+        ),
+        source = "the USGS Water Data API",
+        terms  = (
+            "https://www.usgs.gov/information-policies-and-instructions/"
+            "copyrights-and-credits"
+        )
+    )
+    """
+    USGS's statement that its data are in the public domain and its request
+    for credit, both from its copyrights and credits page, beside the opening
+    of its provisional data statement, which covers each reading USGS has yet
+    to approve.
+    """
+
+    pack: ClassVar[Pack] = Pack.USGS
+
+    usgs_id: str
+
+    @cached_property
+    def location(self) -> UsgsLocation:
+        """
+        Asks the API once for the monitoring location the series is read
+        from, as `UsgsLocation.from_identifier` reads it.
+        """
+        return UsgsLocation.from_identifier(self.usgs_id)
+
+    @cached_property
+    def ranges(self) -> UsgsRanges:
+        """
+        Reads the gauge's directory as the ranges of its series the API
+        answered with.
+        """
+        return UsgsRanges(directory=self.directory)
+
+    @cached_property
+    def request(self) -> UsgsRequest:
+        """
+        Builds the request the series is asked with from its monitoring
+        location, as `UsgsRequest.from_location` builds it.
+        """
+        return UsgsRequest.from_location(self.location)
+
+    @property
+    def unsurveyed(self) -> Notice | None:
+        """
+        Writes the notice naming the gauge where no survey set the altitude
+        of its gage datum, giving the altitude, its accuracy where USGS
+        records one, and how USGS set it, or `None` where a survey set it.
+
+        Raises:
+            Unreferenced: When the location records no altitude on NAVD 88,
+                          as `UsgsRequest.from_location` sets out.
+        """
+        request = self.request
+
+        if self.location.surveyed:
+            return None
+
+        stated = (
+            "" if (accuracy := request.accuracy) is None
+            else f", give or take {accuracy} ft"
+        )
+        method = (request.method or "by no method named").lower()
+
+        return Notice(
+            item   = self.station,
+            reason =
+                f"gage datum at {request.altitude} ft above NAVD 88{stated}, {method}"
+        )
+
+    def distinct(self, readings: DataFrame) -> DataFrame:
+        """
+        Keeps, at each instant, the reading USGS modified last, since a
+        range fetched after another holds every reading USGS revised since.
+        """
+        return (
+            readings.sort("last_modified", maintain_order=True)
+                    .unique("time", keep="last", maintain_order=True)
+                    .drop("last_modified")
+        )
+
+    def fetch(self, *, refresh: bool = False) -> Fetch:
+        """
+        Fetches the readings the gauge lacks from the USGS Water Data API
+        into its directory, once the directory is readied for the series'
+        request.
+
+        A gauge holding no reading, one whose `manifest.json` records
+        another request, such as a gage datum USGS has changed since, and
+        any gauge under `refresh` is fetched whole, from the first reading
+        its series' metadata names, one window of at most 1,100 days at a
+        time, each saved as a range of its own. Any other gauge asks across
+        its whole record for every reading USGS modified after the newest
+        modification it holds, saving them as one range where there are
+        any. Either way, a gauge that held readings under the same request
+        records each run of days USGS modified a reading in, as `revised`
+        sets out.
+
+        Args:
+            refresh: Whether to fetch the whole series again, replacing
+                     every range the gauge holds.
+
+        Returns:
+            What the fetch added, beside how many ranges it saved holding a
+            reading past the newest the gauge held, how many runs of days it
+            recorded as revised, and the extent the series holds after it.
+
+        Raises:
+            HTTPError    : When the API refuses a page, as `UsgsFetched`
+                           sets out.
+            Unreferenced : When the monitoring location records its altitude
+                           on a datum other than NAVD 88.
+        """
+        now     = Range.now()
+        matched = Store.matches(self.directory, self.request)
+        last    = self.ranges.extent.last if matched else None
+        newest  = self.ranges.newest(col("last_modified")) if matched else None
+        self.ranges.prepare(self.request)
+
+        if refresh or newest is None:
+            return self.whole(last, newest, now)
+
+        return self.modified(last, newest, now)
+
+    def modified(self, last: datetime | None, newest: datetime, now: datetime) -> Fetch:
+        """
+        Saves every reading USGS modified after `newest`, across the gauge's
+        whole record, as one range from the first of them up to `now`, and
+        saves nothing where USGS modified none, counting the range new where
+        it holds a reading past `last`, as `Extent.past` reads it.
+        """
+        partial = self.ranges.unfinished(Range(end=now, start=newest))
+        answer  = self.request.save(
+            partial,
+            self.provenance,
+            last_modified = f"{(newest + timedelta(microseconds=1)).isoformat()}/.."
+        )
+
+        if not answer.rows:
+            partial.unlink()
+            return self.counted(0, new=0, revised=0)
+
+        covered = Range(end=now, start=answer.first)
+        partial.replace(self.ranges.unfinished(covered))
+        self.ranges.keep(covered)
+
+        return self.counted(
+            answer.rows,
+            new     = answer.past(last),
+            revised = self.revised([covered], last, newest, now)
+        )
+
+    def revised(
+        self,
+        kept   : list[Range],
+        last   : datetime | None,
+        newest : datetime | None,
+        now    : datetime
+    ) -> int:
+        """
+        Records each run of days `UsgsRanges.changed` finds among the
+        ranges `kept` since `newest`, the newest modification the gauge held
+        before the fetch, as `replaced` sets out on `Evidence.MODIFIED`, and
+        records nothing where the gauge held no reading.
 
         Returns:
             How many runs of days it recorded.
         """
-        day     = datetime.combine(last.date(), time(), last.tzinfo)
-        revised = [
-            Range(end=min(run.end, day), start=run.start)
-            for run in runs
-            if run.start < day
-        ]
-        Replacements.record(
-            self.directory,
-            [each.revised(Evidence.TALLY, now) for each in revised]
+        if last is None or newest is None:
+            return 0
+
+        return self.replaced(
+            Evidence.MODIFIED,
+            last,
+            now,
+            self.ranges.changed(kept, newest)
         )
 
-        return len(revised)
+    def whole(
+        self,
+        last   : datetime | None,
+        newest : datetime | None,
+        now    : datetime
+    ) -> Fetch:
+        """
+        Replaces every range the gauge holds with its whole record up to
+        `now`, from the first reading its series' metadata names, in windows
+        of at most 1,100 days, every window sent at once, as far as the
+        host's `Pace` takes them, removing the ranges held and keeping each
+        window as a range of its own only once every window has landed, so
+        a fetch that stops partway leaves the ranges the gauge held as they
+        were.
+
+        Each window kept is counted new where it holds a reading past
+        `last`, the newest reading the gauge held, and each run of days USGS
+        modified a reading in after `newest` is recorded, as `revised` sets
+        out. A record whose metadata names no first reading saves no window
+        and leaves every range held in place.
+        """
+        windows = Range.spanning(
+            end     = now,
+            longest = timedelta(days=1100),
+            start   = UsgsTimeSeries.from_location(self.usgs_id).begin or now
+        )
+
+        if not windows:
+            return self.counted(0, new=0, revised=0)
+
+        answered = list(
+            Fetched.sent(windows, partial(self.window, provenance=self.provenance))
+        )
+
+        for held in self.ranges.files:
+            held.unlink()
+
+        for window in windows:
+            self.ranges.keep(window)
+
+        return self.counted(
+            sum(extent.rows for extent in answered),
+            new     = sum(extent.past(last) for extent in answered),
+            revised = self.revised(windows, last, newest, now)
+        )
+
+    def window(self, asked: Range, provenance: Mapping[str, object]) -> Extent:
+        """
+        Saves every reading of the window `asked` covers under the name
+        `Ranges.unfinished` gives it, its footer recording `provenance`, as
+        `UsgsRequest.save` sets out.
+
+        Returns:
+            How many readings the window holds and the instants of its first
+            and newest.
+        """
+        return self.request.save(
+            self.ranges.unfinished(asked),
+            provenance,
+            time = asked.interval
+        )
+
+
+def stored(
+    path       : Path,
+    provenance : Mapping[str, object],
+    query      : Mapping[str, str],
+    readings   : DataFrame
+):
+    """
+    Writes `readings`, one range of a gauge's series, to `path` as Parquet
+    with zstd at level 19, the time column delta encoded and no column
+    dictionary encoded, its footer recording, under a `tidemark` key, the
+    instant the answer was retrieved and `query` beside `provenance`.
+    """
+    write_table(
+        readings.to_arrow().replace_schema_metadata(
+            {
+                "tidemark": to_json(
+                    {"query": query, "retrieved": Range.now(), **provenance}
+                )
+            }
+        ),
+        path,
+        column_encoding   = {"time": "DELTA_BINARY_PACKED"},
+        compression       = "zstd",
+        compression_level = 19,
+        use_dictionary    = False
+    )
+

@@ -47,6 +47,8 @@ jobs:
 
       matrix:
         include:
+          - name  : 🎒 GitHub Kit
+            tools : gh
           - name  : 🎒 Package Kit
             tools : python uv
           - name  : 🎒 Site Kit
@@ -70,6 +72,10 @@ jobs:
 
     steps:
       - *checkout
+
+      - name : Provision the GitHub CLI the prune calls
+        uses : $/.github/actions/provision
+        with : { tools: gh }
 
       - name              : Delete the cache entries that newer entries have replaced
         continue-on-error : true

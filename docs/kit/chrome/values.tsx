@@ -1,0 +1,64 @@
+import type { SlotsType, VNode } from 'vue'
+
+/**
+ * A section's own words around the one table a widget stands in for.
+ */
+interface Around {
+  after  : VNode[]
+  before : VNode[]
+  table? : () => VNode[]
+}
+
+/**
+ * The slot a drawing standing over a section or a region takes its words in,
+ * empty where it stands beside none.
+ */
+export const WORDS = Object as SlotsType<{ default?: () => VNode[] }>
+
+/**
+ * A section's own words split around the one table a widget stands in for,
+ * as the words before it, the table, and the words after it, so the widget
+ * takes the table's place with the table folded shut beneath it. A section
+ * holding no table sets every word ahead of the widget.
+ *
+ * Args:
+ *   words: The section's own words, as the widget takes them in.
+ */
+export function aroundTable(words?: () => VNode[]): Around {
+  const all = words?.() ?? []
+  const at  = all.findIndex(word => word.type === 'table')
+  return at < 0
+    ? { after: [], before: all }
+    : { after: all.slice(at + 1), before: all.slice(0, at), table: () => [all[at]!] }
+}
+
+/**
+ * The table a widget stands over, which the page keeps for GitHub's file view
+ * and the site's search, folded shut beneath the widget, so a reader without
+ * scripts, or one who wants the grid read out, still reaches every value it
+ * holds. A widget drawn with no table beneath it sets nothing.
+ *
+ * Args:
+ *   words: The region's own table, as the widget takes it in.
+ */
+export const everyValue = (words?: () => VNode[]): VNode | null => words
+  ? (
+    <details class='tm-values'>
+      <summary class='tm-caps'>{ring()}Every value as a table</summary>
+      {words()}
+    </details>
+  )
+  : null
+
+/**
+ * The ring the summary opens on, holding a plus whose upright folds down into
+ * a minus as the table opens, or as the control holding it in a group marks
+ * itself expanded, hidden from a screen reader, which reads the fold's or the
+ * control's own state.
+ */
+export const ring = (): VNode => (
+  <span aria-hidden='true' class='tm-values-ring'>
+    <span class='tm-values-bar' />
+    <span class='tm-values-bar tm-values-upright group-aria-expanded:rotate-180' />
+  </span>
+)

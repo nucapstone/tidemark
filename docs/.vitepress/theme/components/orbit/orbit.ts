@@ -1,11 +1,11 @@
+import { reaching }                                       from '@tidemark/kit/chrome'
+import { useDriven }                                      from '@tidemark/kit/motion'
 import { type VNode, defineComponent, h, onMounted, ref } from 'vue'
 
 import { Circuit, type Frame } from '../../../lib/shared/orbit/circuit.ts'
 import { ticking }             from '../../../lib/shared/drawing/frames.ts'
 import * as orbit              from '../../../lib/shared/orbit/orbit.ts'
 import { SECTIONS }            from '../../../lib/shared/site/registries.ts'
-import { useDriven }           from '../../controls/motion.ts'
-import { reaching }            from '../../controls/reaching.ts'
 
 /**
  * What the pass last read, meaning a section by its place in the registry, or

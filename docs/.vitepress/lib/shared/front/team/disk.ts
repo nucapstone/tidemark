@@ -1,6 +1,7 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import { Blank }    from './blank.ts'
 import * as schemas from './schemas.ts'
-import * as svg     from '../../drawing/svg.ts'
 import { OFFSITE }  from '../../site/constants.ts'
 
 /**
