@@ -117,17 +117,19 @@ Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterd
 
 | **Fetch** | **Asks the Water Data API For** |
 |---|---|
-| The first, each under `--refresh`, and any whose `manifest.json` records another request | *The whole record from the first reading the series' metadata names, a window of at most 1,100 days at a time, the longest `time` the collection accepts, each kept as a range of its own once every window lands* |
+| The first, each under `--refresh`, and any whose `manifest.json` records another request | *The whole record from the first reading the series' metadata names, in windows of at most 1,100 days, the longest `time` the collection accepts, every window sent at once and each kept as a range of its own once every window lands* |
 | Every other | *Every reading USGS modified after the newest modification the gauge holds, across the whole record, kept as one range* |
 
 - A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so a revision reaches the series without rewriting the range that held it.
 - A whole fetch that stops partway keeps no window and leaves every range the gauge held in place, so a gauge holding none asks for its whole record again on the next fetch.
+- Except under `--refresh`, a gauge holding no range or recording another request first takes each range the newest release carrying the USGS gauges' tar holds under the same request, beside the release's `revisions.json`, as [The First Fetch](#the-first-fetch) sets out for the NOAA stations, so its next query asks only for the readings USGS modified since.
+- Each range's footer records the instant it was retrieved, the query, and the commit of the code that fetched it, as a NOAA month's does.
 - A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
 - Once a fetch of a gauge holding readings saves a reading USGS modified after the newest modification the gauge held, a `revisions.json` beside the `manifest.json` records each run of days holding one before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 ### USGS Request Limits
 
-The API accepts a limited number of requests an hour from a caller sending no API key and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. The API also leaves a request unanswered past the session's timeout, cuts its answer off partway, or drops the connection, on about a fifth to a quarter of the pages a whole fetch asks for whatever the page size or the number in flight. Such a page is a refusal like any other, so it narrows the API's pace and is sent again from its own address once the host reopens, as [The CO-OPS Throttle](#the-co-ops-throttle) sets out for every host. A fetch runs two USGS gauges at a time rather than every gauge at once, which keeps the pages sent again inside the hourly limit.
+The API accepts a limited number of requests an hour from a caller sending no API key and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. The API also leaves a request unanswered past the session's timeout, cuts its answer off partway, or drops the connection, on about a fifth to a quarter of the pages a whole fetch asks for whatever the page size or the number in flight. Such a page is a refusal like any other, so it narrows the API's pace and is sent again from its own address once the host reopens, as [The CO-OPS Throttle](#the-co-ops-throttle) sets out for every host. A fetch runs every USGS gauge at once beside every other gauge, and every window of a whole fetch at once, leaving the API's own refusals to set the pace.
 
 ## The Stakeholder's Series
 

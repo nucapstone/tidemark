@@ -18,12 +18,14 @@ from requests           import HTTPError
 from subprocess         import check_output
 from threading          import Event
 from time_machine       import TimeMachineFixture
+from unittest.mock      import Mock, call
 from urllib.parse       import unquote
 
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import KEY, SeriesSchema
 from tidemark.gauges.ranges     import Extent, Range, Ranges, Tally
-from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage, UsgsTimeSeries
+from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, Fetched, UsgsLocation, UsgsPage
+from tidemark.gauges.schemas    import UsgsTimeSeries
 from tidemark.gauges.series     import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month, Series
 from tidemark.gauges.series     import UsgsSeries
 from tidemark.geodesy.datums    import Datum
@@ -2054,6 +2056,39 @@ def test_a_seed_records_each_replacement_the_release_records_beside_the_stations
     assert Replacements.read(portland.directory).root == [released, own]
 
 
+def test_a_seed_takes_each_range_a_usgs_release_holds_and_a_rerun_catches_up(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries],
+    tmp_path  : Path
+):
+    """
+    Asserts that a USGS gauge holding nothing takes each range the unpacked
+    release holds under the request it is fetched with, beside the release's
+    replacements, so the fetch after it asks only for the readings USGS
+    modified since the newest modification the release holds.
+    """
+    released = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)).revised(
+        Evidence.MODIFIED,
+        utc(2025, 6, 5)
+    )
+    held = fetched_once(answering, gardiner, *GARDINER_JUNE)
+    Replacements.record(held.directory, [released])
+    staged = tmp_path / "staged" / "gauges"
+    staged.mkdir(parents=True)
+    held.directory.rename(staged / held.station)
+    series = gardiner()
+
+    assert series.seed(tmp_path / "staged") == 1
+    assert Replacements.read(series.directory).root == [released]
+
+    session = answering(UsgsPage, usgs_page())  # prose: ignore[inlinable-bindings]
+
+    assert series.fetch().added == 0
+    assert session.calls[0]["params"]["last_modified"] == (
+        "2025-06-03T00:08:00.000001+00:00/.."
+    )
+
+
 def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
     bath : ErddapSeries,
     june : Span
@@ -2070,21 +2105,6 @@ def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
     )
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.259, 0.204, 0.21]
-
-
-def test_a_series_nobody_fetched_names_the_command_that_fetches_it(
-    bath : ErddapSeries,
-    june : Span
-):
-    """
-    Asserts that reading a series no fetch has saved any range of raises,
-    naming the command that fetches it.
-    """
-    with raises(
-        FileNotFoundError,
-        match = "tidemark fetch gauges Hohonu_tide_Bath_ME fetches"
-    ):
-        bath.frame(june)
 
 
 @mark.parametrize(
@@ -2146,28 +2166,19 @@ def test_a_series_refuses_a_span_ending_before_it_starts(bath: ErddapSeries):
         bath.frame(Span(date(2025, 6, 2), date(2025, 6, 1)))
 
 
-def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
+def test_a_series_nobody_fetched_names_the_command_that_fetches_it(
     bath : ErddapSeries,
     june : Span
 ):
     """
-    Asserts that where a range fetched later covers an instant, the readings
-    an earlier range holds there are left out, even where the later one
-    holds none at that instant, as a reading the server removed between the
-    two fetches leaves it, while each instant only the earlier covers stays.
+    Asserts that reading a series no fetch has saved any range of raises,
+    naming the command that fetches it.
     """
-    saved(
-        series   = bath,
-        covered  = Range.whole(utc(2025, 6, 1, 0, 10)),
-        readings = erddap_readings([0.1, 0.2], [0, 6])
-    )
-    saved(
-        series   = bath,
-        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 0, 5)),
-        readings = erddap_readings([0.3], [12])
-    )
-
-    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.3]
+    with raises(
+        FileNotFoundError,
+        match = "tidemark fetch gauges Hohonu_tide_Bath_ME fetches"
+    ):
+        bath.frame(june)
 
 
 @mark.parametrize(
@@ -2487,6 +2498,30 @@ def test_an_erddap_gauge_whose_manifest_reads_as_its_request_keeps_its_ranges(
     assert bath.ranges.held == [stocked]
 
 
+def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
+    bath : ErddapSeries,
+    june : Span
+):
+    """
+    Asserts that where a range fetched later covers an instant, the readings
+    an earlier range holds there are left out, even where the later one
+    holds none at that instant, as a reading the server removed between the
+    two fetches leaves it, while each instant only the earlier covers stays.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 1, 0, 10)),
+        readings = erddap_readings([0.1, 0.2], [0, 6])
+    )
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 0, 5)),
+        readings = erddap_readings([0.3], [12])
+    )
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.3]
+
+
 def test_a_series_reads_one_row_per_reading_in_time_order(
     bath : ErddapSeries,
     june : Span
@@ -2509,24 +2544,6 @@ def test_a_series_reads_one_row_per_reading_in_time_order(
         ("Hohonu_tide_Bath_ME", 0.259, None),
         ("Hohonu_tide_Bath_ME", 0.204, None)
     ]
-
-
-def test_a_series_reads_only_the_readings_inside_the_span(
-    bath : ErddapSeries,
-    june : Span
-):
-    """
-    Asserts that a range reaching past the span on either side gives only
-    its readings from the start of the span's first day up to the start of
-    the day after its last.
-    """
-    saved(
-        series   = bath,
-        covered  = Range.whole(utc(2025, 6, 4)),
-        readings = erddap_readings([0.1, 0.2, 0.3], [-6, 0, 60 * 24 * 2])
-    )
-
-    assert bath.frame(june)["navd88_meters"].to_list() == [0.2]
 
 
 @mark.parametrize(
@@ -2590,32 +2607,22 @@ def test_a_noaa_query_asks_for_every_reading_of_its_range(covered: Range, end: s
     }
 
 
-def test_a_series_reads_the_fill_value_the_server_wrote_as_an_empty_elevation(
+def test_a_series_reads_only_the_readings_inside_the_span(
     bath : ErddapSeries,
     june : Span
 ):
     """
-    Asserts that an elevation the ERDDAP wrote as its `NaN` fill value reads
-    as empty, the form a polars aggregation skips, while the reading and its
-    flags stay in the series.
+    Asserts that a range reaching past the span on either side gives only
+    its readings from the start of the span's first day up to the start of
+    the day after its last.
     """
     saved(
         series   = bath,
-        readings = erddap_readings(
-            [0.259, float("nan")],
-            [0, 6],
-            qartod_qc_rollup = [1, 9]
-        )
+        covered  = Range.whole(utc(2025, 6, 4)),
+        readings = erddap_readings([0.1, 0.2, 0.3], [-6, 0, 60 * 24 * 2])
     )
 
-    assert (
-        bath.frame(june)
-            .select("navd88_meters", "qartod_qc_rollup")
-            .rows()
-    ) == [
-        (0.259, 1),
-        (None, 9)
-    ]
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.2]
 
 
 @mark.parametrize(
@@ -2652,6 +2659,34 @@ def test_a_noaa_station_lags_an_instant_where_it_holds_nothing_new_enough(
     assert portland.lags(instant) is lags
 
 
+def test_a_series_reads_the_fill_value_the_server_wrote_as_an_empty_elevation(
+    bath : ErddapSeries,
+    june : Span
+):
+    """
+    Asserts that an elevation the ERDDAP wrote as its `NaN` fill value reads
+    as empty, the form a polars aggregation skips, while the reading and its
+    flags stay in the series.
+    """
+    saved(
+        series   = bath,
+        readings = erddap_readings(
+            [0.259, float("nan")],
+            [0, 6],
+            qartod_qc_rollup = [1, 9]
+        )
+    )
+
+    assert (
+        bath.frame(june)
+            .select("navd88_meters", "qartod_qc_rollup")
+            .rows()
+    ) == [
+        (0.259, 1),
+        (None, 9)
+    ]
+
+
 def test_a_series_reads_the_later_fetch_wherever_two_ranges_hold_one_instant(
     bath : ErddapSeries,
     june : Span
@@ -2673,28 +2708,6 @@ def test_a_series_reads_the_later_fetch_wherever_two_ranges_hold_one_instant(
     )
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.25]
-
-
-def test_a_tally_is_asked_for_as_csv_through_the_erddaps_order_by_filters():
-    """
-    Asserts that a tally asks for the ERDDAP's CSV response, since the
-    server answers an `orderBy` filter's Parquet query with an empty body,
-    and names the filter over the day or the month it tallies.
-    """
-    url = ErddapRequest(
-        dataset   = "Hohonu_tide_Bath_ME",
-        variables = ["navd88_meters", "time"]
-    ).url(
-        Range.whole(utc(2025, 6, 3)),
-        "csv"
-    )
-
-    assert url.startswith(
-        "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.csv?"
-    )
-    assert Tally.DAY.filter("orderByCount") == "orderByCount(%22time/1day%22)"
-    assert Tally.MONTH.filter("orderByMean") == "orderByMean(%22time/1month%22)"
-    assert [Tally.DAY.polars, Tally.MONTH.polars] == ["1d", "1mo"]
 
 
 @mark.parametrize("means", [param(False, id="none held"), param(True, id="held")])
@@ -2733,16 +2746,40 @@ def test_a_seed_takes_each_month_a_noaa_station_lacks_and_means_it_holds_none_of
     assert (staged / portland.station / portland.means_file.name).is_file() is means
 
 
+def test_a_tally_is_asked_for_as_csv_through_the_erddaps_order_by_filters():
+    """
+    Asserts that a tally asks for the ERDDAP's CSV response, since the
+    server answers an `orderBy` filter's Parquet query with an empty body,
+    and names the filter over the day or the month it tallies.
+    """
+    url = ErddapRequest(
+        dataset   = "Hohonu_tide_Bath_ME",
+        variables = ["navd88_meters", "time"]
+    ).url(
+        Range.whole(utc(2025, 6, 3)),
+        "csv"
+    )
+
+    assert url.startswith(
+        "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.csv?"
+    )
+    assert Tally.DAY.filter("orderByCount") == "orderByCount(%22time/1day%22)"
+    assert Tally.MONTH.filter("orderByMean") == "orderByMean(%22time/1month%22)"
+    assert [Tally.DAY.polars, Tally.MONTH.polars] == ["1d", "1mo"]
+
+
 def test_a_usgs_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_record_in_windows(
     answering : Answering,
-    gardiner  : Callable[..., UsgsSeries]
+    gardiner  : Callable[..., UsgsSeries],
+    windowed  : Mock
 ):
     """
     Asserts that a gauge holding no reading asks the API for every window
     of at most 1,100 days from the first reading its series metadata names
-    up to now, saves each answer as a range of its own, and holds each gage
-    height in feet beside its elevation above NAVD 88, the gage height plus
-    the gage datum's altitude times 0.3048.
+    up to now, every window through one pool holding them all at once,
+    saves each answer as a range of its own, and holds each gage height in
+    feet beside its elevation above NAVD 88, the gage height plus the gage
+    datum's altitude times 0.3048.
     """
     answering(UsgsTimeSeries, usgs_series("2022-06-01T00:00:00+00:00"))
     session = answering(
@@ -2764,7 +2801,8 @@ def test_a_usgs_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_record_in_wi
     fetched = series.fetch()
 
     assert (fetched.added, fetched.new, fetched.revised) == (2, 2, 0)
-    assert [call["params"]["time"] for call in session.calls] == [
+    assert windowed.call_args_list == [call(2)]
+    assert [sent["params"]["time"] for sent in session.calls] == [
         "2022-06-01T00:00:00+00:00/2025-06-05T00:00:00+00:00",
         "2025-06-05T00:00:00+00:00/2025-06-10T13:45:00+00:00"
     ]
@@ -2798,43 +2836,6 @@ def test_a_usgs_location_recording_no_gage_height_series_fetches_nothing(
     assert (fetched.added, fetched.word) == (0, "Found")
     assert series.ranges.held == []
     assert session.calls == []
-
-
-def test_a_usgs_refresh_records_each_day_holding_a_reading_modified_since(
-    answering : Answering,
-    frozen    : datetime,
-    gardiner  : Callable[..., UsgsSeries]
-):
-    """
-    Asserts that a refresh of a gauge holding a reading on each of the
-    first three days of June records as revised the day whose reading USGS
-    modified after the newest modification the gauge held, and no day whose
-    reading USGS left as it was, counting no range new where none holds a
-    reading past the newest held.
-    """
-    fetched_once(answering, gardiner, *GARDINER_JUNE)
-    answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
-    answering(
-        UsgsPage,
-        usgs_page(
-            GARDINER_JUNE[0],
-            (
-                "2025-06-02T00:00:00+00:00", 3.25, "Approved",
-                None, "2025-06-10T12:00:00+00:00"
-            ),
-            GARDINER_JUNE[2]
-        )
-    )
-    series  = gardiner()
-    fetched = series.fetch(refresh=True)
-
-    assert (fetched.added, fetched.new, fetched.revised) == (3, 0, 1)
-    assert Replacements.read(series.directory).root == [
-        Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2)).revised(
-            Evidence.MODIFIED,
-            frozen
-        )
-    ]
 
 
 @mark.parametrize(
@@ -2876,12 +2877,14 @@ def test_a_fetch_names_what_it_did_and_the_row_it_lands_as(
 @fixture
 def gardiner(
     answering : Answering,
-    data      : Store,
-    frozen    : datetime
+    clone     : Store,
+    frozen    : datetime,
+    windowed  : Mock
 ) -> Callable[..., UsgsSeries]:
     """
-    Poses the series of the USGS gauge at Gardiner, with its files under the
-    data root `data` owns, fetched at the instant `frozen` pins.
+    Poses the series of the USGS gauge at Gardiner, with its files under
+    the data root `clone` makes a git clone, fetched at the instant `frozen`
+    pins, its windows sent one at a time as `windowed` sends them.
 
     Returns:
         A function building the series afresh beside the monitoring location
@@ -2898,6 +2901,75 @@ def gardiner(
         return UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
 
     return build
+
+
+def test_a_usgs_range_records_how_it_was_fetched_in_its_footer(
+    answering : Answering,
+    clone     : Store,
+    frozen    : datetime,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a USGS range's footer records, under its `tidemark` key,
+    the instant it was retrieved, the query, and the commit checked out, as
+    a NOAA month's does, and that the file is written with zstd and the time
+    column delta encoded.
+    """
+    path = gardiner().directory / fetched_once(
+        answering,
+        gardiner,
+        *GARDINER_JUNE
+    ).ranges.held[0].name
+    footer = from_json(read_parquet_metadata(path)["tidemark"])
+    time   = read_metadata(path).row_group(0).column(0)
+
+    assert footer["retrieved"] == f"{frozen:%Y-%m-%dT%H:%M:%SZ}"
+    assert footer["query"] == {
+        "time": "2025-06-01T00:00:00+00:00/2025-06-10T13:45:00+00:00"
+    }
+    assert footer["revision"]["commit"] == check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd  = clone.root.parent,
+        text = True
+    ).strip()
+    assert (time.compression, "DELTA_BINARY_PACKED" in time.encodings) == ("ZSTD", True)
+
+
+def test_a_usgs_refresh_records_each_day_holding_a_reading_modified_since(
+    answering : Answering,
+    frozen    : datetime,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June records as revised the day whose reading USGS
+    modified after the newest modification the gauge held, and no day whose
+    reading USGS left as it was, counting no range new where none holds a
+    reading past the newest held.
+    """
+    fetched_once(answering, gardiner, *GARDINER_JUNE)
+    answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
+    answering(
+        UsgsPage,
+        usgs_page(
+            GARDINER_JUNE[0],
+            (
+                "2025-06-02T00:00:00+00:00", 3.25, "Approved",
+                None, "2025-06-10T12:00:00+00:00"
+            ),
+            GARDINER_JUNE[2]
+        )
+    )
+    series  = gardiner()
+    fetched = series.fetch(refresh=True)
+
+    assert (fetched.added, fetched.new, fetched.revised) == (3, 0, 1)
+    assert Replacements.read(series.directory).root == [
+        Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2)).revised(
+            Evidence.MODIFIED,
+            frozen
+        )
+    ]
 
 
 def test_a_usgs_refresh_stopping_partway_keeps_the_ranges_held(
@@ -3060,44 +3132,6 @@ def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
     assert series.ranges.held == []
     assert series.fetch().added == 1
     assert all("time" in call["params"] for call in session.calls)
-
-
-def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
-    answering : Answering,
-    bath      : ErddapSeries
-):
-    """
-    Asserts that an answer whose bytes are not a Parquet file, such as an
-    error page a proxy sends in place of the server's answer, raises before
-    it is saved under a name a later fetch reads as a range.
-    """
-    answering(
-        ErddapRecord,
-        erddap_info(),
-        Answered(content=b"<html>Bad Gateway</html>")
-    )
-
-    with raises(ArrowInvalid):
-        bath.fetch()
-
-    assert bath.ranges.held == []
-
-
-def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
-    bath    : ErddapSeries,
-    stocked : Range
-):
-    """
-    Asserts that a gauge the ERDDAP serves packs its `manifest.json`,
-    its `revisions.json`, and each range it holds, and nothing else its
-    directory holds.
-    """
-    (bath.directory / "notes.txt").touch()
-    Store.revisions(bath.directory).touch()
-
-    assert sorted(path.name for path in bath.files) == [
-        stocked.name, "manifest.json", "revisions.json"
-    ]
 
 
 @mark.parametrize(
@@ -3283,6 +3317,88 @@ def test_a_usgs_rerun_records_each_day_before_the_newest_holding_a_modified_read
     assert Replacements.read(series.directory).root == [
         each.revised(Evidence.MODIFIED, frozen) for each in revised
     ]
+
+
+def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
+    answering : Answering,
+    bath      : ErddapSeries
+):
+    """
+    Asserts that an answer whose bytes are not a Parquet file, such as an
+    error page a proxy sends in place of the server's answer, raises before
+    it is saved under a name a later fetch reads as a range.
+    """
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        Answered(content=b"<html>Bad Gateway</html>")
+    )
+
+    with raises(ArrowInvalid):
+        bath.fetch()
+
+    assert bath.ranges.held == []
+
+
+def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
+    bath    : ErddapSeries,
+    stocked : Range
+):
+    """
+    Asserts that a gauge the ERDDAP serves packs its `manifest.json`,
+    its `revisions.json`, and each range it holds, and nothing else its
+    directory holds.
+    """
+    (bath.directory / "notes.txt").touch()
+    Store.revisions(bath.directory).touch()
+
+    assert sorted(path.name for path in bath.files) == [
+        stocked.name, "manifest.json", "revisions.json"
+    ]
+
+
+@fixture
+def windowed(monkeypatch: MonkeyPatch) -> Mock:
+    """
+    Sends a USGS gauge's windows one at a time, in the order they were asked
+    for, so each page a stand-in gives in turn reaches the window a case
+    poses it for.
+
+    Returns:
+        The stand-in for `Fetched.pool`, which records how many requests
+        each pool it opened was asked to hold at once.
+    """
+    opened = Mock(side_effect=lambda requests: ThreadPoolExecutor(1))
+    monkeypatch.setattr(Fetched, "pool", opened)
+
+    return opened
+
+
+@mark.parametrize(
+    "readings, altitude, lags",
+    [
+        param([], -0.9, True, id="holding nothing"),
+        param(GARDINER_JUNE, -0.9, False, id="holding its series"),
+        param(GARDINER_JUNE, -0.8, True, id="another gage datum")
+    ]
+)
+def test_a_usgs_gauge_lags_where_it_holds_no_reading_or_another_request(
+    altitude  : float,
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries],
+    lags      : bool,
+    readings  : list[UsgsReading]
+):
+    """
+    Asserts that a USGS gauge lags a release wherever it holds no reading
+    or records another request than its monitoring location now gives, as a
+    changed gage datum makes it, and otherwise never, however old its newest
+    reading, since a rerun asks for every reading modified since.
+    """
+    if readings:
+        fetched_once(answering, gardiner, *readings)
+
+    assert gardiner(altitude=altitude).lags(utc(2026, 1, 1)) is lags
 
 
 def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(

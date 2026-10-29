@@ -732,6 +732,31 @@ class UsgsRanges(Ranges):
                 .item()
         )
 
+    def changed(self, kept: Sequence[Range], since: datetime) -> list[Range]:
+        """
+        Finds the days holding a reading of the ranges `kept` that USGS
+        modified after `since`.
+
+        Returns:
+            Each run of consecutive such days as one range, as `Range.runs`
+            covers them, in the order the runs fall.
+        """
+        return Range.runs(
+            (
+                self.scanned(kept)
+                    .filter(col("last_modified") > since)
+                    .select(
+                        (
+                            col("time").dt.truncate("1d")
+                                       .unique()
+                                       .sort()
+                        )
+                    )
+                    .collect()
+                    .to_series()
+            )
+        )
+
     def discard(self):
         """
         Keeps every range, since a later one replaces no reading of another.

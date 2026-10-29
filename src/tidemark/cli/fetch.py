@@ -7,7 +7,7 @@ task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 passes and, for `l3`, AVISO's Level 3 passes.
 """
 
-from collections.abc    import Callable, Iterator
+from collections.abc    import Callable, Iterator, Sequence
 from concurrent.futures import Future
 from contextlib         import suppress
 from cyclopts           import Parameter
@@ -32,7 +32,7 @@ from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
 from tidemark.gauges.schemas     import Fetched
-from tidemark.gauges.series      import CoopsSeries, Fetch, UsgsSeries
+from tidemark.gauges.series      import CoopsSeries, Fetch, RequestedSeries, UsgsSeries
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -40,7 +40,7 @@ from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
 from tidemark.pipeline.config    import Level, Variant
-from tidemark.storage.releases   import Pack, Seeded
+from tidemark.storage.releases   import Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.samples       import Samples
@@ -209,9 +209,8 @@ def gauges(
     """
     Fetches each gauge's water level series into `data/gauges/`, from its
     first reading to now, every NOAA station's from NOAA's CO-OPS Data API,
-    every USGS gauge's from the USGS Water Data API two at a time, and every
-    other gauge's from the NERACOOS ERDDAP, every gauge but the USGS gauges
-    at once.
+    every USGS gauge's from the USGS Water Data API, and every other gauge's
+    from the NERACOOS ERDDAP, every gauge at once.
 
     For a gauge fetched from the ERDDAP already holding part of its series,
     it compares the ERDDAP's tally of each month, and then of each day from
@@ -229,8 +228,12 @@ def gauges(
     each month a station lacks into place. It prints a line naming how many
     months it seeded and the release they came from, beside how long ago
     it was published, or a notice naming why it seeded none, as where `gh`
-    holds no login reading the private repository or the release carries no
-    such tar, and goes on to fetch.
+    holds no login reading the private repository or the release carries
+    no such tar, and goes on to fetch. Once it has read each USGS gauge's
+    monitoring location, it seeds each USGS gauge holding no range or
+    recording another request the same way, from the newest release carrying
+    the tar of the USGS gauges, taking each range the release holds for the
+    gauge under the same request.
 
     Where a NOAA station still holds no month, records another request, or
     is still operated with its newest reading more than a week old, or under
@@ -253,13 +256,13 @@ def gauges(
     gauge also fills and every other gauge leaves empty.
 
     Each USGS gauge's series is read from its monitoring location's gage
-    height, parameter `00065`, a window of at most 1,100 days at a time
-    across its whole record on the first fetch, and on a rerun as every
-    reading USGS modified since the newest modification the gauge holds,
-    which covers the readings published since and every one USGS revised.
-    Each reading keeps its gage height in feet as `gage_feet` beside its
-    elevation above NAVD 88, the gage height plus the altitude of the
-    gage datum the monitoring location records, and carries its approval
+    height, parameter `00065`, in windows of at most 1,100 days across its
+    whole record on the first fetch, every window at once, and on a rerun
+    as every reading USGS modified since the newest modification the gauge
+    holds, which covers the readings published since and every one USGS
+    revised. Each reading keeps its gage height in feet as `gage_feet`
+    beside its elevation above NAVD 88, the gage height plus the altitude of
+    the gage datum the monitoring location records, and carries its approval
     as `verified` and its qualifier codes as `usgs_qualifiers`. A notice
     names each USGS gauge whose gage datum no survey set before anything
     is fetched.
@@ -340,24 +343,15 @@ def gauges(
     )
 
     if noaa and not refresh:
-        seeding(
-            shown = shown,
-            seed  = partial(
-                Pack.COOPS.seed,
-                lagging = lambda instant: [each for each in noaa if each.lags(instant)],
-                take = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
-            )
-        )
+        seeding(seeded(noaa), shown)
 
-    # Two USGS gauges at once keep the pages a whole fetch sends again inside the
-    # API's hourly limit on requests without a key.
-    with Fetched.pool(len(series)) as gauge_requests, Fetched.pool(2) as waterdata:
+    with Fetched.pool(len(series)) as gauge_requests:
         fetches = {
             each.station: gauge_requests.submit(each.fetch, refresh=refresh)
             for each in erddap
         }
         located = {
-            each: waterdata.submit(attrgetter("unsurveyed"), each) for each in usgs
+            each: gauge_requests.submit(attrgetter("unsurveyed"), each) for each in usgs
         }
         asked = {
             each: gauge_requests.submit(each.months, refresh=refresh) for each in noaa
@@ -382,10 +376,14 @@ def gauges(
         if notices:
             shown.noted(notices)
 
+        reached = [each for each in usgs if each.station not in failed]
+
+        if reached and not refresh:
+            seeding(seeded(reached), shown)
+
         fetches |= {
-            each.station: waterdata.submit(each.fetch, refresh=refresh)
-            for each in usgs
-            if each.station not in failed
+            each.station: gauge_requests.submit(each.fetch, refresh=refresh)
+            for each in reached
         }
 
         shown.console.print(indented(sheet))
@@ -665,6 +663,20 @@ def level3(
         login   = None,
         subset  = subset,
         threads = threads
+    )
+
+
+def seeded(series: Sequence[RequestedSeries]) -> Callable[[], Seeded | None]:
+    """
+    Writes the seed of `series`, every one a series of the same source, from
+    the newest release carrying the tar their `pack` names, as `Pack.seed`
+    sets out, taking what each of them that lags the release lacks, as
+    `RequestedSeries.lags` and `RequestedSeries.seed` set out.
+    """
+    return partial(
+        series[0].pack.seed,
+        lagging = lambda instant: [each for each in series if each.lags(instant)],
+        take    = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
     )
 
 
