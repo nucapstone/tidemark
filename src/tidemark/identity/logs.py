@@ -78,10 +78,11 @@ def route(parent: Logger = logger):
     warnings.showwarning = warned
 
 
-def warned(message: Warning | str, category: type[Warning], /, *_: object):
+def warned(message: Warning, *_: object):
     """
     Logs one warning Python shows as `Category: message` at loguru's warning
     level, from the frame that raised it, in place of writing it to standard
-    error.
+    error, naming the category by the type of `message`, the instance of it
+    Python hands `warnings.showwarning`.
     """
-    logger.opt(depth=2).warning("{}: {}", category.__name__, message)
+    logger.opt(depth=2).warning("{}: {}", type(message).__name__, message)

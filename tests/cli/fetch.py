@@ -21,7 +21,6 @@ from pathlib            import Path
 from polars             import DataFrame, read_parquet
 from pyarrow            import ArrowInvalid
 from pytest             import MonkeyPatch, fixture, mark, param
-from pytest_subprocess  import FakeProcess
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -118,7 +117,7 @@ def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> C
 def fetching(
     landing     : Store,
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess
+    release     : Releasing
 ) -> list[Asked]:
     """
     Stands in for each gauge's fetch from the ERDDAP or from the USGS Water
@@ -200,7 +199,7 @@ def listing(
     data        : Store,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess
+    release     : Releasing
 ) -> Searching:
     """
     Answers the search with the passes given, the two in `granules` unless a
@@ -1065,9 +1064,9 @@ def test_a_gnss_refresh_reads_no_release(released: Releasing):
     Asserts that `tidemark fetch gnss --refresh` asks NGL for its newest
     table without reading any release, as the pull before a pack runs it.
     """
-    process = released()
+    released()
 
-    assert (invoke("fetch", "gnss", "--refresh").code, list(process.calls)) == (0, [])
+    assert (invoke("fetch", "gnss", "--refresh").code, list(released.calls)) == (0, [])
 
 
 @mark.parametrize(
@@ -1079,7 +1078,7 @@ def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
     answering   : Answering,
     held        : bool,
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess
+    release     : Releasing
 ):
     """
     Asserts that `tidemark fetch geoid --refresh` downloads the grid from
@@ -1119,7 +1118,7 @@ def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
     granules  : list[Granule],
     held      : bool,
     refreshed : int,
-    release   : FakeProcess
+    release   : Releasing
 ):
     """
     Asserts that `tidemark fetch swot --refresh` reads no release, whether
@@ -1161,7 +1160,7 @@ def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
 def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
     data    : Store,
     listing : Searching,
-    release : FakeProcess
+    release : Releasing
 ):
     """
     Asserts that once the archive lists a newer file of a pass a fetch kept,
@@ -1682,10 +1681,10 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     time_machine.move_to(utc(2025, 6, 3), tick=False)
     tar = tmp_path / Pack.COOPS.asset
     tar.write_bytes(b"tar")
-    process = released(carried={Pack.COOPS: [tar]}, days=5)
+    released(carried={Pack.COOPS: [tar]}, days=5)
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == ""
-    assert [command[:3] for command in process.calls] == [
+    assert [command[:3] for command in released.calls] == [
         ["gh", "release", "list"],
         ["gh", "release", "view"]
     ]
@@ -1733,7 +1732,7 @@ def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
 @mark.usefixtures("fetching")
 def test_fetch_reads_no_release_under_refresh_or_for_erddap_gauges_alone(
     arguments : list[str],
-    release   : FakeProcess
+    release   : Releasing
 ):
     """
     Asserts that a fetch under `--refresh`, which asks every source for

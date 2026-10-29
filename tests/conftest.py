@@ -9,13 +9,13 @@ test open a network connection only when it carries the `network` mark, and
 the worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator, Mapping, Sequence
+from collections.abc    import Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
-from common.releases    import Releasing, viewed
+from common.releases    import Releasing
 from common.services    import Answering, responded
 from common.tasks       import Lister, ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
@@ -30,11 +30,9 @@ from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
 from pytest_subprocess  import FakeProcess
-from pytest_subprocess.fake_popen import FakePopen
-from requests          import PreparedRequest, Response
-from requests.adapters import HTTPAdapter
-from shutil            import copyfile
-from syrupy.assertion  import SnapshotAssertion
+from requests           import PreparedRequest, Response
+from requests.adapters  import HTTPAdapter
+from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from task_io       import GhCall
 from tempfile      import mkdtemp
@@ -54,7 +52,6 @@ from tidemark.gauges.schemas      import CoopsInventory
 from tidemark.services            import pacing
 from tidemark.services.pacing     import Pace
 from tidemark.services.schemas    import Fetched
-from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.aviso          import AvisoPass
@@ -536,88 +533,28 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
     no case reaches GitHub.
 
     Yields:
-        A function registering, in a context stacked over every earlier
-        one so it answers first, the published releases `skipped` names,
-        newest first and carrying the tars `others` names alone, then
-        release `0.4.0` where `carried` names a tar, published `days` days
-        ago and carrying each tar `carried` names, whole or in pieces,
-        each file downloaded alone as the one given of its name and listed
-        under the digest `digest` names or its own, or the listing as one
-        `gh` refuses with the line `refused` names, each answering once
-        for every tar a command can seed from. It returns the context,
-        whose `calls` a case reads.
+        The stand-in registering the releases a case names, as `Releasing`
+        sets out, and reading back the calls it answered.
     """
     fp.allow_unregistered(True)
 
-    def downloaded(run: FakePopen, *, files: Mapping[str, Path]):
-        """
-        Copies the one file `gh release download` names in its `--pattern`
-        into the directory it names in its `--dir`.
-        """
-        name = run.args[run.args.index("--pattern") + 1]
-
-        copyfile(files[name], Path(run.args[run.args.index("--dir") + 1]) / name)
-
     with ExitStack() as stack:
-
-        def answer(
-            *,
-            carried : Mapping[Pack, Sequence[Path]] = {},
-            days    : int        = 2,
-            digest  : str | None = None,
-            others  : Mapping[Pack, Sequence[Path]] = {},
-            refused : str | None      = None,
-            skipped : tuple[str, ...] = ()
-        ) -> FakeProcess:
-            """
-            Registers the releases a seed reads, as the fixture sets out.
-            """
-            process = stack.enter_context(fp.context())
-            process.allow_unregistered(True)
-            tags = [*skipped, *(["0.4.0"] if carried else [])]
-
-            process.register(
-                ["gh", "release", "list", fp.any()],
-                occurrences = len(Pack),
-                returncode  = int(refused is not None),
-                stderr      = refused or "",
-                stdout      = "".join(f"{tag}\n" for tag in tags)
-            )
-            for tag in tags:
-                process.register(
-                    ["gh", "release", "view", tag, fp.any()],
-                    occurrences = len(Pack),
-                    stdout      = viewed(
-                        carried if tag == "0.4.0" else others,
-                        days   = days,
-                        digest = digest,
-                        tag    = tag
-                    )
-                )
-            files = {path.name: path for paths in carried.values() for path in paths}
-            process.register(
-                ["gh", "release", "download", fp.any()],
-                callback        = downloaded,
-                callback_kwargs = {"files": files},
-                occurrences     = len(files)
-            )
-
-            return process
-
-        yield answer
+        yield Releasing(fp=fp, stack=stack)
 
 
 @fixture
-def release(released: Releasing) -> FakeProcess:
+def release(released: Releasing) -> Releasing:
     """
     Answers the read of the releases as `gh` answers for a repository that
     has published none, which a case answering otherwise stacks its own
     releases over.
 
     Returns:
-        The context answering it, whose `calls` a case reads.
+        The stand-in answering it, whose `calls` a case reads.
     """
-    return released()
+    released()
+
+    return released
 
 
 @fixture(scope="session")

@@ -26,22 +26,15 @@ from sys import set_lazy_imports, set_lazy_imports_filter
 EAGER = frozenset({"_pytest", "pandas", "polars", "pyarrow", "requests"})
 
 
-def lazily(
-    importer : str | None,
-    name     : str,
-    fromlist : tuple[str, ...] | None,
-    /
-) -> bool:
+def lazily(importer: str | None, *_: object) -> bool:
     """
     Lets every import load lazily, binding its name at once and loading
     the module where a line first reads that name, except an import that a
     module of one of `EAGER` makes, which loads as it runs.
 
     Args:
-        importer : The name of the module the import runs in, or `None`
-                   where the import runs outside a module.
-        name     : The name of the module the import loads.
-        fromlist : The names a `from` import binds.
+        importer: The name of the module the import runs in, or `None` where
+                  the import runs outside a module.
     """
     return importer is None or importer.partition(".")[0] not in EAGER
 

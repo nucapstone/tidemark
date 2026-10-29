@@ -22,7 +22,6 @@ from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
 from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
-from pytest_subprocess    import FakeProcess
 from re            import findall
 from requests      import ConnectionError as Unreachable, HTTPError
 from tenacity      import wait
@@ -834,7 +833,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
 def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     catalogued  : MagicMock,
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess,
+    release     : Releasing,
     served      : dict[str, DatasetType]
 ):
     """
@@ -1193,7 +1192,7 @@ def test_a_refresh_requests_every_pass_and_reads_no_release(
     fetched    : int,
     held       : bool,
     refreshed  : int,
-    release    : FakeProcess,
+    release    : Releasing,
     served     : dict[str, DatasetType]
 ):
     """

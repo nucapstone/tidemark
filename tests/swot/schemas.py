@@ -2070,7 +2070,7 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
     folder.mkdir(parents=True)
     Store.manifest(folder).write_text(subset.manifest)
     (folder / granules[0].name).write_bytes(b"part")
-    process = released(
+    released(
         carried = {
             Pack.SWOT_EXPERT: tarred(
                 Pack.SWOT_EXPERT,
@@ -2085,7 +2085,7 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
 
     assert subset.seeded(granules[:1]) == seeded
     assert (subset.directory / granules[0].name).is_file() is present
-    assert bool(process.calls) is read
+    assert bool(released.calls) is read
     assert Store.matches(subset.directory, subset) is matched
 
 

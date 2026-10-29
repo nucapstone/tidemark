@@ -24,6 +24,7 @@ from collections.abc   import Awaitable, Callable, Iterator
 from common.hooks      import MISE, ROOT
 from common.tasks      import Lister, TreeWriter
 from contextlib        import AbstractContextManager, ExitStack, contextmanager, nullcontext, suppress
+from dataclasses       import dataclass
 from datetime          import UTC, datetime, timedelta
 from functools         import partial
 from json              import dumps, loads
@@ -155,26 +156,38 @@ def found(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(shipyard, "which", lambda command: f"/opt/{command}/{command}")
 
 
+@dataclass
+class Checked:
+    """
+    Answers git's read of the working directory as a checkout through `fp`,
+    naming the command git is asked, so a test reads it back among the calls
+    it expects.
+    """
+
+    fp: FakeProcess
+
+    def __call__(self, status: int = 0):
+        """
+        Registers git's answer, reading the working directory as a checkout,
+        or as none where `status` is nonzero.
+        """
+        self.fp.register(self.command, returncode=status)
+
+    @property
+    def command(self) -> list[str]:
+        """
+        Names the command git is asked, at the working directory.
+        """
+        return ["git", "-C", str(Path.cwd()), "rev-parse", "--git-dir"]
+
+
 @fixture
-def checked(fp: FakeProcess) -> Callable[..., list[str]]:
+def checked(fp: FakeProcess) -> Checked:
     """
-    Answers git's read of the working directory as a checkout.
-
-    Returns:
-        A function answering that git reads the working directory as a
-        checkout, or as none where `status` is nonzero, and returning the
-        command git is asked.
+    Answers git's read of the working directory as a checkout, as `Checked`
+    sets out.
     """
-
-    def answer(status: int = 0) -> list[str]:
-        """
-        Registers the answer.
-        """
-        command = ["git", "-C", str(Path.cwd()), "rev-parse", "--git-dir"]
-        fp.register(command, returncode=status)
-        return command
-
-    return answer
+    return Checked(fp)
 
 
 @fixture
@@ -284,28 +297,28 @@ async def holding(self: Fleet, runner: Runner, together: int):
         param(
             "PRIVATE",
             variables(),
-            [VISIBLE, VARIABLE, LISTING],
+            [VISIBLE, LISTING, VARIABLE],
             Survey(public=False, runners=[RUNNER.model_copy(update={"config": None})]),
             id = "no switch"
         ),
         param(
             "PRIVATE",
             variables(SHIPYARD="false"),
-            [VISIBLE, VARIABLE, LISTING],
+            [VISIBLE, LISTING, VARIABLE],
             Survey(public=False, runners=[RUNNER.model_copy(update={"config": None})]),
             id = "the switch off"
         ),
         param(
             "PRIVATE",
             variables(OTHER="true"),
-            [VISIBLE, VARIABLE, LISTING],
+            [VISIBLE, LISTING, VARIABLE],
             Survey(public=False, runners=[RUNNER.model_copy(update={"config": None})]),
             id = "another variable true"
         )
     ]
 )
 def test_a_poll_reads_no_job_while_the_repository_is_public_or_the_switch_off(
-    checked    : Callable[..., list[str]],
+    checked    : Checked,
     fp         : FakeProcess,
     held       : str,
     listed     : Lister,
@@ -315,22 +328,22 @@ def test_a_poll_reads_no_job_while_the_repository_is_public_or_the_switch_off(
     visibility : str
 ):
     """
-    Asserts that a poll reads nothing past the repository's visibility
-    while it reads as public, and reads the runners but no job where the
-    repository sets no `SHIPYARD` variable or sets it to anything but
-    `true`, so a machine still serving once `shipyard:retire` deletes the
-    variable mints nothing.
+    Asserts that a poll reads nothing past the repository's visibility while
+    it reads as public, and reads the runners and then the variable but
+    no job where the repository sets no `SHIPYARD` variable or sets it to
+    anything but `true`, so a machine still serving once `shipyard:retire`
+    deletes the variable mints nothing.
     """
-    command = checked()  # prose: ignore[inlinable-bindings]
+    checked()
     switch(held=held, visibility=visibility)
     listed("actions/runners", page(RUNNER.name))
 
-    assert (Survey.read(), list(fp.calls)) == (survey, [command, *read])
+    assert (Survey.read(), list(fp.calls)) == (survey, [checked.command, *read])
 
 
 @mark.parametrize("value", [param("true", id="true"), param("TRUE", id="in capitals")])
 def test_a_poll_reads_every_job_routed_to_the_shipyard_in_each_active_run(
-    checked : Callable[..., list[str]],
+    checked : Checked,
     fp      : FakeProcess,
     listed  : Lister,
     switch  : Callable[..., None],
@@ -381,7 +394,7 @@ def test_a_poll_reads_every_job_routed_to_the_shipyard_in_each_active_run(
 
     survey = Survey.read()
 
-    assert (survey.jobs, survey.queued, list(fp.calls)[3]) == (
+    assert (survey.jobs, survey.queued, list(fp.calls)[2]) == (
         [
             QUEUED,
             WorkflowJob(
@@ -1159,22 +1172,6 @@ def test_opening_holds_the_machine_awake_and_builds_on_the_engine(
     ) == (opened, closing, None)
 
 
-def test_a_poll_where_git_reads_no_checkout_refuses_before_reading_the_repository(
-    checked : Callable[..., list[str]],
-    fp      : FakeProcess
-):
-    """
-    Asserts that a poll first asks git whether it still reads the checkout
-    the serve runs from, and refuses before reading the repository where it
-    does not, as once that worktree is removed, rather than polling again.
-    """
-    command = checked(128)  # prose: ignore[inlinable-bindings]
-
-    with raises(Unready, match="Git reads no checkout"):
-        Survey.read()
-    assert list(fp.calls) == [command]
-
-
 def test_a_runner_hands_its_configuration_to_the_variable_the_runner_reads():
     """
     Asserts that a minted runner passes its configuration as the variable
@@ -1236,6 +1233,44 @@ def test_a_stop_during_a_mint_removes_the_runner_github_registered(
     with raises(CancelledError):
         run(stopped())
     assert deleted == [RUNNER.name]
+
+
+def test_a_stop_while_the_engine_opens_waits_for_it_closes_it_and_ends_the_serve(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a stop arriving while a poll opens the engine and builds
+    the image waits for the opening to finish, then closes what it opened
+    and ends the serve rather than being taken for a failed poll and tried
+    again, so no machine or pod stays up past the serve.
+    """
+    steps, reads = [], deque([surveyed(1)])
+    monkeypatch.setattr(Shipyard, "interval", timedelta(0))
+
+    def read(cls: type[Survey]) -> Survey:
+        """
+        Records each read, answering one queued job, then a public
+        repository.
+        """
+        steps.append("read")
+        return reads.popleft() if reads else Survey(public=True)
+
+    def opened(self: Fleet):
+        """
+        Sends a stop partway through opening the engine.
+        """
+        kill(getpid(), SIGTERM)
+        ThreadEvent().wait(0.1)
+        steps.append("open")
+        self.afloat = ExitStack()
+        self.afloat.callback(steps.append, "close")
+
+    monkeypatch.setattr(Survey, "read", classmethod(read))
+    monkeypatch.setattr(Fleet, "open", opened)
+
+    with raises(CancelledError):
+        run(fleet().keep())
+    assert steps == ["read", "open", "close"]
 
 
 @mark.parametrize(
@@ -1489,42 +1524,16 @@ def test_a_container_is_stopped_once_it_outlives_the_timeout_past_its_job_starti
     ) == (stops, busy)
 
 
-def test_a_stop_while_the_engine_opens_waits_for_it_closes_it_and_ends_the_serve(
-    monkeypatch: MonkeyPatch
-):
+def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
     """
-    Asserts that a stop arriving while a poll opens the engine and builds
-    the image waits for the opening to finish, then closes what it opened
-    and ends the serve rather than being taken for a failed poll and tried
-    again, so no machine or pod stays up past the serve.
+    Asserts that a Mac without Apple silicon is refused, since Podman
+    publishes its macOS build for Apple silicon alone.
     """
-    steps, reads = [], deque([surveyed(1)])
-    monkeypatch.setattr(Shipyard, "interval", timedelta(0))
+    monkeypatch.setattr(shipyard, "platform", "darwin")
+    monkeypatch.setattr(shipyard, "machine", lambda: "x86_64")
 
-    def read(cls: type[Survey]) -> Survey:
-        """
-        Records each read, answering one queued job, then a public
-        repository.
-        """
-        steps.append("read")
-        return reads.popleft() if reads else Survey(public=True)
-
-    def opened(self: Fleet):
-        """
-        Sends a stop partway through opening the engine.
-        """
-        kill(getpid(), SIGTERM)
-        ThreadEvent().wait(0.1)
-        steps.append("open")
-        self.afloat = ExitStack()
-        self.afloat.callback(steps.append, "close")
-
-    monkeypatch.setattr(Survey, "read", classmethod(read))
-    monkeypatch.setattr(Fleet, "open", opened)
-
-    with raises(CancelledError):
-        run(fleet().keep())
-    assert steps == ["read", "open", "close"]
+    with raises(Unready, match="Apple silicon"):
+        Host.current()
 
 
 @mark.parametrize(
@@ -1625,18 +1634,6 @@ def test_the_build_passes_the_pinned_image_and_tags_the_built_one(
     assert list(fp.calls) == [build]
 
 
-def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
-    """
-    Asserts that a Mac without Apple silicon is refused, since Podman
-    publishes its macOS build for Apple silicon alone.
-    """
-    monkeypatch.setattr(shipyard, "platform", "darwin")
-    monkeypatch.setattr(shipyard, "machine", lambda: "x86_64")
-
-    with raises(Unready, match="Apple silicon"):
-        Host.current()
-
-
 def test_installing_refuses_a_clone_sending_its_hooks_elsewhere(
     fp     : FakeProcess,
     hooked : Callable[[str | None], None]
@@ -1650,6 +1647,34 @@ def test_installing_refuses_a_clone_sending_its_hooks_elsewhere(
     with raises(Unready, match=r"sends its hooks to \.husky"):
         Shipyard.install()
     assert list(fp.calls) == [["git", "config", "--get", "core.hooksPath"]]
+
+
+def test_serving_holds_the_lock_and_ends_cleanly_once_stopped(monkeypatch: MonkeyPatch):
+    """
+    Asserts that serving runs the fleet's loop once the host and its
+    checks pass, holding the lock that refuses a second serve meanwhile and
+    recording its own process and checkout there, and ends without raising
+    once a stop cancels the loop.
+    """
+    held = []
+    monkeypatch.setattr(Host, "require", lambda self: None)
+    monkeypatch.setattr(Shipyard, "check", classmethod(lambda cls: None))
+
+    async def keep(self: Fleet):
+        """
+        Records whether a second serve is refused and who holds the lock,
+        then stands for a stop.
+        """
+        with raises(Unready), Berth().held(timedelta(0)):
+            pass
+        held.append(Berth().holder())
+        raise CancelledError
+
+    monkeypatch.setattr(Fleet, "keep", keep)
+
+    yard().serve()
+
+    assert held == [Holder(checkout=Path.cwd(), pid=getpid())]
 
 
 @mark.parametrize(
@@ -1681,32 +1706,19 @@ def test_the_host_holds_the_machine_awake_until_the_task_ends(
     assert host.waking == waking
 
 
-def test_serving_holds_the_lock_and_ends_cleanly_once_stopped(monkeypatch: MonkeyPatch):
+def test_serving_mints_again_for_a_job_whose_container_ended_without_it(
+    harbor: Callable[..., list[str]]
+):
     """
-    Asserts that serving runs the fleet's loop once the host and its
-    checks pass, holding the lock that refuses a second serve meanwhile and
-    recording its own process and checkout there, and ends without raising
-    once a stop cancels the loop.
+    Asserts that a container ending before its runner finishes a job, as one
+    an engine stopped by sleep ends, has its runner removed and frees its
+    place, so the next poll still finding the job queued mints for it again
+    under the next number.
     """
-    held = []
-    monkeypatch.setattr(Host, "require", lambda self: None)
-    monkeypatch.setattr(Shipyard, "check", classmethod(lambda cls: None))
-
-    async def keep(self: Fleet):
-        """
-        Records whether a second serve is refused and who holds the lock,
-        then stands for a stop.
-        """
-        with raises(Unready), Berth().held(timedelta(0)):
-            pass
-        held.append(Berth().holder())
-        raise CancelledError
-
-    monkeypatch.setattr(Fleet, "keep", keep)
-
-    yard().serve()
-
-    assert held == [Holder(checkout=Path.cwd(), pid=getpid())]
+    assert harbor(surveyed(1), surveyed(1), job=ending) == [
+        "open", "mint 1", "take 1 with 1", "delete 1", "revive",
+        "mint 2", "take 2 with 1", "delete 2", "close"
+    ]
 
 
 @fixture
@@ -1917,21 +1929,6 @@ def homed(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_serving_mints_again_for_a_job_whose_container_ended_without_it(
-    harbor: Callable[..., list[str]]
-):
-    """
-    Asserts that a container ending before its runner finishes a job, as one
-    an engine stopped by sleep ends, has its runner removed and frees its
-    place, so the next poll still finding the job queued mints for it again
-    under the next number.
-    """
-    assert harbor(surveyed(1), surveyed(1), job=ending) == [
-        "open", "mint 1", "take 1 with 1", "delete 1", "revive",
-        "mint 2", "take 2 with 1", "delete 2", "close"
-    ]
-
-
 def test_serving_names_each_runner_by_the_next_number_github_registers_none_under(
     harbor: Callable[..., list[str]]
 ):
@@ -1980,6 +1977,19 @@ def test_serving_prints_each_change_of_the_switch_and_the_stop_once_public(
         "The shipyard serves each job routed to shipyard, polling every 0 s.",
         "The repository reads as public, so serving stops. Run `mise run "
         "shipyard:retire`."
+    ]
+
+
+def test_serving_reads_the_repository_afresh_once_the_engine_opens(
+    harbor: Callable[..., list[str]]
+):
+    """
+    Asserts that a serve reads the repository again once the engine has
+    opened, before it mints, so a job another machine took while the engine
+    opened gets no runner.
+    """
+    assert harbor(surveyed(2), afresh=(surveyed(1),), job=holding) == [
+        "open", "mint 1", "take 1 with 1", "delete 1", "close"
     ]
 
 
@@ -2038,17 +2048,28 @@ def test_a_failed_poll_is_tried_again_at_a_jittered_wait_that_doubles(
     assert capsys.readouterr().out.count("The shipyard polls again in") == 6
 
 
-def test_serving_reads_the_repository_afresh_once_the_engine_opens(
-    harbor: Callable[..., list[str]]
+def test_serving_removes_a_runner_whose_task_the_stop_cancelled_before_it_started(
+    deleted     : list[str],
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a serve reads the repository again once the engine has
-    opened, before it mints, so a job another machine took while the engine
-    opened gets no runner.
+    Asserts that a stop arriving between a mint and the start of its
+    runner's task still asks GitHub to remove that runner before the serve
+    ends.
     """
-    assert harbor(surveyed(2), afresh=(surveyed(1),), job=holding) == [
-        "open", "mint 1", "take 1 with 1", "delete 1", "close"
-    ]
+
+    async def poll(self: Fleet, group: shipyard.TaskGroup) -> bool:
+        """
+        Tends a runner, then stops the serve before its task starts.
+        """
+        self.tended[RUNNER] = group.create_task(self.tend(RUNNER, 1))
+        raise CancelledError
+
+    monkeypatch.setattr(Fleet, "poll", poll)
+
+    with raises(CancelledError):
+        run(fleet().keep())
+    assert deleted == [RUNNER.name]
 
 
 @mark.parametrize(
@@ -2095,30 +2116,6 @@ def test_a_serve_takes_the_lock_another_holds_only_once_it_lets_go(
     finally:
         freed.set()
         serving.join()
-
-
-def test_serving_removes_a_runner_whose_task_the_stop_cancelled_before_it_started(
-    deleted     : list[str],
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that a stop arriving between a mint and the start of its
-    runner's task still asks GitHub to remove that runner before the serve
-    ends.
-    """
-
-    async def poll(self: Fleet, group: shipyard.TaskGroup) -> bool:
-        """
-        Tends a runner, then stops the serve before its task starts.
-        """
-        self.tended[RUNNER] = group.create_task(self.tend(RUNNER, 1))
-        raise CancelledError
-
-    monkeypatch.setattr(Fleet, "poll", poll)
-
-    with raises(CancelledError):
-        run(fleet().keep())
-    assert deleted == [RUNNER.name]
 
 
 def test_serving_removes_each_idle_runner_under_its_tag_that_it_does_not_tend(
@@ -2198,16 +2195,49 @@ def test_stopping_drains_the_serve_holding_the_lock_and_holds_it_through_the_blo
     holder = Thread(target=serving)
     holder.start()
     taken.wait()
-    drained = stopping()  # prose: ignore[inlinable-bindings]
+
+    assert stopping() == Holder(checkout=checkout, pid=getpid())
+
     holder.join()
 
-    assert (drained, stopping(), signaled, steps) == (
-        Holder(checkout=checkout, pid=getpid()),
+    assert (stopping(), signaled, steps) == (
         None,
         [(getpid(), SIGUSR1)],
         ["let go", ("held", None), ("held", None)]
     )
     assert f"Draining shipyard:serve from {checkout}" in capsys.readouterr().out
+
+
+def test_stopping_starts_the_drained_serve_again_where_the_command_fails_to_start(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a command that cannot start raises as it came only once the
+    drained serve has started again from the checkout it ran from, where git
+    still reads that checkout.
+    """
+    def missing(process: object):
+        """
+        Raises what the system raises for a program it cannot find.
+        """
+        raise FileNotFoundError(2, "No such file or directory", REMOVAL[0])
+
+    monkeypatch.setattr(
+        Berth,
+        "stopped",
+        lambda self: nullcontext(Holder(checkout=tmp_path, pid=1))
+    )
+    fp.register(REMOVAL, callback=missing)
+    fp.register(["git", "-C", str(tmp_path), "rev-parse", "--git-dir"])
+    fp.register(["git", "rev-parse", "--local-env-vars"])
+    fp.register(["mise", "run", "shipyard:serve", "--", "--wait"])
+
+    with raises(FileNotFoundError):
+        Shipyard.stop(REMOVAL)
+
+    assert list(fp.calls)[-1] == ["mise", "run", "shipyard:serve", "--", "--wait"]
 
 
 @mark.parametrize(
@@ -2632,7 +2662,7 @@ def test_a_push_starts_no_serve_where_the_shipyard_does_not_serve(
     ]
 )
 def test_a_push_starts_a_waiting_serve_in_a_session_of_its_own(
-    checked  : Callable[..., list[str]],
+    checked  : Checked,
     fp       : FakeProcess,
     holding  : bool,
     line     : str,
@@ -2741,6 +2771,47 @@ def test_stopping_runs_the_command_and_starts_the_drained_serve_where_it_stands(
     assert ("again from" in capsys.readouterr().out) is restarted
 
 
+def test_the_shipyard_reads_the_host_the_image_and_the_runs_one_event_queues(
+    monkeypatch : MonkeyPatch,
+    sized       : Callable[[int, int], None],
+    tree        : TreeWriter
+):
+    """
+    Asserts that the shipyard the task serves reads the platform it runs
+    on, the image the variable mise sets for the task names, the tag the
+    machine holds, and as many runners as the most runs one event queues at
+    once among the routed jobs waiting on no other job, each row of a matrix
+    a run of its own, across the workflows a pull request or a push starts
+    together, leaving out a job waiting on another, a job naming its image
+    alone, and a dispatch, which starts one workflow alone.
+    """
+    routed = Shipyard.expression("ubuntu-26.04")
+    tree(
+        ".github/workflows/ci.yml",
+        f'on: pull_request\njobs:\n  check:\n    runs-on: "{routed}"\n    strategy:\n'
+        "      matrix:\n        include:\n          - name: a\n          - name: b\n"
+        f'  gate:\n    needs: check\n    runs-on: "{routed}"\n'
+        "  other:\n    runs-on: ubuntu-26.04\n"
+    )
+    tree(
+        ".github/workflows/site.yml",
+        "on: [pull_request, workflow_dispatch]\n"
+        f'jobs:\n  lone:\n    runs-on: "{routed}"\n'
+    )
+    tree(
+        ".github/workflows/pages.yml",
+        f'on: [push, workflow_dispatch]\njobs:\n  build:\n    runs-on: "{routed}"\n'
+    )
+    sized(10, 32)
+    monkeypatch.setenv(Image.variable, IMAGE.reference)
+    monkeypatch.setattr(Host, "current", classmethod(lambda cls: Host.LINUX))
+
+    assert Shipyard.read() == yard(
+        capacity = Capacity(cpus=8, memory=16384, runners=3),
+        tag      = Berth().tag()
+    )
+
+
 @mark.parametrize(
     "host, provisions",
     [
@@ -2782,45 +2853,14 @@ def test_installing_turns_the_hook_on_and_removes_the_login_service(
     )
 
 
-def test_the_shipyard_reads_the_host_the_image_and_the_runs_one_event_queues(
-    monkeypatch : MonkeyPatch,
-    sized       : Callable[[int, int], None],
-    tree        : TreeWriter
-):
+def test_the_tag_is_drawn_once_as_eight_hex_digits_and_kept():
     """
-    Asserts that the shipyard the task serves reads the platform it runs
-    on, the image the variable mise sets for the task names, the tag the
-    machine holds, and as many runners as the most runs one event queues at
-    once among the routed jobs waiting on no other job, each row of a matrix
-    a run of its own, across the workflows a pull request or a push starts
-    together, leaving out a job waiting on another, a job naming its image
-    alone, and a dispatch, which starts one workflow alone.
+    Asserts that the tag is 8 lowercase hex digits drawn once for the user
+    on the machine and read back unchanged.
     """
-    routed = Shipyard.expression("ubuntu-26.04")
-    tree(
-        ".github/workflows/ci.yml",
-        f'on: pull_request\njobs:\n  check:\n    runs-on: "{routed}"\n    strategy:\n'
-        "      matrix:\n        include:\n          - name: a\n          - name: b\n"
-        f'  gate:\n    needs: check\n    runs-on: "{routed}"\n'
-        "  other:\n    runs-on: ubuntu-26.04\n"
-    )
-    tree(
-        ".github/workflows/site.yml",
-        "on: [pull_request, workflow_dispatch]\n"
-        f'jobs:\n  lone:\n    runs-on: "{routed}"\n'
-    )
-    tree(
-        ".github/workflows/pages.yml",
-        f'on: [push, workflow_dispatch]\njobs:\n  build:\n    runs-on: "{routed}"\n'
-    )
-    sized(10, 32)
-    monkeypatch.setenv(Image.variable, IMAGE.reference)
-    monkeypatch.setattr(Host, "current", classmethod(lambda cls: Host.LINUX))
+    drawn = Berth().tag()
 
-    assert Shipyard.read() == yard(
-        capacity = Capacity(cpus=8, memory=16384, runners=3),
-        tag      = Berth().tag()
-    )
+    assert (bool(fullmatch(r"[0-9a-f]{8}", drawn)), Berth().tag()) == (True, drawn)
 
 
 @mark.parametrize(
@@ -2940,14 +2980,19 @@ def test_the_login_service_is_found_where_an_earlier_install_wrote_it(
     assert kind(label="fyi.tidemark.shipyard").path == homed / path
 
 
-def test_the_tag_is_drawn_once_as_eight_hex_digits_and_kept():
+def yard(host: Host = Host.LINUX, **fields) -> Shipyard:
     """
-    Asserts that the tag is 8 lowercase hex digits drawn once for the user
-    on the machine and read back unchanged.
+    Poses the shipyard of `host` serving the pinned image at `CAPACITY`
+    under `TAG`, each of `fields` taking the place of its own.
     """
-    drawn = Berth().tag()
-
-    assert (bool(fullmatch(r"[0-9a-f]{8}", drawn)), Berth().tag()) == (True, drawn)
+    return Shipyard(
+        **{
+            "capacity" : CAPACITY,
+            "host"     : host,
+            "image"    : IMAGE,
+            "tag"      : TAG
+        } | fields
+    )
 
 
 @mark.usefixtures("found")
@@ -3055,16 +3100,17 @@ def test_only_the_serve_the_hook_starts_waits_for_the_lock(
     assert held == [waited]
 
 
-def yard(host: Host = Host.LINUX, **fields) -> Shipyard:
+def test_a_poll_where_git_reads_no_checkout_refuses_before_reading_the_repository(
+    checked : Checked,
+    fp      : FakeProcess
+):
     """
-    Poses the shipyard of `host` serving the pinned image at `CAPACITY`
-    under `TAG`, each of `fields` taking the place of its own.
+    Asserts that a poll first asks git whether it still reads the checkout
+    the serve runs from, and refuses before reading the repository where it
+    does not, as once that worktree is removed, rather than polling again.
     """
-    return Shipyard(
-        **{
-            "capacity" : CAPACITY,
-            "host"     : host,
-            "image"    : IMAGE,
-            "tag"      : TAG
-        } | fields
-    )
+    checked(128)
+
+    with raises(Unready, match="Git reads no checkout"):
+        Survey.read()
+    assert list(fp.calls) == [checked.command]
