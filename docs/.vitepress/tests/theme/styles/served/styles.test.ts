@@ -24,7 +24,7 @@ const FRAMES = {
  * names, beside the opaque ground it takes wherever the surface is unset.
  */
 const WIDGETS = {
-  'tm-bubble'      : ['--vp-c-bg-soft'],
+  'tm-bubble'      : ['--tm-raised'],
   'tm-strip-plate' : ['--vp-c-bg']
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.

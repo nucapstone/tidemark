@@ -134,12 +134,12 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document(
                 name     = "properties",
-                page     = RENDERED / "values.css",
+                page     = Kit.root / "styles" / "values.css",
                 rendered = lambda: values.stylesheet
             ),
             Document(
                 name     = "theme",
-                page     = RENDERED / "theme.css",
+                page     = Kit.root / "styles" / "theme.css",
                 rendered = lambda: values.tailwind
             ),
             Document.json(

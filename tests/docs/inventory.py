@@ -189,7 +189,7 @@ def test_the_authors_document_names_each_author_beside_their_profile(
             "docs/.vitepress/lib/rendered/stations.json",
             id = "positions"
         ),
-        param("properties", "docs/.vitepress/lib/rendered/values.css", id="properties"),
+        param("properties", "docs/kit/styles/values.css", id="properties"),
         param("reported", "docs/.vitepress/lib/rendered/reported.json", id="reported"),
         param("studies", "docs/.vitepress/lib/rendered/studies.json", id="studies"),
         param(
@@ -198,7 +198,7 @@ def test_the_authors_document_names_each_author_beside_their_profile(
             id = "subcommands"
         ),
         param("talks", "docs/.vitepress/lib/rendered/talks.json", id="talks"),
-        param("theme", "docs/.vitepress/lib/rendered/theme.css", id="theme"),
+        param("theme", "docs/kit/styles/theme.css", id="theme"),
         param("values", "docs/kit/manifest/values.json", id="values")
     ]
 )

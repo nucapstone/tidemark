@@ -4,8 +4,6 @@
 @layer theme, base, legacy, components, utilities;
 
 @import 'tailwindcss/theme.css' layer(theme);
-@import '../../lib/rendered/values.css' layer(theme);
-@import '../../lib/rendered/theme.css';
 @import './shapes.css';
 @import '@tidemark/kit/styles.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);

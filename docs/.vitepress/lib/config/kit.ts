@@ -28,17 +28,20 @@ const piecesOf = (entry: string, name?: string): string[] => PIECES
   .map(piece => piece.key)
 
 /**
- * The key of every piece `source` imports through one of the kit's entries,
- * read off its import declarations as Vite's parser reads them.
+ * The key of every piece `source` imports a value of through one of the kit's
+ * entries, read off its import declarations as Vite's parser reads them,
+ * leaving out a type it imports, which renders nothing of the piece.
  */
 function readIn(file: string, source: string): string[] {
   const { program } = parseSync(file, source)
   return program.body.flatMap((node) => {
-    if (node.type !== 'ImportDeclaration' || !node.source.value.startsWith(ENTRY)) return []
+    if (node.type !== 'ImportDeclaration' || node.importKind === 'type' || !node.source.value.startsWith(ENTRY)) return []
     const entry = node.source.value.slice(ENTRY.length)
-    return node.specifiers.flatMap(specifier => specifier.type === 'ImportSpecifier'
-      ? piecesOf(entry, specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value)
-      : piecesOf(entry))
+    return node.specifiers.flatMap((specifier) => {
+      if (specifier.type !== 'ImportSpecifier') return piecesOf(entry)
+      if (specifier.importKind === 'type') return []
+      return piecesOf(entry, specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value)
+    })
   })
 }
 

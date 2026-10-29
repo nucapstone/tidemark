@@ -1,7 +1,11 @@
-/* The kit's sheet, which a site's own Tailwind entry imports: the kit's modules named as sources of
-   the utilities they set, the state each machine marks a part with, the ring the keyboard's focus
-   draws, the utilities a part takes the hue a widget hands it through, a stack's fades, and the
-   surfaces a widget sets around what it draws, laid in the legacy layer beneath every utility. */
+/* The kit's sheet, which a site's own Tailwind entry imports after Tailwind's theme: every declared
+   value as a custom property on the root and the theme Tailwind builds its utilities from, the kit's
+   modules named as sources of the utilities they set, the state each machine marks a part with, the
+   ring the keyboard's focus draws, the utilities a part takes the hue a widget hands it through, a
+   stack's fades, and the surfaces a widget sets around what it draws, laid in the legacy layer
+   beneath every utility. */
+@import './values.css' layer(theme);
+@import './theme.css';
 @import './surfaces.css' layer(legacy);
 @import './legacy.css' layer(legacy);
 

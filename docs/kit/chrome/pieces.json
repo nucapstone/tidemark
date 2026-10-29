@@ -26,7 +26,7 @@
                 "says" :
                     "Each name stays back until a reader reaches for its mark, so the key costs the drawing no room."
             }],
-            "exports"  : ["drawn", "markKey"],
+            "exports"  : ["Named", "drawn", "markKey"],
             "sources"  : ["key.tsx"]
         },
         {
@@ -40,7 +40,7 @@
                 "says" :
                     "A tile for each column the tables join on, where the tile a reader points at lights while the rest of the key dims."
             }],
-            "exports"  : ["Lighting", "keyTiles"],
+            "exports"  : ["Lighting", "Tile", "keyTiles"],
             "sources"  : ["key.tsx", "lighting.ts"]
         },
         {
@@ -68,7 +68,7 @@
                 "says" :
                     "Each line sets the longest of its readings that fits whole, and sets it again as its width changes."
             }],
-            "exports"  : ["vFit"],
+            "exports"  : ["Fitting", "vFit"],
             "sources"  : ["fitting.ts"]
         },
         {

@@ -24,12 +24,13 @@
         "./manifest.json" : "./manifest/values.json",
         "./motion"        : "./motion/index.ts",
         "./pieces"        : "./manifest/pieces.ts",
-        "./styles.css"    : "./styles/kit.css"
+        "./styles.css"    : "./styles/kit.css",
+        "./theme.css"     : "./styles/theme.css"
     },
 
     "peerDependencies": {
         "@vueuse/core" : "15.0.0",
-        "vue"          : "3.6.0-rc.10"
+        "vue"          : "3.6.0-rc.13"
     },
 
     "sideEffects": ["**/*.css"]

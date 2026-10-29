@@ -9,10 +9,10 @@ const STYLES = new URL('../../../theme/styles/', import.meta.url)
  * Every sheet under `theme/styles/` and the kit's own under `docs/kit/styles/`,
  * by its path under either, as the text the build reads, leaving out the kit's
  * entry, `kit.css`, which Tailwind reads as a source of utilities rather than
- * as a sheet.
+ * as a sheet, and the values and the theme `docs:render` writes beside it.
  */
 export const WRITTEN: readonly { css: string, name: string }[] = [STYLES, KIT]
-  .flatMap(root => fs.globSync('**/*.css', { cwd: root, exclude: ['kit.css'] })
+  .flatMap(root => fs.globSync('**/*.css', { cwd: root, exclude: ['kit.css', 'theme.css', 'values.css'] })
     .map(name => ({ css: fs.readFileSync(new URL(name, root), 'utf8'), name })))
 
 /**

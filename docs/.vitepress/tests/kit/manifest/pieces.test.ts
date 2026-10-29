@@ -1,26 +1,36 @@
-import * as chrome                              from '@tidemark/kit/chrome'
-import * as controls                            from '@tidemark/kit/controls'
-import * as drawing                             from '@tidemark/kit/drawing'
-import * as motion                              from '@tidemark/kit/motion'
-import { ENTRIES, type EntryKey, KEYS, PIECES } from '@tidemark/kit/pieces'
-import { parseSync }                           from 'vite'
-import { describe, expect, it }                 from 'vitest'
+import { posix } from 'node:path'
 
-const MODULES: Record<EntryKey, object> = { chrome, controls, drawing, motion }
-
-/**
- * Every module the kit's entries gather from, under its path from the kit's
- * folder, as in `controls/choice.tsx`.
- */
-const SOURCES = Object.fromEntries(Object.entries(import.meta.glob<object>('../../../../kit/*/*.{ts,tsx}', { eager: true }))
-  .map(([file, module]) => [file.replace('../../../../kit/', ''), module]))
+import { ENTRIES, KEYS, PIECES } from '@tidemark/kit/pieces'
+import { type ESTree, parseSync } from 'vite'
+import { describe, expect, it }   from 'vitest'
 
 /**
  * Every module the kit's entries gather from, as written, under its path from
- * the kit's folder.
+ * the kit's folder, as in `controls/choice.tsx`.
  */
 const WRITTEN = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../../kit/*/*.{ts,tsx}', { eager: true, import: 'default', query: '?raw' }))
   .map(([file, text]) => [file.replace('../../../../kit/', ''), text]))
+
+/**
+ * The names `declaration` binds, as an export declaration holding it exports
+ * them.
+ */
+const boundBy = (declaration: ESTree.Declaration): string[] =>
+  ('declarations' in declaration ? declaration.declarations.map(({ id }) => id) : [declaration.id])
+    .flatMap(id => id?.type === 'Identifier' ? [id.name] : [])
+
+/**
+ * Reads every name `file` exports, its types among them, off its export
+ * declarations as Vite's parser reads them, following each `export *` into the
+ * module it names.
+ */
+const exportsOf = (file: string): string[] => parseSync(file, WRITTEN[file]!).program.body.flatMap((node) => {
+  if (node.type === 'ExportAllDeclaration') return exportsOf(posix.join(posix.dirname(file), node.source.value))
+  if (node.type !== 'ExportNamedDeclaration') return []
+  return node.declaration
+    ? boundBy(node.declaration)
+    : node.specifiers.map(({ exported }) => exported.type === 'Identifier' ? exported.name : exported.value)
+})
 
 /**
  * Reads the Zag.js machine each of `files` imports off its import
@@ -32,15 +42,15 @@ const machinesIn = (files: readonly string[]): string[] => [...new Set(files.fla
   .filter(name => !['core', 'vue'].includes(name))))]
 
 describe('the declaration beside each entry', () => {
-  it.each(KEYS)('declares every export of %s once, and none it lacks', (entry) => {
+  it.each(KEYS)('declares every export of %s once, its types among them, and none it lacks', (entry) => {
     const declared = ENTRIES[entry].pieces.flatMap(piece => piece.exports)
-    expect(declared.toSorted()).toStrictEqual(Object.keys(MODULES[entry]).toSorted())
+    expect(declared.toSorted()).toStrictEqual(exportsOf(`${entry}/index.ts`).toSorted())
   })
 
   it.each(PIECES.map(piece => [piece.key, piece] as const))(
     'finds every export of %s in the files it declares',
     (_key, piece) => {
-      const held = new Set(piece.sources.flatMap(source => Object.keys(SOURCES[`${piece.entry}/${source}`]!)))
+      const held = new Set(piece.sources.flatMap(source => exportsOf(`${piece.entry}/${source}`)))
       expect(piece.exports.filter(name => !held.has(name))).toStrictEqual([])
     })
 

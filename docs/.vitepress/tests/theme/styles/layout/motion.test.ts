@@ -17,7 +17,6 @@ const PAIRED = [
   { ours: '[data-switch-control]', property: 'border', theirs: 'VPSwitch' },
   { ours: '[data-switch-control]', property: 'border-radius', theirs: 'VPSwitch' },
   { ours: '[data-switch-thumb]', property: 'top', theirs: 'check' },
-  { ours: '[data-switch-thumb]', property: 'left', theirs: 'check' },
   { ours: '[data-switch-thumb]', property: 'width', theirs: 'check' },
   { ours: '[data-switch-thumb]', property: 'height', theirs: 'check' }
 ] as const
@@ -53,8 +52,8 @@ describe('the switch in the bar beside the scheme switch', () => {
   it('stands as far from what comes before it as the default theme keeps on either side '
    + 'of the scheme switch', () => {
     const gap  = OURS.declaredFor('tm-motion')['padding-left']?.values
-    const kept = [BAR.declaredFor('menu', 'appearance')['margin-right'],
-      BAR.declaredFor('appearance', 'social-links')['margin-left']]
+    const kept = [BAR.declaredFor('menu', 'appearance')['margin-inline-end'],
+      BAR.declaredFor('appearance', 'social-links')['margin-inline-start']]
     expect([gap, gap]).toStrictEqual(kept.map(one => one?.values))
   })
 
@@ -62,6 +61,11 @@ describe('the switch in the bar beside the scheme switch', () => {
                 + 'theme sets its switch’s', ({ ours, property, theirs }) => {
     const set = SWITCH.declaredFor(theirs)[property]!.values
     expect([OURS.declaredFor('tm-motion', ours)[property]?.values, set.length > 0]).toStrictEqual([set, true])
+  })
+
+  it('stands the thumb as far in from the track’s start as the default theme’s, which sets the side a line starts on', () => {
+    expect(OURS.declaredFor('tm-motion', '[data-switch-thumb]').left?.values)
+      .toStrictEqual(SWITCH.declaredFor('check')['inset-inline-start']!.values)
   })
 
   it('moves the thumb as far along the track as the scheme switch moves its own', () => {

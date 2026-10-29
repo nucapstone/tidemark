@@ -40,8 +40,9 @@ it('orders the layers so every utility outranks every sheet the site layers as l
   expect(SITE).toMatch(/^@layer theme, base, legacy, components, utilities;$/mu)
 })
 
-it('declares every value beneath the legacy sheets, so a rule among them that resets one still holds', () => {
-  expect(SITE).toContain("@import '../../lib/rendered/values.css' layer(theme);")
+it('declares every value through the kit beneath the legacy sheets, so a rule among them that resets one still holds', () => {
+  expect(readFileSync(KIT, 'utf8')).toContain("@import './values.css' layer(theme);")
+  expect(SITE).not.toMatch(/^@import '\.[^']*(?:values|theme)\.css'/mu)
 })
 
 it('leaves the page’s base styles to VitePress, taking no preflight of Tailwind’s own', () => {

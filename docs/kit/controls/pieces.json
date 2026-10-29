@@ -38,7 +38,7 @@
                 "says" :
                     "The chip opens the list under its headings, and a letter moves to the next gauge opening on it."
             }],
-            "exports"  : ["Menu"],
+            "exports"  : ["Menu", "Offered", "Offering"],
             "sources"  : ["menu.tsx"]
         },
         {
@@ -67,7 +67,7 @@
                 "says" :
                     "A press on the track places the value, a drag follows the pointer, and the arrow keys step it."
             }],
-            "exports"  : ["Grip", "leftAt"],
+            "exports"  : ["Grip", "Start", "leftAt"],
             "sources"  : ["grip.ts"]
         },
         {

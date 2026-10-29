@@ -468,8 +468,10 @@ Each worktree is the repository:
 │   ├── kit/                      The design kit, the workspace package @tidemark/kit every widget
 │   │                             builds on, reached only through the entries its package.json
 │   │                             exports (controls · chrome · motion · drawing · pieces ·
-│   │                             styles.css · manifest.json), its controls written in TSX on
-│   │                             Zag.js, each entry's pieces declared in the pieces.json beside it
+│   │                             styles.css · theme.css · manifest.json), its controls written
+│   │                             in TSX on Zag.js, each entry's pieces declared in the
+│   │                             pieces.json beside it, and the values and the theme docs:render
+│   │                             writes under styles/
 │   ├── .vitepress/               config.ts, lib/ holding the pure modules the config and the theme
 │   │                             read, split into config/, glossary/ holding the words the site
 │   │                             explains, markdown/ holding every rule the site adds to the

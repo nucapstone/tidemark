@@ -76,7 +76,7 @@ async function sheetOf(classes: readonly string[], reading: Reading): Promise<st
     ...Object.keys(STACKS).map(name => `--font-${name}: ${declared(`font-${name}`)};`)
   ]
   const source   = [
-    `@import '../../rendered/theme.css';`,
+    `@import '@tidemark/kit/theme.css';`,
     reading.theme,
     `@theme inline { --color-*: initial; ${themed.join(' ')} }`,
     `@import '../../../theme/tailwind/shapes.css';`,

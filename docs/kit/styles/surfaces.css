@@ -10,15 +10,15 @@
 .tm-card {
   border-radius : var(--tm-radius-6);
   overflow      : hidden;
-  background    : var(--vp-c-bg-elv);
-  outline       : var(--tm-stroke-1) solid var(--vp-c-divider);
+  background    : var(--tm-elevated);
+  outline       : var(--tm-stroke-1) solid var(--tm-rule);
   box-shadow    : var(--tm-lift);
 }
 
-.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--vp-c-bg-elv)); }
+.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--tm-elevated)); }
 
 .tm-card-well {
-  background : var(--vp-c-bg);
+  background : var(--tm-page);
   box-shadow : var(--tm-well);
 }
 
@@ -50,7 +50,7 @@
   box-sizing    : border-box;
   padding       : var(--tm-space-24);
   border-radius : var(--tm-radius-12);
-  background    : var(--tm-sheer, var(--vp-c-bg-soft));
+  background    : var(--tm-sheer, var(--tm-raised));
 }
 
 /* A stamp, a word in small capitals framed in its own ink. */
