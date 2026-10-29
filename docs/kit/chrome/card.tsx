@@ -10,7 +10,6 @@ import {
   Teleport,
   Transition,
   type VNode,
-  computed,
   reactive,
   ref,
   shallowRef,
@@ -18,7 +17,7 @@ import {
   watch
 } from 'vue'
 
-import { placement } from './seating.ts'
+import { type Seat, type Standing, seated, seating } from './seating.ts'
 
 type Mark = HTMLElement | SVGElement
 
@@ -38,9 +37,10 @@ type Seated = {
  */
 export const OPEN = 'data-open'
 /**
- * The window's size, read once for every card on the page.
+ * The window as a rectangle from its corner, read once for every card on the
+ * page.
  */
-const useRoom = createSharedComposable(useWindowSize)
+const useRoom = createSharedComposable(() => reactive({ ...useWindowSize(), x: 0, y: 0 }))
 
 /**
  * A card a reader opens by reaching for a mark, which closes a beat after they
@@ -61,14 +61,20 @@ export class Card<T> {
 
   readonly #measured = reactive(useElementBounding(this.panel))
   readonly #reached  = reactive(useElementBounding(this.mark))
-  readonly #room     = reactive(useRoom())
+  readonly #room     = useRoom()
+  readonly #placing  = seating(this.#room)
   readonly #shutting : ReturnType<typeof useTimeoutFn>
+  /**
+   * The mark as Floating UI reads it, through the bounds last measured.
+   */
+  readonly #standing: Standing = { getBoundingClientRect: () => this.#reached }
 
   /**
    * Where the card stands in the window, beside its mark and wholly on the
-   * screen.
+   * screen, seated again whenever the mark moves, the panel takes another
+   * size, or the window changes.
    */
-  readonly seat = computed(() => placement(this.#reached, this.#measured, this.#room))
+  readonly seat = shallowRef<Seat>({ above: false, left: 0, top: 0 })
 
   constructor(shut: number) {
     this.#shutting = useTimeoutFn(() => {
@@ -79,6 +85,11 @@ export class Card<T> {
       this.#reached.update()
       this.#measured.update()
     }, { flush: 'post' })
+    watch(
+      [this.panel, this.#reached, () => this.#measured.width, () => this.#measured.height, this.#room],
+      () => { void this.#seat() },
+      { flush: 'post' }
+    )
     useEventListener(this.mark, 'transitionend', () => { this.#reached.update() })
   }
 
@@ -138,6 +149,15 @@ export class Card<T> {
   }
 
   readonly release = (): void => { this.#shutting.start() }
+
+  /**
+   * Seats the panel beside its mark, which Floating UI settles within the same
+   * task, before the window paints the panel where it stood.
+   */
+  async #seat(): Promise<void> {
+    const panel = this.panel.value
+    if (panel) this.seat.value = await seated(this.#standing, panel, this.#placing)
+  }
 
   /**
    * The card as the page draws it, easing in while it opens and out once it

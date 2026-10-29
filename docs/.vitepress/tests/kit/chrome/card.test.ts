@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { Card }                 from '@tidemark/kit/chrome'
 import { PAUSES }               from '@tidemark/kit/drawing'
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi }    from 'vitest'
 import { type VNode, defineComponent, h, mergeProps, nextTick } from 'vue'
 
-import { type Seat, placement } from '../../../../kit/chrome/seating.ts'
-import { after, browser, test } from '../../common/harness/mounting.ts'
+import { type Seat, seated, seating } from '../../../../kit/chrome/seating.ts'
+import { after, browser, test }       from '../../common/harness/mounting.ts'
 
 type Stands = Record<'mark' | 'panel', DOMRect>
 
@@ -15,8 +15,11 @@ const Host = defineComponent({
   setup: () => ({ card: new Card<string>(SHUT) }),
 
   render() {
+    const tap = ({ currentTarget }: MouseEvent): void => {
+      this.card.open('the words', currentTarget as HTMLElement)
+    }
     return h('div', [
-      h('span', { class: 'mark' }, 'the words'),
+      h('span', { class: 'mark', onClick: tap }, 'the words'),
       this.card.shown(held => h('span', mergeProps({ class: 'panel' }, this.card.seated, this.card.kept), held))
     ])
   }
@@ -28,8 +31,15 @@ const Host = defineComponent({
  * way a layout would.
  */
 function hosted(stands = standing()): { card: Card<string>, mark: HTMLElement } {
+  const at = (element: Element): DOMRect => stands[element.classList.contains('panel') ? 'panel' : 'mark']
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: Element) {
-    return stands[this.classList.contains('panel') ? 'panel' : 'mark']
+    return at(this)
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function wide(this: HTMLElement) {
+    return at(this).width
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function tall(this: HTMLElement) {
+    return at(this).height
   })
   const { vm } = mount(Host, { attachTo: document.body })
   return { card: vm.card, mark: document.querySelector<HTMLElement>('.mark')! }
@@ -38,10 +48,14 @@ function hosted(stands = standing()): { card: Card<string>, mark: HTMLElement } 
 const said = (what: string): VNode => h('span', {}, what)
 
 /**
- * Where the card should stand for these rects in a window of the current size.
+ * Where the card should stand for the mark `stands` measures in a window of the
+ * current size, the panel on the page measuring as `stands` says.
  */
-const seatFor = ({ mark, panel }: Stands): Seat =>
-  placement(mark, panel, { height: innerHeight, width: innerWidth })
+const seatFor = (stands: Stands): Promise<Seat> => seated(
+  { getBoundingClientRect: () => stands.mark },
+  document.querySelector<HTMLElement>('.panel')!,
+  seating({ height: innerHeight, width: innerWidth, x: 0, y: 0 })
+)
 
 const standing = (): Stands => ({ mark: new DOMRect(200, 100, 40, 20), panel: new DOMRect(0, 0, 300, 150) })
 
@@ -118,50 +132,76 @@ describe('the surface a card lies on', () => {
   })
 })
 
+/**
+ * Each way a reader opens the card on its mark, reaching for it or tapping it.
+ */
+const OPENINGS = [
+  {
+    by      : 'a reach',
+    opening : (card: Card<string>, mark: HTMLElement): void => { card.open('the words', mark) }
+  },
+  {
+    by      : 'a tap',
+    opening : (_: Card<string>, mark: HTMLElement): void => { mark.click() }
+  }
+]
+
+/**
+ * Each way a mark moves under an open card, beside where it stands once moved.
+ */
+const MOVES = [
+  {
+    moves  : 'as the page scrolls under it',
+    moving : (): void => { window.dispatchEvent(new Event('scroll')) },
+    to     : new DOMRect(200, 400, 40, 20)
+  },
+  {
+    moves  : 'once the mark has finished growing',
+    moving : (mark: HTMLElement): void => { mark.dispatchEvent(new Event('transitionend')) },
+    to     : new DOMRect(196, 96, 48, 28)
+  }
+]
+
 describe('where a card sits', () => {
-  test('seats itself beside its mark once both are on the page', async () => {
+  test.for(OPENINGS)('seats itself beside its mark once $by opens it', async ({ opening }) => {
     const stands         = standing()
     const { card, mark } = hosted(stands)
-    card.open('the words', mark)
-    await nextTick()
-    const { left, top } = seatFor(stands)
-    expect(card.seat.value).toStrictEqual(seatFor(stands))
-    expect(card.seated.style).toStrictEqual({ left: `${left}px`, top: `${top}px` })
+    opening(card, mark)
+    await flushPromises()
+    const seat = await seatFor(stands)
+    expect([card.seat.value, card.seated.style])
+      .toStrictEqual([seat, { left: `${seat.left}px`, top: `${seat.top}px` }])
   })
 
-  test('follows its mark as the page scrolls under it', async () => {
+  test.for(MOVES)('follows its mark $moves', async ({ moving, to }) => {
     const stands         = standing()
     const { card, mark } = hosted(stands)
     card.open('the words', mark)
-    await nextTick()
-    stands.mark = new DOMRect(200, 400, 40, 20)
-    window.dispatchEvent(new Event('scroll'))
-    expect(card.seat.value).toStrictEqual(seatFor(stands))
-  })
-
-  test('measures its mark again once the mark has finished growing', async () => {
-    const stands         = standing()
-    const { card, mark } = hosted(stands)
-    card.open('the words', mark)
-    await nextTick()
-    stands.mark = new DOMRect(196, 96, 48, 28)
-    mark.dispatchEvent(new Event('transitionend'))
-    expect(card.seat.value).toStrictEqual(seatFor(stands))
+    await flushPromises()
+    stands.mark = to
+    moving(mark)
+    await flushPromises()
+    expect(card.seat.value).toStrictEqual(await seatFor(stands))
   })
 
   test('holds itself inside a window that narrows while it is open', async () => {
     const stands         = standing()
     const { card, mark } = hosted(stands)
     card.open('the words', mark)
-    await nextTick()
+    await flushPromises()
     browser().setViewport({ width: 320 })
-    expect(card.seat.value).toStrictEqual(seatFor(stands))
+    await flushPromises()
+    expect(card.seat.value).toStrictEqual(await seatFor(stands))
     expect(card.seat.value.left + stands.panel.width).toBeLessThan(320)
   })
-  test('marks a card seated over its mark, so it rises toward the mark from below', async () => {
-    const { card, mark } = hosted({ mark: new DOMRect(40, 700, 60, 20), panel: new DOMRect(0, 0, 300, 150) })
+
+  test.for([
+    { above: '',        at: new DOMRect(40, 700, 60, 20), says: 'over its mark, rising toward it' },
+    { above: undefined, at: new DOMRect(40, 100, 60, 20), says: 'under its mark, falling toward it' }
+  ])('marks a card seated $says', async ({ above, at }) => {
+    const { card, mark } = hosted({ mark: at, panel: new DOMRect(0, 0, 300, 150) })
     card.open('the words', mark)
-    await nextTick()
-    expect(card.seated['data-above']).toBe('')
+    await flushPromises()
+    expect(card.seated['data-above']).toBe(above)
   })
 })
