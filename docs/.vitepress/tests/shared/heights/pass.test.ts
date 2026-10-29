@@ -4,6 +4,12 @@ import * as pass   from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS } from '../../../lib/shared/heights/schemas.ts'
 
 /**
+ * The default settings within a kilometer of the gauge, which leave a few
+ * dozen samples for each resample to draw from.
+ */
+const NEAR: pass.Settings = { ...pass.DEFAULTS, radius: 1000 }
+
+/**
  * A sample at `distance` meters from the gauge with height `height`, standing
  * in for one the pass carries.
  */
@@ -110,11 +116,16 @@ describe('the reduction', () => {
 
 describe('the reductions the talk and the widget share', () => {
   it.each([
-    { name: 'the default settings', settings: pass.DEFAULTS },
-    { name: 'the clipped reduction', settings: { ...pass.DEFAULTS, reduction: 'clipped' } }
+    { name: 'the defaults within 1 km',              settings: NEAR },
+    { name: 'the clipped reduction within 1 km',     settings: { ...NEAR, reduction: 'clipped' } },
+    { name: 'the defaults within 1.25 km',           settings: { ...NEAR, radius: 1250 } },
+    { name: 'a coast distance of 250 m within 1 km', settings: { ...NEAR, coast: 250 } },
+    { name: 'every surface within 1 km',             settings: { ...NEAR, surfaces: pass.SURFACES } }
   ] as const)(
-    'reduces the pass under $name as a fresh reduction does, and gives that one again for equal settings',
+      'reduces the pass under $name as a fresh reduction does while the defaults within 1 km are held, '
+    + 'and gives that one again for equal settings',
     ({ settings }) => {
+      pass.reductionOf(NEAR)
       const reduced = pass.reductionOf(settings)
       const fresh   = pass.reduced(pass.selected(settings).usable, settings.reduction, pass.RESAMPLES)
       const equal   = { ...settings, fewest: settings.fewest + 1, surfaces: [...settings.surfaces] }
@@ -126,9 +137,9 @@ describe('the reductions the talk and the widget share', () => {
   it('holds the `HELD` reductions read or made most recently, dropping the one read longest ago', () => {
     const { cache, generateKey } = pass.reductionOf
     const filled                 = Array.from({ length: pass.HELD }, (_, at) => `filled ${at}`)
-    const made                   = pass.reductionOf(pass.DEFAULTS)
+    const made                   = pass.reductionOf(NEAR)
     for (const key of filled) cache.set(key, made)
-    expect(cache.has(generateKey(pass.DEFAULTS))).toBe(false)
+    expect(cache.has(generateKey(NEAR))).toBe(false)
     expect(filled.every(key => cache.has(key))).toBe(true)
     for (const key of filled) cache.delete(key)
   })

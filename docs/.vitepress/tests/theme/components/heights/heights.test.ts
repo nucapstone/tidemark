@@ -3,7 +3,6 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { states } from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
 import * as pass                                      from '../../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }                                    from '../../../../lib/shared/heights/schemas.ts'
 import { median }                                     from '../../../../lib/shared/heights/statistics.ts'
@@ -81,11 +80,10 @@ describe('the pass heights widget', () => {
 })
 
 describe('the reduction the widget reads', () => {
-  test('makes on opening the reduction slide 6 reads on its second beat, which takes its defaults', () => {
+  test('makes on opening the reduction `pass.reductionOf` holds for its defaults', () => {
     pass.reductionOf.delete(pass.DEFAULTS)
     mount(PassHeights)
-    const made = pass.reductionOf.cache.get(pass.reductionOf.generateKey(pass.DEFAULTS))
-    expect(states()[1]!.red).toBe(made)
+    expect(pass.reductionOf.cache.has(pass.reductionOf.generateKey(pass.DEFAULTS))).toBe(true)
   })
 })
 

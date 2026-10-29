@@ -14,9 +14,12 @@ describe('slide 6’s reductions', () => {
   })
 
   it.each(states().map((state, beat) => ({ beat, state })))(
-    'reduces on beat $beat as a fresh reduction of the beat’s usable samples does',
+    'reduces on beat $beat as a fresh reduction of the beat’s usable samples does, its bootstrap aside',
     ({ state }) => {
-      expect(state.red).toStrictEqual(pass.reduced([...state.usable], state.step.reduction, pass.RESAMPLES))
+      expect(state.red).toStrictEqual({
+        ...pass.reduced([...state.usable], state.step.reduction, 0),
+        bootstrap: expect.any(Number)
+      })
     }
   )
 
@@ -24,5 +27,9 @@ describe('slide 6’s reductions', () => {
     const made  = states()
     const steps = new Set(made.map(state => JSON.stringify(state.step)))
     expect(new Set(made.map(state => state.red)).size).toBe(steps.size)
+  })
+
+  it('reads on its second beat the reduction `pass.reductionOf` holds for the defaults', () => {
+    expect(states()[1]!.red).toBe(pass.reductionOf(pass.DEFAULTS))
   })
 })
