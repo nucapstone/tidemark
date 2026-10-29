@@ -11,7 +11,7 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 | `worktrees/<issue>-<slug>/` | One worktree per issue branch `<issue>/<slug>`, dash-separated where the branch is slash-separated |
 | `.claude/` | Links into one worktree's `.claude/`, which `mise run workspace:link` writes here so a session started at this level reads what a session in that worktree reads |
 
-The parent `tidemark/` directory is not itself a git repository. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the paths `CLAUDE.md` → The Paths Claude Code Reads names from that checkout. A session launched at the parent reads those paths through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
+The parent `tidemark/` directory is not itself a git repository. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the paths `.claude/rules/claude-code.md` → The Paths Claude Code Reads names from that checkout. A session launched at the parent reads those paths through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
 
 ## Setting Up the Bare Clone
 

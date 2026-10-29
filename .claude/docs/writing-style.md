@@ -1,6 +1,6 @@
 # Writing Style
 
-This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every `.claude/skills/*/SKILL.md`, every agent definition under `.claude/agents/`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
+This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every rules file under `.claude/rules/`, every `.claude/skills/*/SKILL.md`, every agent definition under `.claude/agents/`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
 
 ---
 
@@ -221,6 +221,7 @@ In text that reaches GitHub, meaning an issue, a pull request, a commit message,
 | The package, the command, the repository | Code | `tidemark`, `tidemark --version`, `nucapstone/tidemark` |
 | A task or a config key | Code | `mise verify`, `[tool.prose]`, `[project].version` |
 | The class | Unspaced and capitalized, never with a space | DS5500 |
+| An HTML attribute naming the project | Lowercase | `alt="tidemark"` |
 | The formatter as a tool | Italic | *Prose* |
 | The formatter's commands and package | Code | `prose format`, `prose check`, `prose-formatter` |
 | A library or a command-line tool, in text that reaches GitHub | Code, under the name it installs or runs under | `zstd`, `pydantic`, `stylelint`, `uv` |
@@ -302,7 +303,7 @@ The register carries sufficient curiosity and is never obsequious.
 
 ## Structure
 
-The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every skill and agent definition*) exists to facilitate agent work, whereas a teammate opening one of these files needs the idea without reading a treatise, so structure carries the idea and prose carries the rule.
+The local documentation (*`CLAUDE.md`, every file under `.claude/docs/` and `.claude/rules/`, every skill and agent definition*) exists to facilitate agent work, whereas a teammate opening one of these files needs the idea without reading a treatise, so structure carries the idea and prose carries the rule.
 
 - A file opens with two or three sentences on what it holds and who reads it
 - A lookup is a table, with one row per thing and one column per attribute a reader compares
@@ -380,9 +381,11 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | The workflows, the rows, the gate, and the decisions behind them | `ci.md` |
 | The shape of a file under `.mise/tasks/` | `bash-style.md` |
 | Labels, module names, config keys, and CLI subcommands | `taxonomy.md` |
-| The palette, the typography, and the tagline | `visual-identity.md` |
+| The palette, the typography, the project marks, and the tagline | `visual-identity.md` |
 | What the repository's `docs/` carries and how a page reads | `docs-site.md` |
 | The shapes a review round reports that are not defects | `false-positives.md` |
+| Standing `.claude/` up in another project | `adopting.md` |
+| The paths Claude Code reads under `.claude/` and the pieces of the hooks package | `.claude/rules/claude-code.md` |
 
 ---
 
@@ -433,7 +436,7 @@ Every recipe flags candidates rather than violations, so read each hit in contex
 
 ## Auditing the Instruction Files
 
-The instruction files are the one place these rules cannot lapse, because a document that states a rule and then breaks it teaches that the rule is optional. Audit `CLAUDE.md`, every file under `.claude/docs/`, every `SKILL.md`, every agent definition under `.claude/agents/`, and the hook advisories in `.claude/hooks/advice.toml` whenever they change, and periodically regardless.
+The instruction files are the one place these rules cannot lapse, because a document that states a rule and then breaks it teaches that the rule is optional. Audit `CLAUDE.md`, every file under `.claude/docs/`, every rules file under `.claude/rules/`, every `SKILL.md`, every agent definition under `.claude/agents/`, and the hook advisories in `.claude/hooks/advice.toml` whenever they change, and periodically regardless.
 
 1. Run the grep recipes above, which catch only what a regex can match
 2. Dispatch one agent to read the instruction files in full against these rules and return a `file:line`, rule, and fix list, naming the sanctioned formats below in its brief so it does not report them, since an author goes blind to their own tics and a stem such as *"ride"* slips past a literal *"rides"* grep every time

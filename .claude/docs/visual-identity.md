@@ -1,6 +1,6 @@
 # Visual Identity
 
-This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the tagline, and the tone. Name styling and the project marks (*🌊 / 🗺️ / 🔭 / 🪢*) stay in `CLAUDE.md` since they govern daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
+This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the project marks (*🌊 / 🗺️ / 🔭 / ⚓ / 🪢*), the tagline, and the tone. Name styling sits in `writing-style.md` → Name Styling since it governs daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
 
 ## Typography
 
@@ -125,6 +125,18 @@ On a terminal 60 columns wide or wider, a ledger keeps each name and each count 
 ## Declared Values
 
 Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site reads, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, the size KaTeX sets a formula at and each type size that shrinks with its box, and the shape language's dashes and tints, the weight each mark a drawing draws is stroked at, `grown`, how much a reached gauge grows, and `half`, how much of the water a half swath covers. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` refuses a new one in a sheet, a shorthand's parts among them, `site:proof` refuses one in the built stylesheet or a style a page sets, and the site's suite refuses one in a sheet a module writes or a committed drawing.
+
+## Project Marks
+
+Each project mark anchors one section of a PR body, and the wave and the anchor also mark every workflow and the gate it ends on.
+
+| **Mark** | **Anchors** |
+|---|---|
+| 🌊 wave, the primary | The PR body's Quick Summary section and every workflow name |
+| 🗺️ chart, the secondary | The Key Changes section |
+| 🔭 telescope, the tertiary | The Implementation Notes section |
+| ⚓ anchor | The Files to Review section and the `⚓ All Clear` gate every workflow ends on |
+| 🪢 knot | The Related Issues section |
 
 ## Tagline and Byline
 
