@@ -74,7 +74,6 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 
 | **Role** | **Meaning** | **Light** | **Dark** |
 |---|---|---|---|
-| `cited` | *The color a citation mark takes while the pointer rests on it* | `toronto-night` `#1f2a4b` | `ground` `#f2f1ee` |
 | `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |

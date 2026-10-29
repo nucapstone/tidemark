@@ -5,6 +5,17 @@
   inherits : true;
 }
 
+/* How high the water stands in a button or a link, from none at its foot to the brim at one,
+   registered as a number so a transition carries it from one to the other. */
+@property --tm-water {
+  syntax        : '<number>';
+  inherits      : false;
+  initial-value : 0;
+}
+
+/* The ink the water rises in, the link's wherever a part names none of its own, as a citation does. */
+:root { --tm-water-ink: var(--tm-link); }
+
 /* One card, a face on the elevated ground under a hairline ring and a lift, a band washed in the
    card's own hue, and a well its foot sinks into. */
 .tm-card {
@@ -66,33 +77,51 @@
 }
 
 /* A button a widget steps or replays through, set in capitals on a raised pill ringed by a
-   hairline, whose words take the link's color and turn to the link's pointer color. Its padding
-   stands two pixels deeper above than below, which sets capitals at the middle of the pill. */
+   hairline, whose words take the link's color. Its padding stands two pixels deeper above than
+   below, which sets capitals at the middle of the pill. Under a resting pointer, and at once on
+   the keyboard's focus, the link's color rises through it as water, a row of crests rolling a
+   wave along its surface and the link's tint wetting the pill just ahead of it, and the words
+   turn to the page's ground as it passes them, so the button reads as a key held down. */
 .tm-button {
-  border                     : var(--tm-hairline);
-  border-radius              : var(--tm-radius-12);
-  padding                    : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
-  background                 : var(--tm-raised);
-  color                      : var(--tm-link);
-  font                       : var(--tm-text-11) var(--vp-font-family-mono);
-  line-height                : var(--tm-leading-1\.4);
-  letter-spacing             : calc(0.1 * var(--tm-text-11));
-  text-transform             : uppercase;
-  cursor                     : pointer;
-  transition-duration        : var(--tm-time-hover);
-  transition-property        : background-color, border-color, color, translate;
-  transition-timing-function : var(--tm-glide);
+  border              : var(--tm-hairline);
+  border-radius       : var(--tm-radius-12);
+  padding             : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
+  background-color    : var(--tm-raised);
+  background-image    : radial-gradient(circle var(--tm-space-4) at 50% 0, transparent var(--tm-space-3), var(--tm-water-ink) var(--tm-space-4)),
+                        linear-gradient(var(--tm-water-ink), var(--tm-water-ink)), linear-gradient(var(--tm-tint), var(--tm-tint));
+  background-position : calc(var(--tm-water) * var(--tm-space-10)) 100%, 0 100%, 0 100%;
+  background-repeat   : repeat-x, no-repeat, no-repeat;
+  background-size     : var(--tm-space-10) calc(var(--tm-water) * (100% + var(--tm-space-4))), 100% calc(var(--tm-water) * 100%),
+                        100% calc(var(--tm-water) * (100% + var(--tm-space-8)));
+  color               : var(--tm-link);
+  font                : var(--tm-text-11) var(--vp-font-family-mono);
+  line-height         : var(--tm-leading-1\.4);
+  letter-spacing      : calc(0.1 * var(--tm-text-11));
+  text-transform      : uppercase;
+  cursor              : pointer;
+  transition          : --tm-water var(--tm-time-rise) var(--tm-glide), border-color var(--tm-time-rise) var(--tm-glide),
+                        color var(--tm-time-move) var(--tm-glide);
 
-  &:hover {
-    border-color : var(--tm-link);
-    background   : var(--tm-elevated);
-    color        : var(--tm-deep);
+  @media (hover: hover) {
+    &:hover {
+      --tm-water : 1;
+
+      border-color : var(--tm-water-ink);
+      color        : var(--tm-page);
+      transition   : --tm-water var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
+                     border-color var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
+                     color var(--tm-time-move) var(--tm-glide) calc(var(--tm-pause-link) + var(--tm-time-lag));
+    }
   }
 
   &:active { translate: 0 var(--tm-space-1); }
 
   &:focus-visible {
-    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    --tm-water : 1;
+
+    border-color   : var(--tm-water-ink);
+    color          : var(--tm-page);
+    outline        : var(--tm-stroke-2) solid var(--tm-water-ink);
     outline-offset : var(--tm-space-2);
   }
 

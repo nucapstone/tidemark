@@ -1,0 +1,47 @@
+/* A link in a page's own words answers the pointer as a button does: once the pointer rests on it,
+   and at once on the keyboard's focus, the link's color rises from its underline through its words
+   as water, a row of crests rolling a wave along its surface and the link's tint wetting the words
+   just ahead of it, and the words turn to the page's ground as it passes them, so the link reverses
+   out without moving a word. A record name fills its code chip, and a citation fills in its own hue.
+   The water stands a hair past the words on either side, which the margin takes back. */
+.vp-doc {
+  a:not([class], :has(> code)),
+  a:not([class]) > code {
+    background-image    : radial-gradient(circle var(--tm-space-4) at 50% 0, transparent var(--tm-space-3), var(--tm-water-ink) var(--tm-space-4)),
+                          linear-gradient(var(--tm-water-ink), var(--tm-water-ink)), linear-gradient(var(--tm-tint), var(--tm-tint));
+    background-position : calc(var(--tm-water) * var(--tm-space-10)) 100%, 0 100%, 0 100%;
+    background-repeat   : repeat-x, no-repeat, no-repeat;
+    background-size     : var(--tm-space-10) calc(var(--tm-water) * (100% + var(--tm-space-4))), 100% calc(var(--tm-water) * 100%),
+                          100% calc(var(--tm-water) * (100% + var(--tm-space-8)));
+    transition          : --tm-water var(--tm-time-rise) var(--tm-glide), color var(--tm-time-move) var(--tm-glide);
+  }
+
+  a:not([class], :has(> code)) {
+    margin-inline        : calc(-1 * var(--tm-space-2));
+    padding-inline       : var(--tm-space-2);
+    border-radius        : var(--tm-radius-3);
+    box-decoration-break : clone;
+  }
+
+  @media (hover: hover) {
+    a:not([class], :has(> code)):hover,
+    a:not([class]):hover > code {
+      --tm-water : 1;
+
+      color      : var(--tm-page);
+      transition : --tm-water var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
+                   color var(--tm-time-move) var(--tm-glide) calc(var(--tm-pause-link) + var(--tm-time-lag));
+    }
+  }
+
+  a:not([class], :has(> code)):focus-visible,
+  a:not([class]):focus-visible > code {
+    --tm-water : 1;
+
+    color          : var(--tm-page);
+    outline        : var(--tm-stroke-2) solid var(--tm-water-ink);
+    outline-offset : var(--tm-space-2);
+  }
+
+  a:not([class]):has(> code):focus-visible { outline: none; }
+}

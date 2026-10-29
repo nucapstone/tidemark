@@ -32,7 +32,6 @@
   --tm-toronto-mid: #7c91c4;
   --tm-toronto-night: #1f2a4b;
   --tm-toronto-pale: #9babd3;
-  --tm-cited: light-dark(var(--tm-toronto-night), var(--tm-ground));
   --tm-deep: light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
   --tm-elevated: light-dark(var(--tm-ground), var(--tm-dark-lift));
   --tm-ink: light-dark(var(--tm-dark), var(--tm-ground));
@@ -145,6 +144,7 @@
   --tm-time-miss: 1300ms;
   --tm-time-move: 180ms;
   --tm-time-pulse: 1100ms;
+  --tm-time-rise: 450ms;
   --tm-time-settle: 480ms;
   --tm-time-shake: 320ms;
   --tm-time-travel: 900ms;
@@ -153,6 +153,7 @@
   --tm-pause-aim: 450ms;
   --tm-pause-glossary: 250ms;
   --tm-pause-key: 150ms;
+  --tm-pause-link: 200ms;
   --tm-pause-reach: 160ms;
   --tm-pause-run: 1800ms;
   --tm-pause-station: 200ms;
@@ -171,6 +172,7 @@
     --tm-time-miss: 1ms;
     --tm-time-move: 1ms;
     --tm-time-pulse: 1ms;
+    --tm-time-rise: 1ms;
     --tm-time-settle: 1ms;
     --tm-time-shake: 1ms;
     --tm-time-travel: 1ms;

@@ -37,8 +37,8 @@ const WATER = contoursAt(0, 0)
 
 /**
  * The page's body, meaning a heading carrying a badge, a line of body text
- * with a citation mark, a link at rest, and a link under the pointer, then a
- * caption, a rule, a card, and a widget laid over the water.
+ * with a link at rest and a link under the pointer, then a caption, a rule, a
+ * card, and a widget laid over the water.
  */
 const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-main', 'page', [
   h('div', { class: 'tm-mock-title' }, [
@@ -47,7 +47,6 @@ const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-m
   ]),
   h('div', {}, [
     words('ink', 'Each gauge reports every six minutes,'),
-    words('cited', '1', 'tm-mock-cite'),
     words('ink', ' and '),
     words('link', 'a link', 'tm-mock-link'),
     words('ink', ' turns to '),

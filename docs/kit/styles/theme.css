@@ -33,7 +33,6 @@
   --color-toronto-mid: var(--tm-toronto-mid);
   --color-toronto-night: var(--tm-toronto-night);
   --color-toronto-pale: var(--tm-toronto-pale);
-  --color-cited: var(--tm-cited);
   --color-deep: var(--tm-deep);
   --color-elevated: var(--tm-elevated);
   --color-ink: var(--tm-ink);
@@ -91,6 +90,7 @@
   --transition-duration-miss: var(--tm-time-miss);
   --transition-duration-move: var(--tm-time-move);
   --transition-duration-pulse: var(--tm-time-pulse);
+  --transition-duration-rise: var(--tm-time-rise);
   --transition-duration-settle: var(--tm-time-settle);
   --transition-duration-shake: var(--tm-time-shake);
   --transition-duration-travel: var(--tm-time-travel);

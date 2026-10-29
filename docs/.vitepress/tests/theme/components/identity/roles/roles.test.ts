@@ -54,7 +54,7 @@ const shown = (widget: VueWrapper): string => widget.get('.tm-roles-now').text()
 describe('the roles’ deck', () => {
   it('pages through each named role in the order the identity page lists them', () => {
     expect(PAGED.map(meaning => meaning.role)).toStrictEqual([
-      'cited', 'deep', 'elevated', 'ink', 'link', 'page', 'quiet', 'raised', 'rule', 'sheer', 'sunken', 'tint'
+      'deep', 'elevated', 'ink', 'link', 'page', 'quiet', 'raised', 'rule', 'sheer', 'sunken', 'tint'
     ])
   })
 

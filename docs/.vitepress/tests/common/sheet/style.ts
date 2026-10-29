@@ -139,6 +139,14 @@ export class StyleRule {
   }
 
   /**
+   * Every state a selector of the rule asks an element to be in, such as
+   * `hover`, once for each selector asking it.
+   */
+  get states(): string[] {
+    return this.selectors.flatMap(statesOf)
+  }
+
+  /**
    * Whether the rule's most specific selector outranks every selector of
    * `other`, so its declarations win where that selector and any of `other`'s
    * match one element.

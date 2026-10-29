@@ -97,16 +97,16 @@ svg title { display: none; }
     right  : 0.75rem;
   }
 
+  /* A citation mark, which fills with water in its own hue under the pointer, as a link fills in
+     the link's. */
   .footnote-ref a {
+    --tm-water-ink : var(--tm-cite);
+
     font-family     : var(--vp-font-family-mono);
     font-size       : 0.68rem;
     font-weight     : 500;
     color           : var(--tm-cite);
     text-decoration : none;
-    transition      : color var(--tm-time-hover) var(--tm-glide);
-
-    &:hover,
-    &:focus-visible { color: var(--tm-cited); }
   }
 
   /* Two studies a page cites one straight after the other take a hair of room between the marks. */

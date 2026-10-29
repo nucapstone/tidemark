@@ -9,7 +9,8 @@
     "plugins"     : ["stylelint-declaration-strict-value"],
 
     "referenceFiles": [
-        "../../kit/styles/values.css", "../theme/styles/layout/tokens.css",
+        "../../kit/styles/values.css", "../../kit/styles/surfaces.css",
+        "../theme/styles/layout/tokens.css",
         "../../node_modules/vitepress/dist/client/theme-default/styles/vars.css"
     ],
 

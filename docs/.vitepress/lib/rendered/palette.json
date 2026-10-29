@@ -315,11 +315,6 @@
     "meanings": [
         {
             "color" : null,
-            "role"  : "cited",
-            "says"  : "The color a citation mark takes while the pointer rests on it."
-        },
-        {
-            "color" : null,
             "role"  : "deep",
             "says"  :
                 "The color a link takes while the pointer rests on it, and the color of a link on a tinted ground."
@@ -873,7 +868,6 @@
     },
 
     "roles": {
-        "cited"    : {"dark": "ground", "kind": "text", "light": "toronto-night"},
         "deep"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
         "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
         "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
@@ -917,8 +911,7 @@
                 "light" : "celadon-deep"
             },
 
-            "cited" : {"dark": "ground", "kind": "text", "light": "toronto-night"},
-            "deep"  : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
+            "deep": {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
             "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
             "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
             "link": {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
@@ -1001,7 +994,6 @@
             "cashmere-text"   : "var(--tm-cashmere)",
             "celadon-shown"   : "var(--tm-celadon)",
             "celadon-text"    : "var(--tm-celadon)",
-            "cited"           : "var(--tm-ground)",
             "deep"            : "var(--tm-toronto-pale)",
             "elevated"        : "var(--tm-dark-lift)",
             "ink"             : "var(--tm-ground)",
@@ -1028,7 +1020,6 @@
             "cashmere-text"   : "var(--tm-cashmere-deep)",
             "celadon-shown"   : "var(--tm-celadon-ink)",
             "celadon-text"    : "var(--tm-celadon-deep)",
-            "cited"           : "var(--tm-toronto-night)",
             "deep"            : "var(--tm-toronto-deep)",
             "elevated"        : "var(--tm-ground)",
             "ink"             : "var(--tm-dark)",
@@ -1063,7 +1054,6 @@
             "cashmere-text"   : "#e3c3a3",
             "celadon-shown"   : "#8cc5a3",
             "celadon-text"    : "#8cc5a3",
-            "cited"           : "#f2f1ee",
             "deep"            : "#9babd3",
             "elevated"        : "#232323",
             "ink"             : "#f2f1ee",
@@ -1087,7 +1077,6 @@
             "cashmere-text"   : "#5c4e40",
             "celadon-shown"   : "#4c6d59",
             "celadon-text"    : "#364f40",
-            "cited"           : "#1f2a4b",
             "deep"            : "#37497b",
             "elevated"        : "#f2f1ee",
             "ink"             : "#1a1a1a",
@@ -1121,20 +1110,15 @@
         "dark-sink"     : ["sunken · dark"],
         "eureka"        : [],
         "grid"          : ["quiet · light"],
-
-        "ground": [
-            "cited · dark", "elevated · light", "ink · dark",
-            "page · light", "touch.svg"
-        ],
-
-        "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
-        "heath"          : ["series 7"],
-        "muted"          : ["muted-shown · dark", "rule · both"],
-        "muted-ink"      : ["muted-shown · light"],
-        "muted-lift"     : ["quiet · dark"],
-        "october"        : ["october-shown · both"],
-        "seacaller"      : ["seacaller-shown · light", "series 6"],
-        "seacaller-lift" : ["seacaller-shown · dark"],
+        "ground"      : ["elevated · light", "ink · dark", "page · light", "touch.svg"],
+        "ground-lift" : ["raised · light", "sunken · light", "sheer · light"],
+        "heath"       : ["series 7"],
+        "muted"       : ["muted-shown · dark", "rule · both"],
+        "muted-ink"   : ["muted-shown · light"],
+        "muted-lift"  : ["quiet · dark"],
+        "october"     : ["october-shown · both"],
+        "seacaller"   : ["seacaller-shown · light", "series 6"],
+        "seacaller-lift": ["seacaller-shown · dark"],
         "toronto": ["logo.svg", "title.svg", "touch.svg", "favicon.svg", "series 1"],
 
         "toronto-deep": [
@@ -1143,7 +1127,7 @@
 
         "toronto-haze"  : ["title.svg"],
         "toronto-mid"   : ["toronto-shown · dark"],
-        "toronto-night" : ["cited · light"],
+        "toronto-night" : [],
 
         "toronto-pale": [
             "deep · dark", "link · dark", "tint · dark", "title.svg", "favicon.svg"

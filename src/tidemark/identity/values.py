@@ -86,6 +86,13 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     spread from its station.
     """
 
+    rise: PositiveInt = 450
+    """
+    How long water takes to rise from a link's underline to the top of its
+    words, or of a button, under the pointer or the focus, and to drain away
+    once the reader leaves it.
+    """
+
     settle: PositiveInt = 480
     """
     How long a value a widget shows, such as a meter's fill and the ratio it
@@ -253,6 +260,12 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How long the pointer rests on a key's row before its panel opens, so a
     pointer crossing the key opens nothing.
+    """
+
+    link: PositiveInt = 200
+    """
+    How long the pointer rests on a link or a button before water rises
+    through it, so a pointer crossing a line of links fills none of them.
     """
 
     reach: PositiveInt = 160
