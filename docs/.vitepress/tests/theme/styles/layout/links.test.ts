@@ -38,9 +38,11 @@ describe.each([
     sheet  : BUTTON
   }
 ])('the water $named fills with', ({ at, delays, sheet }) => {
+  const unqueried = new Set(raising(sheet.unqueried.rules).flatMap(rule => rule.states))
+
   it('rises under the pointer only on a device whose pointer hovers, so a tap leaves none behind', () => {
     const hovering = sheet.media.filter(media => media.queries.flat().includes('hover: hover')).flatMap(media => media.rules)
-    expect([raising(sheet.unqueried.rules).flatMap(rule => rule.states).includes('hover'),
+    expect([unqueried.has('hover'),
       raising(hovering).flatMap(rule => rule.states).includes('hover')]).toStrictEqual([false, true])
   })
 
@@ -49,7 +51,7 @@ describe.each([
   })
 
   it('rises at once on the keyboard’s focus, wherever the device', () => {
-    expect([raising(sheet.unqueried.rules).flatMap(rule => rule.states).includes('focus-visible'),
+    expect([unqueried.has('focus-visible'),
       readIn(sheet.rules, 'focus-visible', 'transition'), waits(sheet.unqueried.declaredFor(...at).transition?.reads)])
       .toStrictEqual([true, undefined, []])
   })

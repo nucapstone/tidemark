@@ -1,5 +1,5 @@
 [
     {"limit": "753 kB", "name": "JavaScript", "path": "../dist/assets/**/*.js"},
-    {"limit": "116 kB", "name": "Theme", "path": "../dist/assets/chunks/theme.*.js"},
+    {"limit": "109 kB", "name": "Theme", "path": "../dist/assets/chunks/theme.*.js"},
     {"limit": "56 kB", "name": "CSS", "path": "../dist/assets/**/*.css"}
 ]

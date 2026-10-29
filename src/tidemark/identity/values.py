@@ -58,7 +58,7 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     hover: PositiveInt = 150
     """
-    How long a citation mark or a gauge's seat takes to take its color under
+    How long a gauge's seat or a pager's dot takes to take its color under
     the pointer.
     """
 

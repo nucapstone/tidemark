@@ -168,15 +168,9 @@ svg title { display: none; }
     }
 
     .footnote-ref a {
-      margin-right         : var(--tm-space-6);
+      margin-right         : var(--tm-space-4);
       font-size            : inherit;
       font-variant-numeric : tabular-nums;
-
-      &:focus-visible {
-        border-radius  : var(--tm-radius-2);
-        outline        : var(--tm-stroke-2) solid var(--tm-link);
-        outline-offset : var(--tm-space-2);
-      }
     }
 
     &:has(.footnote-ref a:is(:hover, :focus-visible)) .tm-caption-name {
