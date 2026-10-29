@@ -79,6 +79,26 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         if name is not None:
             yield name, slice(start, end)
 
+    def held(self, host: str) -> tuple[str, str] | None:
+        """
+        Reads the login and the password the entry naming `host` holds,
+        passing over the `default` entry, which `netrc` hands any host no
+        entry names.
+
+        Returns:
+            That login and that password, or `None` where the file or the
+            entry is absent.
+
+        Raises:
+            NetrcParseError: When the file holds a line `netrc` cannot read.
+        """
+        try:
+            login, _, password = netrc(self.path).hosts[host]
+        except (FileNotFoundError, KeyError):
+            return None
+
+        return login, password
+
     @contextmanager
     def kept(self) -> Iterator[None]:
         """
@@ -108,10 +128,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Raises:
             NetrcParseError: When the file holds a line `netrc` cannot read.
         """
-        try:
-            return netrc(self.path).hosts.get(host, ("",))[0]
-        except FileNotFoundError:
-            return ""
+        return (self.held(host) or ("",))[0]
 
     def save(self, host: str, login: str, password: str):
         """
@@ -159,6 +176,17 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                 or saved.hosts | {host: None} != held.hosts | {host: None}
             ):
                 raise Unsaved
+
+    @staticmethod
+    def unparsed(error: NetrcParseError) -> str:
+        """
+        Writes the line naming the file `error` was raised over, the line it
+        stops parsing at, and what a reader does about it.
+        """
+        return (
+            f"{error.filename} does not parse at line {error.lineno}, so correct or "
+            "remove that file"
+        )
 
 
 class NetrcToken(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

@@ -83,8 +83,9 @@ The data step fetches from every source on the machine running the roll, so that
 | GitHub | `gh auth login`, holding the `repo` scope | *Every read and write the roll and attach send, and every seed* |
 | NASA Earthdata | `mise run data:login:earthdata` | *The SWOT Level 2 fetch* |
 | AVISO+ | `mise run data:login:aviso` | *The SWOT Level 3 fetch, for each pass no release carries* |
+| USGS | `mise run data:login:usgs`, optional | *The USGS gauges' fetch, whose key raises the hourly limit a `--refresh` of every whole record would otherwise spend* |
 
-NOAA's CO-OPS, the NERACOOS ERDDAP, the USGS Water Data API, PROJ's CDN, and NGL's server take no login.
+NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
 ### A Midweek Refresh
 

@@ -1,9 +1,9 @@
 """
-Pins `tidemark login earthdata` and `tidemark login aviso`, covering the
-calls each makes into its service's client, the line each prints, the
-failures each reports with the task and the page that fix them, the tokens
-the Earthdata login refuses, the source `--check` names, and how much of a
-token's life each line reports.
+Pins `tidemark login earthdata`, `tidemark login aviso`, and `tidemark login
+usgs`, covering the calls each makes into its service's client, the line
+each prints, the failures each reports with the task and the page that fix
+them, the tokens the Earthdata login refuses, the source `--check` names,
+and how much of a token's life each line reports.
 """
 
 from collections.abc    import Iterator
@@ -18,11 +18,11 @@ from logging            import getLogger
 from netrc              import netrc
 from pathlib            import Path
 from pytest             import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
-from requests           import ConnectionError as Unreachable
+from requests           import ConnectionError as Unreachable, PreparedRequest
 from unittest.mock      import MagicMock, call, patch
 
 from tidemark.credentials         import logins
-from tidemark.credentials.logins  import AvisoLogin, EarthdataLogin, Login
+from tidemark.credentials.logins  import AvisoLogin, EarthdataLogin, Login, UsgsLogin
 from tidemark.credentials.schemas import EarthdataAuth
 
 
@@ -224,8 +224,8 @@ def test_login_refuses_an_unusable_token(
     assert result.refused.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
-@mark.parametrize("command", ["aviso", "earthdata"])
-@mark.usefixtures("thredds")
+@mark.parametrize("command", ["aviso", "earthdata", "usgs"])
+@mark.usefixtures("thredds", "transport")
 def test_a_malformed_netrc_ends_the_login_before_the_prompt(
     authenticate : MagicMock,
     command      : str,
@@ -317,7 +317,7 @@ def test_login_ends_on_a_rejected_variable_pair(
     typed.assert_not_called()
     assert result.refused.startswith(
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
-        "EARTHDATA_PASSWORD pair supplies (rejected), and every fetch reads those "
+        "EARTHDATA_PASSWORD pair supplies (rejected), and every fetch reads both "
         "variables before ~/.netrc, so correct or unset both variables."
     )
 
@@ -680,7 +680,7 @@ def test_each_login_leaves_the_other_service_entry_alone(
     [
         param(
             Answered(reason="Unauthorized", status_code=401),
-            "AVISO rejected the login typed at the prompt (401 Unauthorized), so "
+            "AVISO+ rejected the login typed at the prompt (401 Unauthorized), so "
             "nothing was written.",
             id = "rejected"
         ),
@@ -765,8 +765,8 @@ def test_aviso_restores_the_file_when_the_entry_does_not_read_back(machine: Mach
             Answered(reason="Unauthorized", status_code=401),
             1,
             "refused",
-            "AVISO rejected the tds-odatis.aviso.altimetry.fr entry in ~/.netrc (401 "
-            "Unauthorized).",
+            "AVISO+ rejected the login the tds-odatis.aviso.altimetry.fr entry in "
+            "~/.netrc supplies (401 Unauthorized).",
             id = "rejected"
         )
     ],
@@ -894,3 +894,199 @@ def test_aviso_check_reports_a_file_or_a_server_it_cannot_read(
     assert line in result.reported
 
 
+@mark.parametrize("typed", [["s3cret"]], ids=["key"], indirect=True)
+def test_usgs_saves_a_key_the_api_accepts(
+    machine   : Machine,
+    transport : list[PreparedRequest],
+    typed     : MagicMock
+):
+    """
+    Asserts that `tidemark login usgs` asks for the key alone without
+    showing it, checks it in the `X-Api-Key` header of one request,
+    and writes it as the `api.waterdata.usgs.gov` entry under the login
+    `api_key`, leaving every other entry alone and printing no key.
+    """
+    result = invoke("login", "usgs")
+
+    assert result.code == 0
+    assert result.unwrapped.endswith(
+        "Logged in to USGS with the key from the api.waterdata.usgs.gov entry in "
+        "~/.netrc"
+    )
+    assert typed.call_args.args == ("API key",)
+    assert typed.call_args.kwargs["password"] is True
+    assert [sent.headers[UsgsLogin.header] for sent in transport] == ["s3cret"]
+    assert netrc(netrc_path()).hosts[UsgsLogin.host] == ("api_key", "", "s3cret")
+    assert machine() == ("someone", "", "elsewhere")
+    assert "s3cret" not in result.unwrapped + result.reported
+
+
+@mark.parametrize(
+    "variable, flags, code, stream, line",
+    [
+        param(
+            "s3cret",
+            (),
+            0,
+            "unwrapped",
+            "Logged in to USGS with the key from API_USGS_PAT",
+            id = "variable"
+        ),
+        param(
+            None,
+            (),
+            0,
+            "unwrapped",
+            "Logged in to USGS with the key from the api.waterdata.usgs.gov entry in "
+            "~/.netrc",
+            id = "entry"
+        ),
+        param(
+            "s3cret",
+            ("--check",),
+            0,
+            "unwrapped",
+            "A login to USGS comes from API_USGS_PAT and opens the Water Data API",
+            id = "check"
+        ),
+        param(
+            "",
+            ("--check",),
+            0,
+            "unwrapped",
+            "No USGS login is set in API_USGS_PAT or in the api.waterdata.usgs.gov "
+            "entry in ~/.netrc, so every request to the Water Data API goes without "
+            "one, under the lower hourly limit",
+            id = "neither"
+        )
+    ]
+)
+def test_usgs_names_the_source_that_already_supplies_a_key(
+    code        : int,
+    flags       : tuple[str, ...],
+    line        : str,
+    monkeypatch : MonkeyPatch,
+    stream      : str,
+    transport   : list[PreparedRequest],
+    typed       : MagicMock,
+    variable    : str | None
+):
+    """
+    Asserts that `tidemark login usgs` reads `API_USGS_PAT` and then the
+    saved entry before it prompts, naming the source whose key the API
+    accepted, and that `--check` passes a clone holding no key without
+    sending a request.
+    """
+    if variable is None:
+        stored(UsgsLogin.host, UsgsLogin.account, "s3cret")
+    else:
+        monkeypatch.setenv(UsgsLogin.variables, variable)
+
+    result = invoke("login", "usgs", *flags)
+
+    assert result.code == code
+    assert getattr(result, stream).startswith(line)
+    assert len(transport) == (1 if variable != "" else 0)
+    typed.assert_not_called()
+
+
+@mark.parametrize(
+    "variable, flags, line",
+    [
+        param(
+            "s3cret",
+            (),
+            "USGS rejected the login API_USGS_PAT supplies (403 Forbidden), and every "
+            "fetch reads it before ~/.netrc, so correct or unset it.",
+            id = "variable"
+        ),
+        param(
+            "s3cret",
+            ("--check",),
+            "USGS rejected the login API_USGS_PAT supplies (403 Forbidden), so correct "
+            "or unset it.",
+            id = "variable-check"
+        ),
+        param(
+            None,
+            ("--check",),
+            "USGS rejected the login the api.waterdata.usgs.gov entry in ~/.netrc "
+            "supplies (403 Forbidden).",
+            id = "entry-check"
+        ),
+        param(
+            "",
+            (),
+            "USGS rejected the login typed at the prompt (403 Forbidden), so nothing "
+            "was written.",
+            id = "typed"
+        )
+    ]
+)
+@mark.parametrize("transport", [[(403,)]], ids=["forbidden"], indirect=True)
+@mark.parametrize("typed", [["typed"]], ids=["key"], indirect=True)
+def test_usgs_refuses_a_key_the_api_rejects(
+    flags       : tuple[str, ...],
+    line        : str,
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest],
+    typed       : MagicMock,
+    variable    : str | None
+):
+    """
+    Asserts that each key the API rejects exits 1 naming where it came from
+    and closing on the task and the page a free key is registered on, and
+    that a rejected key typed at the prompt leaves no entry behind.
+    """
+    if variable is None:
+        stored(UsgsLogin.host, UsgsLogin.account, "s3cret")
+    else:
+        monkeypatch.setenv(UsgsLogin.variables, variable)
+
+    result = invoke("login", "usgs", *flags)
+
+    assert result.code == 1
+    assert result.refused.startswith(line)
+    assert result.reported.endswith(
+        "· Run `mise run data:login:usgs` to save a new login, or register a free "
+        "API key at https://api.waterdata.usgs.gov/signup/."
+    )
+    assert (variable is None) == netrc_path().exists()
+
+
+@mark.parametrize("transport", [[(403,), (200,)]], ids=["replaced"], indirect=True)
+@mark.parametrize("typed", [["typed"]], ids=["key"], indirect=True)
+def test_usgs_replaces_a_saved_key_the_api_rejects(
+    transport : list[PreparedRequest],
+    typed     : MagicMock
+):
+    """
+    Asserts that a saved key the API rejects is named on the error console
+    before the prompt, whose typed key the API accepts and the entry then
+    holds in its place.
+    """
+    stored(UsgsLogin.host, UsgsLogin.account, "s3cret")
+    result = invoke("login", "usgs")
+
+    assert result.code == 0
+    assert result.reported.startswith(
+        "USGS rejected the login the api.waterdata.usgs.gov entry in ~/.netrc "
+        "supplies (403 Forbidden), so the login typed below replaces it."
+    )
+    assert [sent.headers[UsgsLogin.header] for sent in transport] == ["s3cret", "typed"]
+    assert netrc(netrc_path()).hosts[UsgsLogin.host] == ("api_key", "", "typed")
+
+
+@mark.parametrize("typed", [["two words"]], ids=["two-words"], indirect=True)
+@mark.usefixtures("transport", "typed")
+def test_usgs_restores_the_file_when_the_key_does_not_read_back(machine: Machine):
+    """
+    Asserts that a key no `~/.netrc` line can carry exits 1 saying to set
+    `API_USGS_PAT` instead and leaves the file holding what it held.
+    """
+    result = invoke("login", "usgs")
+
+    assert result.code == 1
+    assert "so set API_USGS_PAT to the key instead." in result.refused
+    assert machine() == ("someone", "", "elsewhere")
+    assert UsgsLogin.host not in netrc(netrc_path()).hosts

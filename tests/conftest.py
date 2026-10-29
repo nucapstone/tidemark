@@ -16,7 +16,7 @@ from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Releasing, viewed
-from common.services    import Answered, Answering, Recorded
+from common.services    import Answered, Answering, Recorded, responded
 from common.tasks       import Lister, ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
@@ -31,8 +31,10 @@ from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
 from pytest_subprocess  import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
-from shutil           import copyfile
-from syrupy.assertion import SnapshotAssertion
+from requests          import PreparedRequest, Response
+from requests.adapters import HTTPAdapter
+from shutil            import copyfile
+from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from task_io       import GhCall
 from tempfile      import mkdtemp
@@ -109,11 +111,12 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     login: tuple[str, ...] = (
-        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
+        "API_USGS_PAT", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
+        "EARTHDATA_USERNAME", "NETRC"
     )
     """
-    The variables holding a NASA Earthdata login, and `NETRC`, which names
-    the file `earthaccess` reads a saved login from.
+    The variables holding a NASA Earthdata login or a USGS key, and `NETRC`,
+    which names the file every login reads a saved login from.
     """
 
     prompts: tuple[str, ...] = ("CI", "MISE_YES")
@@ -753,6 +756,37 @@ def threaded(monkeypatch: MonkeyPatch) -> MagicMock:
     monkeypatch.setattr(fetch, "pool", opened)
 
     return opened
+
+
+@fixture
+def transport(
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest
+) -> list[PreparedRequest]:
+    """
+    Answers each request any session sends through `HTTPAdapter.send` with
+    the next answer a case names through an indirect parameter, each a
+    status beside the headers it carries, or with a bare 200 once none is
+    left, so a test reads the headers and the address each request carried
+    as the transport received it, without opening a socket.
+
+    Returns:
+        Each request in the order the transport received it.
+    """
+    sent: list[PreparedRequest] = []
+    answers = iter(getattr(request, "param", ()))
+
+    def send(adapter: HTTPAdapter, prepared: PreparedRequest, **_: object) -> Response:
+        """
+        Records `prepared` and answers it in place of `adapter`.
+        """
+        sent.append(prepared)
+
+        return responded(prepared, *next(answers, (200,)))
+
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+
+    return sent
 
 
 @fixture

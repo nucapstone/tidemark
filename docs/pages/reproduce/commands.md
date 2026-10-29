@@ -29,7 +29,7 @@ Each section below is written from the subcommand's own docstring, whose summary
 - `tidemark catalog` in [Inside the Station Catalog](../data/stations.md)
 - `tidemark fetch gauges` in [The Gauge Series](../data/series.md#fetching-the-series)
 - `tidemark fetch swot` in [The Satellite Passes](../data/swot.md#fetching-the-passes)
-- `tidemark login aviso` and `tidemark login earthdata` in [From a Fresh Clone](clone.md)
+- `tidemark login aviso`, `tidemark login earthdata`, and `tidemark login usgs` in [From a Fresh Clone](clone.md)
 - `tidemark run` in [The Analysis Graph](../methods/graph.md)
 - `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
@@ -166,11 +166,11 @@ Except under `--refresh`, it first reads through `gh`, with whichever login `gh`
 
 Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints a notice naming how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every month of every station at once, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary, and keeping each station's months oldest first, whatever order they land in. A request any service refuses as too many, as busy, or by dropping the connection, the CO-OPS throttle's 403 among them but not a USGS 429, is sent again once its host reopens, every request to that host held back while it is closed and fewer taken at once after each refusal. A terminal shows a bar counting the gauges fetched beside one counting the NOAA months while any is fetched. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which a USGS gauge also fills and every other gauge leaves empty.
 
-Each USGS gauge's series is read from its monitoring location's gage height, parameter `00065`, in windows of at most 1,100 days across its whole record on the first fetch, every window at once, and on a rerun as every reading USGS modified since the newest modification the gauge holds, which covers the readings published since and every one USGS revised. Each reading keeps its gage height in feet as `gage_feet` beside its elevation above NAVD 88, the gage height plus the altitude of the gage datum the monitoring location records, and carries its approval as `verified` and its qualifier codes as `usgs_qualifiers`. A notice names each USGS gauge whose gage datum no survey set before anything is fetched.
+Each USGS gauge's series is read from its monitoring location's gage height, parameter `00065`, in windows of at most 1,100 days across its whole record on the first fetch, every window at once, and on a rerun as every reading USGS modified since the newest modification the gauge holds, which covers the readings published since and every one USGS revised. Each reading keeps its gage height in feet as `gage_feet` beside its elevation above NAVD 88, the gage height plus the altitude of the gage datum the monitoring location records, and carries its approval as `verified` and its qualifier codes as `usgs_qualifiers`. A notice names each USGS gauge whose gage datum no survey set before anything is fetched. Each request to the API carries the key `API_USGS_PAT` holds or `tidemark login usgs` saved, which raises its hourly limit on requests, and goes without one where neither holds a key.
 
 Each NOAA month a station held that NOAA has verified since or whose verified monthly mean changed, each run of days a gauge held whose tally on the ERDDAP changed, and each run of days a USGS gauge held in which USGS modified a reading since, the last two leaving out the day of the newest reading, is recorded in the `revisions.json` beside the gauge's `manifest.json` once the fetch replaces it, beside the instant of the fetch and what showed the revision.
 
-Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, including a USGS gauge past the API's hourly limit on requests without a key or whose gage datum sits on a datum other than NAVD 88 or on none, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
+Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, including a USGS gauge past the API's hourly limit on requests, one whose key the API rejects, or one whose gage datum sits on a datum other than NAVD 88 or on none, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
 
 ```console
 tidemark fetch gauges [OPTIONS] [ARGS...]
@@ -404,6 +404,46 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 tidemark login earthdata --check
+```
+
+### `tidemark login usgs`
+
+Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.
+
+Reads these sources in order:
+
+- The `API_USGS_PAT` variable, which USGS's own Python and R clients read
+- The `api.waterdata.usgs.gov` entry in `~/.netrc`
+
+Prompts for the key without showing it when neither holds one, and when the API rejects the `~/.netrc` entry, which the typed key then replaces. Asks the API for one monitoring location with the key before writing that entry, leaving every other entry in the file as it was.
+
+Prints the source the key came from, and exits 1 when:
+
+- The API rejects the key in `API_USGS_PAT`, since every fetch reads that variable first and would never reach a key the prompt saved
+- The API rejects the key typed at the prompt
+- The key typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to set `API_USGS_PAT` instead
+- `~/.netrc` holds a line the standard library cannot read
+- Nothing answers the prompt
+- The API cannot be reached at all, or answers with another error
+
+```console
+tidemark login usgs [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the key, and exits 1 when the API rejects it, answers with another error, or cannot be reached. A clone with no key passes, since every request goes without one under a lower hourly limit* |
+
+Save a USGS Water Data API key to `~/.netrc` once, so every later request to the API sends it:
+
+```bash
+mise run data:login:usgs
+```
+
+Ask which source already supplies the key, without prompting and without writing anything:
+
+```bash
+tidemark login usgs --check
 ```
 
 ### `tidemark pack`

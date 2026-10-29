@@ -104,7 +104,7 @@ timeout     = "15s"
 
 [doctor.checks.usgs]
 description = "The USGS Water Data API answers, so a fetch can read each USGS gauge's water levels and a catalog rebuild its monitoring location"
-hint        = "Check https://api.waterdata.usgs.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog`, and where a fetch names the hourly limit on requests without an API key, rerun once the seconds it names have passed."
+hint        = "Check https://api.waterdata.usgs.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog`, and where a fetch names the hourly limit on requests, rerun once the seconds it names have passed, or save an API key with `mise run data:login:usgs`, which raises that limit."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://api.waterdata.usgs.gov/ogcapi/v1/"
 timeout     = "15s"
 

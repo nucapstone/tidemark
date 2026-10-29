@@ -18,20 +18,25 @@ water levels, and the gage heights.
 from collections.abc import Callable
 from datetime        import UTC, date, datetime, timedelta
 from erddapy         import ERDDAP
+from functools       import cache
+from http            import HTTPStatus
 from io              import StringIO
+from netrc           import NetrcParseError
 from polars          import DataFrame, Float64, List, String, col, concat, datetime_ranges, read_csv
 from pydantic        import AliasPath, AwareDatetime, BeforeValidator, Field, field_validator
 from pydantic_core   import from_json
-from requests        import HTTPError, Response
+from requests        import HTTPError, RequestException, Response, Session
 from tenacity        import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 from typing          import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
-from tidemark.gauges.exceptions import Unlisted
-from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
-from tidemark.gauges.vendors    import Vendor
-from tidemark.geodesy.datums    import Datum
-from tidemark.services.schemas  import Fetched, Retrieved
+from tidemark.credentials.entries import NetrcFile
+from tidemark.credentials.logins  import UsgsLogin
+from tidemark.gauges.exceptions   import Unlisted
+from tidemark.gauges.frames       import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.gauges.vendors      import Vendor
+from tidemark.geodesy.datums      import Datum
+from tidemark.services.schemas    import Fetched, Retrieved
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
 # API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
@@ -251,23 +256,24 @@ class Positioned(Retrieved):
 class UsgsFetched(Fetched):
     """
     A record the USGS Water Data API answers with, which every reader of its
-    OGC API collections reaches beneath the one address below, sending no
-    API key.
+    OGC API collections reaches beneath the one address below, sending the
+    key `UsgsLogin.found` reads, where a source holds one.
 
-    Without a key, the API accepts a limited number of requests an hour from
-    one caller and refuses the rest with a 429 whose `Retry-After` names the
-    seconds until the limit resets, which can run to an hour, so `refusals`
-    leaves the 429 out and `answered` raises it at once, naming when the
-    limit resets. A request the API leaves unanswered past the timeout,
-    cuts off partway, or drops is a refusal `refused` reads as one a later
-    attempt may pass, as for every record, so it is sent again at the pace
-    the host's refusals set.
+    The API accepts a limited number of requests an hour from one caller,
+    which a key raises, and refuses the rest with a 429 whose `Retry-After`
+    names the seconds until the limit resets, which can run to an hour, so
+    `refusals` leaves the 429 out and `answered` raises it at once, naming
+    when the limit resets, as it raises the 403 rejecting a key at once,
+    naming where the key came from. A request the API leaves unanswered past
+    the timeout, cuts off partway, or drops is a refusal `refused` reads as
+    one a later attempt may pass, as for every record, so it is sent again
+    at the pace the host's refusals set.
     """
 
     # `gauged` is the parameter code USGS files gage height under, in feet.
     gauged   : ClassVar[str]            = "00065"
     refusals : ClassVar[frozenset[int]] = Fetched.refusals - {429}
-    service  : ClassVar[str] = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"
+    service  : ClassVar[str] = f"https://{UsgsLogin.host}/ogcapi/v1/collections"
 
     @classmethod
     def answered[T = Response](
@@ -282,23 +288,52 @@ class UsgsFetched(Fetched):
         does.
 
         Raises:
-            HTTPError: When the API refuses the request past its hourly
-                       limit, naming the seconds until the limit resets, or
-                       still refuses it once `patience` stops.
+            HTTPError        : When the API refuses the request past its
+                               hourly limit, naming the seconds until the
+                               limit resets, or rejects the key sent, naming
+                               where it came from, or still refuses the
+                               request once `patience` stops.
+            RequestException : When `~/.netrc` holds a line the standard
+                               library cannot read, so no key can be read.
         """
         try:
             return super().answered(url, read=read, **params)
+        except NetrcParseError as error:
+            raise RequestException(NetrcFile.unparsed(error)) from error
         except HTTPError as refused:
-            if getattr(refused.response, "status_code", None) != 429:
+            answer = refused.response
+            found  = UsgsLogin.found()
+            saved  = f"`mise run {UsgsLogin.task}`"
+            status = getattr(answer, "status_code", None)
+
+            if status == HTTPStatus.FORBIDDEN and found:
+                remedy = (
+                    UsgsLogin.remedy(found[0]) or f", so run {saved} to save a new one"
+                )
+
+                raise HTTPError(
+                    f"{answer.url} rejected the key {UsgsLogin.supplier(found[0])} "
+                    f"supplies ({status} {answer.reason}){remedy}",
+                    response = answer
+                ) from refused
+
+            if status != HTTPStatus.TOO_MANY_REQUESTS:
                 raise
 
-            reset = refused.response.headers.get("Retry-After", "an unstated number of")
+            reset = answer.headers.get("Retry-After", "an unstated number of")
+            limit = (
+                f"with the key {UsgsLogin.supplier(found[0])} supplies"
+                if found else "without an API key"
+            )
+            raising = "" if found else (
+                f", and a key saved through {saved} or set in {UsgsLogin.variables} "
+                "raises it"
+            )
 
             raise HTTPError(
-                f"{refused.response.url} refused the request past the hourly limit "
-                "on requests without an API key, which resets in "
-                f"{reset} seconds",
-                response = refused.response
+                f"{answer.url} refused the request past the hourly limit on requests "
+                f"{limit}, which resets in {reset} seconds{raising}",
+                response = answer
             ) from refused
 
     @classmethod
@@ -308,6 +343,28 @@ class UsgsFetched(Fetched):
         asking for the GeoJSON response every reader of the API reads.
         """
         return super().fetched(path, f="json", **params)
+
+    @staticmethod
+    @cache
+    def opened(thread: int) -> Session:
+        """
+        Opens the session one thread's requests go through, as every record
+        does, sending the key `UsgsLogin.found` reads on every request to
+        the API's host over HTTPS, where a source holds one.
+
+        Args:
+            thread: The number `threading.get_ident` gives the thread.
+
+        Raises:
+            NetrcParseError: When `~/.netrc` holds a line the standard
+                             library cannot read.
+        """
+        session = Fetched.opened.__wrapped__(thread)
+
+        if found := UsgsLogin.found():
+            UsgsLogin.mounted(found[1], session)
+
+        return session
 
 
 class CoopsInventory(CoopsFetched):

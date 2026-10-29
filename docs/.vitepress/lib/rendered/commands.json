@@ -360,6 +360,30 @@
             "task": {"forwards": false, "name": "data:login:earthdata"}
         },
         {
+            "name": "tidemark login usgs",
+
+            "summary":
+                "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
+
+            "usage": "tidemark login usgs [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the key, and exits 1 when the API rejects it, answers with another error, or cannot be reached. A clone with no key passes, since every request goes without one under a lower hourly limit.",
+                "left"       : "Off",
+                "name"       : "--check",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": false, "name": "data:login:usgs"}
+        },
+        {
             "name"    : "tidemark pack",
             "summary" :
                 "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",

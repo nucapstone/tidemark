@@ -5,7 +5,8 @@ the waits between, the values it reads back, and what it does with an answer
 it cannot read, beside the codes each flag column pairs with a name.
 """
 
-from common.series       import utc
+from common.credentials import stored
+from common.series      import utc
 from common.services     import (
     Answered,
     Answering,
@@ -26,19 +27,22 @@ from common.services     import (
 )
 from concurrent.futures  import ThreadPoolExecutor
 from datetime            import datetime
+from earthaccess.auth    import netrc_path
 from inspect             import getmembers, isclass
 from pydantic            import BaseModel, ValidationError
 from pytest              import MonkeyPatch, approx, mark, param, raises
-from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, ReadTimeout, RequestException
+from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, PreparedRequest, ReadTimeout
+from requests            import RequestException
 from requests.exceptions import ChunkedEncodingError, SSLError
 from socket              import gaierror
 from ssl                 import SSLError as Untrusted
 from tenacity            import wait
 from urllib.parse        import urlsplit
 
-from tidemark.gauges         import schemas
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY, QartodFlag, StationSchema
+from tidemark.credentials.logins import Source, UsgsLogin
+from tidemark.gauges             import schemas
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY, QartodFlag, StationSchema
 from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsFetched,
@@ -619,6 +623,28 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
+def test_a_malformed_netrc_fails_a_usgs_request_naming_the_file(
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest]
+):
+    """
+    Asserts that a `~/.netrc` the standard library cannot read fails a
+    request to the API naming the file and the line it broke on, as an error
+    each fetch reports beside the gauge, before anything is sent.
+    """
+    monkeypatch.setattr(
+        UsgsFetched,
+        "opened",
+        staticmethod(UsgsFetched.opened.__wrapped__)
+    )
+    netrc_path().write_text("machine\n", encoding="utf-8")
+
+    with raises(RequestException, match="does not parse at line 2"):
+        UsgsFetched.answered(f"{UsgsFetched.service}/continuous/items")
+
+    assert transport == []
+
+
 def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
     answering   : Answering,
     monkeypatch : MonkeyPatch,
@@ -636,36 +662,6 @@ def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
         ErddapRecord.answered(ErddapRecord.service)
 
     assert (waited, len(session.calls)) == ([], 1)
-
-
-def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locations(
-    answering: Answering
-):
-    """
-    Asserts that the locations near a position are asked for inside a box a
-    thousandth of a degree from it each way, west, south, east, and north,
-    and that the tidal streams and the estuaries among them are kept.
-    """
-    session = answering(
-        UsgsLocations,
-        Answered(
-            body = {
-                "features": [
-                    usgs_feature("USGS-01"),
-                    usgs_feature("USGS-02", site_type="Stream"),
-                    usgs_feature("USGS-03", site_type="Estuary")
-                ]
-            }
-        )
-    )
-
-    found = UsgsLocations.from_position((-70.3817, 43.46163))
-
-    assert [location.identifier for location in found.tidal] == ["USGS-01", "USGS-03"]
-    assert found.matched is None
-    assert session.calls[0]["params"]["bbox"] == (
-        "-70.382700,43.460630,-70.380700,43.462630"
-    )
 
 
 @mark.parametrize(
@@ -956,6 +952,36 @@ def test_each_description_sits_on_the_field_it_documents(
     assert says in record.model_fields[field].description
 
 
+def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locations(
+    answering: Answering
+):
+    """
+    Asserts that the locations near a position are asked for inside a box a
+    thousandth of a degree from it each way, west, south, east, and north,
+    and that the tidal streams and the estuaries among them are kept.
+    """
+    session = answering(
+        UsgsLocations,
+        Answered(
+            body = {
+                "features": [
+                    usgs_feature("USGS-01"),
+                    usgs_feature("USGS-02", site_type="Stream"),
+                    usgs_feature("USGS-03", site_type="Estuary")
+                ]
+            }
+        )
+    )
+
+    found = UsgsLocations.from_position((-70.3817, 43.46163))
+
+    assert [location.identifier for location in found.tidal] == ["USGS-01", "USGS-03"]
+    assert found.matched is None
+    assert session.calls[0]["params"]["bbox"] == (
+        "-70.382700,43.460630,-70.380700,43.462630"
+    )
+
+
 def test_a_usgs_location_reads_its_gage_datum_and_position(answering: Answering):
     """
     Asserts that a location is asked for by its id and reads its altitude
@@ -972,6 +998,174 @@ def test_a_usgs_location_reads_its_gage_datum_and_position(answering: Answering)
     assert session.calls[0]["url"] == (
         f"{UsgsFetched.service}/monitoring-locations/items/USGS-01049505"
     )
+
+
+@mark.parametrize(
+    "answer, held, line",
+    [
+        param(
+            Answered(
+                status_code = 400,
+                text        = '{"code": "InvalidQuery", "description": "too large"}'
+            ),
+            None,
+            "400 for https://service.test/asked",
+            id = "another refusal"
+        ),
+        param(
+            Answered(
+                headers     = {"Retry-After": "1465"},
+                status_code = 429,
+                text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
+            ),
+            None,
+            "without an API key, which resets in 1465 seconds, and a key saved through "
+            "`mise run data:login:usgs` or set in API_USGS_PAT raises it",
+            id = "the hourly limit"
+        ),
+        param(
+            Answered(status_code=429),
+            None,
+            "which resets in an unstated number of seconds, and a key saved through "
+            "`mise run data:login:usgs` or set in API_USGS_PAT raises it",
+            id = "the hourly limit naming no reset"
+        ),
+        param(
+            Answered(headers={"Retry-After": "1465"}, status_code=429),
+            Source.ENVIRONMENT,
+            "past the hourly limit on requests with the key API_USGS_PAT supplies, "
+            "which resets in 1465 seconds",
+            id = "a keyed hourly limit"
+        ),
+        param(
+            Answered(reason="Forbidden", status_code=403),
+            Source.ENVIRONMENT,
+            "https://service.test/asked rejected the key API_USGS_PAT supplies (403 "
+            "Forbidden), so correct or unset it",
+            id = "a rejected variable"
+        ),
+        param(
+            Answered(reason="Forbidden", status_code=403),
+            Source.NETRC,
+            "https://service.test/asked rejected the key the api.waterdata.usgs.gov "
+            "entry in ~/.netrc supplies (403 Forbidden), so run `mise run "
+            "data:login:usgs` to save a new one",
+            id = "a rejected entry"
+        ),
+        param(
+            Answered(reason="Forbidden", status_code=403),
+            None,
+            "403 for https://service.test/asked",
+            id = "a keyless 403"
+        )
+    ]
+)
+def test_a_usgs_refusal_raises_at_once_naming_the_limit_or_the_key(
+    answer      : Answered,
+    answering   : Answering,
+    held        : Source | None,
+    line        : str,
+    monkeypatch : MonkeyPatch,
+    waited      : list[float]
+):
+    """
+    Asserts that a request the API refuses for any reason but its hourly
+    limit or a rejected key, such as a window longer than the collection
+    accepts, raises the refusal as it came, that the 429 past the limit
+    raises naming the seconds its `Retry-After` gives until the limit
+    resets, or an unstated number where it gives none, adding that a key
+    raises the limit where none was sent, and that the 403 rejecting a key
+    names where the key came from, each sent once, never waited on, and
+    never naming the key.
+    """
+    match held:
+        case Source.ENVIRONMENT : monkeypatch.setenv(UsgsLogin.variables, "s3cret")
+        case Source.NETRC       : stored(UsgsLogin.host, UsgsLogin.account, "s3cret")
+
+    session = answering(UsgsPage, answer)  # prose: ignore[inlinable-bindings]
+
+    with raises(HTTPError) as refused:
+        UsgsPage.collected(monitoring_location_id="USGS-01049505")
+
+    assert str(refused.value).endswith(line)
+    assert "s3cret" not in str(refused.value)
+    assert (len(session.calls), waited) == (1, [])
+
+
+@mark.parametrize(
+    "variable, entry, key",
+    [
+        param("s3cret", None, "s3cret", id="variable"),
+        param(None, "saved", "saved", id="entry"),
+        param("s3cret", "saved", "s3cret", id="variable-first"),
+        param("", None, None, id="empty"),
+        param(None, None, None, id="unset")
+    ]
+)
+def test_a_usgs_request_carries_the_key_a_source_holds_in_one_header(
+    entry       : str | None,
+    key         : str | None,
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest],
+    variable    : str | None
+):
+    """
+    Asserts that a request to the API carries the key `API_USGS_PAT` holds,
+    or else the one the `~/.netrc` entry holds, in its `X-Api-Key` header
+    alone, never in its address and never as the HTTP Basic authorization
+    `requests` would read from that entry, and carries no such header where
+    neither holds a key, an empty variable holding none.
+    """
+    if variable is not None:
+        monkeypatch.setenv(UsgsLogin.variables, variable)
+    if entry:
+        stored(UsgsLogin.host, UsgsLogin.account, entry)
+
+    UsgsFetched.opened.__wrapped__(0).get(
+        f"{UsgsFetched.service}/continuous/items",
+        params = {"f": "json"}
+    )
+
+    (sent,) = transport
+
+    assert sent.headers.get(UsgsLogin.header) == key
+    assert "Authorization" not in sent.headers
+    assert not any(secret in sent.url for secret in ("s3cret", "saved"))
+
+
+@mark.parametrize(
+    "transport, address",
+    [
+        param([], "https://service.test/items", id="another host"),
+        param([], "http://api.waterdata.usgs.gov/ogcapi/v1/", id="plain http"),
+        param(
+            [(302, {"Location": "https://service.test/items"})],
+            "https://api.waterdata.usgs.gov/ogcapi/v1/",
+            id = "a redirect"
+        )
+    ],
+    indirect = ["transport"]
+)
+def test_the_usgs_key_reaches_no_other_host(
+    address     : str,
+    monkeypatch : MonkeyPatch,
+    transport   : list[PreparedRequest]
+):
+    """
+    Asserts that a USGS session sends the key to no address but the API's
+    host over HTTPS, whether a request names another host or plain HTTP or
+    the API redirects it elsewhere.
+    """
+    monkeypatch.setenv(UsgsLogin.variables, "s3cret")
+    UsgsFetched.opened.__wrapped__(0).get(address)
+
+    elsewhere = [
+        sent for sent in transport
+        if not sent.url.startswith(f"https://{UsgsLogin.host}/")
+    ]
+
+    assert elsewhere
+    assert all(UsgsLogin.header not in sent.headers for sent in elsewhere)
 
 
 def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Answering):
@@ -1029,54 +1223,6 @@ def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Ans
         "time": "2026-03-01T00:00:00Z/.."
     }
     assert session.calls[1]["params"] == {}
-
-
-@mark.parametrize(
-    "answer, match",
-    [
-        param(
-            Answered(
-                status_code = 400,
-                text        = '{"code": "InvalidQuery", "description": "too large"}'
-            ),
-            "^400 for ",
-            id = "another refusal"
-        ),
-        param(
-            Answered(
-                headers     = {"Retry-After": "1465"},
-                status_code = 429,
-                text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
-            ),
-            "without an API key, which resets in 1465 seconds",
-            id = "the hourly limit"
-        ),
-        param(
-            Answered(status_code=429),
-            "which resets in an unstated number of seconds",
-            id = "the hourly limit naming no reset"
-        )
-    ]
-)
-def test_a_usgs_refusal_raises_at_once_naming_the_hourly_limit_where_it_is_one(
-    answer    : Answered,
-    answering : Answering,
-    match     : str,
-    waited    : list[float]
-):
-    """
-    Asserts that a request the API refuses for any reason but its hourly
-    limit, such as a window longer than the collection accepts, raises
-    the refusal as it came, and that the 429 past its hourly limit raises
-    naming the seconds its `Retry-After` gives until the limit resets, or an
-    unstated number where it gives none, each sent once and never waited on.
-    """
-    session = answering(UsgsPage, answer)  # prose: ignore[inlinable-bindings]
-
-    with raises(HTTPError, match=match):
-        UsgsPage.collected(monitoring_location_id="USGS-01049505")
-
-    assert (len(session.calls), waited) == (1, [])
 
 
 def test_a_usgs_request_reads_its_answer_through_the_read_it_is_given(

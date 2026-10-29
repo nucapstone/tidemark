@@ -1,9 +1,10 @@
 """
-Logs in to NASA Earthdata or to AVISO+ through `tidemark.credentials`,
-writing each login as its own entry in `~/.netrc`, or names the source that
-already supplies one. The `data:login:earthdata` and `data:login:aviso`
-tasks run the two commands, and `logging_in` prints each failure either one
-or `tidemark fetch swot` meets as a failure line.
+Logs in to NASA Earthdata, to AVISO+, or to USGS through
+`tidemark.credentials`, writing each login as its own entry in `~/.netrc`,
+or names the source that already supplies one. The `data:login:earthdata`,
+`data:login:aviso`, and `data:login:usgs` tasks run the commands, and
+`logging_in` prints each failure any of them or `tidemark fetch swot` meets
+as a failure line.
 """
 
 from collections.abc import Iterator
@@ -11,7 +12,7 @@ from contextlib      import contextmanager
 
 from tidemark.cli.screen             import screen
 from tidemark.credentials.exceptions import Refused
-from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login
+from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login, UsgsLogin
 from tidemark.identity.terminal      import Failure, Screen
 
 
@@ -125,6 +126,59 @@ def earthdata(*, check: bool = False) -> str:
         ```
     """
     with logging_in(EarthdataLogin, screen()) as login:
+        return login.reported() if check else login.logged_in()
+
+
+def usgs(*, check: bool = False) -> str:
+    """
+    Logs in to USGS with a Water Data API key, which raises the API's hourly
+    limit on requests, or names the source that already supplies one.
+
+    Reads these sources in order:
+
+    - The `API_USGS_PAT` variable, which USGS's own Python and R clients read
+    - The `api.waterdata.usgs.gov` entry in `~/.netrc`
+
+    Prompts for the key without showing it when neither holds one, and when
+    the API rejects the `~/.netrc` entry, which the typed key then replaces.
+    Asks the API for one monitoring location with the key before writing
+    that entry, leaving every other entry in the file as it was.
+
+    Prints the source the key came from, and exits 1 when:
+
+    - The API rejects the key in `API_USGS_PAT`, since every fetch reads that
+      variable first and would never reach a key the prompt saved
+    - The API rejects the key typed at the prompt
+    - The key typed holds a space or a backslash, which the entry, written
+      unquoted, cannot carry, so the command puts `~/.netrc` back as it was
+      and says to set `API_USGS_PAT` instead
+    - `~/.netrc` holds a line the standard library cannot read
+    - Nothing answers the prompt
+    - The API cannot be reached at all, or answers with another error
+
+    Args:
+        check: Reads the same sources without prompting and without writing
+               `~/.netrc`, names the one that supplies the key, and exits
+               1 when the API rejects it, answers with another error, or
+               cannot be reached. A clone with no key passes, since every
+               request goes without one under a lower hourly limit.
+
+    Examples:
+        Save a USGS Water Data API key to `~/.netrc` once, so every later
+        request to the API sends it:
+
+        ```bash
+        mise run data:login:usgs
+        ```
+
+        Ask which source already supplies the key, without prompting and
+        without writing anything:
+
+        ```bash
+        tidemark login usgs --check
+        ```
+    """
+    with logging_in(UsgsLogin, screen()) as login:
         return login.reported() if check else login.logged_in()
 
 

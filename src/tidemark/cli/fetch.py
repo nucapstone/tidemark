@@ -263,8 +263,10 @@ def gauges(
     beside its elevation above NAVD 88, the gage height plus the altitude of
     the gage datum the monitoring location records, and carries its approval
     as `verified` and its qualifier codes as `usgs_qualifiers`. A notice
-    names each USGS gauge whose gage datum no survey set before anything
-    is fetched.
+    names each USGS gauge whose gage datum no survey set before anything is
+    fetched. Each request to the API carries the key `API_USGS_PAT` holds or
+    `tidemark login usgs` saved, which raises its hourly limit on requests,
+    and goes without one where neither holds a key.
 
     Each NOAA month a station held that NOAA has verified since or whose
     verified monthly mean changed, each run of days a gauge held whose tally
@@ -283,11 +285,11 @@ def gauges(
     the totals beside the time the command took. Prints a failure line for
     each gauge the server refused or answered with something other than the
     Parquet file or the CSV table asked for, including a USGS gauge past
-    the API's hourly limit on requests without a key or whose gage datum
-    sits on a datum other than NAVD 88 or on none, then exits 1 once every
-    other gauge is fetched. Prints a failure line for each name the station
-    catalog does not list, over a line listing the gauges it does, and exits
-    1 without fetching anything.
+    the API's hourly limit on requests, one whose key the API rejects, or
+    one whose gage datum sits on a datum other than NAVD 88 or on none, then
+    exits 1 once every other gauge is fetched. Prints a failure line for
+    each name the station catalog does not list, over a line listing the
+    gauges it does, and exits 1 without fetching anything.
 
     Examples:
         Fetch what each gauge's series lacks, from its first reading to now:

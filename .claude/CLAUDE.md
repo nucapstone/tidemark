@@ -400,15 +400,15 @@ Each worktree is the repository:
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · excerpt · fetch/ (gauges ·
-│                                 geoid · gnss · swot) · login/ (aviso · earthdata) · pack ·
-│                                 schedule), docs/ (cite · render), gha/ (attach · cut · lint ·
-│                                 place · prune · reuse · roll · summarize · sync/ (labels ·
-│                                 rulesets), beside task_io.py, holding the input and output the
-│                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
-│                                 cover · format · lint · test), repo/ (audit · bump · tally ·
-│                                 verify), shipyard/ (install · retire · serve · start · stop ·
-│                                 uninstall, beside the Containerfile serve builds its image
-│                                 from), site/ (build · cover · draw · install · linkcheck ·
+│                                 geoid · gnss · swot) · login/ (aviso · earthdata · usgs) ·
+│                                 pack · schedule), docs/ (cite · render), gha/ (attach · cut ·
+│                                 lint · place · prune · reuse · roll · summarize · sync/
+│                                 (labels · rulesets), beside task_io.py, holding the input and
+│                                 output the GitHub tasks share), lock/ (check · lift · sync), py/
+│                                 (collect · cover · format · lint · test), repo/ (audit · bump ·
+│                                 tally · verify), shipyard/ (install · retire · serve · start ·
+│                                 stop · uninstall, beside the Containerfile serve builds its
+│                                 image from), site/ (build · cover · draw · install · linkcheck ·
 │                                 lint · present · proof · scour · serve · test · typecheck ·
 │                                 weigh), workspace/ (link)
 ├── .github/
@@ -569,6 +569,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, seeds each pass of each file `data/swot/` lacks from the newest release the repository has published that carries that file's tar, requests the variables its tables read on the lines and the pixels within reach of a gauge of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, in the Expert file beside the Unsmoothed file, or in the one Level 2 file `--variant` names alone, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and brings the samples table under `data/swot/samples/` up to date with every part each file holds, staging again only a part whose file is missing or out of date. Naming `l3` seeds and then fetches AVISO's Level 3 Unsmoothed passes through its DAP2 service instead, the seed needing no AVISO+ login, and `l2 l3` both, asking first wherever the passes missing come to a gigabyte, which `--yes` answers ahead of time, and refusing to write where a file provider such as iCloud Drive syncs `data/`, recording in each file's `revisions.json` each pass it replaced once the source revised it, and under `-- --refresh` seeding nothing and requesting every pass again |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
+| | `data:login:usgs` | `tidemark login usgs`, the one-time USGS login, which checks the Water Data API key typed at its prompt against the API and saves it to `~/.netrc`, where every request to the API reads it after `API_USGS_PAT`, raising the API's hourly limit on requests |
 | | `data:pack` | `tidemark pack`, which packs what each source's fetch keeps under `data/` into the Zstandard tar a release carries for it, one tar each for the NOAA stations, the gauges the NERACOOS ERDDAP serves, the USGS gauges, the GEOID18 grid, NGL's table, and each SWOT file, Level 2 and Level 3, holding each file's manifest, its `revisions.json`, and its parts but never its samples table, each opening on the `CREDITS.md` its source declares, in `data/packs/` beside a record of what each was packed from, writing again only a tar whose record reads otherwise or whose files are not whole and removing every other file there, writing a tar of 2 GiB or more across numbered pieces each under that size, and refusing before clearing or writing any tar where a gauge, the grid, the table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, per `.claude/docs/release.md` → The Release's Data |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
 | `mise cite` | `docs:cite` | `tidemark cite`, which prints the footnote definition of each study or data product named after `--` from its entry in `docs/references.bib`, for an issue, a pull request, or a comment, and under `-- --check` asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, printing each field an entry reads differently and exiting 1 where any does |

@@ -1,8 +1,9 @@
 """
 Holds the responses the station catalog's services, the gauge fetch's
 services, Earthdata's token request, and AVISO's THREDDS server answer with,
-so a test exercises the real request path offline and a malformed answer is
-as easy to pose as a well-formed one.
+so a test exercises the real request path offline and a malformed answer
+is as easy to pose as a well-formed one, beside `responded`, the response a
+stand-in transport hands a real session.
 
 `Answered` stands in for what `requests` hands back, meaning an object
 carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
@@ -16,12 +17,14 @@ where no response arrives, over the error raised beneath it.
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
+from http            import HTTPStatus
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
-from requests        import HTTPError, RequestException
-from types           import MappingProxyType
-from typing          import Self
+from requests        import HTTPError, PreparedRequest, RequestException, Response
+from requests.structures import CaseInsensitiveDict
+from types               import MappingProxyType
+from typing              import Self
 
 from tidemark.gauges.ranges  import Tally
 from tidemark.gauges.schemas import ErddapDataset
@@ -197,6 +200,27 @@ def raised(error: RequestException, *, over: BaseException) -> RequestException:
     error.__cause__ = over
 
     return error
+
+
+def responded(
+    prepared : PreparedRequest,
+    status   : int               = 200,
+    headers  : Mapping[str, str] = MappingProxyType({})
+) -> Response:
+    """
+    Builds the response a transport hands back for `prepared`, carrying
+    `status`, its reason phrase, and `headers` over an empty body, which a
+    real session reads as it reads one a service answered with.
+    """
+    response             = Response()
+    response._content    = b""
+    response.headers     = CaseInsensitiveDict(headers)
+    response.reason      = HTTPStatus(status).phrase
+    response.request     = prepared
+    response.status_code = status
+    response.url         = prepared.url
+
+    return response
 
 
 def usgs_feature(
