@@ -2996,9 +2996,9 @@ def test_a_usgs_rerun_asks_for_every_reading_modified_since_the_newest_held(
     """
     Asserts that a gauge holding readings asks across its whole record, with
     no window, for every reading USGS modified after the newest modification
-    it holds, saves them as one range from the first of them, and reads each
-    instant as USGS modified it last, a revised reading and its approval
-    among them.
+    it holds, saves them as one range from the first of them, in time order
+    whatever order the page answers them in, and reads each instant as USGS
+    modified it last, a revised reading and its approval among them.
     """
     fetched_once(
         answering,
@@ -3017,19 +3017,20 @@ def test_a_usgs_rerun_asks_for_every_reading_modified_since_the_newest_held(
         UsgsPage,
         usgs_page(
             (
+                "2025-06-10T23:54:00+00:00", 4.0, "Provisional",
+                None, "2025-06-11T00:02:00+00:00"
+            ),
+            (
                 "2025-06-01T00:06:00+00:00", 3.2, "Approved",
                 ["FORCEINTERPOLATION"],
                 "2025-06-10T20:00:00+00:00"
-            ),
-            (
-                "2025-06-10T23:54:00+00:00", 4.0, "Provisional",
-                None, "2025-06-11T00:02:00+00:00"
             )
         )
     )
     series = gardiner()
 
     assert series.fetch().added == 2
+    assert read_parquet(series.ranges.files[-1])["time"].is_sorted()
     assert session.calls[0]["params"]["last_modified"] == (
         "2025-06-01T00:14:00.000001+00:00/.."
     )
@@ -3112,8 +3113,7 @@ def test_a_usgs_gauge_whose_request_changed_or_under_refresh_is_fetched_whole_ag
     answering(UsgsTimeSeries, usgs_series("2025-06-05T00:00:00+00:00"))
     session = answering(UsgsPage, usgs_page(reading))  # prose: ignore[inlinable-bindings]
     series  = gardiner(altitude=-0.9 if refresh else -0.8)
-    series.fetch(refresh=refresh)
-
+    assert series.fetch(refresh=refresh).new == int(not refresh)
     assert "time" in session.calls[0]["params"]
     assert series.ranges.held == [Range(
         end   = utc(2025, 6, 10, 13, 45),

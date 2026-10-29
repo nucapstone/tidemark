@@ -237,7 +237,8 @@ def test_an_extent_counts_as_new_where_it_holds_a_reading_past_the_newest_held(
             ],
             id = "two runs"
         ),
-        param(utc(2025, 6, 9), [], id = "none modified since")
+        param(utc(2025, 6, 9), [], id = "none modified since"),
+        param(utc(2025, 6, 8), [], id = "none modified after")
     ]
 )
 def test_a_usgs_gauge_finds_each_run_of_days_holding_a_reading_modified_since(
