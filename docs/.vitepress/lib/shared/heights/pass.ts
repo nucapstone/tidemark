@@ -1,9 +1,12 @@
 import type { Point }           from '@tidemark/kit/drawing'
+import { useMemoize }           from '@vueuse/core'
 import { deviation }            from 'd3-array'
 import { randomInt, randomLcg } from 'd3-random'
 
-import shipped     from '../../rendered/example.json' with { type: 'json' }
-import { HEIGHTS } from './schemas.ts'
+import shipped            from '../../rendered/example.json' with { type: 'json' }
+import { recent }         from './recent.ts'
+import { HEIGHTS }        from './schemas.ts'
+import { median, spread } from './statistics.ts'
 
 /**
  * How the samples of a pass reduce to one height, as `Reduction` in
@@ -19,13 +22,13 @@ export type Reduction = 'clipped' | 'median'
  * error.
  */
 export interface Reduced {
-  analytic  : number
-  bootstrap : number
-  count     : number
-  height    : number
-  kept      : readonly boolean[]
-  spread    : number
-  swot      : number | null
+  readonly analytic  : number
+  readonly bootstrap : number
+  readonly count     : number
+  readonly height    : number
+  readonly kept      : readonly boolean[]
+  readonly spread    : number
+  readonly swot      : number | null
 }
 
 /**
@@ -72,17 +75,18 @@ export interface Selected {
 }
 
 /**
+ * The most reductions `reductionOf` holds, enough for a reader to step the
+ * radius and the coast distance each through every setting under both
+ * reductions, at about 13 KB a reduction on average and 28 KB at most, where
+ * every sample of the pass is usable, so about 3.5 MB at most.
+ */
+export const HELD = 128
+/**
  * How many pixels of the Unsmoothed file share one resolution cell, since each
  * pixel of 250 meters is a quarter of a cell of 500 meters (JPL D-56407
  * §4.1.3), so a quarter of the samples count as independent.
  */
 const OVERSAMPLED = 4
-/**
- * The scale that turns a median absolute deviation into a standard deviation
- * over normally distributed values, 1/Φ⁻¹(3/4), which `Reduction.deviation`
- * takes from scipy as `normal`.
- */
-const NORMAL = 1.482_602_218_505_602
 
 /**
  * The pass the page draws, as `Example.document` in `tidemark.swot.example`
@@ -129,6 +133,20 @@ export const SAMPLES: readonly Sample[] = celled()
 export const SURFACES: readonly string[] = [...new Set(SAMPLES.map(sample => sample.surface))].toSorted()
 
 /**
+ * The pass reduced under `settings` by `reduced`, made once for each coast
+ * distance, radius, reduction, and list of surfaces whatever its `fewest`,
+ * which slide 6 of the talk and the heights widget both read, and held among
+ * the `HELD` reductions read or made most recently, as `recent` keeps them.
+ */
+export const reductionOf = useMemoize(
+  (settings: Settings): Reduced => reduced(selected(settings).usable, settings.reduction, RESAMPLES),
+  {
+    cache  : recent<Reduced>(HELD),
+    getKey : ({ coast, radius, reduction, surfaces }) => JSON.stringify([coast, radius, reduction, surfaces])
+  }
+)
+
+/**
  * The corners of a sample's cell, east and north of the gauge in meters,
  * reaching half a line either way along the track and as far as `left` and
  * `right` across it.
@@ -155,26 +173,6 @@ export const centimeters = (meters: number | null): string => meters === null ? 
 export function edge(): [Point, Point] {
   const lines = SAMPLES.map(sample => sample.line)
   return [Math.min(...lines) - 20, Math.max(...lines) + 20].map(line => placed(line, PASS.edge)) as [Point, Point]
-}
-
-/**
- * The median of `values`, the mean of the middle two where they are even in
- * number, read by sorting them as a typed array, which over the bootstrap's
- * resamples runs about three times faster than `median` in `d3-array`.
- */
-export function median(values: ArrayLike<number>): number {
-  const sorted = Float64Array.from(values).toSorted()
-  const middle = sorted.length >> 1
-  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
-}
-
-/**
- * The spread of `values` as a standard deviation, read as their median
- * absolute deviation scaled to equal it over normally distributed values.
- */
-export function spread(values: readonly number[]): number {
-  const middle = median(values)
-  return NORMAL * median(values.map(value => Math.abs(value - middle)))
 }
 
 /**

@@ -78,15 +78,6 @@ describe('the selection', () => {
 })
 
 describe('the reduction', () => {
-  it('takes the median, the mean of the middle two where the count is even', () => {
-    expect(pass.median([3, 1, 2])).toBe(2)
-    expect(pass.median([4, 1, 3, 2])).toBe(2.5)
-  })
-
-  it('reads the spread as the median absolute deviation scaled to a standard deviation', () => {
-    expect(pass.spread([1, 2, 3, 4, 100])).toBeCloseTo(1.482_602, 5)
-  })
-
   it.each([
     ['median', [true, true, true, true, true, true]],
     ['clipped', [true, true, true, true, true, false]]
@@ -114,6 +105,32 @@ describe('the reduction', () => {
   it('reduces the real pass at the default settings to the median of its usable samples', () => {
     const reduced = pass.reduced(pass.selected(pass.DEFAULTS).usable, 'median', 100)
     expect(reduced.height).toBeCloseTo(-24.009, 3)
+  })
+})
+
+describe('the reductions the talk and the widget share', () => {
+  it.each([
+    { name: 'the default settings', settings: pass.DEFAULTS },
+    { name: 'the clipped reduction', settings: { ...pass.DEFAULTS, reduction: 'clipped' } }
+  ] as const)(
+    'reduces the pass under $name as a fresh reduction does, and gives that one again for equal settings',
+    ({ settings }) => {
+      const reduced = pass.reductionOf(settings)
+      const fresh   = pass.reduced(pass.selected(settings).usable, settings.reduction, pass.RESAMPLES)
+      const equal   = { ...settings, fewest: settings.fewest + 1, surfaces: [...settings.surfaces] }
+      expect(reduced).toStrictEqual(fresh)
+      expect(pass.reductionOf(equal)).toBe(reduced)
+    }
+  )
+
+  it('holds the `HELD` reductions read or made most recently, dropping the one read longest ago', () => {
+    const { cache, generateKey } = pass.reductionOf
+    const filled                 = Array.from({ length: pass.HELD }, (_, at) => `filled ${at}`)
+    const made                   = pass.reductionOf(pass.DEFAULTS)
+    for (const key of filled) cache.set(key, made)
+    expect(cache.has(generateKey(pass.DEFAULTS))).toBe(false)
+    expect(filled.every(key => cache.has(key))).toBe(true)
+    for (const key of filled) cache.delete(key)
   })
 })
 

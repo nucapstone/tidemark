@@ -3,8 +3,10 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
+import { states } from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
 import * as pass                                      from '../../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }                                    from '../../../../lib/shared/heights/schemas.ts'
+import { median }                                     from '../../../../lib/shared/heights/statistics.ts'
 import { PassHeights }                                from '../../../../theme/components/heights/heights.ts'
 import { optionsIn, pick, pickedIn, stateOf, stepOn } from '../../../common/harness/controls.ts'
 import { test }                                       from '../../../common/harness/mounting.ts'
@@ -37,7 +39,7 @@ describe('the pass heights widget', () => {
   test('opens on the default settings, reading out the height of the usable samples', () => {
     const widget = mount(PassHeights)
     const usable = pass.selected(pass.DEFAULTS).usable
-    expect(readOf(widget, 'Height')).toBe(`${pass.median(usable.map(sample => sample.height)).toFixed(3)} m`)
+    expect(readOf(widget, 'Height')).toBe(`${median(usable.map(sample => sample.height)).toFixed(3)} m`)
     expect(readOf(widget, 'Kept')).toMatch(new RegExp(`^${usable.length} of ${usable.length} usable`, 'u'))
     expect(pickedIn(widget).text()).toBe('Median')
     expect(widget.findAll('[data-switch-root]').map(one => [one.text(), one.attributes('data-state')])).toStrictEqual(
@@ -78,11 +80,20 @@ describe('the pass heights widget', () => {
   })
 })
 
+describe('the reduction the widget reads', () => {
+  test('makes on opening the reduction slide 6 reads on its second beat, which takes its defaults', () => {
+    pass.reductionOf.delete(pass.DEFAULTS)
+    mount(PassHeights)
+    const made = pass.reductionOf.cache.get(pass.reductionOf.generateKey(pass.DEFAULTS))
+    expect(states()[1]!.red).toBe(made)
+  })
+})
+
 describe('the height against distance', () => {
   test('draws each sample past the height scale as an arrow at its edge, and one row for the spread and each uncertainty', () => {
     const widget = mount(PassHeights)
     const usable = pass.selected(pass.DEFAULTS).usable
-    const height = pass.median(usable.map(sample => sample.height))
+    const height = median(usable.map(sample => sample.height))
     const past   = usable.filter(sample => Math.abs(sample.height - height) > HEIGHTS.scatter.reach)
     expect(past.length).toBeGreaterThan(0)
     expect(widget.findAll('.tm-heights-beyond')).toHaveLength(past.length)

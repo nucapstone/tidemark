@@ -13,9 +13,7 @@ while IFS= read -r script; do
   uv audit --locked --script "$script"
 done < <(grep -lr '^# /// script' .mise/tasks)
 frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
-bun audit \
-  --cwd docs \
-  --ignore GHSA-vfj7-8cjw-p6xm # braces 3.0.3 is its newest release, and Stylelint expands only the globs site:lint passes it
+bun audit --cwd docs
 mkdir -p "${snapshot%/*}"
 : > "$snapshot"
 trap restore EXIT

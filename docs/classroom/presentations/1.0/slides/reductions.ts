@@ -49,15 +49,16 @@ const PLAN = [
 ] as const satisfies readonly State['step'][]
 
 /**
- * Each beat's reduction, made once from the widget's helpers, and the moment
- * each sample a beat takes away goes: as the closing reach ring passes it, as
- * a front runs out from the gauge for the shore's kilometer, or in turn from
- * the median's far tails, all on one even ease.
+ * Each beat's reduction, as `pass.reductionOf` holds it for the beat's
+ * settings, and the moment each sample a beat takes away goes: as the closing
+ * reach ring passes it, as a front runs out from the gauge for the shore's
+ * kilometer, or in turn from the median's far tails, all on one even ease.
  */
 export function states(): State[] {
   const made = PLAN.map(step => {
-    const chosen = pass.selected({ ...pass.DEFAULTS, ...step, surfaces: [...pass.DEFAULTS.surfaces] })
-    const red    = pass.reduced(chosen.usable, step.reduction, pass.RESAMPLES)
+    const settings = { ...pass.DEFAULTS, ...step, surfaces: [...pass.DEFAULTS.surfaces] }
+    const chosen   = pass.selected(settings)
+    const red      = pass.reductionOf(settings)
     return {
       kept   : new Set(chosen.usable.filter((_, k) => red.kept[k])),
       red,
