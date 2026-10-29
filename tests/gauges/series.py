@@ -24,13 +24,13 @@ from urllib.parse       import unquote
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import KEY, SeriesSchema
 from tidemark.gauges.ranges     import Extent, Range, Ranges, Tally
-from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, Fetched, UsgsLocation, UsgsPage
-from tidemark.gauges.schemas    import UsgsTimeSeries
+from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.gauges.series     import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month, Series
 from tidemark.gauges.series     import UsgsSeries
 from tidemark.geodesy.datums    import Datum
 from tidemark.identity.terminal import Item, Status
 from tidemark.pipeline.config   import Span
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.store     import Evidence, Replacements, Store
 
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
@@ -43,7 +43,6 @@ VERIFIED_EDGES: list[CoopsReading] = [
     ("2025-03-01 00:00", 1.0, "v"),
     ("2025-03-31 23:54", 1.0, "v")
 ]
-
 # `GARDINER_JUNE` holds a provisional reading at Gardiner at midnight on each of
 # the first three days of June 2025, each modified eight minutes after it.
 GARDINER_JUNE: list[UsgsReading] = [

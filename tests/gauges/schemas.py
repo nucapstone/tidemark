@@ -1,11 +1,3 @@
-"""
-Pins the record each service answers with, covering the request it sends,
-the session each thread sends it through, the refusals it sends again and
-the waits between, the pool its requests go through, the values it reads
-back, and what it does with an answer it cannot read, beside the codes each
-flag column pairs with a name.
-"""
-
 from common.series       import utc
 from common.services     import (
     Answered,
@@ -29,19 +21,17 @@ from concurrent.futures  import ThreadPoolExecutor
 from datetime            import datetime
 from inspect             import getmembers, isclass
 from pydantic            import BaseModel, ValidationError
-from pytest              import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
+from pytest              import MonkeyPatch, approx, mark, param, raises
 from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, ReadTimeout, RequestException
 from requests.exceptions import ChunkedEncodingError, SSLError
 from socket              import gaierror
 from ssl                 import SSLError as Untrusted
 from tenacity            import wait
-from threading           import Barrier
 from urllib.parse        import urlsplit
 
-from tidemark.gauges         import pacing, schemas
+from tidemark.gauges         import schemas
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY, QartodFlag, StationSchema
-from tidemark.gauges.pacing  import Pace
 from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsFetched,
@@ -54,7 +44,6 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
-    Fetched,
     HohonuStation,
     Positioned,
     UsgsFetched,
@@ -63,28 +52,14 @@ from tidemark.gauges.schemas import (
     UsgsPage,
     UsgsTimeSeries
 )
-from tidemark.gauges.vendors  import Vendor
-from tidemark.geodesy.datums  import Datum
-from tidemark.swot.aviso      import AvisoPass
-from tidemark.swot.exceptions import Truncated
-from tidemark.swot.schemas    import OpendapPass
-
-
-@fixture
-def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int, int]]:
-    """
-    Poses the process's limit on open files as the soft and hard pair a case
-    names through an indirect parameter, and records each limit a pool sets
-    in its place.
-
-    Returns:
-        The limits set, in the order they were set.
-    """
-    applied = []
-    monkeypatch.setattr(schemas, "getrlimit", lambda kind: request.param)
-    monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
-
-    return applied
+from tidemark.gauges.vendors   import Vendor
+from tidemark.geodesy.datums   import Datum
+from tidemark.services         import pacing
+from tidemark.services.pacing  import Pace
+from tidemark.services.schemas import Fetched
+from tidemark.swot.aviso       import AvisoPass
+from tidemark.swot.exceptions  import Truncated
+from tidemark.swot.schemas     import OpendapPass
 
 
 @mark.parametrize("block", ["datums", "details"])
@@ -637,15 +612,6 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
-def test_a_pool_for_no_request_still_holds_one_thread():
-    """
-    Asserts that a pool opened for no request still runs one, since a pool
-    of no thread cannot be opened.
-    """
-    with Fetched.pool(0) as pool:
-        assert pool.submit(int).result() == 0
-
-
 def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
     answering   : Answering,
     monkeypatch : MonkeyPatch,
@@ -1138,56 +1104,6 @@ def test_coops_roster_keeps_the_maine_stations(answering: Answering):
     )
 
     assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
-
-
-@mark.parametrize(
-    ("requests", "running", "limits", "raised"),
-    [
-        (64, 0, (256, 10_000), []),
-        (512, 0, (256, 10_000), [(1152, 10_000)]),
-        (64, 100, (256, 10_000), [(456, 10_000)]),
-        (512, 0, (256, 1000), [(1000, 1000)]),
-        (512, 0, (4096, 10_000), [])
-    ],
-    ids = [
-        "the default fits", "raised", "raised for the threads running",
-        "held to the hard limit", "already high"
-    ],
-    indirect = ["limits"]
-)
-def test_a_pool_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
-    limits      : list[tuple[int, int]],
-    monkeypatch : MonkeyPatch,
-    raised      : list[tuple[int, int]],
-    requests    : int,
-    running     : int
-):
-    """
-    Asserts that a pool raises the process's soft limit on open files to two
-    for each request it sends and for each thread already running, such as
-    those of another pool open beside it, and 128 more, no further than the
-    hard limit, and leaves a limit already that high as it stands.
-    """
-    monkeypatch.setattr(schemas, "active_count", lambda: running)
-    Fetched.pool(requests).shutdown()
-
-    assert limits == raised
-
-
-@mark.parametrize("requests", [1, 24])
-def test_a_pool_holds_a_thread_for_each_request_so_all_are_in_flight_at_once(
-    requests: int
-):
-    """
-    Asserts that a pool runs every request it is opened for at once, each
-    waiting until every other has started before any finishes.
-    """
-    met = Barrier(requests, timeout=10)
-
-    with Fetched.pool(requests) as pool:
-        waits = [pool.submit(met.wait) for _ in range(requests)]
-
-    assert sorted(each.result() for each in waits) == list(range(requests))
 
 
 def test_each_record_asks_the_address_and_query_its_service_documents(

@@ -47,10 +47,11 @@ from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
 from tidemark.docs.talks          import Talk
-from tidemark.gauges              import pacing
 from tidemark.gauges.catalog      import Catalog
-from tidemark.gauges.pacing       import Pace
-from tidemark.gauges.schemas      import CoopsInventory, Fetched
+from tidemark.gauges.schemas      import CoopsInventory
+from tidemark.services            import pacing
+from tidemark.services.pacing     import Pace
+from tidemark.services.schemas    import Fetched
 from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas

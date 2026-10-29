@@ -38,12 +38,13 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import Instant, KEY
 from tidemark.gauges.ranges     import Extent, Range
-from tidemark.gauges.schemas    import Fetched, UsgsLocation
+from tidemark.gauges.schemas    import UsgsLocation
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Credit, Pack
 from tidemark.storage.store     import Evidence, Replacements, Store
 from tidemark.swot.schemas      import Granule, Listing, Subset

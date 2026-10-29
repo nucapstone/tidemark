@@ -18,12 +18,12 @@ from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark,
 
 from tidemark.gauges.catalog       import Catalog
 from tidemark.gauges.frames        import KEY
-from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.exceptions   import Unverified
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange
 from tidemark.geodesy.sphere       import Position
 from tidemark.pipeline.config      import PipelineConfig
+from tidemark.services.schemas     import Fetched
 from tidemark.storage.store        import Store
 from tidemark.swot.schemas         import Reach
 

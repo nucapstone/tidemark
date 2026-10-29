@@ -23,12 +23,13 @@ from typing             import ClassVar, Self
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
 from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
-from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables, Fetched
+from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.gauges.schemas    import UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.geodesy.datums    import Datum
 from tidemark.identity.terminal import Item, Notice, Status
 from tidemark.pipeline.config   import Days, Identifier, Names
 from tidemark.pipeline.runs     import Revision
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Credit, Pack
 from tidemark.storage.store     import Evidence, Fingerprint, Replacements, Request, Source, Store
 
@@ -1572,27 +1573,34 @@ class UsgsSeries(RequestedSeries):
             start   = UsgsTimeSeries.from_location(self.usgs_id).begin or now
         )
 
-        with Fetched.pool(len(windows)) as requests:
-            for answer in [
-                requests.submit(
-                    self.request.save,
-                    self.ranges.unfinished(window),
-                    self.provenance,
-                    time = window.interval
-                )
-                for window in windows
-            ]:
-                answer.result()
+        answered = list(Fetched.sent(windows, self.window))
 
         for held in self.ranges.files:
             held.unlink()
 
-        kept = [extent for window in windows if (extent := self.ranges.keep(window))]
+        for window in windows:
+            self.ranges.keep(window)
 
         return self.counted(
-            sum(extent.rows for extent in kept),
-            new     = sum(extent.past(last) for extent in kept),
+            sum(extent.rows for extent in answered),
+            new     = sum(extent.past(last) for extent in answered),
             revised = self.revised(windows, last, newest, now)
+        )
+
+    def window(self, asked: Range) -> Extent:
+        """
+        Saves every reading of the window `asked` covers under the name
+        `Ranges.unfinished` gives it, its footer recording `provenance`, as
+        `UsgsRequest.save` sets out.
+
+        Returns:
+            How many readings the window holds and the instants of its first
+            and newest.
+        """
+        return self.request.save(
+            self.ranges.unfinished(asked),
+            self.provenance,
+            time = asked.interval
         )
 
 

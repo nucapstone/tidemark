@@ -212,7 +212,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `startup`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `services`, `startup`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | A hyphenated list of thematic changes, each opening on a verb and capped near **15 words** counting a backticked token as one |
 | Bullet casing | Capitalized, unless the bullet opens with a backticked identifier (*`gh issue develop`*) or another lowercase-required token |
@@ -490,11 +490,12 @@ Each worktree is the repository:
 │                                 deployment
 ├── src/tidemark/                 A namespace package holding nothing at its root, one subpackage
 │                                 per subject (citations, cli, credentials, docs, gauges, geodesy,
-│                                 identity, matchup, pipeline, repo, startup, storage, swot), each
-│                                 landing with its first module and splitting by role inside, so
-│                                 schemas.py holds that subject's typed records, frames.py the
-│                                 pandera schema for each table it writes, and exceptions.py each
-│                                 exception it raises. Within it, identity/ holds the palette, the
+│                                 identity, matchup, pipeline, repo, services, startup, storage,
+│                                 swot), each landing with its first module and splitting by role
+│                                 inside, so schemas.py holds that subject's typed records,
+│                                 frames.py the pandera schema for each table it writes, and
+│                                 exceptions.py each exception it raises. Within it, identity/
+│                                 holds the palette, the
 │                                 one declaration of every color and of the role each takes under
 │                                 each scheme, beside every other design value the site reads and
 │                                 the faces it ships under fonts/, which docs:render writes out for

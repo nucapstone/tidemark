@@ -86,6 +86,8 @@ src/tidemark/
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── pipeline/       The typed config, the Hamilton driver and the Parquet adapters it registers, and the record of each run
 ├── repo/           The checks repo:audit runs and the checkout they read
+├── services/       The request every source sends, the pace each host's refusals set,
+│                   and the pool every fan-out shares
 ├── startup/        The entry point setting how every interpreter of the environment
 │                   loads its imports
 ├── storage/        The data/ directory per source, the manifest each fetch writes, and the

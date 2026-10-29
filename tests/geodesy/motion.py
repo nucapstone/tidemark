@@ -12,11 +12,11 @@ from numpy           import array, degrees
 from polars          import DataFrame
 from pytest          import approx, fixture, mark, raises
 
-from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.motion       import MidasTable
 from tidemark.geodesy.realizations import FrameChange
 from tidemark.pipeline.config      import PipelineConfig
+from tidemark.services.schemas     import Fetched
 from tidemark.storage.store        import Store
 from tidemark.swot.schemas         import Reach
 

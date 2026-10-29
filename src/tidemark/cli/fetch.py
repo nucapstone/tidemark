@@ -31,7 +31,6 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
-from tidemark.gauges.schemas     import Fetched
 from tidemark.gauges.series      import CoopsSeries, Fetch, RequestedSeries, UsgsSeries
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
@@ -40,6 +39,7 @@ from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
 from tidemark.pipeline.config    import Level, Variant
+from tidemark.services.schemas   import Fetched
 from tidemark.storage.releases   import Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks

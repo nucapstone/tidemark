@@ -31,8 +31,8 @@ from typing           import BinaryIO, ClassVar, Self
 from urllib.parse     import urlparse
 
 from tidemark.citations.schemas  import Bibliography
-from tidemark.gauges.schemas     import Fetched
 from tidemark.identity.terminal  import Status, Unit, indented
+from tidemark.services.schemas   import Fetched
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.store      import Fingerprint, Store
 

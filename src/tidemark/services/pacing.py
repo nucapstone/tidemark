@@ -1,10 +1,10 @@
 """
-Holds `Pace`, how many requests one host takes at once and when it takes the
-next, which only that host's refusals set. Every request a service record
-in `tidemark.gauges.schemas` sends goes through the pace of its host, which
+Holds `Pace`, how many requests one host takes at once and when it takes
+the next, which only that host's refusals set. Every request `Fetched` in
+`tidemark.services.schemas` sends goes through the pace of its host, which
 covers what `tidemark fetch gauges` and `tidemark catalog` ask each service
-for and what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service and
-AVISO's THREDDS server for.
+for, what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service and AVISO's
+THREDDS server for, and what every other fetch and check asks its own.
 """
 
 from collections.abc    import Callable, Iterator

@@ -23,8 +23,8 @@ from requests    import HTTPError, Session
 from typing      import ClassVar, Self
 from unicodedata import combining, normalize
 
-from tidemark.gauges.schemas import Fetched, Retrieved
-from tidemark.storage.store  import Store
+from tidemark.services.schemas import Fetched, Retrieved
+from tidemark.storage.store    import Store
 
 
 class Named(Retrieved):

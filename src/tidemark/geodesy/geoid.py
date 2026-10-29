@@ -14,9 +14,9 @@ from polars    import DataFrame, col
 from pyproj    import Transformer
 from typing    import ClassVar
 
-from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.identity.terminal  import Item, Sheet
+from tidemark.services.schemas   import Fetched
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Download, Source, Store
 

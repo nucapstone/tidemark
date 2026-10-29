@@ -30,10 +30,10 @@ from unittest.mock       import Mock, call
 from xarray              import DataTree, concat, open_dataset, open_datatree
 from xarray.testing      import assert_identical
 
-from tidemark.gauges.schemas    import Fetched
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item
 from tidemark.pipeline.config   import Level, PipelineConfig, Quality, Variant
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Pack, Seeded
 from tidemark.storage.store     import Evidence, Replacement, Replacements, Store
 from tidemark.swot              import schemas
