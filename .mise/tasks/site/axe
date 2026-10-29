@@ -1,20 +1,11 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "axe"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/ after checking on Linux that the libraries it loads are installed"
+#MISE description = "Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/"
 #MISE dir         = "docs"
 
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/../.cache/playwright"
-browser=chromium-headless-shell
-playwright=node_modules/.bin/playwright-core
-"$playwright" install "$browser" > /dev/null
-if [[ "$(uname)" == Linux ]]; then
-  report=$("$playwright" install-deps --dry-run "$browser") || {
-    echo "$report"
-    echo "Install them through .mise/tasks/shipyard/Containerfile, which shipyard:serve builds its image from, or on a Linux machine of your own through \`sudo $playwright install-deps $browser\` run from docs/"
-    exit 1
-  }
-fi
+node_modules/.bin/playwright-core install chromium-headless-shell > /dev/null
 
 node --input-type=module <<'NODE'
 import { existsSync, globSync, statSync } from "node:fs"

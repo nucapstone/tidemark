@@ -1,4 +1,4 @@
-# `shipyard:serve` builds this on `SHIPYARD_IMAGE`, the runner image `.mise/config.toml` pins by digest, passing as `PLAYWRIGHT` the release of `playwright-core` that `docs/package.json` pins
+# `shipyard:serve` builds this on `SHIPYARD_IMAGE`, the runner image `.mise/config.toml` pins by digest
 ARG SHIPYARD_IMAGE
 FROM ${SHIPYARD_IMAGE}
 
@@ -7,8 +7,20 @@ FROM ${SHIPYARD_IMAGE}
 USER root
 RUN apt-get update && apt-get install --no-install-recommends --yes build-essential zstd
 
-# playwright-core: the packages its `install-deps` names for `chromium-headless-shell`, which `site:axe` launches, run through the `npx` GitHub's runner image carries for JavaScript actions
-ARG PLAYWRIGHT
-RUN PATH="/home/runner/externals/node24/bin:$PATH" npx --yes "playwright-core@$PLAYWRIGHT" install-deps chromium-headless-shell \
- && rm --force --recursive /root/.npm /tmp/node-compile-cache /var/lib/apt/lists/*
+# fontconfig-config: `/etc/fonts/fonts.conf` and the DejaVu faces it depends on, which Chromium falls back to for a glyph the site's faces lack, aborting where no font is configured
+# libasound2t64 through libxrandr2: the libraries `chrome-headless-shell` links against that the runner image lacks, the headless Chromium `site:axe` launches
+RUN apt-get update && apt-get install --no-install-recommends --yes \
+ fontconfig-config \
+ libasound2t64 \
+ libatk1.0-0t64 \
+ libatspi2.0-0t64 \
+ libgbm1 \
+ libnspr4 \
+ libnss3 \
+ libxcomposite1 \
+ libxdamage1 \
+ libxfixes3 \
+ libxkbcommon0 \
+ libxrandr2 \
+ && rm --force --recursive /var/lib/apt/lists/*
 USER runner

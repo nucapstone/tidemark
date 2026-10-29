@@ -99,13 +99,6 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             path for path in folder.iterdir() if path.is_file() and access(path, X_OK)
         )
 
-    @property
-    def site(self) -> dict[str, str]:
-        """
-        Reads every package `docs/package.json` pins for the site.
-        """
-        return self.parsed("docs/package.json")["devDependencies"]
-
     @cached_property
     def standalone(self) -> dict[Path, dict]:
         """
