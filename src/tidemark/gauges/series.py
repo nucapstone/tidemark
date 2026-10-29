@@ -1372,7 +1372,7 @@ class UsgsSeries(RequestedSeries):
             "When using information from USGS information products, publications, "
             "or websites, we ask that proper credit be given."
         ),
-        source = "USGS Water Data API",
+        source = "the USGS Water Data API",
         terms  = (
             "https://www.usgs.gov/information-policies-and-instructions/"
             "copyrights-and-credits"
