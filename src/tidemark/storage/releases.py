@@ -31,8 +31,8 @@ from typing           import BinaryIO, ClassVar, Self
 from urllib.parse     import urlparse
 
 from tidemark.citations.schemas  import Bibliography
-from tidemark.gauges.schemas     import Fetched
 from tidemark.identity.terminal  import Status, Unit, indented
+from tidemark.services.schemas   import Fetched
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.store      import Fingerprint, Store
 
@@ -215,6 +215,7 @@ class Pack(StrEnum):
     SWOT_EXPERT        = "swot-expert"
     SWOT_L3_UNSMOOTHED = "swot-l3-unsmoothed"
     SWOT_UNSMOOTHED    = "swot-unsmoothed"
+    USGS               = auto()
 
     @property
     def asset(self) -> str:
@@ -245,7 +246,8 @@ class Pack(StrEnum):
             Pack.GNSS               : ("NGL", Unit.TABLE),
             Pack.SWOT_EXPERT        : ("Level 2 Expert", Unit.PASS),
             Pack.SWOT_L3_UNSMOOTHED : ("Level 3 Unsmoothed", Unit.PASS),
-            Pack.SWOT_UNSMOOTHED    : ("Level 2 Unsmoothed", Unit.PASS)
+            Pack.SWOT_UNSMOOTHED    : ("Level 2 Unsmoothed", Unit.PASS),
+            Pack.USGS               : ("USGS", Unit.RANGE)
         }[self]
 
     def compared(
@@ -303,7 +305,8 @@ class Pack(StrEnum):
             Pack.GNSS               : "data:fetch:gnss",
             Pack.SWOT_EXPERT        : "data:fetch:swot --yes",
             Pack.SWOT_L3_UNSMOOTHED : "data:fetch:swot l3 --yes",
-            Pack.SWOT_UNSMOOTHED    : "data:fetch:swot --yes"
+            Pack.SWOT_UNSMOOTHED    : "data:fetch:swot --yes",
+            Pack.USGS               : "data:fetch:gauges"
         }[self]
 
         return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"

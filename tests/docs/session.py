@@ -32,9 +32,17 @@ cd tidemark
 tidemark
 ```
 """
-# The tools the cases pin, out of order, as `.mise/config.toml` may declare them.
+# The tools the cases pin, reversed, as `.mise/config.toml` may declare them.
 PINS = Pins(
-    tools = {"uv": "0.12.23", "python": "3.14.8", "aqua:lycheeverse/lychee": "0.24.2"}  # prose: skip
+    tools = dict(
+        reversed(
+            {
+                "aqua:lycheeverse/lychee": "0.24.2",
+                "python" : "3.14.8",
+                "uv"     : "0.12.23"
+            }.items()
+        )
+    )
 )
 
 

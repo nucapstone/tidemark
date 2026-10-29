@@ -18,12 +18,12 @@ from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark,
 
 from tidemark.gauges.catalog       import Catalog
 from tidemark.gauges.frames        import KEY
-from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.exceptions   import Unverified
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange
 from tidemark.geodesy.sphere       import Position
 from tidemark.pipeline.config      import PipelineConfig
+from tidemark.services.schemas     import Fetched
 from tidemark.storage.store        import Store
 from tidemark.swot.schemas         import Reach
 
@@ -88,10 +88,10 @@ def test_fetch_writes_the_grid_beside_the_request_that_filled_it(
     address, leaves no `.part` file beside it, and records the request as
     the directory's manifest.
     """
-    session = answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, Answered(content=b"grid"))
 
     assert grid.fetch()
-    assert [call["url"] for call in session.calls] == [grid.address]
+    assert [call["url"] for call in answering.calls(Fetched)] == [grid.address]
     assert grid.path.name == "us_noaa_g2018u0.tif"
     assert grid.path.read_bytes() == b"grid"
     assert sorted(path.name for path in grid.directory.iterdir()) == [
@@ -127,11 +127,11 @@ def test_a_refresh_downloads_the_grid_it_holds_again(
     the directory already holds it under the same request, checking the new
     bytes against the digest before writing them over the grid held.
     """
-    session = answering(Fetched, Answered(content=b"grid"), Answered(content=b"grid"))
+    answering(Fetched, Answered(content=b"grid"), Answered(content=b"grid"))
     grid.fetch()
 
     assert grid.fetch(refresh=True)
-    assert len(session.calls) == 2
+    assert len(answering.calls(Fetched)) == 2
 
 
 @mark.usefixtures("data")

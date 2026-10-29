@@ -9,14 +9,14 @@ test open a network connection only when it carries the `network` mark, and
 the worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator, Mapping, Sequence
+from collections.abc    import Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
-from common.releases    import Releasing, viewed
-from common.services    import Answered, Answering, Recorded
+from common.releases    import Releasing
+from common.services    import Answering, responded
 from common.tasks       import Lister, ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
@@ -30,9 +30,9 @@ from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
 from pytest_subprocess  import FakeProcess
-from pytest_subprocess.fake_popen import FakePopen
-from shutil           import copyfile
-from syrupy.assertion import SnapshotAssertion
+from requests           import PreparedRequest, Response
+from requests.adapters  import HTTPAdapter
+from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from task_io       import GhCall
 from tempfile      import mkdtemp
@@ -47,11 +47,11 @@ from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
 from tidemark.docs.talks          import Talk
-from tidemark.gauges              import pacing
 from tidemark.gauges.catalog      import Catalog
-from tidemark.gauges.pacing       import Pace
-from tidemark.gauges.schemas      import CoopsInventory, Fetched
-from tidemark.storage.releases    import Pack
+from tidemark.gauges.schemas      import CoopsInventory
+from tidemark.services            import pacing
+from tidemark.services.pacing     import Pace
+from tidemark.services.schemas    import Fetched
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.aviso          import AvisoPass
@@ -108,11 +108,12 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     login: tuple[str, ...] = (
-        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
+        "API_USGS_PAT", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
+        "EARTHDATA_USERNAME", "NETRC"
     )
     """
-    The variables holding a NASA Earthdata login, and `NETRC`, which names
-    the file `earthaccess` reads a saved login from.
+    The variables holding a NASA Earthdata login or a USGS key, and `NETRC`,
+    which names the file every login reads a saved login from.
     """
 
     prompts: tuple[str, ...] = ("CI", "MISE_YES")
@@ -151,19 +152,10 @@ def answering(monkeypatch: MonkeyPatch) -> Answering:
     undone when the test ends so no patch reaches the next one.
 
     Returns:
-        A function pointing a record's session at a stand-in that returns
-        each response given and records every call.
+        The stand-in pointing each record's session at the responses a test
+        gives, which reads back every call each record sent.
     """
-    def point(record: type[BaseModel], *answers: Answered) -> Recorded:
-        """
-        Points `record`'s session at a stand-in answering with `answers`.
-        """
-        session = Recorded.answering(*answers)
-        monkeypatch.setattr(record, "connection", classmethod(lambda cls: session))
-
-        return session
-
-    return point
+    return Answering(monkeypatch)
 
 
 @fixture
@@ -541,88 +533,28 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
     no case reaches GitHub.
 
     Yields:
-        A function registering, in a context stacked over every earlier
-        one so it answers first, the published releases `skipped` names,
-        newest first and carrying the tars `others` names alone, then
-        release `0.4.0` where `carried` names a tar, published `days` days
-        ago and carrying each tar `carried` names, whole or in pieces,
-        each file downloaded alone as the one given of its name and listed
-        under the digest `digest` names or its own, or the listing as one
-        `gh` refuses with the line `refused` names, each answering once
-        for every tar a command can seed from. It returns the context,
-        whose `calls` a case reads.
+        The stand-in registering the releases a case names, as `Releasing`
+        sets out, and reading back the calls it answered.
     """
     fp.allow_unregistered(True)
 
-    def downloaded(run: FakePopen, *, files: Mapping[str, Path]):
-        """
-        Copies the one file `gh release download` names in its `--pattern`
-        into the directory it names in its `--dir`.
-        """
-        name = run.args[run.args.index("--pattern") + 1]
-
-        copyfile(files[name], Path(run.args[run.args.index("--dir") + 1]) / name)
-
     with ExitStack() as stack:
-
-        def answer(
-            *,
-            carried : Mapping[Pack, Sequence[Path]] = {},
-            days    : int        = 2,
-            digest  : str | None = None,
-            others  : Mapping[Pack, Sequence[Path]] = {},
-            refused : str | None      = None,
-            skipped : tuple[str, ...] = ()
-        ) -> FakeProcess:
-            """
-            Registers the releases a seed reads, as the fixture sets out.
-            """
-            process = stack.enter_context(fp.context())
-            process.allow_unregistered(True)
-            tags = [*skipped, *(["0.4.0"] if carried else [])]
-
-            process.register(
-                ["gh", "release", "list", fp.any()],
-                occurrences = len(Pack),
-                returncode  = int(refused is not None),
-                stderr      = refused or "",
-                stdout      = "".join(f"{tag}\n" for tag in tags)
-            )
-            for tag in tags:
-                process.register(
-                    ["gh", "release", "view", tag, fp.any()],
-                    occurrences = len(Pack),
-                    stdout      = viewed(
-                        carried if tag == "0.4.0" else others,
-                        days   = days,
-                        digest = digest,
-                        tag    = tag
-                    )
-                )
-            files = {path.name: path for paths in carried.values() for path in paths}
-            process.register(
-                ["gh", "release", "download", fp.any()],
-                callback        = downloaded,
-                callback_kwargs = {"files": files},
-                occurrences     = len(files)
-            )
-
-            return process
-
-        yield answer
+        yield Releasing(fp=fp, stack=stack)
 
 
 @fixture
-def release(released: Releasing) -> FakeProcess:
+def release(released: Releasing) -> Releasing:
     """
     Answers the read of the releases as `gh` answers for a repository that
     has published none, which a case answering otherwise stacks its own
     releases over.
 
     Returns:
-        The context answering it, whose `calls` a case reads.
+        The stand-in answering it, whose `calls` a case reads.
     """
-    return released()
+    released()
+
+    return released
 
 
 @fixture(scope="session")
@@ -752,6 +684,37 @@ def threaded(monkeypatch: MonkeyPatch) -> MagicMock:
     monkeypatch.setattr(fetch, "pool", opened)
 
     return opened
+
+
+@fixture
+def transport(
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest
+) -> list[PreparedRequest]:
+    """
+    Answers each request any session sends through `HTTPAdapter.send` with
+    the next answer a case names through an indirect parameter, each a
+    status beside the headers it carries, or with a bare 200 once none is
+    left, so a test reads the headers and the address each request carried
+    as the transport received it, without opening a socket.
+
+    Returns:
+        Each request in the order the transport received it.
+    """
+    sent: list[PreparedRequest] = []
+    answers = iter(getattr(request, "param", ()))
+
+    def send(adapter: HTTPAdapter, prepared: PreparedRequest, **_: object) -> Response:
+        """
+        Records `prepared` and answers it in place of `adapter`.
+        """
+        sent.append(prepared)
+
+        return responded(prepared, *next(answers, (200,)))
+
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+
+    return sent
 
 
 @fixture

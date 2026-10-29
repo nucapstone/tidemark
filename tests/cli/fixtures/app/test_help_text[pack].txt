@@ -7,7 +7,8 @@ time, owner, or group of its own:
 
  • coops.tar.zst, every NOAA station's manifest, months, and recorded monthly   
    means                                                                        
- • erddap.tar.zst, every other gauge's manifest and ranges                      
+ • erddap.tar.zst, every gauge's manifest and ranges the NERACOOS ERDDAP serves 
+ • usgs.tar.zst, every USGS gauge's manifest and ranges                         
  • geoid.tar.zst, the GEOID18 grid beside its manifest                          
  • gnss.tar.zst, NGL's table of MIDAS velocities beside its manifest            
  • swot-expert.tar.zst and swot-unsmoothed.tar.zst, one for each file of        

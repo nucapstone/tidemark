@@ -41,6 +41,8 @@ class Evidence(StrEnum):
     - `CRID`, a Level 2 file of the pass under another CRID
     - `MEAN`, a verified monthly mean of a NOAA month other than the one the
       station recorded
+    - `MODIFIED`, a USGS reading modified after the newest modification the
+      gauge held, on a day before the one holding its newest reading
     - `REPROC`, a Level 3 pass the catalog lists under `reproc` whose part
       reads `forward`
     - `TALLY`, a tally of an ERDDAP day other than the one the gauge's
@@ -52,6 +54,7 @@ class Evidence(StrEnum):
     COUNTER  = auto()
     CRID     = auto()
     MEAN     = auto()
+    MODIFIED = auto()
     REPROC   = auto()
     TALLY    = auto()
     VERIFIED = auto()

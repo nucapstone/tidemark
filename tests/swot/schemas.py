@@ -30,10 +30,10 @@ from unittest.mock       import Mock, call
 from xarray              import DataTree, concat, open_dataset, open_datatree
 from xarray.testing      import assert_identical
 
-from tidemark.gauges.schemas    import Fetched
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item
 from tidemark.pipeline.config   import Level, PipelineConfig, Quality, Variant
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Pack, Seeded
 from tidemark.storage.store     import Evidence, Replacement, Replacements, Store
 from tidemark.swot              import schemas
@@ -744,7 +744,7 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     asked for, while a request for its positions reads the lines and the
     pixels of each group it is given, each from its first to its last.
     """
-    session = answering(
+    answering(
         OpendapPass,
         Answered(
             content = (
@@ -780,7 +780,7 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
         path = tmp_path / "positions.nc"
     )
 
-    assert session.calls[-1]["params"]["dap4.ce"] == (
+    assert answering.calls(OpendapPass)[-1]["params"]["dap4.ce"] == (
         "/left/latitude[16:8:82984][120:1:120];/left/longitude[16:8:82984][120:1:120];"
         "/right/latitude[16:8:82984][0:8:232];/right/longitude[16:8:82984][0:8:232]"
     )
@@ -2070,7 +2070,7 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
     folder.mkdir(parents=True)
     Store.manifest(folder).write_text(subset.manifest)
     (folder / granules[0].name).write_bytes(b"part")
-    process = released(
+    released(
         carried = {
             Pack.SWOT_EXPERT: tarred(
                 Pack.SWOT_EXPERT,
@@ -2085,7 +2085,7 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
 
     assert subset.seeded(granules[:1]) == seeded
     assert (subset.directory / granules[0].name).is_file() is present
-    assert bool(process.calls) is read
+    assert bool(released.calls) is read
     assert Store.matches(subset.directory, subset) is matched
 
 
@@ -2234,7 +2234,7 @@ def test_the_opendap_service_describes_every_variable_of_a_pass(answering: Answe
     the global attributes, and that it is requested beside the pass's own
     address.
     """
-    session = answering(
+    answering(
         OpendapPass,
         Answered(
             content = (
@@ -2252,7 +2252,9 @@ def test_the_opendap_service_describes_every_variable_of_a_pass(answering: Answe
     assert described.sizes == {"/num_lines": 4}
     assert described.variables == ("/ssh_karin", "/polarization_karin")
     assert described.url == f"{OPENDAP}/pass"
-    assert [call["url"] for call in session.calls] == [f"{OPENDAP}/pass.dmr"]
+    assert [call["url"] for call in answering.calls(
+        OpendapPass
+    )] == [f"{OPENDAP}/pass.dmr"]
 
 
 def test_the_opendap_session_is_one_per_thread():

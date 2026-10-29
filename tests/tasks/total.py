@@ -298,12 +298,14 @@ def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
     homepage the manifest declares and writes the whole number beside it
     into the directory named.
     """
-    session = answering(total.History, Answered(status_code=404))
+    answering(total.History, Answered(status_code=404))
 
     total.main(publish_to=measured)
 
-    assert session.calls[0]["url"] == "https://example.test/coverage-history.json"
-    assert len(session.calls) == 1
+    assert answering.calls(
+        total.History
+    )[0]["url"] == "https://example.test/coverage-history.json"
+    assert len(answering.calls(total.History)) == 1
     assert (measured / "coverage.json").read_text(encoding="utf-8") == "90\n"
 
 
@@ -351,8 +353,8 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     workflow run's total alone and a second workflow run on the same commit
     replacing that commit's earlier total.
     """
-    session = answering(total.History, answer)
-    output  = tmp_path / "output"
+    answering(total.History, answer)
+    output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
 
     total.History.from_site("https://tidemark.fyi/coverage-history.json").publish(
@@ -361,8 +363,10 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     )
     written = (tmp_path / "coverage-history.json").read_text(encoding="utf-8")
 
-    assert session.calls[0]["url"] == "https://tidemark.fyi/coverage-history.json"
-    assert session.calls[0]["timeout"] == 30
+    assert answering.calls(
+        total.History
+    )[0]["url"] == "https://tidemark.fyi/coverage-history.json"
+    assert answering.calls(total.History)[0]["timeout"] == 30
     assert (tmp_path / "coverage.json").read_text(encoding="utf-8") == "99\n"
     assert loads(written) == [{"commit": COMMIT, "total": 99.67}, *kept]
     assert output.read_text(encoding="utf-8") == f"history={written}"

@@ -280,7 +280,7 @@ def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
     """
     monkeypatch.setattr(Release, "largest", 64)
     written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    process = released(carried={Pack.COOPS: written})
+    released(carried={Pack.COOPS: written})
     staging = tmp_path / "staging"
     staging.mkdir()
     files = (
@@ -292,7 +292,7 @@ def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
         """
         Counts the downloads `gh` has been asked for.
         """
-        return sum(call[:3] == ["gh", "release", "download"] for call in process.calls)
+        return sum(call[:3] == ["gh", "release", "download"] for call in released.calls)
 
     taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
 
@@ -517,9 +517,8 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
         directory = tmp_path,
         root      = tmp_path / "data"
     )
-    # The downloads are registered before the block runs and read after it.
-    process = released(carried={Pack.COOPS: written})  # prose: ignore[inlinable-bindings]
-    root    = tmp_path / "store"
+    released(carried={Pack.COOPS: written})
+    root = tmp_path / "store"
 
     with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root) as staged:
         unpacked = sorted(
@@ -540,7 +539,7 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
     )
     assert [
         call[call.index("--pattern") + 1]
-        for call in process.calls
+        for call in released.calls
         if call[:3] == ["gh", "release", "download"]
     ] == [path.name for path in written]
 
@@ -720,7 +719,7 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
     other = tmp_path / "erddap.tar.zst"
     tar.write_bytes(b"tar")
     other.write_bytes(b"other")
-    process = released(
+    released(
         carried = {Pack.COOPS: [tar]},
         others  = {Pack.ERDDAP: [other]},
         skipped = skipped
@@ -732,11 +731,13 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
         ["coops.tar.zst"]
     )
     assert release.assets[0].digest == f"sha256:{sha256(b'tar').hexdigest()}"
-    assert [call[:4] for call in process.calls] == [
+    assert [call[:4] for call in released.calls] == [
         ["gh", "release", "list", "--exclude-drafts"],
         *(["gh", "release", "view", tag] for tag in (*skipped, "0.4.0"))
     ]
-    assert all(call[-2:] == ["--repo", "nucapstone/tidemark"] for call in process.calls)
+    assert all(
+        call[-2:] == ["--repo", "nucapstone/tidemark"] for call in released.calls
+    )
 
 
 def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(

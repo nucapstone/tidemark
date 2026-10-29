@@ -27,8 +27,8 @@ from task_io          import EnvironmentFile
 from typing           import Annotated, ClassVar, Self
 from urllib.parse     import urljoin
 
-from tidemark.gauges.schemas import Fetched
-from tidemark.repo.tree      import Tree
+from tidemark.repo.tree        import Tree
+from tidemark.services.schemas import Fetched
 
 app = App(name="repo:tally", version_flags=())
 

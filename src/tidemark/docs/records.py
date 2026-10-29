@@ -16,11 +16,11 @@ from typing    import ClassVar, Self
 from tidemark.docs.outputs     import Region, Table
 from tidemark.gauges           import schemas as gauges
 from tidemark.gauges.frames    import TableSchema
-from tidemark.gauges.schemas   import Retrieved
 from tidemark.identity.schemas import Palette
 from tidemark.identity.title   import Title
 from tidemark.identity.values  import Faces
 from tidemark.pipeline.schemas import DeclaredStep
+from tidemark.services.schemas import Retrieved
 from tidemark.swot             import aviso, schemas as swot
 
 

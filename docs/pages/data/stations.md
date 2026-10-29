@@ -4,7 +4,7 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 ## The Services
 
-The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland, so the catalog reads no USGS service of its own.
+The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland, so the catalog reads each USGS gauge's position and datum from the ERDDAP and asks the USGS Water Data API only for the monitoring location its series is read from.
 
 The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/)[^coops2026] lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) reports a revision of any of them. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
 
@@ -65,9 +65,9 @@ No service publishes the surveyed elevation of a sensor, which the stakeholder h
 
 ## Rebuilding the Table
 
-The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. [`mise run data:catalog`](../reproduce/tasks.md#data) rebuilds it from the services through [`tidemark catalog`](../reproduce/commands.md#tidemark-catalog), reading each answer through its record on [The Service Records](records.md). A rebuild sends its requests one at a time, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then the [information table](records.md#erddapvariables) of each gauge it writes from the ERDDAP for its datum, the dashboard page of each gauge mapped to a Hohonu station for its sensor, and one answer for each NOAA station, which carries its datum table.
+The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. [`mise run data:catalog`](../reproduce/tasks.md#data) rebuilds it from the services through [`tidemark catalog`](../reproduce/commands.md#tidemark-catalog), reading each answer through its record on [The Service Records](records.md). A rebuild sends its requests one at a time, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then the [information table](records.md#erddapvariables) of each gauge it writes from the ERDDAP for its datum, the dashboard page of each gauge mapped to a Hohonu station for its sensor, one answer for each NOAA station, which carries its datum table, and the USGS monitoring locations within a thousandth of a degree of each USGS gauge, of which the one on a tidal stream or an estuary becomes its `usgs_id`.
 
-Every request goes through one session per thread, which names this project in its `User-Agent`, and a rebuild reads every gauge and every station at once. A request the service never answered, answered with a server error, or refused as too many requests is sent again once its host reopens, at the pace that host's refusals set, as is the 403 the CO-OPS throttle answers with, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out.
+Every request goes through one session per thread, which names this project in its `User-Agent`, and a rebuild reads every gauge and every station at once. A request the service never answered, answered with a server error, or refused as too many requests is sent again once its host reopens, at the pace that host's refusals set, as is the 403 the CO-OPS throttle answers with, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out, whereas a USGS lookup fails at once past the API's hourly limit, as [USGS Request Limits](series.md#usgs-request-limits) sets out.
 
 ### Rebuild Notices
 
@@ -76,6 +76,7 @@ A rebuild and a check both print a notice for anything the services left unread 
 - A gauge maps to no Hohonu station, or its station lists no sensor, so its sensor type stays unread.
 - A gauge the catalog writes from the ERDDAP names a datum other than NAVD 88 for its own water level, or names none.
 - The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, about **111 meters** north to south and about 80 meters east to west at these latitudes, as at Boothbay Harbor, which the dashboard places **244 meters** north and 72 meters west of where the ERDDAP does.
+- A USGS gauge sits within a thousandth of a degree of no single USGS monitoring location on a tidal stream or an estuary, or of more than one, so its `usgs_id` stays empty.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 - A gauge's dataset id opens on a prefix the catalog declares no vendor under, so the table leaves it out, and the check lists it among the stations the live answer adds until `Vendor.known` declares its vendor.
 
@@ -109,6 +110,7 @@ A rebuild and a check both print a notice for anything the services left unread 
 | `survey_geoid` | *The geoid model the survey read its height above sea level from, empty where the table carries no survey* | The previous table |
 | `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
 | `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
+| `usgs_id` | *The USGS monitoring location a USGS gauge's series is read from, which stays empty on every other gauge* | The USGS Water Data API |
 | `vendor` | *The gauge's maker or the network running it, read from the dataset id's prefix* | The ERDDAP |
 
 <!-- /tidemark-tables-catalog -->

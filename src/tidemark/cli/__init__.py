@@ -20,7 +20,7 @@ from tidemark.cli.cite         import cite
 from tidemark.cli.clean        import clean
 from tidemark.cli.excerpt      import excerpt
 from tidemark.cli.fetch        import gauges, geoid, gnss, swot
-from tidemark.cli.login        import aviso, earthdata
+from tidemark.cli.login        import aviso, earthdata, usgs
 from tidemark.cli.pack         import pack
 from tidemark.cli.present      import present
 from tidemark.cli.run          import run
@@ -68,3 +68,4 @@ app["fetch"].command(gnss)
 app["fetch"].command(swot)
 app["login"].command(aviso)
 app["login"].command(earthdata)
+app["login"].command(usgs)

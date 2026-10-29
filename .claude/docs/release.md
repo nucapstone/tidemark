@@ -83,6 +83,7 @@ The data step fetches from every source on the machine running the roll, so that
 | GitHub | `gh auth login`, holding the `repo` scope | *Every read and write the roll and attach send, and every seed* |
 | NASA Earthdata | `mise run data:login:earthdata` | *The SWOT Level 2 fetch* |
 | AVISO+ | `mise run data:login:aviso` | *The SWOT Level 3 fetch, for each pass no release carries* |
+| USGS | `mise run data:login:usgs`, optional | *The USGS gauges' fetch, whose key raises the hourly limit a `--refresh` of every whole record would otherwise spend* |
 
 NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
@@ -92,19 +93,20 @@ NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
 ## The Release's Data
 
-Each weekly release carries one Zstandard tar for each source the analysis or a page reads, so a release's results stay paired with the readings behind them and a fresh clone seeds from the newest release carrying them before it asks any source. A release packs everything a fetch writes that a drawing on the site or a later analysis could read, and leaves out only what a fetch writes again from the packed files or what is not the project's to share.
+Each weekly release carries one Zstandard tar for each source the analysis or a page reads, so a release's results stay paired with the readings behind them and a fresh clone seeds from the newest release carrying them before it asks any source for its readings. A release packs everything a fetch writes that a drawing on the site or a later analysis could read, and leaves out only what a fetch writes again from the packed files or what is not the project's to share.
 
 ### The Tars
 
 | **Tar** | **Holds** | **Fetched By** |
 |---|---|---|
 | `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, its recorded monthly means, and its `revisions.json`* | `mise run data:fetch:gauges` |
-| `erddap.tar.zst` | *Each other gauge's `manifest.json`, ranges, and `revisions.json`* | `mise run data:fetch:gauges` |
+| `erddap.tar.zst` | *Each gauge's `manifest.json`, ranges, and `revisions.json` the NERACOOS ERDDAP serves* | `mise run data:fetch:gauges` |
 | `geoid.tar.zst` | *The GEOID18 grid beside its `manifest.json`* | `mise run data:fetch:geoid` |
 | `gnss.tar.zst` | *NGL's table of MIDAS velocities beside the `manifest.json` recording the day NGL wrote it* | `mise run data:fetch:gnss --refresh` |
 | `swot-expert.tar.zst` | *The Level 2 Expert file's `manifest.json`, its `revisions.json`, and every pass's part* | `mise run data:fetch:swot --yes` |
 | `swot-unsmoothed.tar.zst` | *The Level 2 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, in numbered pieces* | `mise run data:fetch:swot --yes` |
 | `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service* | `mise run data:fetch:swot l3 --yes` |
+| `usgs.tar.zst` | *Each USGS gauge's `manifest.json`, ranges, and `revisions.json`* | `mise run data:fetch:gauges` |
 
 - `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
 - The Level 3 parts hold only the lines and the pixels of a pass within reach of a gauge and the variables the tables read, which the project reads as a Value-Added Product, so the tar never carries a file as AVISO serves it, per `swot-data.md` → The AVISO License
@@ -136,6 +138,7 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 | `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products, quoted from its terms |
 | `swot-expert.tar.zst`, `swot-unsmoothed.tar.zst` | *NASA's data use policy* | CC0 with the product's citation and DOI |
 | `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, beside §3.2 quoted unmodified |
+| `usgs.tar.zst` | *USGS's copyrights and credits policy* | Public domain with credit requested, beside USGS's caution on provisional readings |
 
 ### Packing the Tars
 
@@ -150,8 +153,9 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 Where a fetch lacks something a release could hold, and except under `--refresh`, it first reads, through `gh release list` and then `gh release view` on each tag newest first, the newest release the repository has published that carries the tar it seeds from, passing over a release that carries none, as one published from the browser does, so such a release never forces a fetch from nothing.
 
 - A NOAA station takes each month it lacks wherever it holds no month, records another request, or is still operated with its newest reading from before the release was published, and the gauges the NERACOOS ERDDAP serves, whose whole series fetch in under a minute, stay out of the seed while their tar keeps each release paired with its readings
+- A USGS gauge takes each range it lacks wherever it holds none or records another request, once the fetch has read its monitoring location, and a rerun then asks the USGS Water Data API only for the readings modified since the newest modification the release holds, since fetching a whole record sends the API many requests against its hourly limit on requests without a key
 - A SWOT file takes the part of each pass it lacks that began before the release was published, wherever its directory holds nothing yet or records the same fetch, and the Level 3 seed reads the release alone, needing no AVISO+ login
-- A NOAA station and a SWOT file each add to their `revisions.json` every replacement the release's records that theirs lacks, and a SWOT file takes no part the listed file of its pass revises, as a release packed before AVISO reprocessed the pass holds
+- A NOAA station, a USGS gauge, and a SWOT file each add to their `revisions.json` every replacement the release's records that theirs lacks, and a SWOT file takes no part the listed file of its pass revises, as a release packed before AVISO reprocessed the pass holds
 - The GEOID18 grid and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records the same grid or a table from the same address
 - The seed downloads the tar, or each of its pieces once the one before is read, into a staging directory under `data/`, checks each against the SHA-256 digest GitHub lists for it, reads them as one stream, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
 - A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole
@@ -163,7 +167,8 @@ A published release keeps what it shipped with, so a revision its source makes a
 | **Source** | **Replaced Once** | **Evidence** |
 |---|---|---|
 | A NOAA station | *NOAA has verified a month since, or a month's verified monthly mean has changed, as `CoopsSeries.months` reads them* | `VERIFIED`, `MEAN` |
-| An ERDDAP gauge | *A run of days before the newest reading's day tallies otherwise on the ERDDAP, as `ErddapRanges.changed` and `ErddapSeries.replaced` read it* | `TALLY` |
+| An ERDDAP gauge | *A run of days before the newest reading's day tallies otherwise on the ERDDAP, as `ErddapRanges.changed` and `Series.replaced` read it* | `TALLY` |
+| A USGS gauge | *A run of days before the newest reading's day holds a reading USGS modified after the newest modification the gauge held, as `UsgsSeries.revised` reads it* | `MODIFIED` |
 | A Level 2 file | *The listing names a pass's file under another CRID or product counter, as `Granule.revises` reads it* | `CRID`, `COUNTER` |
 | The Level 3 file | *The catalog lists a pass under `reproc` whose part reads `forward`, as `AvisoPass.revises` reads it* | `REPROC` |
 

@@ -1,36 +1,19 @@
 import { ALL_SOURCES } from '../config/sources.ts'
 import type { Entry }  from '../shared/site/content-schemas.ts'
 import { pageRoute }   from '../shared/site/routes.ts'
+import { SERVICES }    from './services.ts'
 
 /**
- * The words the site explains, keyed by the spelling the pages use most. Each
- * one is a term a reader meets on a page here rather than a general glossary of
+ * The words the site explains other than the services, keyed by the spelling
+ * the pages use most. Each one is a term a reader meets on a page here rather than a general glossary of
  * the field, so an entry lands as the page that needs it lands.
  */
-export const GLOSSARY: Record<string, Entry> = {
+const TERMS: Record<string, Entry> = {
   altimetry: {
     aliases    : ['altimeter', 'altimeters', 'satellite altimetry'],
     definition : 'Measuring the height of a water surface from orbit, by timing a radar pulse down '
                + 'to the water and back. It gives a height above a reference surface rather than a '
                + 'distance from anything on the ground.'
-  },
-
-  AVISO: {
-    aliases    : ['AVISO+'],
-    definition : 'The service that builds the SWOT Level 3 products from the Level 2 heights under '
-               + 'the license of CNES, whose THREDDS server answers a fetch with the part of each '
-               + 'pass near the gauges for a free AVISO+ account.',
-    href       : pageRoute('data', 'swot'),
-    source     : { said: 'Visit AVISO', url: 'https://www.aviso.altimetry.fr/' }
-  },
-
-  'CO-OPS': {
-    aliases    : ['Center for Operational Oceanographic Products and Services'],
-    definition : 'The NOAA office that runs the national network of tide stations and '
-               + 'publishes their water levels. Its Maine stations have datums an agency has already '
-               + 'established, which is why they serve here as anchors beside the USGS gauges.',
-    href       : pageRoute('data', 'stations'),
-    source     : { said: 'Visit CO-OPS', url: 'https://tidesandcurrents.noaa.gov/' }
   },
 
   crossover: {
@@ -64,14 +47,6 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'data needs.',
     href       : pageRoute('reproduce', 'clone'),
     source     : { said: 'Search Earthdata', url: 'https://search.earthdata.nasa.gov/' }
-  },
-
-  ERDDAP: {
-    definition : 'A data server that publishes a table or a grid over the web, with the query '
-               + 'written into the address. The Maine gauge network serves its water levels '
-               + 'through one.',
-    href       : pageRoute('data', 'stations'),
-    source     : { said: 'ERDDAP documentation', url: 'https://data.neracoos.org/erddap/information.html' }
   },
 
   estuary: {
@@ -117,13 +92,6 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'Hohonu. The catalog records which maker a gauge came from, read from the prefix '
                + 'of its dataset id.',
     href       : pageRoute('data', 'stations')
-  },
-
-  Hohonu: {
-    definition : 'One of the two makers of the low-cost gauges in Maine’s network, whose '
-               + 'dashboard publishes the kind of sensor at each of its stations.',
-    href       : pageRoute('data', 'stations'),
-    source     : { said: 'Visit Hohonu', url: 'https://www.hohonu.io/' }
   },
 
   KaRIn: {
@@ -185,14 +153,6 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'established their vertical reference.',
     href       : pageRoute('background', 'network'),
     source     : { said: 'NOAA on the network', url: 'https://oceanservice.noaa.gov/facts/nwlon.html' }
-  },
-
-  'PO.DAAC': {
-    aliases    : ['Physical Oceanography Distributed Active Archive Center'],
-    definition : 'The NASA archive that distributes the SWOT Level 2 products, whose OPeNDAP service '
-               + 'answers a fetch with the part of each pass near the gauges, a pass the '
-               + 'service does not serve downloading whole first.',
-    source     : { said: 'Visit PO.DAAC', url: 'https://podaac.jpl.nasa.gov/' }
   },
 
   QARTOD: {
@@ -293,4 +253,12 @@ export const GLOSSARY: Record<string, Entry> = {
     href       : pageRoute('background', 'network')
   }
 }
+
+/**
+ * Every word the site explains, the services the data comes from beside the
+ * rest, in alphabetical order whatever each one's capitals.
+ */
+export const GLOSSARY: Record<string, Entry> = Object.fromEntries(Object.entries({ ...SERVICES, ...TERMS })
+  .toSorted(([one], [other]) => one.toLowerCase().localeCompare(other.toLowerCase())))
+
 export const GLOSSARY_TERM = 'GlossaryTerm'

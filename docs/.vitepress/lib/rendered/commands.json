@@ -42,7 +42,7 @@
             "name": "tidemark catalog",
 
             "summary":
-                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.",
+                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.",
 
             "usage": "tidemark catalog [OPTIONS]",
 
@@ -152,7 +152,7 @@
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
+                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
 
             "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 
@@ -358,6 +358,30 @@
             }],
 
             "task": {"forwards": false, "name": "data:login:earthdata"}
+        },
+        {
+            "name": "tidemark login usgs",
+
+            "summary":
+                "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
+
+            "usage": "tidemark login usgs [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the key, and exits 1 when the API rejects it, answers with another error, or cannot be reached. A clone with no key passes, since every request goes without one under a lower hourly limit.",
+                "left"       : "Off",
+                "name"       : "--check",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": false, "name": "data:login:usgs"}
         },
         {
             "name"    : "tidemark pack",

@@ -80,6 +80,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Fetch the geoid', subcommand: 'tidemark fetch geoid' },
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
+  { name: 'Log in to USGS', subcommand: 'tidemark login usgs' },
   { name: 'Pack the data', subcommand: 'tidemark pack' },
   { name: 'Play a talk', subcommand: 'tidemark present' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
@@ -185,6 +186,10 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark login earthdata': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
     { lead: ' NASA Earthdata' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark login usgs': [
+    { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
+    { lead: ' USGS' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
   ],
   'tidemark pack': [
     { lead: 'Pack' }, ' each source’s files under `data/` into the tar a release carries for it.'

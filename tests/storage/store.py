@@ -398,8 +398,8 @@ def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
         param({"start": "2024-01-01"}, {"start": "2024-02-01"}, id="another value"),
         param({"start": "2024-01-01"}, {"stop": "2024-01-01"}, id="another key"),
         param(
-            {"start": "2024-01-01", "stop": "2024-02-01"},
-            {"stop": "2024-02-01", "start": "2024-01-01"},  # prose: skip
+            asked := {"start": "2024-01-01", "stop": "2024-02-01"},
+            dict(reversed(asked.items())),
             id = "reordered"
         ),
         param({}, {}, id="both empty"),

@@ -123,7 +123,7 @@ describe('the tabs and the errands', () => {
     expect(sentences.ANYTIME.map(errand => errand.name)).toStrictEqual([
       'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Cite a study', 'Copy the example pass',
       'Fetch the geoid', 'Fetch the GNSS rates',
-      'Log in to AVISO+', 'Pack the data', 'Play a talk', 'Rebuild the schedule'
+      'Log in to AVISO+', 'Log in to USGS', 'Pack the data', 'Play a talk', 'Rebuild the schedule'
     ])
   })
 })

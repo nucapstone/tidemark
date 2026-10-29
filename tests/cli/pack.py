@@ -60,6 +60,11 @@ PACKED = {
 
     "swot-unsmoothed.tar.zst": [
         "swot/l2/unsmoothed/manifest.json", "swot/l2/unsmoothed/pass.nc"
+    ],
+
+    "usgs.tar.zst": [
+        "gauges/USGS_tide_Gardiner_ME/19700101T000000Z--20250603T000000Z.parquet",
+        "gauges/USGS_tide_Gardiner_ME/manifest.json"
     ]
 }
 
@@ -74,16 +79,21 @@ def filled(
 ) -> Store:
     """
     Fills the data root with one month of the NOAA station at Portland, one
-    range of the Hohonu gauge at Bath, the GEOID18 grid, NGL's table, and
-    the manifest and one part of the fetch of each Level 2 file and of the
-    Level 3 file, the files each source's tar packs, beside one file of the
-    samples table, which no tar packs, with the station catalog narrowed to
-    those two gauges and the command run from the folder holding it.
+    range of the Hohonu gauge at Bath and one of the USGS gauge at Gardiner,
+    the GEOID18 grid, NGL's table, and the manifest and one part of the
+    fetch of each Level 2 file and of the Level 3 file, the files each
+    source's tar packs, beside one file of the samples table, which no tar
+    packs, with the station catalog narrowed to those three gauges and the
+    command run from the folder holding it.
 
     Returns:
         The store holding them.
     """
-    portland, bath = catalog.series("NWLON_8418150", "Hohonu_tide_Bath_ME")
+    portland, bath, gardiner = catalog.series(
+        "NWLON_8418150",
+        "Hohonu_tide_Bath_ME",
+        "USGS_tide_Gardiner_ME"
+    )
     saved_levels(
         answering,
         whole_month(2025, 6),
@@ -91,6 +101,7 @@ def filled(
         ("2025-06-01 00:00", 1.0, "v")
     )
     saved(bath, readings=erddap_readings([0.2], [0]))
+    saved(gardiner, readings=erddap_readings([0.3], [0]))
     for download in (GeoidGrid(), MidasTable()):
         Store.prepare(download.directory, download)
         download.write(b"held")
@@ -103,7 +114,9 @@ def filled(
 
     narrowed = Catalog(
         stations = catalog.stations.filter(
-            col(KEY).is_in(["NWLON_8418150", "Hohonu_tide_Bath_ME"])
+            col(KEY).is_in(
+                ["NWLON_8418150", "Hohonu_tide_Bath_ME", "USGS_tide_Gardiner_ME"]
+            )
         )
     )
     monkeypatch.setattr(
@@ -193,10 +206,9 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     """
     monkeypatch.setattr(Release, "largest", largest)
     invoke("pack")
-    before = stamps(filled)  # prose: ignore[inlinable-bindings]
-    result = invoke("pack")
+    before, result, after = stamps(filled), invoke("pack"), stamps(filled)
 
-    assert (result.code, stamps(filled), noted(result)) == (
+    assert (result.code, after, noted(result)) == (
         0, before,
         {pack.asset for pack in Pack}
     )
@@ -246,12 +258,13 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
     ("pack", "cited"),
     [
         param(Pack.COOPS, ("coops2026",), id="coops"),
-        param(Pack.ERDDAP, ("gmri2026", "usgs1994"), id="erddap"),
+        param(Pack.ERDDAP, ("gmri2026",), id="erddap"),
         param(Pack.GEOID, ("ngs2019",), id="geoid"),
         param(Pack.GNSS, ("blewitt2018",), id="gnss"),
         param(Pack.SWOT_EXPERT, ("swot2025",), id="swot-expert"),
         param(Pack.SWOT_L3_UNSMOOTHED, ("aviso2024",), id="swot-l3-unsmoothed"),
-        param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed")
+        param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed"),
+        param(Pack.USGS, ("usgs1994",), id="usgs")
     ]
 )
 def test_each_tar_cites_the_entry_of_each_product_it_holds(

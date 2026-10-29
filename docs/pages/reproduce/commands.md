@@ -29,7 +29,7 @@ Each section below is written from the subcommand's own docstring, whose summary
 - `tidemark catalog` in [Inside the Station Catalog](../data/stations.md)
 - `tidemark fetch gauges` in [The Gauge Series](../data/series.md#fetching-the-series)
 - `tidemark fetch swot` in [The Satellite Passes](../data/swot.md#fetching-the-passes)
-- `tidemark login aviso` and `tidemark login earthdata` in [From a Fresh Clone](clone.md)
+- `tidemark login aviso`, `tidemark login earthdata`, and `tidemark login usgs` in [From a Fresh Clone](clone.md)
 - `tidemark run` in [The Analysis Graph](../methods/graph.md)
 - `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
@@ -62,7 +62,7 @@ tidemark cache --check
 
 ### `tidemark catalog`
 
-Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
+Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.
 
 A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a sensor type left unread, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
 
@@ -158,17 +158,19 @@ mise run data:excerpt -- --check
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
+Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
 
-For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30. Under `--refresh`, it compares the same tallies and then fetches the whole series again.
+For a gauge fetched from the ERDDAP already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30. Under `--refresh`, it compares the same tallies and then fetches the whole series again.
 
-Except under `--refresh`, it first reads through `gh`, with whichever login `gh` holds, the newest release the repository has published that carries the tar of the NOAA stations, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads that tar, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints a line naming how many months it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch.
+Except under `--refresh`, it first reads through `gh`, with whichever login `gh` holds, the newest release the repository has published that carries the tar of the NOAA stations, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads that tar, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints a line naming how many months it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch. It seeds each USGS gauge holding no range or recording another request the same way, from the tar of the USGS gauges, once it has read the gauge's monitoring location.
 
-Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints a notice naming how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every month of every station at once, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary, and keeping each station's months oldest first, whatever order they land in. A request any service refuses as too many, as busy, or by dropping the connection, the CO-OPS throttle's 403 among them, is sent again once its host reopens, every request to that host held back while it is closed and fewer taken at once after each refusal. A terminal shows a bar counting the gauges fetched beside one counting the NOAA months while any is fetched. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints a notice naming how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every month of every station at once, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary, and keeping each station's months oldest first, whatever order they land in. A request any service refuses as too many, as busy, or by dropping the connection, the CO-OPS throttle's 403 among them but not a USGS 429, is sent again once its host reopens, every request to that host held back while it is closed and fewer taken at once after each refusal. A terminal shows a bar counting the gauges fetched beside one counting the NOAA months while any is fetched. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which a USGS gauge also fills and every other gauge leaves empty.
 
-Each NOAA month a station held that NOAA has verified since or whose verified monthly mean changed, and each run of days a gauge held whose tally on the ERDDAP changed, leaving out the day of its newest reading, is recorded in the `revisions.json` beside the gauge's `manifest.json` once the fetch replaces it, beside the instant of the fetch and what showed the revision.
+Each USGS gauge's series is read from its monitoring location's gage height, parameter `00065`, in windows of at most 1,100 days across its whole record on the first fetch, every window at once, and on a rerun as every reading USGS modified since the newest modification the gauge holds, which covers the readings published since and every one USGS revised. Each reading keeps its gage height in feet as `gage_feet` beside its elevation above NAVD 88, the gage height plus the altitude of the gage datum the monitoring location records, and carries its approval as `verified` and its qualifier codes as `usgs_qualifiers`. A notice names each USGS gauge whose gage datum no survey set before anything is fetched. Each request to the API carries the key `API_USGS_PAT` holds or `tidemark login usgs` saved, which raises its hourly limit on requests, and goes without one where neither holds a key.
 
-Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
+Each NOAA month a station held that NOAA has verified since or whose verified monthly mean changed, each run of days a gauge held whose tally on the ERDDAP changed, and each run of days a USGS gauge held in which USGS modified a reading since, the last two leaving out the day of the newest reading, is recorded in the `revisions.json` beside the gauge's `manifest.json` once the fetch replaces it, beside the instant of the fetch and what showed the revision.
+
+Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, including a USGS gauge past the API's hourly limit on requests, one whose key the API rejects, or one whose gage datum sits on a datum other than NAVD 88 or on none, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
 
 ```console
 tidemark fetch gauges [OPTIONS] [ARGS...]
@@ -404,12 +406,53 @@ Ask which source already supplies the login, without prompting and without writi
 tidemark login earthdata --check
 ```
 
+### `tidemark login usgs`
+
+Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.
+
+Reads these sources in order:
+
+- The `API_USGS_PAT` variable, which USGS's own Python and R clients read
+- The `api.waterdata.usgs.gov` entry in `~/.netrc`
+
+Prompts for the key without showing it when neither holds one, and when the API rejects the `~/.netrc` entry, which the typed key then replaces. Asks the API for one monitoring location with the key before writing that entry, leaving every other entry in the file as it was.
+
+Prints the source the key came from, and exits 1 when:
+
+- The API rejects the key in `API_USGS_PAT`, since every fetch reads that variable first and would never reach a key the prompt saved
+- The API rejects the key typed at the prompt
+- The key typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to set `API_USGS_PAT` instead
+- `~/.netrc` holds a line the standard library cannot read
+- Nothing answers the prompt
+- The API cannot be reached at all, or answers with another error
+
+```console
+tidemark login usgs [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the key, and exits 1 when the API rejects it, answers with another error, or cannot be reached. A clone with no key passes, since every request goes without one under a lower hourly limit* |
+
+Save a USGS Water Data API key to `~/.netrc` once, so every later request to the API sends it:
+
+```bash
+mise run data:login:usgs
+```
+
+Ask which source already supplies the key, without prompting and without writing anything:
+
+```bash
+tidemark login usgs --check
+```
+
 ### `tidemark pack`
 
 Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
-- `erddap.tar.zst`, every other gauge's manifest and ranges
+- `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS ERDDAP serves
+- `usgs.tar.zst`, every USGS gauge's manifest and ranges
 - `geoid.tar.zst`, the GEOID18 grid beside its manifest
 - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
 - `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest and every pass's part, from which a fetch reads their samples again
