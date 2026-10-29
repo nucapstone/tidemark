@@ -1,4 +1,16 @@
-from collections.abc    import Callable, Iterator, Mapping, Sequence
+"""
+Pins each gauge's water level series, covering the range a fetch asks
+the NERACOOS ERDDAP for from what the gauge holds, the ranges it joins on
+disk, the columns it asks for, where each answer lands and which ranges it
+replaces, what an empty range, a refused query, and an answer that is not
+Parquet leave behind, the months a NOAA station asks NOAA's CO-OPS Data API
+for, what each one saves, and the order its answers are kept in whatever
+order they land, the windows and the reruns a USGS gauge asks the USGS Water
+Data API for, the revisions each source records, the seed a release gives,
+and the frame the saved ranges and a provided file make together.
+"""
+
+from collections.abc    import Callable, Mapping, Sequence
 from common.series      import fresh, saved, saved_levels, utc, whole_month
 from common.services    import Answered, Answering, CoopsReading, HOURLY, PRELIMINARY, UsgsReading, VERIFIED
 from common.services    import coops_inventory, coops_levels, coops_means, erddap_info, erddap_nothing, erddap_readings
@@ -67,17 +79,6 @@ def frozen(time_machine: TimeMachineFixture) -> datetime:
     time_machine.move_to(instant, tick=False)
 
     return instant
-
-
-@fixture
-def in_turn() -> Iterator[ThreadPoolExecutor]:
-    """
-    Sends a NOAA station's months one at a time, in the order they were
-    asked for, so each answer a stand-in gives in turn reaches the month a
-    case poses it for.
-    """
-    with ThreadPoolExecutor(1) as pool:
-        yield pool
 
 
 @fixture
@@ -807,9 +808,9 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
     ]
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_fetch_asking_for_no_month_says_it_found_nothing_new(
     answering : Answering,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -825,7 +826,7 @@ def test_a_noaa_fetch_asking_for_no_month_says_it_found_nothing_new(
     )
     session = answering(CoopsLevels, coops_means())
 
-    fetched = portland.save(portland.sent([], in_turn))
+    fetched = portland.save([])
 
     assert (fetched.added, fetched.extent.days) == (0, ("2025-03-31", "2025-03-31"))
     assert [call["params"]["product"] for call in session.calls] == ["monthly_mean"]
@@ -884,19 +885,16 @@ def test_a_noaa_fetch_keeps_its_months_oldest_first_whatever_order_they_land_in(
     monkeypatch.setattr(CoopsSeries, "asked", asked)
     monkeypatch.setattr(Ranges, "keep", keep)
 
-    with ThreadPoolExecutor(2) as pool:
-        fetched = portland.save(portland.sent(fresh(may, june), pool))
-
+    assert portland.save(fresh(may, june)).added == 2
     assert (
         landed, kept, portland.ranges.held
     ) == ([june, may], [may, june], [may, june])
-    assert fetched.added == 2
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_fetch_records_each_revised_month_it_kept(
     answering : Answering,
     frozen    : datetime,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -920,17 +918,14 @@ def test_a_noaa_fetch_records_each_revised_month_it_kept(
     )
 
     fetched = portland.save(
-        portland.sent(
-            [
-                Month(
-                    covered  = whole_month(2025, 4),
-                    evidence = Evidence.VERIFIED,
-                    held     = True
-                ),
-                *fresh(whole_month(2025, 5), whole_month(2025, 6))
-            ],
-            in_turn
-        )
+        [
+            Month(
+                covered  = whole_month(2025, 4),
+                evidence = Evidence.VERIFIED,
+                held     = True
+            ),
+            *fresh(whole_month(2025, 5), whole_month(2025, 6))
+        ]
     )
 
     assert (fetched.new, fetched.revised) == (2, 1)
@@ -939,9 +934,9 @@ def test_a_noaa_fetch_records_each_revised_month_it_kept(
     ]
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_fetch_records_no_revised_month_it_set_aside(
     answering : Answering,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -953,20 +948,17 @@ def test_a_noaa_fetch_records_no_revised_month_it_set_aside(
     answering(CoopsLevels, coops_levels(), coops_means())
 
     fetched = portland.save(
-        portland.sent(
-            [Month(covered=whole_month(2025, 4), evidence=Evidence.MEAN, held=True)],
-            in_turn
-        )
+        [Month(covered=whole_month(2025, 4), evidence=Evidence.MEAN, held=True)]
     )
 
     assert (fetched.added, fetched.new, fetched.revised) == (0, 0, 0)
     assert not Store.revisions(portland.directory).exists()
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_fetch_refused_after_a_revised_month_records_it(
     answering : Answering,
     frozen    : datetime,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -979,25 +971,22 @@ def test_a_noaa_fetch_refused_after_a_revised_month_records_it(
         coops_levels(("2025-04-01 00:00", 0.2, "v")),
         Answered(status_code=403, text='{"message":"Forbidden"}')
     )
-    sent = portland.sent(
-        [
-            Month(covered=whole_month(2025, 4), evidence=Evidence.MEAN, held=True),
-            *fresh(whole_month(2025, 5))
-        ],
-        in_turn
-    )
+    months = [
+        Month(covered=whole_month(2025, 4), evidence=Evidence.MEAN, held=True),
+        *fresh(whole_month(2025, 5))
+    ]
 
     with raises(HTTPError, match="403"):
-        portland.save(sent)
+        portland.save(months)
 
     assert Replacements.read(portland.directory).root == [
         whole_month(2025, 4).revised(Evidence.MEAN, frozen)
     ]
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_fetch_refused_partway_keeps_each_month_saved_before(
     answering : Answering,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -1015,14 +1004,14 @@ def test_a_noaa_fetch_refused_partway_keeps_each_month_saved_before(
     months = [whole_month(2025, 5), whole_month(2025, 6), whole_month(2025, 7)]
 
     with raises(HTTPError, match="403"):
-        portland.save(portland.sent(fresh(*months), in_turn))
+        portland.save(fresh(*months))
 
     assert portland.ranges.held == [whole_month(2025, 5)]
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_fetch_saves_each_month_it_asks_for(
     answering : Answering,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -1040,7 +1029,7 @@ def test_a_noaa_fetch_saves_each_month_it_asks_for(
     )
 
     months  = [whole_month(2025, 3), whole_month(2025, 4), whole_month(2025, 5)]
-    fetched = portland.save(portland.sent(fresh(*months), in_turn))
+    fetched = portland.save(fresh(*months))
 
     assert (fetched.added, fetched.extent.days) == (3, ("2025-03-01", "2025-05-01"))
     assert portland.ranges.held == [
@@ -1210,9 +1199,9 @@ def test_a_noaa_station_reads_the_mean_sea_level_of_each_verified_month(
     }
 
 
+@mark.usefixtures("in_turn")
 def test_a_noaa_month_reads_each_flag_into_its_own_column(
     answering : Answering,
-    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -1225,7 +1214,7 @@ def test_a_noaa_month_reads_each_flag_into_its_own_column(
         coops_levels(("2025-06-01 00:00", 1.5, "p"), flags="3,1,0,1"),
         coops_means()
     )
-    portland.save(portland.sent(fresh(whole_month(2025, 6)), in_turn))
+    portland.save(fresh(whole_month(2025, 6)))
 
     assert read_parquet(portland.directory / whole_month(2025, 6).name).select(
         "coops_outliers_or_inferred",
@@ -2556,10 +2545,10 @@ def test_a_series_reads_one_row_per_reading_in_time_order(
         param(Answered(status_code=400, text="Bad Request"), "400 for", id="a refusal")
     ]
 )
+@mark.usefixtures("in_turn")
 def test_a_noaa_month_answered_with_an_error_raises_and_saves_nothing(
     answer    : Answered,
     answering : Answering,
-    in_turn   : ThreadPoolExecutor,
     named     : str,
     portland  : CoopsSeries
 ):
@@ -2571,7 +2560,7 @@ def test_a_noaa_month_answered_with_an_error_raises_and_saves_nothing(
     answering(CoopsLevels, answer)
 
     with raises(HTTPError, match=named):
-        portland.save(portland.sent(fresh(whole_month(2025, 6)), in_turn))
+        portland.save(fresh(whole_month(2025, 6)))
 
     assert portland.ranges.held == []
 
@@ -2770,7 +2759,7 @@ def test_a_tally_is_asked_for_as_csv_through_the_erddaps_order_by_filters():
 def test_a_usgs_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_record_in_windows(
     answering : Answering,
     gardiner  : Callable[..., UsgsSeries],
-    windowed  : Mock
+    in_turn   : Mock
 ):
     """
     Asserts that a gauge holding no reading asks the API for every window
@@ -2800,7 +2789,7 @@ def test_a_usgs_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_record_in_wi
     fetched = series.fetch()
 
     assert (fetched.added, fetched.new, fetched.revised) == (2, 2, 0)
-    assert windowed.call_args_list == [call(2)]
+    assert in_turn.call_args_list == [call(2)]
     assert [sent["params"]["time"] for sent in session.calls] == [
         "2022-06-01T00:00:00+00:00/2025-06-05T00:00:00+00:00",
         "2025-06-05T00:00:00+00:00/2025-06-10T13:45:00+00:00"
@@ -2878,12 +2867,12 @@ def gardiner(
     answering : Answering,
     clone     : Store,
     frozen    : datetime,
-    windowed  : Mock
+    in_turn   : Mock
 ) -> Callable[..., UsgsSeries]:
     """
     Poses the series of the USGS gauge at Gardiner, with its files under
     the data root `clone` makes a git clone, fetched at the instant `frozen`
-    pins, its windows sent one at a time as `windowed` sends them.
+    pins, its windows sent one at a time as `in_turn` sends them.
 
     Returns:
         A function building the series afresh beside the monitoring location
@@ -2904,34 +2893,18 @@ def gardiner(
 
 def test_a_usgs_range_records_how_it_was_fetched_in_its_footer(
     answering : Answering,
-    clone     : Store,
-    frozen    : datetime,
     gardiner  : Callable[..., UsgsSeries]
 ):
     """
     Asserts that a USGS range's footer records, under its `tidemark` key,
-    the instant it was retrieved, the query, and the commit checked out, as
-    a NOAA month's does, and that the file is written with zstd and the time
-    column delta encoded.
+    the query its window was asked with, through the one writer a NOAA
+    month's footer pins the rest of.
     """
-    path = gardiner().directory / fetched_once(
-        answering,
-        gardiner,
-        *GARDINER_JUNE
-    ).ranges.held[0].name
-    footer = from_json(read_parquet_metadata(path)["tidemark"])
-    time   = read_metadata(path).row_group(0).column(0)
+    path = fetched_once(answering, gardiner, *GARDINER_JUNE).ranges.files[0]
 
-    assert footer["retrieved"] == f"{frozen:%Y-%m-%dT%H:%M:%SZ}"
-    assert footer["query"] == {
+    assert from_json(read_parquet_metadata(path)["tidemark"])["query"] == {
         "time": "2025-06-01T00:00:00+00:00/2025-06-10T13:45:00+00:00"
     }
-    assert footer["revision"]["commit"] == check_output(
-        ["git", "rev-parse", "HEAD"],
-        cwd  = clone.root.parent,
-        text = True
-    ).strip()
-    assert (time.compression, "DELTA_BINARY_PACKED" in time.encodings) == ("ZSTD", True)
 
 
 def test_a_usgs_refresh_records_each_day_holding_a_reading_modified_since(
@@ -2994,6 +2967,24 @@ def test_a_usgs_refresh_stopping_partway_keeps_the_ranges_held(
 
     assert held
     assert series.ranges.held == held
+
+
+def test_a_usgs_refresh_whose_metadata_names_no_series_keeps_the_ranges_held(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a refresh of a gauge holding its series, where the series'
+    metadata now names no first reading, saves no window, asks for no page,
+    and leaves every range the gauge held in place.
+    """
+    held = fetched_once(answering, gardiner, *GARDINER_JUNE).ranges.held
+    answering(UsgsTimeSeries, usgs_series(None))
+    session = answering(UsgsPage)  # prose: ignore[inlinable-bindings]
+    series  = gardiner()
+
+    assert series.fetch(refresh=True).added == 0
+    assert (series.ranges.held, session.calls) == (held, [])
 
 
 def test_a_usgs_rerun_asks_for_every_reading_modified_since_the_newest_held(
@@ -3084,53 +3075,18 @@ def test_a_usgs_rerun_finding_no_modified_reading_saves_nothing_and_says_so(
     assert not list(series.directory.glob("*.part"))
 
 
-def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
-    """
-    Asserts that the credits of the USGS tar quote the opening of USGS's
-    provisional data statement in the producer line beside that statement's
-    address, and that none of the passages quoted beneath the address of
-    USGS's copyrights and credits page carries it.
-    """
-    credit  = UsgsSeries.credit
-    opening = (
-        "This information is preliminary or provisional and is subject to revision."
-    )
-
-    assert "<https://waterdata.usgs.gov/provisional-data-statement/>" in credit.producer
-    assert opening in credit.producer
-    assert not any(opening in passage for passage in credit.quoted)
-
-
-def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
+def test_a_usgs_series_reads_a_span_no_range_reaches_as_no_reading(
     answering : Answering,
     gardiner  : Callable[..., UsgsSeries]
 ):
     """
-    Asserts that a fetch of a gauge's whole record that a later window's
-    refusal stops keeps none of the windows answered before it, so the
-    next fetch asks for the whole record again rather than for the readings
-    modified since the newest one an early window holds.
+    Asserts that a USGS gauge's series read over a span none of its ranges
+    reaches holds no reading, rather than failing for want of the column
+    each range carries.
     """
-    reading = (
-        "2022-06-01T00:00:00+00:00", 3.9, "Approved", None, "2026-09-11T00:00:00+00:00"
-    )
-    answering(UsgsTimeSeries, usgs_series("2022-06-01T00:00:00+00:00"))
-    answering(
-        UsgsPage,
-        usgs_page(reading),
-        Answered(status_code=400, text="Bad Request")
-    )
+    series = fetched_once(answering, gardiner, *GARDINER_JUNE)
 
-    with raises(HTTPError):
-        gardiner().fetch()
-
-    answering(UsgsTimeSeries, usgs_series("2022-06-01T00:00:00+00:00"))
-    session = answering(UsgsPage, usgs_page(reading), usgs_page())
-    series  = gardiner()
-
-    assert series.ranges.held == []
-    assert series.fetch().added == 1
-    assert all("time" in call["params"] for call in session.calls)
+    assert series.frame(Span(date(2024, 1, 1), date(2024, 1, 2))).is_empty()
 
 
 @mark.parametrize(
@@ -3318,6 +3274,82 @@ def test_a_usgs_rerun_records_each_day_before_the_newest_holding_a_modified_read
     ]
 
 
+def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
+    """
+    Asserts that the credits of the USGS tar quote the opening of USGS's
+    provisional data statement in the producer line beside that statement's
+    address, and that none of the passages quoted beneath the address of
+    USGS's copyrights and credits page carries it.
+    """
+    credit  = UsgsSeries.credit
+    opening = (
+        "This information is preliminary or provisional and is subject to revision."
+    )
+
+    assert "<https://waterdata.usgs.gov/provisional-data-statement/>" in credit.producer
+    assert opening in credit.producer
+    assert not any(opening in passage for passage in credit.quoted)
+
+
+def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a fetch of a gauge's whole record that a later window's
+    refusal stops keeps none of the windows answered before it, so the
+    next fetch asks for the whole record again rather than for the readings
+    modified since the newest one an early window holds.
+    """
+    reading = (
+        "2022-06-01T00:00:00+00:00", 3.9, "Approved", None, "2026-09-11T00:00:00+00:00"
+    )
+    answering(UsgsTimeSeries, usgs_series("2022-06-01T00:00:00+00:00"))
+    answering(
+        UsgsPage,
+        usgs_page(reading),
+        Answered(status_code=400, text="Bad Request")
+    )
+
+    with raises(HTTPError):
+        gardiner().fetch()
+
+    answering(UsgsTimeSeries, usgs_series("2022-06-01T00:00:00+00:00"))
+    session = answering(UsgsPage, usgs_page(reading), usgs_page())
+    series  = gardiner()
+
+    assert series.ranges.held == []
+    assert series.fetch().added == 1
+    assert all("time" in call["params"] for call in session.calls)
+
+
+@mark.parametrize(
+    "readings, altitude, lags",
+    [
+        param([], -0.9, True, id="holding nothing"),
+        param(GARDINER_JUNE, -0.9, False, id="holding its series"),
+        param(GARDINER_JUNE, -0.8, True, id="another gage datum")
+    ]
+)
+def test_a_usgs_gauge_lags_where_it_holds_no_reading_or_another_request(
+    altitude  : float,
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries],
+    lags      : bool,
+    readings  : list[UsgsReading]
+):
+    """
+    Asserts that a USGS gauge lags a release wherever it holds no reading
+    or records another request than its monitoring location now gives, as a
+    changed gage datum makes it, and otherwise never, however old its newest
+    reading, since a rerun asks for every reading modified since.
+    """
+    if readings:
+        fetched_once(answering, gardiner, *readings)
+
+    assert gardiner(altitude=altitude).lags(utc(2026, 1, 1)) is lags
+
+
 def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
     answering : Answering,
     bath      : ErddapSeries
@@ -3354,50 +3386,6 @@ def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
     assert sorted(path.name for path in bath.files) == [
         stocked.name, "manifest.json", "revisions.json"
     ]
-
-
-@fixture
-def windowed(monkeypatch: MonkeyPatch) -> Mock:
-    """
-    Sends a USGS gauge's windows one at a time, in the order they were asked
-    for, so each page a stand-in gives in turn reaches the window a case
-    poses it for.
-
-    Returns:
-        The stand-in for `Fetched.pool`, which records how many requests
-        each pool it opened was asked to hold at once.
-    """
-    opened = Mock(side_effect=lambda requests: ThreadPoolExecutor(1))
-    monkeypatch.setattr(Fetched, "pool", opened)
-
-    return opened
-
-
-@mark.parametrize(
-    "readings, altitude, lags",
-    [
-        param([], -0.9, True, id="holding nothing"),
-        param(GARDINER_JUNE, -0.9, False, id="holding its series"),
-        param(GARDINER_JUNE, -0.8, True, id="another gage datum")
-    ]
-)
-def test_a_usgs_gauge_lags_where_it_holds_no_reading_or_another_request(
-    altitude  : float,
-    answering : Answering,
-    gardiner  : Callable[..., UsgsSeries],
-    lags      : bool,
-    readings  : list[UsgsReading]
-):
-    """
-    Asserts that a USGS gauge lags a release wherever it holds no reading
-    or records another request than its monitoring location now gives, as a
-    changed gage datum makes it, and otherwise never, however old its newest
-    reading, since a rerun asks for every reading modified since.
-    """
-    if readings:
-        fetched_once(answering, gardiner, *readings)
-
-    assert gardiner(altitude=altitude).lags(utc(2026, 1, 1)) is lags
 
 
 def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
@@ -3453,3 +3441,19 @@ def test_the_request_asks_the_erddap_for_every_reading_inside_the_range():
         "navd88_meters,time&time<1748908800.0&time>=1748736000.0"
     )
 
+
+@fixture
+def in_turn(monkeypatch: MonkeyPatch) -> Mock:
+    """
+    Sends a NOAA station's months and a USGS gauge's windows one at a time,
+    in the order they were asked for, so each answer a stand-in gives in
+    turn reaches the month or the window a case poses it for.
+
+    Returns:
+        The stand-in for `Fetched.pool`, which records how many requests
+        each pool it opened was asked to hold at once.
+    """
+    opened = Mock(side_effect=lambda requests: ThreadPoolExecutor(1))
+    monkeypatch.setattr(Fetched, "pool", opened)
+
+    return opened

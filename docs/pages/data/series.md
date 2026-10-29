@@ -100,7 +100,7 @@ Fetching every NOAA station's whole record takes about 12 minutes, including the
 
 CO-OPS limits the requests it accepts from one customer while its services are under heavy load, and the Data API's [documentation](https://api.tidesandcurrents.noaa.gov/api/prod/#APIThrottling) names no rate. The fetch therefore sends every month of every station at once and lets each refusal set the pace of the host that refused it, which every request to that host shares, whether to the metadata API, the inventory, or the Data API.
 
-- A refusal, meaning the throttle's 403, a 429, a 500, 502, 503, or 504, an answer slower than the timeout, a body cut short, or a dropped connection, halves how many requests the host takes at once.
+- A refusal, meaning the throttle's 403, a 429 other than the USGS's, a 500, 502, 503, or 504, an answer slower than the timeout, a body cut short, or a dropped connection, halves how many requests the host takes at once.
 - A refusal also closes the host for a wait drawn at random between none and a window that starts at 1 second and doubles with each refusal since the host last answered, up to 2 minutes, lengthened by any `Retry-After` the refusal carries.
 - Each round of answers lets the host take one more request at once, which beside the halving is the congestion avoidance [RFC 5681](https://www.rfc-editor.org/rfc/rfc5681) sets out for TCP, and the wait is the full jitter [tenacity](https://tenacity.readthedocs.io/) documents for uncoordinated clients contending for a shared resource.
 - A refused request is sent again through tenacity once its host reopens, up to 10 attempts in all, or until the host has answered nothing for 10 minutes, when its last refusal raises. Every refusal beside the throttle's 403 is a transient error Google Cloud's [retry strategy](https://docs.cloud.google.com/storage/docs/retry-strategy) names, whereas the deadline counts from the host's last answer rather than from the request's first attempt.
@@ -122,14 +122,14 @@ Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterd
 
 - A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so a revision reaches the series without rewriting the range that held it.
 - A whole fetch that stops partway keeps no window and leaves every range the gauge held in place, so a gauge holding none asks for its whole record again on the next fetch.
-- Except under `--refresh`, a gauge holding no range or recording another request first takes each range the newest release carrying the USGS gauges' tar holds under the same request, beside the release's `revisions.json`, as [The First Fetch](#the-first-fetch) sets out for the NOAA stations, so its next query asks only for the readings USGS modified since.
+- Except under `--refresh`, a gauge holding no range or recording another request first takes each range and the `revisions.json` the newest release holds for it under the same request, as [The First Fetch](#the-first-fetch) sets out for the NOAA stations.
 - Each range's footer records the instant it was retrieved, the query, and the commit of the code that fetched it, as a NOAA month's does.
 - A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
 - Once a fetch of a gauge holding readings saves a reading USGS modified after the newest modification the gauge held, a `revisions.json` beside the `manifest.json` records each run of days holding one before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 ### USGS Request Limits
 
-The API accepts a limited number of requests an hour from a caller sending no API key and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. The API also leaves a request unanswered past the session's timeout, cuts its answer off partway, or drops the connection, on about a fifth to a quarter of the pages a whole fetch asks for whatever the page size or the number in flight. Such a page is a refusal like any other, so it narrows the API's pace and is sent again from its own address once the host reopens, as [The CO-OPS Throttle](#the-co-ops-throttle) sets out for every host. A fetch runs every USGS gauge at once beside every other gauge, and every window of a whole fetch at once, leaving the API's own refusals to set the pace.
+The API accepts a limited number of requests an hour from each address sending no API key, the number its `X-RateLimit-Limit` header names, and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. Every request counts against it, and a whole fetch of every USGS gauge asks for about a hundred pages. The API can also leave a request unanswered past the session's timeout, cut its answer off partway, or drop the connection. Such a page is a refusal like any other, so it narrows the API's pace and is sent again from its own address once the host reopens, as [The CO-OPS Throttle](#the-co-ops-throttle) sets out for every host. A fetch runs every USGS gauge at once beside every other gauge, and every window of a whole fetch at once, leaving the API's own refusals to set the pace.
 
 ## The Stakeholder's Series
 
@@ -139,7 +139,7 @@ The stakeholder may provide a gauge's series as a file, above all for the months
 
 `load_series` reads one gauge's series over a span from every range it holds into one table, carrying the columns below in the same order for every gauge.
 
-- Each instant reads from the range fetched last among those covering it, except at a USGS gauge, which reads the reading USGS modified last, so a reading the server revised or removed between two fetches reads as the later fetch answered.
+- Each instant reads from the range fetched last among those covering it, except at a USGS gauge, which reads the reading USGS modified last, so a reading the server revised or removed between two fetches reads as the later fetch answered, though a reading USGS removes stays until a `--refresh`.
 - A column a gauge's source never publishes stays empty rather than absent, so the QARTOD columns stay empty at a NOAA station, the NOAA columns at every gauge fetched from the ERDDAP, and the USGS columns at every gauge but a USGS one.
 - The ERDDAP sometimes repeats the first reading of a month, every column alike, and the table keeps one.
 - An elevation the server wrote as its fill value, which marks a missing reading, reads as empty.

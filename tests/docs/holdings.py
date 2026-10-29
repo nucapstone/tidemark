@@ -116,7 +116,7 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], the "
+            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], the "
             "Hohonu dashboard[^hohonu2026], and the USGS Water Data API[^usgs1994]",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
             "with the NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS "
@@ -126,7 +126,7 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "series",
             "Fetched into `data/gauges/` from the NERACOOS "
-            "ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], and the USGS Water "
+            "ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the USGS Water "
             f"Data API[^usgs1994] by [`mise run data:fetch:gauges`]({TASKS})",
             "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and "
             "the USGS Water Data API",

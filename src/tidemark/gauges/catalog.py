@@ -13,7 +13,7 @@ from collections.abc     import Callable, Iterable, Sequence
 from functools           import partial
 from importlib.resources import files
 from more_itertools      import partition
-from operator            import attrgetter
+from operator            import attrgetter, call
 from pathlib             import Path
 from polars              import String, col, from_dicts, read_parquet, struct, when
 from pydantic            import BaseModel
@@ -242,8 +242,7 @@ class Catalog(BaseModel, extra="forbid"):
         Wells is requested by name, because the CO-OPS listing reports only
         the stations NOAA still operates. The two listings are read at once,
         and once both answer, every gauge and every station is read at once,
-        each on the pool `Fetched.pool` opens, each thread through its own
-        session.
+        each through `Fetched.sent`, each thread through its own session.
 
         Returns:
             The table a rebuild would ship, beside the notices it
@@ -251,25 +250,23 @@ class Catalog(BaseModel, extra="forbid"):
         """
         carried = cls.shipped() if shipped is None else shipped
 
-        with Fetched.pool(2) as listings:
-            erddap = listings.submit(ErddapCatalog.from_service)
-            coops  = listings.submit(CoopsRoster.from_service)
-
+        erddap, coops = Fetched.sent(
+            [ErddapCatalog.from_service, CoopsRoster.from_service],
+            call
+        )
         undeclared, declared = map(
             list,
-            partition(attrgetter("declared"), erddap.result().maine)
+            partition(attrgetter("declared"), erddap.maine)
         )
         reads = [
             *(partial(carried.read_gauge, each) for each in declared),
             *(
                 partial(cls.read_coops, each)
-                for each in dict.fromkeys([*coops.result().maine, "8419317"])
+                for each in dict.fromkeys([*coops.maine, "8419317"])
             )
         ]
 
-        with Fetched.pool(len(reads)) as requests:
-            sent     = {read: requests.submit(read) for read in reads}
-            gathered = [sent[read].result() for read in track(reads)]
+        gathered = list(Fetched.sent(reads, call, track))
 
         return cls(
             notices = [

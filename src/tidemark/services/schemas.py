@@ -9,7 +9,7 @@ every request at once. Each source's records in `tidemark.gauges.schemas`,
 `tidemark.storage.releases` derive from them.
 """
 
-from collections.abc    import Callable, Iterator, Sequence
+from collections.abc    import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools          import cache
 from importlib.metadata import metadata
@@ -38,12 +38,12 @@ class Fetched(Retrieved):
     """
     A record that one request to a public service returns.
 
-    Every record below reaches its service the same way, so the request
-    lives here once. A subclass names the address it starts from, or
-    inherits it from an intermediate base holding the one address a whole
-    service answers at, and names how to read the values out of the response
-    where they do not arrive as plain JSON. A subclass whose service needs a
-    session of another kind declares its own `opened`.
+    Every service record of every source reaches its service the same way,
+    so the request lives here once. A subclass names the address it starts
+    from, or inherits it from an intermediate base holding the one address
+    a whole service answers at, and names how to read the values out of
+    the response where they do not arrive as plain JSON. A subclass whose
+    service needs a session of another kind declares its own `opened`.
 
     A response the service refuses raises `HTTPError` before any field is
     read.
@@ -238,11 +238,17 @@ class Fetched(Retrieved):
         )
 
     @staticmethod
-    def sent[T, R](items: Sequence[T], send: Callable[[T], R]) -> Iterator[R]:
+    def sent[T, R](
+        items : Sequence[T],
+        send  : Callable[[T], R],
+        track : Callable[[Sequence[T]], Iterable[T]] = iter
+    ) -> Iterator[R]:
         """
         Sends `send` for every one of `items` at once, on a pool `pool`
         opens holding one request for each, so the pace of each host its
-        requests reach is the only limit on how many are in flight.
+        requests reach is the only limit on how many are in flight, and
+        waits on each answer as `track` hands its item over, which a bar
+        counting the items passes through.
 
         Yields:
             What `send` returns for each of `items`, in their order, the
@@ -250,7 +256,8 @@ class Fetched(Retrieved):
             sent before it has ended.
         """
         with Fetched.pool(len(items)) as requests:
-            yield from requests.map(send, items)
+            for _, answer in zip(track(items), requests.map(send, items), strict=True):
+                yield answer
 
 
 def causes(error: BaseException | None) -> Iterator[BaseException]:

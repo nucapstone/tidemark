@@ -14,7 +14,7 @@ from cyclopts           import Parameter
 from datetime           import timedelta
 from functools          import cache, partial
 from math               import ceil
-from more_itertools     import partition
+from more_itertools     import map_reduce, partition
 from operator           import attrgetter
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
@@ -31,7 +31,7 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
-from tidemark.gauges.series      import CoopsSeries, Fetch, RequestedSeries, UsgsSeries
+from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -229,11 +229,9 @@ def gauges(
     months it seeded and the release they came from, beside how long ago
     it was published, or a notice naming why it seeded none, as where `gh`
     holds no login reading the private repository or the release carries
-    no such tar, and goes on to fetch. Once it has read each USGS gauge's
-    monitoring location, it seeds each USGS gauge holding no range or
-    recording another request the same way, from the newest release carrying
-    the tar of the USGS gauges, taking each range the release holds for the
-    gauge under the same request.
+    no such tar, and goes on to fetch. It seeds each USGS gauge holding no
+    range or recording another request the same way, from the tar of the
+    USGS gauges, once it has read the gauge's monitoring location.
 
     Where a NOAA station still holds no month, records another request, or
     is still operated with its newest reading more than a week old, or under
@@ -245,15 +243,16 @@ def gauges(
     it was fetched, or, at a station NOAA still operates, that is still
     preliminary, and keeping each station's months oldest first, whatever
     order they land in. A request any service refuses as too many, as busy,
-    or by dropping the connection, the CO-OPS throttle's 403 among them,
-    is sent again once its host reopens, every request to that host held
-    back while it is closed and fewer taken at once after each refusal. A
-    terminal shows a bar counting the gauges fetched beside one counting
-    the NOAA months while any is fetched. A NOAA station's months hold its
-    elevation above its station datum as `stnd_meters`, which the series
-    reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
-    `sigma_meters`, the four `coops_` flags, and `verified`, which a USGS
-    gauge also fills and every other gauge leaves empty.
+    or by dropping the connection, the CO-OPS throttle's 403 among them but
+    not a USGS 429, is sent again once its host reopens, every request to
+    that host held back while it is closed and fewer taken at once after
+    each refusal. A terminal shows a bar counting the gauges fetched beside
+    one counting the NOAA months while any is fetched. A NOAA station's
+    months hold its elevation above its station datum as `stnd_meters`,
+    which the series reads on NAVD 88 or, at Bar Harbor, above mean
+    lower low water, beside `sigma_meters`, the four `coops_` flags, and
+    `verified`, which a USGS gauge also fills and every other gauge leaves
+    empty.
 
     Each USGS gauge's series is read from its monitoring location's gage
     height, parameter `00065`, in windows of at most 1,100 days across its
@@ -333,13 +332,9 @@ def gauges(
     sheet  = Sheet.fetches([relative(folder), *(each.station for each in series)])
     failed : dict[str, Exception] = {}
     landed : list[Fetch]          = []
-    others, noaa = map(
-        list,
-        partition(lambda each: isinstance(each, CoopsSeries), series)
-    )
-    erddap, usgs = map(
-        list,
-        partition(lambda each: isinstance(each, UsgsSeries), others)
+    kinds              = map_reduce(series, type)
+    erddap, usgs, noaa = (
+        kinds.get(kind, []) for kind in (ErddapSeries, UsgsSeries, CoopsSeries)
     )
 
     if noaa and not refresh:
@@ -388,23 +383,15 @@ def gauges(
 
         shown.console.print(indented(sheet))
 
-        with shown.bar(Unit.GAUGE) as drawn, Fetched.pool(total) as month_requests:
-            gauged  = drawn.add_task("Fetching", total=len(fetches) + len(chosen))
-            answers = {
-                each: each.sent(months, month_requests)
-                for each, months in chosen.items()
-            }
-
-            if total:
-                monthly = drawn.add_task("Fetching", total=total, unit=Unit.MONTH)
-                answers = {
-                    each: drawn.counting(sent, monthly)
-                    for each, sent in answers.items()
-                }
-
+        with shown.bar(Unit.GAUGE) as drawn:
+            gauged = drawn.add_task("Fetching", total=len(fetches) + len(chosen))
+            track  = partial(
+                drawn.counting,
+                task = drawn.add_task("Fetching", total=total, unit=Unit.MONTH)
+            ) if total else iter
             fetches |= {
-                each.station: gauge_requests.submit(each.save, sent)
-                for each, sent in answers.items()
+                each.station: gauge_requests.submit(each.save, months, track)
+                for each, months in chosen.items()
             }
 
             for station, fetching in fetches.items():
@@ -687,10 +674,10 @@ def seeding(seed: Callable[[], Seeded | None], shown: Screen):
     release.
     """
     with shown.waiting("Seeding"):
-        seeded = seed()
+        outcome = seed()
 
-    if seeded is not None:
-        shown.console.print(seeded)
+    if outcome is not None:
+        shown.console.print(outcome)
 
 
 def swot(

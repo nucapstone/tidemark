@@ -4,8 +4,9 @@ opens, the soft limit on open files it raises for its requests, and the
 fan-out sending one request for each item at once.
 """
 
-from pytest    import FixtureRequest, MonkeyPatch, fixture, mark, raises
-from threading import Barrier
+from collections.abc import Iterator, Sequence
+from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, raises
+from threading       import Barrier
 
 from tidemark.services         import schemas
 from tidemark.services.schemas import Fetched
@@ -101,10 +102,13 @@ def test_a_pool_holds_a_thread_for_each_request_so_all_are_in_flight_at_once(
 def test_a_fan_out_sends_every_item_at_once_and_answers_in_their_order():
     """
     Asserts that the fan-out sends one request for each item at once, each
-    waiting until every other has started before any finishes, and yields
-    each answer in the order of the items whatever order they land in.
+    waiting until every other has started before any finishes, yields each
+    answer in the order of the items whatever order they land in, and hands
+    every item to the `track` it is given, in order, as it waits on each,
+    whereas a fan-out over no item yields nothing.
     """
-    met = Barrier(3, timeout=10)
+    met     = Barrier(3, timeout=10)
+    tracked = []
 
     def send(item: int) -> int:
         """
@@ -113,7 +117,19 @@ def test_a_fan_out_sends_every_item_at_once_and_answers_in_their_order():
         met.wait()
         return item
 
-    assert list(Fetched.sent([3, 1, 2], send)) == [3, 1, 2]
+    def track(items: Sequence[int]) -> Iterator[int]:
+        """
+        Records each item as it is handed over.
+        """
+        for item in items:
+            tracked.append(item)
+            yield item
+
+    assert (list(Fetched.sent([3, 1, 2], send, track)), tracked) == (
+        [3, 1, 2],
+        [3, 1, 2]
+    )
+    assert list(Fetched.sent([], int)) == []
 
 
 def test_a_pool_for_no_request_still_holds_one_thread():

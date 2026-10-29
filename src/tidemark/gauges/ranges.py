@@ -36,9 +36,9 @@ class Extent(BaseModel, extra="forbid", frozen=True):
     smallest and the largest value of every column.
     """
 
-    first : AwareDatetime | None
-    last  : AwareDatetime | None
-    rows  : int
+    first : AwareDatetime | None = None
+    last  : AwareDatetime | None = None
+    rows  : int = 0
 
     @property
     def days(self) -> tuple[str, str]:
@@ -407,6 +407,18 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         return answer
 
+    def newest(self, instant: Expr) -> datetime | None:
+        """
+        Finds the newest of the instants `instant` reads off the readings
+        the directory holds, or `None` where it holds none.
+        """
+        return (
+            self.scanned(self.held)
+                .select(instant.max())
+                .collect()
+                .item()
+        )
+
     def prepare(self, request: Request):
         """
         Readies the directory for `request`, which empties it where its
@@ -715,23 +727,6 @@ class UsgsRanges(Ranges):
     instant, the reading USGS modified last.
     """
 
-    @property
-    def newest_modified(self) -> datetime | None:
-        """
-        Finds the newest instant USGS modified a reading the directory holds
-        at, or `None` where it holds no range, as a fetch that stopped after
-        writing its `manifest.json` leaves it.
-        """
-        if not (held := self.held):
-            return None
-
-        return (
-            self.scanned(held)
-                .select(col("last_modified").max())
-                .collect()
-                .item()
-        )
-
     def changed(self, kept: Sequence[Range], since: datetime) -> list[Range]:
         """
         Finds the days holding a reading of the ranges `kept` that USGS
@@ -761,6 +756,21 @@ class UsgsRanges(Ranges):
         """
         Keeps every range, since a later one replaces no reading of another.
         """
+
+    def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
+        """
+        Reads the files `ranges` names as `Ranges.scanned` does, led by an
+        empty `last_modified` column, so an empty list of ranges still reads
+        as no reading at all with the column every range of a USGS gauge
+        holds.
+        """
+        return concat(
+            [
+                DataFrame(schema={"last_modified": Instant}).lazy(),
+                super().scanned(ranges)
+            ],
+            how = "diagonal_relaxed"
+        )
 
     @staticmethod
     def superseded(order: int, ranges: Sequence[Range]) -> Expr:

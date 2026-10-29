@@ -289,7 +289,7 @@ class UsgsFetched(Fetched):
         try:
             return super().answered(url, read=read, **params)
         except HTTPError as refused:
-            if refused.response is None or refused.response.status_code != 429:
+            if getattr(refused.response, "status_code", None) != 429:
                 raise
 
             reset = refused.response.headers.get("Retry-After", "an unstated number of")
@@ -1317,7 +1317,7 @@ class UsgsLocations(UsgsFetched):
         Picks the one location on a tidal stream or an estuary the box
         holds, or `None` where it holds none or several.
         """
-        return self.tidal[0] if len(self.tidal) == 1 else None
+        return tidal[0] if len(tidal := self.tidal) == 1 else None
 
     @property
     def tidal(self) -> list[UsgsLocation]:

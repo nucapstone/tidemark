@@ -10,8 +10,8 @@ The table below names each kind of data the project keeps, the side of the compa
 
 | **Data** | **Side** | **How a Clone Holds It** |
 |---|---|---|
-| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with the NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], the Hohonu dashboard[^hohonu2026], and the USGS Water Data API[^usgs1994]* |
-| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with the NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], the Hohonu dashboard[^hohonu2026], and the USGS Water Data API[^usgs1994]* |
+| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
 | [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC[^swot2025] by [`mise run data:fetch:swot`](../reproduce/tasks.md#data), with a free NASA Earthdata login, which [`mise run data:login:earthdata`](../reproduce/tasks.md#data) saves, and from AVISO[^aviso2024] by [`mise run data:fetch:swot l3`](../reproduce/tasks.md#data), with a free AVISO+ login, which [`mise run data:login:aviso`](../reproduce/tasks.md#data) saves* |
 | [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps[^swot2025], rebuilt by [`mise run data:schedule`](../reproduce/tasks.md#data), and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) compares them with a rebuild* |
 
@@ -43,7 +43,7 @@ Each weekly release carries a Zstandard tar of what each fetch keeps, one for th
 
 A pack writes a tar again only where what it was packed from has changed or the tar is not whole. Beside each tar it records the fingerprint of each directory the tar holds (*the text of its `manifest.json` and the SHA-256 digest of every other file*), the tar's credits, a digest of the packing code, and the Zstandard version, keeping a whole tar whose record reads the same. Since the same files pack into the same bytes, [`mise run gha:attach`](../reproduce/tasks.md#github-actions) then reads the draft again, keeps each file it carries whole under the packed file's digest, deletes the tar's other files, a piece past a shrinking count among them, and uploads only what the draft lacks, so the roll publishes once the draft carries exactly the pack's files.
 
-A fetch reads the newest release carrying its tar through `gh` and seeds what `data/` lacks before it downloads anything from NOAA, the USGS, PO.DAAC, AVISO, PROJ, or NGL, as [The First Fetch](series.md#the-first-fetch) and [Seeding From a Release](swot.md#seeding-from-a-release) set out. A SWOT fetch reads its source's list of passes ahead of the seed, since that list names the passes the seed fills. A SWOT tar holds each file's passes and its `manifest.json`, whereas no tar holds the samples table, which every fetch fills again from the passes, and the Level 3 tar holds the parts the fetch cuts from AVISO's product rather than its files as AVISO serves them, as [The AVISO License](swot.md#the-aviso-license) sets out. No tar holds `data/provided/` or `data/runs/`. A `gh` holding no login that reads the private repository, which `gh auth login` saves, leaves the fetch naming why it seeded nothing and asking each source for everything.
+A fetch reads the newest release carrying its tar through `gh` and seeds what `data/` lacks before it downloads anything from NOAA, PO.DAAC, AVISO, PROJ, or NGL, or asks the USGS for any reading, as [The First Fetch](series.md#the-first-fetch) and [Seeding From a Release](swot.md#seeding-from-a-release) set out. A SWOT fetch reads its source's list of passes ahead of the seed, since that list names the passes the seed fills. A SWOT tar holds each file's passes and its `manifest.json`, whereas no tar holds the samples table, which every fetch fills again from the passes, and the Level 3 tar holds the parts the fetch cuts from AVISO's product rather than its files as AVISO serves them, as [The AVISO License](swot.md#the-aviso-license) sets out. No tar holds `data/provided/` or `data/runs/`. A `gh` holding no login that reads the private repository, which `gh auth login` saves, leaves the fetch naming why it seeded nothing and asking each source for everything.
 
 A source can revise what an earlier release carries, as NOAA does when it verifies a month, the USGS when it approves a provisional reading, and AVISO when it reprocesses a Level 3 pass, and each published release keeps what it shipped with. The fetch ahead of the next release replaces whatever its own checks show changed at a source, and records each replacement in the `revisions.json` beside the directory's `manifest.json`, which the tar carries, naming the range or the pass, the instant of the fetch, and what showed the revision:
 
@@ -84,11 +84,11 @@ Each kind of data brings an error of its own into the comparison, and [Studies](
 
 [^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
 
-[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
-
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
 
 [^hohonu2026]: Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
 
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 

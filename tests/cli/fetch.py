@@ -7,7 +7,7 @@ each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 and the closing each of the two prints once it fetches or keeps.
 """
 
-from collections.abc    import Callable, Iterable
+from collections.abc    import Callable, Iterable, Sequence
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, kin, ledger, listed, result
@@ -15,7 +15,6 @@ from common.midas       import line
 from common.releases    import Releasing, tarred
 from common.series      import fresh, saved_levels, utc, whole_month
 from common.services    import Answered, Answering, usgs_feature
-from concurrent.futures import Executor, Future
 from datetime           import date
 from hashlib            import sha256
 from pathlib            import Path
@@ -149,26 +148,19 @@ def fetching(
         asked.append((series.station, refresh))
         return fresh(whole_month(2025, 6))
 
-    def sent(
-        self     : CoopsSeries,
-        months   : Iterable[Month],
-        requests : Executor
-    ) -> list[Future[Month]]:
+    def save(
+        self   : CoopsSeries,
+        months : Sequence[Month],
+        track  : Callable[[Sequence[Month]], Iterable[Month]] = iter
+    ) -> Fetch:
         """
-        Hands back each month it is handed through `requests`, sending none.
+        Hands each month it is handed to `track`, sending none, and returns
+        a fetch of the station that added one reading for each.
         """
-        return [requests.submit(lambda month: month, month) for month in months]
-
-    def save(self: CoopsSeries, answers: Iterable[Future[Month]]) -> Fetch:
-        """
-        Reads each month it is handed and returns a fetch of the station
-        that added one reading for each.
-        """
-        return landed(self, added=len([each.result() for each in answers]))
+        return landed(self, added=len([*track(months)]))
 
     monkeypatch.setattr(CoopsSeries, "months", months)
     monkeypatch.setattr(CoopsSeries, "save", save)
-    monkeypatch.setattr(CoopsSeries, "sent", sent)
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
     monkeypatch.setattr(UsgsSeries, "fetch", fetch)
     monkeypatch.setattr(UsgsSeries, "unsurveyed", None)
@@ -283,7 +275,7 @@ def landed(series: Series, *, added: int = 1) -> Fetch:
     return Fetch(
         added     = added,
         directory = series.directory,
-        extent    = Extent(first=None, last=None, rows=added),
+        extent    = Extent(rows=added),
         new       = 1,
         revised   = 0,
         station   = series.station
@@ -1542,8 +1534,8 @@ def test_fetch_fetches_every_gauge_and_every_month_at_once(
     Asserts that the gauges fetched from the ERDDAP, the USGS gauges, and
     the NOAA stations go through one pool holding a thread for each gauge,
     every ERDDAP fetch waiting for every other to start before any finishes,
-    and the months the stations ask for through a second pool holding a
-    thread for each month.
+    whereas each station's months go through a fan-out of its own, which the
+    stand-in for its fetch opens none of.
     """
     gauges = [
         *catalog.low_cost[KEY][:4],
@@ -1562,7 +1554,7 @@ def test_fetch_fetches_every_gauge_and_every_month_at_once(
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     assert invoke("fetch", "gauges", *gauges).code == 0
-    assert pools.call_args_list == [call(7), call(2)]
+    assert pools.call_args_list == [call(7)]
 
 
 @mark.parametrize(
@@ -1624,17 +1616,6 @@ def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
         [whole_month(2025, 4), whole_month(2025, 5)]
     ] * 2
     assert not list(stations[0].store.root.rglob(Credit.path))
-
-
-@mark.usefixtures("fetching")
-def test_fetch_under_refresh_reads_no_release(release: FakeProcess):
-    """
-    Asserts that a fetch under `--refresh` seeds nothing and reads no
-    release, since it asks NOAA for every month again.
-    """
-    invoke("fetch", "gauges", "--refresh", "NWLON_8418150")
-
-    assert not release.calls
 
 
 @mark.usefixtures("listing", "threaded")
@@ -1736,13 +1717,31 @@ def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
     )
 
 
+@mark.parametrize(
+    "arguments",
+    [
+        param(
+            ["--refresh", "NWLON_8418150", "USGS_tide_Saco_ME"],
+            id = "under refresh"
+        ),
+        param(
+            ["Hohonu_tide_Bath_ME", "Greenstream_tide_ME_BKS"],
+            id = "only erddap gauges"
+        )
+    ]
+)
 @mark.usefixtures("fetching")
-def test_fetching_only_erddap_gauges_reads_no_release(release: FakeProcess):
+def test_fetch_reads_no_release_under_refresh_or_for_erddap_gauges_alone(
+    arguments : list[str],
+    release   : FakeProcess
+):
     """
-    Asserts that a fetch naming only gauges the NERACOOS ERDDAP serves seeds
-    nothing and reads no release, since those gauges stay out of the seed.
+    Asserts that a fetch under `--refresh`, which asks every source for
+    everything again, NOAA and the USGS among them, and a fetch naming only
+    gauges the NERACOOS ERDDAP serves, which stay out of the seed, seed
+    nothing and read no release.
     """
-    invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "Greenstream_tide_ME_BKS")
+    invoke("fetch", "gauges", *arguments)
 
     assert not release.calls
 
@@ -1753,12 +1752,7 @@ def unseeded(*variants: Variant) -> str:
     where `release` answers as `gh` does for a repository that has published
     no release, as `CliRun.unwrapped` reads them.
     """
-    return " ".join(
-        f"Notice ▌ {Subset.packs[variant].asset} no Level 2 {variant} pass seeded, "
-        "since no release the repository has published carries "
-        f"{Subset.packs[variant].asset}"
-        for variant in variants
-    )
+    return " ".join(unreleased(Subset.packs[variant]) for variant in variants)
 
 
 def fetches(

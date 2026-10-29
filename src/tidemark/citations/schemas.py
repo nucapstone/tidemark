@@ -16,6 +16,7 @@ from bibtexparser.model             import Entry
 from collections.abc                import Callable, Iterable, Sequence
 from functools   import cache
 from html        import unescape
+from operator    import methodcaller
 from pathlib     import Path
 from pydantic    import AliasPath, BaseModel, Field, model_validator
 from re          import sub
@@ -531,9 +532,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
             for key, entry in sorted(self.entries.items())
             if entry.doi and (not keys or key in keys)
         ]
-        with Fetched.pool(len(held)) as pool:
-            sent = {entry.key: pool.submit(entry.checked) for entry in held}
-            return [*sent[entry.key].result() for entry in track(held)]
+        return [*drift for drift in Fetched.sent(held, methodcaller("checked"), track)]
 
     @classmethod
     def located(cls) -> Path:

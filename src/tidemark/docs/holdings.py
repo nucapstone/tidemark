@@ -260,7 +260,7 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     The `source` the station table writes on each row the service supplies,
     where it supplies rows, whose gauge's series a fetch reads from the same
-    service.
+    service unless the row names a USGS monitoring location.
     """
 
     @property
@@ -896,7 +896,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         Declares every kind of data the project keeps, the gauge's side
         first, and each service one of them is built from, each gauge's
         series read from the service that supplied its row of the station
-        table, as `Catalog.series` reads it.
+        table, or from the USGS Water Data API where the row names a USGS
+        monitoring location, as `Catalog.series` reads it.
         """
         scheduled = [
             Kept(file=Schedule.destination(table).name, model=schema)
@@ -904,7 +905,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         ]
         publishers = [
             Publisher(
-                cited      = ("gmri2026", "usgs1994"),
+                cited      = ("gmri2026",),
                 documented = (
                     "The [ERDDAP documentation](https://data.neracoos.org/erddap/"
                     "information.html) on its `allDatasets` table and its `info` "
@@ -1007,7 +1008,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     task   = "data:catalog"
                 ),
                 Holding(
-                    built = ["ERDDAP", "CO-OPS", "USGS"],
+                    built = [
+                        *(one.key for one in publishers if one.source),
+                        "USGS"
+                    ],
                     holds = (
                         "Every water level a gauge has published, with its quality "
                         "flags"

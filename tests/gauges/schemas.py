@@ -1,3 +1,10 @@
+"""
+Pins the record each service answers with, covering the request it sends,
+the session each thread sends it through, the refusals it sends again and
+the waits between, the values it reads back, and what it does with an answer
+it cannot read, beside the codes each flag column pairs with a name.
+"""
+
 from common.series       import utc
 from common.services     import (
     Answered,
@@ -1024,56 +1031,52 @@ def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Ans
     assert session.calls[1]["params"] == {}
 
 
-def test_a_usgs_refusal_other_than_the_hourly_limit_raises_as_the_api_answered(
+@mark.parametrize(
+    "answer, match",
+    [
+        param(
+            Answered(
+                status_code = 400,
+                text        = '{"code": "InvalidQuery", "description": "too large"}'
+            ),
+            "^400 for ",
+            id = "another refusal"
+        ),
+        param(
+            Answered(
+                headers     = {"Retry-After": "1465"},
+                status_code = 429,
+                text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
+            ),
+            "without an API key, which resets in 1465 seconds",
+            id = "the hourly limit"
+        ),
+        param(
+            Answered(status_code=429),
+            "which resets in an unstated number of seconds",
+            id = "the hourly limit naming no reset"
+        )
+    ]
+)
+def test_a_usgs_refusal_raises_at_once_naming_the_hourly_limit_where_it_is_one(
+    answer    : Answered,
     answering : Answering,
+    match     : str,
     waited    : list[float]
 ):
     """
     Asserts that a request the API refuses for any reason but its hourly
-    limit, such as a window longer than the collection accepts, raises the
-    refusal as it came, sent once.
+    limit, such as a window longer than the collection accepts, raises
+    the refusal as it came, and that the 429 past its hourly limit raises
+    naming the seconds its `Retry-After` gives until the limit resets, or an
+    unstated number where it gives none, each sent once and never waited on.
     """
-    session = answering(
-        UsgsPage,
-        Answered(
-            status_code = 400,
-            text        = '{"code": "InvalidQuery", "description": "too large"}'
-        )
-    )
+    session = answering(UsgsPage, answer)  # prose: ignore[inlinable-bindings]
 
-    with raises(HTTPError, match="^400 for "):
+    with raises(HTTPError, match=match):
         UsgsPage.collected(monitoring_location_id="USGS-01049505")
 
-    assert len(session.calls) == 1
-    assert waited == []
-
-
-def test_a_usgs_refusal_past_the_hourly_limit_raises_at_once_naming_its_reset(
-    answering : Answering,
-    waited    : list[float]
-):
-    """
-    Asserts that the 429 the API refuses a request past its hourly
-    limit with raises without being sent again, naming the seconds its
-    `Retry-After` gives until the limit resets.
-    """
-    session = answering(
-        UsgsPage,
-        Answered(
-            headers     = {"Retry-After": "1465"},
-            status_code = 429,
-            text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
-        )
-    )
-
-    with raises(
-        HTTPError,
-        match = "without an API key, which resets in 1465 seconds"
-    ):
-        UsgsPage.collected(monitoring_location_id="USGS-01049505")
-
-    assert len(session.calls) == 1
-    assert waited == []
+    assert (len(session.calls), waited) == (1, [])
 
 
 def test_a_usgs_request_reads_its_answer_through_the_read_it_is_given(
