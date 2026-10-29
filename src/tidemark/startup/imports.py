@@ -26,7 +26,12 @@ from sys import set_lazy_imports, set_lazy_imports_filter
 EAGER = frozenset({"_pytest", "pandas", "polars", "pyarrow", "requests"})
 
 
-def lazily(importer: str | None, name: str, fromlist: tuple[str, ...] | None) -> bool:  # prose: ignore[unsorted-positionals]
+def lazily(
+    importer : str | None,
+    name     : str,
+    fromlist : tuple[str, ...] | None,
+    /
+) -> bool:
     """
     Lets every import load lazily, binding its name at once and loading
     the module where a line first reads that name, except an import that a

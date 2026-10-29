@@ -164,7 +164,7 @@ def traced(read: Callable[[], object]) -> set[str]:
 
     called = set()
 
-    def profiled(frame: FrameType, event: str, *_: object):  # prose: ignore[unsorted-positionals]
+    def profiled(frame: FrameType, event: str, /, *_: object):
         """
         Records the module of each function the hook is told was called.
         """

@@ -78,7 +78,7 @@ def route(parent: Logger = logger):
     warnings.showwarning = warned
 
 
-def warned(message: Warning | str, category: type[Warning], *_: object):  # prose: ignore[unsorted-positionals]
+def warned(message: Warning | str, category: type[Warning], /, *_: object):
     """
     Logs one warning Python shows as `Category: message` at loguru's warning
     level, from the frame that raised it, in place of writing it to standard
