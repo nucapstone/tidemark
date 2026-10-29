@@ -1125,6 +1125,15 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         return GhCall.of("api", "user", "--jq", ".login").output()
 
     @property
+    def playwright(self) -> str:
+        """
+        Reads the release of `playwright-core` `docs/package.json` pins,
+        whose `install-deps` names the packages `containerfile` installs for
+        the headless Chromium `site:axe` launches.
+        """
+        return Tree().site["playwright-core"]
+
+    @property
     def prefix(self) -> str:
         """
         Opens the name of each runner the serve mints, as
@@ -1148,14 +1157,18 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
     def build(self):
         """
         Builds the image `built` names from `containerfile` on the pinned
-        image, where Podman reuses each layer an earlier build cached, so
-        only a moved pin or an edited `containerfile` builds a layer anew.
+        image, passing `playwright` as `PLAYWRIGHT`, where Podman reuses
+        each layer an earlier build cached under the same instruction and
+        the same build arguments, so only a moved pin, another release of
+        `playwright-core`, or an edited `containerfile` builds a layer anew.
         """
         run(
             [
                 *self.host.podman,
                 "build", "--build-arg",
                 f"{Image.variable}={self.image.reference}",
+                "--build-arg",
+                f"PLAYWRIGHT={self.playwright}",
                 "--tag", self.built,
                 str(self.containerfile.parent)
             ],

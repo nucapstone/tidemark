@@ -137,7 +137,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/* |
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/ after checking on Linux that the libraries it loads are installed* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |

@@ -183,7 +183,7 @@ class ParityCheck(Check):
         with the one `docs/package.json` pins under the same name, which the
         site loads the face from.
         """
-        pinned = self.site
+        pinned = self.tree.site
 
         return [
             Parity(
@@ -337,13 +337,13 @@ class ParityCheck(Check):
             ),
             Parity(
                 label   = "docs/package.json @vitest/coverage-v8 ↔ vitest",
-                left    = self.site["@vitest/coverage-v8"],
-                right   = self.site["vitest"],
+                left    = self.tree.site["@vitest/coverage-v8"],
+                right   = self.tree.site["vitest"],
                 subject = "vitest version"
             ),
             Parity(
                 label   = "docs/package.json @types/node ↔ .mise/config.toml node",
-                left    = self.site["@types/node"].partition(".")[0],
+                left    = self.tree.site["@types/node"].partition(".")[0],
                 right   = self.tree.tools["node"].partition(".")[0],
                 subject = "Node major version"
             ),
@@ -399,13 +399,6 @@ class ParityCheck(Check):
             for home, job in named.items()
         ]
 
-    @property
-    def site(self) -> dict[str, str]:
-        """
-        Reads every package `docs/package.json` pins for the site.
-        """
-        return self.tree.parsed("docs/package.json")["devDependencies"]
-
     @staticmethod
     def exact(pin: requirements.Requirement) -> bool:
         """
@@ -451,7 +444,7 @@ class ParityCheck(Check):
         so only an exact pin here holds them to one version.
         """
         if loose := [
-            name for name, pin in self.site.items() if not fullmatch(
+            name for name, pin in self.tree.site.items() if not fullmatch(
                 r"workspace:\*|\d+\.\d+\.\d+(?:-[\w.]+)?",
                 pin
             )

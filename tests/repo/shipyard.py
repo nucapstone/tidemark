@@ -48,13 +48,16 @@ from tidemark.repo.shipyard   import Berth, Capacity, Fleet, Holder, Host, Image
 from tidemark.repo.shipyard   import Runner, Service, Shipyard, Survey, UserUnit, WorkflowJob
 from tidemark.repo.tree       import Tree
 
-CAPACITY = Capacity(cpus=4, memory=8192, runners=2)
-DIGEST   = f"sha256:{'a' * 64}"
-IMAGE    = Image(digest=DIGEST, name="ghcr.io/actions/actions-runner", tag="2.338.2")
-BUILT    = f"localhost/shipyard:{'a' * 64}"
-BUILD    = [
+CAPACITY   = Capacity(cpus=4, memory=8192, runners=2)
+DIGEST     = f"sha256:{'a' * 64}"
+IMAGE      = Image(digest=DIGEST, name="ghcr.io/actions/actions-runner", tag="2.338.2")
+BUILT      = f"localhost/shipyard:{'a' * 64}"
+PLAYWRIGHT = Tree().site["playwright-core"]
+BUILD      = [
     "podman", "build", "--build-arg",
     f"SHIPYARD_IMAGE={IMAGE.reference}",
+    "--build-arg",
+    f"PLAYWRIGHT={PLAYWRIGHT}",
     "--tag", BUILT, ".mise/tasks/shipyard"
 ]
 INSPECT = ["podman", "machine", "inspect", PodmanMachine.name]
@@ -1582,51 +1585,79 @@ def test_what_waits_for_the_stop_takes_the_lock_only_once_the_stop_lets_it_go(
 
 
 @mark.parametrize(
-    "image, built",
+    "image, release, built",
     [
-        param(IMAGE, BUILT, id="the pinned digest"),
+        param(IMAGE, PLAYWRIGHT, BUILT, id="the pinned digest"),
         param(
             IMAGE.model_copy(update={"digest": f"sha256:{'b' * 64}", "tag": "2.339.0"}),
+            PLAYWRIGHT,
             f"localhost/shipyard:{'b' * 64}",
             id = "a lifted pin"
         ),
         param(
             IMAGE.model_copy(update={"tag": "latest"}),
+            PLAYWRIGHT,
             BUILT,
             id = "another tag on the same digest"
-        )
+        ),
+        param(IMAGE, "1.65.0", BUILT, id="another release of playwright-core")
     ]
 )
-def test_the_built_image_is_tagged_by_the_pinned_digest_alone(built: str, image: Image):
+def test_the_built_image_is_tagged_by_the_pinned_digest_alone(
+    built       : str,
+    image       : Image,
+    monkeypatch : MonkeyPatch,
+    release     : str
+):
     """
     Asserts that the built image takes the hex of the pinned image's digest
-    as its tag under the label, which a lifted pin changes and another tag
-    on the same digest leaves as it stands.
+    as its tag under the label, which a lifted pin changes, whereas another
+    tag on the same digest and another release of `playwright-core` leave it
+    as it stands, since Podman keys the layer that release installs on the
+    build argument instead.
     """
+    monkeypatch.setattr(Tree, "site", {"playwright-core": release})
+
     assert yard(image=image).built == built
 
 
 @mark.parametrize(
-    "host, build",
+    "host, release, build",
     [
         param(
             Host.MACOS,
+            PLAYWRIGHT,
             ["podman", "--connection", "shipyard", *BUILD[1:]],
             id = "macos"
         ),
-        param(Host.LINUX, BUILD, id="linux")
+        param(Host.LINUX, PLAYWRIGHT, BUILD, id="linux"),
+        param(
+            Host.LINUX,
+            "1.65.0",
+            [
+                "podman", "build", "--build-arg",
+                f"SHIPYARD_IMAGE={IMAGE.reference}",
+                "--build-arg", "PLAYWRIGHT=1.65.0", "--tag",
+                BUILT, ".mise/tasks/shipyard"
+            ],
+            id = "another release of playwright-core"
+        )
     ]
 )
-def test_the_build_passes_the_pinned_image_and_tags_the_built_one(
-    build : list[str],
-    fp    : FakeProcess,
-    host  : Host
+def test_the_build_passes_the_pinned_image_and_release_and_tags_the_built_one(
+    build       : list[str],
+    fp          : FakeProcess,
+    host        : Host,
+    monkeypatch : MonkeyPatch,
+    release     : str
 ):
     """
     Asserts that the build passes the pinned image to the Containerfile
-    under the variable mise sets for the task, tags the image the shipyard
+    under the variable mise sets for the task, beside the release of
+    `playwright-core` `docs/package.json` pins, tags the image the shipyard
     serves, and reaches the podman machine on macOS.
     """
+    monkeypatch.setattr(Tree, "site", {"playwright-core": release})
     fp.register(build)
 
     yard(host).build()
@@ -2385,10 +2416,11 @@ def test_serving_takes_another_users_run_only_once_it_has_waited(
     ) == steps
 
 
-def test_the_containerfile_starts_from_the_image_the_build_passes():
+def test_the_containerfile_reads_each_argument_the_build_passes():
     """
     Asserts that the Containerfile takes its base from the variable the
-    build passes, holding no image of its own.
+    build passes, holding no image of its own, and reads the release of
+    `playwright-core` the build passes beside it.
     """
     assert [
         line
@@ -2398,7 +2430,7 @@ def test_the_containerfile_starts_from_the_image_the_build_passes():
             .splitlines()
         )
         if line.startswith(("ARG", "FROM"))
-    ] == [f"ARG {Image.variable}", f"FROM ${{{Image.variable}}}"]
+    ] == [f"ARG {Image.variable}", f"FROM ${{{Image.variable}}}", "ARG PLAYWRIGHT"]
 
 
 def test_the_expression_routes_to_the_label_while_the_variable_reads_true():
