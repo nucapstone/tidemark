@@ -191,7 +191,7 @@ The rules below supersede the autonomy granted by auto mode, and both are absolu
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, every `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `git commit`, `git add`, `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
 | `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
 | `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
@@ -201,7 +201,7 @@ Pushes go out in batches, so approved work accumulates in local commits and reac
 
 ### The Approval Modal
 
-Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, opening alone in the turn after the message it decides on, in the sequence `/build` → The Approval Modal sets out. A visual decision's board is the one gate that raises no modal, since the session publishes the board as an artifact, gives the user its link and the decisions still open on it in prose, and takes the user's written reply as the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Mode Selection → Unattended Mode.
+Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, opening alone in the turn after the message it decides on, in the sequence `/build` → The Approval Modal sets out. A visual decision's board is the one gate that raises no modal, since the session publishes the board as an artifact, gives the user its link and the decisions still open on it in prose, and takes the user's written reply as the pick. Under `/build --no-user` the build takes each lead option itself, except at the publish recipe of `/deliver` and a visual decision's board, which still wait on the user, per `/build` → Mode Selection → Unattended Mode.
 
 ### The Handoff File
 

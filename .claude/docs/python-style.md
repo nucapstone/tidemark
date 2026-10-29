@@ -23,7 +23,7 @@ The `🪻 Prose` row fails on either nonzero code, so a lint finding is cleared 
 
 ### Clearing a Finding
 
-Nothing in the source suppresses a rule inline, so a change carries no `# prose: ignore` and no `# prose: skip`. Every rewrite the formatter makes stands, and every lint finding is cleared by restructuring the code into its idiomatic shape. A change of syntax made only to get past a rule is a suppression by another route, meaning a `/` added to a signature, a lambda wrapped around a callback, `*args` unpacking, or a rename chosen because it sorts, so each finding takes the shape the table below names instead.
+Nothing in the source suppresses a rule inline, so a change carries no `# prose: ignore` and no `# prose: skip`. Every rewrite the formatter makes stands, and every lint finding is cleared by restructuring the code into its idiomatic shape. A change of syntax made only to get past a rule is a suppression by another route, meaning a `/` added to a signature, a lambda wrapped around a callback, an `*args` the body unpacks back into names, or a rename chosen because it sorts, so each finding takes the shape the table below names instead.
 
 | **Finding** | **Idiomatic Shape** |
 |---|---|

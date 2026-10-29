@@ -355,7 +355,12 @@ Prose that reaches GitHub from outside the site's own pages links the site where
 - A PR body or an issue describing a change to a page or a section names it this way rather than through its file path alone, and a page the change adds is linked at the address it takes once the change merges
 - A file path stays in backticks beside the link rather than inside it
 - A page on the site links another page with a plain relative link, since the site's own pages are the documentation
-- A sentence resting on a study in `docs/references.bib` takes a footnote in the form `.github/CONTRIBUTING.md` → Citing a Study sets out
+
+---
+
+## Citing a Study
+
+Every claim resting on published research cites the study with a footnote named for its key in `docs/references.bib`, the definition rendering the full citation and its DOI, whether the claim sits on a page under the repository's `docs/`, in the README, in an issue spec, in a PR body, or in a comment. A study enters that file only once someone on the team has read it in full and found that it can guide the method, and a table, a drawing, or a chart showing a data product's numbers cites that product's `@dataset` entry the same way. `.github/CONTRIBUTING.md` → Citing a Study sets out each citation's form and the fields each kind of entry carries, whereas `docs-site.md` → Citing a Study holds the rules an agent adds.
 
 ---
 
