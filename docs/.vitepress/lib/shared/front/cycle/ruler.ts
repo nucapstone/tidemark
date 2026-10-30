@@ -33,12 +33,14 @@ export class Ruler {
   /**
    * Every mark of the ruler at one moment, each pass's pin lit for it, and,
    * while the cycle runs, the playhead at its day and a ring bursting from each
-   * pass's pin as it flies.
+   * pass's pin as it flies. Beneath a lane, the marks stand aloft, where each
+   * pass's number takes a halo the craft's lines pass behind.
    */
   marks({ cycle, pointed }: Moment): string {
     const running = cycle ? [...this.#bursts(cycle), ...this.#head(cycle)] : []
     const marks   = [this.#rule(), ...this.#pins(flight => this.#lit(flight, { cycle, pointed })), ...running]
-    return this.#lane ? svg.el('g', { transform: `translate(0 ${this.#lane})` }, marks) : marks.join('')
+    if (!this.#lane) return marks.join('')
+    return svg.el('g', { class: 'tm-cycle-aloft', transform: `translate(0 ${this.#lane})` }, marks)
   }
 
   /**

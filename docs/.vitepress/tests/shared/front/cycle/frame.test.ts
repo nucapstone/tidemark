@@ -99,7 +99,7 @@ const lineReadings = (time: number): { opacity: number, points: number[] } => {
 const lit = (time: number, playhead: schemas.Playhead = 'swaths'): number[] => {
   const frame = new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time) }, schemas.headed(playhead))
   const held  = markup.elementsIn(frame.swaths)
-  return ['tm-cycle-wash', 'tm-cycle-edge'].map(part => markup.partsOf(held, part).length)
+  return ['tm-cycle-light', 'tm-cycle-edge'].map(part => markup.partsOf(held, part).length)
 }
 
 describe('the frame while nothing moves', () => {

@@ -157,8 +157,8 @@ describe('the ruler’s playhead', () => {
 describe('where the ruler’s playhead flies', () => {
   it.each([
     ['bar', 0, '<path'],
-    ['nadir', CRAFT.lane, `<g transform="translate(0 ${CRAFT.lane})">`],
-    ['swaths', CRAFT.lane, `<g transform="translate(0 ${CRAFT.lane})">`],
+    ['nadir', CRAFT.lane, `<g class="tm-cycle-aloft" transform="translate(0 ${CRAFT.lane})">`],
+    ['swaths', CRAFT.lane, `<g class="tm-cycle-aloft" transform="translate(0 ${CRAFT.lane})">`],
     ['trail', 0, '<path']
   ] as const)('lowers the %s’s pins %i beneath the lane its craft flies in', (playhead, lane, opening) => {
     const ruler = headed(playhead)

@@ -1,6 +1,14 @@
 /* The paint a reel gives each mark it draws beyond the drawings' own: the marks of the network's
    cycle that the widget paints through its own sheet on the page, and the words a reel sets
    beside a drawing, each in the slots the drawings' sheet maps onto colors. */
+@utility tm-cycle-aloft {
+  & .tm-cycle-number {
+    @apply stroke-ground stroke-3;
+    stroke-linejoin : round;
+    paint-order     : stroke;
+  }
+}
+
 @utility tm-cycle-axis { @apply pen-sand stroke-1; }
 
 @utility tm-cycle-burst { @apply pen-accent stroke-1.2; }
@@ -24,6 +32,11 @@
 
 @utility tm-cycle-fan { @apply pen-accent; }
 
+@utility tm-cycle-light {
+  @apply solid-accent;
+  fill-opacity: calc(var(--tm-half) / 2);
+}
+
 @utility tm-cycle-nadir {
   @apply pen-pulse stroke-1.2 dash-dotted;
   stroke-linecap: round;
@@ -37,14 +50,14 @@
 
 @utility tm-cycle-stem { @apply pen-accent stroke-1; }
 
+@utility tm-cycle-tally { @apply fill-ink font-mono; }
+
+@utility tm-cycle-trail { @apply pen-pulse; }
+
 @utility tm-cycle-wash {
   @apply solid-accent;
   fill-opacity: var(--tm-half);
 }
-
-@utility tm-cycle-tally { @apply fill-ink font-mono; }
-
-@utility tm-cycle-trail { @apply pen-pulse; }
 
 @utility tm-reel-figure { @apply fill-ink font-mono text-27; }
 

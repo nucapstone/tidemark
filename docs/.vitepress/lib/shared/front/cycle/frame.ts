@@ -116,7 +116,7 @@ export class Frame {
     return this.network.flights
       .flatMap(flight =>
         flight.swept((cycle.flown(flight, spread) + lead) / (lead + spread), this.layout.shown))
-      .map(({ edges, wash }) => svg.el('path', { class: 'tm-cycle-wash', d: wash })
+      .map(({ edges, wash }) => svg.el('path', { class: 'tm-cycle-light', d: wash })
         + svg.el('path', { class: 'tm-cycle-edge', d: edges }))
       .join('')
   }

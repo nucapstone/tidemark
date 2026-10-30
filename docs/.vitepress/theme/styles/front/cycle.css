@@ -130,9 +130,18 @@
 
 .tm-cycle-number { fill: var(--vp-c-text-1); }
 
+/* Beneath the lane the craft flies in, each pass's number takes a halo in the page's ground, which the
+   craft's nadir line and half swaths pass behind. */
+.tm-cycle-aloft .tm-cycle-number {
+  stroke          : var(--vp-c-bg);
+  stroke-width    : var(--tm-stroke-2\.5);
+  stroke-linejoin : round;
+  paint-order     : stroke;
+}
+
 .tm-cycle-stem { stroke-width: 1; }
 
-:is(.tm-cycle-pin, .tm-cycle-wash) { fill: var(--tr-accent); }
+:is(.tm-cycle-pin, .tm-cycle-wash, .tm-cycle-light) { fill: var(--tr-accent); }
 
 :is(.tm-cycle-pin, .tm-cycle-burst, .tm-cycle-nadir) { stroke-width: 1.2; }
 
@@ -152,9 +161,12 @@
   stroke-linecap   : round;
 }
 
-/* A half swath the craft reads through, beneath it on the ruler and lit on the plate as its pass
-   flies, a faint wash between its two edges. */
+/* A half swath the craft reads through, a faint wash between its two edges beneath it on the ruler,
+   and half as faint where it lights the plate as its pass flies, so the coast and its rings show
+   through. */
 .tm-cycle-wash { fill-opacity: var(--tm-half); }
+
+.tm-cycle-light { fill-opacity: calc(var(--tm-half) / 2); }
 
 .tm-cycle-edge {
   stroke-opacity : 0.55;
