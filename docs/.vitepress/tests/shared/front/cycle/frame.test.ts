@@ -1,14 +1,14 @@
 import { fixed, smoothstep, xy } from '@tidemark/kit/drawing'
 import { describe, expect, it }  from 'vitest'
 
-import { PLAYHEADS }              from '../../../../lib/shared/front/aloft/playheads.ts'
-import { Cycle }                  from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Frame }                  from '../../../../lib/shared/front/cycle/frame.ts'
-import { Layout }                 from '../../../../lib/shared/front/cycle/layout.ts'
-import { Ruler }                  from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas               from '../../../../lib/shared/front/cycle/schemas.ts'
-import { LAYOUT, NAMES, NETWORK } from '../../../common/front/cycle.ts'
-import * as markup                from '../../../common/harness/markup.ts'
+import { PLAYHEADS }                       from '../../../../lib/shared/front/aloft/playheads.ts'
+import { Cycle }                           from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Frame }                           from '../../../../lib/shared/front/cycle/frame.ts'
+import { Layout }                          from '../../../../lib/shared/front/cycle/layout.ts'
+import { Ruler }                           from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas                        from '../../../../lib/shared/front/cycle/schemas.ts'
+import { LAYOUT, NAMES, NETWORK, flownAt } from '../../../common/front/cycle.ts'
+import * as markup                         from '../../../common/harness/markup.ts'
 
 const RULER   = new Ruler(NETWORK, 640)
 const FIRST   = NETWORK.flights[0]!
@@ -92,18 +92,11 @@ const lineReadings = (time: number): { opacity: number, points: number[] } => {
 }
 
 /**
- * A frame drawn `time` days into the cycle where the ruler marks the day by
- * `playhead`, or by its bar where none is given.
- */
-const headed = (time: number, playhead?: schemas.Ruling['playhead']): Frame =>
-  new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time) }, schemas.headed(playhead))
-
-/**
  * The classes of what a frame drawn `time` days into the cycle lays over the
  * whole widget, where the ruler marks the day by `playhead`.
  */
 const over = (time: number, playhead?: schemas.Ruling['playhead']): Set<string> =>
-  markup.marksIn(headed(time, playhead).fan(RULER))
+  markup.marksIn(flownAt(time, playhead).fan(RULER))
 
 describe('the frame while nothing moves', () => {
   const frame = framed()
@@ -267,22 +260,23 @@ describe('the fan across the loop', () => {
 })
 
 describe('what a take of the craft draws', () => {
-  it.each(Object.values(PLAYHEADS))('draws the $paint take as a pass flies, none while quiet', playhead => {
-    const [paint] = markup.elementsIn(headed(FIRST.day, playhead).swaths(NAMES))
+  it.each(Object.entries(PLAYHEADS))('draws the %s take as a pass flies, none while quiet', (_, playhead) => {
+    const [paint] = markup.elementsIn(flownAt(FIRST.day, playhead).swaths(NAMES))
     const still   = new Frame(NETWORK, LAYOUT, {}, schemas.headed(playhead))
-    const quiet   = headed(QUIET, playhead).swaths(NAMES)
+    const quiet   = flownAt(QUIET, playhead).swaths(NAMES)
     expect([markup.attributeOf(paint!.node, 'class'), quiet, still.swaths(NAMES)])
       .toStrictEqual([`tm-cycle-${playhead.paint}`, '', ''])
   })
 
   it.each([
     ['bar', undefined, ['tm-cycle-fan']],
-    ['hatch', PLAYHEADS.hatch, ['tm-cycle-fan']],
-    ['sweep', PLAYHEADS.sweep, ['tm-cycle-sweep', 'tm-cycle-tether']],
-    ['grid', PLAYHEADS.grid, []]
-  ] as const)('draws the %s’s own lines over the widget, no swaths for the bar', (_, playhead, lines) => {
-    expect([[...over(FIRST.day, playhead)], headed(FIRST.day).swaths(NAMES)]).toStrictEqual([[...lines], ''])
-  })
+    ...Object.entries(PLAYHEADS).map(([name, playhead]) => [name, playhead, []] as const)
+  ] as const)(
+    'draws the fan beneath the %s only where no craft flies, and no swaths for the bar',
+    (_, playhead, lines) => {
+      expect([[...over(FIRST.day, playhead)], flownAt(FIRST.day).swaths(NAMES)])
+        .toStrictEqual([[...lines], ''])
+    })
 })
 
 describe('reaching a place on the frame', () => {

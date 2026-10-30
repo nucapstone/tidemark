@@ -162,8 +162,8 @@
 .tm-cycle-craft * { vector-effect: non-scaling-stroke; }
 
 /* A half swath the craft reads through, a faint wash between its two edges beneath it on the ruler,
-   and the sweep's wake behind its bar, in the paint of the playhead flying the craft. */
-:is(.tm-cycle-wash, .tm-cycle-wake) {
+   in the paint of the playhead flying the craft. */
+.tm-cycle-wash {
   fill         : currentColor;
   fill-opacity : var(--tm-half);
 }
@@ -176,43 +176,23 @@
   vector-effect  : non-scaling-stroke;
 }
 
-/* The paint each take of the craft gives the half swaths it draws over the coast, apart from the
-   passes' pins: the seacaller the pulse of a reading taken is drawn in for the sweep, a step of the
-   passes' apricot for the hatching, and the toronto the water's trace is drawn in for the grid. */
-.tm-cycle-sweep { color: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); }
-
-.tm-cycle-hatch { color: light-dark(var(--tm-apricot), var(--tm-apricot-ink)); }
-
+/* The paint the grid gives the half swaths it draws over the coast, apart from the passes' pins: the
+   toronto the water's trace is drawn in. */
 .tm-cycle-grid { color: light-dark(var(--tm-toronto-deep), var(--tm-toronto-mid)); }
 
-/* The sweep's bar across both half swaths, the dot on the track at its middle, and the tether from the
-   craft to it. */
-:is(.tm-cycle-bar, .tm-cycle-tether) {
-  fill           : none;
-  stroke         : currentColor;
-  stroke-linecap : round;
-}
-
-.tm-cycle-bar { vector-effect: non-scaling-stroke; }
-
-.tm-cycle-nadir { fill: currentColor; }
-
-/* The ticks hatching the inside of each half swath's edges and the rim along them, a pen line at the
-   plate's own weight at any size. */
-:is(.tm-cycle-hatching, .tm-cycle-rim) {
+/* The rim along each half swath's outer edge, a pen line at the plate's own weight at any size. */
+.tm-cycle-rim {
   fill          : none;
   stroke        : currentColor;
   stroke-width  : var(--tm-stroke-0\.75);
   vector-effect : non-scaling-stroke;
 }
 
-.tm-cycle-hatching { stroke-opacity: 0.8; }
-
-/* Each point of the grid, a dot drawn as a round cap on a line of no length. */
+/* Each point of the grid, a dot drawn as a round cap on a line of no length, as wide as the take
+   lights its row. */
 .tm-cycle-points {
   fill           : none;
   stroke         : currentColor;
-  stroke-width   : var(--tm-stroke-2\.25);
   stroke-linecap : round;
   vector-effect  : non-scaling-stroke;
 }

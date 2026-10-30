@@ -1,9 +1,12 @@
 import { maxIndex, mean, pairs } from 'd3-array'
 
+import { Cycle }       from '../../../lib/shared/front/cycle/cycle.ts'
 import type { Flight } from '../../../lib/shared/front/cycle/flight.ts'
+import { Frame }       from '../../../lib/shared/front/cycle/frame.ts'
 import { Layout }      from '../../../lib/shared/front/cycle/layout.ts'
 import { Network }     from '../../../lib/shared/front/cycle/network.ts'
 import type { Named }  from '../../../lib/shared/front/cycle/plate.ts'
+import * as schemas    from '../../../lib/shared/front/cycle/schemas.ts'
 import * as markup     from '../harness/markup.ts'
 
 /**
@@ -33,6 +36,13 @@ export const WAYS = (['north', 'south'] as const).map(way => [way, NETWORK.fligh
  */
 export const QUIET = mean(NETWORK.flights.slice(...[0, 2].map(end => end + maxIndex(pairs(NETWORK.flights,
   (one, other) => other.day - one.day)))), flight => flight.day)!
+
+/**
+ * A frame drawn `time` days into lap `lap` of the cycle, where the ruler marks
+ * the day by `playhead`, or by its bar where none is given.
+ */
+export const flownAt = (time: number, playhead?: schemas.Ruling['playhead'], lap = 1): Frame =>
+  new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time, lap) }, schemas.headed(playhead))
 
 /**
  * Every element a take of the craft lays on the plate for `flight`, inside the

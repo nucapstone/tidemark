@@ -143,18 +143,17 @@ export class Frame {
 
   /**
    * The fan, a pen line from each pass's pin on `ruler` to each place it
-   * covers, in the box the fan is drawn over, or what the ruler's playhead
-   * draws there in its place. Each line sets off before its ring lands, eases
-   * out of the pin and into the place, and fades once the ring has landed, on
-   * the timing its ring's `line` reads across the loop. A line drawn on partway
-   * is the part of its whole curve up to that point, which de Casteljau's
-   * construction splits off as a curve of its own.
+   * covers, in the box the fan is drawn over, or none where the ruler's
+   * playhead flies the craft, whose take ties each pass to its pin on the
+   * plate. Each line sets off before its ring lands, eases out of the pin and
+   * into the place, and fades once the ring has landed, on the timing its
+   * ring's `line` reads across the loop. A line drawn on partway is the part of
+   * its whole curve up to that point, which de Casteljau's construction splits
+   * off as a curve of its own.
    */
   fan(ruler: Ruler): string {
     const cycle = this.#running
-    if (!cycle) return ''
-    const tied = this.#spec.ruler.playhead?.tied?.(this.#lit(cycle), ruler)
-    if (tied !== undefined) return tied
+    if (!cycle || this.#spec.ruler.playhead) return ''
     const { bend, fade, lead, opacity, width } = this.#spec.fan
     return cycle.rings.map(({ line, number, place }) => {
       if (line <= -lead || line >= fade) return ''
@@ -194,14 +193,14 @@ export class Frame {
    * `names` gives the plate's drawing.
    */
   swaths(names: Named): string {
-    return this.#spec.ruler.playhead?.swaths(this.#lit(this.#cycle), names) ?? ''
-  }
-
-  /**
-   * What a playhead reads at the moment `cycle`.
-   */
-  #lit(cycle: Cycle): Lighting {
-    return { cycle, layout: this.layout, network: this.network, spec: this.#spec }
+    const { playhead } = this.#spec.ruler
+    if (!playhead) return ''
+    return playhead.swaths({
+      cycle   : this.#cycle,
+      layout  : this.layout,
+      network : this.network,
+      spec    : this.#spec
+    }, names)
   }
 
   /**

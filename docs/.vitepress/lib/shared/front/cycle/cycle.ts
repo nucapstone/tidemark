@@ -58,8 +58,7 @@ export class Cycle {
     this.time    = time
     this.#spec   = spec
     this.rings   = flights.flatMap(flight => flight.covers.map(station => {
-      const landing = spec.ruler.playhead?.landing?.(network, flight, station)
-                    ?? flight.landing(station, spec.fan.spread)
+      const landing = flight.landing(station, spec.fan.spread)
       const order   = orders.get(station) ?? 0
       orders.set(station, order + 1)
       return {

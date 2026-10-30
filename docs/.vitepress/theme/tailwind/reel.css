@@ -1,7 +1,7 @@
 /* The paint a reel gives each mark it draws beyond the drawings' own: the marks of the network's
    cycle that the widget paints through its own sheet on the page, and the words a reel sets
    beside a drawing, each in the slots the drawings' sheet maps onto colors. A half swath takes the
-   color its playhead's paint sets, which the reel's dark scheme gives each paint. */
+   color its playhead's paint sets, which the reel's dark scheme gives the grid. */
 @utility tm-cycle-aloft {
   & .tm-cycle-number {
     @apply stroke-ground stroke-3;
@@ -13,13 +13,6 @@
 @utility tm-cycle-arrow { @apply fill-accent; }
 
 @utility tm-cycle-axis { @apply pen-sand stroke-1; }
-
-@utility tm-cycle-bar {
-  fill           : none;
-  stroke         : currentColor;
-  stroke-linecap : round;
-  vector-effect  : non-scaling-stroke;
-}
 
 @utility tm-cycle-burst { @apply pen-accent stroke-1.2; }
 
@@ -47,18 +40,6 @@
 
 @utility tm-cycle-grid { @apply text-trace; }
 
-@utility tm-cycle-hatch { color: var(--tm-apricot-ink); }
-
-@utility tm-cycle-hatching {
-  @apply stroke-0.75;
-  fill           : none;
-  stroke         : currentColor;
-  stroke-opacity : 0.8;
-  vector-effect  : non-scaling-stroke;
-}
-
-@utility tm-cycle-nadir { fill: currentColor; }
-
 @utility tm-cycle-named {
   @apply fill-ink stroke-ground font-mono;
   stroke-linejoin : round;
@@ -72,7 +53,6 @@
 @utility tm-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
 
 @utility tm-cycle-points {
-  @apply stroke-2.25;
   fill           : none;
   stroke         : currentColor;
   stroke-linecap : round;
@@ -88,20 +68,7 @@
 
 @utility tm-cycle-stem { @apply pen-accent stroke-1; }
 
-@utility tm-cycle-sweep { @apply text-pulse; }
-
 @utility tm-cycle-tally { @apply fill-ink font-mono; }
-
-@utility tm-cycle-tether {
-  fill           : none;
-  stroke         : currentColor;
-  stroke-linecap : round;
-}
-
-@utility tm-cycle-wake {
-  fill         : currentColor;
-  fill-opacity : var(--tm-half);
-}
 
 @utility tm-cycle-wash {
   fill         : currentColor;

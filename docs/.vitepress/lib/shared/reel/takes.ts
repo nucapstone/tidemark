@@ -11,11 +11,9 @@ type TakeName = keyof typeof TAKES
 export const TAKES = {
   coverage : COVERAGE,
   fan      : cycle.FAN,
-  grid     : cycle.GRID,
-  hatch    : cycle.HATCH,
   rings    : cycle.RINGS,
-  sweep    : cycle.SWEEP,
-  tide     : TIDE_SUM
+  tide     : TIDE_SUM,
+  ...cycle.GRIDDED
 } as const satisfies Readonly<Record<string, Take>>
 /**
  * The take the README opens on.

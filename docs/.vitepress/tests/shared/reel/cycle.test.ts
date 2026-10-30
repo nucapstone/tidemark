@@ -42,9 +42,9 @@ describe('the two takes of the cycle', () => {
 describe('the fan’s playheads', () => {
   it.each([
     ['fan', 0, false],
-    ['sweep', CRAFT.lane, true],
-    ['hatch', CRAFT.lane, true],
-    ['grid', CRAFT.lane, true]
+    ['swept', CRAFT.lane, true],
+    ['wake', CRAFT.lane, true],
+    ['swell', CRAFT.lane, true]
   ] as const)('stands the %s take %i above the fan, with a craft where it flies one', (name, lane, craft) => {
     const [frame] = framesOf(name)
     expect([frame!.box[3] - framesOf('fan')[0]!.box[3], frame!.marks.join('').includes('tm-cycle-craft')])
@@ -52,14 +52,8 @@ describe('the fan’s playheads', () => {
   })
 })
 
-describe('the paint each take of the craft gives its half swaths', () => {
-  it.each([
-    ['sweep', ['seacaller-lift']],
-    ['hatch', ['apricot-ink']],
-    ['grid', ['toronto-mid']]
-  ] as const)('colors the %s take’s swaths from the palette in the reel’s scheme', async (name, colors) => {
-    const sheet = await sheetOf(name)
-    expect(colors.filter(color => !new RegExp(String.raw`color:\s*${PALETTE[color]}`, 'u').test(sheet)))
-      .toStrictEqual([])
+describe('the paint the grid gives its half swaths', () => {
+  it('colors the grid’s points from the palette in the reel’s scheme', async () => {
+    expect(await sheetOf('swept')).toMatch(new RegExp(String.raw`color:\s*${PALETTE['toronto-mid']}`, 'u'))
   })
 })

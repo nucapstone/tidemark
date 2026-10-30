@@ -4,9 +4,7 @@ import { BEAM, type Swath } from '../../drawing/schemas.ts'
 import type { Cycle }       from '../cycle/cycle.ts'
 import type { Flight }      from '../cycle/flight.ts'
 import type { Lighting }    from '../cycle/frame.ts'
-import type { Network }     from '../cycle/network.ts'
 import type { Named }       from '../cycle/plate.ts'
-import type { Ruler }       from '../cycle/ruler.ts'
 import { satellite }        from './craft.ts'
 
 /**
@@ -34,7 +32,7 @@ export const CRAFT: Craft = { beam: BEAM, inset: 32, lane: 40, scale: 0.45 }
  * craft's own, apart from the passes' pins.
  */
 export abstract class Aloft {
-  abstract readonly paint: 'grid' | 'hatch' | 'sweep'
+  abstract readonly paint: 'grid'
   readonly craft: Craft
 
   constructor(craft: Craft = CRAFT) {
@@ -55,31 +53,17 @@ export abstract class Aloft {
   }
 
   /**
-   * Gathers `marks` under the take's paint, or draws nothing where it lays
-   * none.
+   * Gathers `marks` under the take's paint.
    */
   painted(marks: readonly string[]): string {
-    return marks.length > 0 ? svg.el('g', { class: `tm-cycle-${this.paint}` }, marks) : ''
+    return svg.el('g', { class: `tm-cycle-${this.paint}` }, marks)
   }
 
   /**
-   * Gathers `flight`'s `marks` under the way it flies and its number, standing
-   * at `share` of their light.
+   * Gathers `flight`'s `marks` under the way it flies and its number.
    */
-  passed(flight: Flight, share: number, marks: readonly string[]): string {
-    return svg.el('g', {
-      'class'     : `tm-cycle-${flight.way}`,
-      'data-pass' : flight.number,
-      'opacity'   : svg.fixed(share, 3)
-    }, marks)
-  }
-
-  /**
-   * Where the craft stands in `ruler`'s box at the moment `cycle`, in the
-   * middle of its lane.
-   */
-  stands(ruler: Ruler, cycle: Cycle): svg.Point {
-    return [ruler.x(cycle.time), this.craft.lane / 2]
+  passed(flight: Flight, marks: readonly string[]): string {
+    return svg.el('g', { 'class': `tm-cycle-${flight.way}`, 'data-pass': flight.number }, marks)
   }
 
   /**
@@ -88,18 +72,5 @@ export abstract class Aloft {
    * `names` gives the drawing.
    */
   abstract swaths(lighting: Lighting, names: Named): string
-
-  /**
-   * When a pass's ring lands on `station`, in days into the cycle, where a take
-   * times its rings by its own drawing rather than evenly over the fan's
-   * spread.
-   */
-  landing?(network: Network, flight: Flight, station: string): number
-
-  /**
-   * What a take draws over the whole widget in place of the fan, from the
-   * craft on `ruler` to the coast, where it draws its own.
-   */
-  tied?(lighting: Lighting, ruler: Ruler): string
 }
 
