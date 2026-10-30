@@ -673,7 +673,7 @@ def test_the_offsets_table_sets_out_each_offset_beside_vdatums(catalog: Catalog)
     headers and holds one row per gauge the catalog measures an offset for,
     in the order of their keys, with no cell left empty, Bar Harbor's from
     `K 22` beside VDatum's and Camp Ellis's from its agency's altitude,
-    which VDatum does not reach.
+    which publishes on no tidal datum VDatum converts.
     """
     tabulated(
         headers = (
@@ -690,7 +690,7 @@ def test_the_offsets_table_sets_out_each_offset_beside_vdatums(catalog: Catalog)
         ],
         [
             "`USGS_tide_Saco_ME`", "Saco River at Camp Ellis near Saco, ME", "`agency`",
-            "0.000 ± 1.311", "Not reached", "Not reached"
+            "0.000 ± 1.311", "None given", "None given"
         ]
     ]
 

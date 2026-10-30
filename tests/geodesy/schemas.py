@@ -33,12 +33,14 @@ def test_a_mark_without_an_adjusted_navd_88_height_of_class_0_carries_no_toleran
 
 
 @mark.parametrize(
-    "order, grade, tolerance",
-    [(*graded, tolerance) for graded, tolerance in NgsMark.tolerances.items()],
-    ids = [f"order {order}" for order, _ in NgsMark.tolerances]
+    "order, tolerance",
+    [
+        param("1", 0.002, id="order 1"),
+        param("2", 0.0084, id="order 2"),
+        param("3", 0.012, id="order 3")
+    ]
 )
 def test_an_adjusted_navd_88_height_of_class_0_carries_the_tolerance_ngs_gives_it(
-    grade     : str,
     order     : str,
     tolerance : float
 ):
@@ -46,9 +48,7 @@ def test_an_adjusted_navd_88_height_of_class_0_carries_the_tolerance_ngs_gives_i
     Asserts that an adjusted height on NAVD 88 of each order of class 0
     carries the tolerance page 16 of NGS's datasheet documentation gives it.
     """
-    found = NgsMark.model_validate(ngs_mark(vertical_class=grade, vertical_order=order))
-
-    assert found.tolerance == tolerance
+    assert NgsMark.model_validate(ngs_mark(vertical_order=order)).tolerance == tolerance
 
 
 def test_ngs_marks_asks_for_every_pid_in_one_request_and_keys_the_tolerated_ones(

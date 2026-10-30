@@ -131,8 +131,9 @@ class Catalog(BaseModel, extra="forbid"):
         uncertainties, and the offset less VDatum's.
 
         Every height is in meters, rounded to the millimeter through a
-        decimal of three places, and VDatum's cells read `Not reached` where
-        VDatum does not reach the gauge.
+        decimal of three places, and VDatum's cells read `None given` where
+        VDatum gives the gauge no offset, as at a gauge beyond its grids or
+        one publishing on no tidal datum.
         """
         return str(
             Table(
@@ -173,7 +174,7 @@ class Catalog(BaseModel, extra="forbid"):
                             ),
                             "difference"
                         )
-                        .fill_null("Not reached")
+                        .fill_null("None given")
                         .rows()
                 )
             )
