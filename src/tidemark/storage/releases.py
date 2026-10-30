@@ -156,29 +156,29 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     holds, a product's own or the study its producer asks it be cited by.
     """
 
-    @property
-    def entry(self) -> tuple[TarInfo, BytesIO]:
+    @classmethod
+    def entry(cls, text: str) -> tuple[TarInfo, BytesIO]:
         """
         Builds the tar entry of the credits file, `path` holding `text`,
         with no time, owner, or group of its own, beside the stream of its
         bytes.
         """
-        text      = self.text.encode()
-        info      = TarInfo(self.path)
-        info.size = len(text)
+        encoded   = text.encode()
+        info      = TarInfo(cls.path)
+        info.size = len(encoded)
 
-        return info, BytesIO(text)
+        return info, BytesIO(encoded)
 
-    @property
-    def text(self) -> str:
+    def text(self, bibliography: Bibliography) -> str:
         """
         Writes the credits file as Markdown, its heading naming the source
         above how the fetch cut the files, who produced them, the citation
-        of each entry `cited` names as its definition gives it with any
-        acknowledgment the entry's publisher asks for beneath it, and each
-        passage of the terms quoted beneath their address.
+        of each entry `cited` names as its definition in `bibliography`
+        gives it with any acknowledgment the entry's publisher asks for
+        beneath it, and each passage of the terms quoted beneath their
+        address.
         """
-        entries = Bibliography.shipped().entries
+        entries = bibliography.entries
         return "\n\n".join(
             [
                 f"# Credits for {self.source}",
@@ -424,17 +424,17 @@ class Pack(StrEnum):
         self,
         files     : Iterable[Path],
         *,
-        credit    : Credit,
+        credits   : str,
         directory : Path,
         root      : Path
     ) -> list[Path]:
         """
-        Packs into the tar named `asset` in `directory` the text of `credit`
-        as `Credit.path`, followed by `files`, each under its path below
-        `root` and in the order of those paths. A tar reaching the 2 GiB
-        GitHub allows a release file is written across numbered pieces, as
-        `Pieces` sets out. The tar's zstd frame closes on the checksum of
-        its content, which `Release.unpacked` reads.
+        Packs into the tar named `asset` in `directory` the `credits` text
+        `Credit.text` writes as `Credit.path`, followed by `files`, each
+        under its path below `root` and in the order of those paths. A tar
+        reaching the 2 GiB GitHub allows a release file is written across
+        numbered pieces, as `Pieces` sets out. The tar's zstd frame closes
+        on the checksum of its content, which `Release.unpacked` reads.
 
         Returns:
             The tar, or its pieces in order.
@@ -454,7 +454,7 @@ class Pack(StrEnum):
                     CompressionParameter.window_log: 27
                 }
             ) as tar:
-                tar.addfile(*credit.entry)
+                tar.addfile(*Credit.entry(credits))
 
                 for file in sorted(files):
                     tar.add(

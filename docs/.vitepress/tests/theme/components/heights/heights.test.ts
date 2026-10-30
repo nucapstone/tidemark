@@ -58,15 +58,21 @@ describe('the pass heights widget', () => {
     expect(widget.find('.tm-heights-band').exists()).toBe(true)
   })
 
-  test('narrows the samples as the radius steps down, and widens them as it steps up', async () => {
-    const widget = mount(PassHeights)
-    const before = readOf(widget, 'Kept')
-    await stepped(widget, 'Radius', 'Home')
-    expect(readOf(widget, 'Kept')).toMatch(/within 1\.00 km$/u)
-    await stepped(widget, 'Radius', 'End')
-    expect(readOf(widget, 'Kept')).toMatch(/within 10\.00 km$/u)
-    expect(readOf(widget, 'Kept')).not.toBe(before)
-  })
+  test(
+      'narrows the samples as the radius steps down, '
+    + 'and widens them as it steps up over continental water alone',
+    async () => {
+      const widget = mount(PassHeights)
+      const before = readOf(widget, 'Kept')
+      await stepped(widget, 'Radius', 'Home')
+      expect(readOf(widget, 'Kept')).toMatch(/within 1\.00 km$/u)
+      const ocean = widget.findAll('[data-switch-root]').find(one => one.text() === 'Open ocean')!
+      await ocean.get('[role=switch]').trigger('click')
+      await stepped(widget, 'Radius', 'End')
+      expect(readOf(widget, 'Kept')).toMatch(/within 10\.00 km$/u)
+      expect(readOf(widget, 'Kept')).not.toBe(before)
+    }
+  )
 
   test('gives no height once the fewest samples outnumber the usable ones', async () => {
     const widget = mount(PassHeights)

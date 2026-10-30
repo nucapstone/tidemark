@@ -5,6 +5,7 @@ tars a release carries for it, in `data/packs/`. The `data:pack` task runs
 week's draft release.
 """
 
+from tidemark.citations.schemas import Bibliography
 from tidemark.cli.screen        import screen
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
@@ -125,9 +126,10 @@ def pack() -> int:
         )
         return 1
 
-    packed = {
+    bibliography = Bibliography.shipped()
+    packed       = {
         each: Packed(
-            credits      = records[0].credit.text,
+            credits      = records[0].credit.text(bibliography),
             fingerprints = {
                 str(record.directory.relative_to(store.root)): record.fingerprint
                 for record in records
@@ -154,7 +156,7 @@ def pack() -> int:
             with shown.waiting("Packing"):
                 paths = each.write(
                     files,
-                    credit    = records[0].credit,
+                    credits   = packed[each].credits,
                     directory = store.packs,
                     root      = store.root
                 )

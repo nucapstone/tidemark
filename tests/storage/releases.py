@@ -9,7 +9,7 @@ time, and the line a seed prints.
 """
 
 from collections.abc  import Callable, Iterable, Iterator
-from common.releases  import CREDIT, Releasing, tarred
+from common.releases  import CREDIT, CREDITS, Releasing, tarred
 from compression.zstd import CompressionParameter, zstd_version_info
 from datetime         import UTC, datetime
 from hashlib          import sha256
@@ -462,7 +462,7 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
                .decode()
         )
 
-    assert credits == CREDIT.text
+    assert credits == CREDITS
     assert entries == [
         ("CREDITS.md", 0, 0, "", 0o644),
         ("gauges/NWLON_8418150/manifest.json", 0, 0, "", 0o644),
@@ -686,7 +686,7 @@ def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
         ]
     ]
 
-    assert CREDIT.model_copy(update={"cited": cited}).text == "\n\n".join(
+    assert CREDIT.model_copy(update={"cited": cited}).text(references) == "\n\n".join(
         [
             "# Credits for a test", "This tar holds what a test packed.",
             "The data are a test's own.",
@@ -1121,7 +1121,7 @@ def recorded(monkeypatch: MonkeyPatch, tmp_path: Path) -> Packed:
         That record.
     """
     packed = Packed(
-        credits      = CREDIT.text,
+        credits      = CREDITS,
         fingerprints = {
             "gauges/NWLON_8418150": Fingerprint(
                 digests  = {"20250601T000000Z--20250701T000000Z.parquet": "ab"},

@@ -2,7 +2,7 @@ import { Menu, type Offered, type Offering } from '@tidemark/kit/controls'
 import { mount }                             from '@vue/test-utils'
 import { h, ref }                            from 'vue'
 
-import { after, test as base } from '../harness/mounting.ts'
+import { FRAME, after, test as base } from '../harness/mounting.ts'
 
 /**
  * A page whose frames run on the stopped clock, since the machine behind the
@@ -36,7 +36,7 @@ export const UNPICKED: Offered = {
  */
 export async function settled(frames = 12): Promise<void> {
   if (frames === 0) return
-  await after(16)
+  await after(FRAME)
   await settled(frames - 1)
 }
 
