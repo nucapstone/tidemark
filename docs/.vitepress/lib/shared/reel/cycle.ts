@@ -1,18 +1,20 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import type { Cycle } from '../front/cycle/cycle.ts'
-import { CYCLE_SAID } from '../front/cycle/network.ts'
-import { Said }       from '../front/cycle/said.ts'
-import * as schemas   from '../front/cycle/schemas.ts'
-import { Filmed }     from './filmed.ts'
-import type { Take }  from './frames.ts'
+import { type Aloft, PLAYHEADS } from '../front/cycle/aloft.ts'
+import type { Cycle }            from '../front/cycle/cycle.ts'
+import { CYCLE_SAID }            from '../front/cycle/network.ts'
+import { Said }                  from '../front/cycle/said.ts'
+import * as schemas              from '../front/cycle/schemas.ts'
+import { Filmed }                from './filmed.ts'
+import type { Take }             from './frames.ts'
 
 /**
  * The plate over the cycle's ruler through one lap, a line running from each
  * pass's pin as it flies to each gauge it covers, where the gauge takes its
- * ring, and `playhead` marking the day the cycle has reached on the ruler.
+ * ring, and `playhead` marking the day the cycle has reached on the ruler,
+ * or its bar where none is given.
  */
-function fanned(playhead: schemas.Playhead, said: string): Take {
+function fanned(said: string, playhead?: Aloft): Take {
   return {
     said   : said,
     frames : delay => {
@@ -43,8 +45,8 @@ export function readout(cycle: Cycle, anchor: 'end' | 'start', at: svg.Point, ta
 /**
  * The fan, the bar marking the cycle's day on the ruler.
  */
-export const FAN = fanned('bar', `${CYCLE_SAID}, each pass reaching from its day of the cycle to the gauges `
-                               + 'it covers')
+export const FAN = fanned(`${CYCLE_SAID}, each pass reaching from its day of the cycle to the gauges `
+                          + 'it covers')
 /**
  * The plate alone through one lap, each gauge taking a ring as each pass
  * covers it, beside the pass flying and the rings settled so far.
@@ -59,20 +61,26 @@ export const RINGS: Take = {
   }
 }
 /**
- * The fan, the satellite flying over the ruler through the cycle above its
- * nadir line, which drops to the day it has reached.
+ * What a take of the fan says where the satellite flies over the ruler through
+ * the cycle with its two half swaths opening beneath it, which light across the
+ * coast as each pass flies.
  */
-export const NADIR = fanned('nadir', `${FAN.said}, beneath the satellite flying along the `
-                                   + 'cycle’s days')
+const FLOWN = `${FAN.said}, beneath the satellite flying along the cycle’s days with each pass’s two half `
+            + 'swaths lit across the coast'
 /**
- * The fan, the satellite flying over the ruler through the cycle with its two
- * half swaths opening beneath it, which light on the coast as each pass flies.
+ * The fan beneath the satellite, each pass's half swaths lighting across the
+ * coast a step deeper than the passes' pins.
  */
-export const SWATHS = fanned('swaths', `${FAN.said}, beneath the satellite flying along the cycle’s days `
-                                     + 'with each pass’s two half swaths lit on the coast')
+export const INKED = fanned(`${FLOWN}, a step deeper than the passes’ pins`, PLAYHEADS.inked)
 /**
- * The fan, the satellite drawn small on the ruler's rule, flying along it
- * through the cycle with the days it has just flown lit behind it.
+ * The fan beneath the satellite, each pass's half swaths lighting across the
+ * coast in a hue of the way it flies, which rings its pin.
  */
-export const TRAIL = fanned('trail', `${FAN.said}, the satellite flying small along the rule `
-                                   + 'with the days it has just flown lit behind it')
+export const WAYS = fanned(`${FLOWN}, northbound and southbound passes each in a hue of their own`,
+  PLAYHEADS.ways)
+/**
+ * The fan beneath the satellite, each pass's half swaths staying lit on the
+ * coast through the cycle, so its coverage builds up until it closes.
+ */
+export const BUILDS = fanned(`${FLOWN} and kept there, building the cycle’s coverage up until it closes`,
+  PLAYHEADS.builds)

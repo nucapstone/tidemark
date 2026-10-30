@@ -119,7 +119,13 @@ export class Filmed {
 
 /**
  * Every moment of the lap a reel plays of `network`'s cycle, `delay`
- * milliseconds apart.
+ * milliseconds apart, as the widget's clock reaches them stepping on from the
+ * page's opening one frame at a time.
  */
-export const played = (delay: number, network = new Network()): Cycle[] =>
-  Cycle.closing(network).lapped(LAP, delay / 1000)
+export function played(delay: number, network = new Network()): Cycle[] {
+  const moments: Cycle[] = []
+  for (let cycle = Cycle.closing(network); cycle.lap <= LAP; cycle = cycle.advanced(delay / 1000)) {
+    if (cycle.lap === LAP) moments.push(cycle)
+  }
+  return moments
+}

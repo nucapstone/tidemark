@@ -9,13 +9,13 @@ type TakeName = keyof typeof TAKES
  * Every take a reel plays, under the name `mise reel` takes it by.
  */
 export const TAKES = {
+  builds   : cycle.BUILDS,
   coverage : COVERAGE,
   fan      : cycle.FAN,
-  nadir    : cycle.NADIR,
+  inked    : cycle.INKED,
   rings    : cycle.RINGS,
-  swaths   : cycle.SWATHS,
   tide     : TIDE_SUM,
-  trail    : cycle.TRAIL
+  ways     : cycle.WAYS
 } as const satisfies Readonly<Record<string, Take>>
 /**
  * The take the README opens on.

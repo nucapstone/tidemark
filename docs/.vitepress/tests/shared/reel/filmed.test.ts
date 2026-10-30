@@ -12,7 +12,7 @@ describe('the lap a reel plays', () => {
 
   it('steps on one frame at a time from the lap’s start to its close, never wrapping inside it', () => {
     const times = MOMENTS.map(({ time }) => time)
-    expect([times[0]! < 0.1, times.slice(1).every((time, index) => time > times[index]!)])
-      .toStrictEqual([true, true])
+    expect([times[0]! < 0.1, times.at(-1)! > MOMENTS[0]!.network.length - 0.1,
+      times.slice(1).every((time, index) => time > times[index]!)]).toStrictEqual([true, true, true])
   })
 })

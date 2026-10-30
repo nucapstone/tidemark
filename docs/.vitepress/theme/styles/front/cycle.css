@@ -94,7 +94,7 @@
 }
 
 /* Every pen line a pass draws, in the passes' apricot. */
-:is(.tm-cycle-fan, .tm-cycle-key-line, .tm-cycle-stem, .tm-cycle-pin, .tm-cycle-burst, .tm-cycle-edge) {
+:is(.tm-cycle-fan, .tm-cycle-key-line, .tm-cycle-stem, .tm-cycle-pin, .tm-cycle-burst) {
   stroke: var(--tr-accent);
 }
 
@@ -131,7 +131,7 @@
 .tm-cycle-number { fill: var(--vp-c-text-1); }
 
 /* Beneath the lane the craft flies in, each pass's number takes a halo in the page's ground, which the
-   craft's nadir line and half swaths pass behind. */
+   craft's half swaths pass behind. */
 .tm-cycle-aloft .tm-cycle-number {
   stroke          : var(--vp-c-bg);
   stroke-width    : var(--tm-stroke-2\.5);
@@ -141,14 +141,13 @@
 
 .tm-cycle-stem { stroke-width: 1; }
 
-:is(.tm-cycle-pin, .tm-cycle-wash, .tm-cycle-light) { fill: var(--tr-accent); }
+.tm-cycle-pin { fill: var(--tr-accent); }
 
-:is(.tm-cycle-pin, .tm-cycle-burst, .tm-cycle-nadir) { stroke-width: 1.2; }
+:is(.tm-cycle-pin, .tm-cycle-burst) { stroke-width: 1.2; }
 
-/* Every mark of the day the cycle has reached, in the pulse of a reading taken. */
-:is(.tm-cycle-cursor, .tm-cycle-nadir, .tm-cycle-trail) { stroke: var(--tr-pulse); }
-
+/* The day the cycle has reached, in the pulse of a reading taken. */
 .tm-cycle-cursor {
+  stroke         : var(--tr-pulse);
   stroke-width   : 1.6;
   stroke-linecap : round;
 }
@@ -156,22 +155,35 @@
 /* The craft keeps the scenes' pen weight at the size the ruler draws it. */
 .tm-cycle-craft * { vector-effect: non-scaling-stroke; }
 
-.tm-cycle-nadir {
-  stroke-dasharray : var(--tm-dash-dotted);
-  stroke-linecap   : round;
-}
-
 /* A half swath the craft reads through, a faint wash between its two edges beneath it on the ruler,
    and half as faint where it lights the plate as its pass flies, so the coast and its rings show
-   through. */
+   through, each in the paint of the playhead flying the craft. */
+:is(.tm-cycle-wash, .tm-cycle-light) { fill: currentColor; }
+
 .tm-cycle-wash { fill-opacity: var(--tm-half); }
 
 .tm-cycle-light { fill-opacity: calc(var(--tm-half) / 2); }
+
+:is(.tm-cycle-edge, .tm-cycle-craft .tr-footprint) { stroke: currentColor; }
 
 .tm-cycle-edge {
   stroke-opacity : 0.55;
   stroke-width   : var(--tm-stroke-0\.75);
   vector-effect  : non-scaling-stroke;
+}
+
+/* The paint a playhead gives the half swaths it lights, apart from the passes' pins: a step of the
+   passes' apricot deeper, october, or, by the way each pass flies, october north
+   and heath south, which also rings each pass's pin and its burst. */
+.tm-cycle-inked { color: light-dark(var(--tm-apricot), var(--tm-apricot-ink)); }
+
+.tm-cycle-october { color: var(--tm-october); }
+
+.tm-cycle-ways {
+  .tm-cycle-north { color: var(--tm-october); }
+  .tm-cycle-south { color: var(--tm-heath); }
+
+  :is(.tm-cycle-pin, .tm-cycle-burst) { stroke: currentColor; }
 }
 
 /* The side holds the title over the line told under it, one height whatever they say, above the

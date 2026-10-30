@@ -1,4 +1,6 @@
 import type { Drawing } from '../../../lib/shared/drawing/paint.ts'
+import { rasterSheet }  from '../../../lib/shared/drawing/sheet.ts'
+import { SHEET }        from '../../../lib/shared/reel/reel.ts'
 import { REELING }      from '../../../lib/shared/reel/schemas.ts'
 import { TAKES }        from '../../../lib/shared/reel/takes.ts'
 
@@ -12,3 +14,10 @@ export function framesOf(name: keyof typeof TAKES): Drawing[] {
   if (!BUILT.has(name)) BUILT.set(name, TAKES[name].frames(REELING.delay))
   return BUILT.get(name)!
 }
+
+/**
+ * The rules resvg reads for the first frame of the take `name`, in the reel's
+ * scheme and with the reel's own utilities.
+ */
+export const sheetOf = (name: keyof typeof TAKES): Promise<string> =>
+  rasterSheet(framesOf(name).slice(0, 1), REELING.scheme, [SHEET])

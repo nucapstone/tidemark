@@ -1,20 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as markup  from '../../../common/harness/markup.ts'
+import { type Aloft, PLAYHEADS } from '../../../../lib/shared/front/cycle/aloft.ts'
+import { Cycle }                  from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }                from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }                  from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas               from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as markup                from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const RULER   = new Ruler(NETWORK, 640)
 const SPEC    = schemas.SETTLING.ruler
-const CRAFT   = SPEC.craft
+const CRAFT   = PLAYHEADS.inked.craft
 /**
  * A moment midway between the first pass flying and its burst fading.
  */
 const FLYING  = new Cycle(NETWORK, NETWORK.flights[0]!.day + SPEC.burst.days / 2)
 const [FIRST, SECOND] = NETWORK.flights as [Network['flights'][number], Network['flights'][number]]
+/**
+ * Every playhead the ruler can mark the day by, the bar first, by name, beside
+ * the lane its craft flies in, how far in from each end its days run, and how
+ * its marks open.
+ */
+const PLAYED = [
+  ['bar', undefined, 0, SPEC.inset, '<path'],
+  ...Object.entries(PLAYHEADS).map(([name, playhead]) => [name, playhead, CRAFT.lane, CRAFT.inset,
+    `<g class="tm-cycle-aloft tm-cycle-${playhead.paint}" transform="translate(0 ${CRAFT.lane})">`] as const)
+] as const
 
 /**
  * Each pass's pin as the ruler draws it at a moment, by the pass's number.
@@ -31,15 +42,15 @@ const pins = (drawn: string): Map<string, { lit: number, y: number }> => new Map
 /**
  * The ruler 640 pixels wide marking the cycle's day by `playhead`.
  */
-const headed = (playhead: schemas.Playhead): Ruler => new Ruler(NETWORK, 640, schemas.headed(playhead).ruler)
+const headed = (playhead?: Aloft): Ruler => new Ruler(NETWORK, 640, schemas.headed(playhead).ruler)
 
 /**
  * How many of each playhead's marks the ruler draws at the moment `FLYING`,
  * by the class each carries.
  */
-const playing = (playhead: schemas.Playhead): Record<string, number> => {
+const playing = (playhead?: Aloft): Record<string, number> => {
   const held = markup.elementsIn(headed(playhead).marks({ cycle: FLYING }))
-  const tags = ['tm-cycle-cursor', 'tm-cycle-craft', 'tm-cycle-nadir', 'tm-cycle-wash', 'tm-cycle-trail']
+  const tags = ['tm-cycle-cursor', 'tm-cycle-craft', 'tm-cycle-wash']
   return Object.fromEntries(tags.map(tag => [tag, markup.partsOf(held, tag).length]))
 }
 
@@ -133,14 +144,10 @@ describe('the ruler at each moment', () => {
 })
 
 describe('the ruler’s playhead', () => {
-  it.each([
-    ['bar', { cursor: 1, craft: 0, nadir: 0, wash: 0, trail: 0 }],
-    ['nadir', { cursor: 1, craft: 1, nadir: 1, wash: 0, trail: 0 }],
-    ['swaths', { cursor: 0, craft: 1, nadir: 0, wash: 2, trail: 0 }],
-    ['trail', { cursor: 0, craft: 1, nadir: 0, wash: 0, trail: CRAFT.steps }]
-  ] as const)('marks the clock’s day with the %s', (playhead, counts) => {
-    expect(playing(playhead)).toStrictEqual(Object.fromEntries(Object.entries(counts).map(([tag, count]) =>
-      [`tm-cycle-${tag}`, count])))
+  it.each(PLAYED)('marks the clock’s day with the %s', (_, playhead, lane) => {
+    const flies = Number(lane > 0)
+    expect(playing(playhead))
+      .toStrictEqual({ 'tm-cycle-craft': flies, 'tm-cycle-cursor': 1 - flies, 'tm-cycle-wash': 2 * flies })
   })
 
   it('marks the day with the bar on the ruler the widget ships', () => {
@@ -149,58 +156,40 @@ describe('the ruler’s playhead', () => {
       .toStrictEqual([1, 0])
   })
 
-  it.each(Object.keys(schemas.PLAYHEADS))('draws no %s while nothing moves', playhead => {
-    expect(headed(playhead as schemas.Playhead).marks({})).not.toMatch(/tm-cycle-(cursor|craft|trail)/u)
+  it.each(PLAYED)('draws no %s while nothing moves', (_, playhead) => {
+    expect(headed(playhead).marks({})).not.toMatch(/tm-cycle-(cursor|craft)/u)
   })
 })
 
 describe('where the ruler’s playhead flies', () => {
-  it.each([
-    ['bar', 0, '<path'],
-    ['nadir', CRAFT.lane, `<g class="tm-cycle-aloft" transform="translate(0 ${CRAFT.lane})">`],
-    ['swaths', CRAFT.lane, `<g class="tm-cycle-aloft" transform="translate(0 ${CRAFT.lane})">`],
-    ['trail', 0, '<path']
-  ] as const)('lowers the %s’s pins %i beneath the lane its craft flies in', (playhead, lane, opening) => {
-    const ruler = headed(playhead)
+  it.each(PLAYED)('lowers the %s’s pins beneath any lane its craft flies', (_, head, lane, __, opening) => {
+    const ruler = headed(head)
     expect([ruler.box[3], ruler.pin(FIRST)[1], ruler.marks({}).startsWith(opening)])
       .toStrictEqual([SPEC.height + lane, SPEC[FIRST.way] + lane, true])
   })
 
-  it.each([
-    ['bar', SPEC.inset],
-    ['nadir', CRAFT.inset],
-    ['swaths', CRAFT.inset],
-    ['trail', CRAFT.inset]
-  ] as const)('runs the %s’s days %i in from each end, keeping its craft inside', (playhead, inset) => {
+  it.each(PLAYED)('runs the %s’s days in from each end, keeping a craft inside', (_, playhead, __, inset) => {
     expect([headed(playhead).x(0), headed(playhead).x(NETWORK.length)]).toStrictEqual([inset, 640 - inset])
   })
 
-  it.each([
-    ['nadir', -CRAFT.lane / 2, CRAFT.scale],
-    ['swaths', -CRAFT.lane / 2, CRAFT.scale],
-    ['trail', SPEC.rule - CRAFT.ride, CRAFT.small]
-  ] as const)('flies the %s’s craft at the clock’s day, over or on the rule', (playhead, y, scale) => {
-    const ruler = headed(playhead)
-    expect(crafted(ruler)).toStrictEqual([Number(ruler.x(FLYING.time).toFixed(1)), y, scale])
+  it('flies the craft at the clock’s day, over the ruler in the middle of its lane', () => {
+    const ruler = headed(PLAYHEADS.inked)
+    const at    = Number(ruler.x(FLYING.time).toFixed(1))
+    expect(crafted(ruler)).toStrictEqual([at, -CRAFT.lane / 2, CRAFT.scale])
   })
 })
 
-describe('the trail behind the craft', () => {
-  it('lights the days the craft has flown behind it, each step wider nearer the craft', () => {
-    const ruler     = headed('trail')
-    const late      = new Cycle(NETWORK, CRAFT.trail * 2)
-    const steps     = markup.partsOf(markup.elementsIn(ruler.marks({ cycle: late })), 'tm-cycle-trail')
-    const widths    = steps.map(step => Number(markup.attributeOf(step, 'stroke-width')))
-    const [from]    = markup.numbersOf(markup.attributeOf(steps[0]!, 'd'))
-    const ascending = widths.toSorted((one, other) => one - other)
-    expect([widths, new Set(widths).size, widths.at(-1), from])
-      .toStrictEqual([ascending, CRAFT.steps, CRAFT.wake, Number(ruler.x(late.time - CRAFT.trail).toFixed(1))])
-  })
-
-  it('starts the trail on the cycle’s first day early in a lap', () => {
-    const ruler  = headed('trail')
-    const early  = markup.elementsIn(ruler.marks({ cycle: new Cycle(NETWORK, 0.5) }))
-    const [step] = markup.partsOf(early, 'tm-cycle-trail')
-    expect(markup.numbersOf(markup.attributeOf(step!, 'd'))[0]).toBe(Number(ruler.x(0).toFixed(1)))
+describe('the way each pass flies on the ruler', () => {
+  it('names each pass’s way beside its pin and burst, and the flying pass’s way beside the craft', () => {
+    const held  = markup.elementsIn(headed(PLAYHEADS.ways).marks({ cycle: FLYING }))
+    const ways  = held.filter(({ node }) => markup.attributeOf(node, 'data-pass'))
+      .map(({ node }) => markup.attributeOf(node, 'class'))
+    const burst = markup.partOf(held, 'tm-cycle-burst')
+    const head  = held[0]!.node.children.at(-1) as typeof burst
+    expect([ways, markup.attributeOf(burst, 'class'), markup.attributeOf(head, 'class')]).toStrictEqual([
+      NETWORK.flights.map(flight => `tm-cycle-${flight.way}`),
+      `tm-cycle-burst tm-cycle-${FIRST.way}`,
+      `tm-cycle-${FLYING.flying.way}`
+    ])
   })
 })

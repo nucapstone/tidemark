@@ -1,7 +1,6 @@
-import * as svg                from '@tidemark/kit/drawing'
-import { easeOut, smoothstep } from '@tidemark/kit/drawing'
+import * as svg     from '@tidemark/kit/drawing'
+import { easeOut } from '@tidemark/kit/drawing'
 
-import { satellite }    from './craft.ts'
 import type { Cycle }   from './cycle.ts'
 import type { Flight }  from './flight.ts'
 import type { Moment }  from './frame.ts'
@@ -33,14 +32,19 @@ export class Ruler {
   /**
    * Every mark of the ruler at one moment, each pass's pin lit for it, and,
    * while the cycle runs, the playhead at its day and a ring bursting from each
-   * pass's pin as it flies. Beneath a lane, the marks stand aloft, where each
-   * pass's number takes a halo the craft's lines pass behind.
+   * pass's pin as it flies. Beneath a lane, the marks stand aloft in the
+   * playhead's paint, where each pass's number takes a halo the craft's half
+   * swaths pass behind.
    */
   marks({ cycle, pointed }: Moment): string {
-    const running = cycle ? [...this.#bursts(cycle), ...this.#head(cycle)] : []
+    const running = cycle ? [...this.#bursts(cycle), this.#head(cycle)] : []
     const marks   = [this.#rule(), ...this.#pins(flight => this.#lit(flight, { cycle, pointed })), ...running]
-    if (!this.#lane) return marks.join('')
-    return svg.el('g', { class: 'tm-cycle-aloft', transform: `translate(0 ${this.#lane})` }, marks)
+    const { playhead } = this.#spec
+    if (!playhead) return marks.join('')
+    return svg.el('g', {
+      class     : `tm-cycle-aloft tm-cycle-${playhead.paint}`,
+      transform : `translate(0 ${this.#lane})`
+    }, marks)
   }
 
   /**
@@ -55,8 +59,8 @@ export class Ruler {
    * Where a day of the cycle stands along the rule, counting from its start.
    */
   x(day: number): number {
-    const { craft, inset, playhead } = this.#spec
-    const edge                       = schemas.PLAYHEADS[playhead].craft ? craft.inset : inset
+    const { inset, playhead } = this.#spec
+    const edge                = playhead?.craft.inset ?? inset
     return edge + day / this.#network.length * (this.width - 2 * edge)
   }
 
@@ -66,45 +70,29 @@ export class Ruler {
       const share = (cycle.time - flight.day) / days
       if (cycle.opening || share < 0 || share >= 1) return []
       return [svg.circle(this.#stood(flight), from + grow * easeOut(share), {
-        'class'          : 'tm-cycle-burst',
+        'class'          : `tm-cycle-burst tm-cycle-${flight.way}`,
         'stroke-opacity' : svg.fixed(1 - share, 3)
       })]
     })
   }
 
   /**
-   * The playhead at the cycle's day, as `playhead` draws it: the bar across
-   * the rule, the craft over the ruler above its nadir line dotted down to the
-   * bar, the craft over the ruler above its two half swaths opening onto the
-   * rule, or the craft drawn small on the rule with the days it has just flown
-   * lit behind it.
+   * The playhead at the cycle's day, the bar across the rule, or the craft the
+   * ruler's playhead flies over it.
    */
-  #head(cycle: Cycle): string[] {
-    const { craft, cursor: [top, bottom], playhead, rule } = this.#spec
-    const x     = this.x(cycle.time)
-    const high  = -craft.lane / 2
-    const bar   = svg.el('path', { class: 'tm-cycle-cursor', d: svg.plumb(x, top, bottom) })
-    switch (playhead) {
-      case 'bar':
-        return [bar]
-      case 'nadir': {
-        const nadir = svg.el('path', { class: 'tm-cycle-nadir', d: svg.plumb(x, high, top) })
-        return [nadir, bar, satellite([x, high], craft.scale)]
-      }
-      case 'swaths':
-        return [satellite([x, high], craft.scale, { down: rule - high, spec: craft.beam })]
-      case 'trail':
-        return [...this.#trail(cycle.time), satellite([x, rule - craft.ride], craft.small)]
-    }
+  #head(cycle: Cycle): string {
+    const { cursor: [top, bottom], playhead, rule } = this.#spec
+    const x                                         = this.x(cycle.time)
+    if (playhead) return playhead.head(x, cycle, rule)
+    return svg.el('path', { class: 'tm-cycle-cursor', d: svg.plumb(x, top, bottom) })
   }
 
   /**
    * How high the lane the craft flies in over the ruler's marks stands, or
-   * none where the playhead flies no craft over them.
+   * none where the playhead flies no craft.
    */
   get #lane(): number {
-    const { craft, playhead } = this.#spec
-    return schemas.PLAYHEADS[playhead].aloft ? craft.lane : 0
+    return this.#spec.playhead?.craft.lane ?? 0
   }
 
   /**
@@ -137,7 +125,7 @@ export class Ruler {
       const shown   = lit(flight)
       const [from, to] = flight.north ? [north + pin.radius, rule] : [rule, south - pin.radius]
       Object.assign(side, { at, far })
-      return svg.el('g', { 'data-pass': flight.number }, [
+      return svg.el('g', { 'class': `tm-cycle-${flight.way}`, 'data-pass': flight.number }, [
         svg.el('path', {
           class   : 'tm-cycle-stem',
           d       : svg.plumb(at, from, to),
@@ -189,25 +177,5 @@ export class Ruler {
    */
   #stood(flight: Flight): svg.Point {
     return [this.x(flight.day), flight.north ? this.#spec.north : this.#spec.south]
-  }
-
-  /**
-   * The days the craft has flown in the last of its trail up to `day`, lit
-   * along the rule in steps, each wider and brighter the nearer it stands to
-   * the craft.
-   */
-  #trail(day: number): string[] {
-    const { craft: { steps, trail, wake }, rule } = this.#spec
-    const from                                    = Math.max(0, day - trail)
-    const step                                    = (day - from) / steps
-    return Array.from({ length: steps }, (_, index) => {
-      const near = smoothstep((index + 1) / steps)
-      return svg.el('path', {
-        'class'        : 'tm-cycle-trail',
-        'd'            : svg.level(rule, this.x(from + index * step), this.x(from + (index + 1) * step)),
-        'opacity'      : svg.fixed(near, 3),
-        'stroke-width' : svg.fixed(wake * near, 2)
-      })
-    })
   }
 }

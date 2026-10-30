@@ -104,21 +104,11 @@ export class Frame {
   }
 
   /**
-   * The two half swaths of each pass the craft flies over, where the ruler's
-   * playhead lights them on the plate. A pass's two are lit over a stretch of
-   * the plate that sweeps on from the edge the pass comes on at as its lines
-   * set off, and off past the edge it leaves by as its last ring lands.
+   * The two half swaths of each pass the craft flies over, as the ruler's
+   * playhead lights them on the plate where it flies one.
    */
   get swaths(): string {
-    const cycle = this.#running
-    if (!cycle || !schemas.PLAYHEADS[this.#spec.ruler.playhead].lights) return ''
-    const { lead, spread } = this.#spec.fan
-    return this.network.flights
-      .flatMap(flight =>
-        flight.swept((cycle.flown(flight, spread) + lead) / (lead + spread), this.layout.shown))
-      .map(({ edges, wash }) => svg.el('path', { class: 'tm-cycle-light', d: wash })
-        + svg.el('path', { class: 'tm-cycle-edge', d: edges }))
-      .join('')
+    return this.#spec.ruler.playhead?.swaths(this.network, this.layout.shown, this.#cycle, this.#spec) ?? ''
   }
 
   /**

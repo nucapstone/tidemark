@@ -1,13 +1,14 @@
 import { fixed, smoothstep, xy } from '@tidemark/kit/drawing'
 import { describe, expect, it }  from 'vitest'
 
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Frame }    from '../../../../lib/shared/front/cycle/frame.ts'
-import { Layout }   from '../../../../lib/shared/front/cycle/layout.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as markup  from '../../../common/harness/markup.ts'
+import { type Aloft, PLAYHEADS } from '../../../../lib/shared/front/cycle/aloft.ts'
+import { Cycle }                  from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Frame }                  from '../../../../lib/shared/front/cycle/frame.ts'
+import { Layout }                 from '../../../../lib/shared/front/cycle/layout.ts'
+import { Network }                from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }                  from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas               from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as markup                from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const LAYOUT  = new Layout(NETWORK.plate)
@@ -96,7 +97,7 @@ const lineReadings = (time: number): { opacity: number, points: number[] } => {
  * How many washes and edges a frame drawn `time` days into the cycle lays
  * on the plate where the ruler marks the day by `playhead`.
  */
-const lit = (time: number, playhead: schemas.Playhead = 'swaths'): number[] => {
+const lit = (time: number, playhead?: Aloft): number[] => {
   const frame = new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time) }, schemas.headed(playhead))
   const held  = markup.elementsIn(frame.swaths)
   return ['tm-cycle-light', 'tm-cycle-edge'].map(part => markup.partsOf(held, part).length)
@@ -264,15 +265,16 @@ describe('the fan across the loop', () => {
 })
 
 describe('the half swaths the craft lights on the plate', () => {
-  it('lights a pass’s half swaths from as its lines set off to as its last ring lands', () => {
-    const landed          = NETWORK.flights[1]!.day + schemas.SETTLING.fan.spread + 0.01
-    const [washes, edges] = lit(FIRST.day)
+  it('lights a pass’s half swaths from as its lines set off to after its last ring lands', () => {
+    const { fan }         = schemas.SETTLING
+    const landed          = NETWORK.flights[1]!.day + fan.spread + PLAYHEADS.inked.craft.lit.fade
+    const [washes, edges] = lit(FIRST.day, PLAYHEADS.inked)
     expect([washes! > 0, edges]).toStrictEqual([true, washes])
-    expect([lit(QUIET), lit(landed)]).toStrictEqual([[0, 0], [0, 0]])
+    expect([lit(QUIET, PLAYHEADS.inked), lit(landed, PLAYHEADS.inked)]).toStrictEqual([[0, 0], [0, 0]])
   })
 
   it('lights none where the ruler marks the day with its bar, or while nothing moves', () => {
-    expect([lit(FIRST.day, 'bar'), new Frame(NETWORK, LAYOUT, {}, schemas.headed('swaths')).swaths])
+    expect([lit(FIRST.day), new Frame(NETWORK, LAYOUT, {}, schemas.headed(PLAYHEADS.inked)).swaths])
       .toStrictEqual([[0, 0], ''])
   })
 })

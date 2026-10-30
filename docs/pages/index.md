@@ -39,7 +39,7 @@ The [Data](data/index.md) overview sets out each kind of data the project keeps,
 
 ## The Team
 
-Advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-bogden/) at Northeastern University's [Roux Institute](https://roux.northeastern.edu/). The Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/), the project's stakeholder, runs the low-cost gauge network with NERACOOS and publishes the water levels its gauges record. [Dr. Baranes](https://www.researchgate.net/profile/Hannah-Baranes), a researcher in the lab, works with the team.
+Advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-bogden/) at Northeastern University's [Roux Institute](https://roux.northeastern.edu/). The Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS and publishes the water levels its gauges record. [Dr. Baranes](https://www.researchgate.net/profile/Hannah-Baranes), a researcher in the lab, works with the team.
 
 [^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
 

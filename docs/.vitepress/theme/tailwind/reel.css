@@ -1,6 +1,7 @@
 /* The paint a reel gives each mark it draws beyond the drawings' own: the marks of the network's
    cycle that the widget paints through its own sheet on the page, and the words a reel sets
-   beside a drawing, each in the slots the drawings' sheet maps onto colors. */
+   beside a drawing, each in the slots the drawings' sheet maps onto colors. A half swath takes the
+   color its playhead's paint sets, which the reel's dark scheme gives each paint. */
 @utility tm-cycle-aloft {
   & .tm-cycle-number {
     @apply stroke-ground stroke-3;
@@ -15,6 +16,7 @@
 
 @utility tm-cycle-craft {
   & * { vector-effect: non-scaling-stroke; }
+  & .tr-footprint { stroke: currentColor; }
 }
 
 @utility tm-cycle-cursor {
@@ -25,26 +27,27 @@
 @utility tm-cycle-day { @apply fill-faint font-mono text-11; }
 
 @utility tm-cycle-edge {
-  @apply pen-accent stroke-0.75;
+  @apply stroke-0.75;
+  fill           : none;
+  stroke         : currentColor;
   stroke-opacity : 0.55;
   vector-effect  : non-scaling-stroke;
 }
 
 @utility tm-cycle-fan { @apply pen-accent; }
 
-@utility tm-cycle-light {
-  @apply solid-accent;
-  fill-opacity: calc(var(--tm-half) / 2);
-}
+@utility tm-cycle-inked { color: var(--tm-apricot-ink); }
 
-@utility tm-cycle-nadir {
-  @apply pen-pulse stroke-1.2 dash-dotted;
-  stroke-linecap: round;
+@utility tm-cycle-light {
+  fill         : currentColor;
+  fill-opacity : calc(var(--tm-half) / 2);
 }
 
 @utility tm-cycle-notch { @apply pen-sand stroke-1; }
 
 @utility tm-cycle-number { @apply fill-ink font-mono text-11; }
+
+@utility tm-cycle-october { color: var(--tm-october); }
 
 @utility tm-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
 
@@ -52,11 +55,15 @@
 
 @utility tm-cycle-tally { @apply fill-ink font-mono; }
 
-@utility tm-cycle-trail { @apply pen-pulse; }
-
 @utility tm-cycle-wash {
-  @apply solid-accent;
-  fill-opacity: var(--tm-half);
+  fill         : currentColor;
+  fill-opacity : var(--tm-half);
+}
+
+@utility tm-cycle-ways {
+  & .tm-cycle-north { color: var(--tm-october); }
+  & .tm-cycle-south { color: var(--tm-heath); }
+  & :is(.tm-cycle-pin, .tm-cycle-burst) { stroke: currentColor; }
 }
 
 @utility tm-reel-figure { @apply fill-ink font-mono text-27; }

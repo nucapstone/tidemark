@@ -50,7 +50,8 @@ describe('the front page', () => {
 
   it('credits the Coastal Dynamics Lab with the network and its water levels as the README does', () => {
     const [page, readme] = [pages.markdownOf('index.md'), pages.README].map(credit)
-    expect([page, readme?.includes('publishes the water levels')]).toStrictEqual([readme, true])
+    expect([page, readme?.includes('publishes the water levels'), readme?.includes('stakeholder')])
+      .toStrictEqual([readme, true, false])
   })
 
   it('shares the README’s name for what SWOT measures, the one the methods pages use', () => {

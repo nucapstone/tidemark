@@ -69,8 +69,10 @@ export class Reel {
    * Encodes every frame as one GIF that loops for good, each frame shown for
    * the reel's delay, where a frame drawn the same as the one before it
    * lengthens that one's showing. Each frame takes a palette of its own, with
-   * no dithering, and keeps a pixel from the frame before wherever the two
-   * differ by `interFrameMaxError` or less, which leaves the ground still.
+   * no dithering, reusing the frame before's only where that palette misses
+   * none of its colors by more than `interPaletteMaxError`, and keeps a pixel
+   * from the frame before wherever the two differ by `interFrameMaxError` or
+   * less, which leaves the ground still.
    *
    * Raises:
    *   Error: Where the GIF runs past the reel's budget.
@@ -79,9 +81,14 @@ export class Reel {
     const { budget, delay } = this.spec
     const frames            = await this.rasterized(this.drawings)
     // sharp sets a lone delay on the first frame it joins and none on the rest, so each takes its own.
-    const gif = await sharp(frames, { join: { animated: true } })
-      .gif({ delay: frames.map(() => delay), dither: 0, effort: 10, interFrameMaxError: 8, loop: 0 })
-      .toBuffer()
+    const gif = await sharp(frames, { join: { animated: true } }).gif({
+      delay                : frames.map(() => delay),
+      dither               : 0,
+      effort               : 10,
+      interFrameMaxError   : 8,
+      interPaletteMaxError : 1,
+      loop                 : 0
+    }).toBuffer()
     if (gif.length > budget) throw new Error(`the reel takes ${gif.length} bytes, past its ${budget}`)
     return gif
   }

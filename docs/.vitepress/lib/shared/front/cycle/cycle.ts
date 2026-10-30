@@ -173,18 +173,6 @@ export class Cycle {
   }
 
   /**
-   * Every moment of lap `lap`, `seconds` apart, as the widget's clock reaches
-   * them stepping on from now one frame at a time.
-   */
-  lapped(lap: number, seconds: number): Cycle[] {
-    const moments: Cycle[] = []
-    for (let cycle = this.advanced(0); cycle.lap <= lap; cycle = cycle.advanced(seconds)) {
-      if (cycle.lap === lap) moments.push(cycle)
-    }
-    return moments
-  }
-
-  /**
    * The day the cycle's close begins.
    */
   get #closed(): number {
