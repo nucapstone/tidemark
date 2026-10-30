@@ -1,0 +1,76 @@
+import fs   from 'node:fs'
+import path from 'node:path'
+
+import * as svg                 from '@tidemark/kit/drawing'
+import { describe, expect, it } from 'vitest'
+
+import { PAINTS, of }               from '../../../lib/shared/drawing/paint.ts'
+import { PALETTE, SCHEMES }         from '../../../lib/shared/identity/palette.ts'
+import { Framing, type Take }       from '../../../lib/shared/reel/frames.ts'
+import { Reel }                     from '../../../lib/shared/reel/reel.ts'
+import { REELING }                  from '../../../lib/shared/reel/schemas.ts'
+import { colorAt, timing, widthOf } from '../../common/reel/gif.ts'
+
+/**
+ * The box of a reel small enough to encode in a case, a few pixels across,
+ * beside that reel and the framing that fills it a pixel to each unit.
+ */
+const BOX: svg.Box = [0, 0, 24, 12]
+const FRAMING      = new Framing(BOX[2], BOX[3], BOX[2])
+const SMALL        = { ...REELING, width: BOX[2] }
+
+/**
+ * A take of one frame for each of `marks`, each frame the mark laid alone on
+ * the reel's ground.
+ */
+const takeOf = (marks: readonly string[]): Take => ({
+  frames : () => marks.map(mark => FRAMING.grounded('A swatch', [mark])),
+  said   : 'A swatch'
+})
+
+/**
+ * A mark that fills a small reel's frame in the paint `mark` names.
+ */
+const swatch = (mark: 'ground' | 'sea'): string =>
+  svg.el('rect', { class: of(mark), height: BOX[3], width: BOX[2] })
+
+describe('a reel as a file', () => {
+  it('writes the README’s reel under the repository’s root, the folder holding the README', () => {
+    const reel = Reel.of(takeOf([]), import.meta.url)
+    expect([reel.file, fs.existsSync(path.join(reel.root, '.github/README.md'))])
+      .toStrictEqual([path.join(reel.root, REELING.file), true])
+  })
+
+  it('sets its words in faces whose files the repository and KaTeX ship', () => {
+    expect(Reel.of(takeOf([]), import.meta.url).fonts.filter(file => !fs.existsSync(file))).toStrictEqual([])
+  })
+
+  it('rasterizes every frame the reel’s width across', async () => {
+    const reel = Reel.of(takeOf([swatch('sea'), swatch('ground')]), import.meta.url, SMALL)
+    const pngs = await reel.rasterized(reel.drawings)
+    expect(await Promise.all(pngs.map(widthOf))).toStrictEqual([BOX[2], BOX[2]])
+  })
+
+  it.each(SCHEMES)('rasterizes every frame in its scheme, the %s ground the scheme’s own', async scheme => {
+    const reel  = new Reel(takeOf(['<g/>']), [], '', { ...SMALL, scheme })
+    const [png] = await reel.rasterized(reel.drawings)
+    expect(await colorAt(png!, [BOX[2] / 2, BOX[3] / 2])).toBe(PALETTE[PAINTS[scheme].ground])
+  })
+})
+
+describe('encoding a reel', () => {
+  it('loops for good, showing each frame for the reel’s delay', async () => {
+    const reel = new Reel(takeOf([swatch('sea'), swatch('ground'), swatch('sea')]), [], '', SMALL)
+    expect(await timing(await reel.encoded())).toStrictEqual({ delay: [40, 40, 40], loop: 0 })
+  })
+
+  it('lengthens a frame’s showing by each frame after it drawn the same', async () => {
+    const reel = new Reel(takeOf([swatch('sea'), swatch('sea'), swatch('ground')]), [], '', SMALL)
+    expect((await timing(await reel.encoded())).delay).toStrictEqual([80, 40])
+  })
+
+  it('refuses a reel that runs past its budget, naming both sizes', async () => {
+    const reel = new Reel(takeOf([swatch('sea'), swatch('ground')]), [], '', { ...SMALL, budget: 10 })
+    await expect(reel.encoded()).rejects.toThrow(/^the reel takes \d+ bytes, past its 10$/u)
+  })
+})

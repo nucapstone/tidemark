@@ -1,6 +1,6 @@
 # Contributing
 
-***Tidemark*** compares satellite sea level against tide gauge series, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in that week's release notes. This page follows the work a teammate does from setting up to the weekly release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` holds the project's aims and the commands that set up a clone.
+***Tidemark*** compares satellite sea level against tide gauge series, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in that week's release notes. This page follows the work a teammate does from setting up to the weekly release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` opens on what *Tidemark* checks and lists the pages of the [site](https://tidemark.fyi/) that set out the rest.
 
 ---
 
@@ -18,7 +18,7 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `.github/README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
+**[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
 
 | **Convention** | **Rule** |
 |---|---|

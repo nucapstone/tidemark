@@ -1,14 +1,27 @@
-import { fmt }                  from '@tidemark/kit/drawing'
+import { fmt, words }           from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
-import { themedCss }                         from '../../../lib/shared/drawing/sheet.ts'
+import { rasterSheet, rastered, themedCss }  from '../../../lib/shared/drawing/sheet.ts'
 import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
+import { PALETTE }                           from '../../../lib/shared/identity/palette.ts'
+import { SHEET }                             from '../../../lib/shared/reel/reel.ts'
 import { COMMITTED, THEMED }                 from '../../common/drawing/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/harness/markup.ts'
 import { Sheet }                             from '../../common/sheet/sheet.ts'
 
-const FILE = COMMITTED.measurement_sum!.file
+/**
+ * The measurement chain a page embeds, beside the file committed for it.
+ */
+const SUM      = COMMITTED.measurement_sum!
+const FILE     = SUM.file
+/**
+ * The measurement chain as a reel rasterizes it with a sign of the reel's own
+ * set beside it, beside the sheet written for it in the dark scheme with the
+ * reel's own utilities.
+ */
+const RASTERED = { ...SUM.drawing, marks: [...SUM.drawing.marks, words('+', { class: 'tm-reel-sign' })] }
+const RASTER   = await rasterSheet([RASTERED], 'dark', [SHEET])
 
 describe('the rules the site serves', () => {
   it('reads custom properties it defines for both schemes', () => {
@@ -91,5 +104,39 @@ describe('standalone', () => {
     const paper             = carrying(elementsIn(file), 'class', 'tr-paper').node
     expect([attributeOf(paper, 'x'), attributeOf(paper, 'y')])
       .toStrictEqual([fmt(left + 0.5), fmt(top + 0.5)])
+  })
+})
+
+describe('a sheet a rasterizer reads', () => {
+  const sheet = RASTER
+  const drawn = RASTERED
+
+  it.each([
+    { form: 'a custom property', pattern: /var\(|--t[mr]-/u },
+    { form: 'an :is() selector', pattern: /:is\(/u },
+    { form: 'a mixed color', pattern: /color-mix\(/u },
+    { form: 'a CIE or Oklab color', pattern: /\b(?:ok)?l(?:ab|ch)\(/u },
+    { form: 'the font shorthand', pattern: /[{;]\s*font:/u },
+    { form: 'a scheme’s media query', pattern: /@media/u }
+  ])('writes no $form, which resvg reads none of', ({ pattern }) => {
+    expect(sheet).not.toMatch(pattern)
+  })
+
+  it('paints the root’s slots in the dark scheme’s colors alone', () => {
+    expect(sheet).toContain(PALETTE[paint.PAINTS.dark.ground])
+    expect(sheet).not.toContain(PALETTE[paint.PAINTS.light.ground])
+  })
+
+  it('paints every class the drawing carries, and the further utilities named', () => {
+    const { classes } = Sheet.read(sheet)
+    const named       = [paint.of('sea'), paint.of('serif'), 'tm-reel-sign']
+    expect(named.filter(name => !classes.has(name))).toStrictEqual([])
+  })
+
+  it('writes the drawing under one root carrying its box, its words, and the sheet', () => {
+    const [root, style] = elementsIn(rastered(drawn, sheet)).map(({ node }) => node)
+    const attributes    = ['class', 'width', 'height', 'aria-label'].map(name => attributeOf(root!, name))
+    expect([...attributes, style!.tag])
+      .toStrictEqual(['tr', String(drawn.box[2]), String(drawn.box[3]), drawn.label, 'style'])
   })
 })

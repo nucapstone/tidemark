@@ -81,13 +81,15 @@ const tallyHeight = (age: number): number => Number(
 )
 
 /**
- * The dash and the opacity of the first line a frame drawn `time` days into
- * the cycle fans out.
+ * The first line a frame drawn `time` days into the cycle fans out, as the
+ * points its curve runs through beside its opacity.
  */
-const lineReadings = (time: number): number[] => {
+const lineReadings = (time: number): { opacity: number, points: number[] } => {
   const [line] = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
-  return ['stroke-dasharray', 'opacity']
-    .map(name => Number(markup.attributeOf(line!.node, name)!.split(' ')[0]))
+  return {
+    opacity : Number(markup.attributeOf(line!.node, 'opacity')),
+    points  : markup.numbersOf(markup.attributeOf(line!.node, 'd'))
+  }
 }
 
 describe('the frame while nothing moves', () => {
@@ -207,7 +209,19 @@ describe('the fan as the cycle runs', () => {
     const [setting, landing, fading] = [
       lineReadings(FIRST.day - lead * 0.75), lineReadings(FIRST.day), lineReadings(FIRST.day + fade / 2)
     ]
-    expect([setting[0]! < 0.5, landing, fading[1]! < opacity]).toStrictEqual([true, [1, opacity], true])
+    expect([setting.points.slice(-2), landing.opacity, fading.opacity < opacity])
+      .toStrictEqual([expect.not.arrayContaining(landing.points.slice(-2)), opacity, true])
+  })
+
+  it('draws a line set off partway as the part of its whole curve up to the share it has reached', () => {
+    const { lead }         = SETTLING.fan
+    const time             = FIRST.day - lead * 0.75
+    const [from, turn, to] = [0, 2, 4].map(at => lineReadings(FIRST.day).points.slice(at, at + 2))
+    const share            = smoothstep((new Cycle(NETWORK, time).rings[0]!.line + lead) / lead)
+    const along            = (index: number): number =>
+      (1 - share) ** 2 * from![index]! + 2 * share * (1 - share) * turn![index]! + share ** 2 * to![index]!
+    expect(lineReadings(time).points.slice(-2))
+      .toStrictEqual([expect.closeTo(along(0), 1), expect.closeTo(along(1), 1)])
   })
 })
 

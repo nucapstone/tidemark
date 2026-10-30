@@ -69,6 +69,13 @@ describe('the clock', () => {
     expect(new Cycle(NETWORK, quiet).advanced(0.1).time).toBeCloseTo(quiet + 0.1 * clock.speed * clock.hurry)
   })
 
+  it('steps through every moment of one lap, from its start to its close', () => {
+    const moments = new Cycle(NETWORK, NETWORK.length - 0.5, 0).lapped(1, 0.04)
+    const times   = moments.map(({ time }) => time)
+    expect([new Set(moments.map(({ lap }) => lap)), times[0]! < 0.1, times.at(-1)! > NETWORK.length - 0.1])
+      .toStrictEqual([new Set([1]), true, true])
+  })
+
   it('reads the cycle as a loop, so the first pass flies near the cycle’s end', () => {
     const end    = NETWORK.length - 0.05
     const looped = NETWORK.length - end + FIRST.day

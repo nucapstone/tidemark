@@ -3,9 +3,14 @@ import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { pagesDir, repoRoot } from '../../../lib/shared/site/paths.ts'
+import { projectFacts }       from '../../../lib/shared/site/manifest.ts'
+import { pagesDir }           from '../../../lib/shared/site/paths.ts'
 import { SECTIONS }           from '../../../lib/shared/site/registries.ts'
-import { markdownOf }         from '../../common/site/pages.ts'
+import * as routes            from '../../../lib/shared/site/routes.ts'
+import { README, markdownOf } from '../../common/site/pages.ts'
+import { SIDEBAR }            from '../../common/site/sidebar.ts'
+
+const { homepage } = projectFacts(import.meta.url)
 
 it('registers every directory of pages, so none sits outside the navigation', () => {
   const sections = fs.globSync('*/index.md', { cwd: pagesDir(import.meta.url) }).map(file => path.dirname(file))
@@ -28,6 +33,14 @@ it.each(SECTIONS)('titles the $slug overview with the name $label, which the nav
 
 // The README restates each section's name and question, so it reads the site's own words.
 it.each(SECTIONS)('lists $label in the README beside the question it answers', section => {
-  const readme = fs.readFileSync(path.join(repoRoot(import.meta.url), '.github/README.md'), 'utf8')
-  expect(readme).toContain(`**[${section.label}](https://tidemark.fyi/${section.slug}/)** | *${section.asks.replaceAll('’', "'")}* |`)
+  const link = new URL(routes.sectionRoute(section.slug), homepage).href
+  expect(README).toContain(`**[${section.label}](${link})** | *${section.asks.replaceAll('’', "'")}* |`)
+})
+
+it('lists every page the sidebar holds in the README’s table, each section first, in its order', () => {
+  const rows   = [...README.matchAll(/^\| \*\*\[([^\]]+)\]\(([^)]+)\)\*\* \|/gmu)]
+  const listed = SECTIONS.flatMap(({ label, slug }) =>
+    routes.pagesOf(SIDEBAR, slug).toSpliced(0, 0, { link: routes.sectionRoute(slug), title: label }))
+  expect(rows.map(([, title, link]) => [title, link])).toStrictEqual(listed.map(({ link, title }) =>
+    [title.replaceAll('’', "'"), new URL(link, homepage).href]))
 })

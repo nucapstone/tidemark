@@ -1,0 +1,22 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "reel"
+#MISE depends     = ["site:install"]
+#MISE description = "Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it, or the take named to a file of its own"
+#MISE dir         = "docs"
+#USAGE arg "[take]" help="The take to write, one `TAKES` in `docs/.vitepress/lib/shared/reel/takes.ts` names, the README's own where none is named"
+#USAGE flag "--to <file>" help="The file to write it to, read from the folder the task is run in, the README's reel where none is named"
+
+node --input-type=module --eval '
+  import { writeFileSync } from "node:fs"
+  import { resolve }       from "node:path"
+
+  import { Reel }          from "./.vitepress/lib/shared/reel/reel.ts"
+  import { named }         from "./.vitepress/lib/shared/reel/takes.ts"
+
+  const [take, to] = process.argv.slice(1)
+  const reel       = Reel.of(named(take || undefined), import.meta.url)
+  const file       = to ? resolve(process.env.MISE_ORIGINAL_CWD, to) : reel.file
+  const gif        = await reel.encoded()
+  writeFileSync(file, gif)
+  console.log(`${file}: ${gif.length} bytes`)
+' "${usage_take:-}" "${usage_to:-}"

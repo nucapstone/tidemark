@@ -22,6 +22,12 @@ export interface Moment {
 }
 
 /**
+ * The point `share` of the way from `from` to `to`.
+ */
+const between = ([fromX, fromY]: svg.Point, [toX, toY]: svg.Point, share: number): svg.Point =>
+  [svg.lerp(fromX, toX, share), svg.lerp(fromY, toY, share)]
+
+/**
  * One frame of the network's cycle, laid out as `layout` measures the widget,
  * with every mark it draws over the plate, the fan's lines, the ruler's
  * marks, and what the card says. A place a reader points at keeps its ink
@@ -125,7 +131,9 @@ export class Frame {
    * The fan, a pen line from each pass's pin on `ruler` to each place it
    * covers, in the box the fan is drawn over. Each sets off before its ring
    * lands, eases out of the pin and into the place, and fades once the ring
-   * has landed, on the timing its ring's `line` reads across the loop.
+   * has landed, on the timing its ring's `line` reads across the loop. A line
+   * drawn on partway is the part of its whole curve up to that point, which
+   * de Casteljau's construction splits off as a curve of its own.
    */
   fan(ruler: Ruler): string {
     const cycle = this.#running
@@ -133,16 +141,17 @@ export class Frame {
     const { bend, fade, lead, opacity, width } = this.#spec.fan
     return cycle.rings.map(({ line, number, place }) => {
       if (line <= -lead || line >= fade) return ''
-      const from = this.layout.ruled(ruler.pin(this.network.flight(number)))
-      const to   = this.layout.placed(this.network.plate.at(place))
-      const turn = [from[0], svg.lerp(to[1], from[1], bend)] as const
+      const from    = this.layout.ruled(ruler.pin(this.network.flight(number)))
+      const to      = this.layout.placed(this.network.plate.at(place))
+      const turn    = [from[0], svg.lerp(to[1], from[1], bend)] as const
+      const share   = smoothstep((line + lead) / lead)
+      const via     = between(from, turn, share)
+      const reached = between(via, between(turn, to, share), share)
       return svg.el('path', {
-        'class'            : 'tm-cycle-fan',
-        'd'                : `M${svg.xy(from)} Q${svg.xy(turn)} ${svg.xy(to)}`,
-        'opacity'          : svg.fixed(opacity * (1 - smoothstep(line / fade)), 3),
-        'pathLength'       : 1,
-        'stroke-dasharray' : `${svg.fixed(smoothstep((line + lead) / lead), 4)} 2`,
-        'stroke-width'     : width
+        'class'        : 'tm-cycle-fan',
+        'd'            : `M${svg.xy(from)} Q${svg.xy(via)} ${svg.xy(reached)}`,
+        'opacity'      : svg.fixed(opacity * (1 - smoothstep(line / fade)), 3),
+        'stroke-width' : width
       })
     }).join('')
   }

@@ -25,12 +25,13 @@ const placeMarks = (plate: RingPlate): string[] =>
   schedule.PLACES.map(place => markAt(place.kind, plate.place(place)))
 
 /**
- * A band for each half swath of every pass that covers a gauge. Each outline is
- * set on the plate point by point and joined there, since d3-geo reads a ring
- * winding counterclockwise as the sphere outside it, and the outline of a half
- * swath on the left of its track winds that way.
+ * A band for each of `outlines`, every half swath of every pass that covers a
+ * gauge where none are named. Each outline is set on the plate point by point
+ * and joined there, since d3-geo reads a ring winding counterclockwise as the
+ * sphere outside it, and the outline of a half swath on the left of its track
+ * winds that way.
  */
-const swathBands = (plate: RingPlate): string[] => schedule.SWATHS.map(outline =>
+export const swathBands = (plate: RingPlate, outlines = schedule.SWATHS): string[] => outlines.map(outline =>
   svg.el('path', {
     class : of('half'),
     d     : svg.polygon(outline.map(plate.project))
@@ -87,11 +88,11 @@ export function stepsFilter(bands = 32): string {
 }
 
 /**
- * The half swaths of every pass that covers a gauge in one group drawn through
- * the steps filter.
+ * The half swaths `bands` draws, every pass's that covers a gauge where none
+ * are given, in one group drawn through the steps filter.
  */
-export const halves = (plate: RingPlate = PLATE): string =>
-  svg.el('g', { filter: `url(#${FILTER})` }, swathBands(plate))
+export const halves = (plate: RingPlate = PLATE, bands = swathBands(plate)): string =>
+  svg.el('g', { filter: `url(#${FILTER})` }, bands)
 
 /**
  * The glyph a key and a menu show for a half swath, two neighboring diamonds of
@@ -137,16 +138,18 @@ export function stepsMark(): string {
  * only where the swaths reach water, then every place's mark on the shore.
  *
  * Args:
- *   plate: The plate the network is drawn on.
+ *   plate  : The plate the network is drawn on.
+ *   halved : The half swaths laid over the sea, every pass's through the steps
+ *     filter where none are given.
  */
-export function networkAtRest(plate: RingPlate = PLATE): Drawing {
+export function networkAtRest(plate: RingPlate = PLATE, halved = halves(plate)): Drawing {
   return {
     box   : [0, 0, plate.width, plate.height],
     label : NETWORK_SAID,
     marks : [
       svg.el('defs', {}, [stepsFilter()]),
       svg.el('rect', { class: of('sea'), height: plate.height, width: plate.width }),
-      halves(plate),
+      halved,
       svg.el('path', { 'class': of('paper'), 'd': plate.shore, 'fill-rule': 'evenodd' }),
       ...placeMarks(plate)
     ]
