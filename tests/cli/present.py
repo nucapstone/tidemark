@@ -125,9 +125,10 @@ def test_the_present_command_stops_cleanly_from_the_keyboard(
     ("slide", "refused"),
     [
         ("3", "3 is no slide of 1.0 · name one from 1 to 2"),
-        ("1.4", "1.4 is no beat of slide 1 · name one from 1.1 to 1.3")
+        ("1.4", "1.4 is no beat of slide 1 · name one from 1.1 to 1.3"),
+        ("", "is no slide of 1.0 · name one from 1 to 2")
     ],
-    ids = ["slide", "beat"]
+    ids = ["slide", "beat", "empty"]
 )
 def test_the_present_command_refuses_a_stop_the_talk_lacks(
     fp      : FakeProcess,
