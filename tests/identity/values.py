@@ -212,6 +212,7 @@ def test_a_shadow_is_every_surface_but_the_hairline():
         param("content-away", "var(--tm-content-away)", id="content"),
         param("share-50", "var(--tm-share-50)", id="share"),
         param("opacity-16", "var(--tm-opacity-16)", id="opacity"),
+        param("scale-125", "var(--tm-scale-125)", id="scale"),
         param("tracking-0\\.05", "var(--tm-tracking-0\\.05)", id="tracking"),
         param("font-weight-500", "var(--tm-weight-500)", id="weight"),
         param("spacing-em-0\\.1", "var(--tm-em-0\\.1)", id="em-spacing"),

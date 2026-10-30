@@ -73,6 +73,7 @@ describe('the page a reader meets at an address the site carries no page for', (
       expect(card().get('a').text()).toBe(`${label} →`)
       expect(card().get('p').text()).toBe(asks)
       expect(card().get('a').attributes('href')).toBe(`${BASE}${routes.sectionRoute(slug)}`)
+      expect(card().get('a').attributes()).toHaveProperty('data-water')
     })
 
   test('says the pass never reads this address once a lap ends on it', async () => {

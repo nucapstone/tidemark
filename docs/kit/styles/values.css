@@ -68,6 +68,9 @@
   --tm-em-1\.2: 1.2em;
   --tm-em-1\.5: 1.5em;
   --tm-em-5: 5em;
+  --tm-scale-108: 108%;
+  --tm-scale-125: 125%;
+  --tm-scale-180: 180%;
   --tm-leading-1: 1;
   --tm-leading-1\.05: 1.05;
   --tm-leading-1\.1: 1.1;
@@ -86,6 +89,7 @@
   --tm-opacity-28: 28%;
   --tm-opacity-30: 30%;
   --tm-opacity-35: 35%;
+  --tm-opacity-40: 40%;
   --tm-opacity-50: 50%;
   --tm-opacity-55: 55%;
   --tm-opacity-60: 60%;

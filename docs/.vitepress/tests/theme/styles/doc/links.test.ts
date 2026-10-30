@@ -91,6 +91,11 @@ describe('the water a link fills with', () => {
       .toStrictEqual([new Set(['--tm-link', '--tm-space-3', '--tm-space-4', '--tm-tint']), [true, true, true, true]])
   })
 
+  it('fills a link a widget opts in through `data-water` as it fills a page’s own link', () => {
+    expect(Object.keys(LINKS.declaredFor('a', '[data-water]')))
+      .toEqual(expect.arrayContaining([...LAYERS, 'margin-inline', '--tm-water']))
+  })
+
   it('stands a hair past the words on either side, which its margin takes back, so no word moves', () => {
     const written = WRITTEN.find(sheet => sheet.name === 'doc/links.css')!.css
     const padding = /padding-inline\s*:\s*([^;]+);/u.exec(written)?.[1]

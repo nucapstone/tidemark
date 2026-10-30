@@ -171,6 +171,7 @@
   --opacity-28: var(--tm-opacity-28);
   --opacity-30: var(--tm-opacity-30);
   --opacity-35: var(--tm-opacity-35);
+  --opacity-40: var(--tm-opacity-40);
   --opacity-50: var(--tm-opacity-50);
   --opacity-55: var(--tm-opacity-55);
   --opacity-60: var(--tm-opacity-60);
@@ -323,6 +324,9 @@
   --ring-width-5: var(--tm-stroke-5);
   --ring-width-8: var(--tm-stroke-8);
   --ring-width-9: var(--tm-stroke-9);
+  --scale-108: var(--tm-scale-108);
+  --scale-125: var(--tm-scale-125);
+  --scale-180: var(--tm-scale-180);
   --share-5: var(--tm-share-5);
   --share-6: var(--tm-share-6);
   --share-8: var(--tm-share-8);

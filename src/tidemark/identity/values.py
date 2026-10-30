@@ -873,6 +873,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the swatch a hex opens on, which grows and shrinks with its words.
     """
 
+    enlargements: Annotated[Scale, Scaled("scale", "%")]
+    """
+    The sizes in percent a mark grows to about its own center, such as a
+    grip a pointer reaches or a number a phone's plate would shrink past
+    reading.
+    """
+
     leadings: Annotated[Scale, Scaled("leading", "")]
     """
     The line heights words are set at, as multiples of their size.
@@ -1080,9 +1087,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "max-width-wide"   : "--tm-wide-widest"
     }
     """
-    The default theme's own values a widget reads where it takes the look
-    of one of the default theme's own parts, under the theme variable of
-    Tailwind's each maps onto.
+    The lengths a widget hands the parts it draws as a count of pixels
+    through a custom property of its own, under the theme variable of
+    Tailwind's each maps onto, meaning the widest the box of a widget that
+    places each of its parts itself grows in a wide column and in a narrow
+    one, each read as that many of the one-pixel spacing step.
     """
 
     defaults: ClassVar[dict[str, str]] = {
@@ -1093,17 +1102,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "shadow-vp-1"      : "--vp-shadow-1"
     }
     """
-    The values a widget hands the parts it draws through a custom property
-    of its own, under the theme variable of Tailwind's each maps onto,
-    meaning the shape a drawing holds where its box takes its own height,
-    the band of hues a group of entries runs through, the accent a drawing
-    paints its marks in, which the words beside it take, the hue an entry of
-    a widget is drawn in, how many columns of a grid a group spans, and,
-    for a widget that places each of its parts itself once in a wide column
-    and once in a narrow one, the shape its box takes, where
-    each part rests inside it and how wide and high it stands there, and how
-    far each part moves across and down from there and the scale it stands
-    at.
+    The default theme's own values a widget reads where it takes the look
+    of one of the default theme's own parts, under the theme variable of
+    Tailwind's each maps onto.
     """
 
     handed: ClassVar[dict[str, str]] = {
@@ -1130,11 +1131,17 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "width-wide"            : "--tm-wide-across"
     }
     """
-    The lengths a widget hands the parts it draws as a count of pixels
-    through a custom property of its own, under the theme variable of
-    Tailwind's each maps onto, meaning the widest the box of a widget that
-    places each of its parts itself grows in a wide column and in a narrow
-    one, each read as that many of the one-pixel spacing step.
+    The values a widget hands the parts it draws through a custom property
+    of its own, under the theme variable of Tailwind's each maps onto,
+    meaning the shape a drawing holds where its box takes its own height,
+    the band of hues a group of entries runs through, the accent a drawing
+    paints its marks in, which the words beside it take, the hue an entry of
+    a widget is drawn in, how many columns of a grid a group spans, and,
+    for a widget that places each of its parts itself once in a wide column
+    and once in a narrow one, the shape its box takes, where
+    each part rests inside it and how wide and high it stands there, and how
+    far each part moves across and down from there and the scale it stands
+    at.
     """
 
     keywords: ClassVar[dict[str, str]] = {
@@ -1162,6 +1169,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "outline-width"  : "stroke",
         "radius"         : "radius",
         "ring-width"     : "stroke",
+        "scale"          : "scale",
         "share"          : "share",
         "spacing"        : "space",
         "spacing-em"     : "em",
@@ -1353,9 +1361,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return cls(
             breakpoints = [40, 48, 60, 80],
             containers  = [460, 520, 600, 640],
-            ems      = [0.05, 0.1, 0.22, 0.32, 0.4, 0.6, 0.66, 0.75, 0.84, 1.2, 1.5, 5],
+            ems = [0.05, 0.1, 0.22, 0.32, 0.4, 0.6, 0.66, 0.75, 0.84, 1.2, 1.5, 5],
+            enlargements = [108, 125, 180],
             leadings = [1, 1.05, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.75],
-            opacities = [0, 16, 22, 28, 30, 35, 50, 55, 60, 62, 75, 100],
+            opacities = [0, 16, 22, 28, 30, 35, 40, 50, 55, 60, 62, 75, 100],
             radii     = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 20],
             shares    = [
                 5, 6, 8, 9, 15, 16, 18,

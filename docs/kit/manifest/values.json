@@ -22,9 +22,10 @@
         "zoom"    : 680
     },
 
-    "ems"   : [0.05, 0.1, 0.22, 0.32, 0.4, 0.6, 0.66, 0.75, 0.84, 1.2, 1.5, 5],
-    "fits"  : {"sample": {"share": 4.6, "size": 27}},
-    "glide" : [0.32, 0.72, 0, 1],
+    "ems"          : [0.05, 0.1, 0.22, 0.32, 0.4, 0.6, 0.66, 0.75, 0.84, 1.2, 1.5, 5],
+    "enlargements" : [108, 125, 180],
+    "fits"         : {"sample": {"share": 4.6, "size": 27}},
+    "glide"        : [0.32, 0.72, 0, 1],
 
     "grids": {
         "bar"      : "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
@@ -65,7 +66,7 @@
         "wordmark"    : "min(512px, 86%)"
     },
 
-    "opacities": [0, 16, 22, 28, 30, 35, 50, 55, 60, 62, 75, 100],
+    "opacities": [0, 16, 22, 28, 30, 35, 40, 50, 55, 60, 62, 75, 100],
 
     "pauses": {
         "aim"      : 450,
@@ -210,6 +211,7 @@
         "opacity-28"     : "28%",
         "opacity-30"     : "30%",
         "opacity-35"     : "35%",
+        "opacity-40"     : "40%",
         "opacity-50"     : "50%",
         "opacity-55"     : "55%",
         "opacity-60"     : "60%",
@@ -281,6 +283,9 @@
         "rule":
             "light-dark(color-mix(in srgb, var(--tm-muted) 40%, transparent), color-mix(in srgb, var(--tm-muted) 30%, transparent))",
 
+        "scale-108"       : "108%",
+        "scale-125"       : "125%",
+        "scale-180"       : "180%",
         "seacaller"       : "#4b8488",
         "seacaller-lift"  : "#78a2a5",
         "seacaller-shown" : "light-dark(var(--tm-seacaller), var(--tm-seacaller-lift))",

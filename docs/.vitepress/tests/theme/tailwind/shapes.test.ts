@@ -21,3 +21,11 @@ it.each([
 ])('scopes a utility under $variant to $scoping', async ({ scoping, variant }) => {
   expect(await built(`${variant}:hidden`)).toContain(scoping)
 })
+
+it('sets each child of a box under wide-children as a block across the box at its own height', async () => {
+  expect(await built('wide-children')).toMatch(/\{\s*display: block;\s*height: auto;\s*width: 100%;\s*\}/u)
+})
+
+it('grows a mark by a declared step rather than a written percentage', async () => {
+  expect(await built('scale-125')).toContain('--tw-scale-x: var(--tm-scale-125);')
+})

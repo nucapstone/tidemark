@@ -157,3 +157,14 @@ describe('the team’s drawings and marks', () => {
     expect(turn.element.style.transition).toContain('var(--tm-pause-beat)')
   })
 })
+
+describe('a side dealt out after a swap', () => {
+  test('deals a side out after a swap only when it swaps in for the other', async () => {
+    const team  = mounted()
+    const dealt = (side: string): string => team.get<HTMLElement>(`ul[aria-label='The ${side}'] > li`).element.style.transition
+    await team.get("button[aria-label^='The partners:']").trigger('click')
+    expect(dealt('partners')).not.toContain('var(--tm-pause-swap)')
+    await team.get("button[aria-label^='The authors:']").trigger('click')
+    expect(dealt('authors')).toContain('var(--tm-pause-swap)')
+  })
+})

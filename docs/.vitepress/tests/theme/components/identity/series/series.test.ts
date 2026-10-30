@@ -102,6 +102,16 @@ describe('the pen that draws each series’ line', () => {
 
 })
 
+describe('the nib partway along a line', () => {
+  test('stands the nib on the line between two of its points while the pen is partway', async () => {
+    const widget = mount(Series)
+    await widget.find('[role=switch]').trigger('click')
+    await framed(WIDGETS.series.lift / 2)
+    const xs = widget.find('path[stroke-dasharray]').attributes('d')!.split(/[ML]/u).slice(1).map(point => Number(point.split(' ')[0]))
+    expect(xs).not.toContain(Number(widget.find('circle').attributes('cx')))
+  })
+})
+
 describe('drawing every line again', () => {
   test('draws every line shown again one after another, in the series order', async () => {
     const widget = mount(Series)

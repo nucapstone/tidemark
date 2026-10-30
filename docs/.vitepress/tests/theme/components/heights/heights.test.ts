@@ -92,9 +92,9 @@ describe('a setting’s track', () => {
     const track      = slider.element.parentElement!
     const [min, max] = ['aria-valuemin', 'aria-valuemax'].map(name => Number(slider.attributes(name)))
     const { step }   = HEIGHTS.settings.radius
-    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ width: 200, x: 0 }))
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ width: 200, x: 50 }))
     await new DOMWrapper(track).trigger('pointerdown', { button: 0, clientX: 100, pointerId: 1 })
-    expect(Number(slider.attributes('aria-valuenow'))).toBe(Math.round((min! + max!) / 2 / step) * step)
+    expect(Number(slider.attributes('aria-valuenow'))).toBe(Math.round((min! + (max! - min!) / 4) / step) * step)
   })
 })
 
