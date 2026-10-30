@@ -101,7 +101,9 @@ svg title { display: none; }
   /* Every number a page cites a source by, and the number each entry in the list of sources
      flies, stands upright in the mono face's tabular figures, whatever the words around it are
      set in, its cap line set below its panel's top by the room that leaves its figures in the
-     panel's middle by the face's own cap height. Each citation clears every rule the reset sets
+     panel's middle by the face's own cap height, on a line of the face's own height, since WebKit
+     draws the figures of the line of no height the pennant sets above their panel, where the
+     cloth clips them. Each citation clears every rule the reset sets
      on a superscript, and the empty anchor each number's entry in the list of sources links back
      to takes no room. A pointer or the focus on a number in the prose, and the jump to an entry,
      fill its panel with the hue and set its number in the page's ground, as the entry's back
@@ -117,6 +119,7 @@ svg title { display: none; }
     font-family          : var(--vp-font-family-mono);
     font-variant-numeric : tabular-nums;
     font-weight          : 500;
+    line-height          : normal;
     color                : var(--tm-ink);
     outline              : none;
     text-box             : trim-start cap alphabetic;
@@ -137,7 +140,8 @@ svg title { display: none; }
      own, flies as one pennant beside the word it cites and never breaks across lines. Its staff
      is a rule of the citation's hue standing from the words' baseline to the top of the cloth at
      its head, one box behind every number of the run, which holds each number on a panel of its
-     own, the last cut to a swallowtail. The numbers sit in an inline block whose overflow is
+     own, parted from the one before it by a seam of the page's ground, the last cut to a
+     swallowtail. The numbers sit in an inline block whose overflow is
      hidden, which sets its baseline at its foot, so the staff stands on the words' baseline
      however the face sits, and the block stands inside the line's own height. A pointer or the
      focus fills its own panel with the hue and pales the others to the wash. */
@@ -165,6 +169,10 @@ svg title { display: none; }
 
     :is(.footnote-ref:last-child a:not(.footnote-anchor), .tm-cite-number) {
       padding-right: calc(var(--tm-pennant-pad) + var(--tm-pennant-cut));
+    }
+
+    .footnote-ref + .footnote-ref a:not(.footnote-anchor) {
+      border-inline-start: var(--tm-stroke-1) solid var(--tm-page);
     }
 
     &:has(a:is(:hover, :focus-visible)) a:not(.footnote-anchor, :hover, :focus-visible) {

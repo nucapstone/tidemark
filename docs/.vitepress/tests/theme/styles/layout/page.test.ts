@@ -39,8 +39,9 @@ describe('the number a page cites a source by', () => {
       .toStrictEqual([['unset'], []])
   })
 
-  it('sets its figures by the face’s cap height in its panel', () => {
-    expect(SHEET.declaredFor('footnote-ref', 'tm-cite-number')['text-box']?.values).toStrictEqual(['trim-start', 'cap', 'alphabetic'])
+  it('sets its figures by the face’s cap height in its panel, on a line of the face’s own height', () => {
+    const number = SHEET.declaredFor('footnote-ref', 'tm-cite-number')
+    expect([number['text-box']?.values, number['line-height']?.keyword]).toStrictEqual([['trim-start', 'cap', 'alphabetic'], 'normal'])
   })
 })
 
@@ -49,9 +50,10 @@ describe('the pennant a citation flies its number on', () => {
     expect(declarationsOf(...PENNANT).flatMap(one => one.literals)).toStrictEqual([])
   })
 
-  it('lays one cloth behind every number of a run, parting no number from the next', () => {
-    expect([SHEET.readersOf('--tm-cite-cloth').has('tm-cite-cloth'), declarationsOf('tm-cite-cloth').filter(one => one.name.startsWith('margin'))])
-      .toStrictEqual([true, []])
+  it('lays one cloth behind every number of a run, parting each number after the first from the one before by a seam of the page’s ground', () => {
+    const seam = SHEET.declaredFor('tm-cite-cloth', 'footnote-ref')['border-inline-start']
+    expect([SHEET.readersOf('--tm-cite-cloth').has('tm-cite-cloth'), declarationsOf('tm-cite-cloth').filter(one => one.name.startsWith('margin')), seam?.reads])
+      .toStrictEqual([true, [], ['--tm-stroke-1', '--tm-page']])
   })
 
   it('raises its cloth above the words in a sentence, its box an inline block standing its foot on their baseline', () => {
