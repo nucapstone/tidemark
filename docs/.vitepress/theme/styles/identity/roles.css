@@ -193,7 +193,7 @@
   height               : var(--tm-pennant-hoist);
   padding              : var(--tm-pennant-inset) calc(var(--tm-pennant-pad) + var(--tm-pennant-cut)) 0 var(--tm-pennant-pad);
   color                : var(--tm-page);
-  font                 : 500 var(--tm-pennant-size) var(--vp-font-family-mono);
+  font                 : 600 var(--tm-pennant-size) var(--vp-font-family-mono);
   font-variant-numeric : tabular-nums;
   text-box             : trim-start cap alphabetic;
   clip-path            : var(--tm-pennant-swallowtail);

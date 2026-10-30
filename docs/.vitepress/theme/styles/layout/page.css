@@ -118,7 +118,7 @@ svg title { display: none; }
     box-sizing           : border-box;
     font-family          : var(--vp-font-family-mono);
     font-variant-numeric : tabular-nums;
-    font-weight          : 500;
+    font-weight          : 600;
     line-height          : normal;
     color                : var(--tm-ink);
     outline              : none;
@@ -126,8 +126,8 @@ svg title { display: none; }
     transition           : background-color var(--tm-time-hover) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
   }
 
-  .tm-cite-cloth,
-  :where(.tm-caption-source) .footnote-ref a:not(.footnote-anchor) { background: var(--tm-cite-cloth); }
+  :where(.tm-cite-cloth, .tm-caption-source) .footnote-ref a:not(.footnote-anchor),
+  :where(.tm-cite-cloth) .tm-cite-number { background: var(--tm-cite-cloth); }
 
   .footnote-ref a:not(.footnote-anchor):is(:hover, :focus-visible),
   .footnote-item:target .tm-cite-number,
@@ -139,12 +139,14 @@ svg title { display: none; }
   /* A run of citations a sentence writes one straight after another, a lone one a run of its
      own, flies as one pennant beside the word it cites and never breaks across lines. Its staff
      is a rule of the citation's hue standing from the words' baseline to the top of the cloth at
-     its head, one box behind every number of the run, which holds each number on a panel of its
-     own, parted from the one before it by a seam of the page's ground, the last cut to a
-     swallowtail. The numbers sit in an inline block whose overflow is
-     hidden, which sets its baseline at its foot, so the staff stands on the words' baseline
-     however the face sits, and the block stands inside the line's own height. A pointer or the
-     focus fills its own panel with the hue and pales the others to the wash. */
+     its head, which holds each number on a panel of its own, every panel cut to a swallowtail and
+     each after the first pointed at its hoist to sit in the notch of the one before it, a stroke
+     of the page's ground apart, so the run reads as one flag pieced together from a flag for
+     each number. The numbers sit
+     in an inline block whose overflow is hidden, which sets its baseline at its foot, so the
+     staff stands on the words' baseline however the face sits, and the block stands inside the
+     line's own height. A pointer or the focus fills its own panel with the hue and pales the
+     others to the wash. */
   .tm-cite-run { white-space: nowrap; }
 
   .tm-cite-hold {
@@ -158,21 +160,19 @@ svg title { display: none; }
 
   .tm-cite-cloth {
     display        : inline-block;
-    clip-path      : var(--tm-pennant-swallowtail);
     vertical-align : top;
 
     :is(.footnote-ref a:not(.footnote-anchor), .tm-cite-number) {
       height    : var(--tm-pennant-hoist);
-      padding   : var(--tm-pennant-inset) var(--tm-pennant-pad) 0;
+      padding   : var(--tm-pennant-inset) calc(var(--tm-pennant-pad) + var(--tm-pennant-cut)) 0 var(--tm-pennant-pad);
+      clip-path : var(--tm-pennant-swallowtail);
       font-size : var(--tm-pennant-size);
     }
 
-    :is(.footnote-ref:last-child a:not(.footnote-anchor), .tm-cite-number) {
-      padding-right: calc(var(--tm-pennant-pad) + var(--tm-pennant-cut));
-    }
-
     .footnote-ref + .footnote-ref a:not(.footnote-anchor) {
-      border-inline-start: var(--tm-stroke-1) solid var(--tm-page);
+      margin-left  : calc(var(--tm-stroke-1) - var(--tm-pennant-cut));
+      padding-left : calc(var(--tm-pennant-pad) + var(--tm-pennant-cut));
+      clip-path    : var(--tm-pennant-pieced);
     }
 
     &:has(a:is(:hover, :focus-visible)) a:not(.footnote-anchor, :hover, :focus-visible) {

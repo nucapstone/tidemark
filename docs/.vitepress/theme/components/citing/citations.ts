@@ -74,6 +74,10 @@ const planted = new WeakMap<HTMLElement, [number, number]>()
  * Moves every pennant on the page by the part of a device pixel its corner
  * stands off one, reading where every pennant stands before moving any, so the
  * page lays itself out once. A move takes no room, so no word moves with it.
+ * Each pennant moves through the offsets of its relative position rather than
+ * a translation, since WebKit sets a translated pennant's figures on the device
+ * pixel they were laid out on, which leaves them a pixel above or below the
+ * middle of their panel.
  */
 const plant = (): void => {
   const moves = [...document.querySelectorAll<HTMLElement>(PENNANTS)].map(pennant => {
@@ -83,7 +87,8 @@ const plant = (): void => {
   })
   for (const [pennant, [x, y]] of moves) {
     planted.set(pennant, [x, y])
-    pennant.style.translate = `${x}px ${y}px`
+    pennant.style.left = `${x}px`
+    pennant.style.top  = `${y}px`
   }
 }
 

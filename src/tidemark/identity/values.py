@@ -14,6 +14,7 @@ from collections.abc     import Mapping
 from fontTools.ttLib     import TTFont
 from functools           import cached_property
 from importlib.resources import files
+from math                import ceil
 from pathlib             import Path
 from pydantic            import (
     AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
@@ -569,10 +570,12 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The measures of the pennant the numbers of a run of citations, the
     number of each entry in the list of sources, and each source beneath a
     drawing fly on, a staff of the citation's hue standing beside the words
-    and a cloth at its head holding each number on a panel of its own, the
-    last cut to a swallowtail. Each measure is a whole number of pixels, one
-    size wherever a pennant stands, so every edge lands on a whole device
-    pixel at a pixel ratio of 1 and of 2 once the pennant's corner does.
+    and a cloth at its head holding each number on a panel of its own, every
+    panel cut to a swallowtail. Each measure is a whole number of pixels,
+    one size wherever a pennant stands, so the pennant's outline lands on
+    whole pixels once its corner does, while a panel in a sentence takes
+    the width of its own figures, which the face sets by a part of a pixel
+    at `size`.
     """
 
     caption: PositiveInt = 23
@@ -583,7 +586,7 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     cut: PositiveInt = 5
     """
-    How deep the swallowtail is cut into the fly of the last panel.
+    How deep the swallowtail is cut into the fly of each panel.
     """
 
     figures: PositiveInt = 2
@@ -598,24 +601,24 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     it.
     """
 
-    height: PositiveInt = 14
+    height: PositiveInt = 16
     """
     How tall the staff of a run in a sentence stands, from its foot on the
     words' baseline to its head at the cloth's top.
     """
 
-    hoist: PositiveInt = 11
+    hoist: PositiveInt = 13
     """
     How tall the cloth hangs from the staff's head, its number set in its
     middle by the face's cap height.
     """
 
-    pad: PositiveInt = 4
+    pad: PositiveInt = 5
     """
     The room on either side of a number on its panel.
     """
 
-    size: PositiveInt = 10
+    size: PositiveInt = 8
     """
     The size a number on a pennant is set at.
     """
@@ -673,9 +676,10 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Measures how wide the panel of an entry's pennant in the list of
         sources stands, `figures` of the face's figures at `size` between
-        its pads, then its swallowtail.
+        its pads, then its swallowtail, rounded up to a whole pixel so every
+        entry's words start on one.
         """
-        return 2 * self.pad + self.figures * self.advance + self.cut
+        return ceil(2 * self.pad + self.figures * self.advance + self.cut)
 
     @property
     def room(self) -> float:
@@ -696,26 +700,19 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         stylesheet works out from the face's own cap height in the number's
         place, and the width a source's number and name beneath a drawing
         take, their own rounded up to a whole pixel, beside the swallowtail
-        the last panel is cut to.
+        each panel is cut to and the outline of each panel after the first
+        in a run, its hoist pointed to sit in the notch of the panel before
+        it.
         """
-        notch = f"calc(100% - {self.cut}px)"
+        cut = f"{self.cut}px"
+        fly = f"100% 0, calc(100% - {cut}) 50%, 100% 100%"
         return {name: f"{value:g}px" for name, value in self.lengths.items()} | {
             "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
             "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
-            "swallowtail"   : f"polygon(0 0, 100% 0, {notch} 50%, 100% 100%, 0 100%)",
+            "pieced"        : f"polygon({cut} 0, {fly}, {cut} 100%, 0 50%)",
+            "swallowtail"   : f"polygon(0 0, {fly}, 0 100%)",
             "whole"         : "calc-size(max-content, round(up, size, 1px))"
         }
-
-    @model_validator(mode="after")
-    def figures_land_whole(self) -> Self:
-        """
-        Raises where a figure of the face set at `size` advances by a part
-        of a pixel, which would leave a panel's width short of a whole
-        pixel.
-        """
-        if not self.advance.is_integer():
-            raise ValueError(f"a figure at {self.size} px advances {self.advance:g} px")
-        return self
 
     @model_validator(mode="after")
     def flies_above_baseline(self) -> Self:

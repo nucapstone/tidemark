@@ -48,10 +48,10 @@
         "cut"     : 5,
         "figures" : 2,
         "gap"     : 3,
-        "height"  : 14,
-        "hoist"   : 11,
-        "pad"     : 4,
-        "size"    : 10,
+        "height"  : 16,
+        "hoist"   : 13,
+        "pad"     : 5,
+        "size"    : 8,
         "staff"   : 2
     },
 
@@ -131,14 +131,18 @@
         "pennant-caption-inset" : "calc((23px - 1cap) / 2)",
         "pennant-cut"           : "5px",
         "pennant-gap"           : "3px",
-        "pennant-height"        : "14px",
-        "pennant-hoist"         : "11px",
-        "pennant-inset"         : "calc((11px - 1cap) / 2)",
-        "pennant-pad"           : "4px",
+        "pennant-height"        : "16px",
+        "pennant-hoist"         : "13px",
+        "pennant-inset"         : "calc((13px - 1cap) / 2)",
+        "pennant-pad"           : "5px",
         "pennant-panel"         : "25px",
-        "pennant-room"          : "30px",
-        "pennant-size"          : "10px",
-        "pennant-staff"         : "2px",
+
+        "pennant-pieced":
+            "polygon(5px 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 5px 100%, 0 50%)",
+
+        "pennant-room"  : "30px",
+        "pennant-size"  : "8px",
+        "pennant-staff" : "2px",
 
         "pennant-swallowtail":
             "polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%)",

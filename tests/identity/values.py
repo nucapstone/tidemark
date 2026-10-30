@@ -52,7 +52,12 @@ def theme() -> str:
         param("formula", "1.21em", id="formula"),
         param("pennant-gap", "3px", id="pennant-length"),
         param("pennant-room", "30px", id="pennant-derived-length"),
-        param("pennant-inset", "calc((11px - 1cap) / 2)", id="pennant-inset-by-cap"),
+        param("pennant-inset", "calc((13px - 1cap) / 2)", id="pennant-inset-by-cap"),
+        param(
+            "pennant-pieced",
+            "polygon(5px 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 5px 100%, 0 50%)",
+            id = "pennant-pieced-by-cut"
+        ),
         param(
             "pennant-caption-inset",
             "calc((23px - 1cap) / 2)",
@@ -205,7 +210,7 @@ def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
     cap height, so the cloth's foot hangs below that baseline and the staff
     spanning the cloth reaches past it.
     """
-    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((1.85, 9.15))
+    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((3.58, 9.42))
 
 
 def test_an_entry_takes_its_pennant_staff_panel_and_gap_ahead_of_its_words():
@@ -357,31 +362,26 @@ def test_each_figure_sits_in_the_middle_of_its_panel(figure: str, ratio: int):
     "update, match",
     [
         param(
-            {"size": 11},
-            r"a figure at 11 px advances 6\.6 px",
-            id = "figure-off-a-pixel"
-        ),
-        param(
-            {"hoist": 14},
-            r"a 14 px cloth outgrows a 14 px staff",
+            {"hoist": 16},
+            r"a 16 px cloth outgrows a 16 px staff",
             id = "cloth-past-baseline"
         ),
         param(
-            {"hoist": 7},
-            r"a 7 px cloth stands no taller than the 7\.3 px cap of its figures",
+            {"hoist": 5},
+            r"a 5 px cloth stands no taller than the 5\.84 px cap of its figures",
             id = "cloth-short-of-baseline"
         )
     ]
 )
-def test_a_pennant_landing_off_a_pixel_or_its_baseline_is_refused(
+def test_a_pennant_landing_off_its_baseline_is_refused(
     update : dict[str, int],
     match  : str
 ):
     """
-    Asserts a pennant whose figures would advance by a part of a pixel,
-    whose cloth in a sentence would hang to the words' baseline, or whose
-    cloth in the list of sources would stand no taller than its figures' cap
-    height, leaving its foot short of the entry's baseline, is refused.
+    Asserts a pennant whose cloth in a sentence would hang to the words'
+    baseline, or whose cloth in the list of sources would stand no taller
+    than its figures' cap height, leaving its foot short of the entry's
+    baseline, is refused.
     """
     with raises(ValidationError, match=match):
         Pennant(**update)

@@ -21,6 +21,15 @@ const PENNANT = ['tm-cite-hold', 'tm-cite-cloth', 'tm-cite-number', 'tm-caption-
 const SENTENCE = SHEET.rules.filter(rule => rule.names('tm-cite-hold') && !rule.names('footnote-item')).flatMap(rule => rule.declared)
 
 /**
+ * Each declaration of the rule setting the panel of each number after the
+ * first in a run, which names it as the one following the number before it.
+ */
+const PIECED = SHEET.rules
+  .filter(rule => rule.names('tm-cite-cloth', 'footnote-ref')
+    && rule.selectors.some(selector => selector.some(part => part.type === 'combinator' && part.value === 'next-sibling')))
+  .flatMap(rule => rule.declared)
+
+/**
  * Each declaration of every rule naming one of `classes`.
  */
 const declarationsOf = (...classes: string[]): Declared[] => SHEET.rules
@@ -50,10 +59,18 @@ describe('the pennant a citation flies its number on', () => {
     expect(declarationsOf(...PENNANT).flatMap(one => one.literals)).toStrictEqual([])
   })
 
-  it('lays one cloth behind every number of a run, parting each number after the first from the one before by a seam of the page’s ground', () => {
-    const seam = SHEET.declaredFor('tm-cite-cloth', 'footnote-ref')['border-inline-start']
-    expect([SHEET.readersOf('--tm-cite-cloth').has('tm-cite-cloth'), declarationsOf('tm-cite-cloth').filter(one => one.name.startsWith('margin')), seam?.reads])
-      .toStrictEqual([true, [], ['--tm-stroke-1', '--tm-page']])
+  it('flies each number of a run on a panel of its own, every panel cut to a swallowtail', () => {
+    const panel = SHEET.declaredFor('tm-cite-cloth', 'tm-cite-number')
+    expect([SHEET.readersOf('--tm-cite-cloth').has('tm-cite-cloth'), panel['clip-path']?.reads, panel.padding?.reads])
+      .toStrictEqual([true, ['--tm-pennant-swallowtail'], ['--tm-pennant-inset', '--tm-pennant-pad', '--tm-pennant-cut', '--tm-pennant-pad']])
+  })
+
+  it('sets each number after the first of a run in the notch of the one before, a stroke of the page’s ground apart', () => {
+    expect(Object.fromEntries(PIECED.map(one => [one.name, one.reads]))).toStrictEqual({
+      'clip-path'    : ['--tm-pennant-pieced'],
+      'margin-left'  : ['--tm-stroke-1', '--tm-pennant-cut'],
+      'padding-left' : ['--tm-pennant-pad', '--tm-pennant-cut']
+    })
   })
 
   it('raises its cloth above the words in a sentence, its box an inline block standing its foot on their baseline', () => {
