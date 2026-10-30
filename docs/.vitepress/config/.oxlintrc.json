@@ -12,6 +12,10 @@
         {
             "files" : [
                 "**/kit/**/*.tsx",
+                "**/theme/components/**/*.tsx",
+                "**/theme/shared/*.tsx",
+                "**/theme/components/heights/parts.ts",
+                "**/lib/markdown/swatch.ts",
                 "**/theme/components/identity/faces/faces.ts",
                 "**/theme/components/identity/kit/{card,chrome,controls,count,drawing,kit,motion,parts,pieces,scenes}.ts",
                 "**/theme/shared/marks.ts"
@@ -21,7 +25,7 @@
                 "better-tailwindcss/no-concatenated-classes"   : "error",
                 "better-tailwindcss/no-unknown-classes"        : [
                     "error",
-                    {"ignore": ["^tm-", "^tr$"]}
+                    {"ignore": ["^tm-", "^tr$", "^VP[A-Z]"]}
                 ]
             }
         },

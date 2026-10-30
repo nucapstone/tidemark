@@ -70,7 +70,8 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, shown, hold) => h('div', { class: 'tm-soundings-live tm-soundings-ways' }, [
       h(loaded.EstablishZ, {
-        onUsed : (way: WayName) => {
+        windowed : true,
+        onUsed   : (way: WayName) => {
           const { anchor, heading } = WAYS_AT[way]
           hold(leading(opener, `#${anchor}`, `at ${heading}`))
         },
@@ -107,9 +108,10 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
       touch : 'Tap ↻ in the title bar to play the install again'
     },
     view : (opener, shown, hold) => h(loaded.InstallTerminal, {
-      from   : 0,
-      onUsed : () => { hold(leading(opener, '#clone-and-install', 'at Clone and Install')) },
-      shown
+      from     : 0,
+      onUsed   : () => { hold(leading(opener, '#clone-and-install', 'at Clone and Install')) },
+      shown,
+      windowed : true
     })
   }
 }

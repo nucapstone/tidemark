@@ -115,10 +115,10 @@ def test_a_fitted_size_no_size_declares_is_refused():
     Asserts a type size that shrinks with its box at a size `sizes` does not
     declare is refused, since its custom property would read nothing.
     """
-    with raises(ValidationError, match=r"no declared type size holds \[26\]"):
+    with raises(ValidationError, match=r"no declared type size holds \[28\]"):
         Values(
             **SHIPPED.model_dump(exclude={"properties"})
-            | {"fits": {"sample": Fit(share=4.6, size=26)}}
+            | {"fits": {"sample": Fit(share=4.6, size=28)}}
         )
 
 
@@ -160,7 +160,10 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     Asserts the shadows the theme maps are the surfaces drawn as a shadow,
     leaving out the hairline, which a border draws.
     """
-    assert SHIPPED.surfaces.shadows.keys() == {"lift", "rise", "well"}
+    assert SHIPPED.surfaces.shadows.keys() == {
+        "frame", "grasp", "groove", "handle", "handled", "lift", "picked",
+        "rim", "rise", "spotlight", "turn", "turned", "well", "window"
+    }
 
 
 @mark.parametrize(
@@ -186,8 +189,33 @@ def test_a_shadow_is_every_surface_but_the_hairline():
         ),
         param("text-fit-sample", "var(--tm-fit-sample)", id="fitted-size"),
         param("shadow-rise", "var(--tm-rise)", id="shadow"),
+        param("shadow-picked", SHIPPED.surfaces.picked, id="shadow-as-its-value"),
+        param(
+            "grid-template-columns-counted",
+            SHIPPED.grids["counted"],
+            id = "grid-as-its-columns"
+        ),
         param("color-ink", "var(--tm-ink)", id="role"),
-        param("container-460", "460px", id="container-as-its-width")
+        param("container-460", "460px", id="container-as-its-width"),
+        param("breakpoint-40", "40rem", id="breakpoint-as-its-width"),
+        param("color-hue", "var(--tm-hue)", id="handed"),
+        param("color-vp-code", "var(--vp-code-block-bg)", id="default-theme"),
+        param("radius-icon", "var(--tm-radius-icon)", id="keyword"),
+        param(
+            "max-width-wide",
+            "calc(var(--tm-wide-widest) * var(--tm-space-1))",
+            id = "count-of-pixels"
+        ),
+        param("font-text", "var(--vp-font-family-base)", id="face"),
+        param("spacing-orbit", "var(--tm-orbit)", id="measure"),
+        param("text-ask", "var(--tm-ask)", id="grown-size"),
+        param("content-away", "var(--tm-content-away)", id="content"),
+        param("share-50", "var(--tm-share-50)", id="share"),
+        param("opacity-16", "var(--tm-opacity-16)", id="opacity"),
+        param("tracking-0\\.05", "var(--tm-tracking-0\\.05)", id="tracking"),
+        param("font-weight-500", "var(--tm-weight-500)", id="weight"),
+        param("spacing-em-0\\.1", "var(--tm-em-0\\.1)", id="em-spacing"),
+        param("text-underline-offset-2", "var(--tm-space-2)", id="underline-offset")
     ]
 )
 def test_the_theme_maps_each_namespace_onto_its_declared_value(
@@ -197,8 +225,11 @@ def test_the_theme_maps_each_namespace_onto_its_declared_value(
 ):
     """
     Asserts each of Tailwind's theme variables reads the custom property
-    holding its value, apart from a container width, which a container query
-    reads as written.
+    holding its value, apart from a container width and a breakpoint, which
+    a query reads as written, a count of pixels a widget hands, which the
+    theme reads as that many of the one-pixel step, and a grid's columns
+    and a shadow reading a value a widget hands, which the theme writes as
+    their value.
     """
     assert f"  --{key}: {read};\n" in theme
 
@@ -324,11 +355,19 @@ def test_the_theme_clears_every_default_before_it_maps_a_value(theme: str):
 def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     """
     Asserts every custom property the theme reads is one the stylesheet
-    declares, so no utility reads a value nothing sets.
+    declares, one a widget hands the parts it draws, the count of columns a
+    widget hands its grid, or the display face the faces' sheet sets, so no
+    utility reads a value nothing sets.
     """
+    set_elsewhere = [
+        *Values.handed.values(),
+        *Values.counted.values(),
+        "--tm-count",
+        *(face.property for _, face in SHIPPED.faces)
+    ]
     assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
         name.replace(".", "\\.") for name in SHIPPED.properties
-    } == set()
+    } - {name.removeprefix("--tm-") for name in set_elsewhere} == set()
 
 
 @mark.parametrize("figure", "0123456789")

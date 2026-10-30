@@ -3,7 +3,7 @@ import { mount }                                   from '@vue/test-utils'
 import { type MockInstance, describe, expect, vi } from 'vitest'
 
 import { DEPTHS }       from '../../../../../lib/shared/front/contours/schemas.ts'
-import { Contours }     from '../../../../../theme/components/front/contours/contours.ts'
+import { Contours }     from '../../../../../theme/components/front/contours/contours.tsx'
 import { asking, test } from '../../../../common/harness/mounting.ts'
 
 const scrolling = (spy: MockInstance): boolean => spy.mock.calls.some(([name]) => name === 'scroll')

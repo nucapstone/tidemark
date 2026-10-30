@@ -18,7 +18,7 @@ const RUN = `<span class="${CITE_RUN}">\u2060<span class="${CITE_HOLD}"><span cl
  * The opening of an entry in the list of sources through the panel its
  * pennant flies its number on.
  */
-const PENNANT = `<span class="${CITE_HOLD}"><span class="${CITE_CLOTH}"><span class="${CITE_NUMBER}">`
+const PENNANT = `<span class="${CITE_HOLD} tm-pennant-listed"><span class="${CITE_CLOTH}"><span class="${CITE_NUMBER}">`
 
 /**
  * A caption as `docs:render` writes it beneath the drawing `drawing`, listing
@@ -36,7 +36,7 @@ const flown = (source: string): Record<string, [string, string[]]> => {
   const html = md.render(source)
   const opens = new RegExp(`<li id="footnote-(\\w+)" class="footnote-item"><p>${PENNANT}(\\d+)<`, 'gu')
   return Object.fromEntries([...html.matchAll(opens)].map(([, key, number]) => [key!, [number!,
-    [...html.matchAll(new RegExp(`<a href="#footnote-${key}">(\\d+)</a>`, 'gu'))].map(([, shown]) => shown!)]]))
+    [...html.matchAll(new RegExp(`<a class="${CITE_NUMBER}" href="#footnote-${key}">(\\d+)</a>`, 'gu'))].map(([, shown]) => shown!)]]))
 }
 
 const cited = (source: string): string[] => {
@@ -74,7 +74,7 @@ describe('joining the back links of one study', () => {
 describe('naming the anchor a note takes', () => {
   it('names the note, its mark, and its back link for the study’s key', () => {
     const html = md.render('One[^lichtman2025].\n\n[^lichtman2025]: A.\n')
-    expect(html).toContain('<a href="#footnote-lichtman2025">')
+    expect(html).toContain(`<a class="${CITE_NUMBER}" href="#footnote-lichtman2025">`)
     expect(html).toContain('id="footnote-ref-lichtman2025"')
     expect(html).toContain('<li id="footnote-lichtman2025" class="footnote-item">')
     expect(html).toContain('<a href="#footnote-ref-lichtman2025" class="footnote-backref">')
@@ -102,8 +102,8 @@ describe('the line of sources beneath a drawing', () => {
   it('sets the label over the list, each source its number ahead of its name', () => {
     expect(md.render(page)).toContain([
       '<div class="tm-caption">\n<p class="tm-caps tm-caption-label">Data from</p>\n<ul class="tm-caps tm-caption-list">\n',
-      '<li class="tm-caption-source"><sup class="footnote-ref"><a aria-label="Source 1" href="#footnote-a">1</a>',
-      '<a class="footnote-anchor" id="footnote-ref-a"></a></sup><span class="tm-caption-name">Source a</span></li>\n'
+      `<li class="tm-pennant tm-pennant-named"><sup class="footnote-ref"><a class="${CITE_NUMBER}" aria-label="Source 1" href="#footnote-a">1</a>`,
+      '<a class="footnote-anchor" id="footnote-ref-a"></a></sup><span class="tm-pennant-name">Source a</span></li>\n'
     ].join(''))
   })
 
@@ -113,13 +113,13 @@ describe('the line of sources beneath a drawing', () => {
 
   it('numbers a listed source and the same entry cited in the prose alike, under one number', () => {
     const html = md.render(page)
-    expect(html).toContain('<a aria-label="Source 2" href="#footnote-b">2</a>')
-    expect(html).toContain('<a href="#footnote-a">1</a>')
+    expect(html).toContain(`<a class="${CITE_NUMBER}" aria-label="Source 2" href="#footnote-b">2</a>`)
+    expect(html).toContain(`<a class="${CITE_NUMBER}" href="#footnote-a">1</a>`)
   })
 
   it('holds a source the line lists in no run, and the same entry cited in the prose in one', () => {
     const html = md.render(page)
-    expect(html).toContain('<li class="tm-caption-source"><sup class="footnote-ref">')
+    expect(html).toContain('<li class="tm-pennant tm-pennant-named"><sup class="footnote-ref">')
     expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(1)
   })
 
@@ -129,7 +129,7 @@ describe('the line of sources beneath a drawing', () => {
   })
 
   it('leaves a list outside a caption as the page wrote it', () => {
-    expect(md.render('- [^a] A\n\n[^a]: A.\n')).toContain(`<li>${RUN}<sup class="footnote-ref"><a href="#footnote-a">1</a>`)
+    expect(md.render('- [^a] A\n\n[^a]: A.\n')).toContain(`<li>${RUN}<sup class="footnote-ref"><a class="${CITE_NUMBER}" href="#footnote-a">1</a>`)
   })
 })
 
@@ -144,12 +144,12 @@ describe('holding a run of citations together', () => {
   it('flies every number of a run on the one cloth inside its box', () => {
     const html = md.render('All[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
     expect(html.slice(0, html.indexOf('footnotes-sep')).match(new RegExp(CITE_CLOTH, 'gu'))).toHaveLength(1)
-    expect(html).toContain(`${RUN}<sup class="footnote-ref"><a href="#footnote-a">1</a>`)
-    expect(html).toContain('<a href="#footnote-b">2</a><a class="footnote-anchor" id="footnote-ref-b"></a></sup></span></span>')
+    expect(html).toContain(`${RUN}<sup class="footnote-ref"><a class="${CITE_NUMBER}" href="#footnote-a">1</a>`)
+    expect(html).toContain(`<a class="${CITE_NUMBER}" href="#footnote-b">2</a><a class="footnote-anchor" id="footnote-ref-b"></a></sup></span></span>`)
   })
 
   it('holds a lone citation as a run of its own', () => {
-    expect(md.render('One[^a].\n\n[^a]: A.\n')).toContain(`One${RUN}<sup class="footnote-ref"><a href="#footnote-a">1</a>`)
+    expect(md.render('One[^a].\n\n[^a]: A.\n')).toContain(`One${RUN}<sup class="footnote-ref"><a class="${CITE_NUMBER}" href="#footnote-a">1</a>`)
   })
 
   it('opens a run of its own wherever text or a space parts two citations', () => {
@@ -187,6 +187,6 @@ describe('the number each entry in the list of sources flies', () => {
   })
 
   it('flies one pennant on each entry, however many paragraphs the entry holds', () => {
-    expect(md.render('One[^a].\n\n[^a]: A.\n\n    More.\n').match(new RegExp(CITE_NUMBER, 'gu'))).toHaveLength(1)
+    expect(md.render('One[^a].\n\n[^a]: A.\n\n    More.\n').match(/tm-pennant-listed/gu)).toHaveLength(1)
   })
 })

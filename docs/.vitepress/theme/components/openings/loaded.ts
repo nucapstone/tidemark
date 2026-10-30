@@ -11,7 +11,7 @@ export const AnalysisGraph = defineAsyncComponent(async () =>
  * draws and rigs the measurement chain.
  */
 export const EstablishZ = defineAsyncComponent(async () =>
-  (await import('../network/establish.ts')).EstablishZ)
+  (await import('../network/establish.tsx')).EstablishZ)
 /**
  * First Soundings, loaded apart from the front page's own sections, since its
  * window holds the features of four other pages.
@@ -23,4 +23,4 @@ export const FirstSoundings = defineAsyncComponent(async () =>
  * carries every line the install prints.
  */
 export const InstallTerminal = defineAsyncComponent(async () =>
-  (await import('../install/terminal.ts')).InstallTerminal)
+  (await import('../install/terminal.tsx')).InstallTerminal)

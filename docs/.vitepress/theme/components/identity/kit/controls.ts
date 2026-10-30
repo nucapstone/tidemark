@@ -6,7 +6,7 @@ import { type Ref, type VNode, computed, defineComponent, h, mergeProps, ref } f
 import { contrast }                                                       from '../../../../lib/shared/identity/color.ts'
 import * as palette                                                       from '../../../../lib/shared/identity/palette.ts'
 import { offered }                                                        from '../../schedule/places.ts'
-import { tile }                                                           from '../series/series.ts'
+import { tile }                                                           from '../series/series.tsx'
 import { PARTS, PLACED, type Scened, ringed, stepping, swatch, useParts } from './parts.ts'
 
 const HUES    = ['toronto', 'seacaller', 'celadon', 'ube'] as const

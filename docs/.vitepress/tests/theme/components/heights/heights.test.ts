@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }   from 'vitest'
-import { nextTick }               from 'vue'
+import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }               from 'vitest'
+import { nextTick }                           from 'vue'
 
 import * as pass                                      from '../../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }                                    from '../../../../lib/shared/heights/schemas.ts'
 import { median }                                     from '../../../../lib/shared/heights/statistics.ts'
-import { PassHeights }                                from '../../../../theme/components/heights/heights.ts'
+import { PassHeights }                                from '../../../../theme/components/heights/heights.tsx'
 import { optionsIn, pick, pickedIn, stateOf, stepOn } from '../../../common/harness/controls.ts'
 import { test }                                       from '../../../common/harness/mounting.ts'
 
@@ -14,7 +14,7 @@ import { test }                                       from '../../../common/harn
  * The readout's value under `term`.
  */
 const readOf = (widget: VueWrapper, term: string): string =>
-  widget.findAll('.tm-heights-readout > div').find(row => row.find('dt').text() === term)!.find('dd').text()
+  widget.findAll('dl > div').find(row => row.find('dt').text() === term)!.find('dd').text()
 
 /**
  * Runs every timer the page has set, the widget's wait before it reduces the
@@ -50,12 +50,12 @@ describe('the pass heights widget', () => {
 
   test('draws the grid map and the scatter, a dropped sample outlined once the clipped reduction is picked', async () => {
     const widget = mount(PassHeights)
-    expect(widget.findAll('.tm-heights-plate svg')).toHaveLength(2)
-    expect(widget.findAll('.tm-heights-dropped')).toHaveLength(0)
+    expect(widget.findAll('svg[aria-label]')).toHaveLength(2)
+    expect(widget.findAll('.fill-raised')).toHaveLength(0)
     await pick(optionsIn(widget)[1]!)
     await reducing()
-    expect(widget.findAll('.tm-heights-dropped').length).toBeGreaterThan(0)
-    expect(widget.find('.tm-heights-band').exists()).toBe(true)
+    expect(widget.findAll('.fill-raised').length).toBeGreaterThan(0)
+    expect(widget.find('.veil-toronto-shown\\/16').exists()).toBe(true)
   })
 
   test(
@@ -80,8 +80,21 @@ describe('the pass heights widget', () => {
     await widget.findAll('[role=switch]').filter(one => (one.element as HTMLInputElement).checked)
       .reduce(async (done, one) => { await done; await one.trigger('click') }, Promise.resolve())
     await reducing()
-    expect(widget.find('p.tm-heights-readout').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
-    expect(widget.findAll('.tm-heights-plate svg')).toHaveLength(1)
+    expect(widget.find('p[aria-live]').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
+    expect(widget.findAll('svg[aria-label]')).toHaveLength(1)
+  })
+})
+
+describe('a setting’s track', () => {
+  test('sets a setting where a press lands along its track, at the nearest of its steps', async () => {
+    const widget     = mount(PassHeights)
+    const slider     = widget.get("[role=slider][aria-label='Radius']")
+    const track      = slider.element.parentElement!
+    const [min, max] = ['aria-valuemin', 'aria-valuemax'].map(name => Number(slider.attributes(name)))
+    const { step }   = HEIGHTS.settings.radius
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ width: 200, x: 0 }))
+    await new DOMWrapper(track).trigger('pointerdown', { button: 0, clientX: 100, pointerId: 1 })
+    expect(Number(slider.attributes('aria-valuenow'))).toBe(Math.round((min! + max!) / 2 / step) * step)
   })
 })
 
@@ -100,7 +113,7 @@ describe('the height against distance', () => {
     const height = median(usable.map(sample => sample.height))
     const past   = usable.filter(sample => Math.abs(sample.height - height) > HEIGHTS.scatter.reach)
     expect(past.length).toBeGreaterThan(0)
-    expect(widget.findAll('.tm-heights-beyond')).toHaveLength(past.length)
-    expect(widget.findAll('.tm-heights-interval')).toHaveLength(4)
+    expect(widget.findAll('path.fill-quiet')).toHaveLength(past.length)
+    expect(widget.findAll('[data-interval]')).toHaveLength(4)
   })
 })

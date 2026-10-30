@@ -68,8 +68,7 @@
 .tm-pin-retired .tm-pin-seat { stroke-dasharray: 3 2.5; }
 
 .tm-pin:is(:hover, :focus-visible) .tm-pin-seat,
-.tm-coast-plate .tm-pin[data-open] .tm-pin-seat,
-.tm-cycle-held .tm-pin-seat {
+.tm-coast-plate .tm-pin[data-open] .tm-pin-seat {
   fill   : color-mix(in srgb, var(--tm-stand) 26%, var(--vp-c-bg));
   stroke : var(--tm-stand);
 }

@@ -1,4 +1,6 @@
 import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
+import { type StyleValue, h }                                                          from 'vue'
+import { renderToString }                                                              from 'vue/server-renderer'
 
 import lint from '../../../config/.stylelintrc.json' with { type: 'json' }
 
@@ -236,4 +238,13 @@ export function declaredIn(attribute: string): Declared[] {
     visitor : { Declaration: setting => { read.push(new Declared(setting)) } }
   })
   return read
+}
+
+/**
+ * Every declaration a component's `style` makes, by the property each sets,
+ * as the server writes that style out.
+ */
+export async function declaredBy(style: StyleValue): Promise<Record<string, Declared>> {
+  const [, written] = /style="([^"]*)"/u.exec(await renderToString(h('i', { style })))!
+  return Object.fromEntries(declaredIn(written!).map(one => [one.name, one]))
 }

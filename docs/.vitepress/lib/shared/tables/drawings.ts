@@ -9,7 +9,7 @@ import { keyMark } from '../gauges/map/coast.ts'
  * An icon of one join, drawn in a box twenty units across.
  */
 const icon = (body: readonly string[]): string =>
-  svg.root([0, 0, 20, 20], { 'aria-hidden': 'true', 'class': 'tr tm-keyed-icon' }, body)
+  svg.root([0, 0, 20, 20], { 'aria-hidden': 'true', 'class': 'tr', 'overflow': 'visible' }, body)
 
 /**
  * The mark each column the tables join on wears: a gauge as the site's chart
@@ -18,17 +18,17 @@ const icon = (body: readonly string[]): string =>
  */
 export const JOINED: Readonly<Record<string, string>> = {
   cycle_number: icon([
-    svg.el('path', { class: 'tm-keyed-loop', d: 'M16.73 8.07 A7 7 0 1 1 13.07 3.71' }),
-    svg.el('path', { class: 'tm-keyed-arrow', d: 'M12.27 1.51 L15.27 4.01 L11.67 5.51 Z' }),
-    svg.el('rect', { class: 'tm-keyed-craft', height: 3.2, rx: 0.8, width: 5, x: 7.5, y: 8.4 }),
-    svg.el('path', { class: 'tm-keyed-wing', d: 'M5.6 10 H7.5 M12.5 10 H14.4' })
+    svg.el('path', { class: paint.of('joined-loop'), d: 'M16.73 8.07 A7 7 0 1 1 13.07 3.71' }),
+    svg.el('path', { class: paint.of('joined-arrow'), d: 'M12.27 1.51 L15.27 4.01 L11.67 5.51 Z' }),
+    svg.el('rect', { class: paint.of('joined-craft'), height: 3.2, rx: 0.8, width: 5, x: 7.5, y: 8.4 }),
+    svg.el('path', { class: paint.of('joined-wing'), d: 'M5.6 10 H7.5 M12.5 10 H14.4' })
   ]),
 
   pass_number: icon([
-    svg.el('path', { class: 'tm-keyed-beam', d: 'M10 5.6 L3.4 15.6 L7.4 15.6 Z M10 5.6 L16.6 15.6 L12.6 15.6 Z' }),
-    svg.el('path', { class: 'tm-keyed-strip', d: 'M2.4 16.8 H8.2 M11.8 16.8 H17.6' }),
-    svg.el('rect', { class: 'tm-keyed-craft', height: 3.2, rx: 0.8, width: 5, x: 7.5, y: 2.2 }),
-    svg.el('path', { class: 'tm-keyed-wing', d: 'M5.6 3.8 H7.5 M12.5 3.8 H14.4' })
+    svg.el('path', { class: paint.of('joined-beam'), d: 'M10 5.6 L3.4 15.6 L7.4 15.6 Z M10 5.6 L16.6 15.6 L12.6 15.6 Z' }),
+    svg.el('path', { class: paint.of('joined-strip'), d: 'M2.4 16.8 H8.2 M11.8 16.8 H17.6' }),
+    svg.el('rect', { class: paint.of('joined-craft'), height: 3.2, rx: 0.8, width: 5, x: 7.5, y: 2.2 }),
+    svg.el('path', { class: paint.of('joined-wing'), d: 'M5.6 3.8 H7.5 M12.5 3.8 H14.4' })
   ]),
 
   station: keyMark('target')

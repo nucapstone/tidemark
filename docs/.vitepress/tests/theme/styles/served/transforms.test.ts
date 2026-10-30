@@ -48,7 +48,7 @@ describe('the moves the sheets set', () => {
     document.body.innerHTML = markup
     for (const pin of document.querySelectorAll('.tm-pin')) {
       pin.toggleAttribute('data-open', true)
-      pin.classList.add('tm-cycle-held')
+      pin.classList.add('tr-cycle-held')
     }
     expect([...document.querySelectorAll('[transform]')]
       .filter(one => getComputedStyle(one).transformBox === 'fill-box')

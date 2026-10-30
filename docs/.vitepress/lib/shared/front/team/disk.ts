@@ -1,8 +1,9 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { Blank }    from './blank.ts'
-import * as schemas from './schemas.ts'
-import { OFFSITE }  from '../../site/constants.ts'
+import { Blank, ruling } from './blank.ts'
+import * as schemas      from './schemas.ts'
+import { of }            from '../../drawing/paint.ts'
+import { OFFSITE }       from '../../site/constants.ts'
 
 /**
  * A drawing a coin sets at its middle, as the address of its file beside the
@@ -54,16 +55,16 @@ function drawn(blank: Blank<schemas.Struck>, drawing?: Drawing): string[] {
     return [
       svg.el('path', {
         'aria-hidden' : 'true',
-        class         : 'tm-disk-cross',
+        class         : of('disk-cross'),
         d             : `${svg.level(middle, ...reach)} ${svg.plumb(middle, ...reach)}`
       }),
-      svg.circle(center, ring, { 'aria-hidden': 'true', class: 'tm-disk-cross' })
+      svg.circle(center, ring, { 'aria-hidden': 'true', class: of('disk-cross') })
     ]
   }
   const cut = spec.drawing
   return [
     svg.el('clipPath', { id: `${blank.id}-cut` }, [svg.circle(center, cut)]),
-    svg.circle(center, cut, { class: 'tm-disk-paper' }),
+    svg.circle(center, cut, { class: of('disk-paper') }),
     svg.el('image', {
       'aria-label'        : drawing.shows,
       'clip-path'         : `url(#${blank.id}-cut)`,
@@ -75,7 +76,7 @@ function drawn(blank: Blank<schemas.Struck>, drawing?: Drawing): string[] {
       x                   : middle - cut,
       y                   : middle - cut
     }),
-    svg.circle(center, cut, { class: 'tm-disk-frame' })
+    svg.circle(center, cut, { class: of('disk-frame') })
   ]
 }
 
@@ -116,24 +117,24 @@ function linked(
   ]
   const shown                        = svg.el('svg', {
     'aria-hidden' : 'true',
-    class         : 'tm-disk-glyph',
+    class         : of('disk-glyph'),
     height        : size,
     viewBox       : `0 0 ${glyph.width} ${glyph.height}`,
     width         : size,
     x             : at[0] - size / 2,
     y             : at[1] - size / 2
   }, [glyph.body])
-  const legs                         = ['tm-disk-glide', 'tm-disk-leg', 'tm-disk-leg']
-    .reduceRight((inside, role) => svg.el('g', { class: role }, [inside]), shown)
+  const legs                         = (['disk-glide', 'disk-leg', 'disk-grow'] as const)
+    .reduceRight((inside, role) => svg.el('g', { class: of(role) }, [inside]), shown)
 
   return svg.el('a', {
     ...OFFSITE,
     'aria-label'   : `${name} on ${schemas.NAMED[service]}`,
-    class          : 'tm-disk-link',
+    class          : of('disk-link'),
     'data-service' : service,
     href,
     style          : placed.join(';')
-  }, [svg.circle(at, reach, { class: 'tm-disk-reach' }), legs])
+  }, [svg.circle(at, reach, { class: of('disk-reach') }), legs])
 }
 
 /**
@@ -141,12 +142,8 @@ function linked(
  */
 function named(blank: Blank<schemas.Struck>, name: string): string[] {
   return [
-    svg.el('path', {
-      class      : 'tm-disk-rule',
-      d          : blank.ruled(name.toUpperCase(), blank.spec.rule),
-      pathLength : 1
-    }),
-    blank.stamped('names', [[name], 'tm-disk-name'])
+    svg.el('path', ruling(blank.ruled(name.toUpperCase(), blank.spec.rule))),
+    blank.stamped('names', [[name], 'disk-name'])
   ]
 }
 
@@ -196,8 +193,8 @@ export function reverse(
   const side         = (at: number): number => profiles.length > 1 ? at * 2 - 1 : 0
 
   return blank.root(`${teammate.name}’s profiles`, [
-    ...blank.struck(named(blank, teammate.name), [[teammate.login], 'tm-disk-login']),
-    svg.circle(blank.center, spec.drawing, { class: 'tm-disk-plate' }),
+    ...blank.struck(named(blank, teammate.name), [[teammate.login], 'disk-login']),
+    svg.circle(blank.center, spec.drawing, { class: of('disk-plate') }),
     ...profiles.map((profile, at) =>
       linked(blank, glyphs[profile[0]], marks, teammate.name, profile, side(at)))
   ], 'group')

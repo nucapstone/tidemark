@@ -164,7 +164,7 @@
 
 @supports (color: color-mix(in lab, red, red)) {
   .tr-land {
-    fill: color-mix(in oklch, var(--tr-shore) var(--tm-tint-land), var(--tr-ground));
+    fill: color-mix(in srgb, var(--tr-shore) var(--tm-tint-land), var(--tr-ground));
   }
 }
 

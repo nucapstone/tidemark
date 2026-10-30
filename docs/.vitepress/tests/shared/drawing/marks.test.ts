@@ -1,35 +1,36 @@
+import stamp from '../../../lib/rendered/stamp.svg?raw'
+
 import { describe, expect, it } from 'vitest'
 
-import { coastChart }        from '../../../lib/shared/gauges/map/coast.ts'
-import { heroStrip }         from '../../../lib/shared/front/strip/hero.ts'
-import * as marks            from '../../../lib/shared/drawing/marks.ts'
-import * as paint            from '../../../lib/shared/drawing/paint.ts'
-import { STRIP }             from '../../../lib/shared/front/strip/schemas.ts'
-import { READINGS }          from '../../../theme/shared/readings.ts'
-import { COMMITTED, THEMED } from '../../common/drawing/drawn.ts'
-import * as markup           from '../../common/harness/markup.ts'
+import * as marks                      from '../../../lib/shared/drawing/marks.ts'
+import * as paint                      from '../../../lib/shared/drawing/paint.ts'
+import { STRIP }                       from '../../../lib/shared/front/strip/schemas.ts'
+import { READINGS }                    from '../../../theme/shared/readings.tsx'
+import { COMMITTED, ON_PAGES, THEMED } from '../../common/drawing/drawn.ts'
+import * as markup                     from '../../common/harness/markup.ts'
 
 /**
  * Every mark anything on the site actually draws, which is each committed
- * figure on its own paper, the strip beneath the splash, the chart of the
- * network, each swatch the strip's key sets beside its words, and the swatches
- * of the survey's band, its benchmark, and the gauge the cadence starts from,
- * which the panels, the inputs, and the cadence set beside theirs.
+ * figure on its own paper, each drawing a page sets beyond them, each swatch
+ * the strip's key sets beside its words, and the swatches of the survey's
+ * band, its benchmark, and the gauge the cadence starts from, which the
+ * panels, the inputs, and the cadence set beside theirs.
  */
 const CARRIED = new Set([
   ...Object.values(COMMITTED).map(({ file }) => file),
-  heroStrip(),
-  coastChart(),
+  ...ON_PAGES,
   ...READINGS.map(reading => marks.key(reading.mark)),
   ...(['band', 'bench', 'gauge'] as const).map(marks.key)
 ].flatMap(drawn => Array.from(markup.marksIn(drawn))).filter(name => name.startsWith('tr-')))
 /**
- * The two classes the sheet names that hold its tokens rather than painting a
- * mark, since `.dark .tr` is where every custom property is set and neither
- * half of it is a mark.
+ * The classes the sheet names that paint no mark of their own, meaning the two
+ * holding its tokens, since `.dark .tr` is where every custom property is set
+ * and neither half of it is a mark, and the classes the wordmark's own file
+ * gives its letters and its monogram, which the team's disk paints as it
+ * stamps the wordmark.
  */
-const TOKENED  = new Set(['dark', 'tr'])
-const DECLARED = new Set([...THEMED.classes].filter(name => !TOKENED.has(name)))
+const UNMARKED = new Set(['dark', 'tr', ...markup.marksIn(stamp)])
+const DECLARED = new Set([...THEMED.classes].filter(name => !UNMARKED.has(name)))
 
 const water = (): number => 300
 

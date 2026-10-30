@@ -3,7 +3,7 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
 import * as analysis                  from '../../../../lib/shared/analysis/graph.ts'
-import { TablePromises, promiseCard } from '../../../../theme/components/analysis/promises.ts'
+import { TablePromises, promiseCard } from '../../../../theme/components/analysis/promises.tsx'
 import { pressOn }                    from '../../../common/harness/controls.ts'
 import { test }                       from '../../../common/harness/mounting.ts'
 
@@ -18,9 +18,9 @@ const promises = () => {
   const drawn = mount(TablePromises, { attachTo: document.body })
   return {
     key   : (key: string) => pressOn(drawn, key),
-    shown : () => drawn.findAll('.tm-stack-now .tm-promise'),
-    tick  : (name: string) => drawn.find(`.tm-tick input[aria-label="${name}"]`).trigger('click'),
-    turn  : (by: number) => drawn.find(`.tm-turn[data-turn="${by}"]`).trigger('click'),
+    shown : () => drawn.findAll('.tm-stack-now [data-step]'),
+    tick  : (name: string) => drawn.find(`input[aria-label="${name}"]`).trigger('click'),
+    turn  : (by: number) => drawn.find(`button[data-turn="${by}"]`).trigger('click'),
     wrap  : drawn
   }
 }
@@ -43,7 +43,7 @@ describe('the card the promises widget shows', () => {
     const widget = promises()
     await widget.tick('crossings')
     const card = widget.shown()[0]!
-    expect(card.findAll('.tm-promise-list li').map(promise => promise.text()))
+    expect(card.findAll('ul li').map(promise => promise.text()))
       .toStrictEqual(analysis.by(analysis.STEPS, 'crossings')!.promises!.sentences
         .map(one => one.replaceAll('`', '')))
     expect(card.find('code').exists()).toBe(true)
@@ -52,19 +52,19 @@ describe('the card the promises widget shows', () => {
   test('names the schema the table is checked against in its band', async () => {
     const widget = promises()
     await widget.tick('crossings')
-    expect(widget.shown()[0]!.find('.tm-promise-model').text()).toBe('CrossingSchema')
+    expect(widget.shown()[0]!.find('.tm-caps').text()).toBe('CrossingSchema')
   })
 
   test('closes on the step a broken promise stops the run at, before each step reading it', async () => {
     const widget = promises()
     await widget.tick('distances')
-    expect(widget.shown()[0]!.find('.tm-promise-foot').text())
+    expect(widget.shown()[0]!.find('ul + p').text())
       .toBe('A table that breaks any of these stops the run at distances, before ground_tracks reads it.')
     await widget.tick('crossings')
-    expect(widget.shown()[0]!.find('.tm-promise-foot').text())
+    expect(widget.shown()[0]!.find('ul + p').text())
       .toContain('before counts, distances, heights, and looks read it.')
     await widget.tick('anchors')
-    expect(widget.shown()[0]!.find('.tm-promise-foot').text()).toBe(
+    expect(widget.shown()[0]!.find('ul + p').text()).toBe(
       'A table that breaks any of these stops the run at anchors.'
     )
   })
@@ -74,7 +74,7 @@ describe('the card an object shows', () => {
   test('says of an object that the run checks nothing at its step, and that each step reading it is checked', async () => {
     const widget = promises()
     await widget.tick('samples')
-    expect(widget.shown()[0]!.find('.tm-promise-none').text())
+    expect(widget.shown()[0]!.find('[data-step] > p').text())
       .toBe('samples returns an object rather than a table, so the run checks nothing at this step, and heights '
         + 'and selection are each checked instead.')
   })
@@ -82,7 +82,7 @@ describe('the card an object shows', () => {
   test('says only that the run checks nothing at an object some unchecked step reads', async () => {
     const widget = promises()
     await widget.tick('catalog')
-    expect(widget.shown()[0]!.find('.tm-promise-none').text())
+    expect(widget.shown()[0]!.find('[data-step] > p').text())
       .toBe('catalog returns an object rather than a table, so the run checks nothing at this step.')
   })
 })
@@ -120,13 +120,13 @@ describe('picking the step', () => {
   test('raises the tick of the step shown, and draws hollow the tick no schema checks', async () => {
     const widget = promises()
     await widget.tick('looks')
-    expect(widget.wrap.findAll('.tm-tick[data-state=checked] input').map(tick => tick.attributes('aria-label')))
+    expect(widget.wrap.findAll('label[data-state=checked] input').map(tick => tick.attributes('aria-label')))
       .toStrictEqual(['looks'])
-    expect(widget.wrap.find('.tm-tick:has(input[aria-label="catalog"])').classes()).toContain('tm-tick-open')
+    expect(widget.wrap.find('label:has(input[aria-label="catalog"]) i').attributes('style')).toContain('inset')
   })
 
   test('lays every step’s card in one stack at once, so each stands at the height of the tallest', () => {
-    expect(promises().wrap.findAll('.tm-promise-dock .tm-stack-layer > .tm-promise'))
+    expect(promises().wrap.findAll('.tm-stack-layer > [data-step]'))
       .toHaveLength(ORDER.length)
   })
 })
@@ -150,10 +150,10 @@ describe('the card of a step returning an object', () => {
   /**
    * The words an object's card says, laid out over `steps`.
    */
-  const said = (steps: analysis.Step[]): string => carded(steps).find('.tm-promise-none').text()
+  const said = (steps: analysis.Step[]): string => carded(steps).find('[data-step] > p').text()
 
   test('says in its band that no schema checks it', () => {
-    expect(carded([root, leaf]).find('.tm-promise-model').text()).toBe('not checked')
+    expect(carded([root, leaf]).find('.tm-caps').text()).toBe('not checked')
   })
 
   test('names the one checked step reading it in the singular', () => {

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import * as swatch           from '../../../../lib/markdown/swatch.ts'
 import * as paint            from '../../../../lib/shared/drawing/paint.ts'
 import { CHART }             from '../../../../lib/shared/drawing/schemas.ts'
-import { ENTRIES }           from '../../../../lib/shared/front/strip/strip.ts'
 import { COMMITTED, THEMED } from '../../../common/drawing/drawn.ts'
 import { stylesIn }          from '../../../common/harness/markup.ts'
 import { Sheet }             from '../../../common/sheet/sheet.ts'
@@ -23,32 +22,11 @@ const FRAMES = {
  * Every surface the front page lays over the water, by the class its rule
  * names, beside the opaque ground it takes wherever the surface is unset.
  */
-const WIDGETS = {
-  'tm-bubble'      : ['--tm-raised'],
-  'tm-strip-plate' : ['--vp-c-bg']
-} as const
+const WIDGETS = { 'tm-bubble': ['--tm-raised'] } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
 const SHEETS  = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 const laid = SHEETS.readersOf('--tm-sheer')
-
-/**
- * The opacity each rule naming every one of `names` dims a mark to wherever a
- * mark carries the attribute the rule matches on, whatever its value.
- */
-const dimmedBy = (sheet: Sheet, ...names: string[]): (number | undefined)[] => sheet.rules
-  .filter(rule => rule.names(...names) && rule.attributes.length > 0
-    && rule.attributes.every(({ value }) => value === undefined))
-  .map(opacityOf)
-
-const opacityOf = (rule: Sheet['rules'][number]): number | undefined =>
-  rule.declared.find(one => one.name === 'opacity')?.amount
-
-/**
- * Every rule naming every one of `names` that sets a mark whole again.
- */
-const wholeBy = (sheet: Sheet, ...names: string[]): Sheet['rules'] =>
-  sheet.rules.filter(rule => rule.names(...names) && opacityOf(rule) === 1)
 
 /**
  * Whether a class belongs to the drawings' own namespace.
@@ -144,13 +122,6 @@ describe('the swatch a hex the palette holds opens on', () => {
   })
 })
 
-describe('a length’s letter a component sets', () => {
-  it.each(['tm-key-letter', 'tm-terms-letter'])('leaves the face of %s to the letter’s own mark', name => {
-    const set = Object.keys(SHEETS.declaredFor(name))
-    expect(set.filter(one => ['font', 'font-family', 'font-style'].includes(one))).toStrictEqual([])
-  })
-})
-
 describe('the sheer surface', () => {
   const grounds = SHEETS.fallbacksOf('--tm-sheer')
 
@@ -176,17 +147,14 @@ describe('the sheer surface', () => {
     })
   })
 
-  it('reads the default theme’s faintest gray only off the front page, in the cadence and graph', () => {
+  it('reads the default theme’s faintest gray only off the front page, in the graph', () => {
     expect(SHEETS.readersOf('--vp-c-text-3')).toStrictEqual(new Set([
-      'tm-cadence-label', 'tm-caps', 'tm-dag-line-ghost', 'tm-dag-line-prompt', 'tm-dag', 'tm-dag-box',
-      'tm-dag-waterline', 'vp-doc'
+      'tm-dag-line-ghost', 'tm-dag-line-prompt', 'tm-dag', 'tm-dag-box', 'tm-dag-waterline'
     ]))
   })
 
   it.each([
-    { names: ['tm-input-title', 'a'],      reads: '--vp-c-brand-2',     sets: 'an input title’s link'      },
-    { names: ['tm-stamp'],                 reads: '--tm-cashmere-text', sets: 'a stamp’s words'            },
-    { names: ['tm-sum-op'],                reads: '--vp-c-text-2',      sets: 'a sum’s operators'          }
+    { names: ['tm-stamp'], reads: '--tm-cashmere-text', sets: 'a stamp’s words' }
   ])('sets $sets on the sheer surface in $reads', ({ names, reads }) => {
     expect(SHEETS.declaredFor(...names).color?.reads).toStrictEqual([reads])
   })
@@ -219,55 +187,9 @@ describe('the frames standing on the sheer surface', () => {
 
 describe('where the sheer surface begins and ends', () => {
   it.each([
-    'tm-input', 'tm-key-tile', 'tm-key-tiles', 'tm-soundings', 'tm-soundings-held', 'tm-soundings-panel',
-    'tm-soundings-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-partners'
+    'tm-key-tile', 'tm-key-tiles', 'tm-soundings', 'tm-soundings-held', 'tm-soundings-panel', 'tm-soundings-staff'
   ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
     expect(laid).not.toContain(widget)
-  })
-
-  it('sets the opening words on the page’s own ground rather than on the surface', () => {
-    expect(laid).not.toContain('tm-opening')
-    expect(SHEETS.declaredFor('tm-opening-strip', 'tm-opening')['border-image-source']?.reads)
-      .toStrictEqual(['--vp-c-bg'])
-  })
-
-  it('eases the page’s own ground out past the opening words’ last line', () => {
-    const laying = SHEETS.declaredFor('tm-opening-strip', 'tm-opening')
-    const [stop] = laying['border-image-source']!.values
-    // The outset's top is a bare `0`, which holds no length, so its values read its right, bottom, and left.
-    expect(laying['border-image-outset']!.values).toStrictEqual(['100vw', stop, '100vw'])
-    expect(laying['border-image-source']!.values).toStrictEqual([stop, 'transparent'])
-  })
-
-  it('eases the surface out below the strip’s drawing as it eases in above', () => {
-    const laying           = SHEETS.declaredFor('tm-strip-plate')
-    const [above, , below] = laying['border-image-outset']!.values
-    expect(below).toBe(above)
-    expect(laying['border-image-source']!.values).toStrictEqual(['transparent', above, above, 'transparent'])
-  })
-
-  it.each([{ names: ['tm-opening-strip', 'tm-opening'] }, { names: ['tm-strip-plate'] }])(
-    'fills the ground laid under $names rather than framing only its edge',
-    ({ names }) => {
-      expect(SHEETS.declaredFor(...names)['border-image-slice']?.values).toStrictEqual(['fill'])
-    }
-  )
-
-  it('starts the key’s tiles where the surface beneath the drawing has eased out', () => {
-    const [eased] = SHEETS.declaredFor('tm-strip-plate')['border-image-outset']!.values
-    expect(new Set(SHEETS.declaredFor('tm-strip').gap?.values)).toStrictEqual(new Set([eased]))
-  })
-})
-
-describe('lighting an entry of the strip’s key', () => {
-  it('dims every mark the key names by as much as the error frames’ focus dims', () => {
-    expect(dimmedBy(SHEETS, 'tm-strip', 'tm-strip-plate')).toStrictEqual(dimmedBy(THEMED, 'tr-focus'))
-  })
-
-  it('keeps every mark of the entry a reader points at whole, for each entry the key sets out', () => {
-    const whole = wholeBy(SHEETS, 'tm-strip', 'tm-strip-plate')
-    expect(whole.flatMap(rule => rule.attributes)).toStrictEqual(ENTRIES.flatMap(entry =>
-      [{ name: 'data-lit', value: entry }, { name: 'data-entry', value: entry }]))
   })
 })
 

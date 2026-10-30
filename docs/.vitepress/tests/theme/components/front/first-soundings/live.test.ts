@@ -84,7 +84,7 @@ describe('where a reader’s use of each feature leads', () => {
 
   test.each(SOUNDED)('captions the %s feature in one plain line', async slug => {
     const { live } = await used(slug)
-    expect(live.findAll('.tm-soundings-caption, .tm-establish-caption .tm-stack-now').length).toBeLessThanOrEqual(1)
+    expect(live.findAll('.tm-soundings-caption, [data-at] ~ :last-child > .tm-stack-now').length).toBeLessThanOrEqual(1)
   })
 })
 

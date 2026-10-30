@@ -19,11 +19,17 @@ const POINTED: readonly svg.Point[] = [[6, 1.5], [10.5, 10], [1.5, 10]]
 const keyed = (marks: readonly string[]): string => svg.root([0, 0, 18, 18], { 'aria-hidden': 'true' }, marks)
 
 /**
+ * The attribute marking a part the moment lights, which its mark's paint reads,
+ * or nothing where the part stands unlit.
+ */
+const lighting = (on: boolean): svg.Attributes => (on ? { 'data-on': '' } : {})
+
+/**
  * The arrow beside a pass's number, pointing the way it flies.
  */
 export function arrow(north: boolean): string {
   const corners = north ? POINTED : POINTED.map(([x, y]) => [x, 12 - y] as const)
-  const path    = svg.el('path', { class: 'tm-cycle-arrow', d: svg.polygon(corners) })
+  const path    = svg.el('path', { class: of('cycle-arrow'), d: svg.polygon(corners) })
   return svg.root([0, 0, 12, 12], { 'aria-hidden': 'true' }, [path])
 }
 
@@ -73,7 +79,7 @@ export const ringAt = (at: svg.Point, radius: number, attributes: svg.Attributes
  */
 export function ringsGlyph(kind: gauges.Mark, count: number, fresh = false): string {
   const rings = Array.from({ length: count }, (_, order) => ringAt([13, 13], 5.4 + 2.4 * order, {
-    class: fresh && order === count - 1 ? `${of('pass-ring')} tm-cycle-fresh` : of('pass-ring')
+    class: of(fresh && order === count - 1 ? 'cycle-fresh' : 'pass-ring')
   }))
   return svg.root([0, 0, 26, 26], { 'aria-hidden': 'true' }, [dot(kind, [13, 13], 2.6), ...rings])
 }
@@ -90,8 +96,8 @@ export function ringsGlyph(kind: gauges.Mark, count: number, fresh = false): str
  *   pin    : The gauge map's pin, whose seat and mark set the seat's width.
  */
 export const seated = (at: svg.Point, mark: string, radius: number, pin: Chart['pin'] = CHART.pin): string =>
-  svg.el('g', { class: 'tm-cycle-held' }, [
-    svg.circle(at, radius * pin.seat / pin.mark, { class: 'tm-pin-seat' }),
+  svg.el('g', { class: of('cycle-held') }, [
+    svg.circle(at, radius * pin.seat / pin.mark, { class: of('cycle-seat') }),
     mark
   ])
 
@@ -109,17 +115,17 @@ export function strip(
     const middle = (index + 0.5) * step
     const one    = cells[index]
     const spare  = svg.level(8 + cell / 2, middle - 3, middle + 3)
-    if (!one) return svg.el('path', { class: 'tm-cycle-spare', d: spare })
-    const lit = one.on ? ' tm-cycle-on' : ''
+    if (!one) return svg.el('path', { class: of('cycle-spare'), d: spare })
     const box = svg.el('rect', {
-      class  : `tm-cycle-cell${lit}`,
+      class  : of('cycle-cell'),
+      ...lighting(one.on),
       height : cell,
       rx     : 1.5,
       width  : svg.fixed(step - 3, 2),
       x      : svg.fixed(middle - step / 2 + 1.5, 2),
       y      : 8
     })
-    return one.anchor ? box + svg.circle([middle, 3], anchor, { class: `tm-cycle-anchor${lit}` }) : box
+    return one.anchor ? box + svg.circle([middle, 3], anchor, { class: of('cycle-anchor'), ...lighting(one.on) }) : box
   })
   return svg.root([0, 0, across, cell + 10], { 'aria-hidden': 'true' }, drawn)
 }
@@ -137,7 +143,8 @@ export function ticks(
   const step  = (across - gap * (flights.length - 1)) / lit.length
   const gaps  = flights.flatMap((flight, index) => flight.covers.map(() => index * gap))
   const drawn = lit.map((on, ring) => svg.el('rect', {
-    class  : on > 0.5 ? 'tm-cycle-tick tm-cycle-on' : 'tm-cycle-tick',
+    class  : of('cycle-tick'),
+    ...lighting(on > 0.5),
     height : svg.fixed(6 + 10 * on, 2),
     rx     : 1,
     width  : svg.fixed(step - 1.6, 2),
@@ -148,28 +155,39 @@ export function ticks(
 }
 
 /**
- * Each mark the plate draws, as its key names it, beside the hue its name
- * takes.
+ * The palette steps each hue of the key inks a row in, the step its mark takes
+ * and the step its name takes, the gauges' celadon, the passes' apricot, and the
+ * gap's gray beside the page's quieter words.
  */
-export const KEY: readonly { hue: 'apricot' | 'celadon' | 'muted', mark: string, name: string }[] = [
+const INKED = {
+  apricot : { ink: 'apricot-shown', word: 'apricot-text' },
+  celadon : { ink: 'celadon-shown', word: 'celadon-text' },
+  muted   : { ink: 'muted-shown', word: 'quiet' }
+} as const
+
+/**
+ * Each mark the plate draws, as its key names it, beside the palette steps its
+ * row is inked in.
+ */
+export const KEY: readonly { inked: (typeof INKED)[keyof typeof INKED], mark: string, name: string }[] = [
   ...(['anchor', 'target'] as const).map(kind => ({
-    hue  : 'celadon' as const,
-    mark : keyed([dot(kind, [9, 9], 3.6)]),
-    name : gauges.nameOf(kind)
+    inked : INKED.celadon,
+    mark  : keyed([dot(kind, [9, 9], 3.6)]),
+    name  : gauges.nameOf(kind)
   })),
   {
-    hue  : 'apricot',
-    mark : keyed([dot('target', [9, 9], 2.2), ringAt([9, 9], 5.2), ringAt([9, 9], 7.8)]),
-    name : 'Ring per pass'
+    inked : INKED.apricot,
+    mark  : keyed([dot('target', [9, 9], 2.2), ringAt([9, 9], 5.2), ringAt([9, 9], 7.8)]),
+    name  : 'Ring per pass'
   },
   {
-    hue  : 'muted',
-    mark : keyed([dot('target', [9, 9], 2.2), gapAt([9, 9], 6.6)]),
-    name : 'In the gap of every pass'
+    inked : INKED.muted,
+    mark  : keyed([dot('target', [9, 9], 2.2), gapAt([9, 9], 6.6)]),
+    name  : 'In the gap of every pass'
   },
   {
-    hue  : 'apricot',
-    mark : keyed([svg.el('path', { class: 'tm-cycle-key-line', d: 'M3 15 Q3 5 15 3' })]),
-    name : 'Pass reaching a gauge'
+    inked : INKED.apricot,
+    mark  : keyed([svg.el('path', { class: of('cycle-key-line'), d: 'M3 15 Q3 5 15 3' })]),
+    name  : 'Pass reaching a gauge'
   }
 ]

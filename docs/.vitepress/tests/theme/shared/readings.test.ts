@@ -7,7 +7,7 @@ import * as marks                 from '../../../lib/shared/drawing/marks.ts'
 import * as paint                 from '../../../lib/shared/drawing/paint.ts'
 import { ENTRIES, type KeyEntry } from '../../../lib/shared/front/strip/strip.ts'
 import { CoastMap }               from '../../../theme/components/gauges/map/coast-map.ts'
-import { READINGS, StripKey }     from '../../../theme/shared/readings.ts'
+import { READINGS, StripKey }     from '../../../theme/shared/readings.tsx'
 import { marksIn }                from '../../common/harness/markup.ts'
 import { test }                   from '../../common/harness/mounting.ts'
 
@@ -63,9 +63,9 @@ describe('the key', () => {
   })
 
   test('sets a letter beside the three lengths alone, as a page sets the length it names', () => {
-    const set = rack().findAll('.tm-key-letter')
-    expect(set.map(letter => [letter.element.tagName, letter.classes().join(' ')]))
-      .toStrictEqual(LENGTH_ORDER.map(letter => ['VAR', `tm-key-letter ${lettered(letter)}`]))
+    const set = rack().findAll('.tm-key-well var')
+    expect(set.map(letter => [letter.element.tagName, letter.classes().slice(-2).join(' ')]))
+      .toStrictEqual(LENGTH_ORDER.map(letter => ['VAR', lettered(letter)]))
   })
 })
 
@@ -87,7 +87,7 @@ describe('the classes the two keys carry', () => {
   test('keeps the chart’s key off every class the strip’s key already owns', () => {
     const strip = keyClasses(rack())
     const chart = keyClasses(mount(CoastMap))
-    expect([strip.has('tm-key-name'), chart.has('tm-mark-key-name')]).toStrictEqual([true, true])
+    expect([strip.has('tm-key-tile'), chart.has('tm-mark-key-name')]).toStrictEqual([true, true])
     expect([...chart].filter(one => strip.has(one))).toStrictEqual([])
   })
 })

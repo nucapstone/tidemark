@@ -48,7 +48,9 @@ const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-m
   ]),
   h('div', {}, [
     words('ink', 'Each gauge reports every six minutes,'),
-    h('div', { class: 'tm-mock-pennant' }, [ground('card', 'tm-mock-cite', 'cite', '1')]),
+    h('div', { class: 'tm-pennant tm-pennant-flown' }, [
+      h('div', { class: 'tm-pennant-cloth' }, [ground('card', 'tm-pennant-figure tm-pennant-filled tm-mock-cite', 'cite', '1')])
+    ]),
     words('ink', ' and '),
     words('link', 'a link', 'tm-mock-link'),
     words('ink', ' turns to '),

@@ -1,0 +1,14 @@
+/* The site's own motions, each a run of keyframes under the animation its utility reads, which the
+   site's sheet builds only where a widget runs it, and which no drawing's sheet carries. A window
+   opening grows to its own size from a little smaller and a little lower as it fades in. */
+@theme {
+  --animate-window-opens: window-opens var(--tm-time-settle) var(--tm-glide);
+
+  @keyframes window-opens {
+    from {
+      opacity   : var(--tm-opacity-0);
+      scale     : var(--tm-opened);
+      translate : 0 var(--tm-space-8);
+    }
+  }
+}

@@ -28,7 +28,7 @@ export const MARKS = { monogram, wordmark }
 const PARTS = tv({
   slots: {
     bat  : 'pointer-events-none absolute hidden fill-ink october:block',
-    base : 'tm-wordmark relative',
+    base : 'relative mx-auto block w-wordmark',
     mark : 'block w-full'
   }
 })()

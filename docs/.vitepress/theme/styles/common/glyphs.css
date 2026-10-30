@@ -10,13 +10,3 @@
 }
 
 :is(.tm-catalog-lights, .tm-clone-lights) { stroke-width: var(--tm-stroke-2\.25); }
-
-/* The three lights a window's title bar leads with, in the hues a Mac gives them, which each widget
-   sizes and spaces in its own sheet. */
-:is(.tm-browser-lights, .tm-install-lights) {
-  > i:nth-child(1) { background: var(--tm-apricot); }
-
-  > i:nth-child(2) { background: var(--tm-eureka); }
-
-  > i:nth-child(3) { background: var(--tm-celadon); }
-}

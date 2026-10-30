@@ -2,6 +2,23 @@
    `MARKS` in `paint.ts` names it and painted in the slots that sheet maps onto colors, beside the
    tone each length of `z = h + d` is painted in, the numerals on a numbered disc, and the
    lighting of one source in an error's frame. */
+/* A reading spreads out from a station in the moment's color, and the miss draws in on the mark
+   standing for the 404's own address, each built into a sheet only where a mark runs it. */
+@theme {
+  --animate-tr-close  : tr-close var(--tm-time-miss) var(--tm-glide) forwards;
+  --animate-tr-spread : tr-spread var(--tm-time-pulse) var(--tm-glide) forwards;
+
+  @keyframes tr-close {
+    from { opacity: 1; scale: 1; }
+    to   { opacity: 0; scale: 0.55; }
+  }
+
+  @keyframes tr-spread {
+    from { opacity: 1; scale: 1; }
+    to   { opacity: 0; scale: 2.4; }
+  }
+}
+
 @utility tr-anchor {
   @apply pen-stand stroke-1.75;
   stroke-linecap: round;
@@ -44,11 +61,316 @@
   stroke-linejoin: round;
 }
 
+/* The network's cycle: a gauge's dot over its cell in the card's strip, lit where the pass reaches it,
+   the arrow the pass flies by, the ruler's axis and its notches, the burst from a pin as its pass
+   flies, the strip's cells, the cursor running the clock's day, the day named beneath a week's
+   notch, a pen line of the fan, the ring just landed, the gauge the keyboard's focus holds grown on
+   its seat, the line in the key, a pass's number, pin, and stem on the ruler, the spare slots of the
+   strip, the count rising beside a gauge, and a tick for each ring of the cycle. */
+@utility tr-cycle-anchor {
+  fill    : --theme(--color-stand);
+  opacity : 0.35;
+
+  &[data-on] { opacity: 1; }
+}
+
+@utility tr-cycle-arrow { @apply solid-accent; }
+
+@utility tr-cycle-axis { @apply stroke-sand stroke-1; }
+
+@utility tr-cycle-burst { @apply pen-accent stroke-1.2; }
+
+@utility tr-cycle-cell {
+  fill         : --theme(--color-accent);
+  fill-opacity : 0.13;
+
+  &[data-on] { fill-opacity: 1; }
+}
+
+@utility tr-cycle-cursor {
+  @apply stroke-pulse stroke-1.6;
+  stroke-linecap: round;
+}
+
+@utility tr-cycle-day {
+  @apply font-numerals font-500 leading-normal tracking-0.06 uppercase;
+  font-size : var(--tm-text-8\.5);
+  fill      : var(--tm-quiet);
+}
+
+@utility tr-cycle-fan { @apply pen-accent; }
+
+@utility tr-cycle-fresh { @apply pen-accent stroke-2.2 unscaled; }
+
+@utility tr-cycle-held {
+  & > * {
+    transform        : scale(var(--tm-grown));
+    transform-box    : fill-box;
+    transform-origin : center;
+  }
+}
+
+@utility tr-cycle-key-line {
+  @apply pen-accent stroke-1;
+  stroke-linecap: round;
+}
+
+@utility tr-cycle-notch { @apply stroke-sand stroke-1; }
+
+@utility tr-cycle-number {
+  @apply tr-cycle-day;
+  fill: var(--tm-ink);
+}
+
+@utility tr-cycle-pin { @apply stroke-accent stroke-1.2 fill-accent; }
+
+@utility tr-cycle-seat {
+  fill   : color-mix(in srgb, --theme(--color-stand) var(--tm-share-26), var(--tm-page));
+  stroke : --theme(--color-stand);
+}
+
+@utility tr-cycle-spare {
+  @apply stroke-faint stroke-1 unscaled;
+  opacity: 0.5;
+}
+
+@utility tr-cycle-stem { @apply stroke-accent stroke-1; }
+
+@utility tr-cycle-tally {
+  @apply font-numerals font-500;
+  fill: var(--tm-ink);
+}
+
+@utility tr-cycle-tick {
+  fill         : --theme(--color-accent);
+  fill-opacity : 0.2;
+
+  &[data-on] { fill-opacity: 1; }
+}
+
 @utility tr-datum { @apply pen-sand stroke-1.25 dash-datum; }
 
 @utility tr-depth { stroke: none; }
 
 @utility tr-disc { @apply stroke-deep stroke-1.25 fill-ground; }
+
+/* The team's benchmark disk, struck in the sand's tones with the monogram in the brand's. Its root
+   sets the face, the inner ring and the plate, and the stamp every line and letter takes under each
+   scheme, eases each coin's rim, dots, cross, frame, and drawing back while the badge reads out
+   another party, and on a turned coin steps the mark the pointer does not rest on aside smaller, once the
+   coin has landed and the pointer has rested on the other for the hold, setting back a reach after
+   it leaves. Each move a mark makes is carried in three legs a beat apart, which a reader who
+   prefers reduced motion takes at once. */
+@utility tr-disk {
+  --tr-disk-face  : var(--tm-cashmere);
+  --tr-disk-inner : color-mix(in srgb, var(--tm-cashmere) var(--tm-share-52), var(--tm-ground-lift));
+  --tr-disk-stamp : color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-78), var(--tm-dark));
+
+  @variant dark {
+    --tr-disk-face  : color-mix(in srgb, var(--tm-cashmere) var(--tm-share-34), var(--tm-dark-lift));
+    --tr-disk-inner : color-mix(in srgb, var(--tm-cashmere) var(--tm-share-16), var(--tm-dark-lift));
+    --tr-disk-stamp : var(--tm-cashmere);
+  }
+
+  li & :is(.tr-disk-rim, .tr-disk-dot, .tr-disk-cross, .tr-disk-frame, image) {
+    transition: opacity var(--tm-time-settle) var(--tm-glide);
+  }
+
+  [data-dimmed] & :is(.tr-disk-rim, .tr-disk-dot, .tr-disk-cross, .tr-disk-frame, image) { opacity: 0.4; }
+
+  [data-landed] &:has(.tr-disk-link:is(:hover, :focus-visible)) {
+    & .tr-disk-link:not(:hover, :focus-visible) {
+      --tm-mark-shift : var(--tm-mark-aside, 0%);
+      --tm-mark-size  : var(--tm-mark-kept, 1);
+    }
+
+    & .tr-disk-glide { transition-delay: var(--tm-pause-hold); }
+
+    & .tr-disk-leg { transition-delay: calc(var(--tm-pause-hold) + var(--tm-pause-beat)); }
+
+    & .tr-disk-grow {
+      transition: translate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-pause-hold) + 2 * var(--tm-pause-beat)),
+                  scale var(--tm-time-zoom) var(--tm-glide) var(--tm-pause-hold);
+    }
+
+    @variant motion-reduce {
+      & :is(.tr-disk-leg, .tr-disk-grow) { transition-delay: var(--tm-pause-hold); }
+    }
+  }
+}
+
+/* The disk's address under its wordmark, the plumb line and its bob, the cross where a coin has no
+   drawing yet, and the dots either side of its rim, all in the stamp. */
+@utility tr-disk-address {
+  @apply font-numerals font-500;
+  fill        : var(--tr-disk-stamp);
+  text-anchor : middle;
+}
+
+@utility tr-disk-bob { @apply tr-disk-plumb; }
+
+@utility tr-disk-cross {
+  @apply stroke-1.5;
+  fill   : none;
+  stroke : var(--tr-disk-stamp);
+}
+
+@utility tr-disk-dot { fill: var(--tr-disk-stamp); }
+
+/* The disk's face, which rings itself in the link's hue where the keyboard reaches a partner's
+   coin, as a mark of a turned coin rings its own reach, then its lip and its inner ring. */
+@utility tr-disk-face {
+  @apply stroke-1.5;
+  fill   : var(--tr-disk-face);
+  stroke : var(--tr-disk-stamp);
+
+  :focus-visible > .tr-disk > & {
+    @apply stroke-3;
+    stroke: var(--tm-link);
+  }
+}
+
+/* A coin's drawing framed by the stamp's ring on its own paper, the same in both schemes. */
+@utility tr-disk-frame {
+  @apply stroke-1;
+  fill   : none;
+  stroke : var(--tr-disk-stamp);
+}
+
+/* A mark on a turned coin, its service's glyph in the ink the coins' names take, carried in three
+   legs about its place that glide it to the coin's middle and grow it on the last, a reach after the
+   pointer rests on it, once its coin has landed, while the other mark steps aside smaller. */
+@utility tr-disk-glide {
+  translate        : calc(var(--tm-mark-shift) / 3) 0;
+  transform-box    : view-box;
+  transform-origin : var(--tm-mark-at, center);
+  transition       : translate var(--tm-time-zoom) var(--tm-glide) var(--tm-pause-reach);
+}
+
+@utility tr-disk-glyph { color: var(--tm-ink); }
+
+@utility tr-disk-grow {
+  @apply tr-disk-glide;
+  scale      : var(--tm-mark-size);
+  transition : translate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-pause-reach) + 2 * var(--tm-pause-beat)),
+               scale var(--tm-time-zoom) var(--tm-glide) var(--tm-pause-reach);
+
+  @variant motion-reduce { transition-delay: var(--tm-pause-reach); }
+}
+
+@utility tr-disk-inner {
+  @apply stroke-1;
+  fill   : var(--tr-disk-inner);
+  stroke : var(--tr-disk-stamp);
+}
+
+@utility tr-disk-leg {
+  @apply tr-disk-glide;
+  transition-delay: calc(var(--tm-pause-reach) + var(--tm-pause-beat));
+
+  @variant motion-reduce { transition-delay: var(--tm-pause-reach); }
+}
+
+@utility tr-disk-link {
+  --tm-mark-shift : 0%;
+  --tm-mark-size  : 1;
+
+  outline: none;
+
+  [data-landed] &:is(:hover, :focus-visible) {
+    --tm-mark-shift : var(--tm-mark-to, 0%);
+    --tm-mark-size  : var(--tm-mark-grown, 1);
+  }
+}
+
+@utility tr-disk-lip {
+  @apply stroke-0.75;
+  fill           : none;
+  stroke         : var(--tr-disk-stamp);
+  stroke-opacity : 0.6;
+}
+
+@utility tr-disk-login { fill: var(--tr-disk-stamp); }
+
+/* The wordmark the disk stamps, its letters in the stamp and its monogram in the brand's hue. */
+@utility tr-disk-mark {
+  & .w { fill: var(--tr-disk-stamp); }
+
+  & .m { fill: var(--tm-deep); }
+}
+
+/* A party's name over the top of its coin's rim, struck heavier in the brand's hue while the party
+   is held or lit. */
+@utility tr-disk-name {
+  fill: var(--tm-ink);
+
+  :is([data-held], [data-lit]) & {
+    @apply font-760;
+    fill: var(--tm-deep);
+  }
+}
+
+@utility tr-disk-paper { fill: var(--tm-ground); }
+
+@utility tr-disk-plate {
+  @apply stroke-1;
+  fill   : var(--tr-disk-inner);
+  stroke : var(--tr-disk-stamp);
+}
+
+@utility tr-disk-plumb {
+  @apply stroke-1.2;
+  fill   : none;
+  stroke : var(--tr-disk-stamp);
+}
+
+/* The still circle about a mark's place, which takes the pointer for the mark and rings it in the
+   link's hue under the keyboard. */
+@utility tr-disk-reach {
+  @apply stroke-2;
+  fill           : transparent;
+  stroke         : transparent;
+  pointer-events : all;
+
+  :focus-visible > & { stroke: var(--tm-link); }
+}
+
+/* What the badge's rim reads out, shown only where marked shown, the line going easing out of place
+   before the line coming eases into it. */
+@utility tr-disk-reading {
+  opacity          : 0;
+  rotate           : -5deg;
+  transform-box    : view-box;
+  transform-origin : center;
+  transition       : opacity calc(var(--tm-time-fade) * 0.8) var(--tm-glide), rotate var(--tm-time-fade) var(--tm-glide);
+
+  &[data-shown] {
+    opacity    : 1;
+    rotate     : 0deg;
+    transition : opacity var(--tm-time-settle) var(--tm-glide) calc(var(--tm-time-fade) * 0.6),
+                 rotate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-time-fade) * 0.6);
+  }
+}
+
+/* The lettering round the rim, which the disk sizes and spaces itself line by line, since it places
+   each along the rim from them. */
+@utility tr-disk-rim { @apply font-numerals font-500; }
+
+/* The rule beneath a coin's name and beneath each name a column of the badge calls, wholly in its
+   pattern's gap at rest so its round end leaves no dot, drawn in under a party held or lit or a
+   name the pointer rests on. */
+@utility tr-disk-rule {
+  @apply stroke-1.25 dash-rule;
+  fill              : none;
+  stroke            : var(--tm-deep);
+  stroke-linecap    : round;
+  stroke-dashoffset : var(--tm-space-1);
+  transition        : stroke-dashoffset var(--tm-time-settle) var(--tm-glide);
+
+  :is([data-held], [data-lit], [data-call]:hover) & { stroke-dashoffset: 0; }
+}
+
+@utility tr-disk-said { fill: var(--tr-disk-stamp); }
 
 @utility tr-dotted {
   @apply pen-deep stroke-1.5 dash-dotted;
@@ -89,6 +411,34 @@
 }
 
 @utility tr-halo { @apply solid-ground; }
+
+@utility tr-here {
+  @apply pen-ink stroke-1.5 dash-here;
+  stroke-dashoffset: calc(-1 * var(--tm-space-0\.5));
+}
+
+@utility tr-here-dot { @apply solid-ink; }
+
+@utility tr-joined-arrow { @apply fill-accent; }
+
+@utility tr-joined-beam { @apply veil-accent/34; }
+
+@utility tr-joined-craft { @apply stroke-ink stroke-1.2 fill-ground; }
+
+@utility tr-joined-loop {
+  @apply pen-accent stroke-1.5;
+  stroke-linecap: round;
+}
+
+@utility tr-joined-strip {
+  @apply pen-accent stroke-2;
+  stroke-linecap: round;
+}
+
+@utility tr-joined-wing {
+  @apply pen-ink stroke-1.2;
+  stroke-linecap: round;
+}
 
 @utility tr-key {
   overflow       : visible;
@@ -138,6 +488,24 @@
   stroke-linecap: butt;
 }
 
+@utility tr-miss {
+  @apply pen-ink stroke-1.5 dash-unknown;
+  transform-box    : fill-box;
+  transform-origin : center;
+  vector-effect    : non-scaling-stroke;
+  animation        : var(--animate-tr-close);
+}
+
+@utility tr-numeral {
+  font-family  : var(--tm-font-display);
+  font-kerning : normal;
+  fill         : var(--tm-ink);
+}
+
+@utility tr-orbit-band { stroke: color-mix(in srgb, --theme(--color-accent) var(--tm-share-9), transparent); }
+
+@utility tr-orbit-swath { stroke: color-mix(in srgb, --theme(--color-accent) var(--tm-share-36), transparent); }
+
 @utility tr-paper {
   @apply stroke-faint stroke-1 fill-ground;
   vector-effect: non-scaling-stroke;
@@ -149,6 +517,14 @@
 }
 
 @utility tr-pin { @apply stroke-leg stroke-1 fill-accent; }
+
+@utility tr-pulse {
+  @apply pen-pulse stroke-2;
+  transform-box    : fill-box;
+  transform-origin : center;
+  vector-effect    : non-scaling-stroke;
+  animation        : var(--animate-tr-spread);
+}
 
 @utility tr-rail { @apply pen-faint stroke-mark-rail; }
 
@@ -176,6 +552,24 @@
   @apply pen-faint stroke-3.25;
   stroke-linecap : butt;
   stroke-opacity : 0.3;
+}
+
+@utility tr-station {
+  cursor  : pointer;
+  outline : none;
+
+  & .tr-pin { visibility: hidden; }
+
+  &[data-read] .tr-disc { @apply stroke-accent stroke-2.5; }
+
+  &[data-read] .tr-pin { visibility: visible; }
+
+  &:is(:hover, :focus-visible) .tr-halo { fill: var(--tm-raised); }
+
+  &:focus-visible .tr-disc {
+    stroke       : var(--tm-link);
+    stroke-width : var(--tm-stroke-3);
+  }
 }
 
 @utility tr-swath { stroke: none; }

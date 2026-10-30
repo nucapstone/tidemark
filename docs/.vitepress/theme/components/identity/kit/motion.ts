@@ -7,7 +7,7 @@ import { of }                                           from '../../../../lib/sh
 import * as palette                                     from '../../../../lib/shared/identity/palette.ts'
 import { SECTIONS }                                     from '../../../../lib/shared/site/registries.ts'
 import { MARKS }                                        from '../../../shared/marks.ts'
-import { MotionSwitch }                                 from '../../layout/motion.ts'
+import { MotionSwitch }                                 from '../../layout/motion.tsx'
 import { HUES, PARTS, type Scened, stepping, useParts } from './parts.ts'
 
 const RATIOS = [4.49, 5.31, 9.86] as const

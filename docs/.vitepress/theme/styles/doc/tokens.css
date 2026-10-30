@@ -1,0 +1,43 @@
+/* The hue a widget hands each part it draws, which the shape language's utilities read, registered
+   so a sheet reads it as a declared property. */
+@property --tm-hue {
+  syntax   : '*';
+  inherits : true;
+}
+
+:root {
+  --vp-c-bg      : var(--tm-page);
+  --vp-c-bg-alt  : var(--tm-sunken);
+  --vp-c-bg-elv  : var(--tm-elevated);
+  --vp-c-bg-soft : var(--tm-raised);
+
+  --vp-c-brand-1    : var(--tm-link);
+  --vp-c-brand-2    : var(--tm-deep);
+  --vp-c-brand-3    : var(--tm-toronto);
+  --vp-c-brand-soft : var(--tm-tint);
+
+  --vp-c-divider : var(--tm-rule);
+  --vp-c-text-1  : var(--tm-ink);
+  --vp-c-text-2  : var(--tm-quiet);
+  --vp-c-text-3  : var(--tm-quiet);
+
+  --vp-c-tip-1    : var(--tm-toronto-shown);
+  --vp-code-color : var(--tm-deep);
+
+  --vp-button-brand-active-bg : var(--tm-toronto-night);
+  --vp-button-brand-bg        : var(--tm-toronto);
+  --vp-button-brand-hover-bg  : var(--tm-toronto-deep);
+
+  --vp-nav-logo-height: var(--tm-space-28);
+
+  /* What a frame standing on the sheer surface lays beneath its own content, which is nothing,
+     since the surface under it is laid once. */
+  --tm-on-sheer: transparent;
+}
+
+/* Where a reader asks for more contrast, or for less transparency in a browser that reports it,
+   the sheer surface is left unset, so each widget that lays it and each frame standing on it
+   take the opaque ground its own rule names beside it. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --tm-sheer: initial; --tm-on-sheer: initial; }
+}

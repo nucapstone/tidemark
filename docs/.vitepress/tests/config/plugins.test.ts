@@ -13,7 +13,7 @@ import { Sheet }                             from '../common/sheet/sheet.ts'
 
 const DOCS   = docsDir(import.meta.url)
 const THEME  = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
-const TOKENS = readFileSync(new URL('../../theme/styles/layout/tokens.css', import.meta.url), 'utf8')
+const TOKENS = readFileSync(new URL('../../theme/styles/doc/tokens.css', import.meta.url), 'utf8')
 
 const { load, resolveId } = stylesheets()
 
@@ -76,7 +76,7 @@ describe('stylesheets', () => {
     expect(THEME.split('\n')).toContain(`import '${virtual}'`)
   })
 
-  it.each(['./styles/layout/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
+  it.each(['./styles/doc/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
     expect(resolveId(id)).toBeUndefined()
     expect(load(id)).toBeUndefined()
   })

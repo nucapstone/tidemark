@@ -279,6 +279,7 @@
 .tm-key-tile .tm-key-head {
   margin      : 0;
   line-height : var(--tm-leading-1\.55);
+  color       : var(--tm-ink);
 }
 
 .tm-key-tile .tm-key-told {

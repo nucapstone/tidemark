@@ -3,7 +3,7 @@ import { withBase }                from 'vitepress'
 import { type Ref, type VNode, h } from 'vue'
 
 import * as plateSchemas from '../../../../lib/shared/front/plate/schemas.ts'
-import { lock }          from '../../identity/emblems/browser.ts'
+import { lock }          from '../../identity/emblems/browser.tsx'
 import type { Held }     from './live.ts'
 
 /**
