@@ -5,6 +5,10 @@
 
 @utility tm-cycle-burst { @apply pen-accent stroke-1.2; }
 
+@utility tm-cycle-craft {
+  & * { vector-effect: non-scaling-stroke; }
+}
+
 @utility tm-cycle-cursor {
   @apply pen-pulse stroke-1.6;
   stroke-linecap: round;
@@ -12,7 +16,18 @@
 
 @utility tm-cycle-day { @apply fill-faint font-mono text-11; }
 
+@utility tm-cycle-edge {
+  @apply pen-accent stroke-0.75;
+  stroke-opacity : 0.55;
+  vector-effect  : non-scaling-stroke;
+}
+
 @utility tm-cycle-fan { @apply pen-accent; }
+
+@utility tm-cycle-nadir {
+  @apply pen-pulse stroke-1.2 dash-dotted;
+  stroke-linecap: round;
+}
 
 @utility tm-cycle-notch { @apply pen-sand stroke-1; }
 
@@ -22,7 +37,14 @@
 
 @utility tm-cycle-stem { @apply pen-accent stroke-1; }
 
+@utility tm-cycle-wash {
+  @apply solid-accent;
+  fill-opacity: var(--tm-half);
+}
+
 @utility tm-cycle-tally { @apply fill-ink font-mono; }
+
+@utility tm-cycle-trail { @apply pen-pulse; }
 
 @utility tm-reel-figure { @apply fill-ink font-mono text-27; }
 

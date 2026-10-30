@@ -104,7 +104,7 @@ export class Plate {
    * point nearest a place lies, which orders the places the pass reaches.
    */
   along(pass: schedule.Pass): (place: Located) => number {
-    const track = pass.track.map(point => this.#fitted([...point])! as svg.Point)
+    const track = pass.track.map(point => this.project(point))
     return place => alongOf(this.at(place), track)
   }
 
@@ -112,7 +112,7 @@ export class Plate {
    * Where a place stands on the plate.
    */
   at(place: Located): svg.Point {
-    return this.#fitted(lonLat(place))! as svg.Point
+    return this.project(lonLat(place))
   }
 
   /**
@@ -156,5 +156,12 @@ export class Plate {
         svg.el('rect', { height: svg.fmt(down), width: svg.fmt(across), x: svg.fmt(left), y: svg.fmt(high) })
       ])
     ].join('')
+  }
+
+  /**
+   * Where a longitude and latitude pair stands on the plate.
+   */
+  project(point: svg.Point): svg.Point {
+    return this.#fitted([...point])! as svg.Point
   }
 }

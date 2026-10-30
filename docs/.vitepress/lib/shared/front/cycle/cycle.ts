@@ -64,7 +64,7 @@ export class Cycle {
       return {
         age     : this.opening ? Infinity : time - landing,
         landing : landing,
-        line    : this.#lined(landing),
+        line    : this.#since(landing, spec.fan.fade),
         number  : flight.number,
         order   : order,
         place   : network.place(station)
@@ -164,6 +164,15 @@ export class Cycle {
   }
 
   /**
+   * How many days ago `flight` flew, below zero before it flies, reading the
+   * cycle as a loop over the stretch from its lines' lead before it to `after`
+   * days past it.
+   */
+  flown(flight: Flight, after: number): number {
+    return this.#since(flight.day, after)
+  }
+
+  /**
    * Every moment of lap `lap`, `seconds` apart, as the widget's clock reaches
    * them stepping on from now one frame at a time.
    */
@@ -183,18 +192,17 @@ export class Cycle {
   }
 
   /**
-   * How many days ago a ring landing on `landing` landed, as its pass's line
-   * to it reads the cycle as a loop. A ring landing early in the next lap has
-   * its line set off in this lap's close, and from lap 2 on, a ring that landed
-   * late in the lap before has its line fade on into this one, while the
-   * opening lap draws no line to a ring it drew settled.
+   * How many days ago `day` came round, reading the cycle as a loop over the
+   * stretch from the fan's lead before it to `after` days past it. A day early
+   * in the next lap comes round in this lap's close, and from lap 2 on, a day
+   * late in the lap before stays that recent into this one, while the opening
+   * lap reads every day as long past, since the page drew it settled.
    */
-  #lined(landing: number): number {
-    const { fade, lead } = this.#spec.fan
-    const { length }     = this.network
-    const since          = this.time - landing
-    if (since > length - lead) return since - length
-    if (this.lap > 1 && since + length < fade) return since + length
+  #since(day: number, after: number): number {
+    const { length } = this.network
+    const since      = this.time - day
+    if (since > length - this.#spec.fan.lead) return since - length
+    if (this.lap > 1 && since + length < after) return since + length
     return this.opening ? Infinity : since
   }
 }

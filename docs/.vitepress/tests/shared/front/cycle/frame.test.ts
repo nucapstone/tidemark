@@ -6,7 +6,7 @@ import { Frame }    from '../../../../lib/shared/front/cycle/frame.ts'
 import { Layout }   from '../../../../lib/shared/front/cycle/layout.ts'
 import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
-import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as schemas from '../../../../lib/shared/front/cycle/schemas.ts'
 import * as markup  from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
@@ -18,7 +18,7 @@ const POINTED = NETWORK.most[0]!
  * A moment in the stretch before the third pass, long after the second's rings
  * have landed and before the third's lines set off.
  */
-const QUIET   = NETWORK.flights[2]!.day - SETTLING.fan.lead - 0.01
+const QUIET   = NETWORK.flights[2]!.day - schemas.SETTLING.fan.lead - 0.01
 
 /**
  * Every element one of a frame's layers draws, with the class and the
@@ -92,6 +92,16 @@ const lineReadings = (time: number): { opacity: number, points: number[] } => {
   }
 }
 
+/**
+ * How many washes and edges a frame drawn `time` days into the cycle lays
+ * on the plate where the ruler marks the day by `playhead`.
+ */
+const lit = (time: number, playhead: schemas.Playhead = 'swaths'): number[] => {
+  const frame = new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time) }, schemas.headed(playhead))
+  const held  = markup.elementsIn(frame.swaths)
+  return ['tm-cycle-wash', 'tm-cycle-edge'].map(part => markup.partsOf(held, part).length)
+}
+
 describe('the frame while nothing moves', () => {
   const frame = framed()
 
@@ -114,7 +124,7 @@ describe('the frame for a place pointed at', () => {
     expect(ink(frame.dots).filter(([, opacity]) => opacity === undefined))
       .toStrictEqual([[POINTED.station, undefined]])
     expect(new Set(ink(frame.rings).filter(([station]) => station !== POINTED.station).map(([, opacity]) => opacity)))
-      .toStrictEqual(new Set([String(SETTLING.marks.dim)]))
+      .toStrictEqual(new Set([String(schemas.SETTLING.marks.dim)]))
   })
 
   it('draws every ring settled, holding the cycle it was running, and says what the card says of the place', () => {
@@ -140,21 +150,21 @@ describe('the frame for a place the keyboard’s focus holds', () => {
 describe('a ring as the cycle runs', () => {
   it('draws a ring as it lands wider and fainter than it settles', () => {
     const landing = ringReadings(FIRST.day + 0.2)
-    const settled = ringReadings(FIRST.day + SETTLING.rings.arrive)
+    const settled = ringReadings(FIRST.day + schemas.SETTLING.rings.arrive)
     expect(landing[0]).toBeGreaterThan(settled[0]!)
     expect(landing[1]).toBeLessThan(settled[1]!)
   })
 
   it.each([
     {
-      at   : FIRST.day + SETTLING.rings.arrive / 2,
-      is   : Number(fixed(smoothstep(SETTLING.rings.ink / 2), 3)),
+      at   : FIRST.day + schemas.SETTLING.rings.arrive / 2,
+      is   : Number(fixed(smoothstep(schemas.SETTLING.rings.ink / 2), 3)),
       read : 'stroke-opacity',
       said : 'inks a ring in faster than it drifts in, nearly full halfway through its arrival'
     },
     {
-      at   : NETWORK.length - SETTLING.rings.leave / 2,
-      is   : expect.closeTo(LAYOUT.ring(0) * (1 + SETTLING.rings.carry / 2), 0),
+      at   : NETWORK.length - schemas.SETTLING.rings.leave / 2,
+      is   : expect.closeTo(LAYOUT.ring(0) * (1 + schemas.SETTLING.rings.carry / 2), 0),
       read : 'r',
       said : 'carries a settled ring out past its own radius halfway through the close'
     }
@@ -182,7 +192,7 @@ describe('a count as the cycle runs', () => {
 
   it('raises the count of rings a place has taken so far this cycle', () => {
     const second = NETWORK.flightsOver(POINTED)[1]!
-    const cycle  = new Cycle(NETWORK, second.landing(POINTED.station, SETTLING.fan.spread) + 0.05)
+    const cycle  = new Cycle(NETWORK, second.landing(POINTED.station, schemas.SETTLING.fan.spread) + 0.05)
     expect(framed({ cycle }).tallies).toMatch(new RegExp(`data-station="${POINTED.station}"[^>]*>2</text>`, 'u'))
   })
 })
@@ -190,7 +200,7 @@ describe('a count as the cycle runs', () => {
 describe('the fan as the cycle runs', () => {
   it('fans a line from the pass’s pin to each place before its ring lands, and lets it fade after', () => {
     const fan = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
-    const { lead } = SETTLING.fan
+    const { lead } = schemas.SETTLING.fan
     expect(fan(FIRST.day - lead / 2).length).toBeGreaterThan(0)
     expect(fan(FIRST.day - lead - 0.01)).toHaveLength(0)
     expect(fan(QUIET)).toHaveLength(0)
@@ -205,7 +215,7 @@ describe('the fan as the cycle runs', () => {
   })
 
   it('draws each line on from its pin as it sets off, and fades it once its ring has landed', () => {
-    const { fade, lead, opacity }    = SETTLING.fan
+    const { fade, lead, opacity }    = schemas.SETTLING.fan
     const [setting, landing, fading] = [
       lineReadings(FIRST.day - lead * 0.75), lineReadings(FIRST.day), lineReadings(FIRST.day + fade / 2)
     ]
@@ -214,7 +224,7 @@ describe('the fan as the cycle runs', () => {
   })
 
   it('draws a line set off partway as the part of its whole curve up to the share it has reached', () => {
-    const { lead }         = SETTLING.fan
+    const { lead }         = schemas.SETTLING.fan
     const time             = FIRST.day - lead * 0.75
     const [from, turn, to] = [0, 2, 4].map(at => lineReadings(FIRST.day).points.slice(at, at + 2))
     const share            = smoothstep((new Cycle(NETWORK, time).rings[0]!.line + lead) / lead)
@@ -227,8 +237,8 @@ describe('the fan as the cycle runs', () => {
 
 describe('the fan across the loop', () => {
   it('sets the first pass’s lines off in the close of the lap before, so none starts partway', () => {
-    const early = NETWORK.length - (SETTLING.fan.lead - FIRST.day) / 2
-    expect(FIRST.day).toBeLessThan(SETTLING.fan.lead)
+    const early = NETWORK.length - (schemas.SETTLING.fan.lead - FIRST.day) / 2
+    expect(FIRST.day).toBeLessThan(schemas.SETTLING.fan.lead)
     expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early) }).fan(RULER)).length).toBeGreaterThan(0)
     expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early, 0) }).fan(RULER)).length).toBeGreaterThan(0)
   })
@@ -242,7 +252,7 @@ describe('the fan across the loop', () => {
       .filter(([d]) => d.startsWith(ends[0]!))
       .filter(([d]) => d.endsWith(ends[1]!))
       .map(([, opacity]) => opacity)
-    const faded = late.landing + SETTLING.fan.fade - NETWORK.length
+    const faded = late.landing + schemas.SETTLING.fan.fade - NETWORK.length
     const [before, after] = [shade(NETWORK.length - 0.005, 2)[0]!, shade(0.005, 3)[0]!]
     expect([after > 0, after < before]).toStrictEqual([true, true])
     expect([shade(faded + 0.01, 3), shade(0.005, 1)]).toStrictEqual([[], []])
@@ -250,6 +260,20 @@ describe('the fan across the loop', () => {
 
   it('fans no line as the opening lap’s close begins, whose rings the page drew settled', () => {
     expect(framed({ cycle: Cycle.closing(NETWORK) }).fan(RULER)).toBe('')
+  })
+})
+
+describe('the half swaths the craft lights on the plate', () => {
+  it('lights a pass’s half swaths from as its lines set off to as its last ring lands', () => {
+    const landed          = NETWORK.flights[1]!.day + schemas.SETTLING.fan.spread + 0.01
+    const [washes, edges] = lit(FIRST.day)
+    expect([washes! > 0, edges]).toStrictEqual([true, washes])
+    expect([lit(QUIET), lit(landed)]).toStrictEqual([[0, 0], [0, 0]])
+  })
+
+  it('lights none where the ruler marks the day with its bar, or while nothing moves', () => {
+    expect([lit(FIRST.day, 'bar'), new Frame(NETWORK, LAYOUT, {}, schemas.headed('swaths')).swaths])
+      .toStrictEqual([[0, 0], ''])
   })
 })
 

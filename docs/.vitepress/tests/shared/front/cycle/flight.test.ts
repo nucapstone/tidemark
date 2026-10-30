@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Network }   from '../../../../lib/shared/front/cycle/network.ts'
 import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
+import * as markup   from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 
@@ -40,5 +41,41 @@ describe('when a pass’s rings land', () => {
 
   it('lands every ring at once where the pass spreads them over no time', () => {
     expect(new Set(flight.covers.map(station => flight.landing(station, 0)))).toStrictEqual(new Set([flight.day]))
+  })
+})
+
+describe('a pass’s half swaths as it sweeps over the plate', () => {
+  const shown = { height: NETWORK.plate.height, top: 0 }
+
+  /**
+   * How far down the plate the lit stretch of each of the pass's half swaths
+   * runs `share` of the way through its sweep, from its top to its foot.
+   */
+  const lit = (north: boolean, share: number): number[][] => {
+    const flight = NETWORK.flights.find(one => one.north === north)!
+    return flight.swept(share, shown)
+      .map(({ wash }) => markup.numbersOf(wash).filter((_, index) => index % 2 === 1))
+      .map(downs => [Math.min(...downs), Math.max(...downs)])
+  }
+
+  it.each([0, 1])('lights none of either half swath %i of the way through', share => {
+    expect([lit(true, share), lit(false, share)]).toStrictEqual([[], []])
+  })
+
+  it.each([
+    ['north', true, [shown.height / 2, shown.height]],
+    ['south', false, [0, shown.height / 2]]
+  ] as const)('sweeps a pass flying %s on from the edge it comes on at', (_, north, span) => {
+    expect(lit(north, 0.25)).toStrictEqual([span, span])
+  })
+
+  it('lights neither half swath where the part a drawing shows lies wholly past the swaths', () => {
+    expect(NETWORK.flights[0]!.swept(0.5, { height: shown.height, top: 10 * shown.height })).toStrictEqual([])
+  })
+
+  it('lights both half swaths over the whole plate midway, as their edges beside the area between', () => {
+    const swept = NETWORK.flights[0]!.swept(0.5, shown)
+    expect(swept.map(({ edges, wash }) => [wash.endsWith('Z'), edges.includes('Z')]))
+      .toStrictEqual([[true, false], [true, false]])
   })
 })

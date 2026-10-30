@@ -8,7 +8,7 @@ import { dot, gapAt, ringAt, seated } from './marks.ts'
 import type { Network }               from './network.ts'
 import type { Ruler }                 from './ruler.ts'
 import { Said }                       from './said.ts'
-import { SETTLING, type Settling }    from './schemas.ts'
+import * as schemas                   from './schemas.ts'
 
 /**
  * What the widget shows: the place a reader points at, and whether the
@@ -29,10 +29,10 @@ const between = ([fromX, fromY]: svg.Point, [toX, toY]: svg.Point, share: number
 
 /**
  * One frame of the network's cycle, laid out as `layout` measures the widget,
- * with every mark it draws over the plate, the fan's lines, the ruler's
- * marks, and what the card says. A place a reader points at keeps its ink
- * while every other takes `dim` of it, and a place the keyboard's focus holds
- * also stands on the gauge map's seat.
+ * with every mark it draws over the plate, the half swaths the ruler's playhead
+ * lights there, the fan's lines, the ruler's marks, and what the card says. A
+ * place a reader points at keeps its ink while every other takes `dim` of it,
+ * and a place the keyboard's focus holds also stands on the gauge map's seat.
  */
 export class Frame {
   readonly layout  : Layout
@@ -42,13 +42,13 @@ export class Frame {
   readonly #held    : Place | undefined
   readonly #pointed : Place | undefined
   readonly #running : Cycle | undefined
-  readonly #spec    : Settling
+  readonly #spec    : schemas.Settling
 
   constructor(
     network                     : Network,
     layout                      : Layout,
-    { cycle, focused, pointed } : Moment   = {},
-    spec                        : Settling = SETTLING
+    { cycle, focused, pointed } : Moment           = {},
+    spec                        : schemas.Settling = schemas.SETTLING
   ) {
     this.layout   = layout
     this.network  = network
@@ -101,6 +101,24 @@ export class Frame {
     const { card } = this.#spec
     if (this.#pointed) return Said.pointing(this.network, this.#pointed, card)
     return this.#running ? Said.moving(this.#running, card) : Said.resting(this.network, card)
+  }
+
+  /**
+   * The two half swaths of each pass the craft flies over, where the ruler's
+   * playhead lights them on the plate. A pass's two are lit over a stretch of
+   * the plate that sweeps on from the edge the pass comes on at as its lines
+   * set off, and off past the edge it leaves by as its last ring lands.
+   */
+  get swaths(): string {
+    const cycle = this.#running
+    if (!cycle || !schemas.PLAYHEADS[this.#spec.ruler.playhead].lights) return ''
+    const { lead, spread } = this.#spec.fan
+    return this.network.flights
+      .flatMap(flight =>
+        flight.swept((cycle.flown(flight, spread) + lead) / (lead + spread), this.layout.shown))
+      .map(({ edges, wash }) => svg.el('path', { class: 'tm-cycle-wash', d: wash })
+        + svg.el('path', { class: 'tm-cycle-edge', d: edges }))
+      .join('')
   }
 
   /**

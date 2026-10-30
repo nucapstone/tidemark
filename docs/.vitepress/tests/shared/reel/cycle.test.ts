@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { Cycle }           from '../../../lib/shared/front/cycle/cycle.ts'
-import { Network }         from '../../../lib/shared/front/cycle/network.ts'
-import { Said }            from '../../../lib/shared/front/cycle/said.ts'
-import { played, readout } from '../../../lib/shared/reel/cycle.ts'
-import { REELING }         from '../../../lib/shared/reel/schemas.ts'
-import * as markup         from '../../common/harness/markup.ts'
-import { framesOf }        from '../../common/reel/frames.ts'
-
-const MOMENTS = played(REELING.delay)
+import { Cycle }    from '../../../lib/shared/front/cycle/cycle.ts'
+import { Network }  from '../../../lib/shared/front/cycle/network.ts'
+import { Said }     from '../../../lib/shared/front/cycle/said.ts'
+import { SETTLING } from '../../../lib/shared/front/cycle/schemas.ts'
+import { readout }  from '../../../lib/shared/reel/cycle.ts'
+import * as markup  from '../../common/harness/markup.ts'
+import { framesOf } from '../../common/reel/frames.ts'
 
 /**
  * The words `marks` sets, in the order it sets them.
@@ -17,18 +15,6 @@ function words(marks: string): string[] {
   const held = markup.elementsIn(marks)
   return markup.wordsIn(held, held[0]!.node, 'text')
 }
-
-describe('the lap a reel plays', () => {
-  it('plays the lap after the one the page opens on, the first that runs as every lap after it', () => {
-    expect(new Set(MOMENTS.map(({ lap }) => lap))).toStrictEqual(new Set([2]))
-  })
-
-  it('steps on one frame at a time from the lap’s start to its close, never wrapping inside it', () => {
-    const times = MOMENTS.map(({ time }) => time)
-    expect([times[0]! < 0.1, times.slice(1).every((time, index) => time > times[index]!)])
-      .toStrictEqual([true, true])
-  })
-})
 
 describe('the readout beside the plate', () => {
   const cycle = new Cycle(new Network(), 8)
@@ -49,5 +35,18 @@ describe('the two takes of the cycle', () => {
     const [fan, rings] = (['fan', 'rings'] as const).map(name => framesOf(name)[0]!)
     const ruled        = [fan, rings].map(frame => frame!.marks.join('').includes('tm-cycle-axis'))
     expect([fan!.box[3] > rings!.box[3], ...ruled]).toStrictEqual([true, true, false])
+  })
+})
+
+describe('the fan’s playheads', () => {
+  it.each([
+    ['fan', 0, false],
+    ['nadir', SETTLING.ruler.craft.lane, true],
+    ['swaths', SETTLING.ruler.craft.lane, true],
+    ['trail', 0, true]
+  ] as const)('stands the %s take %i above the fan, with a craft where it flies one', (name, lane, craft) => {
+    const [frame] = framesOf(name)
+    expect([frame!.box[3] - framesOf('fan')[0]!.box[3], frame!.marks.join('').includes('tm-cycle-craft')])
+      .toStrictEqual([lane, craft])
   })
 })

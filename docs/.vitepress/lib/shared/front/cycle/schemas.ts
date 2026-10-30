@@ -1,3 +1,5 @@
+import { BEAM, type Swath } from '../../drawing/schemas.ts'
+
 /**
  * The card beside the plate, whose strip draws a pass's places `strip` wide
  * in cells `cell` high, an anchor's cell under a dot of radius `anchor`, and
@@ -24,6 +26,28 @@ interface Clock {
   hurry : number
   quiet : number
   speed : number
+}
+
+/**
+ * The craft that flies along the ruler in place of its bar, the satellite the
+ * site's scenes draw, at `scale` of their size, the rule's days running `inset`
+ * in from each end so the craft stays inside the ruler at either end. Flying
+ * over the ruler, it holds a lane `lane` high above the ruler's marks, its two
+ * half swaths opening onto the rule as the scenes' `beam` scaled with it where
+ * it draws them. On the rule, the craft is drawn `small` with its middle `ride`
+ * above the rule, the days it has flown in the last `trail` lit behind it in
+ * `steps` steps, up to `wake` wide at the craft.
+ */
+interface Craft {
+  beam  : Swath
+  inset : number
+  lane  : number
+  ride  : number
+  scale : number
+  small : number
+  steps : number
+  trail : number
+  wake  : number
 }
 
 /**
@@ -58,6 +82,17 @@ export interface Fitting {
 }
 
 /**
+ * What a playhead draws beyond its mark of the day: whether it flies the
+ * craft, whether that craft flies over the ruler in a lane above its marks,
+ * and whether it lights each pass's half swaths on the plate.
+ */
+interface Heading {
+  aloft  : boolean
+  craft  : boolean
+  lights : boolean
+}
+
+/**
  * The marks on the plate, in pixels on the screen. A gauge stands as a dot of
  * radius `dot`, never under `least` of it, its stroke `stroke` of its radius,
  * and a gauge no pass covers stands in a dashed halo of radius `gap`. Its ring
@@ -79,6 +114,8 @@ export interface Marks {
   type   : number
   wide   : number
 }
+
+export type Playhead = keyof typeof PLAYHEADS
 
 /**
  * How each ring settles on its gauge. It drifts in from `drift` radii beyond
@@ -110,26 +147,29 @@ interface Rings {
  * keep that distance. A pin stands lit at `lit.rest` while nothing moves, at
  * `lit.waiting` before its pass flies, and at `lit.flown` once it has, plus
  * the rest of the way to fully lit fading by `lit.fades` a day after it flies.
- * The cursor runs from `cursor[0]` to `cursor[1]` down, and as a pass flies a
- * ring bursts from its pin over `burst.days` days, from `burst.from` across to
- * `burst.from + burst.grow`.
+ * The day the cycle has reached is marked by its `playhead`, the bar of which
+ * runs from `cursor[0]` to `cursor[1]` down, and the `craft` of which flies
+ * along the rule. As a pass flies, a ring bursts from its pin over
+ * `burst.days` days, from `burst.from` across to `burst.from + burst.grow`.
  */
 export interface Ruling {
-  burst  : { days: number, from: number, grow: number }
-  close  : number
-  cursor : readonly [number, number]
-  dated  : number
-  height : number
-  inset  : number
-  least  : number
-  lit    : { fades: number, flown: number, rest: number, waiting: number }
-  named  : { cap: number, far: number, near: number }
-  north  : number
-  nudge  : number
-  pin    : { grow: number, radius: number }
-  rule   : number
-  south  : number
-  tick   : { short: number, tall: number }
+  burst    : { days: number, from: number, grow: number }
+  close    : number
+  craft    : Craft
+  cursor   : readonly [number, number]
+  dated    : number
+  height   : number
+  inset    : number
+  least    : number
+  lit      : { fades: number, flown: number, rest: number, waiting: number }
+  named    : { cap: number, far: number, near: number }
+  north    : number
+  nudge    : number
+  pin      : { grow: number, radius: number }
+  playhead : Playhead
+  rule     : number
+  south    : number
+  tick     : { short: number, tall: number }
 }
 
 /**
@@ -146,6 +186,19 @@ export interface Settling {
   ruler : Ruling
 }
 
+/**
+ * How the ruler can mark the day the cycle has reached. The `bar` draws a bar
+ * across the rule, `nadir` flies the craft over the ruler above its nadir line
+ * dropping to the bar, `swaths` flies it there above its two half swaths,
+ * which open onto the rule beneath it and light on the plate, and `trail`
+ * draws it small on the rule with the days it has just flown lit behind it.
+ */
+export const PLAYHEADS = {
+  bar    : { aloft: false, craft: false, lights: false },
+  nadir  : { aloft: true,  craft: true,  lights: false },
+  swaths : { aloft: true,  craft: true,  lights: true  },
+  trail  : { aloft: false, craft: true,  lights: false }
+} as const satisfies Readonly<Record<string, Heading>>
 export const SETTLING: Settling = {
   card  : { anchor: 1.8, cell: 12, gap: 7, settled: 0.6, settling: 2.4, strip: 300, ticks: 300 },
   clock : { hurry: 3.2, quiet: 1.8, speed: 1.6 },
@@ -168,20 +221,39 @@ export const SETTLING: Settling = {
   },
 
   ruler: {
-    burst  : { days: 1.2, from: 5, grow: 13 },
-    close  : 28,
-    cursor : [20, 72],
-    dated  : 104,
-    height : 106,
-    inset  : 18,
-    least  : 260,
-    lit    : { fades: 1.2, flown: 0.55, rest: 0.7, waiting: 0.06 },
-    named  : { cap: 7, far: 21, near: 11 },
-    north  : 26,
-    nudge  : 4,
-    pin    : { grow: 1.8, radius: 3.6 },
-    rule   : 46,
-    south  : 66,
-    tick   : { short: 2.5, tall: 5 }
+    burst    : { days: 1.2, from: 5, grow: 13 },
+    close    : 28,
+    cursor   : [20, 72],
+    dated    : 104,
+    height   : 106,
+    inset    : 18,
+    least    : 260,
+    lit      : { fades: 1.2, flown: 0.55, rest: 0.7, waiting: 0.06 },
+    named    : { cap: 7, far: 21, near: 11 },
+    north    : 26,
+    nudge    : 4,
+    pin      : { grow: 1.8, radius: 3.6 },
+    playhead : 'bar',
+    rule     : 46,
+    south    : 66,
+    tick     : { short: 2.5, tall: 5 },
+    craft    : {
+      beam  : BEAM,
+      inset : 32,
+      lane  : 40,
+      ride  : 6,
+      scale : 0.45,
+      small : 0.38,
+      steps : 16,
+      trail : 5,
+      wake  : 4
+    }
   }
 }
+
+/**
+ * The settings `spec` sets, with the ruler marking the cycle's day by
+ * `playhead`.
+ */
+export const headed = (playhead: Playhead, spec: Settling = SETTLING): Settling =>
+  ({ ...spec, ruler: { ...spec.ruler, playhead } })

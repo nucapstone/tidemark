@@ -94,11 +94,11 @@
 }
 
 /* Every pen line a pass draws, in the passes' apricot. */
-:is(.tm-cycle-fan, .tm-cycle-key-line, .tm-cycle-stem, .tm-cycle-pin, .tm-cycle-burst) {
+:is(.tm-cycle-fan, .tm-cycle-key-line, .tm-cycle-stem, .tm-cycle-pin, .tm-cycle-burst, .tm-cycle-edge) {
   stroke: var(--tr-accent);
 }
 
-:is(.tm-cycle-fan, .tm-cycle-key-line, .tm-cycle-burst) { fill: none; }
+:is(.tm-cycle-fan, .tm-cycle-key-line, .tm-cycle-burst, .tm-cycle-edge) { fill: none; }
 
 /* The ruler holds the one height its drawing sets at every width, so nothing beneath it moves as the
    page lays it out. */
@@ -132,14 +132,34 @@
 
 .tm-cycle-stem { stroke-width: 1; }
 
-.tm-cycle-pin { fill: var(--tr-accent); }
+:is(.tm-cycle-pin, .tm-cycle-wash) { fill: var(--tr-accent); }
 
-:is(.tm-cycle-pin, .tm-cycle-burst) { stroke-width: 1.2; }
+:is(.tm-cycle-pin, .tm-cycle-burst, .tm-cycle-nadir) { stroke-width: 1.2; }
+
+/* Every mark of the day the cycle has reached, in the pulse of a reading taken. */
+:is(.tm-cycle-cursor, .tm-cycle-nadir, .tm-cycle-trail) { stroke: var(--tr-pulse); }
 
 .tm-cycle-cursor {
-  stroke         : var(--tr-pulse);
   stroke-width   : 1.6;
   stroke-linecap : round;
+}
+
+/* The craft keeps the scenes' pen weight at the size the ruler draws it. */
+.tm-cycle-craft * { vector-effect: non-scaling-stroke; }
+
+.tm-cycle-nadir {
+  stroke-dasharray : var(--tm-dash-dotted);
+  stroke-linecap   : round;
+}
+
+/* A half swath the craft reads through, beneath it on the ruler and lit on the plate as its pass
+   flies, a faint wash between its two edges. */
+.tm-cycle-wash { fill-opacity: var(--tm-half); }
+
+.tm-cycle-edge {
+  stroke-opacity : 0.55;
+  stroke-width   : var(--tm-stroke-0\.75);
+  vector-effect  : non-scaling-stroke;
 }
 
 /* The side holds the title over the line told under it, one height whatever they say, above the

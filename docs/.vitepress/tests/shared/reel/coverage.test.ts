@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { SETTLING }      from '../../../lib/shared/front/cycle/schemas.ts'
 import { SWEPT, spanOf } from '../../../lib/shared/reel/coverage.ts'
-import { played }        from '../../../lib/shared/reel/cycle.ts'
+import { played }        from '../../../lib/shared/reel/filmed.ts'
 import { REELING }       from '../../../lib/shared/reel/schemas.ts'
 import { HALVES }        from '../../../lib/shared/schedule/schedule.ts'
 import * as markup       from '../../common/harness/markup.ts'

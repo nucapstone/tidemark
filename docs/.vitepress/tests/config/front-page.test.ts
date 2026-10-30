@@ -6,6 +6,7 @@ import { SERVICES }                         from '../../lib/shared/front/team/sc
 import { FRONT_KEY, type Front }            from '../../lib/shared/site/content-schemas.ts'
 import { projectFacts }                     from '../../lib/shared/site/manifest.ts'
 import { plates as read }                   from '../common/front/front.ts'
+import * as pages                           from '../common/site/pages.ts'
 
 interface Linked { link: string }
 
@@ -15,6 +16,15 @@ const { address, glyphs: drawn, plates } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   withFrontPage({ frontmatter, relativePath }, import.meta.url, read)
+
+/**
+ * The sentence of `markdown` crediting the Coastal Dynamics Lab, as its words
+ * with each link's address left out.
+ */
+const credit = (markdown: string): string | undefined => markdown
+  .replaceAll(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
+  .split(/(?<=\.)\s+/u)
+  .find(sentence => sentence.startsWith('The Coastal Dynamics Lab'))
 
 describe('withFrontPage', () => {
   it('gives the front page the home layout, keeping what the page itself set', () => {
@@ -36,6 +46,16 @@ describe('the front page', () => {
 
   it('carries no cards of its own, so the strip’s key runs straight into First Soundings', () => {
     expect(front).not.toHaveProperty('features')
+  })
+
+  it('credits the Coastal Dynamics Lab with the network and its water levels as the README does', () => {
+    const [page, readme] = [pages.markdownOf('index.md'), pages.README].map(credit)
+    expect([page, readme?.includes('publishes the water levels')]).toStrictEqual([readme, true])
+  })
+
+  it('shares the README’s name for what SWOT measures, the one the methods pages use', () => {
+    const texts = [pages.README, pages.markdownOf('methods/heights.md')]
+    expect(texts.map(text => text.includes('sea surface height'))).toStrictEqual([true, true])
   })
 })
 

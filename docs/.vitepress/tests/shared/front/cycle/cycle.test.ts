@@ -58,6 +58,29 @@ describe('each ring’s line read across the loop', () => {
   })
 })
 
+describe('how long ago a pass flew, read across the loop', () => {
+  it('counts the days since a pass flew within a lap, below zero before it flies', () => {
+    expect([1, -1].map(off => new Cycle(NETWORK, WIDEST.day + off).flown(WIDEST, 2)))
+      .toStrictEqual([1, -1])
+  })
+
+  it('counts the first pass as about to fly in the close of the lap before', () => {
+    const close = NETWORK.length - (fan.lead - FIRST.day) / 2
+    expect(new Cycle(NETWORK, close).flown(FIRST, 2)).toBeCloseTo(close - FIRST.day - NETWORK.length)
+  })
+
+  it('carries the last pass into the next lap only once a lap before has drawn it', () => {
+    const early = 0.2
+    expect(LAST.day + 2 - NETWORK.length).toBeGreaterThan(early)
+    expect([new Cycle(NETWORK, early, 2).flown(LAST, 2), new Cycle(NETWORK, early, 1).flown(LAST, 2)])
+      .toStrictEqual([early - LAST.day + NETWORK.length, early - LAST.day])
+  })
+
+  it('reads every pass as long flown on the opening lap', () => {
+    expect(new Cycle(NETWORK, WIDEST.day, 0).flown(WIDEST, 2)).toBe(Infinity)
+  })
+})
+
 describe('the clock', () => {
   it('runs at its speed while a pass flies near', () => {
     expect(new Cycle(NETWORK, FIRST.day).advanced(0.1).time).toBeCloseTo(FIRST.day + 0.1 * clock.speed)

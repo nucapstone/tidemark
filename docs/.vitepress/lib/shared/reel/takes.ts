@@ -1,5 +1,5 @@
 import { COVERAGE }  from './coverage.ts'
-import { FAN, RINGS } from './cycle.ts'
+import * as cycle    from './cycle.ts'
 import type { Take } from './frames.ts'
 import { TIDE_SUM }  from './sum.ts'
 
@@ -10,9 +10,12 @@ type TakeName = keyof typeof TAKES
  */
 export const TAKES = {
   coverage : COVERAGE,
-  fan      : FAN,
-  rings    : RINGS,
-  tide     : TIDE_SUM
+  fan      : cycle.FAN,
+  nadir    : cycle.NADIR,
+  rings    : cycle.RINGS,
+  swaths   : cycle.SWATHS,
+  tide     : TIDE_SUM,
+  trail    : cycle.TRAIL
 } as const satisfies Readonly<Record<string, Take>>
 /**
  * The take the README opens on.

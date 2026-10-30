@@ -6,7 +6,8 @@ import { SETTLING, type Settling } from '../front/cycle/schemas.ts'
 import * as network                from '../schedule/network.ts'
 import { PLATE }                   from '../schedule/ring.ts'
 import { HALVES }                  from '../schedule/schedule.ts'
-import { played, readout }         from './cycle.ts'
+import { readout }                 from './cycle.ts'
+import { played }                  from './filmed.ts'
 import { Framing, type Take }      from './frames.ts'
 
 /**
