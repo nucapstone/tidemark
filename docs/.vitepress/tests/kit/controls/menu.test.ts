@@ -2,7 +2,7 @@
 import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
-import { after, focusing }               from '../../common/harness/mounting.ts'
+import { FRAME, after, focusing }        from '../../common/harness/mounting.ts'
 import { UNPICKED, menu, settled, test } from '../../common/kit/menu.ts'
 
 /**
@@ -66,7 +66,7 @@ describe('the list a menu opens', () => {
     expect(list.findAll('[role=group]').map(group => group.find('.tm-menu-group').text()))
       .toStrictEqual(['Covered by 2 passes', 'Covered by no pass'])
     expect(list.attributes('aria-activedescendant')).toBe(list.find('[data-highlighted]').attributes('id'))
-    await after(16)
+    await after(FRAME)
     expect(document.activeElement).toBe(list.element)
   })
 })
@@ -150,7 +150,7 @@ describe('picking from the list and closing it', () => {
     await chip.trigger('click')
     await press('ArrowDown')
     await press(key)
-    await after(16)
+    await after(FRAME)
     expect([picked.value, open()]).toStrictEqual(['bath', false])
     expect(previews.at(-1)).toBeUndefined()
     expect(document.activeElement).toBe(chip.element)
@@ -159,9 +159,9 @@ describe('picking from the list and closing it', () => {
   test('closes on Escape without picking, back onto the chip', async () => {
     const { chip, open, picked, press } = menu()
     await chip.trigger('click')
-    await after(16)
+    await after(FRAME)
     await press('Escape')
-    await after(16)
+    await after(FRAME)
     expect([picked.value, open()]).toStrictEqual(['portland', false])
     expect(document.activeElement).toBe(chip.element)
   })
@@ -196,10 +196,10 @@ describe('where the list scrolls', () => {
     await settled()
     list.element.scrollTop = 0
     await press('End')
-    await after(16)
+    await after(FRAME)
     expect(list.element.scrollTop).toBe(60)
     await press('Home')
-    await after(16)
+    await after(FRAME)
     expect(list.element.scrollTop).toBe(0)
   })
 
@@ -210,7 +210,7 @@ describe('where the list scrolls', () => {
     await settled()
     list.element.scrollTop = 7
     await shown.findAll('.tm-menu-option')[2]!.trigger('pointermove', { pointerType: 'mouse' })
-    await after(16)
+    await after(FRAME)
     expect(list.element.scrollTop).toBe(7)
   })
 

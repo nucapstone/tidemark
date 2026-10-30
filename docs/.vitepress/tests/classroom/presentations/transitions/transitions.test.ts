@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { describe, expect } from 'vitest'
+import { describe, expect }      from 'vitest'
 
-import { SLIDES }           from '../../../../../classroom/presentations/1.0/slides/slides.ts'
-import { SOUNDS }           from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
-import { GAPS }             from '../../../../../classroom/presentations/1.0/transitions/transitions.ts'
-import { run }              from '../../../../../classroom/presentations/transition/transition.ts'
-import { after, holding }   from '../../../common/harness/mounting.ts'
-import { hearing, tonesOf } from '../../../common/presentations/audio.ts'
+import { SLIDES }                from '../../../../../classroom/presentations/1.0/slides/slides.ts'
+import { SOUNDS }                from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
+import { GAPS }                  from '../../../../../classroom/presentations/1.0/transitions/transitions.ts'
+import { run }                   from '../../../../../classroom/presentations/transition/transition.ts'
+import { FRAME, after, holding } from '../../../common/harness/mounting.ts'
+import { hearing, tonesOf }      from '../../../common/presentations/audio.ts'
 import { PLAYED_THROUGH, broken, framed, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -45,7 +45,7 @@ describe('each transition', () => {
         return [...seen, ...[...frame.querySelectorAll('svg')].flatMap(broken)]
       }, Promise.resolve([]))
       const veiled = frame.querySelector('.tk-veil') !== null
-      await after(take.duration)
+      await after(take.duration / 4 + FRAME)
       await running
       const left = [frame.querySelector('.tk-veil'), incoming.style.clipPath, outgoing.style.opacity]
       expect([odd, veiled, left, audio.tones()]).toStrictEqual([

@@ -53,7 +53,7 @@ The CI rows, each a `mise run` of one task:
 - The rows and `repo:verify` list the same tasks in two homes, which the audit's `RowCheck` holds in sync
 - The `🛟 Access` row runs `axe-core`'s default rules through `@axe-core/playwright` over every page `site:build` writes, once under each color scheme with the reader's choice stored where VitePress keeps it and motion reduced, in the headless Chromium shell `playwright-core` installs under `.cache/playwright/` at the release `docs/package.json` pins. The task answers every request to its own origin from the built files through a route and aborts every other, so after that install it reads no network, and each violation reaches the pull request as an annotation on the Markdown source of its page
 - `site:lint` and `site:cover` take no alias, since `mise lint` and `mise cover` already name the package's, so each surfaces as `mise run site:<verb>`, per `.claude/docs/taxonomy.md` → Mise Tasks
-- A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: ignore[<rule>]` naming the rule, trailing the construct where its shape carries meaning the tool cannot detect, per `.claude/docs/python-style.md`
+- A lint finding from the `🪻 Prose` row is cleared by restructuring the source into its idiomatic shape, never by a `# prose: ignore` or a `# prose: skip`, per `.claude/docs/python-style.md` → Clearing a Finding
 
 ### The Audit Row's Checks
 

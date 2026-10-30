@@ -21,6 +21,15 @@ const PENNANT = ['tm-cite-hold', 'tm-cite-cloth', 'tm-cite-number', 'tm-caption-
 const SENTENCE = SHEET.rules.filter(rule => rule.names('tm-cite-hold') && !rule.names('footnote-item')).flatMap(rule => rule.declared)
 
 /**
+ * Each declaration of the rule setting the panel of each number after the
+ * first in a run, which names it as the one following the number before it.
+ */
+const PIECED = SHEET.rules
+  .filter(rule => rule.names('tm-cite-cloth', 'footnote-ref')
+    && rule.selectors.some(selector => selector.some(part => part.type === 'combinator' && part.value === 'next-sibling')))
+  .flatMap(rule => rule.declared)
+
+/**
  * Each declaration of every rule naming one of `classes`.
  */
 const declarationsOf = (...classes: string[]): Declared[] => SHEET.rules
@@ -39,8 +48,9 @@ describe('the number a page cites a source by', () => {
       .toStrictEqual([['unset'], []])
   })
 
-  it('sets its figures by the face’s cap height in its panel', () => {
-    expect(SHEET.declaredFor('footnote-ref', 'tm-cite-number')['text-box']?.values).toStrictEqual(['trim-start', 'cap', 'alphabetic'])
+  it('sets its figures by the face’s cap height in its panel, on a line of the face’s own height', () => {
+    const number = SHEET.declaredFor('footnote-ref', 'tm-cite-number')
+    expect([number['text-box']?.values, number['line-height']?.keyword]).toStrictEqual([['trim-start', 'cap', 'alphabetic'], 'normal'])
   })
 })
 
@@ -49,9 +59,18 @@ describe('the pennant a citation flies its number on', () => {
     expect(declarationsOf(...PENNANT).flatMap(one => one.literals)).toStrictEqual([])
   })
 
-  it('lays one cloth behind every number of a run, parting no number from the next', () => {
-    expect([SHEET.readersOf('--tm-cite-cloth').has('tm-cite-cloth'), declarationsOf('tm-cite-cloth').filter(one => one.name.startsWith('margin'))])
-      .toStrictEqual([true, []])
+  it('flies each number of a run on a panel of its own, every panel cut to a swallowtail', () => {
+    const panel = SHEET.declaredFor('tm-cite-cloth', 'tm-cite-number')
+    expect([SHEET.readersOf('--tm-cite-cloth').has('tm-cite-cloth'), panel['clip-path']?.reads, panel.padding?.reads])
+      .toStrictEqual([true, ['--tm-pennant-swallowtail'], ['--tm-pennant-inset', '--tm-pennant-pad', '--tm-pennant-cut', '--tm-pennant-pad']])
+  })
+
+  it('sets each number after the first of a run in the notch of the one before, a stroke of the page’s ground apart', () => {
+    expect(Object.fromEntries(PIECED.map(one => [one.name, one.reads]))).toStrictEqual({
+      'clip-path'    : ['--tm-pennant-pieced'],
+      'margin-left'  : ['--tm-stroke-1', '--tm-pennant-cut'],
+      'padding-left' : ['--tm-pennant-pad', '--tm-pennant-cut']
+    })
   })
 
   it('raises its cloth above the words in a sentence, its box an inline block standing its foot on their baseline', () => {

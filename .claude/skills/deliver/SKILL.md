@@ -31,7 +31,7 @@ Read these in parallel:
 1. The issue spec, which is the filed issue body, via `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
 2. The PR body already on GitHub if this issue's PR is open, via `gh pr list --repo nucapstone/tidemark --state all --search "$ARGUMENTS in:title" --json number,title,body`
 3. The two most recent merged PR bodies, read for section order and bullet shape alone, via `gh pr list --repo nucapstone/tidemark --state merged --limit 2 --json number,title,body -q '.[] | .body'`. Their Implementation Notes are not a reference, because a merged corpus tends to carry behavior-summary sections that the bar in Step 4 rules out, so reading them as a model is what produces the drafted note that has to be cut
-4. `CLAUDE.md` sections covering Hard Rules, Git Workflow (*specifically PR title format*), and Writing Style, plus `.claude/docs/git-workflow.md` for Documentation Ceremony and Opening the PR, `.claude/docs/pr-template.md` for the body template, and `.claude/docs/reproducibility.md` for the six-month rule
+4. `CLAUDE.md` sections covering Hard Rules and Git Workflow (*specifically PR title format*), `.claude/docs/writing-style.md`, `.claude/docs/git-workflow.md` for Documentation Ceremony and Opening the PR, `.claude/docs/pr-template.md` for the body template, and `.claude/docs/reproducibility.md` for the six-month rule
 
 Then, inside the issue's worktree:
 

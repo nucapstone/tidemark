@@ -8,9 +8,15 @@ import { effectScope, nextTick }                             from 'vue'
 import { OCTOBER } from '../../../theme/components/layout/season.ts'
 
 /**
+ * The milliseconds between two frames of the stopped clock, the step at
+ * which Vitest's fake timers fire a page's `requestAnimationFrame` callbacks.
+ */
+export const FRAME = 16
+
+/**
  * Which frames a page fires: none, so a test hands each to the page through
- * `frames`, or the stopped clock's own, one every 16 ms as `after` moves it
- * on, with `performance.now()` moving in step, which a test of a drawing on
+ * `frames`, or the stopped clock's own, one every `FRAME` milliseconds as
+ * `after` moves it on, with `performance.now()` moving in step, which a test of a drawing on
  * animation frames sets by extending `test` with `frame: 'clocked'`.
  */
 type Frame = 'clocked' | 'never'
@@ -38,7 +44,7 @@ export const test = base.extend<{ frame: Frame, page: void }>({
     finished(async () => {
       disableAutoUnmount()
       // Zag.js treats every press and focus as inside a menu until two frames after it removes a layer.
-      if (frame === 'clocked') vi.advanceTimersByTime(32)
+      if (frame === 'clocked') vi.advanceTimersByTime(2 * FRAME)
       // happy-dom sends a query's listener no change until the query matches, whatever it matched when added.
       await asking('no-preference')
       vi.useRealTimers()

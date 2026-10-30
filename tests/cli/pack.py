@@ -22,17 +22,19 @@ from pytest          import MonkeyPatch, fixture, mark, param, raises
 from re              import escape, findall, search
 from shutil          import rmtree
 from tarfile         import open as opened
+from unittest.mock   import Mock, call
 
-from tidemark.cli.pack         import holders
-from tidemark.gauges.catalog   import Catalog
-from tidemark.gauges.frames    import KEY
-from tidemark.geodesy.geoid    import GeoidGrid
-from tidemark.geodesy.motion   import MidasTable
-from tidemark.storage.releases import Credit, Pack, Packed, Release
-from tidemark.storage.store    import Fingerprint, Store
-from tidemark.swot.aviso       import AvisoSubset
-from tidemark.swot.samples     import Samples
-from tidemark.swot.schemas     import Subset
+from tidemark.citations.schemas import Bibliography
+from tidemark.cli.pack          import holders
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY
+from tidemark.geodesy.geoid     import GeoidGrid
+from tidemark.geodesy.motion    import MidasTable
+from tidemark.storage.releases  import Credit, Pack, Packed, Release
+from tidemark.storage.store     import Fingerprint, Store
+from tidemark.swot.aviso        import AvisoSubset
+from tidemark.swot.samples      import Samples
+from tidemark.swot.schemas      import Subset
 
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
 # data root, beneath the `CREDITS.md` each opens on.
@@ -233,9 +235,10 @@ def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_the
 
 @mark.parametrize("pack", Pack)
 def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
-    catalog : Catalog,
-    filled  : Store,
-    pack    : Pack
+    catalog    : Catalog,
+    filled     : Store,
+    pack       : Pack,
+    references : Bibliography
 ):
     """
     Asserts that each tar is the one some record holding a source's files
@@ -251,7 +254,7 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
             tar.extractfile(Credit.path)
                .read()
                .decode()
-        ) == credit.text
+        ) == credit.text(references)
 
 
 @mark.parametrize(
@@ -317,7 +320,10 @@ def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
 
 
-def test_each_tar_is_recorded_beside_what_it_was_packed_from(filled: Store):
+def test_each_tar_is_recorded_beside_what_it_was_packed_from(
+    filled     : Store,
+    references : Bibliography
+):
     """
     Asserts that each tar is written beside the record of what it was packed
     from, the fingerprint of each record whose files it holds under the
@@ -327,7 +333,7 @@ def test_each_tar_is_recorded_beside_what_it_was_packed_from(filled: Store):
     invoke("pack")
     assert {each: Packed.recorded(filled.packs, each) for each in Pack} == {
         each: Packed(
-            credits      = records[0].credit.text,
+            credits      = records[0].credit.text(references),
             fingerprints = {
                 str(record.directory.relative_to(filled.root)): record.fingerprint
                 for record in records
@@ -431,6 +437,35 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
     )
 
 
+def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
+    """
+    Asserts that every source takes one tar in `data/packs/`, holding
+    `CREDITS.md` and then each file its fetch keeps under its path below
+    `data/`, never a SWOT samples file, and that the command closes on
+    `data/packs/` over a ledger row for each tar naming how many files of
+    its source it holds and its size in bytes, above the page section that
+    explains the weekly release.
+    """
+    result = invoke("pack")
+    tars   = sorted(filled.packs.glob("*.tar.zst"))
+
+    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
+        0,
+        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
+    )
+    assert search(
+        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
+        + escape(
+            " ".join(
+                f"{tar.name} {len(PACKED[tar.name])} file {tar.stat().st_size:,} bytes"
+                for tar in tars
+            )
+        )
+        + r" Read tidemark\.fyi/data/$",
+        result.unwrapped
+    )
+
+
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -517,30 +552,16 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
 
 
-def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
+def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
     """
-    Asserts that every source takes one tar in `data/packs/`, holding
-    `CREDITS.md` and then each file its fetch keeps under its path below
-    `data/`, never a SWOT samples file, and that the command closes on
-    `data/packs/` over a ledger row for each tar naming how many files of
-    its source it holds and its size in bytes, above the page section that
-    explains the weekly release.
+    Asserts that `tidemark pack` reads `docs/references.bib` once, however
+    many tars it writes the credits of.
     """
-    result = invoke("pack")
-    tars   = sorted(filled.packs.glob("*.tar.zst"))
+    read = Mock(wraps=Bibliography.read)
+    monkeypatch.setattr(Bibliography, "read", read)
+    invoke("pack")
 
-    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
-        0,
-        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
-    )
-    assert search(
-        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
-        + escape(
-            " ".join(
-                f"{tar.name} {len(PACKED[tar.name])} file {tar.stat().st_size:,} bytes"
-                for tar in tars
-            )
-        )
-        + r" Read tidemark\.fyi/data/$",
-        result.unwrapped
-    )
+    assert read.call_args_list == [call(Bibliography.located())]

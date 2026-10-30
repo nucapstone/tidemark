@@ -19,26 +19,20 @@ Mechanical Python style in *Tidemark* is whatever `prose format` produces, so li
 | `1` | Formatting would change something |
 | `2` | A lint rule fired |
 
-The `🪻 Prose` row fails on either nonzero code, so a lint finding is decided on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
+The `🪻 Prose` row fails on either nonzero code, so a lint finding is cleared on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
 
-### Skip Markers
+### Clearing a Finding
 
-Mark the construct in place rather than loosening the rule globally, and reach for the marker only when the ordering or shape carries meaning the tool cannot detect:
+Nothing in the source suppresses a rule inline, so a change carries no `# prose: ignore` and no `# prose: skip`. Every rewrite the formatter makes stands, and every lint finding is cleared by restructuring the code into its idiomatic shape. A change of syntax made only to get past a rule is a suppression by another route, meaning a `/` added to a signature, a lambda wrapped around a callback, an `*args` the body unpacks back into names, or a rename chosen because it sorts, so each finding takes the shape the table below names instead.
 
-```python
-STATIONS = [  # prose: skip
-    "8410140",
-    "8413320",
-    "8418150",
-    "8419317"
-]
-```
-
-The list runs down the coast from Eastport to Wells, and the one-per-line layout is what shows the geography, which `reflow-collections` folds onto a single line without the marker.
-
-The marker attaches to the construct whose opening line it trails, so it sits after the `[`, the `(`, or the `def`, whereas a marker on its own line above the construct attaches to nothing and reports `space-statements` besides. It exempts that construct alone rather than the whole statement, in that a finding anchored on the name an assignment binds still fires beside a marker trailing the collection assigned to it. On Prose 0.10.1 a bare `# prose: skip` holds out every format rewrite on the construct, and `# prose: skip[<rule>]` holds out that one rule's rewrite, such as `# prose: skip[reflow-collections]` for the fold above, whereas a lint finding is held out only by `# prose: ignore[<rule>]`, since neither form of `skip` silences one.
-
-A lint finding anchored on a name is reached by `# prose: ignore[<rule>]` trailing the line that binds the name.
+| **Finding** | **Idiomatic Shape** |
+|---|---|
+| `unsorted-positionals` on a callback an outside API calls with arguments the body never reads | *The unread parameters folded into `*_`, as the filter passed to `sys.set_lazy_imports_filter` names the importing module, the one argument it reads, and takes the rest as `*_`* |
+| `unsorted-positionals` on a parameter holding what another argument already carries | *The value read from the object that carries it, as a warning's category is read as `type(message)`* |
+| `unsorted-positionals` on a hand-written hook around work the standard library already wraps | *The library's higher-level tool, as `cProfile.Profile` takes the place of a raw `sys.setprofile` callback* |
+| `inlinable-bindings` on a stand-in bound only to read what it recorded | *What the stand-in recorded, read off the fixture that registered it, so the test binds nothing to read once* |
+| A test input whose order the formatter would sort, such as a dict written out of order | *The input derived from the ordered one, as `dict(reversed(asked.items()))` sits beside `asked`* |
+| A collection whose order carries meaning | *The order kept in the literal, since `reflow-collections` folds a list onto fewer lines without reordering it, or derived from the data that carries it, such as the positions the station catalog records* |
 
 ---
 
@@ -47,7 +41,7 @@ A lint finding anchored on a name is reached by `# prose: ignore[<rule>]` traili
 | **Kind** | **Rules** | **Behavior** |
 |---|---|---|
 | Format | Alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, alphabetization | *`prose format` rewrites the code, and the result is the house style by definition, with nothing exempt* |
-| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a `# prose: ignore[<rule>]` naming the rule* |
+| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is cleared in the source, per Clearing a Finding above* |
 
 The most common lint finding is `inlinable-bindings`, and a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 

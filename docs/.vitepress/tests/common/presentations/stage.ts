@@ -52,7 +52,7 @@ const INITIAL = { opacity: '1', visibility: 'visible' } as const
 
 /**
  * A page like every component test's whose frames fire on its stopped clock,
- * one every 16 ms as `after` moves it on, which a test of a talk's drawing on
+ * one every `FRAME` milliseconds as `after` moves it on, which a test of a talk's drawing on
  * animation frames runs on.
  */
 export const test = page.extend({ frame: 'clocked' })

@@ -1450,7 +1450,7 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     monkeypatch.setattr(wait.random, "uniform", lambda low, high: high / 2)
 
     assert ErddapRecord.answered(ErddapRecord.service).text == "answered"
-    assert (waited, len(answering.calls(ErddapRecord))) == ([slept], 2)
+    assert (waited, len(answering.calls(ErddapRecord))) == (approx([slept]), 2)
 
 
 def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(

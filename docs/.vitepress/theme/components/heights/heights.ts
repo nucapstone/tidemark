@@ -113,8 +113,9 @@ function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduct
  * height under the settings a reader moves, drawn as the pixel grid map around
  * the gauge above the height against distance and its uncertainties, with the
  * height and the samples it rests on read out beneath. The settings open on the default each takes in
- * `tidemark run`, and the pass is reduced again a beat after a setting stops
- * moving.
+ * `tidemark run`, and a beat after a setting stops moving the widget reads
+ * the reduction under the new settings, which `pass.reductionOf` makes once
+ * for each.
  */
 export const PassHeights = defineComponent({
   name: 'PassHeights',
@@ -126,7 +127,7 @@ export const PassHeights = defineComponent({
     const settled  = refDebounced(computed(() => ({ ...settings, surfaces: [...settings.surfaces] })), SETTLE)
     const selected = computed(() => pass.selected(settled.value))
     const reduced  = computed(() => selected.value.usable.length >= settled.value.fewest
-      ? pass.reduced(selected.value.usable, settled.value.reduction, pass.RESAMPLES)
+      ? pass.reductionOf(settled.value)
       : null)
     const { coast, fewest, radius } = HEIGHTS.settings
     const sliders: [keyof pass.Settings & ('coast' | 'fewest' | 'radius'), Dragged][] = [
