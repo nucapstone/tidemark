@@ -60,4 +60,8 @@ describe('each pass laying its half swaths', () => {
       .map(({ node }) => markup.attributeOf(node, 'opacity'))
     expect([closing.leave > 0.9, opacity.includes(fixed(1 - closing.leave, 3))]).toStrictEqual([true, true])
   })
+
+  it('counts down to no pass laid as the cycle closes', () => {
+    expect(FRAMES.at(-1)!.marks.join('')).toContain(`>0 / ${FLIGHTS.length} passes<`)
+  })
 })

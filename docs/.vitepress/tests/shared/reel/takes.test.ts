@@ -1,14 +1,15 @@
-import fs   from 'node:fs'
-import path from 'node:path'
+import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { REELING }              from '../../../lib/shared/reel/schemas.ts'
-import { README, TAKES, named } from '../../../lib/shared/reel/takes.ts'
-import { repoRoot }             from '../../../lib/shared/site/paths.ts'
-import { framesOf }             from '../../common/reel/frames.ts'
-import { timing, widthOf }      from '../../common/reel/gif.ts'
-import * as pages               from '../../common/site/pages.ts'
+import { PAINTS }                   from '../../../lib/shared/drawing/paint.ts'
+import { PALETTE }                  from '../../../lib/shared/identity/palette.ts'
+import { Reel }                     from '../../../lib/shared/reel/reel.ts'
+import { REELING }                  from '../../../lib/shared/reel/schemas.ts'
+import { README, TAKES, named }     from '../../../lib/shared/reel/takes.ts'
+import { framesOf }                 from '../../common/reel/frames.ts'
+import { colorAt, timing, widthOf } from '../../common/reel/gif.ts'
+import * as pages                   from '../../common/site/pages.ts'
 
 describe('finding a take', () => {
   it('finds the README’s own take where none is named', () => {
@@ -38,10 +39,12 @@ describe.each(Object.entries(TAKES))('the %s take', (name, take) => {
 })
 
 describe('the README’s reel', () => {
-  const gif = fs.readFileSync(path.join(repoRoot(import.meta.url), REELING.file))
+  const gif = fs.readFileSync(Reel.of(named(), import.meta.url).file)
 
   it('opens the README beneath its first words, saying what the take shows for a reader who hears it', () => {
-    expect(pages.README).toContain(`![${named().said}](../${REELING.file})`)
+    const [heading, opening, reel] = pages.README.split(/^---$/mu)[1]!.trim().split('\n\n')
+    expect([heading, opening!.startsWith('***Tidemark***'), reel])
+      .toStrictEqual(['## 🌊 About', true, `![${named().said}](../${REELING.file})`])
   })
 
   it('plays one loop of the README’s take for good, within its budget and the column’s width', async () => {
@@ -49,5 +52,9 @@ describe('the README’s reel', () => {
     const width           = await widthOf(gif)
     expect([delay.reduce((sum, one) => sum + one), loop, width, gif.length < REELING.budget])
       .toStrictEqual([framesOf(README).length * REELING.delay, 0, REELING.width, true])
+  })
+
+  it('lays every frame on the dark scheme’s ground, as the site’s dark pages do', async () => {
+    expect(await colorAt(gif, [4, framesOf(README)[0]!.box[3] - 4])).toBe(PALETTE[PAINTS.dark.ground])
   })
 })

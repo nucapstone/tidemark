@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
 import { rasterSheet, rastered, themedCss }  from '../../../lib/shared/drawing/sheet.ts'
-import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
+import { FACES }                             from '../../../lib/shared/identity/faces.ts'
 import { PALETTE }                           from '../../../lib/shared/identity/palette.ts'
 import { SHEET }                             from '../../../lib/shared/reel/reel.ts'
 import { COMMITTED, THEMED }                 from '../../common/drawing/drawn.ts'
@@ -64,7 +64,7 @@ describe('standalone', () => {
   it('states its size, so a page reserves the room before the file loads', () => {
     const root = elementsIn(FILE)[0]!.node
     expect([attributeOf(root, 'width'), attributeOf(root, 'height')])
-      .toStrictEqual([String(CHAIN.width), String(CHAIN.height)])
+      .toStrictEqual([String(SUM.drawing.box[2]), String(SUM.drawing.box[3])])
   })
 
   it('paints its own paper and its own dark scheme, which an embedded image cannot inherit', () => {
@@ -120,6 +120,10 @@ describe('a sheet a rasterizer reads', () => {
     { form: 'a scheme’s media query', pattern: /@media/u }
   ])('writes no $form, which resvg reads none of', ({ pattern }) => {
     expect(sheet).not.toMatch(pattern)
+  })
+
+  it('leads each font stack with the face the site sets it in, which resvg finds by its family alone', () => {
+    expect(sheet).toContain(`font-family: ${FACES.text.family},`)
   })
 
   it('paints the root’s slots in the dark scheme’s colors alone', () => {
