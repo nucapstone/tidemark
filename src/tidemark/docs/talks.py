@@ -1,18 +1,59 @@
 """
 Holds `Talk`, one talk of the package under `docs/classroom/presentations/`,
 which `tidemark present` builds with the site's own toolchain where its
-build is out of date and then serves on this machine.
+build is out of date and then serves on this machine, beside `Stop`, the
+place in a talk the browser opens it at.
 """
 
 from hashlib    import sha256
 from json       import loads
 from pathlib    import Path
 from pydantic   import BaseModel, Field
+from re         import fullmatch
 from subprocess import CompletedProcess, run
 from typing     import ClassVar, Self
 
-from tidemark.identity.terminal import Item, Sheet
+from tidemark.identity.terminal import Failure, Item, Sheet
 from tidemark.storage.store     import Store
+
+
+class Stop(BaseModel, extra="forbid", frozen=True):
+    """
+    One place in a talk, a slide and one of its beats, each counted from
+    one, as the step-through reads the two from the hash of its address.
+    """
+
+    beat: int
+    """
+    The beat of the slide, such as `2` for its second.
+    """
+
+    slide: int
+    """
+    The slide, such as `7` for the talk's seventh.
+    """
+
+    @property
+    def address(self) -> str:
+        """
+        Writes the address of the build's page from the server's root, its
+        hash naming the stop as `<slide>.<beat>`.
+        """
+        return f"/#{self.slide}.{self.beat}"
+
+    @classmethod
+    def read(cls, written: str) -> Self | None:
+        """
+        Reads a stop written as `<slide>.<beat>`, or as a slide alone, which
+        stops at its first beat.
+
+        Returns:
+            The stop, or `None` where `written` takes neither form.
+        """
+        if matched := fullmatch(r"([0-9]+)(?:\.([0-9]+))?", written):
+            return cls(beat=int(matched[2] or 1), slide=int(matched[1]))
+
+        return None
 
 
 class Talk(BaseModel, extra="forbid", frozen=True):
@@ -21,7 +62,8 @@ class Talk(BaseModel, extra="forbid", frozen=True):
     `.cache/presentations/` into a folder of the same name, which holds
     `read.json`, every file the build read or can inline by its path from
     the repository's root, as the package's Vite configuration lists them,
-    and `read.sha256`, the digest of those files once the build finished.
+    `read.sha256`, the digest of those files once the build finished, and
+    `slides.json`, the beats of each slide by name, in order.
     """
 
     name: str
@@ -69,12 +111,20 @@ class Talk(BaseModel, extra="forbid", frozen=True):
 
         hashed = sha256()
 
-        for name in loads(self.listing.read_text(encoding="utf-8")):
+        for name in self.files:
             path = self.root / name
             hashed.update(name.encode())
             hashed.update(path.read_bytes() if path.is_file() else b"")
 
         return hashed.hexdigest()
+
+    @property
+    def files(self) -> list[str]:
+        """
+        Lists every file the last build read or can inline, by its path from
+        the repository's root.
+        """
+        return loads(self.listing.read_text(encoding="utf-8"))
 
     @property
     def folder(self) -> Path:
@@ -91,7 +141,7 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         return Sheet.counts(
             [
                 Item(
-                    count = len(loads(self.listing.read_text(encoding="utf-8"))),
+                    count = len(self.files),
                     label = self.name,
                     link  = self.listing,
                     rest  = (
@@ -110,14 +160,30 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         return self.built / "read.json"
 
     @property
+    def outline(self) -> Path:
+        """
+        Locates the beats of each slide the last build wrote.
+        """
+        return self.built / "slides.json"
+
+    @property
+    def slides(self) -> list[list[str]]:
+        """
+        Lists the beats of each slide the last build wrote, by name, in
+        order.
+        """
+        return loads(self.outline.read_text(encoding="utf-8"))
+
+    @property
     def stale(self) -> bool:
         """
         Tells whether the talk needs building, where no whole build stands
         or a file the last build read has changed since.
         """
+        parts = (self.built / "index.html", self.outline, self.stamp)
+
         return (
-            not (self.built / "index.html").is_file()
-            or not self.stamp.is_file()
+            not all(part.is_file() for part in parts)
             or self.stamp.read_text(encoding="utf-8") != self.digest
         )
 
@@ -190,12 +256,45 @@ class Talk(BaseModel, extra="forbid", frozen=True):
             for page in sorted((root / cls.package).glob("*/index.html"))
         ]
 
-    def serve(self) -> int:
+    def serve(self, stop: Stop | None = None) -> int:
         """
-        Serves the build on 127.0.0.1 and opens it in the browser, until the
-        server is stopped.
+        Serves the build on 127.0.0.1 and opens it in the browser at `stop`,
+        or at the talk's start where none is given, until the server is
+        stopped.
 
         Returns:
             The status Vite exits with.
         """
-        return self.invoked("preview", "--open", capture=False).returncode
+        opened = ("--open", stop.address) if stop else ("--open",)
+
+        return self.invoked("preview", *opened, capture=False).returncode
+
+    def stop(self, written: str) -> Stop | Failure:
+        """
+        Reads `written` as the stop to open the talk at, as `Stop.read`
+        does, against the beats of each slide the last build wrote.
+
+        Returns:
+            The stop, or the failure naming a slide the talk does not hold,
+            or a beat its slide does not, where it holds no such stop.
+        """
+        slides = self.slides
+        stop   = Stop.read(written)
+
+        if stop is None or not 1 <= stop.slide <= len(slides):
+            return Failure(
+                item    = written,
+                problem = f"is no slide of {self.name}",
+                remedy  = f"name one from 1 to {len(slides)}"
+            )
+
+        beats = len(slides[stop.slide - 1])
+
+        if not 1 <= stop.beat <= beats:
+            return Failure(
+                item    = written,
+                problem = f"is no beat of slide {stop.slide}",
+                remedy  = f"name one from {stop.slide}.1 to {stop.slide}.{beats}"
+            )
+
+        return stop
