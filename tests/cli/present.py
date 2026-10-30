@@ -1,21 +1,15 @@
 """
 Pins the `tidemark present` command, covering the talk it refuses, the
-toolchain it needs, when it builds, and the build it serves.
+toolchain it needs, when it builds, the build it serves, and the stop it
+opens the talk at.
 """
 
 from common.cli        import invoke
-from common.talks      import building
+from common.talks      import building, serving
 from pytest            import MonkeyPatch, mark
 from pytest_subprocess import FakeProcess
 
-from tidemark.docs.talks import Talk
-
-
-def serving(fp: FakeProcess, talk: Talk):
-    """
-    Registers the `vite preview` a talk serves through, which exits zero.
-    """
-    fp.register([str(talk.vite), "preview", fp.any()])
+from tidemark.docs.talks import Stop, Talk
 
 
 @mark.usefixtures("talk")
@@ -44,18 +38,16 @@ def test_the_present_command_needs_the_site_packages(talk: Talk):
     assert result.reported.endswith("is not installed · mise run site:install")
 
 
-def test_the_present_command_prints_a_failed_build(fp: FakeProcess, talk: Talk):
+def test_the_present_command_opens_the_talk_at_a_stop(fp: FakeProcess, talk: Talk):
     """
-    Asserts that a build Vite fails exits 1, printing what Vite printed
-    above the failure line, and serves nothing.
+    Asserts that `--slide` opens the browser at the page whose hash names
+    the slide and the beat.
     """
-    building(fp, talk, returncode=1)
-    result = invoke("present", "1.0")
+    building(fp, talk)
+    serving(fp, talk)
 
-    assert result.code == 1
-    assert "a line on standard output vite: a line on standard error" in result.reported
-    assert result.reported.endswith("did not build · read Vite's output above")
-    assert fp.call_count([str(talk.vite), "preview", fp.any()]) == 0
+    assert invoke("present", "1.0", "--slide", "2.2").code == 0
+    assert fp.calls[-1][-2:] == ["--open", "/#2.2"]
 
 
 @mark.parametrize(
@@ -92,6 +84,20 @@ def test_the_present_command_builds_only_where_it_must(
     assert fp.call_count([str(talk.vite), "build", fp.any()]) == builds
 
 
+def test_the_present_command_prints_a_failed_build(fp: FakeProcess, talk: Talk):
+    """
+    Asserts that a build Vite fails exits 1, printing what Vite printed
+    above the failure line, and serves nothing.
+    """
+    building(fp, talk, returncode=1)
+    result = invoke("present", "1.0")
+
+    assert result.code == 1
+    assert "a line on standard output vite: a line on standard error" in result.reported
+    assert result.reported.endswith("did not build · read Vite's output above")
+    assert fp.call_count([str(talk.vite), "preview", fp.any()]) == 0
+
+
 def test_the_present_command_stops_cleanly_from_the_keyboard(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -102,9 +108,10 @@ def test_the_present_command_stops_cleanly_from_the_keyboard(
     status.
     """
 
-    def interrupted(self: Talk) -> int:
+    def interrupted(self: Talk, *_: Stop | None) -> int:
         """
-        Stops the server as a press of Ctrl-C does.
+        Stops the server as a press of Ctrl-C does, wherever it opens the
+        talk.
         """
         raise KeyboardInterrupt
 
@@ -112,3 +119,30 @@ def test_the_present_command_stops_cleanly_from_the_keyboard(
     monkeypatch.setattr(Talk, "serve", interrupted)
 
     assert invoke("present", "1.0").code == 0
+
+
+@mark.parametrize(
+    ("slide", "refused"),
+    [
+        ("3", "3 is no slide of 1.0 · name one from 1 to 2"),
+        ("1.4", "1.4 is no beat of slide 1 · name one from 1.1 to 1.3")
+    ],
+    ids = ["slide", "beat"]
+)
+def test_the_present_command_refuses_a_stop_the_talk_lacks(
+    fp      : FakeProcess,
+    refused : str,
+    slide   : str,
+    talk    : Talk
+):
+    """
+    Asserts that `--slide` naming a slide or a beat the talk does not hold
+    exits 1 once the talk is built, naming what it does hold, and serves
+    nothing.
+    """
+    building(fp, talk)
+    result = invoke("present", "1.0", "--slide", slide)
+
+    assert result.code == 1
+    assert result.refused == refused
+    assert fp.call_count([str(talk.vite), "preview", fp.any()]) == 0
