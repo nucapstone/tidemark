@@ -21,8 +21,9 @@ from polars                import Datetime, Expr, LazyFrame, List, String, col
 from re     import search
 from typing import Any, Literal, Self
 
-from tidemark.gauges.vendors import Vendor
-from tidemark.geodesy.datums import Datum
+from tidemark.gauges.vendors  import Vendor
+from tidemark.geodesy.datums  import Datum
+from tidemark.geodesy.offsets import Route
 
 # Only this import registers pandera's built-in checks, which a lazy import never runs.
 import_module("pandera.backends.base.builtin_checks")
@@ -38,8 +39,11 @@ LATITUDE     = (43.0, 47.5)
 LISTED       = {"source": "The ERDDAP and CO-OPS"}
 LONGITUDE    = (-71.1, -66.9)
 NERACOOS     = "neracoos"
+NGS          = {"source": "NGS"}
 NOAA         = {"source": "CO-OPS"}
+OFFSET       = {"source": "CO-OPS, NGS, VDatum, and USGS"}
 SUPPLIED     = {"source": "The previous table", "supplied": True}
+VDATUM       = {"source": "VDatum"}
 
 
 class QartodFlag(IntEnum):
@@ -267,9 +271,11 @@ class SeriesSchema(TableSchema):
     NAVD 88, in meters. A NOAA station's elevation above NAVD 88, or above
     mean lower low water at Bar Harbor, which has no NAVD 88 tie, is its
     elevation above its station datum less that datum's height above the
-    station datum in the station catalog. The elevation stays empty where
-    the ERDDAP wrote its fill value in place of a reading, and at Bar
-    Harbor, and each flag stays as the code its source set.
+    station datum in the station catalog, and Bar Harbor's elevation above
+    NAVD 88 is its elevation above mean lower low water plus the NAVD 88
+    offset the catalog measures. The elevation stays empty where the ERDDAP
+    wrote its fill value in place of a reading, and each flag stays as the
+    code its source set.
     """
 
     coops_flat_tolerance : int = exceeded("flat tolerance limit")
@@ -304,7 +310,9 @@ class SeriesSchema(TableSchema):
             "The water surface elevation in meters above NAVD 88, as the network "
             "publishes it, at a NOAA station as worked out from its elevation "
             "above the station datum, or at a USGS gauge as its gage height plus "
-            "the altitude of its gage datum"
+            "the altitude of its gage datum, and at a NOAA station without a NAVD "
+            "88 tie as its elevation above its datum plus the NAVD 88 offset the "
+            "station catalog measures"
         ),
         metadata = {"datum": Datum.NAVD},
         nullable = True
@@ -467,8 +475,36 @@ class StationSchema(TableSchema):
         ),
         metadata = NOAA
     )
-    name          : str = Field(description="The place the gauge sits", metadata=LISTED)
-    navd88_stnd_m : float = optional(
+    name: str = Field(description="The place the gauge sits", metadata=LISTED)
+    navd88_offset_m: float = optional(
+        description = (
+            "The height in meters above NAVD 88 of the datum a gauge without a "
+            "surveyed NAVD 88 tie publishes on, which a height on that datum adds "
+            "to reach NAVD 88, and which stays empty on every other gauge"
+        ),
+        metadata = OFFSET
+    )
+    navd88_offset_mark: str = optional(
+        description = (
+            "The NGS PID of the bench mark that offset is measured from, which "
+            "stays empty on every other route"
+        ),
+        metadata = NGS
+    )
+    navd88_offset_route: str = optional(
+        description = (
+            "The route that offset reaches NAVD 88 by, from a bench mark NGS levels "
+            "on it as `mark`, through NOAA's VDatum as `vdatum`, or as the gauge's "
+            "agency records it as `agency`"
+        ),
+        isin     = list(Route),
+        metadata = OFFSET
+    )
+    navd88_offset_uncertainty_m: float = optional(
+        description = "The uncertainty of that offset in meters, a standard deviation",
+        metadata    = OFFSET
+    )
+    navd88_stnd_m: float = optional(
         description = (
             "The height of NAVD 88 in meters above the NOAA station's station datum, "
             "which stays empty where the station has no NAVD 88 tie"
@@ -519,6 +555,18 @@ class StationSchema(TableSchema):
             "which stays empty on every other gauge"
         ),
         metadata = {"source": "The USGS Water Data API"}
+    )
+    vdatum_offset_m: float = optional(
+        description = (
+            "The NAVD 88 offset NOAA's VDatum gives at a NOAA station without a "
+            "NAVD 88 tie, in meters, which stays empty where its grids do not "
+            "reach the station"
+        ),
+        metadata = VDATUM
+    )
+    vdatum_uncertainty_m: float = optional(
+        description = "The vertical uncertainty VDatum gives that offset in meters",
+        metadata    = VDATUM
     )
     vendor: str = optional(
         description = (

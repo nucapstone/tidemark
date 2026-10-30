@@ -2154,6 +2154,42 @@ def test_a_noaa_series_reads_its_heights_on_the_datum_the_catalog_names(
     assert loaded[empty].null_count() == 2
 
 
+@mark.parametrize(
+    "update, heights",
+    [
+        param({}, {Datum.NAVD: 0.25}, id="tied"),
+        param(
+            {"datum": Datum.MLLW, "navd88_offset_m": -1.821, "navd88_stnd_m": None},
+            {Datum.MLLW: 0.5, Datum.NAVD: 2.321},
+            id = "through its offset"
+        ),
+        param(
+            {
+                "datum"           : Datum.MLLW,
+                "mllw_stnd_m"     : None,
+                "navd88_offset_m" : -1.821,
+                "navd88_stnd_m"   : None
+            },
+            {Datum.MLLW: None},
+            id = "no height for its datum"
+        )
+    ]
+)
+def test_a_noaa_series_reads_navd_88_through_its_offset_where_the_catalog_measures_one(
+    heights  : dict[Datum, float | None],
+    portland : CoopsSeries,
+    update   : dict[str, object]
+):
+    """
+    Asserts that a station tied to NAVD 88 reads NAVD 88 alone, that one the
+    catalog measures a NAVD 88 offset for reads NAVD 88 as well, its datum's
+    height above the station datum less the offset, and that one whose
+    catalog row keeps no height for its datum reads NAVD 88 as empty as that
+    datum rather than raising.
+    """
+    assert portland.model_copy(update=update).heights == approx(heights)
+
+
 @mark.usefixtures("stocked")
 def test_a_series_refuses_a_span_ending_before_it_starts(bath: ErddapSeries):
     """

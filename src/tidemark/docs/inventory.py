@@ -251,10 +251,13 @@ class Outputs(RootModel[list[Output]]):
                     "single" : lambda: schedule().single(catalog())
                 }
             ),
-            Region(
-                name     = "vendors",
-                page     = Path("docs/pages/data/stations.md"),
-                rendered = lambda: catalog().vendors
+            *Region.each(
+                Path("docs/pages/data/stations.md"),
+                "",
+                {
+                    "offsets" : lambda: catalog().offsets,
+                    "vendors" : lambda: catalog().vendors
+                }
             ),
             *tasks.regions(),
             *(*caption.regions(bibliography) for caption in Caption.committed())

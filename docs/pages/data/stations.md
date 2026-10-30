@@ -6,7 +6,7 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland, so the catalog reads each USGS gauge's position and datum from the ERDDAP and asks the USGS Water Data API only for the monitoring location its series is read from.
 
-The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/)[^coops2026] lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) reports a revision of any of them. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
+The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/)[^coops2026] lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) reports a revision of any of them. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, measured onto NAVD 88 as [The NAVD 88 Offset](#the-navd-88-offset) sets out, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
 
 ### The Vendors
 
@@ -59,13 +59,32 @@ A NOAA station's key follows from whether NOAA still operates it:
 
 The `anchor` column marks each gauge an agency operates, meaning the NOAA stations and the USGS gauges, which arrive with the vertical reference that agency established. No service publishes it, so the catalog reads every NOAA station as an anchor, and a gauge on the ERDDAP as one wherever [its vendor](#the-vendors) is declared an agency. Every other gauge is a target, a low-cost gauge the Gulf of Maine Research Institute or Brown University runs, whose sensor elevation the comparison estimates.
 
+## The NAVD 88 Offset
+
+Every comparison reads a gauge's water surface elevation on NAVD 88, whereas Bar Harbor and Camp Ellis, both anchors, publish no surveyed tie to it. Bar Harbor's datum table lists no NAVD 88 at all, since CO-OPS lists NAVD 88 among a station's datums only where two or more of the marks on its [bench mark sheet](https://tidesandcurrents.noaa.gov/benchmarks.html?id=8413320) carry a height on it, and only one of Bar Harbor's does[^coops2026]. USGS records Camp Ellis's gage datum at 0.0 ft above NAVD 88, give or take 4.3 ft, as interpolated from an elevation model[^usgs1994]. For each such gauge, a rebuild measures the height of the datum the gauge publishes on above NAVD 88, its NAVD 88 offset, which a height on that datum adds to reach NAVD 88, through the first of the routes below that reaches it:
+
+1. A bench mark on the station's own sheet whose NGS datasheet carries an adjusted height on NAVD 88, the offset being that height less the mark's height on the sheet above the datum the gauge publishes on[^ngs2026]. NGS's [documentation of its datasheet](https://www.ngs.noaa.gov/DATASHEET/dsdata.pdf) gives a leveled height's order and class as its only measure of accuracy and states a tolerance for class 0 alone, **8.4 mm** for second order. VDatum's [estimation of its uncertainties](https://vdatum.noaa.gov/docs/est_uncertainties.html) gives the tidal datums of the Gulf of Maine's tide stations a standard deviation of 1.6 cm, so an offset from a mark carries the two as the root of the sum of their squares, the way VDatum combines its own.
+2. NOAA's [VDatum](https://vdatum.noaa.gov/), between the gauge's tidal datum and NAVD 88 at the gauge, at the uncertainty VDatum gives, wherever no such mark reaches a gauge publishing on a tidal datum[^noaa2026]. At the Bath gauge, on a tidal river, the observation-based offset was 32 cm less than the modeled VDatum offset, and Baranes et al. report on page 10 that it remains uncertain whether river influence, insufficient model resolution, or some other cause explains the discrepancy[^baranes2026].
+3. The altitude the gauge's agency records for its datum, at the accuracy the agency states, for a gauge neither route reaches, which is how Camp Ellis enters the comparison carrying its 4.3 ft.
+
+A rebuild asks VDatum at every NOAA station without a NAVD 88 tie whatever route reaches it, so the two routes can be compared wherever both do. [`mise run docs:render`](../reproduce/tasks.md#docs) writes the table below from the station catalog, every height in meters, beside the PID of the mark each offset from a mark is measured from and the offset less VDatum's. At Bar Harbor, the offset from `K 22` differs from VDatum's by far less than the uncertainty VDatum gives its own, and each series reads on NAVD 88 through its gauge's offset, as [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out.
+
+<!-- tidemark-offsets -->
+
+| **Station** | **Gauge** | **Route** | **Offset** | **VDatum** | **Less VDatum's** |
+|---|---|---|---|---|---|
+| `NWLON_8413320` | Bar Harbor | `mark` at `PE0281` | -1.821 ± 0.018 | -1.812 ± 0.117 | -0.009 |
+| `USGS_tide_Saco_ME` | Saco River at Camp Ellis near Saco, ME | `agency` | 0.000 ± 1.311 | Not reached | Not reached |
+
+<!-- /tidemark-offsets -->
+
 ## The Surveyed Elevation
 
 No service publishes the surveyed elevation of a sensor, which the stakeholder holds from the surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes. The [Hohonu dashboard](#reading-the-sensor-type) does give each Hohonu gauge's flood thresholds both above NAVD 88 and as a distance to the water. Wherever the installation history behind the dashboard gives the sensor elevation the network subtracts each distance from, each pair adds up to that elevation within 0.01 ft, so a pair's sum less the published water surface elevation gives the distance *d*. Machias is the exception, since the pair at each of its sensors adds up to 0.16 ft (4.9 cm) more.
 
 ## Rebuilding the Table
 
-The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. [`mise run data:catalog`](../reproduce/tasks.md#data) rebuilds it from the services through [`tidemark catalog`](../reproduce/commands.md#tidemark-catalog), reading each answer through its record on [The Service Records](records.md). A rebuild sends its requests one at a time, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then the [information table](records.md#erddapvariables) of each gauge it writes from the ERDDAP for its datum, the dashboard page of each gauge mapped to a Hohonu station for its sensor, one answer for each NOAA station, which carries its datum table, and the USGS monitoring locations within a thousandth of a degree of each USGS gauge, of which the one on a tidal stream or an estuary becomes its `usgs_id`.
+The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. [`mise run data:catalog`](../reproduce/tasks.md#data) rebuilds it from the services through [`tidemark catalog`](../reproduce/commands.md#tidemark-catalog), reading each answer through its record on [The Service Records](records.md). A rebuild sends its requests one at a time, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then the [information table](records.md#erddapvariables) of each gauge it writes from the ERDDAP for its datum, the dashboard page of each gauge mapped to a Hohonu station for its sensor, one answer for each NOAA station, which carries its bench marks and its datum table, and the USGS monitoring locations within a thousandth of a degree of each USGS gauge, of which the one on a tidal stream or an estuary becomes its `usgs_id`. A NOAA station whose datum table lists no NAVD 88 then sends three more at once, for its [bench mark sheet](records.md#coopssheet), for the NGS datasheet of each published mark it lists a PID for, and for VDatum's offset at the station.
 
 Every request goes through one session per thread, which names this project in its `User-Agent`, and a rebuild reads every gauge and every station at once. A request the service never answered, answered with a server error, or refused as too many requests is sent again once its host reopens, at the pace that host's refusals set, as is the 403 the CO-OPS throttle answers with, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out, whereas a USGS lookup fails at once past the API's hourly limit, as [USGS Request Limits](series.md#usgs-request-limits) sets out.
 
@@ -77,6 +96,7 @@ A rebuild and a check both print a notice for anything the services left unread 
 - A gauge the catalog writes from the ERDDAP names a datum other than NAVD 88 for its own water level, or names none.
 - The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, about **111 meters** north to south and about 80 meters east to west at these latitudes, as at Boothbay Harbor, which the dashboard places **244 meters** north and 72 meters west of where the ERDDAP does.
 - A USGS gauge sits within a thousandth of a degree of no single USGS monitoring location on a tidal stream or an estuary, or of more than one, so its `usgs_id` stays empty.
+- A NOAA station whose datum table lists no NAVD 88 is reached by neither a bench mark nor VDatum, so its NAVD 88 offset stays empty.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 - A gauge's dataset id opens on a prefix the catalog declares no vendor under, so the table leaves it out, and the check lists it among the stations the live answer adds until `Vendor.known` declares its vendor.
 
@@ -99,6 +119,10 @@ A rebuild and a check both print a notice for anything the services left unread 
 | `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
 | `mllw_stnd_m` | *The height of mean lower low water in meters above the NOAA station's station datum* | CO-OPS |
 | `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
+| `navd88_offset_m` | *The height in meters above NAVD 88 of the datum a gauge without a surveyed NAVD 88 tie publishes on, which a height on that datum adds to reach NAVD 88, and which stays empty on every other gauge* | CO-OPS, NGS, VDatum, and USGS |
+| `navd88_offset_mark` | *The NGS PID of the bench mark that offset is measured from, which stays empty on every other route* | NGS |
+| `navd88_offset_route` | *The route that offset reaches NAVD 88 by, from a bench mark NGS levels on it as `mark`, through NOAA's VDatum as `vdatum`, or as the gauge's agency records it as `agency`* | CO-OPS, NGS, VDatum, and USGS |
+| `navd88_offset_uncertainty_m` | *The uncertainty of that offset in meters, a standard deviation* | CO-OPS, NGS, VDatum, and USGS |
 | `navd88_stnd_m` | *The height of NAVD 88 in meters above the NOAA station's station datum, which stays empty where the station has no NAVD 88 tie* | CO-OPS |
 | `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
 | `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
@@ -111,6 +135,8 @@ A rebuild and a check both print a notice for anything the services left unread 
 | `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
 | `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
 | `usgs_id` | *The USGS monitoring location a USGS gauge's series is read from, which stays empty on every other gauge* | The USGS Water Data API |
+| `vdatum_offset_m` | *The NAVD 88 offset NOAA's VDatum gives at a NOAA station without a NAVD 88 tie, in meters, which stays empty where its grids do not reach the station* | VDatum |
+| `vdatum_uncertainty_m` | *The vertical uncertainty VDatum gives that offset in meters* | VDatum |
 | `vendor` | *The gauge's maker or the network running it, read from the dataset id's prefix* | The ERDDAP |
 
 <!-- /tidemark-tables-catalog -->
@@ -128,3 +154,9 @@ The first steps of [the analysis graph](../methods/graph.md#anchors-and-targets)
 [^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
 
 [^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.
+
+[^ngs2026]: National Geodetic Survey 2026. "NGS Data Explorer API." <https://geodesy.noaa.gov/web_services/data-explorer.shtml>.
+
+[^noaa2026]: NOAA 2026. "VDatum." <https://vdatum.noaa.gov/>.
+
+[^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

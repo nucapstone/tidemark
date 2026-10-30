@@ -28,7 +28,7 @@ The manual's name and definition for each code are quoted from Table 2 of the [M
 
 A NOAA station's reading carries columns of its own beside its instant and its elevation, meaning the standard deviation of the one-second samples behind the elevation, the flags NOAA sets on it, and whether NOAA has verified it, each read as the Data API's [response help page](https://api.tidesandcurrents.noaa.gov/api/prod/responseHelp.html) defines it and listed under [The Series Table](#the-series-table).
 
-NOAA serves each elevation above the station datum, and the series reads it on the datum [the station catalog](stations.md#the-services) names for the station, so Bar Harbor's heights are read above mean lower low water and never enter an NAVD 88 column. Each height read is the elevation above the station datum less the catalog's height of that datum above it, worked out as the series is read, so a revision of the catalog's heights reaches every reading the station holds at once.
+NOAA serves each elevation above the station datum, and the series reads it on the datum [the station catalog](stations.md#the-services) names for the station, so Bar Harbor's heights are read above mean lower low water. Each height read is the elevation above the station datum less the catalog's height of that datum above it, worked out as the series is read, so a revision of the catalog's heights reaches every reading the station holds at once. Bar Harbor's heights reach the NAVD 88 column as well, each its height above mean lower low water plus the [NAVD 88 offset](stations.md#the-navd-88-offset) the catalog measures from the station's bench mark `K 22`, worked out the same way.
 
 ## Fetching the Series
 
@@ -153,7 +153,7 @@ The stakeholder may provide a gauge's series as a file, above all for the months
 |---|---|
 | `station` | *A [shared key](index.md#the-shared-key) the tables join on* |
 | `time` | *The instant the reading was taken, in UTC* |
-| `navd88_meters` | *The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum* |
+| `navd88_meters` | *The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum, and at a NOAA station without a NAVD 88 tie as its elevation above its datum plus the NAVD 88 offset the station catalog measures* |
 | `mllw_meters` | *The water surface elevation of a NOAA station without a NAVD 88 tie, in meters above mean lower low water, worked out from its elevation above the station datum* |
 | `stnd_meters` | *The water surface elevation a NOAA station publishes, in meters above its station datum* |
 | `coops_flat_tolerance` | *The NOAA flag set to 1 where the reading exceeded the flat tolerance limit* |

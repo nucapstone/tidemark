@@ -1,18 +1,21 @@
 """
 Defines the fixtures the gauge tests share, meaning `bath`, the series
 of the Hohonu gauge at Bath, `june`, the span its readings fall inside,
-`stocked`, which saves one reading of that series, and `vendor`, which hands
-a case each vendor the station catalog declares.
+`measured`, which answers what a NOAA station without a NAVD 88 tie asks to
+measure its offset, `stocked`, which saves one reading of that series, and
+`vendor`, which hands a case each vendor the station catalog declares.
 """
 
 from common.series   import saved, utc
-from common.services import erddap_readings
+from common.services import Answering, coops_sheet, erddap_readings, vdatum_answer
 from datetime        import date
 from pytest          import FixtureRequest, fixture
 
 from tidemark.gauges.ranges   import Range
+from tidemark.gauges.schemas  import CoopsSheet
 from tidemark.gauges.series   import ErddapSeries
 from tidemark.gauges.vendors  import Vendor
+from tidemark.geodesy.schemas import NgsMarks, VdatumConversion
 from tidemark.pipeline.config import Span
 from tidemark.storage.store   import Store
 
@@ -33,6 +36,20 @@ def june() -> Span:
     `erddap_readings` builds from a few minutes falls inside.
     """
     return Span(date(2025, 6, 1), date(2025, 6, 2))
+
+
+@fixture
+def measured(answering: Answering, request: FixtureRequest):
+    """
+    Answers the requests a NOAA station whose datum table lists no NAVD 88
+    sends to measure its offset with a bench mark sheet listing no mark, no
+    NGS mark, and VDatum's offset at Bar Harbor, or the answer a case names
+    for VDatum through an indirect parameter, so a case about anything else
+    reads the station as VDatum places it.
+    """
+    answering(CoopsSheet, coops_sheet())
+    answering(NgsMarks)
+    answering(VdatumConversion, getattr(request, "param", vdatum_answer()))
 
 
 @fixture
