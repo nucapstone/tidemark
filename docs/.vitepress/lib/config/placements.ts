@@ -1,8 +1,8 @@
-import { TABLES, tablesOn }            from '../shared/data/holdings.ts'
-import { SANDBOX_PAGE, SANDBOX_ROUTE } from '../shared/sandbox/cabinet.ts'
-import { FRONT_PAGE }                  from '../shared/site/constants.ts'
-import type { Opening, Placement }     from '../shared/site/content-schemas.ts'
-import { sectionPage }                 from '../shared/site/routes.ts'
+import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
+import { SANDBOX_PAGE }            from '../shared/sandbox/cabinet.ts'
+import { FRONT_PAGE }              from '../shared/site/constants.ts'
+import type { Opening, Placement } from '../shared/site/content-schemas.ts'
+import { sectionPage }             from '../shared/site/routes.ts'
 
 export const FIGURE   = 'TidemarkFigure'
 /**
@@ -18,8 +18,8 @@ export const IDENTITY = [
   'palette', 'roles', 'series', 'faces', 'emblems', 'title'
 ] as const satisfies readonly Opening[]
 /**
- * Which drawings sit inside which sections of which page, by the file the page
- * is built from, matched on the heading's own words, or over which region, matched on the name its markers
+ * Which drawings sit inside which sections of which page, matched on the
+ * heading's own words, or over which region, matched on the name its markers
  * carry, so renaming a section or a region moves its drawing or fails the
  * suite. Two drawings in one section follow each other in the order listed,
  * and each page setting out a table ends on the plates opening their sections.
@@ -30,7 +30,6 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [SANDBOX_PAGE]                         : [{ after: 'The Cabinet', draw: 'sandbox' }],
-  [SANDBOX_ROUTE]                        : [{ after: 'The Cabinet', draw: 'sandbox' }],
 
   [sectionPage('data', 'index')]: [
     { draw: 'clone', region: 'holdings' },

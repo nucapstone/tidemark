@@ -464,8 +464,9 @@ Each worktree is the repository:
 │   │                             read, split into config/, glossary/ holding the words the site
 │   │                             explains, markdown/ holding every rule the site adds to the
 │   │                             renderer, rendered/ holding every file docs:render writes for the
-│   │                             site, data/ holding the coastline built once by hand, and shared/
-│   │                             with one folder per feature, with theme/
+│   │                             site, data/ holding the coastline, the land beyond the gulf, and
+│   │                             the gulf's depths, each built once by hand, and shared/ with one
+│   │                             folder per feature, with theme/
 │   │                             extending the default theme with the palette, the typefaces, the
 │   │                             controls/ a widget builds on, components/ in one folder per page
 │   │                             or feature, and tailwind/ holding the sheet the utilities are

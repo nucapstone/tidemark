@@ -15,6 +15,7 @@ const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
 const { built, weighed }              = await provenance(import.meta.url, sidebar)
 const previews                        = head.Previews.under(import.meta.url, built, sidebar)
+const { placed, transform }           = await pageData(import.meta.url, pages, sidebar, built.visuals)
 
 export default defineConfigWithTheme<Themed>({
   base              : base,
@@ -28,7 +29,7 @@ export default defineConfigWithTheme<Themed>({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
-  transformPageData : await pageData(import.meta.url, pages, sidebar, built.visuals),
+  transformPageData : transform,
 
   themeConfig: {
     nav        : buildNav(),
@@ -40,7 +41,7 @@ export default defineConfigWithTheme<Themed>({
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets(), weighed],
+    plugins   : [...layered(), stylesheets(), placed, weighed],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

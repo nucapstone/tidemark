@@ -57,12 +57,8 @@ describe('the site configuration', () => {
 
   it('layers the utilities over every other sheet and serves the generated sheets as modules', () => {
     expect(config.vite?.plugins?.flat().map(plugin => (plugin as { name: string }).name)).toStrictEqual([
-      '@tailwindcss/vite:scan',
-      '@tailwindcss/vite:generate:serve',
-      '@tailwindcss/vite:generate:build',
-      'tidemark-legacy-layer',
-      'tidemark-stylesheets',
-      'tidemark-weighing'
+      '@tailwindcss/vite:scan', '@tailwindcss/vite:generate:serve', '@tailwindcss/vite:generate:build',
+      'tidemark-legacy-layer', 'tidemark-stylesheets', 'tidemark-placed', 'tidemark-weighing'
     ])
   })
 

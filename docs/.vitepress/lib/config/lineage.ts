@@ -2,11 +2,8 @@ import path from 'node:path'
 
 import { type ModuleInfo, type OutputBundle, type PluginContext, rolldown } from 'rolldown'
 import { parseAst }                                                         from 'rolldown/parseAst'
-import type { Plugin }                                                      from 'vite'
 
-import { cardOf }                        from '../shared/preview/naming.ts'
-import { liftedOn }                      from '../shared/sandbox/cabinet.ts'
-import { DATA, type Datum, type Visual } from '../shared/sandbox/schemas.ts'
+import { DATA, type Datum } from '../shared/sandbox/schemas.ts'
 
 /**
  * A node of a module's syntax tree as Rolldown's parser writes it, read
@@ -15,11 +12,13 @@ import { DATA, type Datum, type Visual } from '../shared/sandbox/schemas.ts'
 type Node = Readonly<Record<string, unknown>> & { readonly type: string }
 
 /**
- * The module graph of one registry, every module the build reaches from it
- * under its id, beside the modules the value under each key of the registry
- * reaches through its module's own bindings.
+ * The module graph of the registries every visual and its card are drawn
+ * from, every module the build reaches from them under its id, beside the
+ * modules the value under each key of a visual's registry reaches through its
+ * module's own bindings, and those each card reaches, its frame's among them.
  */
 export interface Scanned {
+  carded  : Readonly<Record<string, readonly string[]>>
   graph   : ReadonlyMap<string, ModuleInfo>
   reached : Readonly<Record<string, readonly string[]>>
 }
@@ -34,10 +33,20 @@ const REGISTRIES = [
   { file: 'lib/config/figures.ts', table: 'FIGURES' }
 ] as const
 /**
+ * The registry the drawing on the card of each visual the sandbox lists is
+ * drawn from, beside the frame every card sets its drawing in, both of which
+ * the configuration draws as the site is built.
+ */
+const CARDS = {
+  file  : 'lib/shared/visual-cards/drawings/drawn.ts',
+  frame : 'lib/shared/visual-cards/frame/card.ts',
+  table : 'DRAWN'
+} as const
+/**
  * The folder holding every file `docs:render` writes for the site, from which a
  * visual's data is read.
  */
-const RENDERED = path.join('lib', 'rendered')
+export const RENDERED = path.join('lib', 'rendered')
 /**
  * The key what a spread into a registry reaches stands under, which every key
  * the spread writes takes, since the registry names none of them.
@@ -115,7 +124,7 @@ const statements = (info: ModuleInfo): Node[] =>
  * Every module reached from `ids` through the imports each makes, static and
  * dynamic, itself included.
  */
-function closure(graph: Scanned['graph'], ids: readonly string[]): Set<string> {
+export function closure(graph: Scanned['graph'], ids: readonly string[]): Set<string> {
   const reached = new Set<string>()
   const waiting = [...ids]
   for (let id = waiting.pop(); id !== undefined; id = waiting.pop()) {
@@ -197,10 +206,11 @@ async function registered(context: PluginContext, id: string, table: string): Pr
 }
 
 /**
- * Builds the module graph of every registry the site draws a visual from,
- * through the Rolldown build the site's own bundle runs on, reading it in the
- * bundle's `generateBundle` hook, where every module and its imports are
- * known, and tracing each registry's keys to the modules their values reach.
+ * Builds the module graph of every registry the site draws a visual or its
+ * card from, through the Rolldown build the site's own bundle runs on, reading
+ * it in the bundle's `generateBundle` hook, where every module and its imports
+ * are known, and tracing each registry's keys to the modules their values
+ * reach.
  *
  * Args:
  *   site: The folder `.vitepress` the registries sit under.
@@ -209,14 +219,20 @@ export async function scanned(site: string): Promise<Scanned> {
   let found: Scanned | undefined
   const build = await rolldown({
     external : id => !SCANNED.test(id),
-    input    : REGISTRIES.map(registry => path.join(site, registry.file)),
+    input    : [...REGISTRIES.map(registry => registry.file), CARDS.file, CARDS.frame].map(file => path.join(site, file)),
     logLevel : 'silent',
     plugins  : [{
       async generateBundle(this: PluginContext, _options: unknown, _bundle: OutputBundle) {
-        const graph   = new Map([...this.getModuleIds()].map(id => [id, this.getModuleInfo(id)!]))
-        const reached = await Promise.all(REGISTRIES.map(registry =>
+        const graph    = new Map([...this.getModuleIds()].map(id => [id, this.getModuleInfo(id)!]))
+        const reached  = await Promise.all(REGISTRIES.map(registry =>
           registered(this, path.join(site, registry.file), registry.table)))
-        found = { graph, reached: Object.assign({}, ...reached) }
+        const drawings = await registered(this, path.join(site, CARDS.file), CARDS.table)
+        const framed   = (ids: readonly string[]): string[] => [...ids, path.join(site, CARDS.frame)]
+        found = {
+          carded  : Object.fromEntries(Object.entries(drawings).map(([key, ids]) => [key, framed(ids)])),
+          graph   : graph,
+          reached : Object.assign({}, ...reached)
+        }
       },
       name: 'tidemark-lineage'
     }]
@@ -233,7 +249,7 @@ export async function scanned(site: string): Promise<Scanned> {
  * The modules the value under a registry's key reaches, or what a spread into
  * its registry reaches where it names no such key.
  */
-const drawn = (scan: Scanned, key: string): readonly string[] => scan.reached[key] ?? scan.reached[SPREAD] ?? []
+export const drawn = (scan: Scanned, key: string): readonly string[] => scan.reached[key] ?? scan.reached[SPREAD] ?? []
 
 /**
  * The data each registry's key reads, meaning every file of `DATA` the modules
@@ -251,50 +267,5 @@ export function readOf(scan: Scanned, key: string): { data: Datum[], valued: boo
   return {
     data   : files.map(id => path.basename(id)).filter((file): file is Datum => Object.hasOwn(DATA, file)).toSorted(),
     valued : drawing.some(id => scan.graph.get(id)?.code?.includes('everyValue(') === true)
-  }
-}
-
-/**
- * The files of a build each visual the site places stands in, the page it
- * stands on, the chunks drawing it, and the chunks its data is held in, as
- * the build writes them into `visuals.json` beside the site.
- */
-export type Weighed = Readonly<Record<string, { data: readonly string[], files: readonly string[] }>>
-
-/**
- * Sets each file of `DATA` in a chunk of its own named for it, ahead of every
- * other group the build sets, and writes `visuals.json` beside the site the
- * client's build writes, naming the files each visual stands in, the page the
- * sandbox builds for a visual reading data and the card that page names among
- * them, which a
- * replay reads to name the visual each file that differs feeds, and the
- * weighing reads to hold each visual's data to its budget.
- *
- * Args:
- *   scan    : The module graph of the registries every visual is drawn from.
- *   visuals : Every visual the site places.
- */
-export function weighing(scan: Scanned, visuals: readonly Visual[]): Plugin {
-  const held = new RegExp(`/${RENDERED}/(?:${Object.keys(DATA).map(RegExp.escape).join('|')})$`, 'u')
-  return {
-    generateBundle(_options, bundle) {
-      if (this.environment.name !== 'client') return
-      const chunks  = Object.values(bundle).filter(output => output.type === 'chunk')
-      const holding = (ids: readonly string[]): string[] =>
-        chunks.filter(chunk => chunk.moduleIds.some(id => ids.includes(id))).map(chunk => chunk.fileName).toSorted()
-      const weighed: Weighed = Object.fromEntries(visuals.map(visual => {
-        const data = holding([...closure(scan.graph, drawn(scan, visual.key))].filter(id => held.test(id)))
-        const own  = chunks.filter(chunk => drawn(scan, visual.key).includes(chunk.facadeModuleId ?? '')).map(chunk => chunk.fileName)
-        const card = visual.data.length > 0 ? [liftedOn(visual).replace(/\.md$/u, '.html'), cardOf(liftedOn(visual))] : []
-        return [visual.key, { data, files: [...new Set([visual.page.replace(/\.md$/u, '.html'), ...own, ...data, ...card])] }]
-      }))
-      this.emitFile({ fileName: 'visuals.json', source: `${JSON.stringify(weighed)}\n`, type: 'asset' })
-    },
-    name: 'tidemark-weighing',
-    outputOptions(options) {
-      const splitting = typeof options.codeSplitting === 'object' ? options.codeSplitting : {}
-      const own       = { name: (id: string) => path.basename(id, '.json'), priority: 20, test: held }
-      return { ...options, codeSplitting: { ...splitting, groups: [own, ...splitting.groups ?? []] } }
-    }
   }
 }

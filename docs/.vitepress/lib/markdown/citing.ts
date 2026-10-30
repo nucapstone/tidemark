@@ -1,6 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { type Core, type Piece, marker } from './tokens.ts'
+import { type Core, type Piece, htmlBlock, marker } from './tokens.ts'
 
 /**
  * The class a citation takes when it follows another directly, which is the
@@ -107,7 +107,6 @@ function sourced(inline: Piece, mint: Core['Token']): void {
  */
 export function captionMark(md: MarkdownRenderer): void {
   md.core.ruler.push('tidemark-caption', state => {
-    const tag    = (content: string): Piece => Object.assign(new state.Token('html_block', '', 0), { content })
     const opened = state.tokens.flatMap((token, index) => captioning(token) ? [index] : [])
     for (const opens of opened.toReversed()) {
       const closes = state.tokens.findIndex((token, index) => index > opens && captioning(token, true))
@@ -117,8 +116,8 @@ export function captionMark(md: MarkdownRenderer): void {
         if (token.type === 'list_item_open') token.attrSet('class', 'tm-caption-source')
         if (token.type === 'inline' && state.tokens[opens + index - 1]!.hidden) sourced(token, state.Token)
       }
-      state.tokens.splice(closes, 0, tag('</div>\n'))
-      state.tokens.splice(opens + 1, 0, tag('<div class="tm-caption">\n'))
+      state.tokens.splice(closes, 0, htmlBlock(state, '</div>\n'))
+      state.tokens.splice(opens + 1, 0, htmlBlock(state, '<div class="tm-caption">\n'))
     }
     return true
   })

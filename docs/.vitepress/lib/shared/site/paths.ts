@@ -37,3 +37,10 @@ export function repoRoot(metaUrl: string): string {
   }
   return directory
 }
+
+/**
+ * The folder `.vitepress` holding the configuration, the theme, and the suite.
+ */
+export function siteDir(metaUrl: string): string {
+  return path.join(docsDir(metaUrl), '.vitepress')
+}

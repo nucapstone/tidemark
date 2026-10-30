@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 import talk             from '../../classroom/presentations/config/vite.config.ts'
+import { placedModule } from '../lib/config/sandbox.ts'
 import { stylesheets }  from '../lib/config/stylesheets.ts'
 import { projectFacts } from '../lib/shared/site/manifest.ts'
 import { cacheDir }     from '../lib/shared/site/paths.ts'
@@ -12,7 +13,8 @@ const { gate, sheet } = projectFacts(import.meta.url)
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
-  plugins  : [stylesheets()],
+  // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
+  plugins  : [stylesheets(), placedModule({})],
   test     : {
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],

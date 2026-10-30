@@ -1,14 +1,14 @@
 import type { DefaultTheme, PageData } from 'vitepress'
 
-import type { Plates }         from '../shared/front/plate/schemas.ts'
-import type { Visual }         from '../shared/sandbox/schemas.ts'
-import type { Cloned }         from '../shared/site/content-schemas.ts'
-import { clonedOf, withClone } from './clone.ts'
-import { withFrontPage }       from './front-page.ts'
-import { withClosing }         from './openings.ts'
-import { buildPlates }         from './plates.ts'
-import { sectionDescriptions } from './reading.ts'
-import { withPlaced }          from './sandbox.ts'
+import type { Plates }                        from '../shared/front/plate/schemas.ts'
+import type { Visual }                        from '../shared/sandbox/schemas.ts'
+import type { Cloned }                        from '../shared/site/content-schemas.ts'
+import { clonedOf, withClone }                from './clone.ts'
+import { withFrontPage }                      from './front-page.ts'
+import { withClosing }                        from './openings.ts'
+import { buildPlates }                        from './plates.ts'
+import { sectionDescriptions }                from './reading.ts'
+import { placedModule, placedOf, withLifted } from './sandbox.ts'
 
 type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relativePath'>
 
@@ -40,10 +40,12 @@ export function withPageData(
 }
 
 /**
- * The transform the configuration hands VitePress, with each section's plate,
- * which the front page shows, read once, the commands the figure of a fresh
- * clone shows rendered once, as the site renders a code block, and the
- * description of every page in a section read once.
+ * The transform the configuration hands VitePress, beside the plugin serving
+ * what it adds to each page holding a visual the sandbox's cabinet draws,
+ * with each section's plate, which the front page shows, read once, the
+ * commands the figure of a fresh clone shows rendered once, as the site
+ * renders a code block, and the description of every page in a section read
+ * once.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
@@ -57,11 +59,11 @@ export async function pageData(
   srcDir  : string,
   sidebar : DefaultTheme.SidebarMulti,
   visuals : readonly Visual[]
-): Promise<(page: Page) => Partial<PageData> | undefined> {
+): Promise<{ placed: ReturnType<typeof placedModule>, transform: (page: Page) => Partial<PageData> | undefined }> {
   const plates       = await buildPlates(sidebar, srcDir)
   const cloned       = await clonedOf(metaUrl, srcDir)
   const descriptions = await sectionDescriptions(sidebar, srcDir)
   const adding       = (page: Page): Partial<PageData> | undefined =>
     withPageData(page, metaUrl, plates, cloned, descriptions.get(page.relativePath))
-  return page => withPlaced(page, adding, visuals, sidebar)
+  return { placed: placedModule(placedOf(adding, visuals)), transform: page => withLifted(page, adding, visuals, sidebar) }
 }

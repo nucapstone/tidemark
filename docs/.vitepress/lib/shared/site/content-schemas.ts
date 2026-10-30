@@ -104,12 +104,6 @@ export const CLONE_KEY = 'clone'
  */
 export const CLOSING_KEY = 'closing'
 export const FRONT_KEY = 'front'
-/**
- * The frontmatter the sandbox page carries under each page holding a visual its
- * cabinet draws, as the configuration adds it to that page, so each visual
- * draws on the glass as it does on its own page.
- */
-export const PLACED_KEY = 'placed'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',

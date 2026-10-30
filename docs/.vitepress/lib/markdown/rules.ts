@@ -1,14 +1,14 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { captionMark, citeMark } from './citing.ts'
-import { embedDrawings }         from './embedding.ts'
-import { formulaMark }           from './formula.ts'
-import { glossaryMark }          from './glossary.ts'
-import { lengthMark }            from './length.ts'
-import { nameMark }              from './name.ts'
-import { placeFigures }          from './placing.ts'
-import { joinMark, swatchMark }  from './swatch.ts'
-import { wholeMark }             from './whole.ts'
+import { captionMark, citeMark }       from './citing.ts'
+import { embedDrawings, embedSandbox } from './embedding.ts'
+import { formulaMark }                 from './formula.ts'
+import { glossaryMark }                from './glossary.ts'
+import { lengthMark }                  from './length.ts'
+import { nameMark }                    from './name.ts'
+import { placeFigures }                from './placing.ts'
+import { joinMark, swatchMark }        from './swatch.ts'
+import { wholeMark }                   from './whole.ts'
 
 /**
  * Every rule the site adds to VitePress's renderer, beginning with the formula
@@ -23,7 +23,9 @@ import { wholeMark }             from './whole.ts'
  * shared key's row, the rule setting a drawing's caption, and the rule placing a
  * drawing each join the end of the walk in that order, so each reads the page
  * after every word is marked, and a caption is set before it moves with its
- * drawing.
+ * drawing. The rule rendering a page the sandbox builds for one visual as the
+ * sandbox's own page joins last, since it sets every other token of that page
+ * aside.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
@@ -40,4 +42,5 @@ export function markdownRules(md: MarkdownRenderer): void {
   joinMark(md)
   captionMark(md)
   placeFigures(md)
+  embedSandbox(md)
 }

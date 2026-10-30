@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { pageData }      from '../../lib/config/page-data.ts'
-import { routesOf }      from '../../lib/config/sandbox.ts'
-import * as cabinet      from '../../lib/shared/sandbox/cabinet.ts'
-import { PLACED_KEY }    from '../../lib/shared/site/content-schemas.ts'
-import { pagesDir }      from '../../lib/shared/site/paths.ts'
-import { built, listed } from '../common/sandbox/built.ts'
-import { SIDEBAR }       from '../common/site/sidebar.ts'
+import { PLACED_MODULE, routesOf } from '../../lib/config/sandbox.ts'
+import * as cabinet                from '../../lib/shared/sandbox/cabinet.ts'
+import { FRONT_PAGE }              from '../../lib/shared/site/constants.ts'
+import { FRONT_KEY }               from '../../lib/shared/site/content-schemas.ts'
+import { built, listed }           from '../common/sandbox/built.ts'
+import { placed, transform }       from '../common/site/added.ts'
+import { SIDEBAR }                 from '../common/site/sidebar.ts'
 
-/**
- * The transform the configuration hands VitePress, built once from the site's
- * own pages.
- */
-const TRANSFORM = await pageData(import.meta.url, pagesDir(import.meta.url), SIDEBAR, built.visuals)
 /**
  * The sandbox's own page as the transform reads it.
  */
-const INDEX     = TRANSFORM({ filePath: cabinet.SANDBOX_PAGE, frontmatter: {}, relativePath: cabinet.SANDBOX_PAGE })
+const INDEX = transform({ filePath: cabinet.SANDBOX_PAGE, frontmatter: {}, relativePath: cabinet.SANDBOX_PAGE })
 
 describe('the pages the sandbox builds for each visual it lists', () => {
   it('names one page for each visual the sandbox lists, by the visual its cabinet lifts there', () => {
@@ -25,13 +20,20 @@ describe('the pages the sandbox builds for each visual it lists', () => {
   })
 
   it.each(listed)('titles the page lifting $key by the visual, carrying what the sandbox page carries', visual => {
-    const lifted = TRANSFORM({
+    const lifted = transform({
       filePath     : cabinet.SANDBOX_ROUTE,
       frontmatter  : {},
       params       : { [cabinet.LIFTED]: visual.key },
       relativePath : cabinet.liftedOn(visual)
     })
-    expect([lifted?.title, lifted?.description, lifted?.frontmatter?.[PLACED_KEY]])
-      .toStrictEqual([cabinet.nameOf(visual, cabinet.titlesOf(SIDEBAR)), INDEX?.description, INDEX?.frontmatter?.[PLACED_KEY]])
+    expect([lifted?.title, lifted?.description, lifted?.frontmatter])
+      .toStrictEqual([cabinet.nameOf(visual, cabinet.titlesOf(SIDEBAR)), INDEX?.description, INDEX?.frontmatter])
+  })
+
+  it('serves what the configuration adds to each page holding a visual the sandbox lists as one module, under that page', () => {
+    const served = JSON.parse(String(placed.load(placed.resolveId(PLACED_MODULE)!))) as Record<string, Record<string, unknown>>
+    const front  = transform({ filePath: FRONT_PAGE, frontmatter: {}, relativePath: FRONT_PAGE })?.frontmatter?.[FRONT_KEY]
+    expect([Object.keys(served).toSorted(), served[FRONT_PAGE]![FRONT_KEY]])
+      .toStrictEqual([[...new Set(listed.map(visual => visual.page))].toSorted(), front])
   })
 })

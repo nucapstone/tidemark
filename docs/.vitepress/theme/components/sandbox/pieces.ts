@@ -1,3 +1,4 @@
+import PLACED                                                              from 'virtual:tidemark-placed.json'
 import { dataSymbol, useData, withBase }                                    from 'vitepress'
 import { type PropType, type VNode, computed, defineComponent, h, provide } from 'vue'
 
@@ -5,7 +6,6 @@ import type { Mark }   from '../../../lib/shared/drawing/paint.ts'
 import { routeOf }     from '../../../lib/shared/sandbox/cabinet.ts'
 import type { Found }  from '../../../lib/shared/sandbox/replay.ts'
 import type { Visual } from '../../../lib/shared/sandbox/schemas.ts'
-import { PLACED_KEY }  from '../../../lib/shared/site/content-schemas.ts'
 import { opening }     from '../openings/openings.ts'
 
 /**
@@ -91,18 +91,18 @@ export async function pictureOf(visual: Visual): Promise<Element | null> {
 
 /**
  * Draws one visual on the glass under the page data of the page it stands on,
- * so a widget reading its page's path or frontmatter draws as it does there.
+ * its frontmatter as the configuration serves it for that page, so a widget
+ * reading its page's path or frontmatter draws as it does there.
  */
 export const Placed = defineComponent({
   props: { visual: { required: true, type: Object as PropType<Visual> } },
   setup(props) {
-    const data   = useData()
-    const placed = computed(() => (data.frontmatter.value[PLACED_KEY] as Record<string, Record<string, unknown>> | undefined)
-      ?.[props.visual.page] ?? {})
+    const data        = useData()
+    const frontmatter = computed(() => PLACED[props.visual.page] ?? {})
     provide(dataSymbol, {
       ...data,
-      frontmatter : placed,
-      page        : computed(() => ({ ...data.page.value, frontmatter: placed.value, relativePath: props.visual.page }))
+      frontmatter : frontmatter,
+      page        : computed(() => ({ ...data.page.value, frontmatter: frontmatter.value, relativePath: props.visual.page }))
     })
     return () => opening(props.visual.key, { at: props.visual.page, of: props.visual.of })
   }

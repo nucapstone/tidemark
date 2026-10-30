@@ -2,7 +2,7 @@ import fs from 'node:fs'
 
 import budgets from './.size-limit.json' with { type: 'json' }
 
-import type { Weighed } from '../lib/config/lineage.ts'
+import type { Weighed } from '../lib/config/weighing.ts'
 
 /**
  * The most each visual's data may weigh in the chunk holding it, gzipped.

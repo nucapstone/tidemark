@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { h }                    from 'vue'
+import { flushPromises, mount }       from '@vue/test-utils'
+import { describe, expect, vi }       from 'vitest'
+import { defineComponent, h, inject } from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {}, params: {} as Record<string, string>, provenance: undefined as unknown, sidebar: {} }))
 
@@ -18,10 +18,26 @@ vi.mock('vitepress', async original => ({
   withBase   : (path: string) => path
 }))
 
-// Each visual stands in as a frame naming it, since each draws on its own page's suite.
-vi.mock('../../../../theme/components/openings/openings.ts', () => ({
-  opening: (name: string) => h('div', { 'class': 'tm-stood', 'data-stood': name }, name)
-}))
+// The configuration serves the frontmatter of the front page alone, which a visual standing there reads.
+vi.mock('virtual:tidemark-placed.json', () => ({ default: { 'index.md': { front: 'served' } } }))
+
+// Each visual stands in as a frame naming it beside the page data the glass hands it, since each draws on its own page's suite.
+vi.mock('../../../../theme/components/openings/openings.ts', async () => {
+  const { dataSymbol } = await import('vitepress')
+  const Stood          = defineComponent({
+    props: { name: { required: true, type: String } },
+    setup(props) {
+      const data = inject(dataSymbol) as { frontmatter: { value: unknown }, page: { value: { relativePath: string } } }
+      return () => h('div', {
+        'class'      : 'tm-stood',
+        'data-front' : JSON.stringify(data.frontmatter.value),
+        'data-page'  : data.page.value.relativePath,
+        'data-stood' : props.name
+      }, props.name)
+    }
+  })
+  return { opening: (name: string) => h(Stood, { name }) }
+})
 
 import { DURATIONS }           from '../../../../lib/shared/drawing/timing.ts'
 import { LIFTED, liftedAt }    from '../../../../lib/shared/sandbox/cabinet.ts'
@@ -108,6 +124,14 @@ describe('the sandbox’s cabinet', () => {
     await flushPromises()
     expect([cabinet.find('.tm-cabinet-stage .tm-stood').text(), cabinet.find('.tm-cabinet-out .tm-cabinet-lifted').exists()])
       .toStrictEqual([last.key, true])
+  })
+
+  test('draws a visual on the glass under its own page’s path and the frontmatter the configuration serves for that page', async () => {
+    const front   = READING.find(visual => visual.page === 'index.md')!
+    const cabinet = await opened(null, front.key)
+    await after(DURATIONS.lead + DURATIONS.settle)
+    const stood   = cabinet.find('.tm-cabinet-stage .tm-stood')
+    expect([stood.attributes('data-page'), stood.attributes('data-front')]).toStrictEqual(['index.md', '{"front":"served"}'])
   })
 })
 

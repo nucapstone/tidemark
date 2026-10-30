@@ -1,10 +1,10 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { FIGURE, PLACED }    from '../config/placements.ts'
-import type { Placement }    from '../shared/site/content-schemas.ts'
-import { CAPTION }           from './citing.ts'
-import { drawingOf }         from './embedding.ts'
-import { type Core, marker } from './tokens.ts'
+import { FIGURE, PLACED }               from '../config/placements.ts'
+import type { Placement }               from '../shared/site/content-schemas.ts'
+import { CAPTION }                      from './citing.ts'
+import { drawingOf }                    from './embedding.ts'
+import { type Core, htmlBlock, marker } from './tokens.ts'
 
 type Tokens = Core['tokens']
 
@@ -13,16 +13,6 @@ type Tokens = Core['tokens']
  * studies a page cites, since those follow every section.
  */
 const ENDS = new Set(['footnote_block_open', 'heading_open'])
-
-/**
- * The file a page is built from, relative to the pages folder, which for a page
- * VitePress builds from a dynamic route is the route's own file beside it, the
- * one its environment names as the real path.
- */
-function builtFrom(env: { path?: string, realPath?: string, relativePath?: string } | undefined): string {
-  const { relativePath = '', path = relativePath, realPath = path } = env ?? {}
-  return relativePath.replace(/[^/]*$/u, realPath.split('/').at(-1)!)
-}
 
 const closes = (tokens: Tokens, opens: number): number => {
   const next = tokens.findIndex((token, index) => index > opens && ENDS.has(token.type))
@@ -45,8 +35,7 @@ function fenced(tokens: Tokens, opens: number, ends: number, fence: string): num
 }
 
 function place(state: Core, placement: Placement): void {
-  const tag = (content: string): Tokens[number] =>
-    Object.assign(new state.Token('html_block', '', 0), { content })
+  const tag     = (content: string): Tokens[number] => htmlBlock(state, content)
   const resting = placement.rests === undefined ? -1 : restingAt(state.tokens, placement.rests)
   if (resting !== -1) state.tokens.splice(resting, 3)
   const caption = resting === -1 ? [] : captionOf(state.tokens, placement.rests!)
@@ -133,7 +122,7 @@ function spanOf(
  */
 export function placeFigures(md: MarkdownRenderer, placed = PLACED): void {
   md.core.ruler.push('tidemark-figures', state => {
-    for (const placement of placed[builtFrom(state.env)] ?? []) place(state, placement)
+    for (const placement of placed[state.env?.relativePath as string] ?? []) place(state, placement)
     return true
   })
 }
