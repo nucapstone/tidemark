@@ -224,8 +224,9 @@ class Catalog(BaseModel, extra="forbid"):
     def usgs(self) -> list[UsgsSeries]:
         """
         Builds the series of each USGS gauge the table names a monitoring
-        location for, read from the USGS Water Data API, in the table's
-        own order.
+        location for, read from the USGS Water Data API and on NAVD 88
+        through the NAVD 88 offset the row keeps where it keeps one, in the
+        table's own order.
         """
         return self.built(UsgsSeries, self.stations.drop_nulls("usgs_id"))
 
@@ -688,8 +689,9 @@ def load_series(*, span: Days, station: str) -> SeriesFrame:
     Returns:
         The series, one row per reading, carrying the station, the UTC
         instant, the water surface elevation in meters above NAVD 88, at a
-        NOAA station without a NAVD 88 tie through the offset the catalog
-        measures and above mean lower low water as well, each QARTOD flag,
+        gauge without a surveyed NAVD 88 tie through the offset the catalog
+        measures, and at a NOAA station without a NAVD 88 tie above mean
+        lower low water as well, each QARTOD flag,
         and each column NOAA's Data API adds, every column staying empty
         where the gauge's source publishes none.
     """

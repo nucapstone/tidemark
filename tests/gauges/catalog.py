@@ -9,6 +9,7 @@ from common.series   import saved_levels, utc, whole_month
 from common.services     import (
     Answered,
     Answering,
+    CAMP_ELLIS,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -1065,18 +1066,7 @@ def test_assembled_carries_an_unsurveyed_usgs_altitude_as_the_gauges_offset(
     answering(
         UsgsLocations,
         Answered(
-            body = {
-                "features": [
-                    usgs_feature(
-                        "USGS-432742070225401",
-                        accuracy  = 4.3,
-                        altitude  = 0.0,
-                        method    = "Interpolated from Digital Elevation Model",
-                        position  = (-70.3817, 43.46163),
-                        site_type = "Estuary"
-                    )
-                ]
-            }
+            body = {"features": [usgs_feature(**CAMP_ELLIS)]}
         )
     )
     publishing(

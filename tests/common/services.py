@@ -34,10 +34,20 @@ from tidemark.geodesy.offsets import Offset, Route
 
 type CoopsReading = tuple[str, float | None, str]
 type UsgsReading  = tuple[str, float, str, list[str] | None, str]
-# `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
+# `CAMP_ELLIS` holds the fields `usgs_feature` changes to describe Camp Ellis's
+# monitoring location, whose 0.0 ft altitude USGS interpolated from an elevation
+# model. `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
 # CO-OPS data inventory lists, the last two holding six-minute water levels, and
 # `K22_OFFSET` and `VDATUM_OFFSET` are the offsets Bar Harbor's mean lower low
 # water takes from `K 22` as `ngs_mark` describes it and from `vdatum_answer`.
+CAMP_ELLIS = frozendict(
+    accuracy   = 4.3,
+    altitude   = 0.0,
+    identifier = "USGS-432742070225401",
+    method     = "Interpolated from Digital Elevation Model",
+    position   = (-70.3817, 43.46163),
+    site_type  = "Estuary"
+)
 HOURLY     = "Verified Hourly Height Water Level"
 K22_OFFSET = Offset(
     mark          = "PE0281",

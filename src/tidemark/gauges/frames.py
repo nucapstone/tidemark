@@ -268,14 +268,16 @@ class SeriesSchema(TableSchema):
     University gauge on Lindsey Brook. A NOAA column stays empty on every
     other gauge, and so does a USGS column. A USGS gauge's elevation above
     NAVD 88 is its gage height plus the altitude of its gage datum above
-    NAVD 88, in meters. A NOAA station's elevation above NAVD 88, or above
-    mean lower low water at Bar Harbor, which has no NAVD 88 tie, is its
-    elevation above its station datum less that datum's height above the
-    station datum in the station catalog, and Bar Harbor's elevation above
-    NAVD 88 is its elevation above mean lower low water plus the NAVD 88
-    offset the catalog measures. The elevation stays empty where the ERDDAP
-    wrote its fill value in place of a reading, and each flag stays as the
-    code its source set.
+    NAVD 88, in meters, and at Camp Ellis, whose gage datum no survey set,
+    its gage height in meters plus the NAVD 88 offset the catalog measures.
+    A NOAA station's elevation above NAVD 88, or above mean lower low
+    water at Bar Harbor, which has no NAVD 88 tie, is its elevation above
+    its station datum less that datum's height above the station datum in
+    the station catalog, and Bar Harbor's elevation above NAVD 88 is its
+    elevation above mean lower low water plus the NAVD 88 offset the catalog
+    measures. The elevation stays empty where the ERDDAP wrote its fill
+    value in place of a reading, and each flag stays as the code its source
+    set.
     """
 
     coops_flat_tolerance : int = exceeded("flat tolerance limit")
@@ -310,7 +312,7 @@ class SeriesSchema(TableSchema):
             "The water surface elevation in meters above NAVD 88, as the network "
             "publishes it, at a NOAA station as worked out from its elevation "
             "above the station datum, or at a USGS gauge as its gage height plus "
-            "the altitude of its gage datum, and at a NOAA station without a NAVD "
+            "the altitude of its gage datum, and at a gauge without a surveyed NAVD "
             "88 tie as its elevation above its datum plus the NAVD 88 offset the "
             "station catalog measures"
         ),

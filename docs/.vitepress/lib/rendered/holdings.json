@@ -276,7 +276,7 @@
                         },
                         {
                             "holds" :
-                                "The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum, and at a NOAA station without a NAVD 88 tie as its elevation above its datum plus the NAVD 88 offset the station catalog measures",
+                                "The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum, and at a gauge without a surveyed NAVD 88 tie as its elevation above its datum plus the NAVD 88 offset the station catalog measures",
                             "name"  : "navd88_meters"
                         },
                         {

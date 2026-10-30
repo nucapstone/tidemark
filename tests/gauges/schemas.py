@@ -11,6 +11,7 @@ from common.series      import utc
 from common.services     import (
     Answered,
     Answering,
+    CAMP_ELLIS,
     HOURLY,
     K22_OFFSET,
     PRELIMINARY,
@@ -1715,11 +1716,7 @@ def test_a_coops_station_without_a_navd_88_tie_measures_its_offset_from_its_mark
     "feature, agency",
     [
         param(
-            usgs_feature(
-                accuracy = 4.3,
-                altitude = 0.0,
-                method   = "Interpolated from Digital Elevation Model"
-            ),
+            usgs_feature(**CAMP_ELLIS),
             Offset(meters=0.0, route=Route.AGENCY, uncertainty_m=4.3 * 0.3048),
             id = "camp ellis"
         ),

@@ -12,7 +12,7 @@ and the frame the saved ranges and a provided file make together.
 
 from collections.abc    import Callable, Mapping, Sequence
 from common.series      import fresh, saved, saved_levels, utc, whole_month
-from common.services    import Answered, Answering, CoopsReading, HOURLY, PRELIMINARY, UsgsReading, VERIFIED
+from common.services    import Answered, Answering, CAMP_ELLIS, CoopsReading, HOURLY, PRELIMINARY, UsgsReading, VERIFIED
 from common.services    import coops_inventory, coops_levels, coops_means, erddap_info, erddap_nothing, erddap_readings
 from common.services    import erddap_refusal, erddap_series, erddap_tally, usgs_feature, usgs_page, usgs_series
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +33,7 @@ from time_machine       import TimeMachineFixture
 from unittest.mock      import Mock, call
 from urllib.parse       import unquote
 
+from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import KEY, SeriesSchema
 from tidemark.gauges.ranges     import Extent, Range, Ranges, Tally
@@ -171,19 +172,20 @@ def test_a_fetch_asks_for_the_days_whose_tallies_differ_from_the_gauges(
 
 def fetched_once(
     answering : Answering,
-    gardiner  : Callable[..., UsgsSeries],
+    built     : Callable[..., UsgsSeries],
     *readings : UsgsReading
 ) -> UsgsSeries:
     """
-    Fetches Gardiner whole once, its series beginning on 2025-06-01 and the
-    API answering with `readings` on one page, as a rerun then finds it.
+    Fetches the USGS series `built` builds whole once, its record beginning
+    on 2025-06-01 and the API answering with `readings` on one page, as a
+    rerun then finds it.
 
     Returns:
         The series that fetch read.
     """
     answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
     answering(UsgsPage, usgs_page(*readings))
-    series = gardiner()
+    series = built()
     series.fetch()
 
     return series
@@ -3136,6 +3138,58 @@ def test_a_usgs_series_reads_a_span_no_range_reaches_as_no_reading(
     assert series.frame(Span(date(2024, 1, 1), date(2024, 1, 2))).is_empty()
 
 
+@mark.usefixtures("clone", "frozen", "in_turn")
+def test_camp_ellis_reads_navd_88_through_its_offset_as_its_altitude_gives(
+    answering : Answering,
+    catalog   : Catalog
+):
+    """
+    Asserts that the shipped catalog carries the altitude USGS records for
+    Camp Ellis, whose gage datum no survey set, 0.0 ft above NAVD 88, as its
+    NAVD 88 offset, and that the series reads each elevation above NAVD 88
+    through that offset as the elevation its range holds.
+    """
+    (saco,) = catalog.series("USGS_tide_Saco_ME")
+    answering(UsgsLocation, Answered(body=usgs_feature(**CAMP_ELLIS)))
+    fetched_once(answering, lambda: saco, *GARDINER_JUNE)
+
+    assert saco.navd88_offset_m == CAMP_ELLIS["altitude"] * 0.3048
+    assert saco.frame(Span(date(2025, 6, 1), date(2025, 6, 3)))[
+        "navd88_meters"
+    ].to_list() == read_parquet(saco.ranges.files)["navd88_meters"].to_list()
+
+
+@mark.parametrize(
+    "offset, datum",
+    [
+        param(None, -0.9 * 0.3048, id="none measured"),
+        param(0.5, 0.5, id="measured")
+    ]
+)
+def test_a_usgs_series_reads_navd_88_through_its_offset_where_the_catalog_measures_one(
+    answering : Answering,
+    datum     : float,
+    gardiner  : Callable[..., UsgsSeries],
+    offset    : float | None
+):
+    """
+    Asserts that a USGS gauge the catalog measures a NAVD 88 offset for
+    reads each elevation above NAVD 88 as its gage height in meters plus
+    that offset, in place of the one its range holds from the altitude of
+    its gage datum, 0.9 ft below NAVD 88 at Gardiner, which a gauge the
+    catalog measures none for reads.
+    """
+    frame = (
+        fetched_once(answering, gardiner, *GARDINER_JUNE)
+        .model_copy(update={"navd88_offset_m": offset})
+        .frame(Span(date(2025, 6, 1), date(2025, 6, 3)))
+    )
+
+    assert frame["navd88_meters"].to_list() == approx(
+        (frame["gage_feet"] * 0.3048 + datum).to_list()
+    )
+
+
 @mark.parametrize(
     "refresh",
     [param(False, id="a changed gage datum"), param(True, id="refresh")]
@@ -3208,11 +3262,7 @@ def test_a_usgs_location_off_navd88_is_refused_before_any_reading_is_asked_for(
     [
         param({}, None, id="surveyed"),
         param(
-            {
-                "accuracy" : 4.3,
-                "altitude" : 0.0,
-                "method"   : "Interpolated from Digital Elevation Model"
-            },
+            CAMP_ELLIS,
             "gage datum at 0.0 ft above NAVD 88, give or take 4.3 ft, interpolated "
             "from digital elevation model",
             id = "interpolated"
@@ -3226,7 +3276,7 @@ def test_a_usgs_location_off_navd88_is_refused_before_any_reading_is_asked_for(
 )
 def test_a_usgs_gauge_whose_gage_datum_no_survey_set_is_named(
     answering : Answering,
-    feature   : dict[str, object],
+    feature   : Mapping[str, object],
     gardiner  : Callable[..., UsgsSeries],
     reason    : str | None
 ):
