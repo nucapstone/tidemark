@@ -30,10 +30,16 @@
   overflow   : hidden;
 }
 
-/* The key stands in the plate's lower right corner, over open water. */
+/* The key stands in the plate's lower right corner, over open water, and on the plate's own ground
+   where the craft flies, so a pass's half swaths run beneath it. */
 .tm-cycle .tm-cycle-key {
   right  : 0.4rem;
   bottom : 0.4rem;
+}
+
+.tm-cycle:has(.tm-cycle-aloft) .tm-cycle-key {
+  border-radius : var(--tm-radius-8);
+  background    : var(--tm-sheer, var(--tm-raised));
 }
 
 /* The hue each row of the key takes, the gauges' celadon, the passes' apricot, and the gap's gray. */
@@ -156,13 +162,11 @@
 .tm-cycle-craft * { vector-effect: non-scaling-stroke; }
 
 /* A half swath the craft reads through, a faint wash between its two edges beneath it on the ruler,
-   and half as faint where it lights the plate as its pass flies, so the coast and its rings show
-   through, each in the paint of the playhead flying the craft. */
-:is(.tm-cycle-wash, .tm-cycle-light) { fill: currentColor; }
-
-.tm-cycle-wash { fill-opacity: var(--tm-half); }
-
-.tm-cycle-light { fill-opacity: calc(var(--tm-half) / 2); }
+   and the sweep's wake behind its bar, in the paint of the playhead flying the craft. */
+:is(.tm-cycle-wash, .tm-cycle-wake) {
+  fill         : currentColor;
+  fill-opacity : var(--tm-half);
+}
 
 :is(.tm-cycle-edge, .tm-cycle-craft .tr-footprint) { stroke: currentColor; }
 
@@ -172,18 +176,56 @@
   vector-effect  : non-scaling-stroke;
 }
 
-/* The paint a playhead gives the half swaths it lights, apart from the passes' pins: a step of the
-   passes' apricot deeper, october, or, by the way each pass flies, october north
-   and heath south, which also rings each pass's pin and its burst. */
-.tm-cycle-inked { color: light-dark(var(--tm-apricot), var(--tm-apricot-ink)); }
+/* The paint each take of the craft gives the half swaths it draws over the coast, apart from the
+   passes' pins: the seacaller the pulse of a reading taken is drawn in for the sweep, a step of the
+   passes' apricot for the hatching, and the toronto the water's trace is drawn in for the grid. */
+.tm-cycle-sweep { color: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); }
 
-.tm-cycle-october { color: var(--tm-october); }
+.tm-cycle-hatch { color: light-dark(var(--tm-apricot), var(--tm-apricot-ink)); }
 
-.tm-cycle-ways {
-  .tm-cycle-north { color: var(--tm-october); }
-  .tm-cycle-south { color: var(--tm-heath); }
+.tm-cycle-grid { color: light-dark(var(--tm-toronto-deep), var(--tm-toronto-mid)); }
 
-  :is(.tm-cycle-pin, .tm-cycle-burst) { stroke: currentColor; }
+/* The sweep's bar across both half swaths, the dot on the track at its middle, and the tether from the
+   craft to it. */
+:is(.tm-cycle-bar, .tm-cycle-tether) {
+  fill           : none;
+  stroke         : currentColor;
+  stroke-linecap : round;
+}
+
+.tm-cycle-bar { vector-effect: non-scaling-stroke; }
+
+.tm-cycle-nadir { fill: currentColor; }
+
+/* The ticks hatching the inside of each half swath's edges and the rim along them, a pen line at the
+   plate's own weight at any size. */
+:is(.tm-cycle-hatching, .tm-cycle-rim) {
+  fill          : none;
+  stroke        : currentColor;
+  stroke-width  : var(--tm-stroke-0\.75);
+  vector-effect : non-scaling-stroke;
+}
+
+.tm-cycle-hatching { stroke-opacity: 0.8; }
+
+/* Each point of the grid, a dot drawn as a round cap on a line of no length. */
+.tm-cycle-points {
+  fill           : none;
+  stroke         : currentColor;
+  stroke-width   : var(--tm-stroke-2\.25);
+  stroke-linecap : round;
+  vector-effect  : non-scaling-stroke;
+}
+
+/* The pass's number in the gap at nadir, in the ruler's numerals at the size the drawing sets,
+   haloed in the page's ground. */
+.tm-cycle-named {
+  font-family     : var(--vp-font-family-mono);
+  font-weight     : 500;
+  fill            : var(--vp-c-text-1);
+  stroke          : var(--vp-c-bg);
+  stroke-linejoin : round;
+  paint-order     : stroke;
 }
 
 /* The side holds the title over the line told under it, one height whatever they say, above the

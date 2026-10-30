@@ -19,13 +19,19 @@ const POINTED: readonly svg.Point[] = [[6, 1.5], [10.5, 10], [1.5, 10]]
 const keyed = (marks: readonly string[]): string => svg.root([0, 0, 18, 18], { 'aria-hidden': 'true' }, marks)
 
 /**
+ * The arrow pointing the way a pass flies, in a box 12 across, as the card and
+ * the plate draw it.
+ */
+export const pointing = (north: boolean): string => svg.el('path', {
+  class : 'tm-cycle-arrow',
+  d     : svg.polygon(north ? POINTED : POINTED.map(([x, y]) => [x, 12 - y] as const))
+})
+
+/**
  * The arrow beside a pass's number, pointing the way it flies.
  */
-export function arrow(north: boolean): string {
-  const corners = north ? POINTED : POINTED.map(([x, y]) => [x, 12 - y] as const)
-  const path    = svg.el('path', { class: 'tm-cycle-arrow', d: svg.polygon(corners) })
-  return svg.root([0, 0, 12, 12], { 'aria-hidden': 'true' }, [path])
-}
+export const arrow = (north: boolean): string =>
+  svg.root([0, 0, 12, 12], { 'aria-hidden': 'true' }, [pointing(north)])
 
 /**
  * A place's dot, filled in the gauges' color where an agency has established

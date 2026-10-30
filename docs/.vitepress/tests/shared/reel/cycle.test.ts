@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CRAFT }             from '../../../lib/shared/front/cycle/aloft.ts'
+import { CRAFT }             from '../../../lib/shared/front/aloft/aloft.ts'
 import { Cycle }             from '../../../lib/shared/front/cycle/cycle.ts'
 import { Network }           from '../../../lib/shared/front/cycle/network.ts'
 import { Said }              from '../../../lib/shared/front/cycle/said.ts'
@@ -42,9 +42,9 @@ describe('the two takes of the cycle', () => {
 describe('the fan’s playheads', () => {
   it.each([
     ['fan', 0, false],
-    ['inked', CRAFT.lane, true],
-    ['ways', CRAFT.lane, true],
-    ['builds', CRAFT.lane, true]
+    ['sweep', CRAFT.lane, true],
+    ['hatch', CRAFT.lane, true],
+    ['grid', CRAFT.lane, true]
   ] as const)('stands the %s take %i above the fan, with a craft where it flies one', (name, lane, craft) => {
     const [frame] = framesOf(name)
     expect([frame!.box[3] - framesOf('fan')[0]!.box[3], frame!.marks.join('').includes('tm-cycle-craft')])
@@ -54,9 +54,9 @@ describe('the fan’s playheads', () => {
 
 describe('the paint each take of the craft gives its half swaths', () => {
   it.each([
-    ['inked', ['apricot-ink']],
-    ['ways', ['october', 'heath']],
-    ['builds', ['october']]
+    ['sweep', ['seacaller-lift']],
+    ['hatch', ['apricot-ink']],
+    ['grid', ['toronto-mid']]
   ] as const)('colors the %s take’s swaths from the palette in the reel’s scheme', async (name, colors) => {
     const sheet = await sheetOf(name)
     expect(colors.filter(color => !new RegExp(String.raw`color:\s*${PALETTE[color]}`, 'u').test(sheet)))

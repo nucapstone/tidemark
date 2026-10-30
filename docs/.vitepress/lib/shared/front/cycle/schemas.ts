@@ -1,4 +1,4 @@
-import type { Aloft } from './aloft.ts'
+import type { Aloft } from '../aloft/aloft.ts'
 
 /**
  * The card beside the plate, whose strip draws a pass's places `strip` wide

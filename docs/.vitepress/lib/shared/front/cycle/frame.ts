@@ -6,6 +6,7 @@ import { Cycle, type Ring }           from './cycle.ts'
 import type { Layout }                from './layout.ts'
 import { dot, gapAt, ringAt, seated } from './marks.ts'
 import type { Network }               from './network.ts'
+import type { Named }                 from './plate.ts'
 import type { Ruler }                 from './ruler.ts'
 import { Said }                       from './said.ts'
 import * as schemas                   from './schemas.ts'
@@ -22,17 +23,30 @@ export interface Moment {
 }
 
 /**
+ * What a playhead reads to draw the passes' half swaths at one moment: the
+ * cycle, the layout the widget or the reel measures, the network, and the
+ * settings that tune the cycle.
+ */
+export interface Lighting {
+  cycle   : Cycle
+  layout  : Layout
+  network : Network
+  spec    : schemas.Settling
+}
+
+/**
  * The point `share` of the way from `from` to `to`.
  */
-const between = ([fromX, fromY]: svg.Point, [toX, toY]: svg.Point, share: number): svg.Point =>
+export const between = ([fromX, fromY]: svg.Point, [toX, toY]: svg.Point, share: number): svg.Point =>
   [svg.lerp(fromX, toX, share), svg.lerp(fromY, toY, share)]
 
 /**
  * One frame of the network's cycle, laid out as `layout` measures the widget,
  * with every mark it draws over the plate, the half swaths the ruler's playhead
- * lights there, the fan's lines, the ruler's marks, and what the card says. A
- * place a reader points at keeps its ink while every other takes `dim` of it,
- * and a place the keyboard's focus holds also stands on the gauge map's seat.
+ * draws there, the lines over the whole widget, the ruler's marks, and what the
+ * card says. A place a reader points at keeps its ink while every other takes
+ * `dim` of it, and a place the keyboard's focus holds also stands on the gauge
+ * map's seat.
  */
 export class Frame {
   readonly layout  : Layout
@@ -104,14 +118,6 @@ export class Frame {
   }
 
   /**
-   * The two half swaths of each pass the craft flies over, as the ruler's
-   * playhead lights them on the plate where it flies one.
-   */
-  get swaths(): string {
-    return this.#spec.ruler.playhead?.swaths(this.network, this.layout.shown, this.#cycle, this.#spec) ?? ''
-  }
-
-  /**
    * The count rising beside a place as each ring lands on it, fading as it
    * rises.
    */
@@ -137,15 +143,18 @@ export class Frame {
 
   /**
    * The fan, a pen line from each pass's pin on `ruler` to each place it
-   * covers, in the box the fan is drawn over. Each sets off before its ring
-   * lands, eases out of the pin and into the place, and fades once the ring
-   * has landed, on the timing its ring's `line` reads across the loop. A line
-   * drawn on partway is the part of its whole curve up to that point, which
-   * de Casteljau's construction splits off as a curve of its own.
+   * covers, in the box the fan is drawn over, or what the ruler's playhead
+   * draws there in its place. Each line sets off before its ring lands, eases
+   * out of the pin and into the place, and fades once the ring has landed, on
+   * the timing its ring's `line` reads across the loop. A line drawn on partway
+   * is the part of its whole curve up to that point, which de Casteljau's
+   * construction splits off as a curve of its own.
    */
   fan(ruler: Ruler): string {
     const cycle = this.#running
     if (!cycle) return ''
+    const tied = this.#spec.ruler.playhead?.tied?.(this.#lit(cycle), ruler)
+    if (tied !== undefined) return tied
     const { bend, fade, lead, opacity, width } = this.#spec.fan
     return cycle.rings.map(({ line, number, place }) => {
       if (line <= -lead || line >= fade) return ''
@@ -177,6 +186,22 @@ export class Frame {
    */
   ruled(ruler: Ruler): string {
     return ruler.marks({ cycle: this.#running, pointed: this.#pointed })
+  }
+
+  /**
+   * The two half swaths of each pass the craft flies over, as the ruler's
+   * playhead draws them on the plate where it flies one, inside the ids
+   * `names` gives the plate's drawing.
+   */
+  swaths(names: Named): string {
+    return this.#spec.ruler.playhead?.swaths(this.#lit(this.#cycle), names) ?? ''
+  }
+
+  /**
+   * What a playhead reads at the moment `cycle`.
+   */
+  #lit(cycle: Cycle): Lighting {
+    return { cycle, layout: this.layout, network: this.network, spec: this.#spec }
   }
 
   /**

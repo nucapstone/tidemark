@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { type Aloft, PLAYHEADS } from '../../../../lib/shared/front/cycle/aloft.ts'
-import { Cycle }                  from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }                from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }                  from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas               from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as markup                from '../../../common/harness/markup.ts'
+import { type Aloft, CRAFT } from '../../../../lib/shared/front/aloft/aloft.ts'
+import { PLAYHEADS }         from '../../../../lib/shared/front/aloft/playheads.ts'
+import { Cycle }             from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }           from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }             from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas          from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as markup           from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const RULER   = new Ruler(NETWORK, 640)
 const SPEC    = schemas.SETTLING.ruler
-const CRAFT   = PLAYHEADS.inked.craft
 /**
  * A moment midway between the first pass flying and its burst fading.
  */
@@ -173,7 +173,7 @@ describe('where the ruler’s playhead flies', () => {
   })
 
   it('flies the craft at the clock’s day, over the ruler in the middle of its lane', () => {
-    const ruler = headed(PLAYHEADS.inked)
+    const ruler = headed(PLAYHEADS.sweep)
     const at    = Number(ruler.x(FLYING.time).toFixed(1))
     expect(crafted(ruler)).toStrictEqual([at, -CRAFT.lane / 2, CRAFT.scale])
   })
@@ -181,7 +181,7 @@ describe('where the ruler’s playhead flies', () => {
 
 describe('the way each pass flies on the ruler', () => {
   it('names each pass’s way beside its pin and burst, and the flying pass’s way beside the craft', () => {
-    const held  = markup.elementsIn(headed(PLAYHEADS.ways).marks({ cycle: FLYING }))
+    const held  = markup.elementsIn(headed(PLAYHEADS.hatch).marks({ cycle: FLYING }))
     const ways  = held.filter(({ node }) => markup.attributeOf(node, 'data-pass'))
       .map(({ node }) => markup.attributeOf(node, 'class'))
     const burst = markup.partOf(held, 'tm-cycle-burst')

@@ -101,7 +101,9 @@ export class Filmed {
     const { plate } = this.network
     const bounds    = svg.el('rect', { height: plate.height, width: plate.width })
     const kept      = svg.el('clipPath', { id: CLIP }, [bounds])
-    const drawn     = [plate.coast(NAMED), frame.swaths, frame.gaps, frame.rings, frame.dots, frame.tallies]
+    const drawn     = [
+      plate.coast(NAMED), frame.swaths(NAMED), frame.gaps, frame.rings, frame.dots, frame.tallies
+    ]
     return this.framing.scaled([
       svg.el('defs', {}, [plate.defined(NAMED, frame.layout.shown), kept]),
       svg.el('g', { 'clip-path': `url(#${CLIP})` }, drawn)

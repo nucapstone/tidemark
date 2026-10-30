@@ -1,17 +1,15 @@
 import { fixed, smoothstep, xy } from '@tidemark/kit/drawing'
 import { describe, expect, it }  from 'vitest'
 
-import { type Aloft, PLAYHEADS } from '../../../../lib/shared/front/cycle/aloft.ts'
+import { PLAYHEADS }              from '../../../../lib/shared/front/aloft/playheads.ts'
 import { Cycle }                  from '../../../../lib/shared/front/cycle/cycle.ts'
 import { Frame }                  from '../../../../lib/shared/front/cycle/frame.ts'
 import { Layout }                 from '../../../../lib/shared/front/cycle/layout.ts'
-import { Network }                from '../../../../lib/shared/front/cycle/network.ts'
 import { Ruler }                  from '../../../../lib/shared/front/cycle/ruler.ts'
 import * as schemas               from '../../../../lib/shared/front/cycle/schemas.ts'
+import { LAYOUT, NAMES, NETWORK } from '../../../common/front/cycle.ts'
 import * as markup                from '../../../common/harness/markup.ts'
 
-const NETWORK = new Network()
-const LAYOUT  = new Layout(NETWORK.plate)
 const RULER   = new Ruler(NETWORK, 640)
 const FIRST   = NETWORK.flights[0]!
 const POINTED = NETWORK.most[0]!
@@ -94,14 +92,18 @@ const lineReadings = (time: number): { opacity: number, points: number[] } => {
 }
 
 /**
- * How many washes and edges a frame drawn `time` days into the cycle lays
- * on the plate where the ruler marks the day by `playhead`.
+ * A frame drawn `time` days into the cycle where the ruler marks the day by
+ * `playhead`, or by its bar where none is given.
  */
-const lit = (time: number, playhead?: Aloft): number[] => {
-  const frame = new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time) }, schemas.headed(playhead))
-  const held  = markup.elementsIn(frame.swaths)
-  return ['tm-cycle-light', 'tm-cycle-edge'].map(part => markup.partsOf(held, part).length)
-}
+const headed = (time: number, playhead?: schemas.Ruling['playhead']): Frame =>
+  new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time) }, schemas.headed(playhead))
+
+/**
+ * The classes of what a frame drawn `time` days into the cycle lays over the
+ * whole widget, where the ruler marks the day by `playhead`.
+ */
+const over = (time: number, playhead?: schemas.Ruling['playhead']): Set<string> =>
+  markup.marksIn(headed(time, playhead).fan(RULER))
 
 describe('the frame while nothing moves', () => {
   const frame = framed()
@@ -264,18 +266,22 @@ describe('the fan across the loop', () => {
   })
 })
 
-describe('the half swaths the craft lights on the plate', () => {
-  it('lights a pass’s half swaths from as its lines set off to after its last ring lands', () => {
-    const { fan }         = schemas.SETTLING
-    const landed          = NETWORK.flights[1]!.day + fan.spread + PLAYHEADS.inked.craft.lit.fade
-    const [washes, edges] = lit(FIRST.day, PLAYHEADS.inked)
-    expect([washes! > 0, edges]).toStrictEqual([true, washes])
-    expect([lit(QUIET, PLAYHEADS.inked), lit(landed, PLAYHEADS.inked)]).toStrictEqual([[0, 0], [0, 0]])
+describe('what a take of the craft draws', () => {
+  it.each(Object.values(PLAYHEADS))('draws the $paint take as a pass flies, none while quiet', playhead => {
+    const [paint] = markup.elementsIn(headed(FIRST.day, playhead).swaths(NAMES))
+    const still   = new Frame(NETWORK, LAYOUT, {}, schemas.headed(playhead))
+    const quiet   = headed(QUIET, playhead).swaths(NAMES)
+    expect([markup.attributeOf(paint!.node, 'class'), quiet, still.swaths(NAMES)])
+      .toStrictEqual([`tm-cycle-${playhead.paint}`, '', ''])
   })
 
-  it('lights none where the ruler marks the day with its bar, or while nothing moves', () => {
-    expect([lit(FIRST.day), new Frame(NETWORK, LAYOUT, {}, schemas.headed(PLAYHEADS.inked)).swaths])
-      .toStrictEqual([[0, 0], ''])
+  it.each([
+    ['bar', undefined, ['tm-cycle-fan']],
+    ['hatch', PLAYHEADS.hatch, ['tm-cycle-fan']],
+    ['sweep', PLAYHEADS.sweep, ['tm-cycle-sweep', 'tm-cycle-tether']],
+    ['grid', PLAYHEADS.grid, []]
+  ] as const)('draws the %s’s own lines over the widget, no swaths for the bar', (_, playhead, lines) => {
+    expect([[...over(FIRST.day, playhead)], headed(FIRST.day).swaths(NAMES)]).toStrictEqual([[...lines], ''])
   })
 })
 

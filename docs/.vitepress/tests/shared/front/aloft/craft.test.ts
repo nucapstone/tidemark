@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { BEAM }      from '../../../../lib/shared/drawing/schemas.ts'
-import { satellite } from '../../../../lib/shared/front/cycle/craft.ts'
+import { satellite } from '../../../../lib/shared/front/aloft/craft.ts'
 import * as markup   from '../../../common/harness/markup.ts'
 
 /**

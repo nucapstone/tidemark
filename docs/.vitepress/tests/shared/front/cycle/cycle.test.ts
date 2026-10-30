@@ -1,9 +1,10 @@
 import { smoothstep }           from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
+import { PLAYHEADS }        from '../../../../lib/shared/front/aloft/playheads.ts'
+import { Cycle }            from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }          from '../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING, headed } from '../../../../lib/shared/front/cycle/schemas.ts'
 
 const NETWORK               = new Network()
 const { clock, fan, rings } = SETTLING
@@ -142,5 +143,20 @@ describe('the passes and the rings as the cycle runs', () => {
     expect(own.map(ring => ring.order)).toStrictEqual(own.map((_, at) => at))
     expect([new Cycle(NETWORK, 0, 0).count(most!), new Cycle(NETWORK, 0).count(most!)])
       .toStrictEqual([most!.numbers.length, 0])
+  })
+})
+
+describe('when each ring lands', () => {
+  it('lands each pass’s rings one after another over the fan’s spread from the day it flies', () => {
+    const widest = new Cycle(NETWORK, 0).rings.filter(ring => ring.number === WIDEST.number)
+    expect(widest.map(ring => ring.landing))
+      .toStrictEqual(WIDEST.covers.map(station => WIDEST.landing(station, fan.spread)))
+  })
+
+  it('lands each ring when the ruler’s playhead times it, where the playhead sets its own', () => {
+    const spec   = headed(PLAYHEADS.sweep)
+    const widest = new Cycle(NETWORK, 0, 1, spec).rings.filter(ring => ring.number === WIDEST.number)
+    expect(widest.map(ring => ring.landing))
+      .toStrictEqual(WIDEST.covers.map(station => PLAYHEADS.sweep.landing(NETWORK, WIDEST, station)))
   })
 })

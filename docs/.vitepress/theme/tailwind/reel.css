@@ -10,7 +10,16 @@
   }
 }
 
+@utility tm-cycle-arrow { @apply fill-accent; }
+
 @utility tm-cycle-axis { @apply pen-sand stroke-1; }
+
+@utility tm-cycle-bar {
+  fill           : none;
+  stroke         : currentColor;
+  stroke-linecap : round;
+  vector-effect  : non-scaling-stroke;
+}
 
 @utility tm-cycle-burst { @apply pen-accent stroke-1.2; }
 
@@ -36,41 +45,74 @@
 
 @utility tm-cycle-fan { @apply pen-accent; }
 
-@utility tm-cycle-inked { color: var(--tm-apricot-ink); }
+@utility tm-cycle-grid { @apply text-trace; }
 
-@utility tm-cycle-light {
-  fill         : currentColor;
-  fill-opacity : calc(var(--tm-half) / 2);
+@utility tm-cycle-hatch { color: var(--tm-apricot-ink); }
+
+@utility tm-cycle-hatching {
+  @apply stroke-0.75;
+  fill           : none;
+  stroke         : currentColor;
+  stroke-opacity : 0.8;
+  vector-effect  : non-scaling-stroke;
+}
+
+@utility tm-cycle-nadir { fill: currentColor; }
+
+@utility tm-cycle-named {
+  @apply fill-ink stroke-ground font-mono;
+  stroke-linejoin : round;
+  paint-order     : stroke;
 }
 
 @utility tm-cycle-notch { @apply pen-sand stroke-1; }
 
 @utility tm-cycle-number { @apply fill-ink font-mono text-11; }
 
-@utility tm-cycle-october { color: var(--tm-october); }
-
 @utility tm-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
+
+@utility tm-cycle-points {
+  @apply stroke-2.25;
+  fill           : none;
+  stroke         : currentColor;
+  stroke-linecap : round;
+  vector-effect  : non-scaling-stroke;
+}
+
+@utility tm-cycle-rim {
+  @apply stroke-0.75;
+  fill          : none;
+  stroke        : currentColor;
+  vector-effect : non-scaling-stroke;
+}
 
 @utility tm-cycle-stem { @apply pen-accent stroke-1; }
 
+@utility tm-cycle-sweep { @apply text-pulse; }
+
 @utility tm-cycle-tally { @apply fill-ink font-mono; }
 
-@utility tm-cycle-wash {
+@utility tm-cycle-tether {
+  fill           : none;
+  stroke         : currentColor;
+  stroke-linecap : round;
+}
+
+@utility tm-cycle-wake {
   fill         : currentColor;
   fill-opacity : var(--tm-half);
 }
 
-@utility tm-cycle-ways {
-  & .tm-cycle-north { color: var(--tm-october); }
-  & .tm-cycle-south { color: var(--tm-heath); }
-  & :is(.tm-cycle-pin, .tm-cycle-burst) { stroke: currentColor; }
+@utility tm-cycle-wash {
+  fill         : currentColor;
+  fill-opacity : calc(var(--tm-half) * 1.5);
 }
 
 @utility tm-reel-figure { @apply fill-ink font-mono text-27; }
-
-@utility tm-reel-words { @apply fill-faint font-mono text-12; }
 
 @utility tm-reel-sign {
   @apply fill-ink font-serif text-21;
   text-anchor: middle;
 }
+
+@utility tm-reel-words { @apply fill-faint font-mono text-12; }
