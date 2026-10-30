@@ -63,7 +63,7 @@ describe('the plugin weighing each visual’s chunks', () => {
       groups[0]!.name(rendered('example.json'))]).toStrictEqual([kept + 1, true, false, 'example'])
   })
 
-  it('writes the files each visual stands in beside the client’s build, its page, its chunk, and its data’s chunk', () => {
+  it('writes the files each visual stands in beside the client’s build, its page, its chunk, its data’s chunk, and its card', () => {
     const emitFile = vi.fn<(file: { source: string }) => void>()
     const ring     = SCAN.reached.ring!.find(id => id.endsWith('map.ts'))!
     hooks.generateBundle.call({ emitFile, environment: { name: 'client' } }, {}, {
@@ -74,7 +74,8 @@ describe('the plugin weighing each visual’s chunks', () => {
     const files = JSON.parse(emitFile.mock.lastCall![0].source) as Record<string, { data: string[], files: string[] }>
     expect([Object.keys(files).length, files.ring]).toStrictEqual([built.visuals.length, {
       data  : ['assets/chunks/schedule.js'],
-      files : ['methods/schedule.html', 'assets/chunks/map.js', 'assets/chunks/schedule.js']
+      files : ['methods/schedule.html', 'assets/chunks/map.js', 'assets/chunks/schedule.js', 'reproduce/sandbox/ring.html',
+        'reproduce/sandbox/ring.png']
     }])
   })
 

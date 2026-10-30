@@ -19,6 +19,7 @@ vi.mock('vitepress', async original => ({
   useData  : () => ({
     frontmatter : { value: site.frontmatter },
     page        : { value: { relativePath: TABLES.at(-1)!.page } },
+    params      : { value: {} },
     theme       : { value: { provenance: site.provenance, sidebar: site.sidebar } }
   }),
   withBase : (path: string) => `/under${path}`

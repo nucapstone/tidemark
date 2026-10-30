@@ -6,6 +6,8 @@ A release of ***Tidemark*** carries the data its visuals were drawn from and the
 
 Each part of the site keeps its visuals in a drawer of its own, and lifting a visual onto the glass draws it live, as it draws on its own page. The site's build reads each visual's data from the modules that draw it, so a visual a change adds joins its drawer with nothing new to declare, and a visual its code alone draws, such as the palette or the analysis graph, stays out of the cabinet.
 
+Each visual on the glass has an address of its own beneath this page's, which opens the cabinet with that visual lifted, so lifting a visual puts its address in the bar. A link to that address unfurls in a chat as the visual's own card, its drawing in the night beside the Earth at dawn over the Gulf of Maine, under its name and the stamp the site sets beneath it, drawn when the site is built from the same data the visual reads. The land beyond the gulf on each card comes from Natural Earth[^naturalearth2022], and the depths the Two Filters card engraves from NOAA's ETOPO1[^ngdc2009].
+
 ## Beneath Each Visual
 
 Every visual on the site carries a benchmark disk on the line beneath it, beside the short commit its build read. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking where it can be read on GitHub. A visual drawn from the station catalog names its commit and its data file, and a visual its code alone draws names its commit alone.
@@ -20,3 +22,7 @@ Every visual on the site carries a benchmark disk on the line beneath it, beside
 4. Writes what it found to `replay.json` beside the rebuild, which this page reads, and serves the release's site and the rebuild side by side
 
 With no tag, `mise run site:replay` replays the working tree's changes in a clone over the local store instead, comparing the rebuild with the newest release that carries a site and serving the rebuild alone where none does, while the tables and rendered files the working tree tracks stay as they stand. A step whose outputs are current is skipped on a second run, and the deployed site carries no `replay.json`, so its cabinet names no replay.
+
+[^naturalearth2022]: Natural Earth 2022. "Natural Earth 1:10m Physical Vectors: Land, Minor Islands, and Lakes." Version 5.1.1. <https://www.naturalearthdata.com/downloads/10m-physical-vectors/>. Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain.
+
+[^ngdc2009]: NOAA National Geophysical Data Center 2009. "ETOPO1 1 Arc-Minute Global Relief Model." *NOAA National Centers for Environmental Information*. <https://doi.org/10.7289/V5C8276M>.

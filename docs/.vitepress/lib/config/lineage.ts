@@ -1,9 +1,11 @@
 import path from 'node:path'
 
 import { type ModuleInfo, type OutputBundle, type PluginContext, rolldown } from 'rolldown'
-import { parseAst }    from 'rolldown/parseAst'
-import type { Plugin } from 'vite'
+import { parseAst }                                                         from 'rolldown/parseAst'
+import type { Plugin }                                                      from 'vite'
 
+import { cardOf }                        from '../shared/preview/naming.ts'
+import { liftedOn }                      from '../shared/sandbox/cabinet.ts'
 import { DATA, type Datum, type Visual } from '../shared/sandbox/schemas.ts'
 
 /**
@@ -262,7 +264,9 @@ export type Weighed = Readonly<Record<string, { data: readonly string[], files: 
 /**
  * Sets each file of `DATA` in a chunk of its own named for it, ahead of every
  * other group the build sets, and writes `visuals.json` beside the site the
- * client's build writes, naming the files each visual stands in, which a
+ * client's build writes, naming the files each visual stands in, the page the
+ * sandbox builds for a visual reading data and the card that page names among
+ * them, which a
  * replay reads to name the visual each file that differs feeds, and the
  * weighing reads to hold each visual's data to its budget.
  *
@@ -281,7 +285,8 @@ export function weighing(scan: Scanned, visuals: readonly Visual[]): Plugin {
       const weighed: Weighed = Object.fromEntries(visuals.map(visual => {
         const data = holding([...closure(scan.graph, drawn(scan, visual.key))].filter(id => held.test(id)))
         const own  = chunks.filter(chunk => drawn(scan, visual.key).includes(chunk.facadeModuleId ?? '')).map(chunk => chunk.fileName)
-        return [visual.key, { data, files: [...new Set([visual.page.replace(/\.md$/u, '.html'), ...own, ...data])] }]
+        const card = visual.data.length > 0 ? [liftedOn(visual).replace(/\.md$/u, '.html'), cardOf(liftedOn(visual))] : []
+        return [visual.key, { data, files: [...new Set([visual.page.replace(/\.md$/u, '.html'), ...own, ...data, ...card])] }]
       }))
       this.emitFile({ fileName: 'visuals.json', source: `${JSON.stringify(weighed)}\n`, type: 'asset' })
     },

@@ -23,6 +23,16 @@ const RENDERERS = (['satori', '@resvg/resvg-js'] as const)
 export const TOUCH_ICON = 'apple-touch-icon.png'
 
 /**
+ * One card a page names, which says what it shows for a reader who cannot see
+ * it and draws itself as an SVG from the kit and the stylesheet the site's
+ * build writes.
+ */
+export interface Card {
+  described(kit: Kit): string
+  drawn(kit: Kit, built: string): Promise<string>
+}
+
+/**
  * The cards a build writes into the built site, drawn from one kit, each kept
  * in a cache between builds under the SVG it is drawn from and the renderers
  * that drew it.
@@ -60,15 +70,19 @@ export class Cards {
    * Writes each card into `outDir` under the path it is named by, beside the
    * touch icon, taking each one from the cache wherever one drawn from the
    * same SVG by the same renderers is held there and drawing the rest, then
-   * drops from the cache every card the build did not write.
+   * drops from the cache every card the build did not write. Each card is
+   * drawn beside every stylesheet the build wrote under `outDir`.
    *
    * Args:
    *   outDir : The folder the site is built into.
    *   cards  : Each card the pages named, under its path in the built site.
    */
-  async write(outDir: string, cards: ReadonlyMap<string, preview.Previewed>): Promise<void> {
-    const kept = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
-      const svg  = await shown.drawn(this.kit)
+  async write(outDir: string, cards: ReadonlyMap<string, Card>): Promise<void> {
+    const built = fs.globSync('assets/**/*.css', { cwd: outDir }).toSorted()
+      .map(sheet => fs.readFileSync(path.join(outDir, sheet), 'utf8'))
+      .join('\n')
+    const kept  = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
+      const svg  = await shown.drawn(this.kit, built)
       const key  = createHash('sha256').update(svg).update(this.#renderers).digest('hex')
       const held = await get.info(this.#cache, key)
       const png  = held ? (await get(this.#cache, key)).data : await preview.rasterized(svg)

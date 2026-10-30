@@ -1,6 +1,7 @@
 import { type DefaultTheme, withBase } from 'vitepress'
 import { type VNode, h }               from 'vue'
 
+import { figures }                                   from '../../../lib/shared/common/listed.ts'
 import * as cabinet                                  from '../../../lib/shared/sandbox/cabinet.ts'
 import { blobOf, fieldsOf, markOf }                  from '../../../lib/shared/sandbox/fields.ts'
 import { type Replayed, findingsOf }                 from '../../../lib/shared/sandbox/replay.ts'
@@ -53,7 +54,7 @@ const facts = (visual: Visual, built: Provenance): VNode[] => fieldsOf(built, vi
  */
 export const readout = (visual: Visual, { built, replayed, titles, visuals }: Reading): VNode[] => [
   h('p', { class: 'tm-caps tm-cabinet-place' }, [
-    h('span', { class: 'tm-cabinet-at' }, `${String(visuals.indexOf(visual) + 1).padStart(2, '0')} of ${visuals.length}`),
+    h('span', { class: 'tm-cabinet-at' }, `${figures(visuals.indexOf(visual) + 1)} of ${visuals.length}`),
     h('span', { class: 'tm-cabinet-where' }, cabinet.placeOf(visual, titles)),
     h('a', { class: 'tm-cabinet-page', href: withBase(cabinet.routeOf(visual)) }, 'On its page')
   ]),

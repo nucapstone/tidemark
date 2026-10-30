@@ -1,11 +1,12 @@
 import path from 'node:path'
 
 import type { HeadConfig, PageData, SiteData, TransformContext, TransformPageContext } from 'vitepress'
-import { notFoundPageData }     from 'vitepress/dist/client/shared.js'
-import { describe, expect, it } from 'vitest'
+import { notFoundPageData }                                                            from 'vitepress/dist/client/shared.js'
+import { describe, expect, it }                                                        from 'vitest'
 
 import config                    from '../../config.ts'
 import { buildNav }              from '../../lib/config/navigation.ts'
+import { LIFTED, SANDBOX_ROUTE } from '../../lib/shared/sandbox/cabinet.ts'
 import { PAGES_DIR, SITE_TITLE } from '../../lib/shared/site/constants.ts'
 import { projectFacts }          from '../../lib/shared/site/manifest.ts'
 import { docsDir }               from '../../lib/shared/site/paths.ts'
@@ -68,6 +69,15 @@ describe('the site configuration', () => {
   it('writes a page’s preview tags into its head beside the faces it preloads', async () => {
     const { head } = await rendered(pageAt('index.md'))
     expect(head).toContainEqual(['meta', { content: SITE_TITLE, property: 'og:site_name' }])
+  })
+
+  it('names the card a visual’s own page carries at its own address, titled by the visual', async () => {
+    const lifted   = { ...pageAt('reproduce/sandbox/ring.md'), filePath: SANDBOX_ROUTE, params: { [LIFTED]: 'ring' } }
+    const { head } = await rendered(lifted)
+    const tags     = Object.fromEntries(head.filter(([tag]) => tag === 'meta').map(([, attributes]) => [attributes['property'], attributes['content']]))
+    expect([tags['og:image'], tags['og:url'], tags['og:image:alt']!.startsWith(tags['og:title']!)])
+      .toStrictEqual([new URL('reproduce/sandbox/ring.png', homepage).href, new URL('reproduce/sandbox/ring', homepage).href, true])
+    expect(tags['og:title']).not.toBe('T')
   })
 
   it.each([pageAt('index.md'), pageAt('data/index.md'), pageAt('data/stations.md'), notFoundPageData])(

@@ -13,8 +13,8 @@ import * as paths                  from './lib/shared/site/paths.ts'
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
-const previews                        = head.Previews.under(import.meta.url)
 const { built, weighed }              = await provenance(import.meta.url, sidebar)
+const previews                        = head.Previews.under(import.meta.url, built, sidebar)
 
 export default defineConfigWithTheme<Themed>({
   base              : base,

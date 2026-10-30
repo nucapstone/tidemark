@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
-const site = vi.hoisted(() => ({ frontmatter: {}, provenance: undefined as unknown, sidebar: {} }))
+const site = vi.hoisted(() => ({ frontmatter: {}, params: {} as Record<string, string>, provenance: undefined as unknown, sidebar: {} }))
 
 // VitePress hands a component where the build stands and the page's data only inside a running site.
 vi.mock('vitepress', async original => ({
@@ -11,7 +11,8 @@ vi.mock('vitepress', async original => ({
   dataSymbol : Symbol('data'),
   useData    : () => ({
     frontmatter : { value: site.frontmatter },
-    page        : { value: { relativePath: 'reproduce/sandbox.md' } },
+    page        : { value: { relativePath: 'reproduce/sandbox/index.md' } },
+    params      : { value: site.params },
     theme       : { value: site }
   }),
   withBase   : (path: string) => path
@@ -22,17 +23,17 @@ vi.mock('../../../../theme/components/openings/openings.ts', () => ({
   opening: (name: string) => h('div', { 'class': 'tm-stood', 'data-stood': name }, name)
 }))
 
-import { DURATIONS }                from '../../../../lib/shared/drawing/timing.ts'
-import type { Replayed }            from '../../../../lib/shared/sandbox/replay.ts'
-import { readingData }              from '../../../../lib/shared/sandbox/schemas.ts'
-import { Cabinet }                  from '../../../../theme/components/sandbox/cabinet.ts'
-import { after, asking, test }      from '../../../common/harness/mounting.ts'
-import { built }                    from '../../../common/sandbox/built.ts'
-import { SIDEBAR }                  from '../../../common/site/sidebar.ts'
+import { DURATIONS }           from '../../../../lib/shared/drawing/timing.ts'
+import { LIFTED, liftedAt }    from '../../../../lib/shared/sandbox/cabinet.ts'
+import type { Replayed }       from '../../../../lib/shared/sandbox/replay.ts'
+import { Cabinet }             from '../../../../theme/components/sandbox/cabinet.ts'
+import { after, asking, test } from '../../../common/harness/mounting.ts'
+import { built, listed }       from '../../../common/sandbox/built.ts'
+import { SIDEBAR }             from '../../../common/site/sidebar.ts'
 
 Object.assign(site, { provenance: built, sidebar: SIDEBAR })
 
-const READING = readingData(built.visuals)
+const READING = listed
 
 /**
  * A replay whose every check passed and whose rebuild matched the release's
@@ -53,10 +54,12 @@ const REPLAYED: Replayed = {
 
 /**
  * The cabinet on a site that serves `replayed` beside the build, or none, and
- * each visual's page as markup holding the visual under its key.
+ * each visual's page as markup holding the visual under its key, on the page
+ * the sandbox builds for the visual `lifted` names, or on its index.
  */
-async function opened(replayed: Replayed | null = null, address = '/reproduce/sandbox') {
-  window.history.replaceState(null, '', address)
+async function opened(replayed: Replayed | null = null, lifted?: string) {
+  site.params = lifted === undefined ? {} : { [LIFTED]: lifted }
+  window.history.replaceState(null, '', lifted === undefined ? '/reproduce/sandbox/' : `/reproduce/sandbox/${lifted}`)
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('replay.json')
     ? new Response(replayed && JSON.stringify(replayed), { status: replayed ? 200 : 404 })
     : new Response(READING.map(visual => `<div data-visual="${visual.key}"><p id="kept">${visual.key}</p></div>`).join(''), { status: 200 }))))
@@ -86,8 +89,8 @@ describe('the sandbox’s cabinet', () => {
     await piece.trigger('click')
     await after(DURATIONS.lead + DURATIONS.settle)
     await flushPromises()
-    expect([piece.classes('tm-cabinet-lifted'), location.search, cabinet.find('.tm-cabinet-stage .tm-stood').text()])
-      .toStrictEqual([true, `?visual=${READING[1]!.key}`, READING[1]!.key])
+    expect([piece.classes('tm-cabinet-lifted'), location.pathname, cabinet.find('.tm-cabinet-stage .tm-stood').text()])
+      .toStrictEqual([true, liftedAt(READING[1]!), READING[1]!.key])
   })
 
   test('raises no picture off the tray for a reader who prefers reduced motion', async () => {
@@ -98,9 +101,9 @@ describe('the sandbox’s cabinet', () => {
     expect(animate).not.toHaveBeenCalled()
   })
 
-  test('opens with the visual its address names on the glass and its drawer drawn out', async () => {
+  test('opens with the visual its page lifts on the glass and its drawer drawn out', async () => {
     const last    = READING.at(-1)!
-    const cabinet = await opened(null, `/reproduce/sandbox?visual=${last.key}`)
+    const cabinet = await opened(null, last.key)
     await after(DURATIONS.lead + DURATIONS.settle)
     await flushPromises()
     expect([cabinet.find('.tm-cabinet-stage .tm-stood').text(), cabinet.find('.tm-cabinet-out .tm-cabinet-lifted').exists()])

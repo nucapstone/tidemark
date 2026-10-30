@@ -1,9 +1,11 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
-import { Blob as Bytes, Buffer as Run, Face, Font, MetricsTag, shape } from 'harfbuzzjs'
-import type { Font as Loaded }                                         from 'satori'
+import { Blob as Bytes, Buffer as Run, Face, Feature, Font, MetricsTag, shape } from 'harfbuzzjs'
+import type { Font as Loaded }                                                  from 'satori'
 
+import type { Point }            from '../drawing/svg.ts'
+import { fixed }                 from '../drawing/svg.ts'
 import type { Face as Declared } from '../identity/faces.ts'
 
 /**
@@ -54,10 +56,11 @@ const stranded = (line: string): boolean => !line.includes(' ') && line.length <
  * through HarfBuzz, and hands satori the face itself.
  */
 export class Typeface {
-  readonly family : string
-  readonly #data  : Buffer
-  readonly #font  : Font
-  readonly #upem  : number
+  readonly family  : string
+  readonly #data   : Buffer
+  readonly #font   : Font
+  readonly #glyphs = new Map<number, ReturnType<Font['glyphToJson']>>()
+  readonly #upem   : number
 
   constructor(family: string, data: Buffer) {
     this.#data  = data
@@ -99,6 +102,24 @@ export class Typeface {
   }
 
   /**
+   * Draws `content` as the outline of each glyph the face sets for it, as one
+   * path's data, its baseline starting at `at`, `size` pixels tall with
+   * `spacing` pixels added between each letter and the next, shaped with each
+   * OpenType feature `features` names turned on, so a renderer reading no face
+   * draws it as satori would.
+   */
+  outline(content: string, at: Point, size: number, spacing = 0, features: readonly string[] = []): string {
+    const scale = size / this.#upem
+    let pen     = at[0]
+    return this.#shaped(content, features).map(({ codepoint, xAdvance = 0, xOffset = 0, yOffset = 0 }) => {
+      const [x, y] = [pen + xOffset * scale, at[1] - yOffset * scale]
+      pen += xAdvance * scale + spacing
+      return this.#glyph(codepoint).map(({ type, values }) =>
+        type + values.map((value, k) => fixed(k % 2 ? y - value * scale : x + value * scale, 2)).join(' ')).join('')
+    }).join('')
+  }
+
+  /**
    * Sets `content` at the largest size that fits every line within `fitting`,
    * in the fewest lines and then the most even, where no line holds a short
    * word alone. A line's width grows in step with its size, so each line is
@@ -128,15 +149,32 @@ export class Typeface {
   /**
    * How far `content` runs across at `size` pixels, `spacing` pixels added
    * between each letter and the next, as the halo spaces the letters it sets
-   * one by one.
+   * one by one, shaped with each OpenType feature `features` names turned on.
    */
-  width(content: string, size: number, spacing = 0): number {
+  width(content: string, size: number, spacing = 0, features: readonly string[] = []): number {
+    const advance = this.#shaped(content, features).reduce((sum, glyph) => sum + (glyph.xAdvance ?? 0), 0)
+    return advance * size / this.#upem + spacing * Math.max(0, [...content].length - 1)
+  }
+
+  /**
+   * The outline of the glyph `id`, in the face's own units with y running up,
+   * read once.
+   */
+  #glyph(id: number): ReturnType<Font['glyphToJson']> {
+    if (!this.#glyphs.has(id)) this.#glyphs.set(id, this.#font.glyphToJson(id))
+    return this.#glyphs.get(id)!
+  }
+
+  /**
+   * Each glyph the face sets `content` in, beside where it stands, shaped with
+   * each OpenType feature `features` names turned on.
+   */
+  #shaped(content: string, features: readonly string[]): ReturnType<Run['getGlyphInfosAndPositions']> {
     const run = new Run()
     run.addText(content)
     run.guessSegmentProperties()
-    shape(this.#font, run)
-    const advance = run.getGlyphPositions().reduce((sum, glyph) => sum + glyph.xAdvance, 0)
-    return advance * size / this.#upem + spacing * Math.max(0, [...content].length - 1)
+    shape(this.#font, run, features.map(tag => new Feature(tag)))
+    return run.getGlyphInfosAndPositions()
   }
 }
 

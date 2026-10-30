@@ -24,7 +24,7 @@ const OPENINGS  = await sectionOpenings(SIDEBAR, pagesDir(import.meta.url))
 const TRANSFORM = await pageData(import.meta.url, pagesDir(import.meta.url), SIDEBAR, built.visuals)
 
 const page = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
-  ({ frontmatter, relativePath })
+  ({ filePath: relativePath, frontmatter, relativePath })
 
 /**
  * What the configuration adds to the page built from `file`, which carries
@@ -85,7 +85,7 @@ describe('the transform the configuration hands VitePress', () => {
     })
 
   it('hands the sandbox page what the configuration adds to each page holding a visual its cabinet draws', () => {
-    const placed = TRANSFORM(page('reproduce/sandbox.md'))?.frontmatter?.[PLACED_KEY] as Record<string, unknown>
+    const placed = TRANSFORM(page('reproduce/sandbox/index.md'))?.frontmatter?.[PLACED_KEY] as Record<string, unknown>
     const pages  = [...new Set(built.visuals.filter(visual => visual.data.length > 0).map(visual => visual.page))]
     expect([Object.keys(placed).toSorted(), (placed['index.md'] as Record<string, unknown>)[FRONT_KEY]])
       .toStrictEqual([pages.toSorted(), TRANSFORM(page('index.md'))?.frontmatter?.[FRONT_KEY]])

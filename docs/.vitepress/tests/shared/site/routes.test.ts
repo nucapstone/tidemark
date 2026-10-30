@@ -87,6 +87,6 @@ it('stops where a section’s sidebar lists a page with no title', () => {
 
 it('reads every page in the order the bar and the sidebars list them, the front page first', () => {
   const order = routes.readingOrder(SIDEBAR)
-  expect([order[0], order[1], order.includes('reproduce/sandbox.md'), new Set(order).size])
+  expect([order[0], order[1], order.includes('reproduce/sandbox/index.md'), new Set(order).size])
     .toStrictEqual(['index.md', 'background/index.md', true, order.length])
 })

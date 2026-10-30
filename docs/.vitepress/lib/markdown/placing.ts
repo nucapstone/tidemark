@@ -14,6 +14,16 @@ type Tokens = Core['tokens']
  */
 const ENDS = new Set(['footnote_block_open', 'heading_open'])
 
+/**
+ * The file a page is built from, relative to the pages folder, which for a page
+ * VitePress builds from a dynamic route is the route's own file beside it, the
+ * one its environment names as the real path.
+ */
+function builtFrom(env: { path?: string, realPath?: string, relativePath?: string } | undefined): string {
+  const { relativePath = '', path = relativePath, realPath = path } = env ?? {}
+  return relativePath.replace(/[^/]*$/u, realPath.split('/').at(-1)!)
+}
+
 const closes = (tokens: Tokens, opens: number): number => {
   const next = tokens.findIndex((token, index) => index > opens && ENDS.has(token.type))
   return next === -1 ? tokens.length : next
@@ -123,7 +133,7 @@ function spanOf(
  */
 export function placeFigures(md: MarkdownRenderer, placed = PLACED): void {
   md.core.ruler.push('tidemark-figures', state => {
-    for (const placement of placed[state.env?.relativePath as string] ?? []) place(state, placement)
+    for (const placement of placed[builtFrom(state.env)] ?? []) place(state, placement)
     return true
   })
 }

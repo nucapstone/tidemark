@@ -10,7 +10,7 @@ import { buildPlates }         from './plates.ts'
 import { sectionDescriptions } from './reading.ts'
 import { withPlaced }          from './sandbox.ts'
 
-type Page = Pick<PageData, 'frontmatter' | 'relativePath'>
+type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relativePath'>
 
 /**
  * Everything the configuration adds to one page as VitePress renders it, so a
@@ -63,5 +63,5 @@ export async function pageData(
   const descriptions = await sectionDescriptions(sidebar, srcDir)
   const adding       = (page: Page): Partial<PageData> | undefined =>
     withPageData(page, metaUrl, plates, cloned, descriptions.get(page.relativePath))
-  return page => withPlaced(page, adding, visuals)
+  return page => withPlaced(page, adding, visuals, sidebar)
 }

@@ -61,9 +61,10 @@ const alone = (page: string): boolean => {
 
 /**
  * Every page whose opening describes it, meaning each page of a section but an
- * overview standing beside other pages.
+ * overview standing beside other pages, and but a page a dynamic route builds,
+ * which takes the description of the page it includes.
  */
-const OPENED = PAGES.filter(page => /^[^/]+\/(?!index\.md$)/u.test(page) || alone(page))
+const OPENED = PAGES.filter(page => /^[^/]+\/(?!index\.md$)(?![^[]*\[)/u.test(page) || alone(page))
 
 const parsed = (text = PAGE, relativePath = 'methods/graph.md'): ParsedPage =>
   new ParsedPage(md, text, relativePath)

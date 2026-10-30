@@ -10,5 +10,11 @@ const DIRECTORY = pagesDir(import.meta.url)
  */
 export const PAGES = fs.globSync('**/*.md', { cwd: DIRECTORY })
 
+/**
+ * The Markdown a page renders, each file it includes read in where the page
+ * names it, as VitePress reads a page a dynamic route builds from the page it
+ * includes.
+ */
 export const markdownOf = (page: string): string => fs.readFileSync(path.join(DIRECTORY, page), 'utf8')
+  .replaceAll(/<!-- @include: (\S+) -->/gu, (_, included: string) => markdownOf(path.join(path.dirname(page), included)))
 

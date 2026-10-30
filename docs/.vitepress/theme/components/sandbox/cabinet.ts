@@ -23,12 +23,6 @@ interface Held {
 }
 
 /**
- * The query naming the visual on the glass, so an address opens the cabinet
- * with that visual lifted.
- */
-const QUERY = 'visual'
-
-/**
  * Draws the pictures of what a drawer holds into its tray, each scaled from
  * the column's width to its place in the tray, all read at once, wherever a
  * picture has not been drawn yet.
@@ -143,25 +137,29 @@ const glass = (held: Held, stage: () => HTMLElement | null): VNode => h('div', {
  * another, each the picture its page renders over its name, and pressing one
  * lifts it onto the glass, its picture rising from the tray before the visual
  * draws there, its place in the tray left marked. One drawer stands open at a
- * time, Escape slides it shut, and the address names the visual on the glass.
+ * time, Escape slides it shut, and the address becomes the visual's own, the
+ * page the sandbox builds for it, which opens the cabinet with it lifted.
  */
 export const Cabinet = defineComponent({
   setup() {
-    const { theme }  = useData<DefaultTheme.Config & { provenance: Provenance }>()
-    const replayed   = shallowRef<Replayed | null>(null)
-    const reading    = (): Reading => readingOf(theme.value, replayed.value)
-    const drawers    = cabinet.drawersOf(reading().visuals)
-    const box        = useTemplateRef<HTMLElement>('box')
-    const stage      = useTemplateRef<HTMLElement>('stage')
-    const held: Held = {
+    const { params, theme } = useData<DefaultTheme.Config & { provenance: Provenance }>()
+    const replayed          = shallowRef<Replayed | null>(null)
+    const reading           = (): Reading => readingOf(theme.value, replayed.value)
+    const drawers           = cabinet.drawersOf(reading().visuals)
+    const holding           = (visual: Visual): string => drawers.find(each => each.visuals.includes(visual))!.key
+    const named             = reading().visuals.find(visual => visual.key === params.value?.[cabinet.LIFTED])
+    const first             = named ?? reading().visuals[0]!
+    const box               = useTemplateRef<HTMLElement>('box')
+    const stage             = useTemplateRef<HTMLElement>('stage')
+    const held: Held        = {
       lift: (visual, from) => {
         if (from && stage.value && box.value) rise(from, stage.value, box.value)
         held.lifted.value = visual
-        held.open.value   = drawers.find(drawer => drawer.visuals.includes(visual))!.key
-        history.replaceState(history.state, '', `?${QUERY}=${visual.key}`)
+        held.open.value   = holding(visual)
+        history.replaceState(history.state, '', withBase(cabinet.liftedAt(visual)))
       },
-      lifted  : shallowRef(reading().visuals[0]!),
-      open    : shallowRef(drawers[0]!.key),
+      lifted  : shallowRef(first),
+      open    : shallowRef(holding(first)),
       reading : reading
     }
 
@@ -170,8 +168,6 @@ export const Cabinet = defineComponent({
       if (drawer && box.value) void fill(box.value, drawer)
     })
     onMounted(async () => {
-      const named = reading().visuals.find(visual => visual.key === new URLSearchParams(location.search).get(QUERY))
-      if (named) held.lift(named)
       void fill(box.value!, drawers.find(drawer => drawer.key === held.open.value)!)
       const reply    = await fetch(withBase('/replay.json')).catch(() => null)
       replayed.value = reply?.ok ? await reply.json() as Replayed : null

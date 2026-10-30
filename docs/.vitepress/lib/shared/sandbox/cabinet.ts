@@ -1,9 +1,9 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { FRONT_PAGE }        from '../site/constants.ts'
-import { SECTIONS }          from '../site/registries.ts'
-import { addressOf, fileOf } from '../site/routes.ts'
-import type { Visual }       from './schemas.ts'
+import { FRONT_PAGE }                     from '../site/constants.ts'
+import { SECTIONS }                       from '../site/registries.ts'
+import { addressOf, fileOf, sectionPage } from '../site/routes.ts'
+import type { Visual }                    from './schemas.ts'
 
 /**
  * One drawer of the sandbox's cabinet, holding the visuals that read data on
@@ -19,6 +19,18 @@ export interface Drawer {
  * The part of the site the front page stands in, ahead of every section.
  */
 const FRONT = { label: 'The Front Page', slug: 'front' } as const
+/**
+ * The parameter naming the visual a page of the sandbox lifts, which the file
+ * its pages are built from is named for, as VitePress names a dynamic route.
+ */
+export const LIFTED = 'visual'
+/**
+ * The page the sandbox's cabinet stands on, beside the file each page lifting
+ * one visual is built from, which VitePress builds once for each visual the
+ * sandbox lists.
+ */
+export const SANDBOX_PAGE  = sectionPage('reproduce', 'sandbox/index')
+export const SANDBOX_ROUTE = sectionPage('reproduce', `sandbox/[${LIFTED}]`)
 
 /**
  * The part of the site a page stands in, the front page's own or the section
@@ -37,6 +49,17 @@ const partOf = (page: string): string => page === FRONT_PAGE ? FRONT.slug : page
 export const drawersOf = (visuals: readonly Visual[]): Drawer[] => [FRONT, ...SECTIONS]
   .map(({ label, slug }) => ({ key: slug, name: label, visuals: visuals.filter(each => partOf(each.page) === slug) }))
   .filter(drawer => drawer.visuals.length > 0)
+
+/**
+ * The address the sandbox serves a visual lifted onto its glass at, beneath
+ * the site's base.
+ */
+export const liftedAt = (visual: Pick<Visual, 'key'>): string => `/${addressOf(liftedOn(visual))}`
+
+/**
+ * The page the sandbox builds for one visual it lists, as VitePress names it.
+ */
+export const liftedOn = (visual: Pick<Visual, 'key'>): string => SANDBOX_ROUTE.replace(`[${LIFTED}]`, visual.key)
 
 /**
  * The name a visual goes by: the heading it stands under, or its page's title
