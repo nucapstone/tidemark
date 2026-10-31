@@ -287,7 +287,8 @@ class Dataset(Cited):
     addendum: str | None = None
     """
     The acknowledgment the publisher's terms ask work using the product to
-    carry, as they word it, where they word one.
+    carry, as they word it, or worded from what they ask acknowledged where
+    they give no wording, and `None` where they ask none.
     """
 
     publisher: str | None = None
@@ -456,8 +457,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
         Writes the list of every data product whose publisher's terms ask
         work using it to carry an acknowledgment, in the order of their
         keys, each item naming the product by its short name beside the
-        footnote marker citing it, ahead of the acknowledgment as the terms
-        word it.
+        footnote marker citing it, ahead of the acknowledgment.
         """
         return "\n".join(
             f"- **{dataset.shorthand}**[^{key}], *{dataset.addendum}*"
