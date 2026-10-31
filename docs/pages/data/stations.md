@@ -157,6 +157,6 @@ The first steps of [the analysis graph](../methods/graph.md#anchors-and-targets)
 
 [^ngs2026]: National Geodetic Survey 2026. "NGS Data Explorer API." <https://geodesy.noaa.gov/web_services/data-explorer.shtml>.
 
-[^noaa2026]: NOAA 2026. "VDatum." <https://vdatum.noaa.gov/>.
+[^noaa2026]: NOAA National Ocean Service 2026. "VDatum." <https://vdatum.noaa.gov/>.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
