@@ -9,6 +9,7 @@ and the closing each of the two prints once it fetches or keeps.
 
 from collections.abc    import Callable, Iterable, Sequence
 from common.cli         import CliRun, Step, invoke
+from common.coast       import SHORE, archived, coasted
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, kin, ledger, listed, result
 from common.midas       import line
@@ -38,13 +39,14 @@ from tidemark.gauges.frames     import Instant, KEY
 from tidemark.gauges.ranges     import Extent, Range
 from tidemark.gauges.schemas    import UsgsLocation
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
+from tidemark.geodesy.coast     import Coastline
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Evidence, Replacements, Store
+from tidemark.storage.store     import Evidence, Replacements, Source, Store
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
@@ -602,7 +604,7 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
     assert not (data.root / "swot").exists()
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_fetching_again_downloads_only_the_passes_that_failed(
     archive  : Archive,
     granules : list[Granule]
@@ -656,7 +658,7 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     )
 
 
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicMock):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
@@ -688,7 +690,7 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
     )
 
 
-@mark.usefixtures("archive", "listing", "prompted", "terminal", "threaded")
+@mark.usefixtures("archive", "listing", "prompted", "shore", "terminal", "threaded")
 def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     monkeypatch: MonkeyPatch
 ):
@@ -731,7 +733,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     assert archive.asked == []
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     archive  : Archive,
     granules : list[Granule]
@@ -756,7 +758,7 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     )
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_fetching_counts_passes_in_its_progress_bar(
     archive  : Archive,
     granules : list[Granule],
@@ -784,7 +786,7 @@ def test_fetching_counts_passes_in_its_progress_bar(
     ]
 
 
-@mark.usefixtures("archive", "listing")
+@mark.usefixtures("archive", "listing", "shore")
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     data     : Store,
     granules : list[Granule],
@@ -829,7 +831,7 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 
 
 @mark.parametrize("variant", [Variant.EXPERT, Variant.UNSMOOTHED])
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_fetching_one_variant_fetches_that_file_alone(data: Store, variant: Variant):
     """
     Asserts that `--variant` seeds, lists, and fetches the Level 2 file it
@@ -905,7 +907,7 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     )
 
 
-@mark.usefixtures("service", "threaded")
+@mark.usefixtures("service", "shore", "threaded")
 def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     archive : Archive,
     listing : Searching
@@ -952,19 +954,95 @@ def test_fetching_the_geoid_names_an_answer_it_cannot_keep(
     assert result.refused.endswith("· mise run data:fetch:geoid")
 
 
+@mark.parametrize(
+    ("noun", "holds"),
+    [
+        param("coast", "the OpenStreetMap coastline", id="coast"),
+        param("gnss", "NGL's table", id="gnss")
+    ]
+)
 @mark.usefixtures("data")
-def test_fetching_the_gnss_table_names_a_refusal(answering: Answering):
+def test_fetching_a_dated_file_names_a_refusal(
+    answering : Answering,
+    holds     : str,
+    noun      : str
+):
     """
-    Asserts that `tidemark fetch gnss` exits 1 and names the failure where
-    NGL's server refuses the request.
+    Asserts that `tidemark fetch coast` and `tidemark fetch gnss` exit 1 and
+    name the failure where the server refuses the request.
     """
     answering(Fetched, Answered(reason="Not Found", status_code=404))
 
-    result = invoke("fetch", "gnss")
+    result = invoke("fetch", noun)
 
     assert result.code == 1
-    assert result.refused.startswith("NGL's table ")
-    assert result.refused.endswith("· mise run data:fetch:gnss")
+    assert result.refused.startswith(f"{holds} ")
+    assert result.refused.endswith(f"· mise run data:fetch:{noun}")
+
+
+@mark.usefixtures("data", "release")
+def test_fetching_the_coast_closes_on_its_points_and_the_day_of_its_data(
+    answering: Answering
+):
+    """
+    Asserts that `tidemark fetch coast` closes on `Fetched` beside the
+    folder holding the cut on a first fetch, once the seed names why it took
+    nothing, and on `Kept` on the next, which requests nothing, each over
+    a ledger naming the cut's file, its points, and the day of the data its
+    README states.
+    """
+    answering(Fetched, Answered(content=archived(SHORE)))
+
+    fetched, kept = invoke("fetch", "coast"), invoke("fetch", "coast")
+
+    assert (fetched.code, kept.code) == (0, 0)
+    assert search(
+        r"^Notice ▌ coast\.tar\.zst no OpenStreetMap coastline seeded, .* Fetched",
+        fetched.unwrapped
+    )
+    assert kept.output.split()[0] == "Kept"
+    assert search(
+        r"coastline\.parquet 2 point from OpenStreetMap on 2026-10-31",
+        kept.unwrapped
+    )
+
+
+def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
+    data     : Store,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a fetch of the coastline into a directory holding none
+    moves the cut and its `manifest.json` out of the tar the newest release
+    carrying it holds, prints a line naming the release, and keeps the cut
+    without a request to osmdata, which no case answers.
+    """
+    held   = coasted()
+    packed = tmp_path / "packed" / "data"
+    (packed / "coast").mkdir(parents=True)
+
+    for path in held.files:
+        path.copy(packed / "coast" / path.name)
+
+    rmtree(held.directory)
+    released(
+        carried = {
+            Pack.COAST: tarred(
+                Pack.COAST,
+                packed / "coast",
+                directory = tmp_path / "tars",
+                root      = packed
+            )
+        }
+    )
+    seeded = invoke("fetch", "coast")
+
+    assert seeded.code == 0
+    assert seeded.unwrapped.startswith(
+        "Seeded 1 OpenStreetMap coastline from release 0.4.0, published 2 days ago Kept"
+    )
+    assert Coastline.recorded(data.directory(Source.COAST)) == held
 
 
 @mark.usefixtures("data")
@@ -1111,7 +1189,7 @@ def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
         param(False, 2, 0, id="holding-no-pass")
     ]
 )
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
     archive   : Archive,
     fetched   : int,
@@ -1156,7 +1234,7 @@ def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
     )
 
 
-@mark.usefixtures("archive", "threaded")
+@mark.usefixtures("archive", "shore", "threaded")
 def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
     data    : Store,
     listing : Searching,
@@ -1192,7 +1270,7 @@ def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
     ] == [(Evidence.COUNTER, newer.name, older.name)]
 
 
-@mark.usefixtures("data", "release", "threaded")
+@mark.usefixtures("release", "shore", "threaded")
 def test_a_newer_file_that_fails_to_download_records_no_replacement(
     archive : Archive,
     listing : Searching
@@ -1276,7 +1354,7 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
     assert not list(data.root.rglob("*.nc"))
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_a_large_fetch_names_only_the_files_missing_a_pass(
     archive  : Archive,
     granules : list[Granule],
@@ -1314,7 +1392,7 @@ def test_a_large_fetch_declined_leaves_what_another_fetch_kept(data: Store):
     assert sorted(path.name for path in kept.iterdir()) == ["manifest.json", "part.nc"]
 
 
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_a_large_fetch_goes_on_once_the_answer_is_yes(large: MagicMock):
     """
     Asserts that an answer of yes at the prompt fetches every pass.
@@ -1350,7 +1428,7 @@ def test_a_large_fetch_without_an_answer_needs_yes(asked: bool, large: MagicMock
 
 
 @mark.parametrize("terminal", [False], ids=["detached"], indirect=True)
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_a_large_fetch_under_yes_fetches_without_asking(large: MagicMock):
     """
     Asserts that `--yes` fetches every pass of a large fetch without asking,
@@ -1403,7 +1481,7 @@ def test_a_level_3_fetch_lists_under_its_own_screen(
     assert opened == [("Listing", None, None)]
 
 
-@mark.usefixtures("archive", "listing", "saved", "threaded")
+@mark.usefixtures("archive", "listing", "saved", "shore", "threaded")
 def test_a_level_that_fails_to_list_leaves_the_other_fetched(catalogued: MagicMock):
     """
     Asserts that `l2 l3` fetches every Level 2 pass and closes on each
@@ -1560,7 +1638,7 @@ def test_fetch_fetches_every_gauge_and_every_month_at_once(
     "flags, width",
     [param([], 2, id="every pass"), param(["--threads", "1"], 1, id="held")]
 )
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_fetching_sends_every_pass_at_once_unless_threads_holds_the_count(
     flags : list[str],
     pools : Mock,
@@ -1617,7 +1695,7 @@ def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
     assert not list(stations[0].store.root.rglob(Credit.path))
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     archive  : Archive,
     data     : Store,
@@ -1690,7 +1768,7 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     ]
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
     archive  : Archive,
     granules : list[Granule],

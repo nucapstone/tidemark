@@ -1,8 +1,9 @@
 """
 Declares `Position`, a latitude and a longitude on the sphere a SWOT fetch
 measures its reach on. It measures the angle to another position, the
-direction toward it, and how far along and across a heading it lies, and
-reaches the position a given angle away along or across a heading.
+direction toward it, and how far along and across a heading it lies, reaches
+the position a given angle away along or across a heading, and places each
+position on the unit sphere.
 """
 
 from numpy  import arcsin, arctan2, column_stack, concatenate, cos, degrees, ndarray, pi, radians, sin, sqrt
@@ -19,6 +20,20 @@ class Position(NamedTuple):
 
     latitude  : ndarray | Expr
     longitude : ndarray | Expr
+
+    @property
+    def vectors(self) -> ndarray:
+        """
+        Places each position on the unit sphere, its first axis through the
+        equator at the prime meridian, its second through the equator at 90
+        degrees east, and its third through the north pole.
+
+        Returns:
+            One row for each position, holding its three coordinates.
+        """
+        phi, lam = map(radians, self)
+
+        return column_stack([cos(phi) * cos(lam), cos(phi) * sin(lam), sin(phi)])
 
     def across(self, angle: float, heading: ndarray | Expr) -> Self:
         """

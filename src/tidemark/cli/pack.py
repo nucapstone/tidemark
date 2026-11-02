@@ -9,6 +9,7 @@ from tidemark.citations.schemas import Bibliography
 from tidemark.cli.screen        import screen
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.geodesy.coast     import Coastline
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented, relative
@@ -19,7 +20,8 @@ from tidemark.swot.schemas      import Subset
 
 # `Holder` is every record whose files one of the tars packs.
 type Holder = (
-    CoopsSeries
+    Coastline
+    | CoopsSeries
     | ErddapSeries
     | UsgsSeries
     | GeoidGrid
@@ -32,12 +34,13 @@ type Holder = (
 def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
     Groups every record whose files a tar packs under the tar's `Pack`, in
-    the order `Pack` declares them, meaning each gauge's series, the GEOID18
-    grid, NGL's table, the fetch of each SWOT Level 2 file `Subset.packs`
-    names a tar for, and the fetch of the Level 3 file, around every gauge
-    `catalog` holds.
+    the order `Pack` declares them, meaning the OpenStreetMap coastline,
+    each gauge's series, the GEOID18 grid, NGL's table, the fetch of each
+    SWOT Level 2 file `Subset.packs` names a tar for, and the fetch of the
+    Level 3 file, around every gauge `catalog` holds.
     """
     held = [
+        Coastline.over(catalog),
         *catalog.series(),
         GeoidGrid(),
         MidasTable(),
@@ -55,6 +58,8 @@ def pack() -> int:
     SWOT file, in `data/packs/`, each file under its path below `data/`, in
     the order of those paths and with no time, owner, or group of its own:
 
+    - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its
+      manifest
     - `coops.tar.zst`, every NOAA station's manifest, months, and recorded
       monthly means
     - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS

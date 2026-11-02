@@ -1,0 +1,431 @@
+"""
+Declares `Coastline`, the OpenStreetMap coastline osmdata.openstreetmap.de
+derives from every way OpenStreetMap's contributors tag `natural=coastline`,
+cut to the box around every gauge a SWOT fetch keeps samples near, beside
+`Segments`, the pieces of it each distance is measured to. `tidemark fetch
+coast`, which the `data:fetch:coast` task runs, seeds the cut from the
+newest release carrying it or downloads and cuts it into `data/coast/`, and
+`Coastline.measured` gives each sample of the samples table its distance
+from that coastline as the table is written.
+"""
+
+from datetime      import date, datetime
+from functools     import cached_property
+from io            import BytesIO
+from itertools     import chain
+from numpy         import add, arange, arcsin, ceil, column_stack, cross, fromiter, maximum, minimum, ndarray, repeat
+from numpy         import vecdot, where
+from numpy.linalg  import norm
+from pathlib       import Path, PurePosixPath
+from polars        import Array, DataFrame, Float64, List, col, read_parquet
+from pydantic      import BaseModel, InstanceOf
+from re            import search
+from scipy.spatial import KDTree
+from shapefile     import Reader
+from typing        import ClassVar, Self
+from urllib.parse  import urlsplit
+from zipfile       import ZipFile
+
+from tidemark.gauges.catalog   import Catalog
+from tidemark.geodesy.sphere   import Position
+from tidemark.pipeline.config  import Box, PipelineConfig
+from tidemark.services.schemas import Fetched
+from tidemark.storage.releases import Credit, Pack
+from tidemark.storage.store    import Dated, Source, Store
+from tidemark.swot.schemas     import Reach
+
+
+class Segments(BaseModel, extra="forbid", frozen=True):
+    """
+    The coastline as great-circle pieces no longer than `LONGEST` meters,
+    each held by the unit vectors of its two ends beside the normal of the
+    plane through both ends and the sphere's center.
+
+    The midpoint of each piece is projected orthographically onto the plane
+    touching the sphere at the center of the coastline's box, a projection
+    that never places two points further apart than the sphere does, and a
+    k-d tree over those projections finds every piece a distance can come
+    from.
+    """
+
+    # 100 m splits the segments of the Maine cut longer than its 15 m median.
+    LONGEST: ClassVar[float] = 100.0
+
+    ends: InstanceOf[ndarray]
+    """
+    The unit vector of each piece's far end, one row per piece.
+    """
+
+    half: float
+    """
+    Half the angle in radians the longest piece spans, the furthest any
+    point of a piece lies from its midpoint.
+    """
+
+    midpoints: InstanceOf[ndarray]
+    """
+    The unit vector of each piece's midpoint, one row per piece.
+    """
+
+    normals: InstanceOf[ndarray]
+    """
+    The unit normal of each piece, pointing to its left as its line runs.
+    """
+
+    plane: InstanceOf[ndarray]
+    """
+    The unit vectors pointing east and north at the box's center, as two
+    columns, which project a unit vector onto the plane touching it there.
+    """
+
+    starts: InstanceOf[ndarray]
+    """
+    The unit vector of each piece's near end, one row per piece.
+    """
+
+    tree: InstanceOf[KDTree]
+    """
+    The k-d tree over the projection of each piece's midpoint.
+    """
+
+    def distances(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Measures each position's distance to the nearest point of the
+        coastline on the sphere `Reach` measures a reach on, negative where
+        the position lies on the land side of the piece nearest it.
+
+        The pieces searched for each position are those whose projected
+        midpoint lies within the distance to the midpoint projected nearest
+        it, widened by `half`, which holds the piece the nearest point lies
+        on, since that point is no further than the midpoint nearest in
+        the plane and no point of a piece lies further than `half` from its
+        midpoint. The distance to each piece is the cross-track distance to
+        its great circle where the foot of the perpendicular falls between
+        its ends, and the distance to its nearer end otherwise.
+
+        osmdata draws each line along a ring of its land polygons, which
+        osmcoastline writes clockwise around land, leaving the land on the
+        right of each line, whereas OpenStreetMap asks each way to keep the
+        land on its left. A position lies on the land side where it lies to
+        the right of the piece nearest it, judged where two pieces meet at
+        their shared end by the sum of their two normals.
+
+        Args:
+            latitude  : Degrees north of each position.
+            longitude : Degrees east of each position.
+
+        Returns:
+            The distance in meters of each position, one for each.
+        """
+        points     = Position(latitude, longitude).vectors
+        flat       = points @ self.plane
+        _, nearest = self.tree.query(flat)
+        found      = self.tree.query_ball_point(
+            flat,
+            angle(points - self.midpoints[nearest]) + self.half,
+            return_sorted = False
+        )
+        counts  = fromiter(map(len, found), int, len(found))
+        piece   = fromiter(chain.from_iterable(found), int, counts.sum())
+        point   = points[repeat(arange(len(points)), counts)]
+        normal  = self.normals[piece]
+        sine    = vecdot(point, normal)
+        foot    = point - sine[:, None] * normal
+        between = (vecdot(cross(self.starts[piece], foot), normal) >= 0) & (
+            vecdot(cross(foot, self.ends[piece]), normal) >= 0
+        )
+        apart = where(
+            between,
+            arcsin(minimum(abs(sine), 1)),
+            minimum(angle(point - self.starts[piece]), angle(point - self.ends[piece]))
+        )
+        first = counts.cumsum() - counts
+        least = minimum.reduceat(apart, first)
+        # 1e-12 radians, about 6 micrometers, holds both pieces meeting at an end.
+        nearest_side = where(apart <= repeat(least, counts) + 1e-12, sine, 0)
+        side         = add.reduceat(nearest_side, first)
+
+        return where(side > 0, 1, -1) * least * Reach.RADIUS
+
+    @classmethod
+    def from_lines(cls, box: Box, lines: DataFrame) -> Self:
+        """
+        Splits each segment of `lines` into equal pieces no longer than
+        `LONGEST`, placing each piece's ends on the great circle through the
+        segment's own by normalizing points spaced evenly along its chord.
+
+        Args:
+            box   : The box whose center the plane touches.
+            lines : One row for each vertex beside the `line` it belongs to,
+                    in the order each line runs.
+        """
+        vectors   = Position(lines["latitude"], lines["longitude"]).vectors
+        line      = lines["line"].to_numpy()
+        joined    = line[1:] == line[:-1]
+        near, far = vectors[:-1][joined], vectors[1:][joined]
+        counts    = maximum(
+            ceil(Reach.RADIUS * angle(far - near) / cls.LONGEST),
+            1
+        ).astype(int)
+        segment = repeat(arange(len(counts)), counts)
+        share   = (arange(counts.sum()) - repeat(
+            counts.cumsum() - counts,
+            counts
+        )) / counts[segment]
+        span   = (far - near)[segment]
+        starts = unit(near[segment] + span * share[:, None])
+        ends   = unit(near[segment] + span * (share + 1 / counts[segment])[:, None])
+        center = Position(
+            (box.south + box.north) / 2,
+            (box.west + box.east) / 2
+        ).vectors[0]
+        east      = unit(cross([0.0, 0.0, 1.0], center))
+        plane     = column_stack([east, cross(center, east)])
+        midpoints = unit(starts + ends)
+
+        return cls(
+            ends      = ends,
+            half      = float(angle(ends - starts).max(initial=0) / 2),
+            midpoints = midpoints,
+            normals   = unit(cross(starts, ends)),
+            plane     = plane,
+            starts    = starts,
+            tree      = KDTree(midpoints @ plane)
+        )
+
+
+class Coastline(Dated):
+    """
+    The address of osmdata's coastline, the box a fetch cuts it to, and
+    the day of the OpenStreetMap data the coastline was derived from, which
+    `Store.prepare` records as the `manifest.json` of `data/coast/`.
+
+    osmdata.openstreetmap.de serves at
+    https://osmdata.openstreetmap.de/data/coastlines.html every way
+    tagged `natural=coastline` as lines in WGS 84 of no more than
+    100 points each, repaired where osmcoastline can repair them
+    and rebuilt every day. OpenStreetMap's wiki defines the tag at
+    https://wiki.openstreetmap.org/wiki/Tag:natural%3Dcoastline as the line
+    between the sea and the land at mean high water springs. AVISO builds
+    the Level 3 land-sea mask from OpenStreetMap polygons (DUACS Level
+    3 handbook, §4.6.1.3), so a distance measured from this coastline is
+    measured from the source the Level 3 editing read.
+    """
+
+    credit: ClassVar[Credit] = Credit(
+        cited = ("osm2026",),
+        cut   = (
+            "This tar holds every line of the OpenStreetMap coastline osmdata "
+            "serves in `coastlines-split-4326.zip` crossing the box around every "
+            "gauge's reach widened by that reach again, as `tidemark fetch coast` cut "
+            "them, one row for each point beside the line it belongs to, with the "
+            "`manifest.json` recording the day of the OpenStreetMap data osmdata "
+            "derived them from. It is offered under the Open Database License, as "
+            "the license asks of a database adapted from OpenStreetMap."
+        ),
+        producer = (
+            "The coastline is derived by osmdata.openstreetmap.de, through "
+            "osmcoastline, from the ways OpenStreetMap's contributors tag "
+            "`natural=coastline`."
+        ),
+        quoted = (
+            "OpenStreetMap is open data, licensed under the Open Data Commons Open "
+            "Database License (ODbL) by the OpenStreetMap Foundation (OSMF).",
+            "You are free to copy, distribute, transmit and adapt our data, as long "
+            "as you credit OpenStreetMap and its contributors. If you alter or build "
+            "upon our data, you may distribute the result only under the same "
+            "license."
+        ),
+        source = "the OpenStreetMap coastline",
+        terms  = "https://www.openstreetmap.org/copyright"
+    )
+    """
+    The summary of the Open Database License OpenStreetMap's copyright page
+    gives, beside osmdata as the source.
+    """
+
+    each                 = "point"
+    holds                = "the OpenStreetMap coastline"
+    pack: ClassVar[Pack] = Pack.COAST
+    source               = Source.COAST
+    written              = "from OpenStreetMap on"
+
+    box: Box
+    """
+    The box a line has to cross for the fetch to keep it.
+    """
+
+    address: str = "https://osmdata.openstreetmap.de/download/coastlines-split-4326.zip"
+    """
+    Where osmdata serves the coastline in WGS 84, split into lines.
+    """
+
+    published: date | None = None
+    """
+    The day of the OpenStreetMap data the coastline this directory holds was
+    derived from, as the README osmdata packs beside it states it.
+    """
+
+    @property
+    def path(self) -> Path:
+        """
+        Names the file the cut is written to.
+
+        Returns:
+            `coastline.parquet` under `directory`, whether or not a fetch has
+            written it yet.
+        """
+        return self.directory / "coastline.parquet"
+
+    @cached_property
+    def segments(self) -> Segments:
+        """
+        Splits the coastline the directory holds into the pieces each
+        distance is measured to, once for each record.
+
+        Raises:
+            FileNotFoundError: When `data/coast/` does not hold the
+                               coastline, naming the task that fetches it.
+        """
+        return Segments.from_lines(self.box, self.read())
+
+    def cut(self, archive: ZipFile) -> tuple[Self, DataFrame]:
+        """
+        Reads every line of the coastline in `archive` crossing `box`, as
+        `pyshp` reads the bounding box each line's record opens on, and the
+        day of the OpenStreetMap data the README beside them states.
+
+        Returns:
+            This request recording that day, beside one row for each point of
+            each line kept, naming the `line`, numbered from zero in the order
+            the archive holds them, and its `latitude` and `longitude` in
+            degrees.
+        """
+        folder = PurePosixPath(urlsplit(self.address).path).stem
+        stated = search(
+            r"Date of the data used is (\S+)",
+            archive.read(f"{folder}/README.txt").decode()
+        )
+
+        with (
+            archive.open(f"{folder}/lines.shp") as shapes,
+            archive.open(f"{folder}/lines.shx") as offsets
+        ):
+            points = [
+                shape.points
+                for shape in Reader(shp=shapes, shx=offsets).iterShapes(bbox=self.box)
+            ]
+
+        lines = (
+            DataFrame({"point": points}, schema={"point": List(Array(Float64, 2))})
+            .with_row_index("line")
+            .explode("point")
+            .select(
+                "line",
+                latitude  = col("point").arr.get(1),
+                longitude = col("point").arr.get(0)
+            )
+        )
+        return self.model_copy(
+            update = {"published": datetime.fromisoformat(stated[1]).date()}
+        ), lines
+
+    def fetch(self, *, refresh: bool = False) -> bool:
+        """
+        Downloads the coastline and writes its cut into `data/coast/` where
+        that directory does not hold one yet for the same address and box,
+        as `kept` reads it, or under `refresh` in any case, keeping nothing
+        of the archive but the cut.
+
+        Args:
+            refresh: Whether to download the coastline again, replacing the
+                     cut the directory holds.
+
+        Returns:
+            Whether this fetch downloaded the coastline, rather than keeping
+            the cut the directory held.
+
+        Raises:
+            HTTPError: When osmdata refuses the request, as
+                       `Fetched.answered` sets out.
+        """
+        if not refresh and self.kept:
+            return False
+
+        with ZipFile(BytesIO(Fetched.answered(self.address).content)) as archive:
+            held, lines = self.cut(archive)
+
+        held.save(lines)
+
+        return True
+
+    def measured(self, samples: DataFrame) -> DataFrame:
+        """
+        Gives each of `samples` its `coastline_distance`, as
+        `Segments.distances` measures it from the sample's `latitude` and
+        `longitude`.
+        """
+        return samples.with_columns(
+            coastline_distance = self.segments.distances(
+                samples["latitude"].to_numpy(),
+                samples["longitude"].to_numpy()
+            )
+        )
+
+    @classmethod
+    def over(
+        cls,
+        catalog : Catalog | None        = None,
+        config  : PipelineConfig | None = None
+    ) -> Self:
+        """
+        Builds the request for the coastline around every gauge `catalog`
+        holds, within twice the wider of the reaches `config` names for the
+        two grids. Every sample a fetch keeps lies within that reach of a
+        gauge, and every gauge sits on the coast, so the nearest point of
+        the coastline to any sample lies within the reach of it, and so
+        within the box twice the reach draws.
+        """
+        settings = config or PipelineConfig()
+        meters   = 2 * max(settings.reach_m, settings.unsmoothed_reach_m)
+
+        return cls(box=Reach.around(meters, catalog).box)
+
+    def read(self) -> DataFrame:
+        """
+        Reads the cut the directory holds, one row for each point of each
+        line beside the `line` it belongs to.
+
+        Raises:
+            FileNotFoundError: When `data/coast/` does not hold the cut,
+                               naming the task that fetches it.
+        """
+        return read_parquet(self.held())
+
+    def save(self, lines: DataFrame):
+        """
+        Readies `data/coast/` for this request and writes `lines` as its
+        cut, as `Store.replacing` sets out.
+        """
+        Store().prepare(self.directory, self)
+
+        with Store.replacing(self.path) as partial:
+            lines.write_parquet(partial)
+
+
+def angle(chords: ndarray) -> ndarray:
+    """
+    Measures the angle each chord between two unit vectors subtends at the
+    sphere's center, from the difference of the two vectors.
+
+    Returns:
+        The angle in radians, one for each row of `chords`.
+    """
+    return 2 * arcsin(minimum(norm(chords, axis=-1) / 2, 1))
+
+
+def unit(vectors: ndarray) -> ndarray:
+    """
+    Scales each row of `vectors` to a length of one.
+    """
+    return vectors / norm(vectors, axis=-1, keepdims=True)

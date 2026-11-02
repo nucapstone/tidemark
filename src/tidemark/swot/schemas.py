@@ -32,6 +32,7 @@ from xarray             import DataTree, Dataset, concat as combined, decode_cf,
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog    import Catalog
+from tidemark.geodesy.coast     import Coastline
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig, Quality
@@ -1477,16 +1478,23 @@ class Parts(Request):
             The part, inside the `.partial` directory.
         """
 
-    def staged(self, path: Path, stamp: Mapping[str, str], table: Path) -> int:
+    def staged(
+        self,
+        coastline : Coastline,
+        path      : Path,
+        stamp     : Mapping[str, str],
+        table     : Path
+    ) -> int:
         """
-        Reads the samples of the part at `path` through `read`, checks
-        them against `SampleSchema`, and writes them to `table`, recording
-        `stamp` in the file's Parquet metadata.
+        Reads the samples of the part at `path` through `read`, measures
+        each one's distance to `coastline` through `Coastline.measured`,
+        checks them against `SampleSchema`, and writes them to `table`,
+        recording `stamp` in the file's Parquet metadata.
 
         Returns:
             How many samples the part holds.
         """
-        samples = SampleSchema.validate(self.read(path))
+        samples = SampleSchema.validate(coastline.measured(self.read(path)))
         samples.write_parquet(table, metadata=dict(stamp))
 
         return samples.height

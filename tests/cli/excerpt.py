@@ -30,7 +30,7 @@ def copying(live: Example, monkeypatch: MonkeyPatch):
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
-@mark.usefixtures("data", "excerpted")
+@mark.usefixtures("excerpted", "shore")
 def test_the_excerpt_command_exits_on_whether_the_copy_matches(
     dropped     : int,
     monkeypatch : MonkeyPatch
@@ -47,7 +47,7 @@ def test_the_excerpt_command_exits_on_whether_the_copy_matches(
     assert ("in a copy from the fetch" in result.output) == bool(dropped)
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path):
     """
     Asserts that the command exits 1 over a clone that fetched no pass,
@@ -64,7 +64,7 @@ def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path
     assert (excerpted / "example.parquet").read_bytes() == before
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_excerpt_command_closes_on_the_folder_it_wrote(
     excerpted   : Path,
     monkeypatch : MonkeyPatch
@@ -81,7 +81,7 @@ def test_the_excerpt_command_closes_on_the_folder_it_wrote(
     assert result.unwrapped.endswith("Read tidemark.fyi/methods/heights")
 
 
-@mark.usefixtures("data", "excerpted")
+@mark.usefixtures("excerpted", "shore")
 def test_the_excerpt_command_stages_each_part_before_it_copies(
     monkeypatch: MonkeyPatch
 ):
@@ -104,7 +104,7 @@ def test_the_excerpt_command_stages_each_part_before_it_copies(
     assert table.tables == [table.table(part)]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     excerpted   : Path,
     monkeypatch : MonkeyPatch

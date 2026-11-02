@@ -2,7 +2,7 @@
 
 A SWOT pass measures many heights around a gauge, some over open water, some over land or a pier, and some the product flags as suspect, whereas the comparison with the gauge needs one height for each pass beside how far that height can be trusted. Averaging more samples narrows only the random part of a pass's error, since most of that error varies slowly over long distances[^hay2025], so a pass resting on two samples and a pass resting on forty are different observations, and the heights table carries the count and the spread of each beside its height. This page sets out how ***Tidemark*** chooses the samples around each gauge, rebuilds a height from each, moves those heights onto NAVD 88, reduces each pass to one height, and states its uncertainty.
 
-[`tidemark run`](../reproduce/commands.md#tidemark-run) computes the `heights` table and the `selection` table from [the samples table](../data/swot.md#the-samples-table), which it first brings up to date with the passes [`mise run data:fetch:swot l2 l3`](../reproduce/tasks.md#data) keeps, beside the geoid grid and the GNSS rates that [`mise run data:fetch:geoid`](../reproduce/tasks.md#data) and [`mise run data:fetch:gnss`](../reproduce/tasks.md#data) write, and each setting named below is a flag of `tidemark run` and a key of the `[tool.tidemark]` table, as [Every Setting Declared Once](graph.md#every-setting-declared-once) sets out.
+[`tidemark run`](../reproduce/commands.md#tidemark-run) computes the `coasts` table, the `heights` table, and the `selection` table from [the samples table](../data/swot.md#the-samples-table), which it first brings up to date with the passes [`mise run data:fetch:swot l2 l3`](../reproduce/tasks.md#data) keeps, beside the coastline, the geoid grid, and the GNSS rates that [`mise run data:fetch:coast`](../reproduce/tasks.md#data), [`mise run data:fetch:geoid`](../reproduce/tasks.md#data), and [`mise run data:fetch:gnss`](../reproduce/tasks.md#data) write, and each setting named below is a flag of `tidemark run` and a key of the `[tool.tidemark]` table, as [Every Setting Declared Once](graph.md#every-setting-declared-once) sets out.
 
 ## Choosing a Level
 
@@ -22,10 +22,14 @@ No Level 3 file carries either solid tide to add back, so the Level 2 height tak
 A sample counts toward a pass's height where it sits within `radius-m` of the gauge, 5 km by default, measured on the sphere the fetch measures its reach on, and where it meets every condition below that its level carries a column for:
 
 - **Quality** *reads the band of the height a Level 2 sample carries, keeping the band `quality-flag` names and every band ranked above it, from good down to bad, whereas a Level 3 sample counts as good at a `quality_flag` of good or eclipse, the two values the handbook recommends keeping (§2.5)*
-- **The coast** *reads a Level 2 sample's `distance_to_coast`, which the files sign negative on the land side of the coast, where river and estuary water sits, and positive at sea, although JPL D-56407 describes it as zero over land (§4.1.5). A `min-coast-distance-m` of zero therefore keeps every sample, and one above zero keeps the samples at least that far out to sea*
+- **The coast** *reads each sample's `coastline_distance`, its distance on the sphere to the nearest point of the OpenStreetMap coastline[^osm2026], the line between the sea and the land at mean high water springs, negative on the land side, which holds any river upstream of where the coastline crosses its mouth, and positive at sea. A `min-coast-distance-m` of zero therefore keeps every sample, and one above zero keeps the samples at least that far out to sea*
 - **The surface** *reads a Level 2 sample's surface type, from a map built from MODIS and GlobCover, keeping the types `surfaces` names, open ocean and continental water by default*
 
-Level 3 carries no distance to the coast and no surface type, since the editing that set its `quality_flag` already read both (§2.5), so those two conditions keep every Level 3 sample. The `selection` table reports, for every gauge and each level holding a sample within the radius, the passes and the samples there, the share of them each condition removes, and the passes left with enough usable samples beside those the heights table reads from that level.
+Level 3 carries no surface type, since the editing that set its `quality_flag` already read it (§2.5), so that condition keeps every Level 3 sample, whereas the coast condition reads both levels alike, from the source AVISO builds the Level 3 land-sea mask from (§4.6.1.3), so a sweep of `min-coast-distance-m` reads one definition at both levels, while its default of zero keeps every Level 3 sample the editing kept. The `selection` table reports, for every gauge and each level holding a sample within the radius, the passes and the samples there, the share of them each condition removes, and the passes left with enough usable samples beside those the heights table reads from that level.
+
+### Two Coastlines Compared
+
+The `coasts` table compares, at every gauge holding a Level 2 Unsmoothed sample within the radius, each sample's `coastline_distance` with the `distance_to_coast` the Level 2 file gives it, which the Expert file measures for the 2 km pixel holding the sample and signs negative on the land side, although JPL D-56407 describes it as zero over land (§4.1.5). Each row carries the median and the 90th percentile of the first less the second, and the share of the samples the two place on opposite sides of the coast, so a reader sees where the two coastlines disagree before the selection reads either.
 
 ## Reaching NAVD 88
 
@@ -62,9 +66,9 @@ The package ships the samples of the pass the site draws in `src/tidemark/swot/e
 | **Column** | **Holds** |
 |---|---|
 | `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
+| `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
 | `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
 | `distance` | *The distance in meters of the sample from the gauge* |
-| `distance_to_coast` | *The distance in meters to the coast the Expert file gives the 2 km pixel holding the sample, negative on the land side* |
 | `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
 | `latitude` | *Where the sample sits in degrees north* |
 | `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
@@ -81,6 +85,8 @@ The package ships the samples of the pass the site draws in `src/tidemark/swot/e
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 
 [^rong2026]: Rong et al. 2026. "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK." *Geophysical Research Letters* 53(2): e2025GL116590. <https://doi.org/10.1029/2025GL116590>
+
+[^osm2026]: OpenStreetMap contributors 2026. "Coastlines." *osmdata.openstreetmap.de*. <https://osmdata.openstreetmap.de/data/coastlines.html>.
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
 

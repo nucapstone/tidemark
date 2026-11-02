@@ -14,10 +14,11 @@ from json               import dumps
 from pathlib            import Path
 from polars             import DataFrame, read_parquet, scan_parquet
 from pydantic_core      import from_json
-from pytest             import MonkeyPatch, fixture, mark, param
+from pytest             import MonkeyPatch, approx, fixture, mark, param
 from unittest.mock      import MagicMock
 
 from tidemark.gauges.catalog  import Catalog
+from tidemark.geodesy.coast   import Coastline
 from tidemark.pipeline.config import Level, Quality, Variant
 from tidemark.storage.store   import Fingerprint, Snapshot, Source, Store
 from tidemark.swot            import samples
@@ -43,13 +44,14 @@ class Refusing(Executor):
 
 
 @fixture
-def table(smoothed: Subset, subset: Subset) -> Samples:
+def table(shore: Coastline, smoothed: Subset, subset: Subset) -> Samples:
     """
     Builds the samples table read from the Expert and the Unsmoothed fetches
     kept around the Bar Harbor gauge and a Level 3 fetch within the same
-    reach, which holds no part.
+    reach, which holds no part, measured from the shore the data root holds.
     """
     return Samples(
+        coastline  = shore,
         expert     = subset,
         level3     = AvisoSubset(reach=subset.reach),
         unsmoothed = smoothed
@@ -67,9 +69,9 @@ def test_the_folder_holds_a_file_for_every_part_each_fetch_holds(
     """
     Asserts that the folder holds one file named for each part of every
     fetch, which read together give each part's samples in the columns
-    `SampleSchema` declares, each row naming its level and its file, beside
-    how many samples each part holds, and that the folder records what they
-    were read with.
+    `SampleSchema` declares, each row naming its level and its file and its
+    distance to the coastline the data root holds, beside how many samples
+    each part holds, and that the folder records what they were read with.
     """
     experts = [parted(granule, subset) for granule in reversed(granules[:2])]
     part    = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
@@ -96,6 +98,12 @@ def test_the_folder_holds_a_file_for_every_part_each_fetch_holds(
         file                = Variant.EXPERT,
         ssh_karin_2_quality = Quality.BAD
     ).height == 2
+    assert written["coastline_distance"].to_list() == approx(
+        table.coastline.segments.distances(
+            written["latitude"].to_numpy(),
+            written["longitude"].to_numpy()
+        ).tolist()
+    )
     assert Store.matches(Samples.folder(), table.sampling)
 
 
@@ -184,6 +192,7 @@ def test_an_update_removes_the_file_of_each_part_gone(
 @mark.parametrize(
     ("field", "recorded"),
     [
+        param("coastline", "0" * 64, id="coastline"),
         param("gauges", [[44.0, -68.0]], id="gauge positions"),
         param("manifests", [{"variant": "Basic"}], id="fetch manifests"),
         param("sources", {"tidemark.swot.schemas": "0" * 64}, id="module source"),
@@ -200,10 +209,10 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     table    : Samples
 ):
     """
-    Asserts that a folder whose `manifest.json` records another fetch's
-    manifest, other gauge positions, another module's source, or another
-    library's version is emptied, so every part is staged again and the
-    folder records what they are now read with.
+    Asserts that a folder whose `manifest.json` records another coastline,
+    another fetch's manifest, other gauge positions, another module's
+    source, or another library's version is emptied, so every part is staged
+    again and the folder records what they are now read with.
     """
     parts = [parted(granule, subset) for granule in granules[:2]]
     table.update(cores)
@@ -277,7 +286,7 @@ def test_an_unsmoothed_part_staged_before_its_expert_part_is_staged_again_once_i
     assert read_parquet(table.table(part))["dac"].null_count() == 0
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_an_update_where_no_fetch_kept_a_part_creates_no_fetch_directory(
     cores: ThreadPoolExecutor
 ):
@@ -307,16 +316,17 @@ def test_the_folder_sits_apart_from_every_directory_a_tar_packs():
 
 
 @mark.usefixtures("data")
-def test_the_samples_manifest_records_what_every_part_is_read_with():
+def test_the_samples_manifest_records_what_every_part_is_read_with(shore: Coastline):
     """
     Asserts that the manifest of the folder records each fetch's own
-    manifest, the position of every gauge, the digest of each module the
-    read runs or takes a record from, and the version of each library it
-    reads with.
+    manifest, the digest of the coastline each sample is measured from,
+    the position of every gauge, the digest of each module the read runs or
+    takes a record from, and the version of each library it reads with.
     """
     table    = Samples.over()
     sampling = table.sampling
 
+    assert sampling.coastline == Fingerprint.digest(shore.path)
     assert list(sampling.gauges) == Catalog.shipped().written.select(
         "latitude",
         "longitude"
@@ -330,7 +340,7 @@ def test_the_samples_manifest_records_what_every_part_is_read_with():
     }
     assert sampling.versions == {
         name: version(name) for name in (
-            "netCDF4", "numpy", "pandera", "polars", "xarray"
+            "netCDF4", "numpy", "pandera", "polars", "scipy", "xarray"
         )
     }
 

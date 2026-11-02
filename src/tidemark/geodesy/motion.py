@@ -9,22 +9,20 @@ newest release carrying it or downloads it into `data/gnss/`.
 
 from datetime    import date
 from email.utils import parsedate_to_datetime
-from pathlib     import Path
 from polars      import DataFrame, Float64, col, read_lines, when
 from typing      import ClassVar
 
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
-from tidemark.identity.terminal    import Item, Sheet
 from tidemark.pipeline.config      import PipelineConfig
 from tidemark.services.schemas     import Fetched
 from tidemark.storage.releases     import Credit, Pack
-from tidemark.storage.store        import Download, Source, Store
+from tidemark.storage.store        import Dated, Source, Store
 from tidemark.swot.schemas         import Reach
 
 
-class MidasTable(Download):
+class MidasTable(Dated):
     """
     The address of NGL's table of MIDAS velocities in the IGS20 frame
     and the day NGL last wrote it, which `Store.prepare` records as the
@@ -69,9 +67,11 @@ class MidasTable(Download):
     the note beside it.
     """
 
+    each                 = "station"
     holds                = "NGL's table"
     pack: ClassVar[Pack] = Pack.GNSS
     source               = Source.GNSS
+    written              = "written by NGL on"
 
     address: str = "https://geodesy.unr.edu/gps_timeseries/IGS20/midas/midas.IGS.txt"
     """
@@ -83,25 +83,6 @@ class MidasTable(Download):
     The day NGL last wrote the table this directory holds, read from the
     `Last-Modified` header its server sends.
     """
-
-    @property
-    def ledger(self) -> Sheet:
-        """
-        Lists the table as the one row of the ledger `tidemark fetch gnss`
-        closes on, counting its stations beside the day NGL wrote it.
-        """
-        recorded = MidasTable.recorded(self.directory)
-
-        return Sheet.tables(
-            [
-                Item(
-                    count = self.read().height,
-                    label = self.path.name,
-                    link  = self.path,
-                    rest  = ("station", f"written by NGL on {recorded.published}")
-                )
-            ]
-        )
 
     def chosen(self, config: PipelineConfig, positions: DataFrame) -> DataFrame:
         """
@@ -221,16 +202,6 @@ class MidasTable(Download):
             rate_up_sigma  = fields.get(13).cast(Float64),
             gnss_latitude  = fields.get(24).cast(Float64),
             gnss_longitude = Reach.centered(fields.get(25).cast(Float64))
-        )
-
-    def takes(self, directory: Path) -> bool:
-        """
-        Reads whether the `manifest.json` of `directory` records a table
-        from the same address, whatever day NGL wrote it.
-        """
-        return (
-            (recorded := MidasTable.recorded(directory)) is not None
-            and recorded.address == self.address
         )
 
     def to_reference(self, config: PipelineConfig, frame: DataFrame) -> DataFrame:

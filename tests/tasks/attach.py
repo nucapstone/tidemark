@@ -280,8 +280,8 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
     assert [" ".join(command) for command in fp.calls if command[:2] == [
         "mise", "run"
     ]] == [
-        "mise run data:fetch:gauges --refresh", "mise run data:fetch:geoid --refresh",
-        "mise run data:fetch:gnss --refresh",
+        "mise run data:fetch:coast --refresh", "mise run data:fetch:gauges --refresh",
+        "mise run data:fetch:geoid --refresh", "mise run data:fetch:gnss --refresh",
         "mise run data:fetch:swot --yes --refresh",
         "mise run data:fetch:swot l3 --yes --refresh",
         "mise run data:pack"

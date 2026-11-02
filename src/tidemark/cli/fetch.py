@@ -1,6 +1,7 @@
 """
-Fetches each source's files into its directory under `data/`, one noun
-per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, the
+Fetches each source's files into its directory under `data/`, one
+noun per source. The `data:fetch:coast` task runs `tidemark fetch
+coast`, the `data:fetch:gauges` task runs `tidemark fetch gauges`, the
 `data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
 task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 `tidemark fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed
@@ -32,6 +33,7 @@ from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
 from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
+from tidemark.geodesy.coast      import Coastline
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -73,6 +75,55 @@ def awaited[T](
     except (ArrowInvalid, RequestException, Unreferenced) as error:
         failed[station] = error
         return None
+
+
+def coast(*, refresh: bool = False) -> int:
+    """
+    Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`,
+    cut to the box around every gauge, which each SWOT sample's distance to
+    the coast is measured from.
+
+    The box holds every point within twice the reach a SWOT fetch keeps
+    samples within, so the nearest point of the coastline to any sample it
+    keeps lies inside it.
+
+    osmdata rebuilds the coastline every day, so a fetch keeps the cut
+    `data/coast/` holds and records the day of the OpenStreetMap data it was
+    derived from, downloading the newest only under `--refresh`. Where the
+    directory holds no cut and `--refresh` is not set, it first seeds the
+    cut from the newest release the repository has published that carries
+    it, as `tidemark fetch geoid` seeds the grid, and downloads it only
+    where the seed takes none. The download is the whole world's coastline,
+    about a gigabyte, of which nothing but the cut is kept.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the cut, over a
+    ledger naming the cut's file, its points, and the day of the data it was
+    derived from, and exits 1 when osmdata's server refuses the request.
+
+    Args:
+        refresh: Download the newest coastline again, replacing the cut
+                 held.
+
+    Examples:
+        Fetch the coastline where none is held:
+
+        ```bash
+        mise run data:fetch:coast
+        ```
+
+        Pass `--refresh` after `--` to replace the cut with osmdata's newest:
+
+        ```bash
+        mise run data:fetch:coast -- --refresh
+        ```
+    """
+    coastline = Coastline.over()
+
+    return downloaded(
+        fetch   = lambda: coastline.fetch(refresh=refresh),
+        refresh = refresh,
+        request = coastline
+    )
 
 
 def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
@@ -124,7 +175,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
 def downloaded(
     *,
     fetch   : Callable[[], bool],
-    request : GeoidGrid | MidasTable,
+    request : Coastline | GeoidGrid | MidasTable,
     refresh : bool = False
 ) -> int:
     """

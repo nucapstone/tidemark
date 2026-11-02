@@ -5,9 +5,10 @@ fetch swot` kept. The steps take a `Snapshot` of each directory under
 `data/` they read, read the nadir track of every pass, find where each
 gauge sits across every pass that runs near it, count the passes whose swath
 covers each gauge, list every look due at each gauge, bring the samples
-table up to date with the parts each fetch kept, reduce each pass at each
-gauge to one height, and report what the selection behind those heights
-keeps.
+table up to date with the parts each fetch kept, compare each sample's
+distance to the coast with the one the Level 2 file gives it, reduce each
+pass at each gauge to one height, and report what the selection behind those
+heights keeps.
 """
 
 from hamilton.function_modifiers import cache
@@ -23,10 +24,11 @@ from tidemark.identity.logs        import pool
 from tidemark.pipeline.config      import Level, PipelineConfig, Reference
 from tidemark.pipeline.graph       import checked
 from tidemark.storage.store        import Snapshot
-from tidemark.swot.frames          import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame
-from tidemark.swot.frames          import CycleSchema, DistanceFrame, DistanceSchema, GroundTrackFrame
-from tidemark.swot.frames          import GroundTrackSchema, Half, LookFrame, LookSchema, PassHeightFrame
-from tidemark.swot.frames          import PassHeightSchema, PassSchema, SelectionFrame, SelectionSchema, TrackFrame
+from tidemark.swot.frames          import CoastFrame, CoastSchema, CountFrame, CountSchema, CrossingFrame
+from tidemark.swot.frames          import CrossingSchema, CycleFrame, CycleSchema, DistanceFrame, DistanceSchema
+from tidemark.swot.frames          import GroundTrackFrame, GroundTrackSchema, Half, LookFrame, LookSchema
+from tidemark.swot.frames          import PassHeightFrame, PassHeightSchema, PassSchema, SelectionFrame, SelectionSchema
+from tidemark.swot.frames          import TrackFrame
 from tidemark.swot.heights         import Gathered
 from tidemark.swot.samples         import Samples
 from tidemark.swot.schemas         import Reach, Subset
@@ -252,6 +254,50 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
         )
         .select(LookSchema.columns())
         .sort(KEY, "time")
+    )
+
+
+@checked
+def coasts(
+    config   : PipelineConfig,
+    samples  : Snapshot[Samples],
+    stations : StationFrame
+) -> CoastFrame:
+    """
+    Compares, at every gauge, each Level 2 Unsmoothed sample's distance to
+    the OpenStreetMap coastline with the `distance_to_coast` the Level 2
+    file gives the same sample, which the Expert file measures for the 2
+    km pixel holding it, over the samples within the search radius of the
+    gauge, as `Samples.near` reads them.
+
+    Both distances are negative on the land side of their coast, so a
+    sample lies on different sides of the two where exactly one of them
+    is negative.
+
+    Args:
+        config   : The settings naming the search radius.
+        samples  : The snapshot of the samples table, up to date with the
+                   parts each fetch kept.
+        stations : Every gauge the catalog holds.
+    """
+    table      = samples.record
+    difference = col("coastline_distance") - col("distance_to_coast")
+
+    return (
+        table.near(config.radius_m, stations, samples.paths)
+        .filter(table.unsmoothed.rows, col("distance_to_coast").is_not_null())
+        .group_by(KEY)
+        .agg(
+            difference_median = difference.median(),
+            difference_p90    = difference.quantile(0.9),
+            samples           = col("time").len().cast(Int64),
+            sides_differ      = (
+                (col("coastline_distance") < 0) != (col("distance_to_coast") < 0)
+            ).mean()
+        )
+        .select(CoastSchema.columns())
+        .sort(KEY)
+        .collect(engine="streaming")
     )
 
 

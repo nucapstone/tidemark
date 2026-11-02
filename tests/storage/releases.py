@@ -112,15 +112,16 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
         param(
             False,
             [
-                "mise run data:fetch:gauges", "mise run data:fetch:geoid",
-                "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
-                "mise run data:fetch:swot l3 --yes"
+                "mise run data:fetch:coast", "mise run data:fetch:gauges",
+                "mise run data:fetch:geoid", "mise run data:fetch:gnss --refresh",
+                "mise run data:fetch:swot --yes", "mise run data:fetch:swot l3 --yes"
             ],
             id = "release day"
         ),
         param(
             True,
             [
+                "mise run data:fetch:coast --refresh",
                 "mise run data:fetch:gauges --refresh",
                 "mise run data:fetch:geoid --refresh",
                 "mise run data:fetch:gnss --refresh",

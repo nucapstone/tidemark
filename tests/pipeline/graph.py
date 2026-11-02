@@ -447,12 +447,12 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
 @mark.parametrize(
     "named, saved",
     [
-        param((), 8, id="every step"),
+        param((), 9, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
 )
-@mark.usefixtures("clone")
+@mark.usefixtures("clone", "shore")
 def test_a_ledger_counts_each_table_a_recorded_run_saved(
     config : PipelineConfig,
     named  : tuple[str, ...],
@@ -628,7 +628,7 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "counts", "crossings", "cycles", "distances",
+        "coasts", "counts", "crossings", "cycles", "distances",
         "ground_tracks", "heights", "looks", "selection"
     }
     assert Graph.over(config).saved == {}
@@ -817,6 +817,7 @@ def test_the_shipped_graph_draws_its_own_steps():
     assert {step.name: step.reads for step in Graph.over().shape} == {
         "anchors"       : ("catalog",),
         "catalog"       : (),
+        "coasts"        : ("samples", "stations"),
         "counts"        : ("crossings", "stations"),
         "crossings"     : ("stations", "tracks"),
         "cycles"        : ("tracks",),

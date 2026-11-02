@@ -32,6 +32,7 @@ from unittest.mock import MagicMock, Mock, call
 from xarray        import Dataset, open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
+from tidemark.geodesy.coast      import Coastline
 from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
@@ -496,6 +497,7 @@ def test_a_part_reads_back_as_samples_within_reach(
     flags    : list[int] | list[str],
     reach    : Reach,
     served   : dict[str, DatasetType],
+    shore    : Coastline,
     tmp_path : Path
 ):
     """
@@ -504,7 +506,8 @@ def test_a_part_reads_back_as_samples_within_reach(
     part carries the flag's values as text, as pydap hands them back,
     or as integers, read longitude from -180 to 180, decode each packed
     height into meters, read each cross-track distance the product gives in
-    kilometers in meters, name the level and the file, and pass the schema.
+    kilometers in meters, name the level and the file, and pass the schema
+    once each is measured from the coastline.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote(
@@ -519,7 +522,7 @@ def test_a_part_reads_back_as_samples_within_reach(
         )
     )
 
-    assert SampleSchema.validate(samples).height == 9
+    assert SampleSchema.validate(shore.measured(samples)).height == 9
     assert set(samples["quality_flag"]) == {"eclipse", "good", "not_on_sea"}
     assert (
         samples.select("level", "file")
@@ -539,10 +542,11 @@ def test_a_part_reads_back_as_samples_within_reach(
     assert samples["time"].dtype.time_zone == "UTC"
 
 
-@mark.usefixtures("data", "unstrided")
+@mark.usefixtures("unstrided")
 def test_a_part_rewritten_under_its_name_with_other_bytes_is_staged_again(
     reach  : Reach,
-    served : dict[str, DatasetType]
+    served : dict[str, DatasetType],
+    shore  : Coastline
 ):
     """
     Asserts that a Level 3 part replaced under its own name by a file
@@ -556,6 +560,7 @@ def test_a_part_rewritten_under_its_name_with_other_bytes_is_staged_again(
     served[forward.address] = remote([43.63, 43.65, 43.67])
     served[reproc.address]  = remote([43.63, 43.65, 43.67], longitude=-70.24)
     table = Samples(
+        coastline  = shore,
         expert     = Subset.over(variant=Variant.EXPERT),
         level3     = AvisoSubset(reach=reach),
         unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
@@ -578,10 +583,11 @@ def test_a_part_rewritten_under_its_name_with_other_bytes_is_staged_again(
     assert Footer.read(table.table(part)).records({"part": Fingerprint.digest(part)})
 
 
-@mark.usefixtures("data", "unstrided")
+@mark.usefixtures("unstrided")
 def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
     reach  : Reach,
-    served : dict[str, DatasetType]
+    served : dict[str, DatasetType],
+    shore  : Coastline
 ):
     """
     Asserts that `Sampling.modules` names exactly the `tidemark` modules
@@ -634,7 +640,9 @@ def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
     assert set().union(
         declared,
         *(
-            traced(lambda: parts.staged(part, {}, folder / f"{part.stem}.parquet"))
+            traced(
+                lambda: parts.staged(shore, part, {}, folder / f"{part.stem}.parquet")
+            )
             for parts, part in staged
         )
     ) == set(Sampling.modules)
@@ -781,7 +789,7 @@ def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
     assert not AvisoSubset.over().directory.exists()
 
 
-@mark.usefixtures("release", "saved", "threaded", "unstrided")
+@mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
 def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login(
     catalogued  : MagicMock,
     data        : Store,
@@ -829,7 +837,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
     assert not list(data.root.rglob(Credit.path))
 
 
-@mark.usefixtures("data", "saved", "threaded", "unstrided")
+@mark.usefixtures("saved", "shore", "threaded", "unstrided")
 def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     catalogued  : MagicMock,
     monkeypatch : MonkeyPatch,
@@ -855,7 +863,7 @@ def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     assert result.unwrapped.startswith("Fetched ")
 
 
-@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
+@mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
 def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     catalogued : MagicMock,
     served     : dict[str, DatasetType]
@@ -1007,7 +1015,7 @@ def test_the_fetch_names_a_catalog_that_does_not_answer(catalogued: MagicMock):
     )
 
 
-@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
+@mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
 def test_the_fetch_removes_a_part_the_catalog_no_longer_lists(
     catalogued : MagicMock,
     served     : dict[str, DatasetType]
@@ -1137,7 +1145,7 @@ def test_the_tracks_are_the_ones_the_schedule_covers():
     assert tracks() == sorted(Schedule.shipped().covering.to_list())
 
 
-@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
+@mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
 def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_reproc(
     catalogued   : MagicMock,
     served       : dict[str, DatasetType],
@@ -1186,7 +1194,7 @@ def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_repro
         param(False, 1, 0, id="holding-no-pass")
     ]
 )
-@mark.usefixtures("data", "saved", "threaded", "unstrided")
+@mark.usefixtures("saved", "shore", "threaded", "unstrided")
 def test_a_refresh_requests_every_pass_and_reads_no_release(
     catalogued : MagicMock,
     fetched    : int,

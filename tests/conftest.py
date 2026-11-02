@@ -12,6 +12,7 @@ the worker hook runs a call naming the paths it tests in one process.
 from collections.abc    import Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
+from common.coast       import coasted
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
@@ -49,6 +50,7 @@ from tidemark.docs.outputs        import Output, Region
 from tidemark.docs.talks          import Talk
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.schemas      import CoopsInventory
+from tidemark.geodesy.coast       import Coastline
 from tidemark.services            import pacing
 from tidemark.services.pacing     import Pace
 from tidemark.services.schemas    import Fetched
@@ -604,6 +606,19 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
 
     return copy
+
+
+@fixture
+def shore(data: Store) -> Coastline:
+    """
+    Writes the cut of a straight shore just west of the Bar Harbor gauge
+    into the test's own data root, as `coasted` writes it, which every
+    staging of a part measures each sample's distance to the coast from.
+
+    Returns:
+        The request the cut was written under.
+    """
+    return coasted()
 
 
 @fixture
