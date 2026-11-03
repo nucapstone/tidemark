@@ -481,9 +481,9 @@ mise run data:pack
 
 ### `tidemark present`
 
-Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.
+Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.
 
-Closes on `Built` or `Kept` beside the build's folder, over a ledger naming how many files the build read. Exits 1 where the package holds no such talk, where the site's packages are not installed, or where the build fails, printing Vite's output above the failure line.
+Closes on `Built` or `Kept` beside the build's folder, over a ledger naming how many files the build read. Exits 1 where the package holds no such talk, where the site's packages are not installed, where the build fails, printing Vite's output above the failure line, or where `--slide` names a slide or a beat the talk does not hold.
 
 ```console
 tidemark present [OPTIONS] NAME
@@ -493,6 +493,7 @@ tidemark present [OPTIONS] NAME
 |---|---|---|---|
 | `NAME` | Text | Required | *The talk to play, by its folder under `docs/classroom/presentations/`* |
 | `--rebuild` | No value | Off | *Build the talk even where its build is current* |
+| `--slide` | Text | Optional | *The place to open the talk at, as `<slide>.<beat>` counted from one, or a slide alone at its first beat* |
 
 Play the 1.0 talk, building it first where it is out of date:
 
@@ -504,6 +505,12 @@ Build the talk again before playing it:
 
 ```bash
 tidemark present 1.0 --rebuild
+```
+
+Open the talk at the second beat of its seventh slide:
+
+```bash
+tidemark present 1.0 --slide 7.2
 ```
 
 ### `tidemark run`
