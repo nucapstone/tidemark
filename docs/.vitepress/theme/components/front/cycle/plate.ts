@@ -105,8 +105,8 @@ export function plate(
       'viewBox'        : `0 0 ${map.width} ${map.height}`
     }, [
       h('defs', { innerHTML: map.defined(names, frame.layout.shown) }),
-      h('g', { innerHTML: map.coast(names) }),
       h('g', { innerHTML: frame.swaths(names) }),
+      h('g', { innerHTML: map.coast(names) }),
       h('g', { innerHTML: frame.gaps }),
       h('g', { innerHTML: frame.rings }),
       h('g', { innerHTML: frame.dots }),

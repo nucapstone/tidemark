@@ -58,7 +58,8 @@ export class Cycle {
     this.time    = time
     this.#spec   = spec
     this.rings   = flights.flatMap(flight => flight.covers.map(station => {
-      const landing = flight.landing(station, spec.fan.spread)
+      const landing = spec.ruler.playhead?.landing?.(network, flight, station, spec)
+                    ?? flight.landing(station, spec.fan.spread)
       const order   = orders.get(station) ?? 0
       orders.set(station, order + 1)
       return {
@@ -79,7 +80,8 @@ export class Cycle {
    * from a page that drew every ring settled.
    */
   static closing(network: Network, spec: Settling = SETTLING): Cycle {
-    return new Cycle(network, network.length - spec.rings.leave, 0, spec)
+    const { leave, stagger } = spec.rings
+    return new Cycle(network, network.length - leave - stagger, 0, spec)
   }
 
   /**
@@ -97,10 +99,11 @@ export class Cycle {
   }
 
   /**
-   * How far the cycle's close has carried the rings off, from none to all.
+   * How far the cycle's close has carried off the last ring it carries, from
+   * none to all.
    */
   get leave(): number {
-    return smoothstep((this.time - this.#closed) / this.#spec.rings.leave)
+    return this.leaving(this.network.length)
   }
 
   /**
@@ -173,10 +176,21 @@ export class Cycle {
   }
 
   /**
+   * How far the cycle's close has carried off a mark laid `landing` days into
+   * the cycle, from none to all, the mark starting to leave as far into the
+   * close's stagger as its landing stands into the cycle.
+   */
+  leaving(landing: number): number {
+    const { leave, stagger } = this.#spec.rings
+    return smoothstep((this.time - this.#closed - stagger * landing / this.network.length) / leave)
+  }
+
+  /**
    * The day the cycle's close begins.
    */
   get #closed(): number {
-    return this.network.length - this.#spec.rings.leave
+    const { leave, stagger } = this.#spec.rings
+    return this.network.length - leave - stagger
   }
 
   /**

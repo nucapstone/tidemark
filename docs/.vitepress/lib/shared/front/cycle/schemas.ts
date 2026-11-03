@@ -85,17 +85,20 @@ export interface Marks {
 /**
  * How each ring settles on its gauge. It drifts in from `drift` radii beyond
  * its own over `arrive` days, wavering by `waver` of its radius as it lands,
- * and takes its full ink `ink` times as fast as it lands. The cycle's last
- * `leave` days carry every ring out by `carry` radii beyond its own as it
- * fades.
+ * and takes its full ink `ink` times as fast as it lands. The cycle's close
+ * carries each ring out by `carry` radii beyond its own as it fades over
+ * `leave` days, the rings leaving one after another over the close's first
+ * `stagger` days in the order they landed, so the close runs the cycle's last
+ * `leave` and `stagger` days.
  */
-interface Rings {
-  arrive : number
-  carry  : number
-  drift  : number
-  ink    : number
-  leave  : number
-  waver  : number
+export interface Rings {
+  arrive  : number
+  carry   : number
+  drift   : number
+  ink     : number
+  leave   : number
+  stagger : number
+  waver   : number
 }
 
 /**
@@ -110,12 +113,15 @@ interface Rings {
  * last pin on its side and that pin's number stands near, and a number below
  * its pin a further `named.cap` down, so its letters rather than its baseline
  * keep that distance. A pin stands lit at `lit.rest` while nothing moves, at
- * `lit.waiting` before its pass flies, and at `lit.flown` once it has, plus
- * the rest of the way to fully lit fading by `lit.fades` a day after it flies.
- * The day the cycle has reached is marked by a bar running from `cursor[0]`
- * to `cursor[1]` down, or by the `playhead` where one flies the craft in its
+ * `lit.waiting` before its pass flies, lighting fully over the `lit.rise` days
+ * before it does, and at `lit.flown` once it has, plus the rest of the way to
+ * fully lit fading by `lit.fades` a day after it flies, until the cycle's
+ * close sets it back to `lit.waiting` as it carries off the rings. The day
+ * the cycle has reached is marked by a bar running from `cursor[0]` to
+ * `cursor[1]` down, or by the `playhead` where one flies the craft in its
  * place. As a pass flies, a ring bursts from its pin over `burst.days` days,
- * from `burst.from` across to `burst.from + burst.grow`.
+ * from `burst.from` across to `burst.from + burst.grow`, inking in over its
+ * first sixth.
  */
 export interface Ruling {
   burst     : { days: number, from: number, grow: number }
@@ -125,7 +131,7 @@ export interface Ruling {
   height    : number
   inset     : number
   least     : number
-  lit       : { fades: number, flown: number, rest: number, waiting: number }
+  lit       : { fades: number, flown: number, rest: number, rise: number, waiting: number }
   named     : { cap: number, far: number, near: number }
   north     : number
   nudge     : number
@@ -155,7 +161,7 @@ export const SETTLING: Settling = {
   clock : { hurry: 3.2, quiet: 1.8, speed: 1.6 },
   fan   : { bend: 0.35, fade: 0.45, lead: 0.55, opacity: 0.44, spread: 1.4, width: 0.6 },
   plate : { height: 400, pad: 26, reach: 60, tall: 340, thin: 0.9, width: 640 },
-  rings : { arrive: 1.4, carry: 1.3, drift: 2.4, ink: 1.8, leave: 1.1, waver: 0.06 },
+  rings : { arrive: 1.4, carry: 1.3, drift: 2.4, ink: 1.8, leave: 1.1, stagger: 0, waver: 0.06 },
 
   marks: {
     dim    : 0.22,
@@ -179,7 +185,7 @@ export const SETTLING: Settling = {
     height : 110,
     inset  : 18,
     least  : 260,
-    lit    : { fades: 1.2, flown: 0.55, rest: 0.7, waiting: 0.06 },
+    lit    : { fades: 1.2, flown: 0.55, rest: 0.7, rise: 0.15, waiting: 0.06 },
     named  : { cap: 7, far: 23, near: 11 },
     north  : 26,
     nudge  : 4,
@@ -192,7 +198,12 @@ export const SETTLING: Settling = {
 
 /**
  * The settings `spec` sets, with the ruler marking the cycle's day by
- * `playhead`, or by its bar where none is given.
+ * `playhead`, or by its bar where none is given, and the plate's marks and
+ * its rings settling as the playhead settles them.
  */
-export const headed = (playhead?: Aloft, spec: Settling = SETTLING): Settling =>
-  ({ ...spec, ruler: { ...spec.ruler, playhead } })
+export const headed = (playhead?: Aloft, spec: Settling = SETTLING): Settling => ({
+  ...spec,
+  marks : { ...spec.marks, ...playhead?.settles.marks },
+  rings : { ...spec.rings, ...playhead?.settles.rings },
+  ruler : { ...spec.ruler, playhead }
+})

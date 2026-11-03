@@ -19,6 +19,11 @@ const ENTERS     = { north: [1, 0], south: [0, 1] } as const
  */
 const HELD       = { north: [1, 0], south: [0, 1] } as const
 
+/**
+ * Whether a point stands on or past the plate's top or its foot.
+ */
+const beyond = ([, y]: readonly [number, number]): boolean => y <= 1e-6 || y >= height - 1e-6
+
 describe('a pass’s ground on the plate', () => {
   it('projects each pass once, keeping its ground for every drawing that reads it', () => {
     expect(Ground.of(NETWORK.widest, plate)).toBe(WIDEST)
@@ -28,19 +33,16 @@ describe('a pass’s ground on the plate', () => {
     const ground                 = Ground.of(flight, plate)
     const middle                 = ground.length / 2
     const [[left, far], [right]] = ground.across(middle)
-    const [nadir]                = ground.tracked(middle, middle)
     const gap                    = distance(left, right)
     const { inner, outer }       = schedule.SWATH
     expect(gap / distance(left, far)).toBeCloseTo(2 * inner / (outer - inner), 1)
-    expect(distance(left, nadir!) / gap).toBeCloseTo(0.5, 2)
+    expect(distance(left, ground.nadir(middle)) / gap).toBeCloseTo(0.5, 2)
   })
 
-  it.each(WAYS)('enters the plate’s height on the side the %s pass flies in from', (way, flight) => {
+  it.each(WAYS)('crosses the plate’s own height from the side the %s pass flies in from', (way, flight) => {
     const ground         = Ground.of(flight, plate)
-    const tracked        = ground.tracked(...ground.shown({ height, top: 0 }))
-    const [enter, leave] = [tracked[0]!, tracked.at(-1)!].map(([, y]) => y / height)
-    expect(enter).toBeCloseTo(ENTERS[way][0], 4)
-    expect(leave).toBeCloseTo(ENTERS[way][1], 4)
+    const [enter, leave] = ground.crossing.map(at => ground.nadir(at)[1] / height)
+    expect([enter, leave]).toStrictEqual(ENTERS[way].map(share => expect.closeTo(share, 4)))
   })
 
   it.each(WAYS)('holds a level the %s pass never reaches to its track’s nearer end', (way, flight) => {
@@ -49,6 +51,10 @@ describe('a pass’s ground on the plate', () => {
     expect(held).toStrictEqual([...HELD[way]])
   })
 
+  it('finds a place’s foot where the line of the swath crossing it meets the track', () => {
+    const place = NETWORK.place(NETWORK.widest.covers[0]!)
+    expect(WIDEST.foot(plate.at(place))).toBe(plate.along(schedule.PASSES.get(NETWORK.widest.number)!)(place))
+  })
 })
 
 describe('a stretch of a pass’s ground', () => {
@@ -59,31 +65,31 @@ describe('a stretch of a pass’s ground', () => {
       .toStrictEqual([first, false, first])
   })
 
-  it('runs the track over a stretch from midway across the gap at its start to midway at its end', () => {
-    const tracked = WIDEST.tracked(10, 50)
-    const middles = [10, 50].map(at => {
-      const [[left], [right]] = WIDEST.across(at)
-      return [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2]
+  it.each(WAYS)('runs the %s pass’s shown stretch on until a line across it stands outside the part shown',
+    (_, flight) => {
+      const ground         = Ground.of(flight, plate)
+      const [enter, leave] = ground.shown({ height, top: 0 })
+      const outside        = [enter, leave].map(at => ground.across(at).flat().every(beyond))
+      expect([outside, enter < ground.crossing[0], leave > ground.crossing[1]])
+        .toStrictEqual([[true, true], true, true])
     })
-    expect([tracked[0], tracked.at(-1)].flatMap((point, index) => point!.map((value, axis) =>
-      Math.abs(value - middles[index]![axis]!) < 0.05))).toStrictEqual([true, true, true, true])
-  })
 
-  it.each([
-    ['the lowest of the whole track', () => true, Math.max(...WIDEST.track.map(([, y]) => y))],
-    ['the lowest above the plate’s middle', ([, y]: readonly [number, number]) => y < height / 2,
-      Math.max(...WIDEST.track.map(([, y]) => y).filter(y => y < height / 2))]
-  ])('finds %s, beside how far along the track it lies', (_, open, lowest) => {
-    const found = WIDEST.lowest(open)!
-    const index = WIDEST.track.indexOf(found.point)
-    expect([found.point[1], found.at]).toStrictEqual([lowest, WIDEST.along[index]])
-  })
+  it('outlines each half swath over a stretch, its inner edge the way the pass flies and its outer edge back',
+    () => {
+      const [left, right] = WIDEST.across(30)
+      expect(WIDEST.stretch(30, 120).map(outline => [outline[0], outline.at(-1)]))
+        .toStrictEqual([left, right])
+    })
 
-  it('finds no lowest point where the test lets none stand', () => {
-    expect(WIDEST.lowest(() => false)).toBeUndefined()
-  })
+  it('outlines the whole swath over a stretch, one outer edge the way the pass flies and the other back',
+    () => {
+      const [[, left], [, right]] = WIDEST.across(30)
+      const outline              = WIDEST.outline(30, 120)
+      expect([outline[0], outline.at(-1)]).toStrictEqual([left, right])
+    })
 
-  it('steps along the track on whole steps from its start, however much of it a stretch shows', () => {
-    expect([WIDEST.steps(12, 47, 10), WIDEST.steps(20, 40, 10)]).toStrictEqual([[20, 30, 40], [20, 30, 40]])
+  it('runs each outer edge over a stretch in the order the pass flies', () => {
+    const [[, outer]] = WIDEST.across(120)
+    expect(WIDEST.rims(30, 120)[0]!.at(-1)).toStrictEqual(outer)
   })
 })

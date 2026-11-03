@@ -208,10 +208,10 @@ export class Frame {
    * wavering as it lands, inking in faster than it drifts, and carried off as
    * the cycle closes.
    */
-  #look({ age }: Ring): { lift: number, opacity: number } {
+  #look({ age, landing }: Ring): { lift: number, opacity: number } {
     const spec   = this.#spec.rings
     const landed = Math.min(1, age / spec.arrive)
-    const leave  = this.#cycle.leave
+    const leave  = this.#cycle.leaving(landing)
     const drift  = spec.drift * (1 - easeOut(landed)) + spec.waver * Math.sin(landed * svg.TAU) * (1 - landed)
     return {
       lift    : (1 + drift) * (1 + spec.carry * leave),

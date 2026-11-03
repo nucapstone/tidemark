@@ -1,5 +1,5 @@
-import * as svg     from '@tidemark/kit/drawing'
-import { easeOut } from '@tidemark/kit/drawing'
+import * as svg                from '@tidemark/kit/drawing'
+import { easeOut, smoothstep } from '@tidemark/kit/drawing'
 
 import type { Cycle }   from './cycle.ts'
 import type { Flight }  from './flight.ts'
@@ -71,7 +71,7 @@ export class Ruler {
       if (cycle.opening || share < 0 || share >= 1) return []
       return [svg.circle(this.#stood(flight), from + grow * easeOut(share), {
         'class'          : `tm-cycle-burst tm-cycle-${flight.way}`,
-        'stroke-opacity' : svg.fixed(1 - share, 3)
+        'stroke-opacity' : svg.fixed((1 - share) * smoothstep(share * 6), 3)
       })]
     })
   }
@@ -98,15 +98,18 @@ export class Ruler {
   /**
    * How lit a pass's pin stands, from set back at 0 to lit fully at 1: lit
    * where it covers the place a reader points at and set back where it does
-   * not, set back before its pass flies and lit as it flies, fading to a
-   * steady light after, or at one level while nothing moves.
+   * not, set back before its pass flies and lighting over the `lit.rise` days
+   * before it does, fading to a steady light after and set back again as the
+   * cycle's close reaches the day it flew, or at one level while nothing
+   * moves.
    */
   #lit(flight: Flight, { cycle, pointed }: Moment): number {
-    const { fades, flown, rest, waiting } = this.#spec.lit
+    const { fades, flown, rest, rise, waiting } = this.#spec.lit
     if (pointed) return flight.covers.includes(pointed.station) ? 1 : waiting
     if (!cycle) return rest
     const age = cycle.time - flight.day
-    return age < 0 ? waiting : flown + (1 - flown) * Math.exp(-age * fades)
+    const lit = age < 0 ? smoothstep(1 + age / rise) : flown + (1 - flown) * Math.exp(-age * fades)
+    return Math.max(waiting, lit * (1 - cycle.leaving(flight.day)))
   }
 
   /**

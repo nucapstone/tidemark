@@ -34,6 +34,15 @@ const takeOf = (marks: readonly string[]): Take => ({
 const swatch = (mark: 'ground' | 'sea'): string =>
   svg.el('rect', { class: of(mark), height: BOX[3], width: BOX[2] })
 
+/**
+ * The marks of a slow fade, a small reel's sea rising a little each frame,
+ * little enough for the reel's hold to keep it until a refresh.
+ */
+const FADE = Array.from({ length: 13 }, (_, step) => {
+  const opacity = svg.fixed(0.2 + step * 0.06, 3)
+  return svg.el('rect', { class: of('sea'), height: BOX[3], opacity: opacity, width: BOX[2] })
+})
+
 describe('a reel as a file', () => {
   it('writes the README’s reel under the repository’s root, the folder holding the README', () => {
     const reel = Reel.of(takeOf([]), import.meta.url)
@@ -67,6 +76,19 @@ describe('encoding a reel', () => {
   it('lengthens a frame’s showing by each frame after it drawn the same', async () => {
     const reel = new Reel(takeOf([swatch('sea'), swatch('sea'), swatch('ground')]), [], '', SMALL)
     expect((await timing(await reel.encoded())).delay).toStrictEqual([80, 40])
+  })
+
+  it('holds the slow tones as few frames as bring the reel inside its budget', async () => {
+    const whole  = await new Reel(takeOf(FADE), [], '', SMALL).encoded()
+    const fitted = await new Reel(takeOf(FADE), [], '', { ...SMALL, budget: whole.length - 1 }).encoded()
+    expect([fitted.length < whole.length, (await timing(fitted)).delay.length < FADE.length])
+      .toStrictEqual([true, true])
+  })
+
+  it('holds the slow tones no further apart than the reel’s longest hold', async () => {
+    const whole = await new Reel(takeOf(FADE), [], '', SMALL).encoded()
+    const spec  = { ...SMALL, budget: whole.length - 1, hold: { ...SMALL.hold, every: 1 } }
+    await expect(new Reel(takeOf(FADE), [], '', spec).encoded()).rejects.toThrow(/past its/u)
   })
 
   it('refuses a reel that runs past its budget, naming both sizes', async () => {

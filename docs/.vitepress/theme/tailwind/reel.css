@@ -1,7 +1,7 @@
 /* The paint a reel gives each mark it draws beyond the drawings' own: the marks of the network's
    cycle that the widget paints through its own sheet on the page, and the words a reel sets
    beside a drawing, each in the slots the drawings' sheet maps onto colors. A half swath takes the
-   color its playhead's paint sets, which the reel's dark scheme gives the grid. */
+   color its playhead's paint sets, which the reel's dark scheme gives a step off the passes' apricot. */
 @utility tm-cycle-aloft {
   & .tm-cycle-number {
     @apply stroke-ground stroke-3;
@@ -9,8 +9,6 @@
     paint-order     : stroke;
   }
 }
-
-@utility tm-cycle-arrow { @apply fill-accent; }
 
 @utility tm-cycle-axis { @apply pen-sand stroke-1; }
 
@@ -38,12 +36,11 @@
 
 @utility tm-cycle-fan { @apply pen-accent; }
 
-@utility tm-cycle-grid { @apply text-trace; }
+@utility tm-cycle-glow { opacity: calc(var(--tm-half) * 1.5); }
 
-@utility tm-cycle-named {
-  @apply fill-ink stroke-ground font-mono;
-  stroke-linejoin : round;
-  paint-order     : stroke;
+@utility tm-cycle-light {
+  fill    : currentColor;
+  opacity : var(--tm-half);
 }
 
 @utility tm-cycle-notch { @apply pen-sand stroke-1; }
@@ -52,21 +49,16 @@
 
 @utility tm-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
 
-@utility tm-cycle-points {
+@utility tm-cycle-rim {
+  @apply stroke-0.75;
   fill           : none;
-  stroke         : currentColor;
-  stroke-linecap : round;
+  stroke-opacity : 0.5;
   vector-effect  : non-scaling-stroke;
 }
 
-@utility tm-cycle-rim {
-  @apply stroke-0.75;
-  fill          : none;
-  stroke        : currentColor;
-  vector-effect : non-scaling-stroke;
-}
-
 @utility tm-cycle-stem { @apply pen-accent stroke-1; }
+
+@utility tm-cycle-swath { color: var(--tm-apricot-ink); }
 
 @utility tm-cycle-tally { @apply fill-ink font-mono; }
 

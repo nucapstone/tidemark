@@ -1,6 +1,7 @@
-import * as svg                                 from '@tidemark/kit/drawing'
-import { bisectRight, cumsum, greatest, pairs } from 'd3-array'
+import * as svg                      from '@tidemark/kit/drawing'
+import { bisectRight, cumsum, pairs } from 'd3-array'
 
+import { alongOf }     from '../../schedule/ring.ts'
 import * as schedule   from '../../schedule/schedule.ts'
 import type { Flight } from '../cycle/flight.ts'
 import { between }     from '../cycle/frame.ts'
@@ -25,6 +26,12 @@ interface Shown {
 }
 
 /**
+ * How far along a pass's track it enters a stretch of the plate's height and
+ * leaves it, in the order it flies.
+ */
+type Span = readonly [enter: number, leave: number]
+
+/**
  * A line across a half swath, from its inner edge to its outer edge.
  */
 type Across = readonly [inner: svg.Point, outer: svg.Point]
@@ -36,22 +43,19 @@ const GROUNDS = new WeakMap<Flight, Ground>()
 
 /**
  * A pass's ground on a plate: its nadir track in the order it flew it, how far
- * along the track each point lies, measured on the plate, and its two half
- * swaths, the left first as seen facing the way it flies, each edge's points
- * standing beside the track's own. JPL's `SWOT Science Data Products User
- * Handbook` sets each half swath 10 to 60 km off the track, which the schedule
- * outlines carry.
+ * along the track each point lies, measured on the plate, its two half swaths,
+ * the left first as seen facing the way it flies, each edge's points standing
+ * beside the track's own, and the stretch of the track across the plate's own
+ * height. JPL's `SWOT Science Data Products User Handbook` sets each half swath
+ * 10 to 60 km off the track, which the schedule outlines carry.
  */
 export class Ground {
-  readonly along  : readonly number[]
-  readonly halves : readonly Half[]
-  readonly track  : readonly svg.Point[]
-  /**
-   * How wide a half swath stands on the plate, across the track at its middle.
-   */
-  readonly width  : number
+  readonly along    : readonly number[]
+  readonly crossing : Span
+  readonly halves   : readonly Half[]
+  readonly track    : readonly svg.Point[]
 
-  #shown?: Shown & { span: [enter: number, leave: number] }
+  #shown?: Shown & { span: Span }
 
   constructor(flight: Flight, plate: Plate) {
     const project = (points: readonly svg.Point[]): svg.Point[] => points.map(point => plate.project(point))
@@ -61,8 +65,7 @@ export class Ground {
       inner : project(outline.slice(0, this.track.length)),
       outer : project(outline.slice(this.track.length).toReversed())
     }))
-    const [[inner, outer]] = this.across(this.length / 2)
-    this.width             = svg.distance(inner, outer)
+    this.crossing = this.#span({ height: plate.height, top: 0 }, [this.track])
   }
 
   /**
@@ -94,40 +97,42 @@ export class Ground {
   }
 
   /**
-   * The lowest point of the track down the plate that passes `open`, beside
-   * how far along the track it lies, or nothing where no point passes.
+   * How far along the track the point nearest `at` on the plate lies, where
+   * the line of the swath crossing it meets the track.
    */
-  lowest(open: (point: svg.Point) => boolean): { at: number, point: svg.Point } | undefined {
-    const opened = this.track
-      .flatMap((point, index) => open(point) ? [{ at: this.along[index]!, point }] : [])
-    return greatest(opened, ({ point: [, y] }) => y)
+  foot(at: svg.Point): number {
+    return alongOf(at, this.track)
   }
 
   /**
-   * How far along the track it crosses the level `y` down the plate, held to
-   * whichever of its ends lies nearer that level where it never reaches it.
+   * How far along the track `line`, the track or a line running point for
+   * point beside it, crosses the level `y` down the plate, held to whichever of
+   * its ends lies nearer that level where it never reaches it.
    */
-  level(y: number): number {
-    const downs         = this.track.map(([, down]) => down - y)
-    const [first, last] = [this.track[0]![1], this.track.at(-1)![1]]
+  level(y: number, line: readonly svg.Point[] = this.track): number {
+    const downs         = line.map(([, down]) => down - y)
+    const [first, last] = [line[0]![1], line.at(-1)![1]]
     const index         = pairs(downs).findIndex(([from, to]) => from * to <= 0) + 1
     if (index === 0) return Math.abs(first - y) < Math.abs(last - y) ? 0 : this.length
-    const [from, to] = [this.track[index - 1]![1], this.track[index]![1]]
+    const [from, to] = [line[index - 1]![1], line[index]![1]]
     return svg.lerp(this.along[index - 1]!, this.along[index]!, (y - from) / (to - from))
   }
 
   /**
-   * The stretch of the track inside the part of the plate a drawing shows,
-   * from `top` down `height`, as how far along the track it enters and leaves
-   * that part, in the order it flies, measured once for each part a drawing
-   * shows in turn.
+   * The point on the nadir track `at` along it.
    */
-  shown({ height, top }: Shown): [enter: number, leave: number] {
-    if (this.#shown?.height !== height || this.#shown.top !== top) {
-      const ends   = [this.level(top), this.level(top + height)]
-      this.#shown = { height, span: [Math.min(...ends), Math.max(...ends)], top }
-    }
-    return this.#shown.span
+  nadir(at: number): svg.Point {
+    return this.#on(this.track, at)
+  }
+
+  /**
+   * The outline of both half swaths and the gap at nadir between them over the
+   * stretch of the track from `from` to `to` along it, the left half's outer
+   * edge the way the pass flies and the right half's back.
+   */
+  outline(from: number, to: number): svg.Point[] {
+    const [left, right] = this.rims(from, to)
+    return [...left!, ...right!.toReversed()]
   }
 
   /**
@@ -139,19 +144,27 @@ export class Ground {
   }
 
   /**
-   * How far along the track each whole step of `step` from its start stands,
-   * from `from` to `to` along it, so a mark set on each stands still however
-   * much of the track a drawing shows.
+   * The stretch of the track over which the half swaths cross the part of the
+   * plate a drawing shows, from where the first of their edges enters that
+   * part to where the last leaves it, so a line across them at either end
+   * stands wholly outside it, measured once for each part a drawing shows in
+   * turn.
    */
-  steps(from: number, to: number, step: number): number[] {
-    return svg.range(Math.ceil(from / step) * step, to, step)
+  shown(part: Shown): Span {
+    if (this.#shown?.height !== part.height || this.#shown.top !== part.top) {
+      const edges = this.halves.flatMap(({ inner, outer }) => [inner, outer])
+      this.#shown = { ...part, span: this.#span(part, edges) }
+    }
+    return this.#shown.span
   }
 
   /**
-   * The nadir track over the stretch from `from` to `to` along it.
+   * Each half swath's outline over the stretch of the track from `from` to `to`
+   * along it, its inner edge the way the pass flies and its outer edge back.
    */
-  tracked(from: number, to: number): svg.Point[] {
-    return this.#over(this.track, from, to)
+  stretch(from: number, to: number): svg.Point[][] {
+    return this.halves.map(({ inner, outer }) =>
+      [...this.#over(inner, from, to), ...this.#over(outer, from, to).toReversed()])
   }
 
   /**
@@ -171,5 +184,15 @@ export class Ground {
   #over(line: readonly svg.Point[], from: number, to: number): svg.Point[] {
     const inside = this.along.flatMap((along, index) => along > from && along < to ? [line[index]!] : [])
     return [this.#on(line, from), ...inside, this.#on(line, to)]
+  }
+
+  /**
+   * How far along the track the first of `lines` enters the stretch of the
+   * plate's height from `top` down `height` and the last leaves it, in the
+   * order the pass flies.
+   */
+  #span({ height, top }: Shown, lines: readonly (readonly svg.Point[])[]): Span {
+    const ends = lines.flatMap(line => [this.level(top, line), this.level(top + height, line)])
+    return [Math.min(...ends), Math.max(...ends)]
   }
 }

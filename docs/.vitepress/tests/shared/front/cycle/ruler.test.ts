@@ -64,6 +64,16 @@ const crafted = (ruler: Ruler): number[] => {
 }
 
 /**
+ * How far inked the first pass's burst stands `share` of the way through its
+ * days.
+ */
+const inked = (share: number): number => {
+  const cycle = new Cycle(NETWORK, FIRST.day + share * SPEC.burst.days)
+  const held  = markup.elementsIn(RULER.marks({ cycle }))
+  return Number(markup.attributeOf(markup.partOf(held, 'tm-cycle-burst'), 'stroke-opacity'))
+}
+
+/**
  * The words an element sets.
  */
 const textOf = (node: ReturnType<typeof markup.partsOf>[number]): string =>
@@ -138,6 +148,19 @@ describe('the ruler at each moment', () => {
     expect(lit.get(String(NETWORK.flights.at(-1)!.number))!.lit).toBe(SPEC.lit.waiting)
   })
 
+  it.each([
+    ['lights a pin halfway as its pass nears, halfway through the rise before its day',
+      FIRST.day - SPEC.lit.rise / 2, 0.5],
+    ['sets every pin back as the cycle’s close carries the rings off', NETWORK.length - 1e-6, SPEC.lit.waiting]
+  ])('%s', (_, time, lit) => {
+    const drawn = pins(RULER.marks({ cycle: new Cycle(NETWORK, time) }))
+    expect(drawn.get(String(FIRST.number))!.lit).toBeCloseTo(lit, 3)
+  })
+
+  it('inks a burst in over the first sixth of its days, so it never starts at its full ink', () => {
+    expect([inked(0.01) < 0.05, inked(1 / 6)]).toStrictEqual([true, Number((5 / 6).toFixed(3))])
+  })
+
   it('bursts no ring on the opening lap, whose passes flew before the page drew them', () => {
     expect(RULER.marks({ cycle: Cycle.closing(NETWORK) })).not.toContain('tm-cycle-burst')
   })
@@ -173,7 +196,7 @@ describe('where the ruler’s playhead flies', () => {
   })
 
   it('flies the craft at the clock’s day, over the ruler in the middle of its lane', () => {
-    const ruler = headed(PLAYHEADS.swept)
+    const ruler = headed(PLAYHEADS.unrolled)
     const at    = Number(ruler.x(FLYING.time).toFixed(1))
     expect(crafted(ruler)).toStrictEqual([at, -CRAFT.lane / 2, CRAFT.scale])
   })
@@ -181,7 +204,7 @@ describe('where the ruler’s playhead flies', () => {
 
 describe('the way each pass flies on the ruler', () => {
   it('names each pass’s way beside its pin and burst, and the flying pass’s way beside the craft', () => {
-    const held  = markup.elementsIn(headed(PLAYHEADS.swept).marks({ cycle: FLYING }))
+    const held  = markup.elementsIn(headed(PLAYHEADS.unrolled).marks({ cycle: FLYING }))
     const ways  = held.filter(({ node }) => markup.attributeOf(node, 'data-pass'))
       .map(({ node }) => markup.attributeOf(node, 'class'))
     const burst = markup.partOf(held, 'tm-cycle-burst')

@@ -1,13 +1,14 @@
 import { maxIndex, mean, pairs } from 'd3-array'
 
-import { Cycle }       from '../../../lib/shared/front/cycle/cycle.ts'
-import type { Flight } from '../../../lib/shared/front/cycle/flight.ts'
-import { Frame }       from '../../../lib/shared/front/cycle/frame.ts'
-import { Layout }      from '../../../lib/shared/front/cycle/layout.ts'
-import { Network }     from '../../../lib/shared/front/cycle/network.ts'
-import type { Named }  from '../../../lib/shared/front/cycle/plate.ts'
-import * as schemas    from '../../../lib/shared/front/cycle/schemas.ts'
-import * as markup     from '../harness/markup.ts'
+import type { Aloft }           from '../../../lib/shared/front/aloft/aloft.ts'
+import { Cycle }                from '../../../lib/shared/front/cycle/cycle.ts'
+import type { Flight }          from '../../../lib/shared/front/cycle/flight.ts'
+import { Frame, type Lighting } from '../../../lib/shared/front/cycle/frame.ts'
+import { Layout }               from '../../../lib/shared/front/cycle/layout.ts'
+import { Network }              from '../../../lib/shared/front/cycle/network.ts'
+import type { Named }           from '../../../lib/shared/front/cycle/plate.ts'
+import * as schemas             from '../../../lib/shared/front/cycle/schemas.ts'
+import * as markup              from '../harness/markup.ts'
 
 /**
  * The network every suite of the cycle's craft reads, built once for every
@@ -31,8 +32,8 @@ export const WAYS = (['north', 'south'] as const).map(way => [way, NETWORK.fligh
   .filter(flight => flight.way === way)
   .toSorted((one, other) => other.covers.length - one.covers.length)[0]!] as const)
 /**
- * A moment in the middle of the longest stretch between two passes, where no
- * take draws anything over the plate.
+ * A moment in the middle of the longest stretch between two passes, where the
+ * clock hurries and no pass's front sets off.
  */
 export const QUIET = mean(NETWORK.flights.slice(...[0, 2].map(end => end + maxIndex(pairs(NETWORK.flights,
   (one, other) => other.day - one.day)))), flight => flight.day)!
@@ -43,6 +44,21 @@ export const QUIET = mean(NETWORK.flights.slice(...[0, 2].map(end => end + maxIn
  */
 export const flownAt = (time: number, playhead?: schemas.Ruling['playhead'], lap = 1): Frame =>
   new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time, lap) }, schemas.headed(playhead))
+
+/**
+ * What a playhead reads `time` days into lap `lap` of the cycle, with the ruler
+ * marking the day by `playhead`, which also settles the rings.
+ */
+export function lightingAt(time: number, playhead: schemas.Ruling['playhead'], lap = 1): Lighting {
+  const spec = schemas.headed(playhead)
+  return { cycle: new Cycle(NETWORK, time, lap, spec), layout: LAYOUT, network: NETWORK, spec }
+}
+
+/**
+ * What `take` lays on the plate `time` days into lap `lap` of the cycle.
+ */
+export const swathsAt = (take: Aloft, time: number, lap = 1): string =>
+  take.swaths(lightingAt(time, take, lap), NAMES)
 
 /**
  * Every element a take of the craft lays on the plate for `flight`, inside the

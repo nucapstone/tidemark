@@ -13,7 +13,7 @@ export const TAKES = {
   fan      : cycle.FAN,
   rings    : cycle.RINGS,
   tide     : TIDE_SUM,
-  ...cycle.GRIDDED
+  ...cycle.SWATHED
 } as const satisfies Readonly<Record<string, Take>>
 /**
  * The take the README opens on.

@@ -42,9 +42,9 @@ describe('the two takes of the cycle', () => {
 describe('the fan’s playheads', () => {
   it.each([
     ['fan', 0, false],
-    ['swept', CRAFT.lane, true],
-    ['wake', CRAFT.lane, true],
-    ['swell', CRAFT.lane, true]
+    ['unrolled', CRAFT.lane, true],
+    ['water', CRAFT.lane, true],
+    ['feathered', CRAFT.lane, true]
   ] as const)('stands the %s take %i above the fan, with a craft where it flies one', (name, lane, craft) => {
     const [frame] = framesOf(name)
     expect([frame!.box[3] - framesOf('fan')[0]!.box[3], frame!.marks.join('').includes('tm-cycle-craft')])
@@ -52,8 +52,18 @@ describe('the fan’s playheads', () => {
   })
 })
 
-describe('the paint the grid gives its half swaths', () => {
-  it('colors the grid’s points from the palette in the reel’s scheme', async () => {
-    expect(await sheetOf('swept')).toMatch(new RegExp(String.raw`color:\s*${PALETTE['toronto-mid']}`, 'u'))
+describe('the swaths beneath the coast', () => {
+  it('lays every frame’s swaths beneath the land’s tint and the shore’s pen line', () => {
+    const drawn = framesOf('unrolled').map(frame => frame.marks.join(''))
+    const lit   = drawn.find(marks => marks.includes('tm-cycle-light'))!
+    expect(lit.indexOf('tm-cycle-light')).toBeLessThan(lit.indexOf('tr-coast'))
   })
+})
+
+describe('the paint the swaths take', () => {
+  it('colors the half swaths a step off the passes’ apricot, from the palette in the reel’s scheme',
+    async () => {
+      const painted = new RegExp(String.raw`color:\s*${PALETTE['apricot-ink']}`, 'u')
+      expect(await sheetOf('unrolled')).toMatch(painted)
+    })
 })

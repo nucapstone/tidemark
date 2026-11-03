@@ -2,7 +2,6 @@ import path              from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
-import sharp                                    from 'sharp'
 
 import type { Drawing }          from '../drawing/paint.ts'
 import { rasterSheet, rastered } from '../drawing/sheet.ts'
@@ -10,6 +9,7 @@ import { FACES, MATH }           from '../identity/faces.ts'
 import { fontsDir, repoRoot }    from '../site/paths.ts'
 import type { Take }             from './frames.ts'
 import { REELING, type Reeling } from './schemas.ts'
+import { Toned }                 from './toned.ts'
 
 /**
  * The utilities a reel's own marks are painted by beyond the drawings', as a
@@ -66,31 +66,14 @@ export class Reel {
   }
 
   /**
-   * Encodes every frame as one GIF that loops for good, each frame shown for
-   * the reel's delay, where a frame drawn the same as the one before it
-   * lengthens that one's showing. Each frame takes a palette of its own, with
-   * no dithering, reusing the frame before's only where that palette misses
-   * none of its colors by more than `interPaletteMaxError`, and keeps a pixel
-   * from the frame before wherever the two differ by `interFrameMaxError` or
-   * less, which leaves the ground still.
+   * Encodes every frame as one GIF in one palette, holding the slowest tones for
+   * as few frames as bring the GIF inside the reel's budget.
    *
    * Raises:
-   *   Error: Where the GIF runs past the reel's budget.
+   *   Error: Where the GIF runs past the reel's budget at the longest hold.
    */
   async encoded(): Promise<Buffer> {
-    const { budget, delay } = this.spec
-    const frames            = await this.rasterized(this.drawings)
-    // sharp sets a lone delay on the first frame it joins and none on the rest, so each takes its own.
-    const gif = await sharp(frames, { join: { animated: true } }).gif({
-      delay                : frames.map(() => delay),
-      dither               : 0,
-      effort               : 10,
-      interFrameMaxError   : 8,
-      interPaletteMaxError : 1,
-      loop                 : 0
-    }).toBuffer()
-    if (gif.length > budget) throw new Error(`the reel takes ${gif.length} bytes, past its ${budget}`)
-    return gif
+    return this.#fitted(await Toned.of(await this.rasterized(this.drawings)), 1)
   }
 
   /**
@@ -102,6 +85,18 @@ export class Reel {
     const options = this.#options()
     return Promise.all(drawings.map(async drawing =>
       (await renderAsync(rastered(drawing, sheet), options)).asPng()))
+  }
+
+  /**
+   * Encodes `toned` with its slowest tones refreshed every `every` frames, and
+   * every frame further apart where that runs past the reel's budget.
+   */
+  async #fitted(toned: Toned, every: number): Promise<Buffer> {
+    const { budget, delay, hold } = this.spec
+    const gif                     = await toned.held(every, hold.within).gif(delay)
+    if (gif.length <= budget) return gif
+    if (every >= hold.every) throw new Error(`the reel takes ${gif.length} bytes, past its ${budget}`)
+    return this.#fitted(toned, every + 1)
   }
 
   #options(): ResvgRenderOptions {

@@ -182,6 +182,10 @@ describe('a count as the cycle runs', () => {
     expect(talliesAt(QUIET)).toHaveLength(0)
   })
 
+  it.each(Object.entries(PLAYHEADS))('raises no count beneath the %s, whose take leaves the rings to count', (_, playhead) => {
+    expect(flownAt(FIRST.day + 0.1, playhead).tallies).toBe('')
+  })
+
   it('lifts a count up the plate as its ring ages', () => {
     expect(tallyHeight(1)).toBeLessThan(tallyHeight(0.2))
   })
@@ -260,13 +264,13 @@ describe('the fan across the loop', () => {
 })
 
 describe('what a take of the craft draws', () => {
-  it.each(Object.entries(PLAYHEADS))('draws the %s take as a pass flies, none while quiet', (_, playhead) => {
-    const [paint] = markup.elementsIn(flownAt(FIRST.day, playhead).swaths(NAMES))
-    const still   = new Frame(NETWORK, LAYOUT, {}, schemas.headed(playhead))
-    const quiet   = flownAt(QUIET, playhead).swaths(NAMES)
-    expect([markup.attributeOf(paint!.node, 'class'), quiet, still.swaths(NAMES)])
-      .toStrictEqual([`tm-cycle-${playhead.paint}`, '', ''])
-  })
+  it.each(Object.entries(PLAYHEADS))('draws the %s take as a pass flies, none on the still frame',
+    (_, playhead) => {
+      const [paint] = markup.elementsIn(flownAt(FIRST.day, playhead).swaths(NAMES))
+      const still   = new Frame(NETWORK, LAYOUT, {}, schemas.headed(playhead))
+      expect([markup.attributeOf(paint!.node, 'class'), still.swaths(NAMES)])
+        .toStrictEqual([`tm-cycle-${playhead.paint}`, ''])
+    })
 
   it.each([
     ['bar', undefined, ['tm-cycle-fan']],

@@ -92,8 +92,8 @@ export class Filmed {
   }
 
   /**
-   * The plate at one moment, kept inside its own box, its land's tint under
-   * the shore's pen line, the half swaths the ruler's playhead lights, the
+   * The plate at one moment, kept inside its own box, the half swaths the
+   * ruler's playhead lights, its land's tint under the shore's pen line, the
    * halo around each place no pass covers, every ring landed, every place's
    * dot, and the count rising beside each place a ring lands on.
    */
@@ -102,7 +102,7 @@ export class Filmed {
     const bounds    = svg.el('rect', { height: plate.height, width: plate.width })
     const kept      = svg.el('clipPath', { id: CLIP }, [bounds])
     const drawn     = [
-      plate.coast(NAMED), frame.swaths(NAMED), frame.gaps, frame.rings, frame.dots, frame.tallies
+      frame.swaths(NAMED), plate.coast(NAMED), frame.gaps, frame.rings, frame.dots, frame.tallies
     ]
     return this.framing.scaled([
       svg.el('defs', {}, [plate.defined(NAMED, frame.layout.shown), kept]),

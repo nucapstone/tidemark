@@ -42,6 +42,30 @@ describe('the cycle as its close begins', () => {
   })
 })
 
+describe('the close carrying the rings off', () => {
+  const stagger       = 2
+  const spec          = { ...SETTLING, rings: { ...rings, stagger } }
+  const [early, late] = [0.5, NETWORK.length - 1]
+
+  it('begins the close the stagger earlier, so the opening lap starts there', () => {
+    expect(Cycle.closing(NETWORK, spec).time).toBe(NETWORK.length - rings.leave - stagger)
+  })
+
+  it('carries each ring off in the order it landed, the earliest first', () => {
+    const cycle = new Cycle(NETWORK, NETWORK.length - rings.leave - stagger / 2, 1, spec)
+    expect([cycle.leaving(early), cycle.leaving(late)]).toStrictEqual([expect.closeTo(1, 1), 0])
+  })
+
+  it('carries every ring off by the cycle’s end', () => {
+    expect(new Cycle(NETWORK, NETWORK.length - 1e-9, 1, spec).leaving(late)).toBeCloseTo(1, 6)
+  })
+
+  it('carries every ring off at once where the close takes no stagger', () => {
+    const cycle = new Cycle(NETWORK, NETWORK.length - rings.leave / 2)
+    expect([cycle.leaving(early), cycle.leaving(late)]).toStrictEqual([cycle.leave, cycle.leave])
+  })
+})
+
 describe('each ring’s line read across the loop', () => {
   const after = 0.005
 

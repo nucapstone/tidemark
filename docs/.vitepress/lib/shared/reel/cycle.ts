@@ -1,13 +1,14 @@
 import * as svg from '@tidemark/kit/drawing'
 
 import type { Aloft } from '../front/aloft/aloft.ts'
-import { PLAYHEADS }  from '../front/aloft/playheads.ts'
+import { playheads }  from '../front/aloft/playheads.ts'
 import type { Cycle } from '../front/cycle/cycle.ts'
 import { CYCLE_SAID } from '../front/cycle/network.ts'
 import { Said }       from '../front/cycle/said.ts'
 import * as schemas   from '../front/cycle/schemas.ts'
 import { Filmed }     from './filmed.ts'
 import type { Take }  from './frames.ts'
+import { REELING }    from './schemas.ts'
 
 /**
  * The plate over the cycle's ruler through one lap, beneath the fan the frame
@@ -50,6 +51,11 @@ export function readout(cycle: Cycle, anchor: 'end' | 'start', at: svg.Point, ta
 export const FAN = fanned(`${CYCLE_SAID}, each pass reaching from its day of the cycle to the gauges `
                           + 'it covers')
 /**
+ * Every playhead flying the craft as a reel draws it, easing a pass's light to
+ * none where it would stand at the reel's least.
+ */
+const REELED = playheads({ least: REELING.least })
+/**
  * The plate alone through one lap, each gauge taking a ring as each pass
  * covers it, beside the pass flying and the rings settled so far.
  */
@@ -63,23 +69,22 @@ export const RINGS: Take = {
   }
 }
 /**
- * A take of the grid beneath the satellite flying the ruler, each pass's two
- * half swaths set as points over the sea alone that sweep over the coast as
- * the pass flies, lit as `lit` words it, and the pass named in the gap between
- * them.
+ * A take of the swaths beneath the satellite flying the ruler, each pass's two
+ * half swaths lit over the coast as `lit` words it, each gauge taking its ring
+ * as the pass covers it.
  */
-const gridded = (lit: string, playhead: Aloft): Take =>
+const swathed = (lit: string, playhead: Aloft): Take =>
   fanned(`${CYCLE_SAID}, beneath the satellite flying along the cycle’s days, each pass’s two half `
-         + 'swaths drawn as a grid of points over the sea alone, sweeping over the coast as the pass '
-         + `flies${lit}, the pass named in the gap between them`, playhead)
+         + `swaths ${lit}, each gauge taking its ring as the pass covers it`, playhead)
 
 /**
- * The cycle beneath the satellite as each take of the grid lights it, under
- * the name its playhead goes by: each pass's grid lit alike, fading behind the
- * front of its sweep, or swelling as the front reaches it.
+ * The cycle beneath the satellite as each take of the swaths lights them,
+ * under the name its playhead goes by: laid down along the track as the pass
+ * flies, laid down over the water alone, or lit as light on the water.
  */
-export const GRIDDED = {
-  swell : gridded(' and swelling as the pass reaches them', PLAYHEADS.swell),
-  swept : gridded('', PLAYHEADS.swept),
-  wake  : gridded(' and fading behind the pass', PLAYHEADS.wake)
-} as const satisfies Readonly<Record<keyof typeof PLAYHEADS, Take>>
+export const SWATHED = {
+  feathered : swathed('lit as light on the water that brightens and recedes as the pass flies',
+                      REELED.feathered),
+  unrolled  : swathed('laid down along the track over the coast as the pass flies', REELED.unrolled),
+  water     : swathed('laid down along the track over the water alone as the pass flies', REELED.water)
+} as const satisfies Readonly<Record<keyof typeof REELED, Take>>
