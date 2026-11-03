@@ -14,12 +14,12 @@ vi.mock('vitepress', async original => ({
   useData: () => ({ frontmatter: { value: site.frontmatter } })
 }))
 
-import { KIT_KEY }                                         from '../../../../../lib/shared/site/content-schemas.ts'
-import { PieceCard }                                       from '../../../../../theme/components/identity/kit/card.ts'
-import { KitCatalog }                                      from '../../../../../theme/components/identity/kit/kit.ts'
+import { KIT_KEY }                     from '../../../../../lib/shared/site/content-schemas.ts'
+import { PieceCard }                   from '../../../../../theme/components/identity/kit/card.tsx'
+import { KitCatalog }                  from '../../../../../theme/components/identity/kit/kit.tsx'
 import { ENTRIES, KEYS, PIECES, lineOf, pathsOf, pieceOf } from '../../../../../theme/components/identity/kit/pieces.ts'
-import { SCENED }                                          from '../../../../../theme/components/identity/kit/scenes.ts'
-import { after, asking, frames, test }                     from '../../../../common/harness/mounting.ts'
+import { SCENED }                      from '../../../../../theme/components/identity/kit/scenes.ts'
+import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
 
 site.frontmatter[KIT_KEY] = { choice: ['.vitepress/theme/one.ts'], switch: ['.vitepress/theme/one.ts', '.vitepress/theme/two.ts'] }
 

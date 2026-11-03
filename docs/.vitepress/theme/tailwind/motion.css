@@ -1,8 +1,116 @@
 /* The site's own motions, each a run of keyframes under the animation its utility reads, which the
    site's sheet builds only where a widget runs it, and which no drawing's sheet carries. A window
-   opening grows to its own size from a little smaller and a little lower as it fades in. */
+   opening grows to its own size from a little smaller and a little lower as it fades in, a folder
+   unrolls downward from its top edge, a look the calendar is taken to rings out three times as it
+   arrives, and a wire of the fresh clone draws itself in from where its data starts, runs its
+   dashes toward where the data lands while a fetch fills it, and sends a bead down its length that
+   fades in and out at either end. A part waiting for another to settle halfway
+   holds for half the settle before it moves. A card a deck moves to fades in as it slides in from the
+   side the deck moved toward, and the card it leaves fades out as it slides away to the other. A part
+   of the ring map fades in as it arrives, its ring and pin grow from the place picked and fold back
+   into it as the place closes, a lit track draws itself on inside the ring, the name of a place picked
+   lifts into its chip as the column beneath slides in, and the cross closing the place pops in. */
 @theme {
-  --animate-window-opens: window-opens var(--tm-time-settle) var(--tm-glide);
+  --transition-delay-midway : calc(var(--tm-time-settle) / 2);
+
+  --animate-card-arrives : rises var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag) both,
+                           card-arriving var(--tm-time-settle) var(--tm-glide) var(--tm-time-lag) both;
+  --animate-card-leaves  : card-hidden var(--tm-time-fade) var(--tm-glide) both,
+                           card-leaving var(--tm-time-settle) var(--tm-glide);
+
+  @keyframes card-arriving {
+    from { translate: calc(var(--tm-going) * var(--tm-space-26)) 0; }
+  }
+
+  @keyframes card-hidden {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+
+  @keyframes card-leaving {
+    from { visibility: visible; }
+
+    to {
+      visibility : visible;
+      translate  : calc(var(--tm-going) * -1 * var(--tm-space-26)) 0;
+    }
+  }
+
+  --animate-folder-opens : folder-opens var(--tm-time-enter) var(--tm-glide);
+  --animate-look-rings   : look-rings var(--tm-time-pulse) var(--tm-glide) 3;
+  --animate-rises        : rises var(--tm-time-enter) var(--tm-glide) both;
+  --animate-rises-fill   : rises var(--tm-time-fill) var(--tm-glide) both;
+  --animate-rises-hover  : rises var(--tm-time-hover) var(--tm-glide) both;
+  --animate-ring-draws   : ring-draws var(--tm-time-fill) var(--tm-glide) var(--tm-time-lag) both;
+  --animate-ring-folds   : ring-folds var(--tm-time-fade) var(--tm-ease-in) both;
+  --animate-ring-grows   : ring-grows var(--tm-time-settle) var(--tm-glide) both;
+  --animate-ring-lifts   : ring-lifts var(--tm-time-enter) var(--tm-glide) both;
+  --animate-ring-pops    : ring-pops var(--tm-time-enter) var(--tm-glide) both;
+  --animate-ring-slides  : ring-slides var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag) both;
+
+  @keyframes rises {
+    from { opacity: 0; }
+  }
+
+  @keyframes ring-draws {
+    from { stroke-dashoffset: 1; }
+  }
+
+  @keyframes ring-folds {
+    to {
+      opacity : 0;
+      scale   : var(--tm-scale-15);
+    }
+  }
+
+  @keyframes ring-grows {
+    from {
+      opacity : 0;
+      scale   : var(--tm-scale-15);
+    }
+  }
+
+  @keyframes ring-lifts {
+    from {
+      opacity   : 0;
+      translate : 0 var(--tm-space-4);
+    }
+  }
+
+  @keyframes ring-pops {
+    from {
+      opacity : 0;
+      scale   : var(--tm-scale-40);
+    }
+  }
+
+  @keyframes ring-slides {
+    from {
+      opacity   : 0;
+      translate : calc(-1 * var(--tm-space-10)) 0;
+    }
+  }
+  --animate-window-opens : window-opens var(--tm-time-settle) var(--tm-glide);
+  --animate-wire-bead    : wire-bead var(--tm-time-travel) var(--tm-glide) forwards;
+  --animate-wire-flow    : wire-flow var(--tm-time-travel) linear;
+  --animate-wire-pen     : wire-pen var(--tm-time-settle) var(--tm-glide);
+
+  @keyframes folder-opens {
+    from { clip-path: inset(0 0 100% 0); }
+    to   { clip-path: inset(0); }
+  }
+
+  @keyframes look-rings {
+    from {
+      opacity : var(--tm-opacity-90);
+      scale   : 1;
+    }
+
+    to {
+      opacity : var(--tm-opacity-0);
+      scale   : var(--tm-scale-170);
+    }
+  }
 
   @keyframes window-opens {
     from {
@@ -11,4 +119,22 @@
       translate : 0 var(--tm-space-8);
     }
   }
+
+  @keyframes wire-bead {
+    0% {
+      offset-distance : 0%;
+      opacity         : var(--tm-opacity-0);
+    }
+
+    12%, 88% { opacity: var(--tm-opacity-100); }
+
+    100% {
+      offset-distance : 100%;
+      opacity         : var(--tm-opacity-0);
+    }
+  }
+
+  @keyframes wire-flow { from { stroke-dashoffset: 0.24; } }
+
+  @keyframes wire-pen { from { stroke-dashoffset: 1; } }
 }

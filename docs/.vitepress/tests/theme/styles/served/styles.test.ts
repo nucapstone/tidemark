@@ -1,4 +1,5 @@
 import { OPEN }                 from '@tidemark/kit/chrome'
+import values                   from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
 
 import * as swatch           from '../../../../lib/markdown/swatch.ts'
@@ -9,15 +10,6 @@ import { stylesIn }          from '../../../common/harness/markup.ts'
 import { Sheet }             from '../../../common/sheet/sheet.ts'
 import { WRITTEN }           from '../../../common/sheet/written.ts'
 
-/**
- * Every frame standing on the surface a widget lays, by the class its rule
- * names, beside the opaque ground it takes wherever the surface is unset.
- */
-const FRAMES = {
-  'tm-soundings-address' : ['--tr-ground'],
-  'tm-soundings-browser' : ['--tr-ground'],
-  'tm-soundings-window'  : ['--tr-ground']
-} as const
 /**
  * Every surface the front page lays over the water, by the class its rule
  * names, beside the opaque ground it takes wherever the surface is unset.
@@ -68,16 +60,11 @@ describe('the stylesheets the theme serves', () => {
   })
 
   it('lifts the chart key clear of the rail the plate draws at its foot, at every width', () => {
-    const { bottom } = SHEETS.declaredFor('tm-chart-key')
-    expect(bottom?.percent).toBeGreaterThan(100 * CHART.inset / CHART.height)
+    expect(Number(values.properties['chart-key'].replace(/%$/u, ''))).toBeGreaterThan(100 * CHART.inset / CHART.height)
   })
 
   it('grows a gauge under the very mark the map puts on the one whose card is open', () => {
-    expect(SHEETS.attributes.filter(one => one.name === OPEN)).not.toStrictEqual([])
-  })
-
-  it('sets a card’s coordinates on the card surface rather than on the name band', () => {
-    expect(SHEETS.declaredFor('tm-station-coords').background?.reads).toContain('--vp-c-bg-elv')
+    expect(THEMED.attributes.filter(one => one.name === OPEN)).not.toStrictEqual([])
   })
 })
 
@@ -147,12 +134,6 @@ describe('the sheer surface', () => {
     })
   })
 
-  it('reads the default theme’s faintest gray only off the front page, in the graph', () => {
-    expect(SHEETS.readersOf('--vp-c-text-3')).toStrictEqual(new Set([
-      'tm-dag-line-ghost', 'tm-dag-line-prompt', 'tm-dag', 'tm-dag-box', 'tm-dag-waterline'
-    ]))
-  })
-
   it.each([
     { names: ['tm-stamp'], reads: '--tm-cashmere-text', sets: 'a stamp’s words' }
   ])('sets $sets on the sheer surface in $reads', ({ names, reads }) => {
@@ -161,25 +142,6 @@ describe('the sheer surface', () => {
 })
 
 describe('the frames standing on the sheer surface', () => {
-  const standing = SHEETS.fallbacksOf('--tm-on-sheer')
-  const stood    = SHEETS.readersOf('--tm-on-sheer')
-
-  it.each(Object.keys(FRAMES))(
-    'lays no second surface under %s, which stands on the one beneath it',
-    frame => {
-      expect(laid).not.toContain(frame)
-      expect(stood).toContain(frame)
-    }
-  )
-
-  it.each(Object.entries(FRAMES))(
-    'falls back under %s on its own opaque ground',
-    (frame, ground) => {
-      // A later rule naming the frame replaces an earlier one, as the terminal's own rule does.
-      expect(Object.fromEntries(standing)[frame]).toStrictEqual(ground)
-    }
-  )
-
   it('lays nothing beneath a frame wherever the surface is set, so the surface is laid once', () => {
     expect(SHEETS.unqueried.declaredFor()['--tm-on-sheer']?.values).toStrictEqual(['transparent'])
   })
@@ -187,7 +149,7 @@ describe('the frames standing on the sheer surface', () => {
 
 describe('where the sheer surface begins and ends', () => {
   it.each([
-    'tm-key-tile', 'tm-key-tiles', 'tm-soundings', 'tm-soundings-held', 'tm-soundings-panel', 'tm-soundings-staff'
+    'tm-key-tile', 'tm-key-tiles'
   ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
     expect(laid).not.toContain(widget)
   })

@@ -21,7 +21,7 @@ const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)]
  * and each drawing a page embeds.
  */
 const SET = {
-  chart   : `<div class="tm-coast-plate">${coast.coastChart()}</div>`,
+  chart   : `<div>${coast.coastChart()}</div>`,
   figures : Object.values(FIGURES).map(({ draw }) => paint.embedded(draw(), '')).join(''),
   keys    : KEY.map(({ mark }) => coast.keyMark(mark)).join(''),
   plate   : `<svg>${KEY.map(({ mark }) => coast.markAt(mark, [0, 0])).join('')}</svg>`
@@ -46,7 +46,7 @@ describe('the moves the sheets set', () => {
     const { document, getComputedStyle } = new Window()
     document.head.innerHTML = `<style>${SERVED}</style>`
     document.body.innerHTML = markup
-    for (const pin of document.querySelectorAll('.tm-pin')) {
+    for (const pin of document.querySelectorAll('.tr-gauge')) {
       pin.toggleAttribute('data-open', true)
       pin.classList.add('tr-cycle-held')
     }

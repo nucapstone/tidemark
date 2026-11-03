@@ -7,18 +7,29 @@ import { describe, expect } from 'vitest'
 import { PLATE }                from '../../../../../lib/shared/schedule/ring.ts'
 import { SCHEDULE }             from '../../../../../lib/shared/schedule/schemas.ts'
 import * as schedule            from '../../../../../lib/shared/schedule/schedule.ts'
-import { RingMap }              from '../../../../../theme/components/schedule/ring/map.ts'
+import { RingMap }              from '../../../../../theme/components/schedule/ring/map.tsx'
 import { after, asking, test }  from '../../../../common/harness/mounting.ts'
 import { glided, ringed, seen } from '../../../../common/schedule/ring.ts'
 
 const PORTLAND = schedule.placeOf('NWLON_8418150')
+
+describe('the hue the map hands its parts', () => {
+  test('hands the passes’ hue over the whole network and the picked place’s kind once one is picked', async () => {
+    const whole  = mount(RingMap)
+    const { map } = await ringed(PORTLAND.station)
+    expect([whole.attributes('style'), map.attributes('style')]).toStrictEqual([
+      expect.stringContaining('--tm-hue: var(--tm-apricot-shown)'),
+      expect.stringContaining('--tm-hue: var(--tm-celadon-shown)')
+    ])
+  })
+})
 
 describe('drawing in to a place', () => {
   test('zooms in on the place picked, each mark keeping its own size where the place now stands', async () => {
     const { map } = await ringed(PORTLAND.station)
     const [x, y, k] = seen(map)
     const [px, py] = PLATE.place(PORTLAND)
-    const picked   = map.get('.tm-ring-picked')
+    const picked   = map.get('[data-picked]')
     expect(k).toBe(SCHEDULE.ring.zoom)
     expect([Number(picked.attributes('cx')), Number(picked.attributes('cy'))])
       .toStrictEqual([px * k! + x!, py * k! + y!].map(value => Number(value.toFixed(1))))
@@ -36,10 +47,10 @@ describe('drawing in to a place', () => {
 
   test('zooms back out to the whole network once the place is closed', async () => {
     const { map } = await ringed(PORTLAND.station)
-    await map.get('.tm-ring-close').trigger('click')
+    await map.get('[data-close]').trigger('click')
     await after(DURATIONS.fade)
     await glided()
-    expect(map.get('.tm-ring-plate > g[transform]').attributes('transform')).toBe('translate(0 0) scale(1)')
+    expect(map.get('[data-plate] > g[transform]').attributes('transform')).toBe('translate(0 0) scale(1)')
   })
 
   test('lands at once and closes at once for a reader who prefers reduced motion', async () => {
@@ -47,29 +58,29 @@ describe('drawing in to a place', () => {
     const map = mount(RingMap)
     await map.findComponent(Menu).vm.$emit('update:picked', PORTLAND.station)
     expect(seen(map)[2]).toBe(SCHEDULE.ring.zoom)
-    await map.get('.tm-ring-close').trigger('click')
-    expect(map.find('.tm-ring-ring').exists()).toBe(false)
+    await map.get('[data-close]').trigger('click')
+    expect(map.find('[data-ring]').exists()).toBe(false)
   })
 })
 
 describe('closing a place', () => {
   test('comes back once the cross on the chip closes the place picked, after its ring shrinks away', async () => {
     const { map, plate } = await ringed(PORTLAND.station)
-    expect(map.get('.tm-ring-close').attributes('aria-label')).toBe(`Close ${PORTLAND.title}, back to every gauge`)
-    await map.get('.tm-ring-close').trigger('click')
-    expect([plate.classes(), map.find('.tm-ring-ring').exists()]).toStrictEqual([
-      expect.arrayContaining(['tm-ring-leaving']), true
+    expect(map.get('[data-close]').attributes('aria-label')).toBe(`Close ${PORTLAND.title}, back to every gauge`)
+    await map.get('[data-close]').trigger('click')
+    expect([plate.attributes('data-leaving'), map.find('[data-ring]').exists()]).toStrictEqual([
+      '', true
     ])
     await after(DURATIONS.fade)
-    expect([map.find('.tm-ring-ring').exists(), map.find('.tm-ring-close').exists()]).toStrictEqual([false, false])
-    expect(map.classes()).toContain('tm-ring-whole')
+    expect([map.find('[data-ring]').exists(), map.find('[data-close]').exists()]).toStrictEqual([false, false])
+    expect(map.attributes('data-whole')).toBe('')
   })
 
   test('sets its key aside while a place is picked, and back once the place is closed', async () => {
     const { map } = await ringed(PORTLAND.station)
-    expect(map.get('.tm-ring-keyed').attributes()).toHaveProperty('inert')
-    await map.get('.tm-ring-close').trigger('click')
+    expect(map.get('[data-keyed]').attributes()).toHaveProperty('inert')
+    await map.get('[data-close]').trigger('click')
     await after(DURATIONS.fade)
-    expect(map.get('.tm-ring-keyed').attributes()).not.toHaveProperty('inert')
+    expect(map.get('[data-keyed]').attributes()).not.toHaveProperty('inert')
   })
 })

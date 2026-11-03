@@ -18,16 +18,16 @@ describe('reaching a place on the whole network', () => {
     const { map, point } = await ringed(NETWORK)
     point('pointermove', START)
     await nextTick()
-    expect(map.findAll('.tm-ring-tag.tm-ring-hover span').map(text => text.text()))
+    expect(map.findAll('[data-tag][data-reached="hover"] span').map(text => text.text()))
       .toStrictEqual([START.title, `${START.perCycle.toFixed(2)} passes a cycle`])
   })
 
   test('names a place the menu previews, and nothing once the menu lets it go', async () => {
     const { map } = await ringed(NETWORK)
     await map.findComponent(Menu).vm.$emit('preview', PORTLAND.station)
-    expect(map.find('.tm-ring-tag.tm-ring-ghost span').text()).toBe(PORTLAND.title)
+    expect(map.find('[data-tag][data-reached="ghost"] span').text()).toBe(PORTLAND.title)
     await map.findComponent(Menu).vm.$emit('preview')
-    expect(map.find('.tm-ring-ghost').exists()).toBe(false)
+    expect(map.find('[data-reached="ghost"]').exists()).toBe(false)
   })
 
   test('opens the ring around a place pressed on it', async () => {
@@ -35,7 +35,7 @@ describe('reaching a place on the whole network', () => {
     point('click', PORTLAND)
     await nextTick()
     expect(map.find('.tm-menu-title').text()).toBe(PORTLAND.title)
-    expect(map.findAll('.tm-ring-row')).toHaveLength(PORTLAND.sides.length)
+    expect(map.findAll('button[data-pass]')).toHaveLength(PORTLAND.sides.length)
   })
 
   test.each([
@@ -55,8 +55,8 @@ describe('the ring’s label', () => {
   test.for(schedule.PLACES.map(place => [place.title, place.station] as const))(
     'stands centered above the ring around %s, inside the plate', async ([, station]) => {
       const { map } = await ringed(station)
-      const label   = map.get('.tm-ring-span')
-      const picked  = map.get('.tm-ring-picked')
+      const label   = map.get('[data-span]')
+      const picked  = map.get('[data-picked]')
       const [x, y]  = [Number(label.attributes('x')), Number(label.attributes('y'))]
       expect([label.attributes('text-anchor'), x, y < Number(picked.attributes('cy')), y > 0])
         .toStrictEqual(['middle', Number(picked.attributes('cx')), true, true])
@@ -73,14 +73,14 @@ describe('the list beside the map', () => {
 
   test('names each row’s pass, the way it flew, and where its track runs, and marks the gap', async () => {
     const { map, rows } = await ringed(GAPPED.station)
-    const gap           = rows().find(row => row.classes().includes('tm-ring-gap'))!
+    const gap           = rows().find(row => row.attributes('data-gap') !== undefined)!
     expect(gap.attributes('aria-label')).toMatch(/^Pass \d+, (north|south)bound, its track \d+\.\d km from the gauge, which sits to its (left|right), in the gap$/u)
-    expect(map.findAll('.tm-ring-heading').map(heading => heading.text())).toContain('In the gap of')
+    expect(map.findAll('[data-heading]').map(heading => heading.text())).toContain('In the gap of')
   })
 
   test('sets a place with no pass in its gap under one heading alone', async () => {
     const { map } = await ringed()
-    expect(map.findAll('.tm-ring-heading').map(heading => heading.text())).toStrictEqual(['Covered by'])
+    expect(map.findAll('[data-heading]').map(heading => heading.text())).toStrictEqual(['Covered by'])
   })
 
   test('folds the region’s table shut beneath the widget', async () => {
@@ -97,51 +97,52 @@ describe('pointing at a pass', () => {
     const [row]                = rows()
     const pass                 = row!.attributes('data-pass')
     await row!.trigger(on)
-    expect(row!.classes()).toContain('tm-ring-hot')
-    expect(plate.classes()).toContain('tm-ring-focus')
-    expect(map.find(`.tm-ring-lit[data-pass="${pass}"]`).classes()).toContain('tm-ring-hot')
-    expect(map.get('.tm-ring-distance').text()).toMatch(/^\d+\.\d km$/u)
+    expect(row!.attributes('data-hot')).toBe('')
+    expect(plate.attributes('data-focus')).toBe('')
+    expect(map.find(`g[data-pass="${pass}"]`).attributes('data-hot')).toBe('')
+    expect(map.get('[data-distance]').text()).toMatch(/^\d+\.\d km$/u)
     await row!.trigger(off)
-    expect(plate.classes()).not.toContain('tm-ring-focus')
-    expect([map.find('.tm-ring-reach').exists(), map.find('.tm-ring-distance').exists()]).toStrictEqual([false, false])
+    expect(plate.attributes('data-focus')).toBeUndefined()
+    expect([map.find('[data-reach]').exists(), map.find('[data-distance]').exists()]).toStrictEqual([false, false])
   })
 
   test.for(schedule.PLACES.flatMap(place => place.sides.map(side => [place.title, side.pass_number, place] as const)))(
     'names the distance from %s to pass %i beside the track’s nearest point, away from the place', async ([, pass, place]) => {
       const { map, rows } = await ringed(place.station)
       await rows().find(row => row.attributes('data-pass') === String(pass))!.trigger('pointerenter')
-      const [ax, , fx, fy] = map.get('.tm-ring-reach path').attributes('d')!.match(/-?[\d.]+/gu)!.map(Number)
-      const card           = map.get<HTMLElement>('.tm-ring-distance')
+      const [ax, , fx, fy] = map.get('[data-reach] path').attributes('d')!.match(/-?[\d.]+/gu)!.map(Number)
+      const card           = map.get<HTMLElement>('[data-distance]')
       const style          = card.element.style
-      expect([style.getPropertyValue('--tm-ring-x'), style.getPropertyValue('--tm-ring-y')].map(parseFloat))
-        .toStrictEqual([fx! / PLATE.width * 100, fy! / PLATE.height * 100].map(share => expect.closeTo(share, 1)))
-      expect(card.classes()).toContain(['tm-ring-tag-left', 'tm-ring-tag-right'][Number(fx! >= ax!)])
+      const shares         = [`${style.left}${style.right}`, style.top].map(placed =>
+        Number([...placed.matchAll(/([\d.]+)%/gu)].at(-1)![1]))
+      expect(shares).toStrictEqual([fx! / PLATE.width * 100, fy! / PLATE.height * 100].map(share => expect.closeTo(share, 1)))
+      expect(card.attributes('style')).toContain(['right:', 'left:'][Number(fx! >= ax!)])
     })
 
   test('holds a pass pressed, and lets it go once another place is picked', async () => {
     const { map, plate, rows } = await ringed()
     await rows()[0]!.trigger('click')
-    expect(plate.classes()).toContain('tm-ring-focus')
+    expect(plate.attributes('data-focus')).toBe('')
     await map.findComponent(Menu).vm.$emit('update:picked', PORTLAND.station)
-    expect(plate.classes()).not.toContain('tm-ring-focus')
+    expect(plate.attributes('data-focus')).toBeUndefined()
   })
 
   test('draws the line to a track in the gap in the gap’s own marks', async () => {
     const { map, rows } = await ringed(GAPPED.station)
-    await rows().find(row => row.classes().includes('tm-ring-gap'))!.trigger('pointerenter')
-    expect([map.get('.tm-ring-reach').classes(), map.get('.tm-ring-distance').classes()])
-      .toStrictEqual([expect.arrayContaining(['tm-ring-gap']), expect.arrayContaining(['tm-ring-gap'])])
+    await rows().find(row => row.attributes('data-gap') !== undefined)!.trigger('pointerenter')
+    expect([map.get('[data-reach]').attributes('data-reach'), map.get('[data-distance]').attributes('data-gap')])
+      .toStrictEqual(['gap', ''])
   })
 })
 
 describe('picking a place', () => {
   test('carries the ring and the pin to a place the menu picks, and lights its passes', async () => {
     const { map } = await ringed()
-    const before  = map.get('.tm-ring-ring').attributes('transform')
+    const before  = map.get('[data-ring]').attributes('transform')
     await map.findComponent(Menu).vm.$emit('update:picked', PORTLAND.station)
-    expect(map.get('.tm-ring-ring').attributes('transform')).not.toBe(before)
-    expect(map.findAll('.tm-ring-lit')).toHaveLength(PORTLAND.sides.length)
-    expect(map.find('.tm-ring-picked').attributes('data-station')).toBe(PORTLAND.station)
+    expect(map.get('[data-ring]').attributes('transform')).not.toBe(before)
+    expect(map.findAll('g[data-covers]')).toHaveLength(PORTLAND.sides.length)
+    expect(map.find('[data-picked]').attributes('data-station')).toBe(PORTLAND.station)
   })
 
   test('picks the place whose dot a press lands on, and nothing where it lands on open water', async () => {
@@ -160,31 +161,31 @@ describe('naming a place on the map', () => {
     const { map, plate, point } = await ringed()
     point('pointermove', PORTLAND)
     await nextTick()
-    expect(map.find('.tm-ring-tag.tm-ring-hover span').text()).toBe(PORTLAND.title)
-    expect(map.find('.tm-ring-near').attributes('data-station')).toBe(PORTLAND.station)
+    expect(map.find('[data-tag][data-reached="hover"] span').text()).toBe(PORTLAND.title)
+    expect(map.find('circle[data-near]').attributes('data-station')).toBe(PORTLAND.station)
     await plate.trigger('pointerleave')
-    expect(map.find('.tm-ring-hover').exists()).toBe(false)
+    expect(map.find('[data-reached="hover"]').exists()).toBe(false)
   })
 
   test('names nothing under a finger, which picks by pressing rather than by resting', async () => {
     const { map, point } = await ringed()
     point('pointermove', PORTLAND, 'touch')
     await nextTick()
-    expect(map.find('.tm-ring-hover').exists()).toBe(false)
+    expect(map.find('[data-reached="hover"]').exists()).toBe(false)
   })
 
   test('rings a place the menu previews, but not the place already picked', async () => {
     const { map } = await ringed()
     await map.findComponent(Menu).vm.$emit('preview', PORTLAND.station)
-    expect(map.find('.tm-ring-tag.tm-ring-ghost span').text()).toBe(PORTLAND.title)
+    expect(map.find('[data-tag][data-reached="ghost"] span').text()).toBe(PORTLAND.title)
     await map.findComponent(Menu).vm.$emit('preview', START.station)
-    expect(map.find('.tm-ring-ghost').exists()).toBe(false)
+    expect(map.find('[data-reached="ghost"]').exists()).toBe(false)
   })
 
   test('sets a name on the dot’s left where the plate leaves too little room on its right', async () => {
     const { map } = await ringed()
     const east    = schedule.PLACES.at(-1)!
     await map.findComponent(Menu).vm.$emit('preview', east.station)
-    expect(map.get('.tm-ring-tag.tm-ring-ghost').classes()).toContain('tm-ring-tag-left')
+    expect(map.get('[data-tag][data-reached="ghost"]').attributes('data-side')).toBe('left')
   })
 })

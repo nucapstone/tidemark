@@ -10,8 +10,6 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/**/*.tsx';
-@source '../components/identity/faces/faces.ts';
-@source '../components/identity/kit/*.ts';
 @source '../shared/marks.ts';
 @source '../shared/*.tsx';
 @source '../components/heights/parts.ts';

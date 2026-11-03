@@ -1,4 +1,5 @@
 import type { Icon } from '../gauges/lanes/steps.ts'
+import { huedOf }    from '../gauges/map/stations.ts'
 import { swatch }    from '../identity/palette.ts'
 
 /**
@@ -79,7 +80,7 @@ export const CATALOG: {
 
   hues: {
     empty    : swatch('muted'),
-    standing : { false: swatch('apricot-shown'), true: swatch('celadon-shown') },
+    standing : { false: huedOf('target')['--tm-hue'], true: huedOf('anchor')['--tm-hue'] },
     values   : [swatch('toronto-shown'), swatch('seacaller-shown'), swatch('ube-shown'), swatch('cashmere-shown')]
   },
 

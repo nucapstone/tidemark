@@ -2,26 +2,13 @@ import stamp from '../../../lib/rendered/stamp.svg?raw'
 
 import { describe, expect, it } from 'vitest'
 
-import * as marks                      from '../../../lib/shared/drawing/marks.ts'
-import * as paint                      from '../../../lib/shared/drawing/paint.ts'
-import { STRIP }                       from '../../../lib/shared/front/strip/schemas.ts'
-import { READINGS }                    from '../../../theme/shared/readings.tsx'
-import { COMMITTED, ON_PAGES, THEMED } from '../../common/drawing/drawn.ts'
-import * as markup                     from '../../common/harness/markup.ts'
+import * as marks  from '../../../lib/shared/drawing/marks.ts'
+import * as paint  from '../../../lib/shared/drawing/paint.ts'
+import { STRIP }   from '../../../lib/shared/front/strip/schemas.ts'
+import { CARRIED } from '../../common/drawing/carried.ts'
+import { THEMED }  from '../../common/drawing/drawn.ts'
+import * as markup from '../../common/harness/markup.ts'
 
-/**
- * Every mark anything on the site actually draws, which is each committed
- * figure on its own paper, each drawing a page sets beyond them, each swatch
- * the strip's key sets beside its words, and the swatches of the survey's
- * band, its benchmark, and the gauge the cadence starts from, which the
- * panels, the inputs, and the cadence set beside theirs.
- */
-const CARRIED = new Set([
-  ...Object.values(COMMITTED).map(({ file }) => file),
-  ...ON_PAGES,
-  ...READINGS.map(reading => marks.key(reading.mark)),
-  ...(['band', 'bench', 'gauge'] as const).map(marks.key)
-].flatMap(drawn => Array.from(markup.marksIn(drawn))).filter(name => name.startsWith('tr-')))
 /**
  * The classes the sheet names that paint no mark of their own, meaning the two
  * holding its tokens, since `.dark .tr` is where every custom property is set

@@ -2,7 +2,7 @@ import { type VNode, defineAsyncComponent } from 'vue'
 
 import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
 import { anchors }      from '../network/anchors.tsx'
-import { CoastMap }     from '../gauges/map/coast-map.ts'
+import { CoastMap }     from '../gauges/map/coast-map.tsx'
 import * as loaded      from './loaded.ts'
 import { sources }      from './sources.tsx'
 import { inputs }       from '../front/inputs/inputs.tsx'
@@ -24,23 +24,23 @@ export interface Placed {
  * The calendar of a gauge's looks, loaded only on the schedule page, since it
  * carries the pass schedule the page draws from.
  */
-const Calendar = defineAsyncComponent(async () => (await import('../schedule/calendar/calendar.ts')).Calendar)
+const Calendar = defineAsyncComponent(async () => (await import('../schedule/calendar/calendar.tsx')).Calendar)
 /**
  * The Station Catalog's figure, loaded only on the page that carries it, since
  * it draws the coast and reads every column the catalog writes.
  */
 const StationCatalog = defineAsyncComponent(async () =>
-  (await import('../catalog/catalog.ts')).StationCatalog)
+  (await import('../catalog/catalog.tsx')).StationCatalog)
 /**
  * The figure of a fresh clone, loaded only on the Data overview, since
  * it draws each instrument and wires every kind of data to its services.
  */
-const FreshClone = defineAsyncComponent(async () => (await import('../data/clone.ts')).FreshClone)
+const FreshClone = defineAsyncComponent(async () => (await import('../data/clone.tsx')).FreshClone)
 /**
  * The command panel, loaded only on the page that carries it, since it reads
  * every subcommand the command reference holds.
  */
-const CommandLine = defineAsyncComponent(async () => (await import('../command/line/line.ts')).CommandLine)
+const CommandLine = defineAsyncComponent(async () => (await import('../command/line/line.tsx')).CommandLine)
 /**
  * The marks' widget, loaded only on the identity page, since it carries each
  * mark's file inline.
@@ -50,12 +50,12 @@ const Emblems = defineAsyncComponent(async () => (await import('../identity/embl
  * The faces' widget, loaded only on the identity page, as every widget of that
  * page is.
  */
-const Faces   = defineAsyncComponent(async () => (await import('../identity/faces/faces.ts')).Faces)
+const Faces   = defineAsyncComponent(async () => (await import('../identity/faces/faces.tsx')).Faces)
 /**
  * The fetch's lanes, loaded only on the series page, the one page that sets
  * them.
  */
-const FetchLanes = defineAsyncComponent(async () => (await import('../gauges/lanes/lanes.ts')).FetchLanes)
+const FetchLanes = defineAsyncComponent(async () => (await import('../gauges/lanes/lanes.tsx')).FetchLanes)
 /**
  * The key of the columns the tables join on, loaded only on the Data
  * overview, the one page that sets it.
@@ -79,7 +79,7 @@ const FlagScale = defineAsyncComponent(async () => (await import('../tables/flag
  * The catalog of the kit, loaded only on the page that carries it, since it
  * sets every piece of the kit out at work.
  */
-const KitCatalog = defineAsyncComponent(async () => (await import('../identity/kit/kit.ts')).KitCatalog)
+const KitCatalog = defineAsyncComponent(async () => (await import('../identity/kit/kit.tsx')).KitCatalog)
 /**
  * The network's cycle, loaded apart from the theme, since it carries the pass
  * schedule it plays.
@@ -89,7 +89,7 @@ const NetworkCycle = defineAsyncComponent(async () => (await import('../front/cy
  * The palette's widget, loaded only on the identity page, since its curve reads
  * each ramp step's lightness and contrast through culori.
  */
-const Palette = defineAsyncComponent(async () => (await import('../identity/palette/palette.ts')).Palette)
+const Palette = defineAsyncComponent(async () => (await import('../identity/palette/palette.tsx')).Palette)
 /**
  * The promises each table's check keeps, loaded only on the page that sets
  * them, as the analysis graph is, since both lay the graph out through dagre.
@@ -105,12 +105,12 @@ const PassHeights = defineAsyncComponent(async () => (await import('../heights/h
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
  */
-const RingMap = defineAsyncComponent(async () => (await import('../schedule/ring/map.ts')).RingMap)
+const RingMap = defineAsyncComponent(async () => (await import('../schedule/ring/map.tsx')).RingMap)
 /**
  * The roles' widget, loaded only on the identity page, since the contrast its
  * cards give each role is measured through culori.
  */
-const Roles   = defineAsyncComponent(async () => (await import('../identity/roles/roles.ts')).Roles)
+const Roles   = defineAsyncComponent(async () => (await import('../identity/roles/roles.tsx')).Roles)
 /**
  * The series' widget, loaded only on the identity page, as each widget of
  * that page is.

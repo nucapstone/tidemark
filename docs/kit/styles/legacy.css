@@ -1,5 +1,6 @@
 /* The face the faces' sheet declares, the hue a key's tile and a chart's key hand their marks, and
-   the ink a row stands in, each registered so a rule reads it as a declared property. */
+   the hue a widget hands the parts it tints beside the step of it their words take, each registered
+   so a rule reads it as a declared property. */
 @property --tm-font-display {
   syntax   : '*';
   inherits : true;
@@ -10,12 +11,12 @@
   inherits : true;
 }
 
-@property --tm-stand {
+@property --tm-hue {
   syntax   : '*';
   inherits : true;
 }
 
-@property --tm-stand-text {
+@property --tm-hue-text {
   syntax   : '*';
   inherits : true;
 }
@@ -95,8 +96,8 @@
   border                     : 0;
   border-radius              : var(--tm-radius-12);
   padding                    : var(--tm-space-6) var(--tm-space-12) var(--tm-space-6) var(--tm-space-9);
-  background                 : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 14%, var(--tm-raised));
-  box-shadow                 : 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-stand, var(--tm-link)) 45%, transparent);
+  background                 : color-mix(in srgb, var(--tm-hue, var(--tm-link)) 14%, var(--tm-raised));
+  box-shadow                 : 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-hue, var(--tm-link)) 45%, transparent);
   color                      : var(--tm-ink);
   font                       : var(--tm-text-16) var(--tm-font-display);
   line-height                : var(--tm-leading-1\.25);
@@ -107,8 +108,8 @@
   transition-timing-function : var(--tm-glide);
 
   &:is(:hover, [data-state='open']) {
-    background : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 20%, var(--tm-raised));
-    box-shadow : 0 0 0 var(--tm-stroke-1\.5) var(--tm-stand, var(--tm-link));
+    background : color-mix(in srgb, var(--tm-hue, var(--tm-link)) 20%, var(--tm-raised));
+    box-shadow : 0 0 0 var(--tm-stroke-1\.5) var(--tm-hue, var(--tm-link));
   }
 
   &:focus-visible {
@@ -224,11 +225,11 @@
     text-align  : right;
   }
 
-  &[data-state='checked'] { background: color-mix(in srgb, var(--tm-stand, var(--tm-link)) 16%, var(--tm-raised)); }
+  &[data-state='checked'] { background: color-mix(in srgb, var(--tm-hue, var(--tm-link)) 16%, var(--tm-raised)); }
 
   &[data-highlighted] {
-    border-left-color : var(--tm-stand, var(--tm-link));
-    background        : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 10%, var(--tm-raised));
+    border-left-color : var(--tm-hue, var(--tm-link));
+    background        : color-mix(in srgb, var(--tm-hue, var(--tm-link)) 10%, var(--tm-raised));
   }
 }
 
@@ -366,7 +367,7 @@
   padding       : var(--tm-space-2);
   border-radius : var(--tm-radius-8);
 
-  &:focus-visible { outline: var(--tm-stroke-2) solid var(--tm-mark-ink, var(--tm-stand)); }
+  &:focus-visible { outline: var(--tm-stroke-2) solid var(--tm-mark-ink, var(--tm-hue)); }
 }
 
 .tm-mark-key-mark svg {
@@ -384,7 +385,7 @@
   background                 : var(--tm-page);
   padding                    : var(--tm-space-3) var(--tm-space-6);
   white-space                : nowrap;
-  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-stand-text)));
+  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-hue-text)));
   opacity                    : 0;
   transform                  : translate(var(--tm-space-5), -50%);
   transition-duration        : var(--tm-time-move);

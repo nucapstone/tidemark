@@ -1,7 +1,8 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { vi }                     from 'vitest'
 
-import { FirstSoundings } from '../../../theme/components/front/first-soundings/first-soundings.ts'
+import { FirstSoundings } from '../../../theme/components/front/first-soundings/first-soundings.tsx'
+import { sounding }       from '../../../theme/components/front/first-soundings/rising.ts'
 import { touching }       from '../harness/mounting.ts'
 
 /**
@@ -33,18 +34,17 @@ export const rowTop = (index: number): number => FLOOR - 100 * (index + 1)
  */
 export function laying(drop = 0, framed = 0): void {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function wide(this: HTMLElement) {
-    return this.classList.contains('tm-soundings-staff') ? WIDE : 0
+    return this.dataset.sounding === 'staff' ? WIDE : 0
   })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function laid(
     this: HTMLElement
   ) {
     const index = [...this.parentElement?.children ?? []].indexOf(this)
-    if (this.classList.contains('tm-soundings-datum')) return new DOMRect(0, FLOOR + drop, 0, 0)
-    if (this.classList.contains('tm-soundings-number')) return new DOMRect(26, 0, 36, 0)
-    if (this.classList.contains('tm-soundings-browser')) {
-      return new DOMRect(0, 0, 0, framed + (this.style.flexGrow === '0' ? 0 : 1000))
-    }
-    if (!this.classList.contains('tm-soundings-row')) return new DOMRect()
+    const part  = this.dataset.sounding
+    if (part === 'datum') return new DOMRect(0, FLOOR + drop, 0, 0)
+    if (part === 'number') return new DOMRect(26, 0, 36, 0)
+    if (part === 'browser') return new DOMRect(0, 0, 0, framed + (this.style.flexGrow === '0' ? 0 : 1000))
+    if (part !== 'row') return new DOMRect()
     return new DOMRect(0, rowTop(index) + drop, 0, MEASURED[index])
   })
 }
@@ -73,13 +73,13 @@ export function staffed(
     return 1
   })
   touching(touches)
-  document.head.insertAdjacentHTML('beforeend', `<style>.tm-soundings-asks { line-height: ${LINE}px }</style>`)
+  document.head.insertAdjacentHTML('beforeend', `<style>${sounding('asks')} { line-height: ${LINE}px }</style>`)
   if (laid) laying()
   const staff = mount(FirstSoundings, { attachTo: document.body })
   return {
     staff : staff,
     tick  : now => { const run = next; next = undefined; run?.(now) },
-    top   : () => Number(staff.get<SVGSVGElement>('.tm-soundings-water').element.style.top.replace('px', ''))
+    top   : () => Number(staff.get<SVGSVGElement>(sounding('water')).element.style.top.replace('px', ''))
   }
 }
 
@@ -87,10 +87,10 @@ export function staffed(
  * The section whose name the lit row carries.
  */
 export const lit = (staff: VueWrapper): string[] =>
-  staff.findAll('.tm-soundings-row.tm-soundings-on .tm-caps').map(on => on.text())
+  staff.findAll(`${sounding('row')}[data-on] .tm-caps`).map(on => on.text())
 
 /**
  * How tall the staff has set each section's row.
  */
 export const rowHeights = (staff: VueWrapper): string[] =>
-  staff.findAll<HTMLElement>('.tm-soundings-row').map(row => row.element.style.minHeight)
+  staff.findAll<HTMLElement>(sounding('row')).map(row => row.element.style.minHeight)

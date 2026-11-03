@@ -5,7 +5,7 @@ import { type VNode, defineComponent, shallowRef } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import { listed }    from '../../../lib/shared/common/listed.ts'
-import { hued }      from './card.ts'
+import { hued }      from './card.tsx'
 
 /**
  * The parts of the promises, two turns either side of a rule of one tick per

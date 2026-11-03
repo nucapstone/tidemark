@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi }                   from 'vitest'
-import { nextTick }                               from 'vue'
+import { describe, expect, vi } from 'vitest'
+import { nextTick }             from 'vue'
 
 import * as commands   from '../../../../../lib/shared/command/commands.ts'
 import { swatch }      from '../../../../../lib/shared/identity/palette.ts'
 import { ANYTIME }     from '../../../../../lib/shared/command/sentences.ts'
-import { CommandLine } from '../../../../../theme/components/command/line/line.ts'
+import { CommandLine } from '../../../../../theme/components/command/line/line.tsx'
 import { after, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -20,18 +20,18 @@ async function panel(name?: string): Promise<VueWrapper> {
 }
 
 const blank = (shown: VueWrapper, option: string): DOMWrapper<HTMLElement> =>
-  shown.find(`.tm-stack-now .tm-command-says [data-option="${option}"]`)
+  shown.find(`.tm-stack-now [data-option="${option}"]`)
 
-const folder = (shown: VueWrapper): DOMWrapper<HTMLElement> => shown.find('.tm-command-folder')
+const folder = (shown: VueWrapper): DOMWrapper<HTMLElement> => shown.find('[id$="-folder"]')
 
 const row = (shown: VueWrapper, value: string): DOMWrapper<HTMLElement> =>
-  shown.find(`.tm-command-picker-row[data-value="${value}"]`)
+  shown.find(`[role="option"][data-value="${value}"]`)
 
 const tabNamed = (shown: VueWrapper, name: string): DOMWrapper<HTMLElement> =>
-  shown.findAll<HTMLElement>('.tm-command-tab').find(tab => tab.text() === name)!
+  shown.findAll<HTMLElement>('nav button').find(tab => tab.text() === name)!
 
 const turn = (shown: VueWrapper): DOMWrapper<HTMLElement> =>
-  shown.find('.tm-stack-now .tm-command-says .tm-command-turn')
+  shown.find('.tm-stack-now [aria-pressed]')
 
 /**
  * The line as the copy button copies it, leaving out every word only shown
@@ -47,7 +47,7 @@ describe('the tabs', () => {
   test('opens on the first tab, pressed, and paints the panel in its hue', async () => {
     const shown = await panel()
     expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login earthdata'])
-    expect((shown.element as HTMLElement).style.getPropertyValue('--tm-command-hue'))
+    expect((shown.element as HTMLElement).style.getPropertyValue('--tm-hue'))
       .toBe(swatch('seacaller'))
   })
 
@@ -60,16 +60,16 @@ describe('the tabs', () => {
   test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
      + 'on its tab', async () => {
     const shown = await panel()
-    await shown.find('.tm-command-errands').trigger('click')
-    expect(shown.findAll('.tm-command-picker-name').map(name => name.text()))
+    await shown.find('nav [data-option]').trigger('click')
+    expect(shown.findAll('[role="option"] > :nth-child(2)').map(name => name.text()))
       .toStrictEqual(ANYTIME.map(errand => errand.name))
     await row(shown, 'tidemark cite').trigger('pointerenter')
-    expect(shown.find('.tm-command-peek').text()).toBe('tidemark cite')
+    expect(shown.find('[data-token="peek"]').text()).toBe('tidemark cite')
     expect(shown.find('pre code').text()).toBe('tidemark cite')
     await row(shown, 'tidemark cite').trigger('click')
     await nextTick()
-    expect(shown.find('.tm-command-errands').text()).toBe('cite')
-    expect(document.activeElement).toBe(shown.find('.tm-command-errands').element)
+    expect(shown.find('nav [data-option]').text()).toBe('cite')
+    expect(document.activeElement).toBe(shown.find('nav [data-option]').element)
     expect(typed(shown)).toBe('tidemark cite')
   })
 })
@@ -84,14 +84,14 @@ describe('the sentence', () => {
 
   test('reads each blank’s value as a reader knows it', async () => {
     const shown = await panel('run')
-    expect(shown.findAll('.tm-stack-now .tm-command-says .tm-command-blank').map(one => one.text()))
+    expect(shown.findAll('.tm-stack-now [data-option]').map(one => one.text()))
       .toStrictEqual(['every step', 'good', '', 'NAVD 88'])
   })
 
   test('turns a flag’s words and the line together', async () => {
     const shown = await panel()
     await turn(shown).trigger('click')
-    expect(shown.find('.tm-stack-now .tm-command-says').text())
+    expect(shown.find('.tm-stack-now p').text())
       .toBe('Check the login for NASA Earthdata, writing nothing.')
     expect(typed(shown)).toBe('tidemark login earthdata --check')
   })
@@ -104,22 +104,22 @@ describe('a folder', () => {
     await blank(shown, '--reference').trigger('click')
     expect(folder(shown).attributes('hidden')).toBeUndefined()
     expect(blank(shown, '--reference').attributes('aria-expanded')).toBe('true')
-    expect(shown.findAll('.tm-command-ghost').map(word => word.text()))
+    expect(shown.findAll('[data-token="ghost"]').map(word => word.text()))
       .toStrictEqual(['--reference', 'navd88'])
-    expect(shown.find('.tm-command-ribbon path').attributes('d')).toMatch(/^M/u)
+    expect(shown.find('svg path').attributes('d')).toMatch(/^M/u)
     await blank(shown, '--reference').trigger('click')
     expect(folder(shown).attributes('hidden')).toBeDefined()
-    expect(shown.find('.tm-command-ribbon').exists()).toBe(false)
+    expect(shown.find('svg').exists()).toBe(false)
   })
 
   test('previews the value a reader points at, dashed and left out of what the button copies', async () => {
     const shown = await panel('run')
     await blank(shown, '--reference').trigger('click')
     await row(shown, 'ellipsoid').trigger('pointerenter')
-    expect(shown.findAll('.tm-command-peek').map(word => word.text()))
+    expect(shown.findAll('[data-token="peek"]').map(word => word.text()))
       .toStrictEqual(['--reference', 'ellipsoid'])
     expect(typed(shown)).toBe('tidemark run')
-    await shown.find('.tm-command-picker-rows').trigger('pointerleave')
+    await shown.find('[role="listbox"]').trigger('pointerleave')
   })
 
 })
@@ -173,7 +173,7 @@ describe('the lists', () => {
     const shown = await panel('fetch gauges')
     await blank(shown, 'GAUGES').trigger('click')
     await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('pointerenter')
-    expect(shown.find('.tm-command-peek').text()).toBe('Hohonu_tide_Port_Clyde_ME')
+    expect(shown.find('[data-token="peek"]').text()).toBe('Hohonu_tide_Port_Clyde_ME')
     await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
     expect(typed(shown)).toMatch(/ Hohonu_tide_Port_Clyde_ME$/u)
     expect(blank(shown, 'GAUGES').text()).toBe('Port Clyde')
@@ -192,7 +192,7 @@ describe('the numbers', () => {
     const field = blank(shown, '--radius-m')
     field.element.focus()
     await nextTick()
-    expect(shown.findAll('.tm-command-picker-name').map(name => name.text())).toContain('20 km')
+    expect(shown.findAll('[role="option"] > :nth-child(2)').map(name => name.text())).toContain('20 km')
     expect(document.activeElement).toBe(field.element)
     expect((field.element as HTMLInputElement).value).toBe('5000')
     await field.setValue('3a000')
@@ -225,22 +225,26 @@ describe('the block', () => {
   test('offers the task’s own line to copy where it runs exactly what the reader set', async () => {
     const written = vi.spyOn(navigator.clipboard, 'write').mockResolvedValue()
     const shown   = await panel('fetch gauges')
-    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:fetch:gauges')
-    await shown.find('.tm-command-copy').trigger('click')
+    expect(shown.find('[data-task] code').text()).toBe('mise run data:fetch:gauges')
+    await shown.find('[data-task] button').trigger('click')
     await flushPromises()
     expect(written).toHaveBeenCalledOnce()
-    expect(shown.find('.tm-command-copy').text()).toBe('copied')
+    expect(shown.find('[data-task] button').text()).toBe('copied')
+  })
+
+  test('cuts the task’s line short on an ellipsis where its row leaves it too little room', async () => {
+    expect((await panel('fetch gauges')).find('[data-task] code').classes()).toEqual(expect.arrayContaining(['min-w-0', 'text-ellipsis']))
   })
 
   test('says what a task handing nothing on cannot run, and drops it', async () => {
     const shown = await panel()
     await turn(shown).trigger('click')
-    expect(shown.find('.tm-command-task-note').text()).toBe('mise run data:login:earthdata runs it without --check')
-    await shown.find('.tm-command-use').trigger('click')
+    expect(shown.find('[data-task] > :nth-child(2)').text()).toBe('mise run data:login:earthdata runs it without --check')
+    await shown.find('[data-task] button').trigger('click')
     expect(typed(shown)).toBe('tidemark login earthdata')
   })
 
   test('keeps the task row’s room, empty, where no task runs the subcommand', async () => {
-    expect((await panel('run')).find('.tm-command-untasked').text()).toBe('')
+    expect((await panel('run')).find('[data-task="none"]').text()).toBe('')
   })
 })

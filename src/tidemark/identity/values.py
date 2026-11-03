@@ -415,15 +415,26 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     dashes: frozendict[str, str] = frozendict(
-        bench   = "2 3",
-        datum   = "8 5",
-        dotted  = "1.5 3.5",
-        gap     = "2 2.5",
-        guide   = "3 3",
-        here    = "1 1",
-        rule    = "1 2",
-        track   = "2 7",
-        unknown = "5 4"
+        bench     = "2 3",
+        branch    = "3 4",
+        datum     = "8 5",
+        dotted    = "1.5 3.5",
+        fetching  = "0.035 0.025",
+        gap       = "2 2.5",
+        gapped    = "4 4",
+        guide     = "3 3",
+        here      = "1 1",
+        light     = "4 3",
+        hollow    = "2.6 2.2",
+        retired   = "3 2.5",
+        ring      = "100",
+        rule      = "1 2",
+        track     = "2 7",
+        travel    = "7 5",
+        unfetched = "0.02 0.025",
+        unknown   = "5 4",
+        waterline = "3 5",
+        whole     = "1"
     )
     """
     Each dash pattern a line breaks into, as the dash and the gap it
@@ -538,10 +549,75 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     takes while the keyboard's focus stands on it.
     """
 
+    highlighted: str = (
+        "0 0 0 var(--tm-stroke-2) "
+        "color-mix(in srgb, var(--tm-hue) var(--tm-share-17), transparent)"
+    )
+    """
+    The wash the roles' marker lays just past the edges of words it lies
+    behind, as a highlighter lays it, in the hue the widget hands it.
+    """
+
+    knob: str = (
+        "0 0 0 var(--tm-stroke-1) var(--tm-rule), "
+        "0 6px 16px -6px rgb(0 0 0 / 0.55)"
+    )
+    """
+    The ring and the shadow the knob on the roles' seam casts.
+    """
+
+    knobbed: str = (
+        "0 0 0 var(--tm-stroke-2) var(--tm-quiet), "
+        "0 8px 18px -6px rgb(0 0 0 / 0.55)"
+    )
+    """
+    The ring and the shadow the knob on the roles' seam casts while the
+    pointer rests on the pages, a drag holds it, or the keyboard's focus
+    stands on it.
+    """
+
+    knotted: str = (
+        "0 0 0 var(--tm-stroke-2) var(--vp-c-bg), "
+        "0 0 0 var(--tm-stroke-3\\.5) var(--vp-c-text-1)"
+    )
+    """
+    The ring of the page's ground and the ring in the ink the knot on the
+    palette's bar takes, which sets it apart from the rule it stands on.
+    """
+
     lift: str = "0 18px 38px -22px rgb(0 0 0 / 0.55)"
     """
     The shadow a surface raised over the page casts, a card, a menu, or the
     command line.
+    """
+
+    looked: str = (
+        "0 0 0 var(--tm-stroke-2) var(--tm-raised), "
+        "0 0 0 var(--tm-stroke-3\\.5) var(--tm-apricot-shown)"
+    )
+    """
+    The ring of the raised ground and the ring in Apricot a look on the
+    calendar takes while its pass is lit.
+    """
+
+    marked: str = (
+        "inset 0 0 0 var(--tm-flood) "
+        "color-mix(in srgb, var(--tm-hue) var(--tm-share-14), transparent)"
+    )
+    """
+    The faint wash the roles' marker lays across a surface, in the hue the
+    widget hands it.
+    """
+
+    miniature: str = "0 6px 16px -12px rgb(0 0 0 / 0.5)"
+    """
+    The shadow a card drawn small casts on a page drawn small, such as the
+    card on the roles' page.
+    """
+
+    parted: str = "0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.22)"
+    """
+    The faint ring that sets the roles' seam apart from both pages.
     """
 
     picked: str = (
@@ -555,6 +631,25 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     the entry's own hue, such as the code the flag scale shows.
     """
 
+    railed: str = (
+        "inset var(--tm-stroke-2) 0 0 var(--tm-link), "
+        "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)"
+    )
+    """
+    The rule down a command line's left edge in the link, the ring around
+    it, and the shadow it casts as a surface raised over the page.
+    """
+
+    refused: str = (
+        "inset var(--tm-stroke-2) 0 0 var(--vp-c-danger-1), "
+        "0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--vp-c-danger-1) "
+        "var(--tm-share-45), var(--tm-rule)), var(--tm-lift)"
+    )
+    """
+    The rule, the ring, and the shadow of a command line holding a name it
+    refuses, the rule and the ring in the default theme's danger red.
+    """
+
     rim: str = "inset 0 0 0 var(--tm-stroke-1\\.5) currentColor"
     """
     The edge each bar of an upright gauge draws inside itself in its own
@@ -566,9 +661,80 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     The shadow a tile casts while it lifts under the pointer.
     """
 
-    spotlight: str = "0 0 0 999px rgb(0 0 0 / 0.34)"
+    ruled: str = (
+        "0 0 0 var(--tm-stroke-1) var(--tm-hue), "
+        "inset 0 0 0 var(--tm-stroke-1) var(--tm-hue)"
+    )
+    """
+    The roles' marker laid along a rule at full strength, either side of
+    it, in the hue the widget hands it.
+    """
+
+    seam: str = (
+        "inset calc(-1 * var(--tm-stroke-1)) 0 0 "
+        "color-mix(in srgb, var(--tm-rule) var(--tm-share-70), transparent)"
+    )
+    """
+    The seam a band of a run's strip draws along its right edge against the
+    band after it.
+    """
+
+    sighted: str = (
+        "0 0 0 var(--tm-stroke-1\\.5) var(--vp-c-bg), "
+        "0 0 0 var(--tm-stroke-3) var(--vp-c-text-1)"
+    )
+    """
+    The ring of the page's ground and the ring in the ink a gauge in focus
+    takes along the Station Catalog's row.
+    """
+
+    spotlight: str = "0 0 0 var(--tm-flood) rgb(0 0 0 / 0.34)"
     """
     The shadow a spotlight casts over everything around the part it holds.
+    """
+
+    stone: str = (
+        "0 var(--tm-space-2) var(--tm-space-6) calc(-1 * var(--tm-space-2)) "
+        "color-mix(in srgb, var(--tm-ink) var(--tm-share-35), transparent), "
+        "inset 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-link) "
+        "var(--tm-share-45), var(--tm-rule))"
+    )
+    """
+    The shadow and the ring the step a fresh clone shows casts on its track,
+    the ring drawn in the link half washed into the rule.
+    """
+
+    stuck: str = (
+        "0 var(--tm-space-12) var(--tm-space-24) calc(-1 * var(--tm-space-20)) "
+        "rgb(0 0 0 / 0.55), 0 var(--tm-stroke-1) 0 var(--tm-rule)"
+    )
+    """
+    The shadow a bar casts once it has stuck beneath the site's own bars as
+    the drawing beneath it scrolls past, over the rule along its foot, such
+    as the fetch's lanes' bar of the key and the strip.
+    """
+
+    tagged: str = (
+        "0 var(--tm-space-10) var(--tm-space-22) calc(-1 * var(--tm-space-16)) "
+        "rgb(0 0 0 / 0.55)"
+    )
+    """
+    The shadow the card naming a place or a distance on the ring map casts
+    over the coast.
+    """
+
+    tread: str = "0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink)"
+    """
+    The shadow the track a fresh clone sets its steps on sinks into.
+    """
+
+    trough: str = (
+        "inset 0 var(--tm-space-1) var(--tm-space-2) "
+        "color-mix(in srgb, var(--tm-ink) var(--tm-share-14), transparent)"
+    )
+    """
+    The line a blank of the command line treads on while the keyboard's
+    focus stands on it, drawn in the ink of the subcommand's hue.
     """
 
     turn: str = (
@@ -931,13 +1097,23 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     contents: frozendict[str, str] = frozendict(
+        aim    = "'\\203A'",
         away   = "' \\2197'",
-        onward = "' \\2192'"
+        caret  = "'\\25BE'",
+        check  = "'\\2713'",
+        onward = "' \\2192'",
+        opens  = "'\\2192' / ''",
+        swap   = "'\\21C4'"
     )
     """
     The words a widget sets after or before its own, under what each
-    marks, meaning the arrow after a link that leads away from the site and
-    the one after a link that leads on to another of its pages.
+    marks, meaning the pointer ahead of the row a reader points at, the
+    arrow after a link that leads away from the site, the caret after a
+    blank that opens a list, the check ahead of a row a reader picked, the
+    arrow after a link that leads on to another of the site's pages, the
+    arrow ending a link to the page a section of the front page opens on,
+    which a screen reader passes over, and the arrows after a flag a reader
+    turns on and off.
     """
 
     durations: Durations = Field(default_factory=Durations)
@@ -972,43 +1148,80 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     grids: frozendict[str, str] = frozendict(
-        bar     = "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
-        cards   = "repeat(auto-fit, minmax(var(--tm-space-176), 1fr))",
-        counted = "repeat(var(--tm-count), minmax(0, 1fr))",
-        cycle   = "minmax(0, 3fr) minmax(0, 2fr)",
-        glyph   = "var(--tm-space-28) minmax(0, 1fr)",
-        index   = (
+        banded   = "auto 1fr",
+        bar      = "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
+        cards    = "repeat(auto-fit, minmax(var(--tm-space-176), 1fr))",
+        compact  = "minmax(0, 1.45fr) minmax(0, 1fr)",
+        counted  = "repeat(var(--tm-count), minmax(0, 1fr))",
+        cycle    = "minmax(0, 3fr) minmax(0, 2fr)",
+        faced    = "var(--tm-space-92) minmax(0, 1fr)",
+        facts    = "var(--tm-space-80) minmax(0, 1fr)",
+        gathered = "var(--tm-space-17\\.6) minmax(0, 1fr)",
+        glyph    = "var(--tm-space-28) minmax(0, 1fr)",
+        hexed    = "var(--tm-space-24) 1fr var(--tm-space-16)",
+        index    = (
             "minmax(0, 1.25fr) minmax(0, 1fr) repeat(var(--tm-count), "
             "var(--tm-space-54))"
         ),
         indexed  = "minmax(0, 1fr) repeat(var(--tm-count), var(--tm-space-44))",
+        ledger   = "var(--tm-space-152) minmax(0, 1fr)",
         mark     = "auto minmax(0, 1fr)",
         numeral  = "var(--tm-space-92\\.8) minmax(0, 1fr)",
+        paired   = "repeat(2, max-content)",
+        passes   = "var(--tm-space-56) minmax(0, 1fr) var(--tm-space-52)",
+        picker   = "var(--tm-space-70) minmax(0, 1fr)",
         plate    = "var(--tm-space-168) minmax(0, 1fr) auto",
         plated   = "var(--tm-space-96) minmax(0, 1fr)",
+        question = "var(--tm-space-16) minmax(0, 1fr) var(--tm-space-54\\.4)",
+        ring     = "var(--tm-schedule-side) minmax(0, 1fr)",
         settings = "repeat(auto-fit, minmax(calc(8 * var(--tm-space-24)), 1fr))",
+        sampled  = "var(--tm-space-40) var(--tm-space-48) minmax(0, 1fr) auto",
+        shelf    =
+            "repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr))",
+        step     = "var(--tm-space-16) minmax(0, 1fr)",
         swatched = "var(--tm-space-30) 1fr",
         tile     = "minmax(0, 1fr) auto",
+        week     = "var(--tm-space-36) repeat(7, minmax(0, 1fr))",
+        weekly   = "var(--tm-space-24) repeat(7, minmax(0, 1fr))",
+        titled   = "var(--tm-space-24) var(--tm-space-16) 1fr",
         welled   = "var(--tm-space-72) minmax(0, 1fr)"
     )
     """
-    Each set of columns a grid lays its items in that no count of equal
-    columns gives, under what it lays out, meaning a title bar holding its
-    title between two ends of one width, a rail of cards as many abreast
-    as stand at the 176-pixel spacing step, as many equal columns as the count
-    a widget hands its grid, a drawing taking three parts of its row beside
-    the card telling it taking two, a glyph beside the words it heads, an
-    index of tables setting what a table is and what one of its rows is
-    beside a narrow column for each of the count of keys it marks, the same
-    index on a narrow column with the second of those dropped, a card
-    leading with a mark beside the words the mark heads, a count beside the
-    heading it counts against, a plate setting the drawing of a row beside
-    its words and a count, the same plate on a narrow column with the count
-    beneath, a row of settings that takes as many columns as its width
-    holds, each at least eight times the 24-pixel spacing step wide, a
-    swatch spanning a key's row beside the words it keys, a tile
-    whose words take what its own switch leaves them, and a tile setting its
-    well beside its words on a phone.
+    Each set of tracks a grid lays its items in, across or down, that no
+    count of equal tracks gives, under what it lays out, meaning a card's
+    band over its words, which take the rest of its height, a title bar
+    holding its title between two ends of one width, a rail of cards as many
+    abreast as stand at the 176-pixel spacing step, a compact card setting
+    its chart a little wider than the column beside it, as many equal
+    columns as the count a widget hands its grid, a drawing taking three
+    parts of its row beside the card telling it taking two, a glyph beside
+    the words it heads, an index of tables setting what a table is and what
+    one of its rows is beside a narrow column for each of the count of keys
+    it marks, the same index on a narrow column with the second of those
+    dropped, a ledger setting each place's head in one column of a single
+    width beside its columns, a card leading with a mark beside the words
+    the mark heads, a count beside the heading it counts against, the
+    palette's card setting its swatch beside its words, the swatch's name
+    above room for its color and its hex at its foot, two columns each as
+    wide as what it holds, such as the chips of a side of a fresh clone
+    standing in an arc, a plate setting the drawing of a row beside its
+    words and a count, the palette's rows setting each row's name beside its
+    bands, the same plate on a narrow column with the count beneath, a
+    question of the fetch's lanes setting its icon beside its words and its
+    two answers, a row of settings that takes as many columns as its width
+    holds, each at least eight times the 24-pixel spacing step wide, the
+    places a fresh clone keeps its data in, two for each side either side of
+    a narrow gutter, a step of the fetch's lanes setting its icon beside its
+    words, a line of a role's card setting its scheme's name, the role drawn
+    small, the color it takes, and its contrast, a swatch spanning a key's
+    row beside the words it keys, a tile whose words take what its own
+    switch leaves them, the palette's card setting its name over its mix
+    over its meters, a gauge's card setting each fact's label beside its
+    value, the calendar's year and the year a week opens in beside its seven
+    days, the same calendar narrowed, the ring map's list beside its coast,
+    a pass's row setting its number beside its bar and its distance, a count
+    of pass numbers beside the places it covers, and a tile setting its well
+    beside its words on a phone.
     """
 
     grows: frozendict[str, str] = frozendict(
@@ -1023,36 +1236,68 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     measures: frozendict[str, str] = frozendict(
         {
-            "ask-words"   : "40ch",
-            "beneath"     : "calc(100% + var(--tm-space-10))",
-            "bleed"       : "calc(50% - 50vw)",
-            "depths-rise" : "min(384px, 40vh)",
-            "hero-said"   : "clamp(17.6px, 2.2vw, 24px)",
-            "hero-text"   : "clamp(18.4px, 2.2vw, 25.6px)",
-            "hero-words"  : "30ch",
-            "lead"        : "min(100%, 480px)",
-            "letter"      : "calc(50% + 13px)",
-            "letter-near" : "calc(50% + 10px)",
-            "orbit"       : "min(100%, 560px)",
-            "under-bar"   : "calc(var(--vp-nav-height) + var(--tm-space-10))",
-            "window"      : "100vw",
-            "wordmark"    : "min(512px, 86%)"
+            "ask-words"           : "40ch",
+            "beneath"             : "calc(100% + var(--tm-space-10))",
+            "bleed"               : "calc(50% - 50vw)",
+            "calendar-day"        : "42px",
+            "calendar-day-narrow" : "38px",
+            "calendar-gap"        : "2px",
+            "calendar-gap-narrow" : "1px",
+            "chart-key"           : "4.6%",
+            "depths-rise"         : "min(384px, 40vh)",
+            "flood"               : "999px",
+            "hero-said"           : "clamp(17.6px, 2.2vw, 24px)",
+            "hero-text"           : "clamp(18.4px, 2.2vw, 25.6px)",
+            "hero-words"          : "30ch",
+            "lead"                : "min(100%, 480px)",
+            "letter"              : "calc(50% + 13px)",
+            "letter-near"         : "calc(50% + 10px)",
+            "line"                : "1lh",
+            "line-hang"           : "calc(var(--tm-space-24) + 2ch)",
+            "line-turn"           : "2ch",
+            "orbit"               : "min(100%, 560px)",
+            "ring-key"            : "12.8px",
+            "schedule-chip" : "calc(var(--tm-schedule-side) - 2 * var(--tm-space-14))",
+            "schedule-side" : "256px",
+            "sea"           : "min(42%, 236px)",
+            "station-card"  : "min(320px, calc(100vw - 24px))",
+            "step-card"     : "min(344px, calc(100vw - 24px))",
+            "three-lines"   : "calc(3lh + var(--tm-space-8))",
+            "two-lines"     : "calc(2lh + var(--tm-space-4))",
+            "under-bar"     : "calc(var(--vp-nav-height) + var(--tm-space-10))",
+            "window"        : "100vw",
+            "wordmark"      : "min(512px, 86%)"
         }
     )
     """
     Each length a widget lays itself out by that grows with the window or
     its words rather than standing at a step of a scale, under what it
-    measures, meaning how wide the front page's question runs, how far
-    below the foot of the box it hangs from a readout stands, the margin
-    that carries a band out to the window's edges, how high the water at the
-    foot of the front page rises, which the page ends as far past its last
-    words as, the size of the front page's tagline and of the words beneath
-    it, how wide those words run, how far past its swatch's middle a
-    length's letter stands in a key and on a phone, how wide the card naming
-    the section the orbit last read stands, how wide the orbit is drawn
-    wherever its column has room, how far down the window a part that
-    stays in view stands, just beneath the bar, the window's width, and how
-    wide the wordmark stands.
+    measures, meaning how wide the front page's question runs, how far below
+    the foot of the box it hangs from a readout stands, how tall the
+    calendar's days stand and how far apart, in a wide calendar and in a
+    narrow one, how far up the gauge map's key stands from its foot, clear
+    of the rail, the margin that carries a band out to the window's edges,
+    how high the water at the foot of the front page rises, which the page
+    ends as far past its last words as, how far a shadow spreads to cover
+    the whole of the part it lies across or the page around it, the size of
+    the front page's tagline and of the words beneath it, how wide those
+    words run, how far past its swatch's middle a length's letter stands in
+    a key and on a phone, how tall one line of words stands, which the hint
+    of First Soundings' window keeps while it is empty and the steps of the
+    ring map's key stand at, how far a line of the command line hangs its
+    turned rows in past the gutter, how far its first row reaches back out
+    over the hang, how wide the card naming the section the orbit last read
+    stands, how wide the orbit is drawn wherever its column has room, how
+    far the ring map's key stands in from the map's corner, which a card
+    naming a place keeps clear of as well, how wide the chip naming a
+    schedule widget's gauge stands inside the column the ring map sets
+    beside its coast and its padding, how wide that column stands, how wide
+    the Station Catalog's key stands on the sea of its chart, how wide a
+    gauge's card stands and a step's card, each short of the window by a
+    margin either side on a phone, the room of three lines and of two that a
+    reading of the Station Catalog's foot keeps, with the gaps between them,
+    how far down the window a part that stays in view stands, just beneath
+    the bar, the window's width, and how wide the wordmark stands.
     """
 
     palette: Palette = Field(default_factory=Palette.shipped, exclude=True)
@@ -1097,14 +1342,18 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     defaults: ClassVar[dict[str, str]] = {
         "color-vp-border"  : "--vp-input-border-color",
         "color-vp-code"    : "--vp-code-block-bg",
+        "color-vp-danger"  : "--vp-c-danger-1",
+        "color-vp-inline"  : "--vp-code-bg",
         "color-vp-inverse" : "--vp-c-neutral-inverse",
         "color-vp-switch"  : "--vp-input-switch-bg-color",
         "shadow-vp-1"      : "--vp-shadow-1"
     }
     """
     The default theme's own values a widget reads where it takes the look
-    of one of the default theme's own parts, under the theme variable of
-    Tailwind's each maps onto.
+    of one of the default theme's own parts, such as its danger red, which
+    marks a name the analysis graph does not declare since the palette
+    declares no red of its own, or the ground of its inline code, under the
+    theme variable of Tailwind's each maps onto.
     """
 
     handed: ClassVar[dict[str, str]] = {
@@ -1114,20 +1363,28 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "background-image-band" : "--tm-band",
         "color-accent"          : "--tr-accent",
         "color-hue"             : "--tm-hue",
+        "color-hue-base"        : "--tm-hue-base",
+        "color-hue-ink"         : "--tm-hue-ink",
+        "color-hue-pocket"      : "--tm-hue-pocket",
+        "color-hue-text"        : "--tm-hue-text",
         "grid-column-spanned"   : "--tm-span",
+        "grid-row-placed"       : "--tm-row",
         "height-narrow"         : "--tm-narrow-down",
         "height-wide"           : "--tm-wide-down",
         "inset-narrow-left"     : "--tm-narrow-left",
         "inset-narrow-top"      : "--tm-narrow-top",
+        "inset-portion"         : "--tm-portion",
         "inset-wide-left"       : "--tm-wide-left",
         "inset-wide-top"        : "--tm-wide-top",
         "scale-narrow"          : "--tm-narrow-scale",
         "scale-wide"            : "--tm-wide-scale",
+        "translate-along"       : "--tm-along",
         "translate-narrow-x"    : "--tm-narrow-x",
         "translate-narrow-y"    : "--tm-narrow-y",
         "translate-wide-x"      : "--tm-wide-x",
         "translate-wide-y"      : "--tm-wide-y",
         "width-narrow"          : "--tm-narrow-across",
+        "width-portion"         : "--tm-portion",
         "width-wide"            : "--tm-wide-across"
     }
     """
@@ -1136,16 +1393,28 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     meaning the shape a drawing holds where its box takes its own height,
     the band of hues a group of entries runs through, the accent a drawing
     paints its marks in, which the words beside it take, the hue an entry of
-    a widget is drawn in, how many columns of a grid a group spans, and,
+    a widget is drawn in, beside the palette color that hue is shown from
+    and that color's step for words where the entry takes all three, the ink
+    and the pocket a widget mixes from that hue for its words and for a
+    folder it opens, how many columns of a grid a group spans, the row a
+    part is placed in, the share of a bar a part fills or stands past, how
+    far along a bar a part stands, such as a tick on the palette's bar, and,
     for a widget that places each of its parts itself once in a wide column
-    and once in a narrow one, the shape its box takes, where
-    each part rests inside it and how wide and high it stands there, and how
-    far each part moves across and down from there and the scale it stands
-    at.
+    and once in a narrow one, the shape its box takes, where each part rests
+    inside it and how wide and high it stands there, and how far each part
+    moves across and down from there and the scale it stands at.
     """
 
     keywords: ClassVar[dict[str, str]] = {
-        "color-black"    : "black",
+        "color-black" : "black",
+        "color-water" : (
+            "light-dark(color-mix(in srgb, var(--tm-toronto) var(--tm-share-9), "
+            "var(--tm-page)), color-mix(in srgb, var(--tm-toronto) "
+            "var(--tm-share-22), var(--tm-page)))"
+        ),
+        "color-white"    : "white",
+        "ease-in"        : "ease-in",
+        "ease-steady"    : "linear",
         "font-system"    : "system-ui, -apple-system, 'Segoe UI', sans-serif",
         "leading-normal" : "normal",
         "radius-icon"    : "22%",
@@ -1154,10 +1423,40 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     Each keyword a widget sets in place of a step, declared under the name
     of the theme variable of Tailwind's it takes, meaning the black a drawn
-    window's chrome is shaded toward, the reader's own interface face, which
-    a browser sets its chrome in, the line height a face sets its words at
-    by its own measure, the share of its side an app's icon rounds its
-    corners by, and the corners of a pill, rounded past half of any box.
+    window's chrome is shaded toward, the water a map lays under its coast,
+    Toronto washed into the page, which the words set on a map take as their
+    halo, the white the palette's bar runs to from it, the curve a part
+    leaving the ring map speeds away along, the curve a part runs along at
+    one speed, such as a lane's dot fading and the run's bar filling, the
+    reader's own interface face, which a browser sets its chrome in, the
+    line height a face sets its words at by its own measure, the share of
+    its side an app's icon rounds its corners by, and the corners of a
+    pill, rounded past half of any box.
+    """
+
+    spanned: ClassVar[dict[str, str]] = {
+        name: length
+        for width in ("", "-narrow")
+        for name, length in (
+            (
+                f"height-weeks{width}",
+                f"calc(var(--tm-count) * (var(--tm-calendar-day{width}) "
+                f"+ var(--tm-calendar-gap{width})) - var(--tm-calendar-gap{width}))"
+            ),
+            (
+                f"translate-slid{width}",
+                f"calc(var(--tm-slid) * -1 * (var(--tm-calendar-day{width}) "
+                f"+ var(--tm-calendar-gap{width})))"
+            )
+        )
+    }
+    """
+    The lengths a widget works out from the count of rows it hands its parts
+    through `--tm-count` and the share of a row they have still to slide
+    through `--tm-slid`, under the theme variable of Tailwind's each maps
+    onto, meaning how tall the calendar's weeks stand, its days and the gaps
+    between them, and how far they slide while its window glides, in a wide
+    calendar and in a narrow one, each written into the theme as its value.
     """
 
     themed: ClassVar[dict[str, str]] = {
@@ -1175,7 +1474,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "spacing-em"     : "em",
         "stroke-width"   : "stroke",
         "text"           : "text",
-        "text-em"        : "em",
+        "text-decoration-thickness": "stroke",
+        "text-em"               : "em",
         "text-underline-offset" : "space",
         "tracking"              : "tracking"
     }
@@ -1284,11 +1584,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 f"--{key}": f"calc(var({name}) * var(--tm-space-1))"
                 for key, name in self.counted.items()
             }
+            | {f"--{key}": length for key, length in self.spanned.items()}
             | {f"--breakpoint-{width:g}": f"{width:g}rem" for width in self.breakpoints}
             | {f"--container-{width:g}": f"{width:g}px" for width in self.containers}
             | {
-                f"--grid-template-columns-{name}": columns
-                for name, columns in self.grids.items()
+                f"--grid-template-{axis}-{name}": tracks
+                for name, tracks in self.grids.items()
+                for axis in ("columns", "rows")
             }
             | {
                 f"--shadow-{name}": shadow
@@ -1360,45 +1662,66 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return cls(
             breakpoints = [40, 48, 60, 80],
-            containers  = [460, 520, 600, 640],
-            ems = [0.05, 0.1, 0.22, 0.32, 0.4, 0.6, 0.66, 0.75, 0.84, 1.2, 1.5, 5],
-            enlargements = [108, 125, 180],
-            leadings = [1, 1.05, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.75],
-            opacities = [0, 16, 22, 28, 30, 35, 40, 50, 55, 60, 62, 75, 100],
-            radii     = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 20],
-            shares    = [
-                5, 6, 8, 9, 15, 16, 18,
-                22, 26, 30, 34, 36, 40,
-                50, 52, 55, 60, 70, 78
+            containers  = [380, 460, 480, 520, 600, 640, 660],
+            ems         = [
+                0.04, 0.05, 0.1, 0.2, 0.22, 0.24, 0.28, 0.3,
+                0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
+                0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
+            ],
+            enlargements = [15, 40, 108, 110, 125, 130, 170, 180],
+            leadings     = [
+                1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35,
+                1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75
+            ],
+            opacities = [
+                0, 7, 10, 12, 16, 18, 20,
+                22, 25, 28, 30, 32, 35,
+                38, 40, 45, 50, 55, 60,
+                62, 70, 75, 85, 90, 100
+            ],
+            radii  = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 18, 20],
+            shares = [
+                4, 5, 6, 7, 8, 9, 10, 11,
+                12, 14, 15, 16, 17, 18, 20, 22,
+                24, 26, 30, 32, 34, 35, 36,
+                38, 40, 42, 45, 48, 50, 52,
+                55, 58, 60, 70, 72, 78, 90
             ],
             sizes = [
-                8.5, 9.6, 10, 10.24, 11, 11.2, 11.5,
-                11.84, 12, 12.5, 12.8, 13, 13.12, 13.6,
-                13.76, 14, 14.08, 14.4, 14.5, 14.72, 15,
-                15.2, 15.68, 16, 17, 19.2, 20, 21,
+                8, 8.32, 8.5, 8.8, 8.96, 9.5, 9.6, 9.8,
+                9.92, 10, 10.24, 10.5, 11, 11.2, 11.5, 11.52,
+                11.8, 11.84, 12, 12.16, 12.48, 12.5, 12.8, 13,
+                13.12, 13.4, 13.5, 13.6, 13.76, 14, 14.08, 14.4,
+                14.5, 14.72, 15, 15.2, 15.68, 16, 17,
+                18, 18.56, 19, 19.2, 19.5, 20, 21,
                 24, 25, 26, 27, 30, 32, 46
             ],
             spaces = [
-                0, 0.5, 1, 1.5, 1.6, 2, 2.4, 3,
-                3.2, 4, 4.8, 5, 5.5, 5.6, 6, 6.4,
+                0, 0.5, 0.8, 1, 1.4, 1.5, 1.6, 1.8,
+                1.92, 2, 2.2, 2.4, 3, 3.2, 3.5, 3.52,
+                4, 4.5, 4.8, 5, 5.5, 5.6, 6, 6.4,
                 7, 7.2, 8, 8.8, 9, 9.6, 10, 10.4,
-                11, 11.2, 12, 12.8, 13, 13.6, 14, 14.4,
-                15, 16, 18, 20, 22, 22.4, 24, 25.6,
-                26, 28, 28.8, 30, 31, 32, 34, 35.2,
-                36, 40, 42, 44, 46, 48, 50, 52,
-                54, 56, 58, 64, 68, 72, 74,
-                76, 80, 84, 88, 92.8, 96, 112,
-                144, 150, 152, 168, 176, 304, 368,
+                11, 11.2, 12, 12.5, 12.8, 13, 13.6, 14,
+                14.4, 15, 15.2, 16, 17, 17.6, 18, 19,
+                19.6, 20, 21, 22, 22.4, 24, 25, 25.6,
+                26, 27, 28, 28.8, 30, 31, 32, 34,
+                35.2, 36, 38, 40, 42, 43, 44, 45,
+                46, 48, 48.6, 49, 50, 52, 53.6, 54,
+                54.4, 56, 57, 58, 62.4, 64, 66,
+                68, 70, 72, 73, 74, 76, 78,
+                80, 84, 88, 92, 92.8, 96, 104,
+                112, 121, 128, 140, 144, 150, 152,
+                160, 168, 170, 176, 204, 304, 368,
                 480, 544, 688, 704, 736, 912, 1280
             ],
             strokes = [
-                0.75, 0.9, 1, 1.15, 1.2, 1.25, 1.3,
-                1.4, 1.5, 1.6, 1.7, 1.75, 1.8,
-                2, 2.2, 2.25, 2.4, 2.5, 3,
-                3.25, 3.5, 4, 5, 8, 9
+                0.75, 0.9, 1, 1.1, 1.15, 1.2, 1.25, 1.3,
+                1.4, 1.5, 1.6, 1.7, 1.75, 1.8, 2, 2.2,
+                2.25, 2.3, 2.4, 2.5, 2.6, 2.75, 2.8, 3,
+                3.25, 3.5, 4, 4.5, 5, 5.5, 8, 9
             ],
-            trackings = [0, 0.01, 0.04, 0.05, 0.06, 0.1],
-            weights   = [400, 500, 600, 700, 760, 800]
+            trackings = [0, 0.01, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12],
+            weights   = [300, 400, 500, 600, 700, 760, 800]
         )
 
     @model_validator(mode="after")

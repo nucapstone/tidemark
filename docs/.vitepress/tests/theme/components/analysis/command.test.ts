@@ -4,7 +4,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import * as analysis           from '../../../../lib/shared/analysis/graph.ts'
-import { AnalysisGraph }       from '../../../../theme/components/analysis/graph.ts'
+import { AnalysisGraph }       from '../../../../theme/components/analysis/graph.tsx'
 import { after, asking, test } from '../../../common/harness/mounting.ts'
 
 /**
@@ -14,25 +14,25 @@ import { after, asking, test } from '../../../common/harness/mounting.ts'
  */
 const graph = () => {
   const drawn = mount(AnalysisGraph, { attachTo: document.body })
-  const field = drawn.find<HTMLInputElement>('.tm-dag-line-field')
+  const field = drawn.find<HTMLInputElement>('input')
   return {
     field  : field,
     key    : (key: string) => field.trigger('keydown', { key }),
-    line   : () => drawn.find('.tm-dag-line'),
-    press  : (name: string) => drawn.find(`.tm-dag-plate [data-step="${name}"] .tm-dag-reach`)
+    line   : () => drawn.find('[role="group"]'),
+    press  : (name: string) => drawn.find(`.tr-dag [data-step="${name}"] .tr-dag-reach`)
       .trigger('pointerdown'),
-    ran    : () => drawn.find('.tm-dag-plate svg').attributes('data-run'),
-    reach  : (name: string, key: string) => drawn.find(`.tm-dag-plate [data-step="${name}"]`)
+    ran    : () => drawn.find('svg.tr-dag').attributes('data-run'),
+    reach  : (name: string, key: string) => drawn.find(`.tr-dag [data-step="${name}"]`)
       .trigger('keydown', { key }),
-    ret    : () => drawn.find('.tm-dag-line-return').trigger('click'),
-    stages : () => Object.fromEntries(drawn.findAll('.tm-dag-plate [data-step]')
+    ret    : () => drawn.find('button[aria-label="Run the command"]').trigger('click'),
+    stages : () => Object.fromEntries(drawn.findAll('.tr-dag [data-step]')
       .map(step => [step.attributes('data-step')!, step.attributes('data-run')])),
-    step   : (name: string) => drawn.find<HTMLElement>(`.tm-dag-plate [data-step="${name}"]`).element,
+    step   : (name: string) => drawn.find<HTMLElement>(`.tr-dag [data-step="${name}"]`).element,
     type   : (text: string) => field.setValue(text)
   }
 }
 
-const ghost = (): string => document.querySelector('.tm-dag-line-ghost')!.textContent!
+const ghost = (): string => document.querySelector('input')!.previousElementSibling!.textContent!
 
 describe('typing on the command line', () => {
   test('offers the step the typed letters begin behind them, first in name order', async () => {
@@ -86,7 +86,7 @@ describe('pressing a step', () => {
     await line.press('cycles')
     line.step('cycles').focus()
     await after(timing.DURATIONS.type * 'cycles'.length * 2 + timing.PAUSES.step)
-    expect(document.querySelector('.tm-step')).not.toBeNull()
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull()
   })
 
   test.for([

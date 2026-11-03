@@ -1,6 +1,6 @@
 import { everyValue }                               from '@tidemark/kit/chrome'
 import { Choice, Stack }                            from '@tidemark/kit/controls'
-import { DURATIONS }                                from '@tidemark/kit/drawing'
+import { DURATIONS, flag }                          from '@tidemark/kit/drawing'
 import { useElementBounding, useTimeoutFn }         from '@vueuse/core'
 import { tv }                                       from 'tailwind-variants/lite'
 import type { ComputedRef, Ref, StyleValue, VNode } from 'vue'
@@ -105,8 +105,8 @@ function mark(path: Path, { drawn, grips, held, peeked, sizes }: Holding): VNode
         peeked   : path === peeked.value,
         touch    : path === 'docs/assets/touch.svg'
       }).mark()}
-      data-held={kept ? '' : undefined}
-      data-peeked={path === peeked.value ? '' : undefined}
+      data-held={flag(kept)}
+      data-peeked={flag(path === peeked.value)}
       onClick={() => { held.value = path }}
       onPointerenter={() => { peeked.value = path }}
       onPointerleave={() => { peeked.value = undefined }}
@@ -130,7 +130,7 @@ function names({ held, peeked }: Holding, picking: Choice<Path>): VNode {
           <label
             {...mergeProps(picking.option(path), {
               'class'          : PARTS({ named: path === held.value ? 'checked' : looked ? 'peeked' : 'resting' }).name(),
-              'data-peeked'    : looked ? '' : undefined,
+              'data-peeked'    : flag(looked),
               'onFocusin'      : () => { peeked.value = path },
               'onFocusout'     : () => { peeked.value = undefined },
               'onPointerenter' : () => { peeked.value = path },
@@ -227,13 +227,13 @@ export const Emblems = defineComponent({
     const stage                = shallowRef<HTMLElement>()
     const { placed, tracking } = useSpot(kept, stage)
     return () => (
-      <div class={PARTS().base()} data-dragging={kept.grips[kept.held.value].dragging.value ? '' : undefined}>
+      <div class={PARTS().base()} data-dragging={flag(kept.grips[kept.held.value].dragging.value)}>
         <div class={PARTS().stage()} ref={stage}>
           {scene(kept)}
           <div
             class={PARTS({ tracking: tracking.value }).spot()}
-            data-placed={placed.value ? '' : undefined}
-            data-tracking={tracking.value ? '' : undefined}
+            data-placed={flag(placed.value !== undefined)}
+            data-tracking={flag(tracking.value)}
             style={placed.value}
           >
             {handle(kept)}

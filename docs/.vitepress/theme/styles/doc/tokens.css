@@ -1,6 +1,34 @@
-/* The hue a widget hands each part it draws, which the shape language's utilities read, registered
-   so a sheet reads it as a declared property. */
-@property --tm-hue {
+/* The palette color an entry's hue is shown from, which the shape language's utilities and a
+   drawing's marks read, registered so a sheet reads it as a declared property beside the hue the
+   kit's sheet registers. */
+@property --tm-hue-base {
+  syntax   : '*';
+  inherits : true;
+}
+
+/* The way a deck last moved, forward as one and back as minus one, which the card arriving and the
+   card leaving slide along. */
+@property --tm-going {
+  syntax   : '*';
+  inherits : true;
+}
+
+/* The color a rule runs through between black and white, registered as a color so a newly handed
+   one glides in as the rule's middle. */
+@property --tm-middle {
+  syntax        : '<color>';
+  inherits      : false;
+  initial-value : transparent;
+}
+
+/* The hue of the second value a pier's two gauges hold, which rings its pin on the Station Catalog's
+   chart, and how far along the coast a pin stands, which delays its hue as a column's hues sweep in. */
+@property --tm-catalog-ring {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-catalog-sweep {
   syntax   : '*';
   inherits : true;
 }

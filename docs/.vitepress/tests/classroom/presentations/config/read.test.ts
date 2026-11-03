@@ -15,7 +15,7 @@ describe('the list of what a build read', () => {
     const modules  = [path.join(ROOT, 'docs/classroom/presentations/1.0/index.ts')]
     bundled.call({ emitFile, getModuleIds: () => modules.values() })
     expect(JSON.parse(emitFile.mock.calls[0]![0].source)).toEqual(expect.arrayContaining([
-      'docs/.vitepress/theme/components/identity/faces/faces.ts',
+      'docs/.vitepress/theme/shared/marks.ts',
       'docs/.vitepress/theme/tailwind/site.css',
       'docs/classroom/presentations/1.0/index.ts',
       'docs/classroom/presentations/config/vite.config.ts',

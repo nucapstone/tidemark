@@ -29,3 +29,49 @@ it('sets each child of a box under wide-children as a block across the box at it
 it('grows a mark by a declared step rather than a written percentage', async () => {
   expect(await built('scale-125')).toContain('--tw-scale-x: var(--tm-scale-125);')
 })
+
+it('lays nothing beneath a frame on the sheer surface, and the raised ground wherever the surface is unset', async () => {
+  expect(await built('on-sheer')).toContain('background-color: var(--tm-on-sheer, var(--tm-raised));')
+})
+
+it.each([
+  { candidate: 'raised-fill-link/7', rule: 'fill: color-mix(in srgb, var(--tm-link) var(--tm-share-7), var(--tm-raised));' },
+  { candidate: 'raised-stroke-ink/72', rule: 'stroke: color-mix(in srgb, var(--tm-ink) var(--tm-share-72), var(--tm-raised));' },
+  { candidate: 'raised-edge-ink/24', rule: 'border-color: color-mix(in srgb, var(--tm-ink) var(--tm-share-24), var(--tm-raised));' },
+  { candidate: 'raised-text-ink/50', rule: 'color: color-mix(in srgb, var(--tm-ink) var(--tm-share-50), var(--tm-raised));' },
+  { candidate: 'raised-stop-link/50', rule: 'stop-color: color-mix(in srgb, var(--tm-link) var(--tm-share-50), var(--tm-raised));' },
+  { candidate: 'raised-from-ink/72', rule: '--tw-gradient-from: color-mix(in srgb, var(--tm-ink) var(--tm-share-72), var(--tm-raised));' },
+  { candidate: 'raised-to-link/50', rule: '--tw-gradient-to: color-mix(in srgb, var(--tm-link) var(--tm-share-50), var(--tm-raised));' }
+])('mixes $candidate into the raised surface at a declared share', async ({ candidate, rule }) => {
+  expect(await built(candidate)).toContain(rule)
+})
+
+it('marks a gradient’s stop in one color', async () => {
+  expect(await built('stop-link')).toContain('stop-color: var(--tm-link);')
+})
+
+it('rims a card along its gradient’s two colors over a ground mixed into the raised surface', async () => {
+  expect(await built('rimmed-link/7')).toContain(
+    'padding-box, linear-gradient(135deg, var(--tw-gradient-from), var(--tw-gradient-to)) border-box;'
+  )
+})
+
+it('dashes a line drawn as a ground in a color mixed into the raised surface', async () => {
+  expect(await built('dashes-ink/24')).toContain(
+    'repeating-linear-gradient(90deg, color-mix(in srgb, var(--tm-ink) var(--tm-share-24), var(--tm-raised)) 0'
+  )
+})
+
+it('rings a box one stroke wide in a color laid over the clear at a declared share', async () => {
+  expect(await built('haloed-ink/30')).toContain('--tw-ring-color: color-mix(in srgb, var(--tm-ink) var(--tm-share-30), transparent);')
+})
+
+it('runs a rule from black through the middle a widget hands it to white, in oklch', async () => {
+  expect(await built('ramped')).toContain(
+    'background: linear-gradient(to right in oklch, var(--tm-color-black), var(--tm-middle), var(--tm-color-white));'
+  )
+})
+
+it('rounds a layer at the corners of the part it lies on', async () => {
+  expect(await built('corners-inherit')).toContain('border-radius: inherit;')
+})

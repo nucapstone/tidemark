@@ -3,19 +3,30 @@
    tone each length of `z = h + d` is painted in, the numerals on a numbered disc, and the
    lighting of one source in an error's frame. */
 /* A reading spreads out from a station in the moment's color, and the miss draws in on the mark
-   standing for the 404's own address, each built into a sheet only where a mark runs it. */
+   standing for the 404's own address, a run's ring closes round the step computing, and the dashes
+   of a lit edge travel along it, each built into a sheet only where a mark runs it. */
 @theme {
   --animate-tr-close  : tr-close var(--tm-time-miss) var(--tm-glide) forwards;
+  --animate-tr-round  : tr-round var(--tm-time-compute) linear forwards;
   --animate-tr-spread : tr-spread var(--tm-time-pulse) var(--tm-glide) forwards;
+  --animate-tr-travel : tr-travel var(--tm-time-travel) linear infinite;
 
   @keyframes tr-close {
     from { opacity: 1; scale: 1; }
     to   { opacity: 0; scale: 0.55; }
   }
 
+  @keyframes tr-round {
+    to { stroke-dashoffset: 0; }
+  }
+
   @keyframes tr-spread {
     from { opacity: 1; scale: 1; }
     to   { opacity: 0; scale: 2.4; }
+  }
+
+  @keyframes tr-travel {
+    to { stroke-dashoffset: -24; }
   }
 }
 
@@ -46,11 +57,49 @@
   stroke-linecap: round;
 }
 
+/* What a place a fresh clone keeps its data in holds, drawn in the hue of the side the place stands
+   on: a sheet washed in that side's color, the band across a table's head, a table's rules, the
+   paper showing above a folder, and the corner folded over a file. */
+@utility tr-clone-sheet {
+  fill            : color-mix(in srgb, var(--tm-hue-base) var(--tm-share-9), var(--tm-raised));
+  stroke          : var(--tm-hue);
+  stroke-width    : var(--tm-stroke-1\.2);
+  stroke-linejoin : round;
+}
+
+@utility tr-clone-band { fill: color-mix(in srgb, var(--tm-hue) var(--tm-share-38), transparent); }
+
+@utility tr-clone-rule {
+  fill         : none;
+  stroke       : color-mix(in srgb, var(--tm-hue) var(--tm-share-55), transparent);
+  stroke-width : var(--tm-stroke-1);
+}
+
+@utility tr-clone-paper {
+  fill            : var(--tm-raised);
+  stroke          : color-mix(in srgb, var(--tm-hue) var(--tm-share-60), transparent);
+  stroke-width    : var(--tm-stroke-1);
+  stroke-linejoin : round;
+}
+
+@utility tr-clone-fold {
+  fill            : none;
+  stroke          : var(--tm-hue);
+  stroke-width    : var(--tm-stroke-1\.2);
+  stroke-linejoin : round;
+}
+
 @utility tr-coast {
   @apply pen-sand stroke-0.75;
   stroke-opacity : 0.8;
   vector-effect  : non-scaling-stroke;
 }
+
+/* The land a map of the coast lays over its water, left as the page. */
+@utility tr-coast-land { fill: var(--tm-page); }
+
+/* The water a map of the coast lays under its land. */
+@utility tr-coast-sea { fill: var(--tm-color-water); }
 
 @utility tr-cone { stroke: none; }
 
@@ -146,6 +195,148 @@
   fill-opacity : 0.2;
 
   &[data-on] { fill-opacity: 1; }
+}
+
+/* The analysis graph, whose steps a reader lights and a run stages through the attributes the
+   drawing carries. A lit drawing sets back every step and edge the held step does not touch and
+   runs each edge it does touch in dashes that travel while the site's drawings play. A run sets
+   back every step it leaves out, rules each it has yet to reach in dashes, rings the step computing
+   as a shadow in that step's own hue lifts it, and fills each it has computed, every edge into a
+   step it has reached coming up at full strength. */
+@utility tr-dag {
+  & .tr-dag-step:is([data-on='1'], :focus-visible) .tr-dag-box { stroke-width: var(--tm-stroke-2); }
+
+  & .tr-dag-step[data-on='1'] .tr-dag-box { stroke: var(--tm-quiet); }
+
+  & .tr-dag-step:focus-visible .tr-dag-box { stroke: var(--tm-link); }
+
+  &[data-lit='1'] {
+    & .tr-dag-step[data-near='0'] { opacity: var(--tm-opacity-20); }
+
+    & :is(.tr-dag-edge, .tr-dag-sill)[data-near='0'] { opacity: var(--tm-opacity-7); }
+
+    & .tr-dag-edge[data-near='1'] {
+      opacity          : var(--tm-opacity-100);
+      stroke-dasharray : var(--tm-dash-travel);
+
+      @variant motion-safe { animation: var(--animate-tr-travel); }
+
+      @variant paused { animation-play-state: paused; }
+    }
+  }
+
+  &[data-run='1'] {
+    & :is(.tr-dag-edge, .tr-dag-sill) { opacity: var(--tm-opacity-10); }
+
+    & .tr-dag-edge[data-run='lit'] { opacity: var(--tm-opacity-100); }
+
+    & .tr-dag-step[data-run='out'] { opacity: var(--tm-opacity-20); }
+
+    & .tr-dag-box { transition: fill var(--tm-time-fade) var(--tm-glide), stroke var(--tm-time-fade) var(--tm-glide); }
+
+    & [data-run='due'] .tr-dag-box {
+      stroke           : var(--tm-quiet);
+      stroke-dasharray : var(--tm-dash-gap);
+    }
+
+    & [data-run='now'] {
+      filter: drop-shadow(0 var(--tm-space-4) var(--tm-space-7) color-mix(in srgb, var(--tm-hue) var(--tm-share-42), transparent));
+    }
+
+    & :is([data-run='now'], [data-run='done']) .tr-dag-box {
+      stroke       : var(--tm-hue);
+      stroke-width : var(--tm-stroke-1\.8);
+    }
+
+    & [data-run='now'] .tr-dag-ring {
+      visibility : visible;
+      animation  : var(--animate-tr-round);
+    }
+
+    & [data-run='done'] .tr-dag-box { fill: color-mix(in srgb, var(--tm-hue) var(--tm-share-16), var(--tm-page)); }
+
+    & [data-run='done'] .tr-dag-name { font-weight: var(--tm-weight-700); }
+  }
+}
+
+/* A step's box on the page's ground, and the name inside it, set in the numerals' face. */
+@utility tr-dag-box {
+  fill         : var(--tm-page);
+  stroke       : var(--tm-rule);
+  stroke-width : var(--tm-stroke-1\.2);
+}
+
+@utility tr-dag-name {
+  @apply font-numerals;
+  fill              : var(--tm-ink);
+  dominant-baseline : central;
+}
+
+/* An edge, drawn round from the hue of the step it leaves into the hue of the step it reaches, and
+   the sill it lays on the border of each, both fading as a reader lights the drawing. */
+@utility tr-dag-edge {
+  fill            : none;
+  stroke-width    : var(--tm-stroke-3);
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+  opacity         : var(--tm-opacity-85);
+  transition      : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+/* The room around a step a reader may reach for, which draws nothing of its own. */
+@utility tr-dag-reach {
+  fill   : transparent;
+  cursor : pointer;
+}
+
+/* The ring a run draws once round the step computing, in that step's own hue, hidden until then. */
+@utility tr-dag-ring {
+  visibility        : hidden;
+  fill              : none;
+  stroke            : var(--tm-hue);
+  stroke-width      : var(--tm-stroke-2\.4);
+  stroke-dasharray  : var(--tm-dash-ring);
+  stroke-dashoffset : var(--tm-dash-ring);
+  stroke-linecap    : round;
+}
+
+@utility tr-dag-sill {
+  fill           : none;
+  stroke-width   : var(--tm-stroke-2\.6);
+  stroke-linecap : butt;
+  opacity        : var(--tm-opacity-90);
+  transition     : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+@utility tr-dag-step {
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : opacity, filter;
+  transition-timing-function : var(--tm-glide);
+
+  &:focus-visible { outline: none; }
+}
+
+/* The tide a held step raises, each step it came from washed in Cashmere's mark step and each it
+   ends up in in Toronto's, the warm wash mixed stronger on the light ground, where Cashmere reads
+   paler, beneath a dashed waterline in the margins beside the held row. */
+@utility tr-dag-tint {
+  stroke: none;
+
+  &[data-side='from'] {
+    fill: color-mix(in srgb, --theme(--color-sand) var(--tm-share-60), var(--tm-sunken));
+
+    @variant dark { fill: color-mix(in srgb, --theme(--color-sand) var(--tm-share-40), var(--tm-sunken)); }
+  }
+
+  &[data-side='into'] { fill: color-mix(in srgb, --theme(--color-trace) var(--tm-share-40), var(--tm-sunken)); }
+}
+
+@utility tr-dag-waterline {
+  fill             : none;
+  stroke           : var(--tm-quiet);
+  stroke-width     : var(--tm-stroke-1);
+  stroke-dasharray : var(--tm-dash-waterline);
+  opacity          : var(--tm-opacity-60);
 }
 
 @utility tr-datum { @apply pen-sand stroke-1.25 dash-datum; }
@@ -389,6 +580,97 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* A gauge a page draws, which a reader points at or tabs onto, in the hue of its kind. Its seat lifts
+   it off the shore in the page's ground, ringed in that hue half washed out and broken where NOAA has
+   removed the gauge, and under the pointer, the focus, or while its card is up the seat fills with the
+   hue a quarter strong and rings in it whole. A gauge a map lets a reader reach grows from its own
+   center while it is reached or its card is up, its reach staying the size it was drawn, so the pin
+   measures the same grown or not and its card never shifts, and the open gauge's ring thickens. On
+   the Station Catalog's chart, a pin the column leaves empty keeps a hollow, broken seat and a quiet
+   mark, and a pin holding a value fills its seat in that value's hue with its mark knocked out of it,
+   ringing a pier whose two gauges hold two values in the second, while each pin's hue arrives in the
+   order the pins run along the coast. A pin the lit value leaves out dims, a gauge a reader holds
+   wears a ring in the link, the gauge in focus one in the ink, and every other pin fades. */
+@utility tr-gauge {
+  cursor: pointer;
+
+  &.tr-anchor { --tm-hue: var(--tr-stand); }
+
+  &.tr-target { --tm-hue: var(--tr-accent); }
+
+  &[data-retired] .tr-seat { stroke-dasharray: var(--tm-dash-retired); }
+
+  &:is(:hover, :focus-visible) .tr-seat,
+  &[role='button'][data-open] .tr-seat {
+    fill   : color-mix(in srgb, var(--tm-hue) var(--tm-share-26), var(--tm-page));
+    stroke : var(--tm-hue);
+  }
+
+  &[role='button'] {
+    &:focus-visible { outline: none; }
+
+    > :not(.tr-reach) {
+      transform-box    : fill-box;
+      transform-origin : center;
+      transition       : transform var(--tm-time-move) var(--tm-glide);
+    }
+
+    &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(var(--tm-grown)); }
+
+    &[data-open] .tr-seat { stroke-width: var(--tm-stroke-1\.6); }
+  }
+
+  [data-catalog] & {
+    --tr-stand  : var(--tm-muted);
+    --tr-accent : var(--tm-muted);
+    --tr-ground : var(--tm-page);
+    transition  : opacity var(--tm-time-fade) var(--tm-glide);
+
+    .tr-seat {
+      fill                       : var(--tm-page);
+      stroke                     : var(--tm-muted);
+      stroke-dasharray           : var(--tm-dash-hollow);
+      stroke-width               : var(--tm-stroke-1);
+      transition-delay           : calc(var(--tm-catalog-sweep, 0) * var(--tm-time-settle));
+      transition-duration        : var(--tm-time-fade);
+      transition-property        : fill, stroke;
+      transition-timing-function : var(--tm-glide);
+    }
+  }
+
+  [data-catalog] &[data-held] {
+    --tr-stand  : var(--tm-page);
+    --tr-accent : var(--tm-page);
+    --tr-ground : var(--tm-hue);
+
+    .tr-seat {
+      fill             : var(--tm-hue);
+      stroke           : var(--tm-catalog-ring);
+      stroke-dasharray : none;
+    }
+  }
+
+  [data-catalog] &[data-split] .tr-seat { stroke-width: var(--tm-stroke-3); }
+
+  [data-catalog] &[data-dim] { opacity: var(--tm-opacity-22); }
+
+  [data-catalog] &[data-pinned] .tr-seat {
+    stroke           : var(--tm-link);
+    stroke-width     : var(--tm-stroke-2\.6);
+    stroke-dasharray : none;
+    paint-order      : stroke;
+  }
+
+  [data-catalog] &[data-open] .tr-seat {
+    stroke           : var(--tm-ink);
+    stroke-width     : var(--tm-stroke-2\.4);
+    stroke-dasharray : none;
+    paint-order      : stroke;
+  }
+
+  [data-catalog] &[data-faded] { opacity: var(--tm-opacity-20); }
+}
+
 @utility tr-gauge-anchor { @apply fill-stand stroke-stand; }
 
 @utility tr-gauge-retired { @apply fill-ground stroke-faint; }
@@ -516,6 +798,17 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* The half swath's glyph, two diamonds of the lattice with the overlap washed. */
+@utility tr-pair-cell {
+  @apply fill-accent;
+  fill-opacity: var(--tm-opacity-62);
+}
+
+@utility tr-pair-edge {
+  @apply pen-accent stroke-1;
+  stroke-linejoin: round;
+}
+
 @utility tr-pin { @apply stroke-leg stroke-1 fill-accent; }
 
 @utility tr-pulse {
@@ -540,6 +833,17 @@
   fill-opacity: 0.08;
 }
 
+/* The seat a gauge a page draws stands on, in the page's ground ringed in the gauge's hue half washed
+   out, which the gauge paints again while a reader reaches it. */
+@utility tr-seat {
+  fill                       : var(--tm-page);
+  stroke                     : color-mix(in srgb, var(--tm-hue) var(--tm-share-45), transparent);
+  stroke-width               : var(--tm-stroke-1);
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : fill, stroke, stroke-width;
+  transition-timing-function : var(--tm-glide);
+}
+
 @utility tr-sensor { @apply solid-stand; }
 
 @utility tr-serif {
@@ -552,6 +856,14 @@
   @apply pen-faint stroke-3.25;
   stroke-linecap : butt;
   stroke-opacity : 0.3;
+}
+
+/* The shore a map of the coast draws, which a reader's pointer passes through to the gauges on it,
+   its line half faded. */
+@utility tr-shore {
+  pointer-events: none;
+
+  & .tr-ground { stroke-opacity: 0.3; }
 }
 
 @utility tr-station {
@@ -570,6 +882,12 @@
     stroke       : var(--tm-link);
     stroke-width : var(--tm-stroke-3);
   }
+}
+
+/* The seam between two steps of the bar the half swath's key entry shows. */
+@utility tr-steps-seam {
+  @apply stroke-accent stroke-1;
+  stroke-opacity: var(--tm-opacity-30);
 }
 
 @utility tr-swath { stroke: none; }

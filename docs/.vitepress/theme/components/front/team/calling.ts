@@ -1,5 +1,5 @@
-import { touching }                                 from '@tidemark/kit/chrome'
-import { DURATIONS, PAUSES }                        from '@tidemark/kit/drawing'
+import { touching }                from '@tidemark/kit/chrome'
+import { DURATIONS, flag, PAUSES } from '@tidemark/kit/drawing'
 import {
   onClickOutside,
   usePreferredReducedMotion,
@@ -91,7 +91,7 @@ export class Calling {
   call(index: number): Record<string, unknown> {
     return {
       'data-call'    : '',
-      'data-lit'     : this.lit.value === index || this.held.value === index ? '' : undefined,
+      'data-lit'     : flag(this.lit.value === index || this.held.value === index),
       onPointerenter : (event: PointerEvent) => {
         if (touching(event)) return
         this.#unlighting.stop()
@@ -125,10 +125,10 @@ export class Calling {
     const held = this.held.value === index
     const lit  = this.lit.value === index
     return {
-      'data-dimmed'  : this.said.value !== 'rest' && !held && !lit ? '' : undefined,
-      'data-held'    : held ? '' : undefined,
-      'data-landed'  : held && this.#landing.ready.value ? '' : undefined,
-      'data-lit'     : lit ? '' : undefined,
+      'data-dimmed'  : flag(this.said.value !== 'rest' && !held && !lit),
+      'data-held'    : flag(held),
+      'data-landed'  : flag(held && this.#landing.ready.value),
+      'data-lit'     : flag(lit),
       onClick        : (event: MouseEvent) => { this.#press(event, index) },
       onFocusin      : () => {
         this.show(this.#layout.sideOf(index))

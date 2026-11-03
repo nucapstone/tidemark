@@ -1,6 +1,7 @@
 import { PAUSED }               from '@tidemark/kit/motion'
 import { describe, expect, it } from 'vitest'
 
+import { THEMED }           from '../../common/drawing/drawn.ts'
 import { Sheet }            from '../../common/sheet/sheet.ts'
 import { WRITTEN, sheetAt } from '../../common/sheet/written.ts'
 
@@ -12,15 +13,27 @@ const classesOf = (rules: Sheet['rules']): string[][] => rules.map(rule => rule.
 
 const SHEETS = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 /**
- * Every rule of the site's sheets that holds an animation under the attribute
- * the site's pause sets on the root.
+ * Every rule of the site's sheets and of the drawings' sheet the site serves.
  */
-const HELD = SHEETS.rules.filter(rule => rule.attributes.some(({ name }) => name === PAUSED)
+const RULES = [...SHEETS.rules, ...THEMED.rules]
+/**
+ * Each theme variable of the drawings' sheet naming an animation that runs
+ * for good, which a mark's rule reads in place of the animation itself.
+ */
+const FOREVER = new Set(THEMED.rules.flatMap(rule => rule.declared)
+  .filter(one => one.name.startsWith('--animate-') && one.loops).map(one => one.name))
+/**
+ * Every rule of those sheets that holds an animation under the attribute the
+ * site's pause sets on the root.
+ */
+const HELD = RULES.filter(rule => rule.attributes.some(({ name }) => name === PAUSED)
   && rule.declared.some(one => one.name === 'animation-play-state'))
 /**
- * Every rule of the site's sheets that runs an animation for good.
+ * Every rule of those sheets that runs an animation for good, itself or
+ * through a theme variable.
  */
-const LOOPING = SHEETS.rules.filter(rule => rule.declared.some(one => one.loops))
+const LOOPING = RULES.filter(rule => rule.declared.some(one => one.loops && !FOREVER.has(one.name)
+  || one.name === 'animation' && one.reads.some(read => FOREVER.has(read))))
 
 describe('a tile of a key set out in tiles the keyboard’s focus stands on', () => {
   it('rings in the paint of its own marks, and only where the browser shows the focus', () => {

@@ -127,9 +127,9 @@ def test_a_mark_weighed_at_no_declared_stroke_is_refused():
     Asserts a mark whose weight is a stroke `strokes` does not declare is
     refused, since its utility would read nothing.
     """
-    shapes = SHIPPED.shapes.model_copy(update={"weights": {"trace": 2.6}})
+    shapes = SHIPPED.shapes.model_copy(update={"weights": {"trace": 2.7}})
 
-    with raises(ValidationError, match=r"no declared stroke holds \[2\.6\]"):
+    with raises(ValidationError, match=r"no declared stroke holds \[2\.7\]"):
         Values(**SHIPPED.model_dump(exclude={"properties"}) | {"shapes": shapes})
 
 
@@ -161,8 +161,11 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     leaving out the hairline, which a border draws.
     """
     assert SHIPPED.surfaces.shadows.keys() == {
-        "frame", "grasp", "groove", "handle", "handled", "lift", "picked",
-        "rim", "rise", "spotlight", "turn", "turned", "well", "window"
+        "frame", "grasp", "groove", "handle", "handled", "highlighted", "knob",
+        "knobbed", "knotted", "lift", "looked", "marked", "miniature", "parted",
+        "picked", "railed", "refused", "rim", "rise", "ruled",
+        "seam", "sighted", "spotlight", "stone", "stuck", "tagged",
+        "tread", "trough", "turn", "turned", "well", "window"
     }
 
 
@@ -356,14 +359,15 @@ def test_the_theme_clears_every_default_before_it_maps_a_value(theme: str):
 def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     """
     Asserts every custom property the theme reads is one the stylesheet
-    declares, one a widget hands the parts it draws, the count of columns a
-    widget hands its grid, or the display face the faces' sheet sets, so no
-    utility reads a value nothing sets.
+    declares, one a widget hands the parts it draws, the count of columns
+    or rows a widget hands its grid, the share of a row a widget's rows have
+    still to slide, or the display face the faces' sheet sets, so no utility
+    reads a value nothing sets.
     """
     set_elsewhere = [
         *Values.handed.values(),
         *Values.counted.values(),
-        "--tm-count",
+        "--tm-count", "--tm-slid",
         *(face.property for _, face in SHIPPED.faces)
     ]
     assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
