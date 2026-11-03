@@ -14,7 +14,7 @@ from importlib.metadata import version
 from importlib.util     import find_spec
 from json               import dumps
 from pathlib            import Path
-from polars             import DataFrame, col, read_parquet, scan_parquet
+from polars             import DataFrame, col, lit, read_parquet, scan_parquet
 from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
 from pytest             import MonkeyPatch, fixture, mark, param
@@ -380,6 +380,10 @@ def test_the_table_is_read_through_one_scan_of_every_file(
         param(
             [Position(-43.0, 172.0)],
             id = "a gauge south of the equator and east of Greenwich"
+        ),
+        param(
+            [Position(43.0, -68.0), Position(-62.0, -150.0)],
+            id = "a gauge farther south than another is north"
         )
     ]
 )
@@ -438,6 +442,37 @@ def test_near_reads_no_sample_where_it_is_given_no_gauge():
                .collect()
                .is_empty()
     )
+
+
+@mark.usefixtures("data")
+def test_near_pairs_a_gauge_only_with_the_samples_beside_it(monkeypatch: MonkeyPatch):
+    """
+    Asserts that the join `Samples.near` reads through leaves out a sample
+    more than twice the distance from a gauge in every direction, since the
+    pairs it makes are what the step holds in memory. A separation reading
+    every pair as no distance apart stands in, so the filter on the distance
+    keeps each pair the join makes.
+    """
+    gauge  = Position(43.0, -68.0)
+    tables = kept(
+        Level.L2,
+        (
+            sample(0.0, Level.L2, azimuth=azimuth, gauge=gauge, meters=meters)
+            for meters in (1_000, 11_000)
+            for azimuth in (0, 90, 180, 270)
+        )
+    )
+    monkeypatch.setattr(
+        samples,
+        "Position",
+        MagicMock(**{"return_value.separation.return_value": lit(0.0)})
+    )
+    paired = (
+        Samples.near(5_000, DataFrame([gauge]).with_row_index(KEY), tables)
+               .collect()
+    )
+
+    assert paired.height == 4
 
 
 def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
