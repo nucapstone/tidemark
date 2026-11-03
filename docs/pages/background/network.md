@@ -43,7 +43,7 @@ That surveyed elevation is the number ***Tidemark*** estimates for each [target]
 
 A surveyed gauge reports heights above NAVD 88, whereas the Weather Service's guidance gives the water level above mean lower low water (*MLLW*), one of the [tidal datums](https://tidesandcurrents.noaa.gov/datum_options.html) NOAA defines, which averages the lower of each day's two low tides. Correcting a forecast with a gauge therefore needs the offset between the two datums at that spot. Where a gauge stays wet through the whole tide, the team computed the offset from the gauge's own series with NOAA's [Tidal Analysis Datum Calculator](https://tidesandcurrents.noaa.gov/education/tech-assist/tools/). At Machias, where the site drains at low tide, they took it from NOAA's [VDatum](https://vdatum.noaa.gov/) model instead[^baranes2026].
 
-The two sources do not always agree. At Bath, which sits on a tidal river, the offset measured from the series came out **32 centimeters** smaller than the one VDatum gives, and the authors could not yet say whether the river, the model's resolution, or something else explains the gap. We take that as a caution for our own work, since a height moved from one datum to another carries whatever error the offset does.
+The two sources do not always agree. At the Bath gauge, on a tidal river, the observation-based offset was **32 centimeters** less than the modeled VDatum offset, and the authors report on page 10 that it remains uncertain whether river influence, insufficient model resolution, or some other cause explains the discrepancy[^baranes2026]. We take that as a caution for our own work, since a height moved from one datum to another carries whatever error the offset does.
 
 ## The Height From Orbit
 

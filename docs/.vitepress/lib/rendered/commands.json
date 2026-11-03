@@ -395,7 +395,7 @@
             "name": "tidemark present",
 
             "summary":
-                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.",
+                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
 
             "usage": "tidemark present [OPTIONS] NAME",
 
@@ -420,6 +420,19 @@
                     "help"       : "Build the talk even where its build is current.",
                     "left"       : "Off",
                     "name"       : "--rebuild",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The place to open the talk at, as `<slide>.<beat>` counted from one, or a slide alone at its first beat.",
+                    "left"       : "Optional",
+                    "name"       : "--slide",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -625,7 +638,7 @@
                     "flag"    : false,
 
                     "help":
-                        "A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water.",
+                        "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
 
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
@@ -637,7 +650,7 @@
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
-                            "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+                            "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
                     }
                 },
                 {

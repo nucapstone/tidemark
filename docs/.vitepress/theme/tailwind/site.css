@@ -10,6 +10,7 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/**/*.tsx';
+@source '../../lib/shared/offset/*.ts';
 @source '../shared/marks.ts';
 @source '../shared/*.tsx';
 @source '../components/heights/parts.ts';

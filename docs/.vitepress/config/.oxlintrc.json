@@ -13,7 +13,8 @@
             "files" : [
                 "**/kit/**/*.tsx", "**/theme/components/**/*.tsx",
                 "**/theme/shared/*.tsx", "**/theme/components/heights/parts.ts",
-                "**/lib/markdown/swatch.ts", "**/theme/shared/marks.ts"
+                "**/lib/markdown/swatch.ts", "**/lib/shared/offset/*.ts",
+                "**/theme/shared/marks.ts"
             ],
             "rules" : {
                 "better-tailwindcss/enforce-canonical-classes" : "error",

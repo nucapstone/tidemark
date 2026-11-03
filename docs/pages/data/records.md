@@ -9,7 +9,7 @@ Every request ***Tidemark*** sends to a public service is answered in that servi
 | **Service** | **Records** | **Documented At** |
 |---|---|---|
 | The NERACOOS ERDDAP | [`ErddapCatalog`](#erddapcatalog), [`ErddapDataset`](#erddapdataset), [`ErddapVariables`](#erddapvariables) | The [ERDDAP documentation](https://data.neracoos.org/erddap/information.html) on its `allDatasets` table and its `info` responses |
-| NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
+| NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsBenchmark`](#coopsbenchmark), [`CoopsSheet`](#coopssheet), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), the [bench mark sheets](https://tidesandcurrents.noaa.gov/benchmarks.html) CO-OPS publishes for each station, which `CoopsSheet` reads, and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
 | The Hohonu dashboard | [`HohonuStation`](#hohonustation), [`HohonuSensor`](#hohonusensor) | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
 | The USGS Water Data API | [`UsgsLocations`](#usgslocations), [`UsgsLocation`](#usgslocation), [`UsgsTimeSeries`](#usgstimeseries), [`UsgsPage`](#usgspage) | The [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/) on its `monitoring-locations`, `time-series-metadata`, and `continuous` collections |
 | PO.DAAC | [`Granule`](#granule), [`OpendapPass`](#opendappass) | The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) on the UMM record NASA Earthdata's search returns for each granule, and the [DAP4 specification](https://opendap.github.io/dap4-specification/DAP4.html) on the metadata response PO.DAAC's OPeNDAP service answers for each pass |
@@ -24,6 +24,17 @@ A record keeps only the fields the catalog or a fetch reads and ignores the rest
 `mise run docs:render` writes each section below from the record's own declaration, the sentence beneath a heading from the record's docstring and each row from a field's.
 
 <!-- tidemark-records -->
+
+### `CoopsBenchmark`
+
+One bench mark the CO-OPS metadata API lists for a NOAA station.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `designation` | text | *The name CO-OPS files the mark under, such as `841 3320 D`* |
+| `published` | true or false | *Whether the station's published bench mark sheet sets the mark out* |
+| `pid` | text or empty | *The PID NGS files the mark under, which the listing spells `idbPid` and leaves empty where no NGS datasheet carries the mark* |
+| `stamping` | text or empty | *The words stamped on the mark, such as `K 22 1934`* |
 
 ### `CoopsEntry`
 
@@ -50,15 +61,24 @@ The CO-OPS listing of every water level station NOAA still operates.
 |---|---|---|
 | `stations` | list of `CoopsEntry` | *Every water level station the listing returned, with one entry for each* |
 
+### `CoopsSheet`
+
+The height of each bench mark of a NOAA station above the station's tidal datums, as the bench mark sheet CO-OPS publishes for the station sets them out, the sheet https://tidesandcurrents.noaa.gov/benchmarks.html shows, whose table the metadata API does not serve.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `heights` | map from text to map from text to number | *The height in meters of each mark above each datum the sheet's table lists, keyed by the stamping or the designation the table names the mark by* |
+
 ### `CoopsStation`
 
-One NOAA station, read out of the `stations` list that wraps it and the details and datums blocks that `expand` folds into the same response.
+One NOAA station, read out of the `stations` list that wraps it and the bench marks, details, and datums blocks that `expand` folds into the same response.
 
 | **Field** | **Holds** | **Meaning** |
 |---|---|---|
 | `latitude` | number | *Where the station sits in degrees north, which the response spells `lat`* |
 | `longitude` | number | *Where the station sits in degrees east, which the response spells `lng`* |
 | `accepted` | date or empty | *The date CO-OPS accepted the station's datum heights, which stays empty where the datums block names none* |
+| `benchmarks` | list of `CoopsBenchmark` | *Every bench mark the metadata API lists for the station, read from the `benchmarks` list inside the response's `benchmarks` block* |
 | `datums` | map from text to number or empty | *The height of every datum the station's datum table lists above the station datum, keyed by its name, such as `MLLW` or `NAVD88`, read from the `datums` list inside the response's `datums` block* |
 | `epoch` | text | *The years the station's tidal datums average over, such as `1983-2001`* |
 | `identifier` | text | *The station id NOAA files this gauge under, read from the first entry of the response's `stations` list* |

@@ -50,7 +50,7 @@ const PARTS = tv({
       'aria-pressed:ground-toronto-shown/14 data-empty:border-dashed data-shown:border-toronto-shown'
     ],
 
-    compound: 'inline-flex items-stretch gap-3 rounded-6 py-2 pr-2 inset-ring-1 inset-ring-rule max-40:flex-wrap',
+    compound: 'inline-flex flex-wrap items-stretch gap-3 rounded-6 py-2 pr-2 inset-ring-1 inset-ring-rule',
 
     either: [
       'tm-caps col-start-1 row-placed mr-8 justify-self-end text-quiet motion-safe:transition-colors',

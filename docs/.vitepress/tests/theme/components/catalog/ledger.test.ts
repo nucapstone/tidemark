@@ -33,7 +33,12 @@ describe('the ledger’s rows', () => {
   test('gathers columns sharing a stem into one compound chip, the stem set once', () => {
     expect(placed().findAll('[data-compound]').map(compound =>
       [compound.get('code').text(), compound.findAll('[data-column] code').map(name => name.text())]))
-      .toStrictEqual([['datum_', ['accepted', 'epoch']], ['survey_', ['date', 'frame', 'geoid', 'method', 'uncertainty_m']]])
+      .toStrictEqual([
+        ['datum_', ['accepted', 'epoch']],
+        ['vdatum_', ['offset_m', 'uncertainty_m']],
+        ['navd88_', ['offset_m', 'offset_route', 'offset_uncertainty_m']],
+        ['survey_', ['date', 'frame', 'geoid', 'method', 'uncertainty_m']]
+      ])
   })
 
   test.each(catalog.COLUMNS.map(column => [column.name, catalog.emptied(column.name)] as const))(

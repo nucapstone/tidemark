@@ -15,7 +15,8 @@ from importlib.resources import files
 from more_itertools      import partition
 from operator            import attrgetter, call
 from pathlib             import Path
-from polars              import String, col, from_dicts, read_parquet, struct, when
+from polars              import Decimal, String, col, concat_str, format as formatted, from_dicts, read_parquet
+from polars              import selectors, struct, when
 from pydantic            import BaseModel
 from typing              import Self
 
@@ -121,6 +122,65 @@ class Catalog(BaseModel, extra="forbid"):
         return self.built(CoopsSeries, self.coops)
 
     @property
+    def offsets(self) -> str:
+        """
+        Writes the table the page on the catalog sets out each NAVD 88
+        offset in, one row per gauge the catalog measures one for, in the
+        order of their keys, naming the route that reached it and the PID of
+        the mark it is measured from, the offset and VDatum's beside their
+        uncertainties, and the offset less VDatum's.
+
+        Every height is in meters, rounded to the millimeter through a
+        decimal of three places, and VDatum's cells read `None given` where
+        VDatum gives the gauge no offset, as at a gauge beyond its grids or
+        one publishing on no tidal datum.
+        """
+        return str(
+            Table(
+                headers = [
+                    "Station", "Gauge", "Route", "Offset", "VDatum", "Less VDatum's"
+                ],
+                rows = (
+                    self.stations.drop_nulls("navd88_offset_m")
+                        .sort(KEY)
+                        .with_columns(
+                            difference = col("navd88_offset_m") - col("vdatum_offset_m")
+                        )
+                        .with_columns(
+                            (
+                                selectors.float()
+                                         .cast(Decimal(10, 3))
+                                         .cast(String)
+                            )
+                        )
+                        .select(
+                            formatted("`{}`", KEY),
+                            "name",
+                            concat_str(
+                                formatted("`{}`", "navd88_offset_route"),
+                                formatted("at `{}`", "navd88_offset_mark"),
+                                ignore_nulls = True,
+                                separator    = " "
+                            ),
+                            formatted(
+                                "{} ± {}",
+                                "navd88_offset_m",
+                                "navd88_offset_uncertainty_m"
+                            ),
+                            formatted(
+                                "{} ± {}",
+                                "vdatum_offset_m",
+                                "vdatum_uncertainty_m"
+                            ),
+                            "difference"
+                        )
+                        .fill_null("None given")
+                        .rows()
+                )
+            )
+        )
+
+    @property
     def positions(self) -> list[dict[str, object]]:
         """
         Lists every gauge the way the site reads it, meaning every column
@@ -164,8 +224,9 @@ class Catalog(BaseModel, extra="forbid"):
     def usgs(self) -> list[UsgsSeries]:
         """
         Builds the series of each USGS gauge the table names a monitoring
-        location for, read from the USGS Water Data API, in the table's
-        own order.
+        location for, read from the USGS Water Data API and on NAVD 88
+        through the NAVD 88 offset the row keeps where it keeps one, in the
+        table's own order.
         """
         return self.built(UsgsSeries, self.stations.drop_nulls("usgs_id"))
 
@@ -236,6 +297,8 @@ class Catalog(BaseModel, extra="forbid"):
         - A USGS gauge that no single USGS monitoring location on a tidal
           stream or an estuary sits within a thousandth of a degree of, so
           its `usgs_id` stays empty
+        - A NOAA station whose datum table lists no NAVD 88 that neither a
+          bench mark nor VDatum reaches, so its NAVD 88 offset stays empty
         - A gauge whose dataset id opens on a prefix no vendor is declared
           under, which the table leaves out and `undeclared` names
 
@@ -333,10 +396,24 @@ class Catalog(BaseModel, extra="forbid"):
     def read_coops(identifier: str) -> tuple[dict[str, object], list[Notice]]:
         """
         Builds the row the NOAA station `identifier` contributes to the
-        catalog, which no notice accompanies, since CO-OPS publishes every
-        column the table reads from it.
+        catalog, beside the NAVD 88 offset `CoopsStation.tie` measures where
+        its datum table lists no NAVD 88.
+
+        Returns:
+            That row, beside a notice where no route reached such a station,
+            and none otherwise.
         """
-        return CoopsStation.from_identifier(identifier).row, []
+        station = CoopsStation.from_identifier(identifier)
+
+        return station.row, [
+            Notice(
+                item   = station.key,
+                reason = (
+                    "lists no NAVD 88 tie, and neither a bench mark nor VDatum "
+                    "reaches it"
+                )
+            )
+        ] if station.unreached else []
 
     def read_gauge(
         self,
@@ -350,7 +427,8 @@ class Catalog(BaseModel, extra="forbid"):
         sensor type from the Hohonu station that the `hohonu` column names,
         takes its vertical datum from the attribute the ERDDAP publishes on
         the dataset's own water level variable, and, for a USGS gauge, takes
-        its `usgs_id` from the monitoring location `read_usgs` finds.
+        its `usgs_id` and its NAVD 88 offset from the monitoring location
+        `read_usgs` finds.
 
         Args:
             dataset: One tide dataset the NERACOOS ERDDAP publishes.
@@ -381,8 +459,9 @@ class Catalog(BaseModel, extra="forbid"):
         ]
 
         if dataset.usgs:
-            row["usgs_id"], located = self.read_usgs(dataset)
-            notices                += located
+            located, unlocated = self.read_usgs(dataset)
+            row               |= located
+            notices           += unlocated
 
         if mapped is None:
             return row, [
@@ -417,24 +496,25 @@ class Catalog(BaseModel, extra="forbid"):
         return row, notices
 
     @staticmethod
-    def read_usgs(dataset: ErddapDataset) -> tuple[str | None, list[Notice]]:
+    def read_usgs(dataset: ErddapDataset) -> tuple[dict[str, object], list[Notice]]:
         """
         Finds the USGS monitoring location the USGS gauge `dataset` reads,
         the one location on a tidal stream or an estuary within a thousandth
         of a degree of the gauge's position.
 
         Returns:
-            That location's id, or `None` beside a notice where no such
-            location or more than one sits there.
+            The columns of the gauge's row that location fills, as
+            `UsgsLocation.row` builds them, or an empty `usgs_id` beside a
+            notice where no such location or more than one sits there.
         """
         box = UsgsLocations.from_position(dataset.position)
 
         if (matched := box.matched) is not None:
-            return matched.identifier, []
+            return matched.row, []
 
         found = ", ".join(location.identifier for location in box.tidal) or "none"
 
-        return None, [
+        return {"usgs_id": None}, [
             Notice(
                 item   = dataset.identifier,
                 reason = (
@@ -608,9 +688,11 @@ def load_series(*, span: Days, station: str) -> SeriesFrame:
 
     Returns:
         The series, one row per reading, carrying the station, the UTC
-        instant, the water surface elevation in meters above NAVD 88, or
-        above mean lower low water at a NOAA station without a NAVD 88 tie,
-        each QARTOD flag, and each column NOAA's Data API adds, every column
-        staying empty where the gauge's source publishes none.
+        instant, the water surface elevation in meters above NAVD 88, at a
+        gauge without a surveyed NAVD 88 tie through the offset the catalog
+        measures, and at a NOAA station without a NAVD 88 tie above mean
+        lower low water as well, each QARTOD flag,
+        and each column NOAA's Data API adds, every column staying empty
+        where the gauge's source publishes none.
     """
     return Catalog.shipped().series(station)[0].frame(span)

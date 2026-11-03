@@ -102,6 +102,11 @@ const TablePromises = defineAsyncComponent(async () =>
  */
 const PassHeights = defineAsyncComponent(async () => (await import('../heights/heights.tsx')).PassHeights)
 /**
+ * The NAVD 88 Offset's drawing, loaded only on the page that carries it, since
+ * it reads the offsets the station catalog measures.
+ */
+const NavdOffset = defineAsyncComponent(async () => (await import('../offset/offset.tsx')).NavdOffset)
+/**
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
  */
@@ -141,6 +146,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
   kit             : ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,
   lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
+  offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
   pass            : () => <PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,

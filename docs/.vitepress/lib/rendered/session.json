@@ -440,18 +440,23 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "each slide's beats, F fills the screen, and D turns the dark    │",
+                            "each slide's beats, F fills the screen, D turns the dark scheme │",
                         "styles" : []
                     }
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "scheme off and on.                                              │",
-                        "styles" : []
-                    }
+                    {"text": "off and on, and ", "styles": []},
+                    {"text": "--slide 7.2", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " opens the talk at the second beat   │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "of its seventh slide, as ", "styles": []},
+                    {"text": "#7.2", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " after the address does.           │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
