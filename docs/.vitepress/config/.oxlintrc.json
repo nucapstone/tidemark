@@ -12,8 +12,10 @@
         {
             "files" : [
                 "**/kit/**/*.tsx",
+                "**/lib/shared/offset/*.ts",
                 "**/theme/components/identity/faces/faces.ts",
                 "**/theme/components/identity/kit/{card,chrome,controls,count,drawing,kit,motion,parts,pieces,scenes}.ts",
+                "**/theme/components/offset/{offset,playing}.ts",
                 "**/theme/shared/marks.ts"
             ],
             "rules" : {

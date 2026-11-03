@@ -525,7 +525,7 @@ def test_the_index_names_each_table_by_a_heading_its_page_carries(table: dict):
             ["station", "cycle_number", "pass_number"],
             id = "looks"
         ),
-        param("the-station-table", 24, ["station"], id="station-table"),
+        param("the-station-table", 30, ["station"], id="station-table"),
         param("means-parquet", 2, [], id="means")
     ]
 )
