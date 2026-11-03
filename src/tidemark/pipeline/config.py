@@ -589,6 +589,17 @@ class PipelineConfig(
     within 10 km.
     """
 
+    window_minutes: Annotated[int, Field(ge=1)] = 30
+    """
+    The most minutes apart the gauge readings on either side of a pass may
+    sit for the pass to take the level interpolated between them, as Fan
+    and colleagues interpolate a gauge's level to the instant of a pass,
+    by default 30. Across the NOAA and USGS series, interpolating over a gap
+    of up to 30 minutes misses the reading it skips by about a centimeter at
+    the median, and a wider window keeps almost no more passes, since a gap
+    longer than that is most often an outage lasting days.
+    """
+
     def drawn(self, cycle: int, number: int, station: str) -> Generator:
         """
         Starts the generator the bootstrap of one pass at one gauge draws

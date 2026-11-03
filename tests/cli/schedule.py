@@ -3,41 +3,12 @@ Pins the `tidemark schedule` command, covering what it writes, what it
 reports under `--check`, and the status each mode exits with.
 """
 
-from collections.abc import Callable
-from common.cli      import invoke
-from pathlib         import Path
-from pytest          import MonkeyPatch, fixture, mark
+from common.cli import Rebuilding, invoke
+from pathlib    import Path
+from pytest     import MonkeyPatch, mark
 
 from tidemark.identity.terminal import relative
-from tidemark.pipeline.graph    import Graph
 from tidemark.swot.schedule     import Schedule
-
-type Rebuilding = Callable[[Schedule], None]
-
-
-@fixture
-def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
-    """
-    Hands a test the means to pose what a rebuild would compute, without
-    reading a fetched pass.
-
-    Returns:
-        A function pointing `Schedule.computed` at the schedule it is given,
-        read back whole, as a graph whose cache keeps every table reads it.
-    """
-    def point(live: Schedule):
-        """
-        Points `Schedule.computed` at `live`, through a graph that computed
-        no step.
-        """
-        monkeypatch.setattr(
-            Schedule,
-            "computed",
-            classmethod(lambda cls, graph=None: live)
-        )
-        monkeypatch.setattr(Graph, "executed", property(lambda self: []))
-
-    return point
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])

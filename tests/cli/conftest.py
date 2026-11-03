@@ -1,14 +1,17 @@
 """
 Holds the fixtures the command tests share, `landing`, running a command
 from the folder holding the test's own data root, and `opened`, recording
-each step the bars a command draws counted.
+each step the bars a command draws counted, and `rebuilding`, posing what a
+rebuild of a shipped record computes.
 """
 
-from common.cli    import Step
+from common.cli    import Rebuilding, Step
 from pytest        import MonkeyPatch, fixture
 from rich.progress import Progress
 
 from tidemark.identity.terminal import Count
+from tidemark.pipeline.graph    import Graph
+from tidemark.storage.shipped   import Shipped
 from tidemark.storage.store     import Store
 
 
@@ -56,3 +59,29 @@ def opened(monkeypatch: MonkeyPatch) -> list[Step]:
     monkeypatch.setattr(Progress, "stop", stop)
 
     return steps
+
+
+@fixture
+def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
+    """
+    Hands a test the means to pose what a rebuild of a shipped record would
+    compute, without reading a fetched pass or series.
+
+    Returns:
+        A function pointing `computed` on the record's class at the record
+        it is given, read back whole, as a graph whose cache keeps every
+        table reads it.
+    """
+    def point(live: Shipped):
+        """
+        Points `computed` on the class of `live` at `live`, through a graph
+        that computed no step.
+        """
+        monkeypatch.setattr(
+            type(live),
+            "computed",
+            classmethod(lambda cls, graph=None: live)
+        )
+        monkeypatch.setattr(Graph, "executed", property(lambda self: []))
+
+    return point

@@ -17,4 +17,6 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [From Samples to One Height](heights.md) sets out which samples around a gauge count toward a pass, which level of product each pass reads, and how each pass reduces to one height beside its uncertainty.
 
+[SWOT Against the Gauges](residuals.md) pairs each pass with the gauge's level at its instant, screens the readings and the gauges the comparison reads, and draws each gauge's residuals.
+
 [Reproduce](../reproduce/index.md) then takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and sets out what a change passes before it reaches `main`.

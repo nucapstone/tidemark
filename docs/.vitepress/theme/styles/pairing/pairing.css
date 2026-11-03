@@ -1,0 +1,67 @@
+/* A made-up gauge level around one pass beneath a choice of readings, on a raised plate. The
+   readings and the line joining them take the quiet ink, SWOT's height and the level it pairs
+   with take Toronto, the window a Celadon band, and a stretch past the window and the words
+   naming no level take Apricot. Every size reads a declared step. */
+.tm-pairing {
+  container-type : inline-size;
+  display        : grid;
+  gap            : var(--tm-space-14);
+}
+.tm-pairing-label,
+.tm-pairing-limit-label,
+.tm-pairing-said,
+.tm-pairing-missing {
+  font-family : var(--vp-font-family-mono);
+  font-size   : var(--tm-text-11);
+}
+.tm-pairing-label { fill: var(--tm-quiet); }
+.tm-pairing-said { fill: var(--tm-ink); }
+.tm-pairing-missing { fill: var(--tm-apricot-shown); }
+.tm-pairing-axis {
+  fill   : none;
+  stroke : var(--tm-grid);
+}
+.tm-pairing-pass {
+  fill             : none;
+  stroke           : var(--tm-quiet);
+  stroke-width     : var(--tm-stroke-1);
+  stroke-dasharray : var(--tm-dash-dotted);
+}
+.tm-pairing-joined {
+  fill   : none;
+  stroke : var(--tm-quiet);
+}
+.tm-pairing-gap {
+  fill             : none;
+  stroke           : var(--tm-apricot-shown);
+  stroke-width     : var(--tm-stroke-1);
+  stroke-dasharray : var(--tm-dash-gap);
+}
+.tm-pairing-reading { fill: var(--tm-quiet); }
+.tm-pairing-swot,
+.tm-pairing-paired {
+  stroke       : var(--tm-raised);
+  stroke-width : var(--tm-stroke-2);
+}
+.tm-pairing-swot { fill: var(--tm-toronto-shown); }
+.tm-pairing-paired {
+  fill   : var(--tm-raised);
+  stroke : var(--tm-toronto-shown);
+}
+.tm-pairing-residual {
+  fill           : none;
+  stroke         : var(--tm-toronto-shown);
+  stroke-width   : var(--tm-stroke-2);
+  stroke-linecap : round;
+}
+.tm-pairing-window { fill: color-mix(in srgb, var(--tm-celadon-shown) 16%, transparent); }
+.tm-pairing-ruler {
+  fill         : none;
+  stroke       : var(--tm-toronto-shown);
+  stroke-width : var(--tm-stroke-2);
+}
+.tm-pairing-limit {
+  fill   : none;
+  stroke : var(--tm-celadon-shown);
+}
+.tm-pairing-limit-label { fill: var(--tm-celadon-shown); }

@@ -232,6 +232,47 @@
   }
 }
 
+/* The row of pills a choice sets above the drawing it changes. */
+.tm-choice {
+  display   : flex;
+  flex-wrap : wrap;
+  gap       : var(--tm-space-8) var(--tm-space-14);
+}
+
+/* The raised plate a drawing sits on, its picture spanning the plate. */
+.tm-plate {
+  border        : var(--tm-hairline);
+  border-radius : var(--tm-radius-8);
+  background    : var(--tm-raised);
+  overflow      : hidden;
+
+  > svg {
+    display : block;
+    width   : 100%;
+    height  : auto;
+  }
+}
+
+/* The pill a choice's radio sits in, filled in the link's color once it is picked. */
+.tm-choice-option {
+  border        : var(--tm-hairline);
+  border-radius : var(--tm-radius-12);
+  padding       : var(--tm-space-4) var(--tm-space-12);
+  color         : var(--tm-quiet);
+  cursor        : pointer;
+  transition    : color var(--tm-time-hover) var(--tm-glide), background-color var(--tm-time-hover) var(--tm-glide);
+
+  &[data-state='checked'] {
+    background : var(--vp-c-brand-soft);
+    color      : var(--tm-link);
+  }
+
+  &[data-focus-visible] {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-2);
+  }
+}
+
 /* A key set out in tiles, each entry's mark drawn large in a well above its name and what it records,
    which the front page sets under its drawing and a page sets over what it keys. */
 .tm-key-tiles {

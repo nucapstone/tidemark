@@ -1,0 +1,23 @@
+# SWOT Against the Gauges
+
+Where a Surface Water and Ocean Topography (SWOT) pass crosses a gauge, the height the pass gives and the level the gauge publishes describe the same water surface, so the difference between them, the **residual**, measures how far the two disagree. At an anchor, whose vertical reference an agency established, the residual measures SWOT's own error, whereas at a target, a low-cost gauge, it measures the SWOT estimate against the sensor elevation the network's published levels use, which is the gauge's field survey wherever the network uses one. The comparison here reads each gauge's published water level rather than the distance its sensor measures, since no gauge publishes that distance.
+
+Rebuild the comparison the package ships with [`mise run data:compare`](../reproduce/tasks.md#data), which reads the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept through the `pairs`, `screens`, and `residuals` steps of [the analysis graph](graph.md), each pass's height coming from the reduction [From Samples to One Height](heights.md) sets out.
+
+## Pairing a Pass
+
+Each pass at a gauge pairs with the gauge's level at the instant the pass crossed it, interpolated linearly in time between the readings on either side of that instant, as Fan and colleagues pair a pass with a gauge[^fan2026]. A pass whose readings on either side sit more than `window-minutes` apart, 30 minutes by default, pairs with no level, since an interpolation across a longer gap spans an outage rather than the time between two readings. Both sides of a pair read on NAVD 88, the pass's height through the steps the heights page sets out and the gauge's level as the gauge publishes it, or through the [offset](../data/stations.md#the-navd-88-offset) the station catalog measures for Bar Harbor and Camp Ellis, so the residual is the pass's height less the paired level, the opposite sign of the gauge minus SWOT differences Fan and colleagues report. The drawing below sets made-up readings around one pass, so it draws no result, and each choice above it moves the readings either side of the pass against the window.
+
+## Screening the Readings
+
+A reading counts toward a pair only where no QARTOD test failed it, which the aggregate flag `qartod_qc_rollup` records, and the `screens` table counts the readings this removes at each gauge over the days its passes span. A sensor that loses the water at low tide reports one fixed level until the water returns, and in the published series every such reading at a gauge carrying QARTOD flags fails one of its tests, so this screen removes those readings too. The rating the Coastal Dynamics Lab at the Gulf of Maine Research Institute (GMRI) gives each gauge, kept in `src/tidemark/gauges/ratings.toml`, sets which gauges the comparison reads:
+
+- **Dropped** *gauges, which the lab leaves out for the reason `ratings.toml` records beside each, such as the three USGS gauges inland on the Kennebec, pair with no pass, and the `screens` table counts every reading of each as removed*
+- **Lower quality** *gauges, which the lab surveyed with a lower grade technique, stay in the comparison and are marked*
+- **Pending** *gauges, which the lab has not rated yet, stay in the comparison and are marked until the lab rates them*
+
+An anchor whose NAVD 88 offset is less certain than its residuals are spread is marked as uncertain. Camp Ellis is one, since [its monitoring location](https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/USGS-432742070225401?f=html) at USGS gives the altitude of its gage datum as 0.0 ft above NAVD 88 within 4.3 ft, or 1.31 m, interpolated from a digital elevation model rather than surveyed.
+
+## Each Gauge Against SWOT
+
+The `residuals` table summarizes each gauge by the median of its residuals, each pass weighed alike, which a few stray passes barely move, the median absolute deviation of its residuals about that median, and the passes behind them. These numbers are a draft, computed at the default 5 km search radius, and they stay a draft until the comparison is checked gauge by gauge. The figure below draws each gauge's median as a point on the line of its median absolute deviation, the anchors apart from the targets, against the ±5 cm a field survey's protocol is designed to hold a sensor's elevation within[^baranes2026], and `mise run data:compare` regenerates the table it draws.

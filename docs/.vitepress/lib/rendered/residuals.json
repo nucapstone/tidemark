@@ -1,0 +1,269 @@
+{
+    "window" : 30,
+    "gauges" : [
+        {
+            "anchor"    : false,
+            "mad"       : 6357.1,
+            "median"    : 10708.8,
+            "name"      : "Verona Bridge, Bucksport, ME",
+            "offset"    : null,
+            "passes"    : 46,
+            "station"   : "Greenstream_tide_ME_BKS",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 5.3,
+            "median"    : 0.7,
+            "name"      : "Fort Popham, Phippsburg, ME",
+            "offset"    : null,
+            "passes"    : 22,
+            "station"   : "Greenstream_tide_ME_FPP",
+            "tier"      : "pending",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 5.2,
+            "median"    : 8.4,
+            "name"      : "Apprenticeshop, Rockland, ME",
+            "offset"    : null,
+            "passes"    : 50,
+            "station"   : "Greenstream_tide_ME_RKL",
+            "tier"      : "pending",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 14.6,
+            "median"    : 9.5,
+            "name"      : "Maine Maritime Museum, Bath, Maine",
+            "offset"    : null,
+            "passes"    : 90,
+            "station"   : "Hohonu_tide_Bath_ME",
+            "tier"      : "lower",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 3.4,
+            "median"    : 4.4,
+            "name"      : "Department of Marine Resources, Boothbay Harbor, ME",
+            "offset"    : null,
+            "passes"    : 109,
+            "station"   : "Hohonu_tide_Boothbay_Harbor_ME",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 3.2,
+            "median"    : 5.2,
+            "name"      : "Cape Neddick River at Shore Road, York, ME",
+            "offset"    : null,
+            "passes"    : 143,
+            "station"   : "Hohonu_tide_Cape_Neddick_River_York_ME",
+            "tier"      : "lower",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 4.2,
+            "median"    : 3.6,
+            "name"      : "Chebeague Island, ME",
+            "offset"    : null,
+            "passes"    : 106,
+            "station"   : "Hohonu_tide_Chebague_Island_ME",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 4.0,
+            "median"    : 14.4,
+            "name"      : "Damariscotta River, East Boothbay, ME",
+            "offset"    : null,
+            "passes"    : 35,
+            "station"   : "Hohonu_tide_East_Boothbay_ME",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 27.3,
+            "median"    : 52.6,
+            "name"      : "Fore River, Portland, ME",
+            "offset"    : null,
+            "passes"    : 143,
+            "station"   : "Hohonu_tide_Fore_River_Portland_ME",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 4.3,
+            "median"    : -67.1,
+            "name"      : "Jordan's Pier, Milbridge, ME",
+            "offset"    : null,
+            "passes"    : 90,
+            "station"   : "Hohonu_tide_Jordans_Pier_ME",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 3.1,
+            "median"    : 1.3,
+            "name"      : "Kennebunkport, ME",
+            "offset"    : null,
+            "passes"    : 68,
+            "station"   : "Hohonu_tide_Kennebunkport_ME_KBT",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 9.7,
+            "median"    : -47.7,
+            "name"      : "Town Pier, Jonesport, ME",
+            "offset"    : null,
+            "passes"    : 79,
+            "station"   : "Hohonu_tide_ME_JON",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 21.2,
+            "median"    : 23.3,
+            "name"      : "Machias, ME",
+            "offset"    : null,
+            "passes"    : 94,
+            "station"   : "Hohonu_tide_Machias_radar",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 20.8,
+            "median"    : 23.3,
+            "name"      : "Machias, ME",
+            "offset"    : null,
+            "passes"    : 100,
+            "station"   : "Hohonu_tide_Machias_ultrasonic",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 3.6,
+            "median"    : 3.2,
+            "name"      : "Port Clyde, St. George, ME",
+            "offset"    : null,
+            "passes"    : 191,
+            "station"   : "Hohonu_tide_Port_Clyde_ME",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 3.5,
+            "median"    : -75.6,
+            "name"      : "Stonington Harbor, ME",
+            "offset"    : null,
+            "passes"    : 47,
+            "station"   : "Hohonu_tide_Stonington_Harbor_ME",
+            "tier"      : "pending",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "mad"       : 3.9,
+            "median"    : 0.7,
+            "name"      : "Eastport",
+            "offset"    : null,
+            "passes"    : 122,
+            "station"   : "NWLON_8410140",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "mad"       : 4.3,
+            "median"    : 1.9,
+            "name"      : "Cutler Farris Wharf",
+            "offset"    : null,
+            "passes"    : 135,
+            "station"   : "NWLON_8411060",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "mad"       : 2.6,
+            "median"    : 3.0,
+            "name"      : "Bar Harbor",
+            "offset"    : 1.8,
+            "passes"    : 164,
+            "station"   : "NWLON_8413320",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "mad"       : 2.7,
+            "median"    : 6.1,
+            "name"      : "Portland",
+            "offset"    : null,
+            "passes"    : 162,
+            "station"   : "NWLON_8418150",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "mad"       : 11.7,
+            "median"    : 4.4,
+            "name"      : "Seavey Island",
+            "offset"    : null,
+            "passes"    : 162,
+            "station"   : "NWLON_8419870",
+            "tier"      : "high",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "mad"       : 5.1,
+            "median"    : 5.2,
+            "name"      : "Saco River at Camp Ellis near Saco, ME",
+            "offset"    : 131.1,
+            "passes"    : 200,
+            "station"   : "USGS_tide_Saco_ME",
+            "tier"      : "high",
+            "uncertain" : true
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 81.3,
+            "median"    : -251.7,
+            "name"      : "Lindsey Brook, Rockland, Maine",
+            "offset"    : null,
+            "passes"    : 8,
+            "station"   : "brown_tide_ME_RLB",
+            "tier"      : "pending",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "mad"       : 5.7,
+            "median"    : 9.0,
+            "name"      : "Rockland Public Landing, Rockland, ME",
+            "offset"    : null,
+            "passes"    : 8,
+            "station"   : "brown_tide_ME_RPL",
+            "tier"      : "pending",
+            "uncertain" : false
+        }
+    ]
+}

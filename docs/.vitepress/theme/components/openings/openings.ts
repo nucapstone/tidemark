@@ -108,6 +108,16 @@ const PassHeights = defineAsyncComponent(async () => (await import('../heights/h
  */
 const NavdOffset = defineAsyncComponent(async () => (await import('../offset/offset.ts')).NavdOffset)
 /**
+ * The pairing drawing, loaded only on the residuals page, since it carries
+ * the window the comparison pairs a pass within.
+ */
+const PairingWindow = defineAsyncComponent(async () => (await import('../pairing/pairing.ts')).PairingWindow)
+/**
+ * The residuals figure, loaded only on the residuals page, since it carries
+ * every gauge's summary of its residuals.
+ */
+const GaugeResiduals = defineAsyncComponent(async () => (await import('../residuals/residuals.ts')).GaugeResiduals)
+/**
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
  */
@@ -148,11 +158,13 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   kit             : ({ words }) => h(KitCatalog, null, { default: words }),
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   offset          : ({ words }) => h(NavdOffset, null, { default: words }),
+  pairing         : () => h(PairingWindow),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   pass            : () => h(PassHeights),
   plate           : ({ of }) => h(TablePlate, { of: of! }),
   promises        : () => h(TablePromises),
   rail            : ({ words }) => h(TableRail, null, { default: words }),
+  residuals       : () => h(GaugeResiduals),
   'first-soundings' : () => h(loaded.FirstSoundings),
   ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),

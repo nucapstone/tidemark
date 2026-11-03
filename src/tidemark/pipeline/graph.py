@@ -75,8 +75,10 @@ class Graph(BaseModel, extra="forbid"):
     hook counts each node it runs on the bar that hook moves.
     """
 
-    config   : PipelineConfig
-    modules  : tuple[str, ...] = ("tidemark.gauges.steps", "tidemark.swot.steps")
+    config  : PipelineConfig
+    modules : tuple[str, ...] = (
+        "tidemark.gauges.steps", "tidemark.matchup.steps", "tidemark.swot.steps"
+    )
     progress : InstanceOf[Computing] | None = None
     recorded : bool = False
 

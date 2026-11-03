@@ -50,7 +50,7 @@ describe('the pass heights widget', () => {
 
   test('draws the grid map and the scatter, a dropped sample outlined once the clipped reduction is picked', async () => {
     const widget = mount(PassHeights)
-    expect(widget.findAll('.tm-heights-plate svg')).toHaveLength(2)
+    expect(widget.findAll('.tm-plate svg')).toHaveLength(2)
     expect(widget.findAll('.tm-heights-dropped')).toHaveLength(0)
     await pick(optionsIn(widget)[1]!)
     await reducing()
@@ -81,7 +81,7 @@ describe('the pass heights widget', () => {
       .reduce(async (done, one) => { await done; await one.trigger('click') }, Promise.resolve())
     await reducing()
     expect(widget.find('p.tm-heights-readout').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
-    expect(widget.findAll('.tm-heights-plate svg')).toHaveLength(1)
+    expect(widget.findAll('.tm-plate svg')).toHaveLength(1)
   })
 })
 

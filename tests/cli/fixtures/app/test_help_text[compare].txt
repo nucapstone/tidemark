@@ -1,0 +1,23 @@
+Usage: tidemark compare [OPTIONS]
+
+Rebuilds the comparison of SWOT with the gauges the package ships from the      
+passes tidemark fetch swot kept and the series tidemark fetch gauges kept,      
+meaning each gauge's median residual, the median absolute deviation, and the    
+passes behind them beside the lab's rating of the gauge, and the readings each  
+screen removes from each gauge's series.                                        
+
+A table is read back from the analysis graph's cache wherever its code, the data
+it reads, and the settings read as they did when a run computed it. A rebuild   
+closes on the folder it wrote beside the time the command took, over a ledger   
+naming each table's file, how many rows it holds, what one row is, and a note   
+read from the table, beneath which it counts the steps it computed and the steps
+it read back. Where no pass pairs with a gauge's level, it prints a failure line
+saying so and exits 1 without writing anything.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --check    Computes the comparison without writing it, prints one line for   │
+│            each table the rebuild reads differently from the one the package │
+│            ships, and exits 1 where anything differs. [default: False]       │
+│ --verbose  Print the log lines the analysis steps write to standard error.   │
+│            [default: False]                                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯

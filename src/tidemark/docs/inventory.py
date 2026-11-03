@@ -10,28 +10,29 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.citations.reports import Reports
-from tidemark.citations.schemas import Bibliography
-from tidemark.cli               import app
-from tidemark.docs.captions     import Caption
-from tidemark.docs.commands     import Commands
-from tidemark.docs.holdings     import Holdings
-from tidemark.docs.kit          import Kit
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.docs.records      import Columns, Identity, Records
-from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
-from tidemark.docs.session      import Session
-from tidemark.docs.talks        import Talk
-from tidemark.gauges.catalog    import Catalog
-from tidemark.identity.marks    import Marks
-from tidemark.identity.schemas  import Report
-from tidemark.identity.values   import Values
-from tidemark.pipeline.graph    import Graph
-from tidemark.repo.schemas      import Citation
-from tidemark.repo.tree         import Tree
-from tidemark.swot.example      import Example
-from tidemark.swot.frames       import ExampleSchema
-from tidemark.swot.schedule     import Schedule
+from tidemark.citations.reports  import Reports
+from tidemark.citations.schemas  import Bibliography
+from tidemark.cli                import app
+from tidemark.docs.captions      import Caption
+from tidemark.docs.commands      import Commands
+from tidemark.docs.holdings      import Holdings
+from tidemark.docs.kit           import Kit
+from tidemark.docs.outputs       import Document, Footnotes, Layout, Noted, Output, Region
+from tidemark.docs.records       import Columns, Identity, Records
+from tidemark.docs.repository    import Doctor, Labels, Pins, Tasks
+from tidemark.docs.session       import Session
+from tidemark.docs.talks         import Talk
+from tidemark.gauges.catalog     import Catalog
+from tidemark.identity.marks     import Marks
+from tidemark.identity.schemas   import Report
+from tidemark.identity.values    import Values
+from tidemark.matchup.comparison import Comparison
+from tidemark.pipeline.graph     import Graph
+from tidemark.repo.schemas       import Citation
+from tidemark.repo.tree          import Tree
+from tidemark.swot.example       import Example
+from tidemark.swot.frames        import ExampleSchema
+from tidemark.swot.schedule      import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
 RENDERED = Path("docs/.vitepress/lib/rendered")
@@ -77,6 +78,7 @@ class Outputs(RootModel[list[Output]]):
         values       = Values.shipped()
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
+        comparison   = cache(Comparison.shipped)
         schedule     = cache(Schedule.shipped)
         rendered     = [
             *(
@@ -156,6 +158,11 @@ class Outputs(RootModel[list[Output]]):
                 name  = "reported",
                 page  = RENDERED / "reported.json",
                 value = lambda: Reports.shipped().listed
+            ),
+            Document.json(
+                name  = "residuals",
+                page  = RENDERED / "residuals.json",
+                value = lambda: comparison().document(catalog())
             ),
             Document.json(
                 name  = "schedule",

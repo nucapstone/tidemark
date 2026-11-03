@@ -131,6 +131,33 @@ Empty `data/` of everything but the files the stakeholder shared by hand and the
 mise run data:clean
 ```
 
+### `tidemark compare`
+
+Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each gauge's median residual, the median absolute deviation, and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.
+
+A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where no pass pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
+
+```console
+tidemark compare [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Computes the comparison without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs* |
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
+
+Rebuild the comparison once the fetches have added passes or readings:
+
+```bash
+mise run data:compare
+```
+
+Compute the same tables without writing anything:
+
+```bash
+mise run data:compare -- --check
+```
+
 ### `tidemark excerpt`
 
 Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.
@@ -546,6 +573,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin` | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
 | `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
 | `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
+| `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, as Fan and colleagues interpolate a gauge's level to the instant of a pass, by default 30. Across the NOAA and USGS series, interpolating over a gap of up to 30 minutes misses the reading it skips by about a centimeter at the median, and a wider window keeps almost no more passes, since a gap longer than that is most often an outage lasting days* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

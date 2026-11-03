@@ -8,9 +8,7 @@ kept, which is what `tidemark schedule` and the `data:schedule` task run.
 swaths `Schedule.swaths` outlines among them.
 """
 
-from importlib.resources import files
 from numpy               import ndarray, radians
-from pathlib             import Path
 from polars              import (
     DataFrame,
     Series,
@@ -19,23 +17,20 @@ from polars              import (
     concat_str,
     format,
     lit,
-    read_parquet,
     when
 )
-from pydantic import BaseModel
-from typing   import Self, get_args
 
 from tidemark.docs.outputs      import Bullets, Table
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
+from tidemark.gauges.frames     import KEY, StationSchema
 from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Item, Sheet, Unit
-from tidemark.pipeline.graph    import Graph
+from tidemark.identity.terminal import Sheet, Unit
+from tidemark.storage.shipped   import Shipped
 from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
 from tidemark.swot.schemas      import Reach
 
 
-class Schedule(BaseModel, extra="forbid"):
+class Schedule(Shipped):
     """
     The pass schedule, one table under the name of each step that computes
     it, meaning how many passes cover each gauge, when each cycle began,
@@ -149,17 +144,7 @@ class Schedule(BaseModel, extra="forbid"):
             "looks"         : ("look due", f"{self.looks['seen'].sum():,} held")
         }
 
-        return Sheet.tables(
-            [
-                Item(
-                    count = len(getattr(self, table)),
-                    label = f"{table}.parquet",
-                    link  = self.destination(table),
-                    rest  = rest
-                )
-                for table, rest in notes.items()
-            ]
-        )
+        return self.tabled(notes)
 
     @property
     def swaths(self) -> list[ndarray]:
@@ -200,61 +185,6 @@ class Schedule(BaseModel, extra="forbid"):
                 col("pass_number").is_in(self.covering.implode())
             ).partition_by("pass_number", maintain_order=True)
         ]
-
-    @classmethod
-    def computed(cls, graph: Graph | None = None) -> Self:
-        """
-        Computes every table from the passes the fetch kept, through
-        `graph`, or through the analysis graph over the default each setting
-        declares, reading back each table the graph's cache keeps under the
-        same key.
-        """
-        return cls(**(graph or Graph.over()).compute(*cls.model_fields))
-
-    @classmethod
-    def destination(cls, table: str) -> Path:
-        """
-        Locates the Parquet file the package ships `table` in, resolving it
-        through the installed package.
-
-        Returns:
-            The path of that file, which reads the same from any working
-            directory.
-        """
-        return files("tidemark.swot") / f"{table}.parquet"
-
-    def drift(self, live: Self) -> list[str]:
-        """
-        Compares this schedule against `live` one table at a time, with this
-        schedule as the shipped side of every line.
-
-        Returns:
-            One line for each table the two read differently, naming how
-            many rows each holds and how many of them the two share, or
-            that they share every row in another row or column order, and an
-            empty list
-            where the two schedules agree.
-        """
-        return [
-            f"{table} holds {len(mine)} rows in the package and {len(theirs)} in a "
-            f"rebuild, the two sharing {len(mine) - len(unmatched(mine, theirs))}"
-            if len(mine) != len(theirs) or not unmatched(mine, theirs).is_empty()
-            else f"{table} holds the same rows in the package and in a rebuild, in "
-            "another row or column order"
-            for table, mine, theirs in (
-                (table, getattr(self, table), getattr(live, table))
-                for table in type(self).model_fields
-            )
-            if not mine.equals(theirs)
-        ]
-
-    @classmethod
-    def folder(cls) -> Path:
-        """
-        Locates the folder the package ships every table in, the one each
-        file `destination` names sits in.
-        """
-        return cls.destination("counts").parent
 
     def gapped(self, catalog: Catalog) -> str:
         """
@@ -306,31 +236,6 @@ class Schedule(BaseModel, extra="forbid"):
             ),
             on = KEY
         ).sort("name", KEY)
-
-    @classmethod
-    def schemas(cls) -> dict[str, type[TableSchema]]:
-        """
-        Names the schema each table the package ships is checked against,
-        read off the annotation of the field holding the table.
-
-        Returns:
-            Each schema, under the name of the table it checks.
-        """
-        return {
-            table: get_args(field.annotation)[0]
-            for table, field in cls.model_fields.items()
-        }
-
-    @classmethod
-    def shipped(cls) -> Self:
-        """
-        Reads every table the package ships.
-        """
-        return cls(
-            **{table: read_parquet(
-                cls.destination(table)
-            ) for table in cls.model_fields}
-        )
 
     def sides(self, catalog: Catalog) -> str:
         """
@@ -435,13 +340,6 @@ class Schedule(BaseModel, extra="forbid"):
             )
         )
 
-    def write(self):
-        """
-        Writes each table to the Parquet file the package ships it in.
-        """
-        for table in type(self).model_fields:
-            getattr(self, table).write_parquet(self.destination(table))
-
 
 def partitioned(
     frame    : DataFrame,
@@ -464,9 +362,3 @@ def partitioned(
     }
 
 
-def unmatched(frame: DataFrame, other: DataFrame) -> DataFrame:
-    """
-    Separates out the rows of `frame` that `other` does not hold, reading
-    two empty values as matching.
-    """
-    return frame.join(other, how="anti", nulls_equal=True, on=frame.columns)

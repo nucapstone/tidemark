@@ -192,6 +192,25 @@
         "reads": ["crossings", "cycles"]
     },
     {
+        "kind" : "table",
+        "name" : "pairs",
+
+        "says":
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, leaving out each gauge the lab does not trust",
+
+        "promises": {
+            "model"     : "PairSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "`gap_minutes` is 0 or more",
+                "No column is ever empty",
+                "It carries exactly its 8 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["heights", "ratings", "series"]
+    },
+    {
         "kind"     : "object",
         "name"     : "parts",
         "promises" : null,
@@ -201,11 +220,59 @@
     },
     {
         "kind"     : "object",
+        "name"     : "ratings",
+        "promises" : null,
+        "says"     :
+            "Reads the lab's rating of each gauge the package ships in `ratings.toml`, on every run, since the key a step's result is kept under covers no table the package ships",
+        "reads"    : []
+    },
+    {
+        "kind" : "table",
+        "name" : "residuals",
+
+        "says":
+            "Summarizes each gauge's residuals by their median, their median absolute deviation, and the passes behind them, beside whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
+
+        "promises": {
+            "model"     : "ResidualSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`mad` is 0 or more",
+                "`passes` is 1 or more",
+                "`tier` is `dropped`, `high`, `lower`, or `pending`",
+                "No column is ever empty",
+                "It carries exactly its 7 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["pairs", "ratings", "stations"]
+    },
+    {
+        "kind"     : "object",
         "name"     : "samples",
         "promises" : null,
         "says"     :
             "Brings the samples table up to date with the parts each fetch kept, as `Samples.update` sets out, reading on every processor core at once each part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file whose samples file is missing or out of date, and starting no process where none is, then takes a snapshot of its folder, on every run",
         "reads"    : ["catalog"]
+    },
+    {
+        "kind" : "table",
+        "name" : "screens",
+
+        "says":
+            "Counts the readings each screen removes from each gauge's series over the days its passes span, every reading of a gauge the lab does not trust and, at every other gauge, each reading a QARTOD test failed",
+
+        "promises": {
+            "model"     : "ScreenSchema",
+            "sentences" : [
+                "No two rows share the same `station` and `screen`",
+                "`removed` is 0 or more",
+                "`screen` is `dropped` or `qartod`",
+                "No column is ever empty",
+                "It carries exactly its 3 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["heights", "ratings", "series"]
     },
     {
         "kind" : "table",
@@ -233,6 +300,14 @@
         },
 
         "reads": ["heights", "samples", "stations"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "series",
+        "promises" : null,
+        "says"     :
+            "Takes a snapshot of each gauge's series `tidemark fetch gauges` keeps under `data/gauges/`, on every run, one per gauge the catalog holds",
+        "reads"    : ["catalog"]
     },
     {
         "kind"     : "table",

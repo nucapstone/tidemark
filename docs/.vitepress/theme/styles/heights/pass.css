@@ -19,33 +19,7 @@
   background            : var(--tm-raised);
 }
 
-.tm-heights-choice,
-.tm-heights-surfaces {
-  display   : flex;
-  flex-wrap : wrap;
-  gap       : var(--tm-space-8) var(--tm-space-14);
-}
-
 .tm-heights-surfaces { grid-column: 1 / -1; }
-
-.tm-heights-option {
-  border        : var(--tm-hairline);
-  border-radius : var(--tm-radius-12);
-  padding       : var(--tm-space-4) var(--tm-space-12);
-  color         : var(--tm-quiet);
-  cursor        : pointer;
-  transition    : color var(--tm-time-hover) var(--tm-glide), background-color var(--tm-time-hover) var(--tm-glide);
-
-  &[data-state='checked'] {
-    background : var(--vp-c-brand-soft);
-    color      : var(--tm-link);
-  }
-
-  &[data-focus-visible] {
-    outline        : var(--tm-stroke-2) solid var(--tm-link);
-    outline-offset : var(--tm-space-2);
-  }
-}
 
 /* A setting a reader drags, its name and value on one row above its track. */
 .tm-heights-setting {
@@ -93,19 +67,6 @@
   &:focus-visible {
     outline        : var(--tm-stroke-2) solid var(--tm-link);
     outline-offset : var(--tm-space-2);
-  }
-}
-
-.tm-heights-plate {
-  border        : var(--tm-hairline);
-  border-radius : var(--tm-radius-8);
-  background    : var(--tm-raised);
-  overflow      : hidden;
-
-  > svg {
-    display : block;
-    width   : 100%;
-    height  : auto;
   }
 }
 

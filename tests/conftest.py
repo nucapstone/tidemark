@@ -49,9 +49,11 @@ from tidemark.docs.outputs        import Output, Region
 from tidemark.docs.talks          import Talk
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.schemas      import CoopsInventory
+from tidemark.matchup.comparison  import Comparison
 from tidemark.services            import pacing
 from tidemark.services.pacing     import Pace
 from tidemark.services.schemas    import Fetched
+from tidemark.storage.shipped     import Shipped
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.aviso          import AvisoPass
@@ -638,6 +640,33 @@ def stale(tmp_path: Path) -> StaleRegion:
     )
 
 
+def shipping(monkeypatch: MonkeyPatch, record: type[Shipped], tmp_path: Path) -> Path:
+    """
+    Points every read and write of `record`'s Parquet files at copies inside
+    `tmp_path` and returns that directory.
+    """
+    for table in record.model_fields:
+        record.destination(table).copy(tmp_path / f"{table}.parquet")
+
+    monkeypatch.setattr(
+        record,
+        "destination",
+        classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
+    )
+
+    return tmp_path
+
+
+@fixture
+def compared(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of the comparison's Parquet files at copies
+    inside `tmp_path` and returns that directory, so a test rebuilds the
+    comparison without touching the files the package ships.
+    """
+    return shipping(monkeypatch, Comparison, tmp_path)
+
+
 @fixture
 def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
@@ -645,16 +674,7 @@ def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     copies inside `tmp_path` and returns that directory, so a test rebuilds
     the schedule without touching the files the package ships.
     """
-    for table in Schedule.model_fields:
-        Schedule.destination(table).copy(tmp_path / f"{table}.parquet")
-
-    monkeypatch.setattr(
-        Schedule,
-        "destination",
-        classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
-    )
-
-    return tmp_path
+    return shipping(monkeypatch, Schedule, tmp_path)
 
 
 @fixture

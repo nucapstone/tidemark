@@ -19,9 +19,9 @@ from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Level, PipelineConfig, Surface
+from tidemark.storage.shipped   import unmatched
 from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.swot.samples      import Samples
-from tidemark.swot.schedule     import unmatched
 from tidemark.swot.schemas      import Reach
 
 

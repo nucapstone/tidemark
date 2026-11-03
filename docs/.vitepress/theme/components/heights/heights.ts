@@ -101,8 +101,8 @@ function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings
  * The reduction a reader picks, as a radio group of two.
  */
 function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduction>): VNode {
-  return h('div', { 'aria-label': 'Reduction', 'class': 'tm-heights-choice', ...choice.group }, REDUCTIONS.map(reduction =>
-    h('label', { class: 'tm-caps tm-heights-option', ...choice.option(reduction) }, [
+  return h('div', { 'aria-label': 'Reduction', 'class': 'tm-choice', ...choice.group }, REDUCTIONS.map(reduction =>
+    h('label', { class: 'tm-caps tm-choice-option', ...choice.option(reduction) }, [
       choice.radio(reduction),
       spoken(reduction)
     ])))
@@ -146,15 +146,15 @@ export const PassHeights = defineComponent({
           'onUpdate:value' : (value: number) => { settings[name] = value },
           'value'          : settings[name]
         })),
-        h('div', { 'aria-label': 'Surfaces', 'class': 'tm-heights-surfaces', 'role': 'group' }, pass.SURFACES.map(surface =>
+        h('div', { 'aria-label': 'Surfaces', 'class': 'tm-choice tm-heights-surfaces', 'role': 'group' }, pass.SURFACES.map(surface =>
           h(Switch, {
             'on'          : settings.surfaces.includes(surface),
             'onUpdate:on' : (on: boolean) => { flip(surface, on) }
           }, () => spoken(surface))))
       ]),
-      h('div', { class: 'tm-heights-plate' }, [pixelGrid(selected.value, reduced.value, settled.value.radius)]),
+      h('div', { class: 'tm-plate' }, [pixelGrid(selected.value, reduced.value, settled.value.radius)]),
       reduced.value
-        ? h('div', { class: 'tm-heights-plate' }, [
+        ? h('div', { class: 'tm-plate' }, [
           heightAgainstDistance(selected.value.usable, reduced.value, settled.value.radius, settled.value.reduction === 'clipped')
         ])
         : null,
