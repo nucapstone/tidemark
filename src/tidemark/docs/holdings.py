@@ -38,9 +38,11 @@ from tidemark.gauges.frames     import (
     catalog_key
 )
 from tidemark.gauges.schemas import (
+    CoopsBenchmark,
     CoopsEntry,
     CoopsInventory,
     CoopsRoster,
+    CoopsSheet,
     CoopsStation,
     CoopsStretch,
     ErddapCatalog,
@@ -921,14 +923,17 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 cited      = ("coops2026",),
                 documented = (
                     "The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/"
-                    "mdapi/prod/), and the [CO-OPS web services](https://opendap."
-                    "co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data "
-                    "Inventory the last two read"
+                    "mdapi/prod/), the [bench mark sheets](https://tidesandcurrents."
+                    "noaa.gov/benchmarks.html) CO-OPS publishes for each station, "
+                    "which `CoopsSheet` reads, and the [CO-OPS web services](https://"
+                    "opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met "
+                    "Data Inventory the last two read"
                 ),
                 key     = "CO-OPS",
                 name    = "NOAA CO-OPS",
                 records = [
-                    CoopsRoster, CoopsEntry, CoopsStation, CoopsInventory, CoopsStretch
+                    CoopsRoster, CoopsEntry, CoopsStation, CoopsBenchmark,
+                    CoopsSheet, CoopsInventory, CoopsStretch
                 ],
                 source = COOPS,
                 stamp  = "Public API"

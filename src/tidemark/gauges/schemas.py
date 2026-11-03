@@ -18,15 +18,17 @@ water levels, and the gage heights.
 from collections.abc import Callable
 from datetime        import UTC, date, datetime, timedelta
 from erddapy         import ERDDAP
-from functools       import cache
+from functools       import cache, cached_property, partial
 from http            import HTTPStatus
 from io              import StringIO
 from netrc           import NetrcParseError
+from operator        import call
 from polars          import DataFrame, Float64, List, String, col, concat, datetime_ranges, read_csv
 from pydantic        import AliasPath, AwareDatetime, BeforeValidator, Field, field_validator
 from pydantic_core   import from_json
 from requests        import HTTPError, RequestException, Response, Session
 from tenacity        import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
+from turbohtml       import parse
 from typing          import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
@@ -36,18 +38,58 @@ from tidemark.gauges.exceptions   import Unlisted
 from tidemark.gauges.frames       import COOPS, Instant, KEY, NERACOOS, SeriesSchema
 from tidemark.gauges.vendors      import Vendor
 from tidemark.geodesy.datums      import Datum
+from tidemark.geodesy.offsets     import Offset, Route, Tie
+from tidemark.geodesy.schemas     import NgsMarks, VdatumConversion
 from tidemark.services.schemas    import Fetched, Retrieved
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
-# API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
-# an absent removal date as `None`.
+# API writes as `Apr 17 2003`, `FOOT` holds the meters in the international foot,
+# the one foot the Federal Register notice at 85 FR 62698 left in use after the
+# U.S. survey foot was deprecated on 2022-12-31, and `Retired` reads the empty
+# string the metadata API writes for an absent removal date as `None`.
 Accepted = Annotated[
     date | None,
     BeforeValidator(
         lambda given: datetime.strptime(given, "%b %d %Y").date() if given else None
     )
 ]
+FOOT    = 0.3048
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
+
+
+class CoopsBenchmark(Retrieved):
+    """
+    One bench mark the CO-OPS metadata API lists for a NOAA station.
+    """
+
+    designation: str
+    """
+    The name CO-OPS files the mark under, such as `841 3320 D`.
+    """
+
+    published: bool
+    """
+    Whether the station's published bench mark sheet sets the mark out.
+    """
+
+    pid: str | None = Field(default=None, validation_alias="idbPid")
+    """
+    The PID NGS files the mark under, which the listing spells `idbPid` and
+    leaves empty where no NGS datasheet carries the mark.
+    """
+
+    stamping: str | None = None
+    """
+    The words stamped on the mark, such as `K 22 1934`.
+    """
+
+    @property
+    def named(self) -> str:
+        """
+        Names the mark as the table of the station's bench mark sheet does,
+        by its stamping, or by its designation where it carries none.
+        """
+        return self.stamping or self.designation
 
 
 class CoopsEntry(Retrieved):
@@ -530,6 +572,90 @@ class CoopsRecord(CoopsFetched):
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
 
+class CoopsSheet(CoopsFetched):
+    """
+    The height of each bench mark of a NOAA station above
+    the station's tidal datums, as the bench mark sheet
+    CO-OPS publishes for the station sets them out, the sheet
+    https://tidesandcurrents.noaa.gov/benchmarks.html shows, whose table the
+    metadata API does not serve.
+
+    The sheet lists NAVD 88 among the station's datums only where two or
+    more of its marks carry a height on NAVD 88. VDatum's estimation of
+    its uncertainties gives the tidal datums of the Gulf of Maine's tide
+    stations a standard deviation of 1.6 cm in its Table 3, which each
+    height above one carries.
+    """
+
+    # `uncertainty` is that standard deviation in meters.
+    service     : ClassVar[str]   = "https://tidesandcurrents.noaa.gov/benchmarks"
+    uncertainty : ClassVar[float] = 0.016
+
+    heights: frozendict[str, frozendict[Datum, float]]
+    """
+    The height in meters of each mark above each datum the sheet's table
+    lists, keyed by the stamping or the designation the table names the mark
+    by.
+    """
+
+    @classmethod
+    def from_station(cls, identifier: str) -> Self:
+        """
+        Asks CO-OPS for the bench mark sheet of the station `identifier`
+        names.
+
+        Returns:
+            The record holding the heights the sheet's table sets out.
+        """
+        return cls.fetched(f"/{identifier}.html")
+
+    def height(self, named: str, *, datum: Datum) -> float | None:
+        """
+        Reads the height of the mark the table names `named` above `datum`.
+
+        Returns:
+            That height in meters, or `None` where the table lists no such
+            mark or no such datum.
+        """
+        return self.heights.get(named, frozendict()).get(datum)
+
+    @classmethod
+    def payload(cls, response: Response) -> dict[str, object]:
+        """
+        Reads the table beneath the sheet's `Stamping or Designation` header
+        out of the text `turbohtml` reads from the sheet's HTML, the header
+        naming each datum after those words, and each line up to the blank
+        line closing the table naming one mark before its height above each
+        datum.
+
+        Returns:
+            Those heights as the `heights` field reads them.
+
+        Raises:
+            HTTPError: When the sheet carries no such table, naming the
+                       address that answered.
+        """
+        text           = parse(response.content).text
+        _, found, rest = text.partition("Stamping or Designation")
+
+        if not found:
+            raise HTTPError(
+                f"{response.url} carries no table of bench mark heights",
+                response = response
+            )
+
+        header, _, lines = rest.partition("\n")
+        datums           = [Datum.from_listed(name) for name in header.split()]
+        rows             = lines.strip("\n").partition("\n\n")[0].splitlines()
+
+        return {
+            "heights": {
+                mark.strip(): dict(zip(datums, map(float, heights), strict=True))
+                for mark, *heights in (row.rsplit(maxsplit=len(datums)) for row in rows)
+            }
+        }
+
+
 class ErddapDataset(Positioned):
     """
     One tide dataset as the NERACOOS ERDDAP's `allDatasets` table describes
@@ -957,6 +1083,14 @@ class UsgsLocation(UsgsFetched, Positioned):
         return self.vertical_datum == Datum.NAVD.listed
 
     @property
+    def row(self) -> dict[str, object]:
+        """
+        Builds the columns the location fills in its gauge's catalog row,
+        its id as `usgs_id` beside the NAVD 88 offset `tie` carries.
+        """
+        return self.tie.row | {"usgs_id": self.identifier}
+
+    @property
     def surveyed(self) -> bool:
         """
         Reads whether a survey set the altitude, which it did not where USGS
@@ -972,6 +1106,33 @@ class UsgsLocation(UsgsFetched, Positioned):
         where a tide gauge reads the water.
         """
         return self.site_type in {"Estuary", "Tidal stream"}
+
+    @property
+    def tie(self) -> Tie:
+        """
+        Carries the altitude of the location's gage datum as its NAVD 88
+        offset where no survey set it, at the accuracy USGS states for it,
+        each converted from feet through `FOOT`.
+
+        Returns:
+            That one offset, or none where a survey set the altitude, or
+            where USGS records no altitude on NAVD 88 or no accuracy for it.
+        """
+        if (
+            self.surveyed
+            or not self.on_navd88
+            or self.altitude is None
+            or self.accuracy is None
+        ):
+            return Tie()
+
+        return Tie(
+            agency = Offset(
+                meters        = self.altitude * FOOT,
+                route         = Route.AGENCY,
+                uncertainty_m = self.accuracy * FOOT
+            )
+        )
 
     @classmethod
     def from_identifier(cls, identifier: str) -> Self:
@@ -1148,11 +1309,13 @@ class CoopsRoster(CoopsRecord):
 class CoopsStation(CoopsRecord, Positioned):
     """
     One NOAA station, read out of the `stations` list that wraps it and the
-    details and datums blocks that `expand` folds into the same response.
+    bench marks, details, and datums blocks that `expand` folds into the
+    same response.
 
-    The removal date and the datums carry no default, so a response fetched
-    without those blocks raises rather than reading a station NOAA has
-    removed as one it still operates or a station's datums as none.
+    The bench marks, the removal date, and the datums carry no default, so
+    a response fetched without those blocks raises rather than reading a
+    station NOAA has removed as one it still operates or a station's bench
+    marks or datums as none.
     """
 
     accepted: Accepted = Field(
@@ -1161,6 +1324,14 @@ class CoopsStation(CoopsRecord, Positioned):
     """
     The date CO-OPS accepted the station's datum heights, which stays empty
     where the datums block names none.
+    """
+
+    benchmarks: list[CoopsBenchmark] = Field(
+        validation_alias = AliasPath("stations", 0, "benchmarks", "benchmarks")
+    )
+    """
+    Every bench mark the metadata API lists for the station, read from the
+    `benchmarks` list inside the response's `benchmarks` block.
     """
 
     datums: frozendict[str, float | None] = Field(
@@ -1238,14 +1409,23 @@ class CoopsStation(CoopsRecord, Positioned):
         return self.identifier if self.retired else f"NWLON_{self.identifier}"
 
     @property
+    def pids(self) -> list[str]:
+        """
+        Lists the PID of each mark the station's published bench mark sheet
+        sets out that NGS files a datasheet under.
+        """
+        return [mark.pid for mark in self.benchmarks if mark.published and mark.pid]
+
+    @property
     def row(self) -> dict[str, object]:
         """
         Builds the row this station contributes to the catalog.
 
         Returns:
-            That row, with the removal date written as a plain date.
+            That row, with the removal date written as a plain date, beside
+            the offsets `tie` measures.
         """
-        return {
+        return self.tie.row | {
             "anchor"         : True,
             "coops_id"       : self.identifier,
             "datum"          : self.datum,
@@ -1262,19 +1442,76 @@ class CoopsStation(CoopsRecord, Positioned):
             "station"        : self.key
         }
 
+    @cached_property
+    def tie(self) -> Tie:
+        """
+        Measures the NAVD 88 offset of a station whose datum table lists no
+        NAVD 88, sending at once the requests for its bench mark sheet, for
+        the NGS datasheet of each published mark it lists a PID for, and for
+        the offset VDatum gives at the station on its datum.
+
+        Each such mark the sheet gives a height above the station's datum
+        for, whose datasheet carries a height on NAVD 88 that NGS gives a
+        tolerance for, gives an offset as `Offset.from_mark` measures it, at
+        the uncertainty `CoopsSheet.uncertainty` gives the sheet's height.
+
+        Returns:
+            The offset each such mark gives beside VDatum's, where its grids
+            reach the station, and none where the datum table lists NAVD 88.
+        """
+        if self.datum is Datum.NAVD:
+            return Tie()
+
+        sheet, marks, conversion = Fetched.sent(
+            [
+                partial(CoopsSheet.from_station, self.identifier),
+                partial(NgsMarks.from_pids, self.pids),
+                partial(
+                    VdatumConversion.from_datum,
+                    self.datum,
+                    latitude  = self.latitude,
+                    longitude = self.longitude
+                )
+            ],
+            call
+        )
+        tolerated = marks.tolerated
+
+        return Tie(
+            marks = [
+                Offset.from_mark(
+                    tolerated[mark.pid],
+                    height        = height,
+                    uncertainty_m = sheet.uncertainty
+                )
+                for mark in self.benchmarks
+                if mark.pid in tolerated
+                and (height := sheet.height(mark.named, datum=self.datum)) is not None
+            ],
+            vdatum = Offset.from_conversion(conversion)
+        )
+
+    @property
+    def unreached(self) -> bool:
+        """
+        Reads whether the station's datum table lists no NAVD 88 and no
+        route reached an offset for it, as `tie` measures it.
+        """
+        return self.datum is not Datum.NAVD and self.tie.chosen is None
+
     @classmethod
     def from_identifier(cls, identifier: str) -> Self:
         """
-        Asks CO-OPS for one station, requesting the dates that bracket its
-        series and its datum table in the same response, with every height
-        in meters.
+        Asks CO-OPS for one station, requesting its bench marks, the dates
+        that bracket its series, and its datum table in the same response,
+        with every height in meters.
 
         Returns:
             The station NOAA publishes under `identifier`.
         """
         return cls.fetched(
             f"/stations/{identifier}.json",
-            expand = "details,datums",
+            expand = "benchmarks,details,datums",
             units  = "metric"
         )
 

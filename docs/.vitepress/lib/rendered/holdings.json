@@ -87,6 +87,30 @@
                         "name"   : "name"
                     },
                     {
+                        "filled" : "CO-OPS, NGS, VDatum, and USGS",
+                        "holds"  :
+                            "The height in meters above NAVD 88 of the datum a gauge without a surveyed NAVD 88 tie publishes on, which a height on that datum adds to reach NAVD 88, and which stays empty on every other gauge",
+                        "name"   : "navd88_offset_m"
+                    },
+                    {
+                        "filled" : "NGS",
+                        "holds"  :
+                            "The NGS PID of the bench mark that offset is measured from, which stays empty on every other route",
+                        "name"   : "navd88_offset_mark"
+                    },
+                    {
+                        "filled" : "CO-OPS, NGS, VDatum, and USGS",
+                        "holds"  :
+                            "The route that offset reaches NAVD 88 by, from a bench mark NGS levels on it as `mark`, through NOAA's VDatum as `vdatum`, or as the gauge's agency records it as `agency`",
+                        "name"   : "navd88_offset_route"
+                    },
+                    {
+                        "filled" : "CO-OPS, NGS, VDatum, and USGS",
+                        "holds"  :
+                            "The uncertainty of that offset in meters, a standard deviation",
+                        "name"   : "navd88_offset_uncertainty_m"
+                    },
+                    {
                         "filled" : "CO-OPS",
                         "holds"  :
                             "The height of NAVD 88 in meters above the NOAA station's station datum, which stays empty where the station has no NAVD 88 tie",
@@ -156,6 +180,18 @@
                         "holds"  :
                             "The USGS monitoring location a USGS gauge's series is read from, which stays empty on every other gauge",
                         "name"   : "usgs_id"
+                    },
+                    {
+                        "filled" : "VDatum",
+                        "holds"  :
+                            "The NAVD 88 offset NOAA's VDatum gives at a NOAA station without a NAVD 88 tie, in meters, which stays empty where its grids do not reach the station",
+                        "name"   : "vdatum_offset_m"
+                    },
+                    {
+                        "filled" : "VDatum",
+                        "holds"  :
+                            "The vertical uncertainty VDatum gives that offset in meters",
+                        "name"   : "vdatum_uncertainty_m"
                     },
                     {
                         "filled" : "The ERDDAP",
@@ -240,7 +276,7 @@
                         },
                         {
                             "holds" :
-                                "The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum",
+                                "The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum, and at a gauge without a surveyed NAVD 88 tie as its elevation above its datum plus the NAVD 88 offset the station catalog measures",
                             "name"  : "navd88_meters"
                         },
                         {
@@ -718,7 +754,7 @@
         {
             "anchor"  : "the-station-table",
             "code"    : false,
-            "columns" : 24,
+            "columns" : 30,
             "page"    : "data/stations.md",
             "row"     : "gauge",
             "schema"  : "StationSchema",
