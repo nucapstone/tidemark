@@ -8,6 +8,7 @@ import type { Network }     from '../cycle/network.ts'
 import type { Named }       from '../cycle/plate.ts'
 import type * as schemas    from '../cycle/schemas.ts'
 import { satellite }        from './craft.ts'
+import type { Terrain }     from './terrain.ts'
 
 /**
  * The craft that flies along the ruler in place of its bar, the satellite the
@@ -61,16 +62,19 @@ interface Easing {
  * flies, in the way each take of it sets, beneath the coast's pen line and
  * apart from the passes' pins in the paint the cycle's sheets give
  * `tm-cycle-swath`. Each take settles the plate's marks and its rings as
- * `settles` sets.
+ * `settles` sets, and lays `terrain` on the plate beneath its light where it
+ * names one.
  */
 export abstract class Aloft {
-  readonly craft   : Craft
-  readonly paint   = 'swath'
-  readonly settles : Settles
+  readonly craft    : Craft
+  readonly paint    = 'swath'
+  readonly settles  : Settles
+  readonly terrain? : Terrain
 
-  constructor(settles: Settles = SETTLES, craft: Craft = CRAFT) {
+  constructor(settles: Settles = SETTLES, craft: Craft = CRAFT, terrain?: Terrain) {
     this.craft   = craft
     this.settles = settles
+    this.terrain = terrain
   }
 
   /**
@@ -178,11 +182,11 @@ export const partOf = ({ shore }: Named, ...parts: readonly (number | string)[])
  * marks `drawn` lays across that part's box.
  */
 export function masked(
-  { layout: { shown: { height, top } }, network: { plate } } : Lighting,
-  id                                                          : string,
-  drawn                                                       : (bounds: svg.Attributes) => readonly string[]
+  { layout: { shown }, network: { plate } } : Lighting,
+  id                                         : string,
+  drawn                                      : (bounds: svg.Attributes) => readonly string[]
 ): string {
-  const bounds = { height, width: plate.width, x: 0, y: top }
+  const bounds = plate.part(shown)
   return svg.el('mask', { ...bounds, id, maskUnits: 'userSpaceOnUse' }, drawn(bounds))
 }
 

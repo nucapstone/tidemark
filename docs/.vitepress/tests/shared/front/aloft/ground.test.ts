@@ -74,22 +74,12 @@ describe('a stretch of a pass’s ground', () => {
         .toStrictEqual([[true, true], true, true])
     })
 
-  it('outlines each half swath over a stretch, its inner edge the way the pass flies and its outer edge back',
-    () => {
-      const [left, right] = WIDEST.across(30)
-      expect(WIDEST.stretch(30, 120).map(outline => [outline[0], outline.at(-1)]))
-        .toStrictEqual([left, right])
-    })
-
   it('outlines the whole swath over a stretch, one outer edge the way the pass flies and the other back',
     () => {
       const [[, left], [, right]] = WIDEST.across(30)
-      const outline              = WIDEST.outline(30, 120)
-      expect([outline[0], outline.at(-1)]).toStrictEqual([left, right])
+      const [[, ahead]]           = WIDEST.across(120)
+      const outline               = WIDEST.outline(30, 120)
+      const middle                = Math.floor(outline.length / 2) - 1
+      expect([outline[0], outline[middle], outline.at(-1)]).toStrictEqual([left, ahead, right])
     })
-
-  it('runs each outer edge over a stretch in the order the pass flies', () => {
-    const [[, outer]] = WIDEST.across(120)
-    expect(WIDEST.rims(30, 120)[0]!.at(-1)).toStrictEqual(outer)
-  })
 })

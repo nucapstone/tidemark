@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { CRAFT }             from '../../../lib/shared/front/aloft/aloft.ts'
+import { SOUNDINGS }         from '../../../lib/shared/front/aloft/terrain.ts'
 import { Cycle }             from '../../../lib/shared/front/cycle/cycle.ts'
 import { Network }           from '../../../lib/shared/front/cycle/network.ts'
 import { Said }              from '../../../lib/shared/front/cycle/said.ts'
@@ -42,9 +43,10 @@ describe('the two takes of the cycle', () => {
 describe('the fan’s playheads', () => {
   it.each([
     ['fan', 0, false],
-    ['unrolled', CRAFT.lane, true],
-    ['water', CRAFT.lane, true],
-    ['feathered', CRAFT.lane, true]
+    ['base', CRAFT.lane, true],
+    ['soundings', CRAFT.lane, true],
+    ['contoured', CRAFT.lane, true],
+    ['grounds', CRAFT.lane, true]
   ] as const)('stands the %s take %i above the fan, with a craft where it flies one', (name, lane, craft) => {
     const [frame] = framesOf(name)
     expect([frame!.box[3] - framesOf('fan')[0]!.box[3], frame!.marks.join('').includes('tm-cycle-craft')])
@@ -54,9 +56,39 @@ describe('the fan’s playheads', () => {
 
 describe('the swaths beneath the coast', () => {
   it('lays every frame’s swaths beneath the land’s tint and the shore’s pen line', () => {
-    const drawn = framesOf('unrolled').map(frame => frame.marks.join(''))
-    const lit   = drawn.find(marks => marks.includes('tm-cycle-light'))!
-    expect(lit.indexOf('tm-cycle-light')).toBeLessThan(lit.indexOf('tr-coast'))
+    const drawn = framesOf('base').map(frame => frame.marks.join(''))
+    const lit   = drawn.find(marks => marks.includes('tm-cycle-glow'))!
+    expect(lit.indexOf('tm-cycle-glow')).toBeLessThan(lit.indexOf('tr-coast'))
+  })
+})
+
+describe('the ground beneath the swaths', () => {
+  it.each(['soundings', 'contoured', 'grounds'] as const)(
+    'lays the %s take’s ground the same on every frame', name => {
+      const grounds = framesOf(name).map(frame =>
+        /<rect[^>]*tm-terrain-sea.*?(?=<g )/su.exec(frame.marks.join(''))![0])
+      expect(new Set(grounds).size).toBe(1)
+    }
+  )
+
+  it.each(['soundings', 'contoured', 'grounds'] as const)(
+    'lays the %s take’s land and water beneath the swaths', name => {
+      const lit = framesOf(name).map(frame => frame.marks.join('')).find(marks => marks.includes('tm-cycle-swath'))!
+      expect(lit.lastIndexOf('tm-terrain-land')).toBeLessThan(lit.indexOf('tm-cycle-swath'))
+    }
+  )
+
+  it('holds each level’s path once in a frame, which every use of it reaches', () => {
+    const [frame] = framesOf('soundings')
+    const held    = markup.elementsIn(frame!.marks.join(''))
+    const levels  = held.filter(({ node }) => String(markup.attributeOf(node, 'href')).startsWith('#tm-reel-level-'))
+    const paths   = levels.map(({ node }) => markup.attributeOf(node, 'href')!.slice(1))
+    expect(paths.map(id => markup.carrying(held, 'id', id).node.tag))
+      .toStrictEqual(SOUNDINGS.levels.map(() => 'path'))
+  })
+
+  it('leaves the plate as it stands beneath the base take', () => {
+    expect(framesOf('base')[0]!.marks.join('')).not.toContain('tm-terrain')
   })
 })
 
@@ -64,6 +96,15 @@ describe('the paint the swaths take', () => {
   it('colors the half swaths a step off the passes’ apricot, from the palette in the reel’s scheme',
     async () => {
       const painted = new RegExp(String.raw`color:\s*${PALETTE['apricot-ink']}`, 'u')
-      expect(await sheetOf('unrolled')).toMatch(painted)
+      expect(await sheetOf('base')).toMatch(painted)
     })
+
+  it.each(['soundings', 'contoured', 'grounds'] as const)(
+    'lights the %s take’s water in the passes’ apricot over land resvg reads as one color', async name => {
+      const sheet = await sheetOf(name)
+      const rules = [String.raw`\.tm-terrain \.tm-cycle-swath\s*\{\s*color:\s*${PALETTE.apricot}`,
+                     String.raw`\.tm-terrain-${name} \.tm-terrain-land\s*\{\s*fill:\s*#`]
+      expect(rules.map(rule => new RegExp(rule, 'u').test(sheet))).toStrictEqual([true, true])
+    }
+  )
 })

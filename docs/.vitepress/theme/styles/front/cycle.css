@@ -180,22 +180,129 @@
    the ruler, a step off the passes' apricot. */
 .tm-cycle-swath { color: light-dark(var(--tm-apricot), var(--tm-apricot-ink)); }
 
-/* The light a take lays over the plate, one even fill however many half swaths meet beneath it, and
-   the feathered light, brighter where it stands fullest since it falls off toward each edge. */
-.tm-cycle-light {
-  fill    : currentColor;
-  opacity : var(--tm-half);
-}
-
+/* The light a take lays over the water, one even fill however many half swaths meet beneath it, and
+   brighter where it stands fullest since it falls off toward each edge. */
 .tm-cycle-glow { opacity: calc(var(--tm-half) * 1.5); }
 
-/* The hairline along each half swath's outer edge over the water, a pen line at the plate's own
-   weight at any size. */
-.tm-cycle-rim {
-  fill           : none;
-  stroke-width   : var(--tm-stroke-0\.75);
-  stroke-opacity : 0.5;
-  vector-effect  : non-scaling-stroke;
+/* The ground a take lays beneath its light, the land's wash set aside for its own land, the steps
+   and lines of its terrain at the plate's own weight at any size, and the light a step brighter
+   against its sea. */
+.tm-terrain {
+  border-radius: var(--tm-radius-8);
+
+  .tr-land-wash { display: none; }
+
+  .tm-terrain-line {
+    fill         : none;
+    stroke-width : var(--tm-stroke-0\.75);
+  }
+
+  .tm-terrain-step { stroke-width: var(--tm-stroke-0\.75); }
+
+  .tm-cycle-swath { color: light-dark(var(--tm-apricot-ink), var(--tm-apricot)); }
+}
+
+/* A quiet ground of contour lines, a warm land against a cool sea. */
+.tm-terrain-contoured {
+  .tm-terrain-land {
+    fill: light-dark(
+      color-mix(in oklch, var(--tm-cashmere) 30%, var(--tm-ground-lift)),
+      color-mix(in oklch, var(--tm-cashmere-deep) 34%, var(--tm-dark))
+    );
+  }
+
+  .tm-terrain-land-line { stroke: light-dark(var(--tm-cashmere-ink), var(--tm-cashmere)); }
+
+  .tm-terrain-line {
+    stroke-opacity: 0.14;
+
+    &.tm-terrain-index { stroke-opacity: 0.24; }
+  }
+
+  .tm-terrain-sea {
+    fill: light-dark(
+      color-mix(in oklch, var(--tm-toronto-pale) 24%, var(--tm-ground-lift)),
+      color-mix(in oklch, var(--tm-toronto-night) 40%, var(--tm-dark))
+    );
+  }
+
+  .tm-terrain-sea-line { stroke: light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale)); }
+
+  .tr-coast {
+    stroke         : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-opacity : 0.55;
+  }
+}
+
+/* Two clearly different grounds, a warm land against a blue sea with one faint step where the
+   shelf drops off. */
+.tm-terrain-grounds {
+  .tm-terrain-land {
+    fill: light-dark(
+      color-mix(in oklch, var(--tm-cashmere) 55%, var(--tm-ground-lift)),
+      color-mix(in oklch, var(--tm-cashmere-deep) 72%, var(--tm-dark))
+    );
+  }
+
+  .tm-terrain-sea {
+    fill: light-dark(
+      color-mix(in oklch, var(--tm-toronto-pale) 40%, var(--tm-ground-lift)),
+      var(--tm-toronto-night)
+    );
+  }
+
+  .tm-terrain-sea-step {
+    fill         : light-dark(var(--tm-toronto-deep), var(--tm-dark-sink));
+    fill-opacity : 0.1;
+    stroke       : none;
+
+    .dark & { fill-opacity: 0.18; }
+  }
+
+  .tr-coast {
+    stroke         : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-opacity : 0.7;
+  }
+}
+
+/* The sea and the land in close tints of one blue, deepening and rising in translucent steps under a
+   crisp coast. */
+.tm-terrain-soundings {
+  .tm-terrain-land {
+    fill: light-dark(
+      color-mix(in oklch, var(--tm-toronto-pale) 14%, var(--tm-ground-lift)),
+      color-mix(in oklch, var(--tm-toronto-night) 60%, var(--tm-toronto-deep))
+    );
+  }
+
+  .tm-terrain-land-step {
+    fill           : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+    fill-opacity   : 0.075;
+    stroke         : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+    stroke-opacity : 0.16;
+  }
+
+  .tm-terrain-sea {
+    fill: light-dark(
+      color-mix(in oklch, var(--tm-toronto-pale) 55%, var(--tm-ground)),
+      color-mix(in oklch, var(--tm-toronto-night) 72%, var(--tm-dark-sink))
+    );
+  }
+
+  .tm-terrain-sea-step {
+    fill           : light-dark(var(--tm-toronto-deep), var(--tm-dark-sink));
+    fill-opacity   : 0.08;
+    stroke         : var(--tm-toronto-mid);
+    stroke-opacity : 0.22;
+
+    .dark & { fill-opacity: 0.2; }
+  }
+
+  .tr-coast {
+    stroke         : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+    stroke-opacity : 1;
+    stroke-width   : var(--tm-stroke-1\.15);
+  }
 }
 
 /* The side holds the title over the line told under it, one height whatever they say, above the

@@ -78,13 +78,16 @@ const swathed = (lit: string, playhead: Aloft): Take =>
          + `swaths ${lit}, each gauge taking its ring as the pass covers it`, playhead)
 
 /**
- * The cycle beneath the satellite as each take of the swaths lights them,
- * under the name its playhead goes by: laid down along the track as the pass
- * flies, laid down over the water alone, or lit as light on the water.
+ * The words every take of the swaths shares for how it lights them.
+ */
+const LAID = 'unrolled along the track as light over the water alone'
+/**
+ * The cycle beneath the satellite as each take of the swaths lays them over its
+ * own ground, under the name its playhead goes by.
  */
 export const SWATHED = {
-  feathered : swathed('lit as light on the water that brightens and recedes as the pass flies',
-                      REELED.feathered),
-  unrolled  : swathed('laid down along the track over the coast as the pass flies', REELED.unrolled),
-  water     : swathed('laid down along the track over the water alone as the pass flies', REELED.water)
+  base      : swathed(LAID, REELED.base),
+  contoured : swathed(`${LAID}, over a quiet ground of contour lines`, REELED.contoured),
+  grounds   : swathed(`${LAID}, over two clearly different grounds of land and sea`, REELED.grounds),
+  soundings : swathed(`${LAID}, over tinted steps of depth and height`, REELED.soundings)
 } as const satisfies Readonly<Record<keyof typeof REELED, Take>>

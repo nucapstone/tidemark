@@ -3,6 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
+import { Frame }               from '../../../../../lib/shared/front/cycle/frame.ts'
 import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
 import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
@@ -52,6 +53,15 @@ async function pointing(
 const band = (widget: VueWrapper): string => widget.get('.tm-cycle-band').text()
 
 describe('the widget as the page draws it', () => {
+  test('lays a take’s ground first on the plate, beneath its light, under the scope that paints it', () => {
+    vi.spyOn(Frame.prototype, 'ground').mockReturnValue('<rect class="held-ground"/>')
+    vi.spyOn(Frame.prototype, 'scope', 'get').mockReturnValue('held-scope')
+    const plate     = mount(NetworkCycle).get('.tm-cycle-plate')
+    const [, first] = plate.element.children
+    expect([plate.classes('held-scope'), first!.firstElementChild!.getAttribute('class')])
+      .toStrictEqual([true, 'held-ground'])
+  })
+
   test('rests on every ring settled, the card counting the whole cycle', () => {
     const widget = mount(NetworkCycle)
     expect([band(widget), widget.findAll('.tr-pass-ring').length > NETWORK.ringed.length])

@@ -173,6 +173,23 @@ export class Frame {
   }
 
   /**
+   * The classes a drawing of the plate stands under, as the ruler's playhead
+   * paints it, or nothing where it paints nothing of its own.
+   */
+  get scope(): string {
+    return this.#spec.ruler.playhead?.terrain?.scope ?? ''
+  }
+
+  /**
+   * What the ruler's playhead lays on the plate beneath its light, which stands
+   * still from frame to frame, inside the ids `names` gives the plate's drawing,
+   * or nothing where it leaves the plate as it stands.
+   */
+  ground(names: Named): string {
+    return this.#spec.ruler.playhead?.terrain?.laid(this.network.plate.part(this.layout.shown), names) ?? ''
+  }
+
+  /**
    * The place nearest `at` on the plate, within `reach` pixels of it on the
    * screen, or nothing where no place stands that near.
    */

@@ -1,11 +1,11 @@
 import * as svg                      from '@tidemark/kit/drawing'
 import { bisectRight, cumsum, pairs } from 'd3-array'
 
-import { alongOf }     from '../../schedule/ring.ts'
-import * as schedule   from '../../schedule/schedule.ts'
-import type { Flight } from '../cycle/flight.ts'
-import { between }     from '../cycle/frame.ts'
-import type { Plate }  from '../cycle/plate.ts'
+import { alongOf }           from '../../schedule/ring.ts'
+import * as schedule         from '../../schedule/schedule.ts'
+import type { Flight }       from '../cycle/flight.ts'
+import { between }           from '../cycle/frame.ts'
+import type { Plate, Shown } from '../cycle/plate.ts'
 
 /**
  * One half swath on the plate, its inner edge 10 km off the nadir track and its
@@ -14,15 +14,6 @@ import type { Plate }  from '../cycle/plate.ts'
 interface Half {
   inner : readonly svg.Point[]
   outer : readonly svg.Point[]
-}
-
-/**
- * The part of the plate a drawing shows, from `top` down `height` in the
- * plate's units.
- */
-interface Shown {
-  height : number
-  top    : number
 }
 
 /**
@@ -131,16 +122,8 @@ export class Ground {
    * edge the way the pass flies and the right half's back.
    */
   outline(from: number, to: number): svg.Point[] {
-    const [left, right] = this.rims(from, to)
+    const [left, right] = this.halves.map(({ outer }) => this.#over(outer, from, to))
     return [...left!, ...right!.toReversed()]
-  }
-
-  /**
-   * Each half swath's outer edge over the stretch of the track from `from` to
-   * `to` along it, in the order the pass flies.
-   */
-  rims(from: number, to: number): svg.Point[][] {
-    return this.halves.map(({ outer }) => this.#over(outer, from, to))
   }
 
   /**
@@ -156,15 +139,6 @@ export class Ground {
       this.#shown = { ...part, span: this.#span(part, edges) }
     }
     return this.#shown.span
-  }
-
-  /**
-   * Each half swath's outline over the stretch of the track from `from` to `to`
-   * along it, its inner edge the way the pass flies and its outer edge back.
-   */
-  stretch(from: number, to: number): svg.Point[][] {
-    return this.halves.map(({ inner, outer }) =>
-      [...this.#over(inner, from, to), ...this.#over(outer, from, to).toReversed()])
   }
 
   /**

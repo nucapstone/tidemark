@@ -8,7 +8,7 @@ import { Network }       from '../front/cycle/network.ts'
 import { Ruler }         from '../front/cycle/ruler.ts'
 import type { Settling } from '../front/cycle/schemas.ts'
 import { Framing }       from './frames.ts'
-import { REELING }       from './schemas.ts'
+import { traced }        from './terrain.ts'
 
 /**
  * The id of the box a reel's plate is kept inside.
@@ -21,13 +21,14 @@ const CLIP = 'tm-reel-plate'
 const LAP = 2
 /**
  * The ids a reel's plate gives its shore, its fade, and the box its pen line is
- * kept inside.
+ * kept inside, beside the prefix of the ids of the terrain's levels it holds.
  */
 const NAMED = {
-  clip  : 'tm-reel-clip',
-  edge  : 'tm-reel-edge',
-  fade  : 'tm-reel-fade',
-  shore : 'tm-reel-shore'
+  clip    : 'tm-reel-clip',
+  edge    : 'tm-reel-edge',
+  fade    : 'tm-reel-fade',
+  shore   : 'tm-reel-shore',
+  terrain : 'tm-reel-level-'
 }
 /**
  * How far the ruler stands below the plate, `gap`, and above the reel's edge,
@@ -48,24 +49,30 @@ export class Filmed {
   readonly ruler   : Ruler
   readonly size    : readonly [across: number, down: number]
 
-  readonly #spec: Settling
+  /**
+   * Every level of the terrain the ruler's playhead shows, traced once for every
+   * frame to name.
+   */
+  readonly #levels : string
+  readonly #spec   : Settling
 
   constructor(
     ruled         : boolean,
     spec          : Settling,
     network       : Network        = new Network(),
-    width         : number         = REELING.width,
     { foot, gap } : typeof SPACING = SPACING
   ) {
-    const { plate } = network
-    const framing   = new Framing(plate.width, plate.height, width)
-    const shown     = [width, framing.box[3]] as const
-    const ruler     = new Ruler(network, width, spec.ruler)
-    const top       = shown[1] + gap
+    const { plate }   = network
+    const framing     = new Framing(plate.width, plate.height)
+    const [, , width] = framing.box
+    const shown       = [width, framing.box[3]] as const
+    const ruler       = new Ruler(network, width, spec.ruler)
+    const top         = shown[1] + gap
     this.network    = network
     this.ruler      = ruler
     this.framing    = framing
     this.#spec      = spec
+    this.#levels    = traced(spec.ruler.playhead?.terrain, plate, NAMED.terrain)
     this.size       = ruled ? [width, top + ruler.box[3] + foot] : shown
     this.layout     = new Layout(plate, {
       box   : this.size,
@@ -102,11 +109,12 @@ export class Filmed {
     const bounds    = svg.el('rect', { height: plate.height, width: plate.width })
     const kept      = svg.el('clipPath', { id: CLIP }, [bounds])
     const drawn     = [
-      frame.swaths(NAMED), plate.coast(NAMED), frame.gaps, frame.rings, frame.dots, frame.tallies
+      frame.ground(NAMED), frame.swaths(NAMED), plate.coast(NAMED), frame.gaps, frame.rings, frame.dots,
+      frame.tallies
     ]
     return this.framing.scaled([
-      svg.el('defs', {}, [plate.defined(NAMED, frame.layout.shown), kept]),
-      svg.el('g', { 'clip-path': `url(#${CLIP})` }, drawn)
+      svg.el('defs', {}, [plate.defined(NAMED, frame.layout.shown), kept, this.#levels]),
+      svg.el('g', { 'class': frame.scope, 'clip-path': `url(#${CLIP})` }, drawn)
     ])
   }
 

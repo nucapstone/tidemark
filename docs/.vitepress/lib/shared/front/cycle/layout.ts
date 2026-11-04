@@ -1,6 +1,6 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import type { Plate }           from './plate.ts'
+import type { Plate, Shown }     from './plate.ts'
 import type { Ruler }           from './ruler.ts'
 import { type Marks, SETTLING } from './schemas.ts'
 
@@ -46,7 +46,7 @@ function mapped({ scale, x, y }: Mapping, [across, down]: svg.Point): svg.Point 
  */
 export class Layout {
   readonly box    : Measures['box']
-  readonly shown  : { height: number, top: number }
+  readonly shown  : Shown
   readonly shrink : number
   readonly unit   : number
 

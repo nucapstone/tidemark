@@ -95,7 +95,7 @@ export function plate(
   return h('div', { class: 'tm-cycle-map', style: shape }, [
     h('svg', {
       'aria-label'     : CYCLE_SAID,
-      'class'          : 'tm-cycle-plate',
+      'class'          : ['tm-cycle-plate', frame.scope],
       'onClick'        : (event: MouseEvent)   => { if (touching(event)) at(event) },
       'onFocusin'      : enter,
       'onPointerleave' : (event: PointerEvent) => { if (!touching(event)) pointing.point() },
@@ -105,6 +105,7 @@ export function plate(
       'viewBox'        : `0 0 ${map.width} ${map.height}`
     }, [
       h('defs', { innerHTML: map.defined(names, frame.layout.shown) }),
+      h('g', { innerHTML: frame.ground(names) }),
       h('g', { innerHTML: frame.swaths(names) }),
       h('g', { innerHTML: map.coast(names) }),
       h('g', { innerHTML: frame.gaps }),
