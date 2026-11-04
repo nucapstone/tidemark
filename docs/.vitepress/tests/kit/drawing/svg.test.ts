@@ -15,6 +15,12 @@ describe('fmt', () => {
   })
 })
 
+describe('flag', () => {
+  it.each([[true, ''], [false, undefined]] as const)('marks a state an element is in as an empty attribute (%s)', (on, written) => {
+    expect(svg.flag(on)).toBe(written)
+  })
+})
+
 describe('escape', () => {
   it('turns every character that would end an attribute into its entity', () => {
     expect(svg.escape('a"b&c<d>e')).toBe('a&quot;b&amp;c&lt;d&gt;e')

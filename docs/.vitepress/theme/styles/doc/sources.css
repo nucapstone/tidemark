@@ -1,0 +1,112 @@
+/* The list of sources at the foot of a page and the line of sources beneath a drawing, each number
+   flown on the kit's pennant, set in small capitals on the citation's hue. */
+.vp-doc {
+  /* Each citation clears every rule the reset sets on a superscript, and the empty anchor each
+     number's entry in the list of sources links back to takes no room. */
+  .footnote-ref {
+    all        : unset;
+    font-style : normal;
+  }
+
+  /* A run of citations a sentence writes one straight after another, a lone one a run of its own,
+     flies as one pennant beside the word it cites and never breaks across lines. */
+  .tm-cite-run { white-space: nowrap; }
+
+  /* The short rule the list of sources at the foot of a page opens on, which the line of sources
+     beneath a drawing opens on as well, in the citation's hue laid over the clear. */
+  .footnotes-sep,
+  .tm-caption::before {
+    width      : var(--tm-space-64);
+    border     : 0;
+    border-top : var(--tm-stroke-2) solid color-mix(in srgb, var(--tm-cite) var(--tm-share-55), transparent);
+  }
+
+  .footnotes-sep { margin: var(--tm-space-48) 0 0; }
+
+  /* The line beneath a drawing built from outside data, naming each source in small capitals on
+     the citation's wash after the number of its entry in the list at the foot of the page. */
+  .tm-caption {
+    margin: var(--tm-space-16) 0 var(--tm-space-24);
+
+    &::before {
+      content : '';
+      display : block;
+    }
+  }
+
+  .tm-caption-label {
+    margin      : var(--tm-space-8) 0 var(--tm-space-2);
+    line-height : var(--tm-leading-1\.55);
+    color       : var(--tm-cite);
+  }
+
+  .tm-caption-list {
+    display     : flex;
+    flex-wrap   : wrap;
+    gap         : var(--tm-space-6) var(--tm-space-16);
+    margin      : var(--tm-space-6) 0 0;
+    padding     : 0;
+    list-style  : none;
+    line-height : var(--tm-leading-1\.55);
+    color       : var(--tm-ink);
+
+    > li { margin: 0; }
+  }
+
+  .footnotes {
+    font-size : var(--tm-text-13\.12);
+    color     : var(--vp-c-text-2);
+
+    &::before {
+      content : 'Sources cited';
+      display : block;
+      color   : var(--tm-cite);
+      margin  : var(--tm-space-14\.4) 0 var(--tm-space-6\.4);
+    }
+  }
+
+  .footnotes-list {
+    padding-left : 0;
+    list-style   : none;
+  }
+
+  /* The entry a reader jumps to wears the citation's wash, cornered as a code span is, in place of
+     the ring the focus the router moves onto it would draw, and every entry stands on the room the
+     wash takes, set out into the margin, so the jump moves no word. Each entry flies its number
+     on a pennant opening its first line, the number standing on that line's baseline as a
+     numbered list's numeral does, and the room ahead of the entry's words holds the pennant. */
+  .footnote-item {
+    margin        : var(--tm-space-1) calc(-1 * var(--tm-space-6));
+    padding       : var(--tm-space-3) var(--tm-space-6) var(--tm-space-3) calc(var(--tm-space-6) + var(--tm-pennant-room));
+    border-radius : var(--tm-radius-4);
+    transition    : background-color var(--tm-time-fade) var(--tm-glide);
+
+    &:target {
+      outline    : none;
+      background : var(--tm-cite-wash);
+    }
+
+    p {
+      margin      : 0;
+      line-height : var(--tm-leading-1\.55);
+    }
+
+    :is(cite, em) { font-style: italic; }
+  }
+
+  /* Each back arrow stands on a cornered room of its own, which the arrow back to the citation the
+     reader followed to the entry fills with the hue, so it stands apart from the entry's other
+     arrows without moving any of them. */
+  .footnote-backref {
+    padding         : 0 var(--tm-space-2);
+    border-radius   : var(--tm-radius-2);
+    color           : var(--tm-cite);
+    text-decoration : none;
+    transition      : background-color var(--tm-time-fade) var(--tm-glide), color var(--tm-time-fade) var(--tm-glide);
+
+    &[aria-current] {
+      color      : var(--tm-page);
+      background : var(--tm-cite);
+    }
+  }
+}

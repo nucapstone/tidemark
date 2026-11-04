@@ -3,10 +3,11 @@ import * as svg from '@tidemark/kit/drawing'
 import { type Route, routed } from './routes.ts'
 import type { Graph }         from './schemas.ts'
 import * as analysis          from './graph.ts'
+import { of }                 from '../drawing/paint.ts'
 import * as recorder          from '../drawing/recorder.ts'
 
-export const OVER = 'tm-dag-over'
-export const WASH = 'tm-dag-wash'
+export const OVER = 'over'
+export const WASH = 'under'
 
 /**
  * The rectangle standing `by` clear of a step's box on every side.
@@ -24,7 +25,7 @@ function drawEdges(drawn: readonly Route[], mark: (name: string) => analysis.Mar
     return [
       svg.el('path', {
         ...at,
-        class  : 'tm-dag-edge',
+        class  : of('dag-edge'),
         d      : svg.eased(route.points, graph.route.bend),
         stroke : `url(#${gradientOf(index)})`
       }),
@@ -47,21 +48,21 @@ const drawSteps = (plan: analysis.Laid): string[] =>
     const { box } = plan.graph
     return svg.el('g', {
       'aria-label' : step.name,
-      class        : 'tm-dag-step',
+      class        : of('dag-step'),
       'data-near'  : '1',
       'data-step'  : step.name,
       role         : 'img',
-      style        : `--tm-dag-ink: ${analysis.inkOf(step)}`,
+      style        : `--tm-hue: ${analysis.inkOf(step)}`,
       tabindex     : 0
     }, [
       svg.el('rect', {
-        class      : 'tm-dag-ring',
+        class      : of('dag-ring'),
         pathLength : 100,
         rx         : box.radius + box.ring,
         ...around(seat, box.ring)
       }),
       svg.el('rect', {
-        class  : 'tm-dag-box',
+        class  : of('dag-box'),
         height : seat.h,
         rx     : box.radius,
         width  : seat.w,
@@ -69,12 +70,12 @@ const drawSteps = (plan: analysis.Laid): string[] =>
         y      : seat.y
       }),
       svg.words(step.name, {
-        class       : 'tm-dag-name',
+        class       : of('dag-name'),
         'font-size' : box.text,
         x           : seat.left + box.pad,
         y           : seat.y + seat.h / 2
       }),
-      svg.el('rect', { class: 'tm-dag-reach', ...around(seat, plan.graph.lit.halo) })
+      svg.el('rect', { class: of('dag-reach'), ...around(seat, plan.graph.lit.halo) })
     ])
   })
 
@@ -107,7 +108,7 @@ function sill(at: Record<string, string>, end: svg.Point, mark: analysis.Mark, g
   const half   = graph.route.sill / 2
   return svg.el('path', {
     ...at,
-    class  : 'tm-dag-sill',
+    class  : of('dag-sill'),
     d      : svg.level(y, x - half, x + half),
     stroke : analysis.ink(mark)
   })
@@ -130,11 +131,11 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
   return recorder.plate(analysis.label(plan), [
     svg.el('defs', {}, drawn.map((route, index) =>
       gradient(gradientOf(index), route, mark(route.from), mark(route.to), plan.graph))),
-    svg.el('g', { class: WASH }),
+    svg.el('g', { 'data-tide': WASH }),
     svg.el('g', {}, drawEdges(drawn, mark, plan.graph)),
     svg.el('g', {}, drawSteps(plan)),
-    svg.el('g', { class: OVER })
-  ], { mark: 'tm-dag', spec: plan })
+    svg.el('g', { 'data-tide': OVER })
+  ], { mark: of('dag'), spec: plan })
 }
 
 /**
@@ -160,7 +161,7 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
     .map(one => plan.at.get(one)!)
     .filter(seat => seat.depth !== held.depth)
     .map(seat => svg.el('rect', {
-      class       : 'tm-dag-tint',
+      class       : of('dag-tint'),
       'data-side' : seat.depth < held.depth ? 'from' : 'into',
       rx          : tint,
       ...around(seat, plan.graph.lit.halo)
@@ -168,7 +169,7 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
     .join('')
 
   const over = svg.el('path', {
-    class : 'tm-dag-waterline',
+    class : of('dag-waterline'),
     d     : ([[edge - past, left], [right, plan.width - edge + past]] as const)
       .filter(([from, to]) => to - from > margin)
       .map(([from, to]) => svg.level(y, from, to))

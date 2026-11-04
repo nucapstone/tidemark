@@ -28,7 +28,7 @@ describe('the plugin weighing each visual’s chunks', () => {
     { card: [],                                            config: {}                                                                              }
   ])('writes the files each visual stands in beside the client’s build, its page, its chunk, its data’s chunk, and its card, drawn from $card', ({ card, config }) => {
     const emitFile = vi.fn<(file: { source: string }) => void>()
-    const ring     = scan.reached.ring!.find(id => id.endsWith('map.ts'))!
+    const ring     = scan.reached.ring!.find(id => id.endsWith('map.tsx'))!
     hooks.configResolved(config)
     hooks.generateBundle.call({ emitFile, environment: { name: 'client' } }, {}, {
       'assets/chunks/map.js'      : { facadeModuleId: ring, fileName: 'assets/chunks/map.js', moduleIds: [ring], type: 'chunk' },

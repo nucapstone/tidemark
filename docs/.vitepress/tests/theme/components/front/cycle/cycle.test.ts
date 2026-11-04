@@ -7,11 +7,25 @@ import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/netwo
 import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
 import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
 import { SCHEDULE }            from '../../../../../lib/shared/schedule/schemas.ts'
-import { NetworkCycle }        from '../../../../../theme/components/front/cycle/cycle.ts'
+import { NetworkCycle }        from '../../../../../theme/components/front/cycle/cycle.tsx'
 import { asking, clicked, focusing, holding, resizing, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const BAR     = schedule.placeOf('NWLON_8413320')
+/**
+ * Where each part the suite reads stands in the widget's markup, meaning the
+ * card's band, its first paragraph, the pass's numeral beside its label, the
+ * plate's drawing, the readout holding the title over the line told under it,
+ * the ruler's drawing, and the title itself.
+ */
+const AT = {
+  band    : 'p',
+  numeral : 'p + div > div:first-child > span + span',
+  plate   : 'svg[role=group]',
+  readout : 'div:nth-child(2) > div:first-child div',
+  ruler   : 'svg[role=img]',
+  title   : 'div:nth-child(2) > div:first-child div > span:first-child'
+} as const
 
 /**
  * The widget on the page, its plate laid out one pixel to a unit of the plate
@@ -22,7 +36,7 @@ const BAR     = schedule.placeOf('NWLON_8413320')
 function cycled(): { run: (seconds: number) => Promise<void>, widget: VueWrapper } {
   const widget = mount(NetworkCycle, { attachTo: document.body })
   let now      = 0
-  widget.get<SVGSVGElement>('.tm-cycle-plate').element.getScreenCTM = () => new DOMMatrix()
+  widget.get<SVGSVGElement>(AT.plate).element.getScreenCTM = () => new DOMMatrix()
   return {
     run: async seconds => {
       for (let at = 0; at < seconds * 60; at += 1) {
@@ -45,11 +59,11 @@ async function pointing(
   pointerType        = 'mouse'
 ) {
   const event = new PointerEvent(kind, { bubbles: true, clientX, clientY, pointerType })
-  widget.get('.tm-cycle-plate').element.dispatchEvent(event)
+  widget.get(AT.plate).element.dispatchEvent(event)
   await nextTick()
 }
 
-const band = (widget: VueWrapper): string => widget.get('.tm-cycle-band').text()
+const band = (widget: VueWrapper): string => widget.get(AT.band).text()
 
 describe('the widget as the page draws it', () => {
   test('rests on every ring settled, the card counting the whole cycle', () => {
@@ -58,33 +72,33 @@ describe('the widget as the page draws it', () => {
       .toStrictEqual(['One cycle of 21 days', true])
   })
 
-  test.each([
-    { drawing: 'tm-cycle-plate', named: CYCLE_SAID, role: 'group' },
+  test.each<{ drawing: keyof typeof AT, named: string, role: string }>([
+    { drawing: 'plate', named: CYCLE_SAID, role: 'group' },
     {
-      drawing : 'tm-cycle-ruler',
+      drawing : 'ruler',
       named   : `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
               + 'north above the line and south below',
       role    : 'img'
     }
   ])('reads $drawing to a screen reader as a $role named for what it shows', ({ drawing, named, role }) => {
-    const shown = mount(NetworkCycle).get(`.${drawing}`)
+    const shown = mount(NetworkCycle).get(AT[drawing])
     expect([shown.attributes('role'), shown.attributes('aria-label')]).toStrictEqual([role, named])
   })
 
   test('sets the key in the plate’s corner, a row for each mark in the hue its name takes', () => {
-    const rows = mount(NetworkCycle).findAll('.tm-cycle-key .tm-mark-key-row')
-    expect(rows.map(row => row.classes().find(name => name.startsWith('tm-cycle-'))))
-      .toStrictEqual(['tm-cycle-celadon', 'tm-cycle-celadon', 'tm-cycle-apricot', 'tm-cycle-muted', 'tm-cycle-apricot'])
+    const rows = mount(NetworkCycle).findAll('[role=listitem]')
+    expect(rows.map(row => (row.element as HTMLElement).style.getPropertyValue('--tm-mark-ink')))
+      .toStrictEqual(['celadon', 'celadon', 'apricot', 'muted', 'apricot'].map(hue => `var(--tm-${hue}-shown)`))
     expect(rows.map(row => row.attributes('tabindex'))).toStrictEqual(rows.map(() => '0'))
   })
 
   test('draws the card’s strip, glyph, and ticks, and the ruler’s pins beneath', () => {
     const widget = mount(NetworkCycle)
     expect([
-      widget.findAll('.tm-cycle-strip .tm-cycle-cell').length,
-      widget.findAll('.tm-cycle-glyph .tr-pass-ring').length,
-      widget.findAll('.tm-cycle-ticks .tm-cycle-tick').length,
-      widget.findAll('.tm-cycle-ruler [data-pass]').length
+      widget.findAll('.tr-cycle-cell').length,
+      widget.findAll('svg[viewBox="0 0 26 26"] .tr-pass-ring').length,
+      widget.findAll('.tr-cycle-tick').length,
+      widget.findAll(`${AT.ruler} [data-pass]`).length
     ]).toStrictEqual([
       NETWORK.widest.covers.length, NETWORK.most[0]!.numbers.length, NETWORK.ringed.length, NETWORK.flights.length
     ])
@@ -97,14 +111,14 @@ describe('the cycle playing', () => {
     await run(0.2)
     expect(band(widget)).toBe('The cycle closes')
     await run(SETTLING.rings.leave / SETTLING.clock.speed)
-    expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights[0]!.number))
-    expect([widget.find('.tm-cycle-arrow-slot svg').exists(), widget.findAll('.tm-cycle-fans .tm-cycle-fan').length > 0])
+    expect(widget.get(AT.numeral).text()).toBe(String(NETWORK.flights[0]!.number))
+    expect([widget.find('.tr-cycle-arrow').exists(), widget.findAll('.tr-cycle-fan').length > 0])
       .toStrictEqual([true, true])
   })
 
   test('counts each ring beside its place on the plate as it lands', async () => {
     const { run, widget } = cycled()
-    const tally           = `.tm-cycle-plate .tm-cycle-tally[data-station="${NETWORK.flights[0]!.covers[0]}"]`
+    const tally           = `.tr-cycle-tally[data-station="${NETWORK.flights[0]!.covers[0]}"]`
     await run(0.2)
     await run(SETTLING.rings.leave / SETTLING.clock.speed + 0.1)
     expect(widget.get(tally).text()).toBe('1')
@@ -123,21 +137,21 @@ describe('pointing at a place', () => {
     const { run, widget } = cycled()
     await run(0.2)
     await pointing(widget, 'pointermove', NETWORK.plate.at(BAR))
-    expect([band(widget), widget.get('.tm-cycle-title').text(), widget.get('[aria-live]').text()])
+    expect([band(widget), widget.get(AT.title).text(), widget.get('[aria-live]').text()])
       .toStrictEqual(['Pointed at', BAR.title, schedule.sitting(BAR)])
     await run(1)
     expect(band(widget)).toBe('Pointed at')
     await pointing(widget, 'pointerleave', [0, 0])
-    expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights.at(-1)!.number))
+    expect(widget.get(AT.numeral).text()).toBe(String(NETWORK.flights.at(-1)!.number))
     await run(0.2)
     expect(band(widget)).toBe('The cycle closes')
   })
 
   test('trades the title for a new block as a place is pointed at, so the two can fade', async () => {
     const { widget } = cycled()
-    const resting    = widget.get('.tm-cycle-readout div').element
+    const resting    = widget.get(AT.readout).element
     await pointing(widget, 'pointermove', NETWORK.plate.at(BAR))
-    expect([widget.get('.tm-cycle-readout div').element === resting, widget.get('.tm-cycle-title').text()])
+    expect([widget.get(AT.readout).element === resting, widget.get(AT.title).text()])
       .toStrictEqual([false, BAR.title])
   })
 
@@ -147,32 +161,32 @@ describe('pointing at a place', () => {
     await pointing(widget, 'pointermove', [x, y], 'touch')
     expect(band(widget)).not.toBe('Pointed at')
     await pointing(widget, 'click', [x + (SCHEDULE.ring.reach + SCHEDULE.ring.touch) / 2, y], 'touch')
-    expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
+    expect(widget.get(AT.title).text()).toBe(BAR.title)
     await pointing(widget, 'click', [x + 4, y], 'mouse')
     await pointing(widget, 'pointerleave', [0, 0], 'touch')
-    expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
+    expect(widget.get(AT.title).text()).toBe(BAR.title)
     await pointing(widget, 'click', [5, 395], 'touch')
-    expect(widget.get('.tm-cycle-title').text()).toBe('Every gauge on the coast')
+    expect(widget.get(AT.title).text()).toBe('Every gauge on the coast')
   })
 
   test('takes a click carrying no pointer type as a tap, as Safari before 18.2 sends one', async () => {
     const { widget }         = cycled()
     const [clientX, clientY] = NETWORK.plate.at(BAR)
-    widget.get('.tm-cycle-plate').element.dispatchEvent(clicked({ bubbles: true, clientX, clientY }))
+    widget.get(AT.plate).element.dispatchEvent(clicked({ bubbles: true, clientX, clientY }))
     await nextTick()
-    expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
+    expect(widget.get(AT.title).text()).toBe(BAR.title)
   })
 })
 
 /**
  * The mark the keyboard's focus stops at over the place `station` names.
  */
-const stop = (station: string): string => `.tm-cycle-target[data-station="${station}"]`
+const stop = (station: string): string => `circle[role=button][data-station="${station}"]`
 
 describe('the keyboard’s focus on the plate', () => {
   test('stops at every place from west to east, each named for a screen reader as a '
      + 'pointer would find it', () => {
-    const stops = mount(NetworkCycle).findAll('.tm-cycle-target')
+    const stops = mount(NetworkCycle).findAll('circle[role=button]')
     expect(stops.map(one => ['data-station', 'aria-label', 'tabindex'].map(name => one.attributes(name))))
       .toStrictEqual(NETWORK.eastward.map(place => [place.station, place.name, '0']))
   })
@@ -182,12 +196,12 @@ describe('the keyboard’s focus on the plate', () => {
     const { run, widget } = cycled()
     await run(0.2)
     await focusing(stop(BAR.station))
-    expect([band(widget), widget.get('.tm-cycle-title').text(),
-      widget.get('.tm-cycle-held [data-station]').attributes('data-station')])
+    expect([band(widget), widget.get(AT.title).text(),
+      widget.get('.tr-cycle-held [data-station]').attributes('data-station')])
       .toStrictEqual(['Pointed at', BAR.title, BAR.station])
     await focusing()
     await run(0.2)
-    expect([band(widget), widget.find('.tm-cycle-held').exists()]).toStrictEqual(['The cycle closes', false])
+    expect([band(widget), widget.find('.tr-cycle-held').exists()]).toStrictEqual(['The cycle closes', false])
   })
 
   test('moves the hold from place to place as it steps through them, never letting '
@@ -196,7 +210,7 @@ describe('the keyboard’s focus on the plate', () => {
     const [one, two] = NETWORK.eastward
     await focusing(stop(one!.station))
     await focusing(stop(two!.station))
-    expect([band(widget), widget.get('.tm-cycle-held [data-station]').attributes('data-station')])
+    expect([band(widget), widget.get('.tr-cycle-held [data-station]').attributes('data-station')])
       .toStrictEqual(['Pointed at', two!.station])
   })
 
@@ -204,7 +218,7 @@ describe('the keyboard’s focus on the plate', () => {
     const { widget } = cycled()
     vi.spyOn(document.querySelector(stop(BAR.station))!, 'matches').mockReturnValue(false)
     await focusing(stop(BAR.station))
-    expect([band(widget) === 'Pointed at', widget.find('.tm-cycle-held').exists()])
+    expect([band(widget) === 'Pointed at', widget.find('.tr-cycle-held').exists()])
       .toStrictEqual([false, false])
   })
 })
@@ -217,9 +231,9 @@ describe('the site’s pause and the keyboard’s focus', () => {
     await holding()
     await focusing(stop(BAR.station))
     await focusing()
-    const held = widget.get('.tm-cycle-band').text()
+    const held = widget.get(AT.band).text()
     await run(1)
-    expect(widget.get('.tm-cycle-band').text()).toBe(held)
+    expect(widget.get(AT.band).text()).toBe(held)
   })
 })
 
@@ -230,7 +244,7 @@ describe('laying the widget out', () => {
     await focusing(stop(BAR.station))
     await lay(640)
     expect([(document.activeElement as HTMLElement | null)?.dataset.station,
-      widget.get('.tm-cycle-title').text()]).toStrictEqual([BAR.station, BAR.title])
+      widget.get(AT.title).text()]).toStrictEqual([BAR.station, BAR.title])
   })
 
   test.each([
@@ -239,9 +253,18 @@ describe('laying the widget out', () => {
   ])('draws the ruler $drawn wide where its holder takes $across', async ({ across, drawn }) => {
     const lay        = resizing()
     const { widget } = cycled()
-    const ruler      = widget.get('.tm-cycle-ruler').element
+    const ruler      = widget.get(AT.ruler).element
     ruler.getBoundingClientRect = () => DOMRect.fromRect({ height: SETTLING.ruler.height, width: across })
     await lay(across)
-    expect(widget.get('.tm-cycle-ruler').attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
+    expect(widget.get(AT.ruler).attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
+  })
+})
+
+describe('the layout the cycle takes from its own width', () => {
+  test('stacks the plate over the ruler over the card wherever its box stands narrower than 784 pixels, on the glass as on the front page', () => {
+    const widget        = mount(NetworkCycle)
+    const [plate, side] = widget.element.children
+    expect([widget.classes('@container'), plate!.classList.contains('@max-784:col-span-full'), side!.classList.contains('@max-784:col-span-full')])
+      .toStrictEqual([true, true, true])
   })
 })

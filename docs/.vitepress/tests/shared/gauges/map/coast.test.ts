@@ -21,12 +21,12 @@ const apart = (one: gauges.Station, other: gauges.Station): number =>
 const far = (one: gauges.Station, other: gauges.Station): number =>
   svg.distance(place(one), place(other))
 
-const marks = (id: string): string => markup.attributeOf(pin(id).node, 'class')!
+const retired = (id: string): string | undefined => markup.attributeOf(pin(id).node, 'data-retired')
 
 const pin = (id: string): markup.Held => markup.carrying(DRAWN, 'data-station', id)
 
 const seat = (id: string): svg.Point => {
-  const [x, y] = markup.placed(markup.partsOf(within(pin(id), 'circle'), 'tm-pin-seat')[0]!, 'cx', 'cy')
+  const [x, y] = markup.placed(markup.partsOf(within(pin(id), 'circle'), of('seat'))[0]!, 'cx', 'cy')
   return [x!, y!]
 }
 
@@ -135,7 +135,7 @@ describe('the map', () => {
 
 describe('the shore behind the gauges', () => {
   it('tones the water and leaves the land as paper, the way a chart does', () => {
-    expect(drawing.indexOf('tm-coast-sea')).toBeLessThan(drawing.indexOf('tm-coast-land'))
+    expect(drawing.indexOf(of('coast-sea'))).toBeLessThan(drawing.indexOf(of('coast-land')))
     expect(drawing).toContain(of('ground'))
   })
 
@@ -195,13 +195,13 @@ describe('the pins the map draws', () => {
   it('breaks the seat of a gauge the catalog records a removal date for', () => {
     const gone = gauges.STATIONS.find(station => station.retired)!
     const held = gauges.STATIONS.find(station => !station.retired)!
-    expect(marks(gone.station)).toContain('tm-pin-retired')
-    expect(marks(held.station)).not.toContain('tm-pin-retired')
+    expect(retired(gone.station)).toBe('')
+    expect(retired(held.station)).toBeUndefined()
   })
 
   it('draws the key its removed mark the same way the map draws the gauge', () => {
-    expect(coast.keyMark('retired')).toContain('tm-pin-retired')
-    expect(coast.keyMark('anchor')).not.toContain('tm-pin-retired')
+    expect(coast.keyMark('retired')).toContain('data-retired=""')
+    expect(coast.keyMark('anchor')).not.toContain('data-retired')
   })
 
   it('gives every mark the key names a shape of its own, so the three read apart', () => {
@@ -238,6 +238,6 @@ describe('the map cut to a thumbnail', () => {
   it('shows the window it is given and keeps every pin the whole map carries', () => {
     const cut = coast.coastChart(gauges.STATIONS, CHART, [0, 7, 720, 480])
     expect(markup.attributeOf(markup.elementsIn(cut)[0]!.node, 'viewBox')).toBe('0 7 720 480')
-    expect(cut.match(/class="tm-pin /gu)).toHaveLength(coast.coastChart().match(/class="tm-pin /gu)!.length)
+    expect(cut.match(/class="tr-gauge /gu)).toHaveLength(coast.coastChart().match(/class="tr-gauge /gu)!.length)
   })
 })

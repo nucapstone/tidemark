@@ -18,9 +18,9 @@
             "exports"  : [
                 "Attributes", "Box", "DEGREE", "Drawn", "Live", "Point", "TAU",
                 "assign", "circle", "clamp", "distance", "drawnIn", "eased", "el",
-                "escape", "fixed", "fmt", "formatted", "inserted", "lerp", "level",
-                "node", "percent", "plumb", "polar", "polygon", "range", "root",
-                "sampled", "scoped", "ticks", "trail", "words", "xy"
+                "escape", "fixed", "flag", "fmt", "formatted", "inserted", "lerp",
+                "level", "node", "percent", "plumb", "polar", "polygon", "range",
+                "root", "sampled", "scoped", "ticks", "trail", "words", "xy"
             ],
             "sources"  : ["svg.ts"]
         },

@@ -22,7 +22,7 @@ vi.mock('vitepress', async original => ({
 vi.mock('virtual:tidemark-placed.json', () => ({ default: { 'index.md': { front: 'served' } } }))
 
 // Each visual stands in as a frame naming it beside the page data the glass hands it, since each draws on its own page's suite.
-vi.mock('../../../../theme/components/openings/openings.ts', async () => {
+vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   const { dataSymbol } = await import('vitepress')
   const Stood          = defineComponent({
     props: { name: { required: true, type: String } },
@@ -42,7 +42,7 @@ vi.mock('../../../../theme/components/openings/openings.ts', async () => {
 import { DURATIONS }           from '@tidemark/kit/drawing'
 import { LIFTED, liftedAt }    from '../../../../lib/shared/sandbox/cabinet.ts'
 import type { Replayed }       from '../../../../lib/shared/sandbox/replay.ts'
-import { Cabinet }             from '../../../../theme/components/sandbox/cabinet.ts'
+import { Cabinet }             from '../../../../theme/components/sandbox/cabinet.tsx'
 import { after, asking, test } from '../../../common/harness/mounting.ts'
 import { built, listed }       from '../../../common/sandbox/built.ts'
 import { SIDEBAR }             from '../../../common/site/sidebar.ts'
@@ -87,33 +87,33 @@ async function opened(replayed: Replayed | null = null, lifted?: string) {
 describe('the sandbox’s cabinet', () => {
   test('stands a drawer for each part of the site holding a visual that reads data, the first drawn out', async () => {
     const cabinet = await opened()
-    const fronts  = cabinet.findAll('.tm-cabinet-front')
+    const fronts  = cabinet.findAll('button[aria-controls]')
     expect([fronts.length > 1, fronts[0]!.text(), fronts.map(front => front.attributes('aria-expanded')).indexOf('true')])
       .toStrictEqual([true, `The Front Page${READING.filter(visual => visual.page === 'index.md').length} visuals`, 0])
   })
 
   test('opens on the first visual, drawn on the glass beneath what it reads', async () => {
     const cabinet = await opened()
-    expect([cabinet.find('.tm-stack-now .tm-cabinet-at').text(), cabinet.find('.tm-cabinet-stage .tm-stood').text()])
+    expect([cabinet.find('.tm-stack-now [data-at]').text(), cabinet.find('[data-stage] .tm-stood').text()])
       .toStrictEqual([`01 of ${READING.length}`, READING[0]!.key])
   })
 
   test('lifts a visual pressed in its tray onto the glass, its place left marked and the address naming it', async () => {
     const cabinet = await opened()
     vi.spyOn(HTMLElement.prototype, 'animate').mockReturnValue(new EventTarget() as Animation)
-    const piece = cabinet.findAll('.tm-cabinet-piece')[1]!
+    const piece = cabinet.findAll('button[aria-pressed]')[1]!
     await piece.trigger('click')
     await after(DURATIONS.lead + DURATIONS.settle)
     await flushPromises()
-    expect([piece.classes('tm-cabinet-lifted'), location.pathname, cabinet.find('.tm-cabinet-stage .tm-stood').text()])
-      .toStrictEqual([true, liftedAt(READING[1]!), READING[1]!.key])
+    expect([piece.attributes('aria-pressed'), location.pathname, cabinet.find('[data-stage] .tm-stood').text()])
+      .toStrictEqual(['true', liftedAt(READING[1]!), READING[1]!.key])
   })
 
   test('raises no picture off the tray for a reader who prefers reduced motion', async () => {
     await asking('reduce')
     const cabinet = await opened()
     const animate = vi.spyOn(HTMLElement.prototype, 'animate')
-    await cabinet.findAll('.tm-cabinet-piece')[1]!.trigger('click')
+    await cabinet.findAll('button[aria-pressed]')[1]!.trigger('click')
     expect(animate).not.toHaveBeenCalled()
   })
 
@@ -122,7 +122,7 @@ describe('the sandbox’s cabinet', () => {
     const cabinet = await opened(null, last.key)
     await after(DURATIONS.lead + DURATIONS.settle)
     await flushPromises()
-    expect([cabinet.find('.tm-cabinet-stage .tm-stood').text(), cabinet.find('.tm-cabinet-out .tm-cabinet-lifted').exists()])
+    expect([cabinet.find('[data-stage] .tm-stood').text(), cabinet.find('[data-out] button[aria-pressed=true]').exists()])
       .toStrictEqual([last.key, true])
   })
 
@@ -130,7 +130,7 @@ describe('the sandbox’s cabinet', () => {
     const front   = READING.find(visual => visual.page === 'index.md')!
     const cabinet = await opened(null, front.key)
     await after(DURATIONS.lead + DURATIONS.settle)
-    const stood   = cabinet.find('.tm-cabinet-stage .tm-stood')
+    const stood   = cabinet.find('[data-stage] .tm-stood')
     expect([stood.attributes('data-page'), stood.attributes('data-front')]).toStrictEqual(['index.md', '{"front":"served"}'])
   })
 })
@@ -138,15 +138,15 @@ describe('the sandbox’s cabinet', () => {
 describe('the sandbox’s drawers', () => {
   test('draws one drawer out at a time, a second press sliding it shut, as Escape does', async () => {
     const cabinet = await opened()
-    const fronts  = cabinet.findAll('.tm-cabinet-front')
+    const fronts  = cabinet.findAll('button[aria-controls]')
     await fronts[1]!.trigger('click')
     const second  = fronts.map(front => front.attributes('aria-expanded'))
     await fronts[1]!.trigger('click')
-    const shut    = cabinet.findAll('.tm-cabinet-out').length
+    const shut    = cabinet.findAll('[data-out]').length
     await fronts[0]!.trigger('click')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
-    expect([second.filter(state => state === 'true').length, second[1], shut, cabinet.findAll('.tm-cabinet-out').length])
+    expect([second.filter(state => state === 'true').length, second[1], shut, cabinet.findAll('[data-out]').length])
       .toStrictEqual([1, 'true', 0, 0])
   })
 
@@ -166,8 +166,8 @@ describe('the sandbox’s drawers', () => {
     }
   ])('names what the last replay found in rows of the glass’s grid: $chips', async ({ chips, replayed, words }) => {
     const cabinet = await opened(replayed)
-    const rows    = cabinet.findAll('.tm-stack-now .tm-cabinet-row').slice(-words.length)
-    expect([rows.map(row => row.find('.tm-cabinet-word').text()), rows.map(row => row.find('.tm-chip-result').text())])
+    const rows    = cabinet.findAll('.tm-stack-now [data-row]').slice(-words.length)
+    expect([rows.map(row => row.find('[data-word]').text()), rows.map(row => row.find('[data-chip=result]').text())])
       .toStrictEqual([words, chips])
   })
 })

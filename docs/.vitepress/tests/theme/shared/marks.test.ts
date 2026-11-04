@@ -3,23 +3,22 @@ import { readFileSync } from 'node:fs'
 
 import { Resvg }                from '@resvg/resvg-js'
 import { drawnIn }              from '@tidemark/kit/drawing'
+import values                   from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import logo                from '../../../../assets/logo.svg?raw'
-import { MARKS, Wordmark } from '../../../theme/shared/marks.ts'
+import { MARKS, Wordmark } from '../../../theme/shared/marks.tsx'
 import { test }            from '../../common/harness/mounting.ts'
 import { Sheet }           from '../../common/sheet/sheet.ts'
 
-// The pixels a browser's own root size sets a rem to, in which the bar's logo height is written.
-const REM    = 16
-const TOKENS = readFileSync(`${import.meta.dirname}/../../../theme/styles/layout/tokens.css`, 'utf8')
+const TOKENS = readFileSync(`${import.meta.dirname}/../../../theme/styles/doc/tokens.css`, 'utf8')
 
 describe('the monogram the navigation bar sets', () => {
   it('stands 18.7 pixels tall, its ink in the middle of the logo height the bar sets', () => {
-    const [height = '']                 = Sheet.read(TOKENS).declaredFor()['--vp-nav-logo-height']!.values
+    const [height = '']                 = Sheet.read(TOKENS).declaredFor()['--vp-nav-logo-height']!.reads
     const { across, down }              = drawnIn(logo)
-    const scale                         = Number(height.replace(/rem$/u, '')) * REM / down
+    const scale                         = Number(values.properties[height.replace(/^--tm-/u, '') as keyof typeof values.properties].replace(/px$/u, '')) / down
     const { height: tall, width, x, y } = new Resvg(logo).getBBox()!
     expect([tall, x + width / 2, y + tall / 2].map(length => length * scale)).toStrictEqual([
       expect.closeTo(18.7, 1),

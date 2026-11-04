@@ -28,7 +28,7 @@ vi.mock('vitepress', async original => ({
 import { SOURCES }                    from '../../../../lib/config/sources.ts'
 import { HERO, KIT_KEY, OPENINGS }    from '../../../../lib/shared/site/content-schemas.ts'
 import * as paint                     from '../../../../lib/shared/drawing/paint.ts'
-import { opening }                    from '../../../../theme/components/openings/openings.ts'
+import { opening }                    from '../../../../theme/components/openings/openings.tsx'
 import { THEMED }                     from '../../../common/drawing/drawn.ts'
 import { type Site, built, overview } from '../../../common/front/front.ts'
 import { reloading, test }            from '../../../common/harness/mounting.ts'
@@ -70,8 +70,9 @@ describe('the two ways', () => {
   })
 
   it('sets the two answers apart, one for today and one for what the project asks', () => {
-    expect(ways.find('.tm-way.tm-way-now').exists()).toBe(true)
-    expect(ways.find('.tm-way.tm-way-asks').exists()).toBe(true)
+    const sides = ways.findAll('p + div > div')
+    expect(sides.map(side => side.get('span').text())).toStrictEqual(['Today', 'This project asks'])
+    expect(new Set(sides.map(side => side.classes().find(name => /^border-t-[a-z]/u.test(name))))).toHaveProperty('size', 2)
   })
 
   it('names who does the measuring on each side', () => {
@@ -80,8 +81,8 @@ describe('the two ways', () => {
   })
 
   it('stands as the front page’s own drawing, asking the question first, then setting the two ways side by side', () => {
-    expect([HERO, ways.element.firstElementChild?.className, [...ways.element.children[1]!.children].map(side => side.className)])
-      .toStrictEqual(['two-ways', 'tm-ask', ['tm-way tm-way-now', 'tm-way tm-way-asks']])
+    expect([HERO, ways.element.firstElementChild?.tagName, [...ways.element.children[1]!.children].map(side => side.firstElementChild?.textContent)])
+      .toStrictEqual(['two-ways', 'P', ['Today', 'This project asks']])
   })
 })
 
@@ -94,7 +95,7 @@ describe('the source rail', () => {
   })
 
   it('numbers them as the drawing numbers its own pips', () => {
-    expect(rail.findAll('.tm-source-number').map(number => number.text()))
+    expect(rail.findAll('a > span:first-child').map(number => number.text()))
       .toStrictEqual(['01', '02', '03', '04'])
   })
 })
@@ -109,7 +110,7 @@ describe('the identity', () => {
   it.each(Object.entries(paint.LENGTHS))('draws the sum’s %s in the %s the drawings paint it in',
     (letter, slot) => {
       const tone = paint.tone(letter as paint.Length)
-      expect(sum.findAll(`.tm-sum .${tone}`).map(one => one.text())).toStrictEqual([letter])
+      expect(sum.findAll(`[role="img"] .${tone}`).map(one => one.text())).toStrictEqual([letter])
       expect(THEMED.declaredFor(tone).color?.reads).toStrictEqual([paint.slotted(slot)])
     })
 

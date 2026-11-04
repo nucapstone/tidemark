@@ -6,7 +6,7 @@ import { h, nextTick }            from 'vue'
 import { NETWORK }       from '../../../lib/shared/schedule/network.ts'
 import { PLATE }         from '../../../lib/shared/schedule/ring.ts'
 import * as schedule     from '../../../lib/shared/schedule/schedule.ts'
-import { RingMap }       from '../../../theme/components/schedule/ring/map.ts'
+import { RingMap }       from '../../../theme/components/schedule/ring/map.tsx'
 import { numbersOf }     from '../harness/markup.ts'
 import { after, frames } from '../harness/mounting.ts'
 
@@ -20,7 +20,7 @@ export const START = schedule.placeOf('Hohonu_tide_Port_Clyde_ME')
  * carried across and down and how many times nearer it is seen.
  */
 export const seen = (map: VueWrapper): number[] =>
-  numbersOf(map.get('.tm-ring-plate > g[transform]').attributes('transform'))
+  numbersOf(map.get('[data-plate] > g[transform]').attributes('transform'))
 
 /**
  * Where a place stands in the window as the map shows it, with the plate laid
@@ -58,7 +58,7 @@ export async function ringed(station = START.station) {
   if (station !== NETWORK) await glided()
   const laid = DOMRect.fromRect({ height: PLATE.height, width: PLATE.width, x: 0, y: 0 })
   const lay  = () => {
-    const plate = map.find<SVGSVGElement>('.tm-ring-plate')
+    const plate = map.find<SVGSVGElement>('[data-plate]')
     plate.element.getBoundingClientRect = () => laid
     return plate
   }
@@ -68,7 +68,7 @@ export async function ringed(station = START.station) {
     plate : lay(),
     point : (kind: string, place: schedule.Place, pointerType = 'mouse') =>
       lay().element.dispatchEvent(new PointerEvent(kind, { bubbles: true, ...at(map, place), pointerType })),
-    rows  : () => map.findAll('.tm-ring-row')
+    rows  : () => map.findAll('button[data-pass]')
   }
 }
 

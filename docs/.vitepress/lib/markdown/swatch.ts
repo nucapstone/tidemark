@@ -39,6 +39,12 @@ export function swatchMark(md: MarkdownRenderer): void {
 }
 
 /**
+ * The classes the mark of a shared key takes before the key's name, a glyph
+ * at the size of a line's words, set off from the name.
+ */
+export const JOINED_MARK = 'mr-6 inline-flex align-middle *:size-16'
+
+/**
  * The opening of the comment heading each region `docs:render` writes a
  * table's columns into, and of the one closing it.
  */
@@ -63,7 +69,7 @@ export function joinMark(md: MarkdownRenderer): void {
       const code  = named?.[0]
       if (!within || code?.type !== 'code_inline' || !JOINS.includes(code.content)) continue
       named!.unshift(Object.assign(new state.Token('html_inline', '', 0), {
-        content: `<span class="tm-joined-mark" aria-hidden="true">${JOINED[code.content]}</span>`
+        content: `<span class="${JOINED_MARK}" aria-hidden="true">${JOINED[code.content]}</span>`
       }))
     }
     return true

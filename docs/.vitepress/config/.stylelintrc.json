@@ -10,7 +10,8 @@
 
     "referenceFiles": [
         "../../kit/styles/values.css", "../../kit/styles/surfaces.css",
-        "../theme/styles/layout/tokens.css",
+        "../../kit/styles/legacy.css", "../../kit/styles/pennant.css",
+        "../theme/styles/doc/tokens.css",
         "../../node_modules/vitepress/dist/client/theme-default/styles/vars.css"
     ],
 
@@ -45,7 +46,8 @@
                 "stroke-width",
                 "/^border(-[a-z]+)*-width$/",
                 "outline-width",
-                "box-shadow"
+                "box-shadow",
+                "/opacity$/"
             ],
             {
                 "expandShorthand" : true,

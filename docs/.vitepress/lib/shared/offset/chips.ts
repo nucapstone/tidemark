@@ -113,7 +113,7 @@ export class Chipped {
     const central = { 'dominant-baseline': 'central' }
     return svg.el('g', {}, [
       ...tinted([left, y - TALL / 2, width, TALL], hue),
-      svg.words(label, { ...central, 'class': `tm-caps ${NAMED} ${hue.text}`, 'x': left + PAD, 'y': y }),
+      svg.words(label, { ...central, 'class': `caps ${NAMED} ${hue.text}`, 'x': left + PAD, 'y': y }),
       ...value
         ? [svg.words(value, {
           ...central,

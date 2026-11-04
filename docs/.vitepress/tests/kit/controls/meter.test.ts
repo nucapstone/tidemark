@@ -31,11 +31,11 @@ describe('a meter', () => {
   })
 
   test.each([
-    { ratio: 1,   reaches: 'none', width: '0.000%'   },
+    { ratio: 1,   reaches: 'none', width: '0%'       },
     { ratio: 2.9, reaches: 'none', width: '34.971%'  },
     { ratio: 3,   reaches: 'mark', width: '36.085%'  },
     { ratio: 4.5, reaches: 'text', width: '49.403%'  },
-    { ratio: 21,  reaches: 'text', width: '100.000%' }
+    { ratio: 21,  reaches: 'text', width: '100%'     }
   ] as const)('fills $width of its track at $ratio:1, which reaches $reaches', ({ ratio, reaches, width }) => {
     const fill = metered(ratio).meter.find('[data-meter-indicator]')
     expect([fill.classes(PAINTS[reaches]), fill.attributes('style')]).toStrictEqual([true, `width: ${width};`])

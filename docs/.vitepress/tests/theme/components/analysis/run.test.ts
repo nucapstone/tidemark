@@ -6,7 +6,7 @@ import { defineComponent }   from 'vue'
 
 import * as plate      from '../../../../lib/shared/analysis/plate.ts'
 import * as analysis   from '../../../../lib/shared/analysis/graph.ts'
-import { Run }         from '../../../../theme/components/analysis/run.ts'
+import { Run }         from '../../../../theme/components/analysis/run.tsx'
 import { after, test } from '../../../common/harness/mounting.ts'
 
 const PLAN  = analysis.laid()
@@ -25,9 +25,9 @@ function running() {
       await bands.vm.$forceUpdate()
       return bands.findAll('i').map(band => band.attributes('data-stage'))
     },
-    edges  : () => [...drawn.querySelectorAll<SVGElement>('.tm-dag-edge[data-run="lit"]')]
+    edges  : () => [...drawn.querySelectorAll<SVGElement>('.tr-dag-edge[data-run="lit"]')]
       .map(edge => `${edge.dataset.from}>${edge.dataset.to}`),
-    inks   : () => bands.findAll('i').map(band => band.element.style.getPropertyValue('--tm-dag-band-ink')),
+    inks   : () => bands.findAll('i').map(band => band.element.style.getPropertyValue('--tm-hue')),
     run    : run,
     staged : () => {
       run.staged(drawn)

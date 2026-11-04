@@ -4,6 +4,14 @@
 :root, :host {
   --tm-dash-datum: 8 5;
   --tm-dash-unknown: 5 4;
+  --tm-opacity-100: 100%;
+  --tm-opacity-20: 20%;
+  --tm-opacity-22: 22%;
+  --tm-opacity-40: 40%;
+  --tm-opacity-50: 50%;
+  --tm-opacity-60: 60%;
+  --tm-opacity-8: 8%;
+  --tm-opacity-85: 85%;
   --tm-stroke-0\.75: .75px;
   --tm-stroke-1: 1px;
   --tm-stroke-1\.25: 1.25px;
@@ -50,7 +58,7 @@
   fill: none;
   stroke: var(--tr-accent);
   stroke-width: var(--tm-stroke-4);
-  stroke-opacity: .5;
+  stroke-opacity: var(--tm-opacity-50);
 }
 
 .tr-ground {
@@ -64,14 +72,14 @@
   fill: none;
   stroke: var(--tr-ink);
   stroke-width: var(--tm-stroke-1);
-  stroke-opacity: .85;
+  stroke-opacity: var(--tm-opacity-85);
 }
 
 .tr-lead-edge {
   fill: none;
   stroke: var(--tr-faint);
   stroke-width: var(--tm-stroke-2);
-  stroke-opacity: .2;
+  stroke-opacity: var(--tm-opacity-20);
 }
 
 .tr-paper {
@@ -92,7 +100,7 @@
   fill: none;
   stroke: var(--tr-deep);
   stroke-width: var(--tm-stroke-0\.75);
-  stroke-opacity: .6;
+  stroke-opacity: var(--tm-opacity-60);
 }
 
 .tr-disc {
@@ -140,7 +148,7 @@
 .tr-sea {
   fill: var(--tr-trace);
   stroke: none;
-  fill-opacity: .08;
+  fill-opacity: var(--tm-opacity-8);
 }
 
 .tr-arrow {
@@ -164,7 +172,7 @@
 
 @supports (color: color-mix(in lab, red, red)) {
   .tr-land {
-    fill: color-mix(in oklch, var(--tr-shore) var(--tm-tint-land), var(--tr-ground));
+    fill: color-mix(in srgb, var(--tr-shore) var(--tm-tint-land), var(--tr-ground));
   }
 }
 
@@ -188,11 +196,11 @@
 }
 
 .tr-focus [data-role] {
-  opacity: .22;
+  opacity: var(--tm-opacity-22);
 }
 
 .tr-focus .tr-land {
-  opacity: .4;
+  opacity: var(--tm-opacity-40);
 }
 
 .tr-focus * {
@@ -200,7 +208,7 @@
 }
 
 .tr-focus-height :is([data-role="height"], [data-role="sensor"]) {
-  opacity: 1;
+  opacity: var(--tm-opacity-100);
 }
 
 .tr {

@@ -1,6 +1,6 @@
 import { type Ref, ref } from 'vue'
 
-import { clamp } from '../drawing/svg.ts'
+import { clamp, percent } from '../drawing/svg.ts'
 
 /**
  * What a grip reads its value from and holds it to. `fromPointer` reads the
@@ -47,7 +47,7 @@ const landings = (now: number, { max, min, step }: Gripping): Readonly<Record<st
 /**
  * A share of a grip's track as the left edge a mark along it stands at.
  */
-export const leftAt = (share: number): string => `${(share * 100).toFixed(3)}%`
+export const leftAt = (share: number): string => percent(share)
 
 /**
  * A value a reader drags with the pointer or steps with the keys, as a slider

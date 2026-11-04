@@ -53,7 +53,7 @@ export function everyValue(words?: () => VNode[]): VNode | null {
   if (!words) return null
   const fold = (
     <details class='tm-values'>
-      <summary class='tm-caps'>{ring()}Every value as a table</summary>
+      <summary class='caps'>{ring()}Every value as a table</summary>
       {words()}
     </details>
   )

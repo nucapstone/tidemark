@@ -29,7 +29,7 @@ export interface Scanned {
  * keys it by name.
  */
 const REGISTRIES = [
-  { file: 'theme/components/openings/openings.ts', table: 'DRAWN' },
+  { file: 'theme/components/openings/openings.tsx', table: 'DRAWN' },
   { file: 'lib/config/figures.ts', table: 'FIGURES' }
 ] as const
 /**
@@ -53,11 +53,11 @@ export const RENDERED = path.join('lib', 'rendered')
  */
 const SPREAD = '...'
 /**
- * Every file a scan reads, by its id, meaning each TypeScript module and JSON
- * file a relative import names, whereas a package, a virtual module, and an
- * asset or a query Vite resolves are left for the site's own build.
+ * Every file a scan reads, by its id, meaning each TypeScript or TSX module and
+ * JSON file a relative import names, whereas a package, a virtual module, and
+ * an asset or a query Vite resolves are left for the site's own build.
  */
-const SCANNED = /^[./].*\.(?:json|ts)$/u
+const SCANNED = /^[./].*\.(?:json|tsx?)$/u
 /**
  * The fields of a node holding a type the code declares rather than a value it
  * reads, which no module the build runs is reached through.
@@ -69,23 +69,25 @@ const isNode = (value: unknown): value is Node =>
 
 /**
  * Whether `field` of `node` holds a name the code writes rather than a binding
- * it reads, meaning a property's key or a member's name.
+ * it reads, meaning a property's key, a member's name, or an attribute's name.
  */
 const named = (node: Node, field: string): boolean =>
   !node.computed && (node.type === 'Property' && field === 'key'
-    || node.type === 'MemberExpression' && field === 'property')
+    || node.type === 'MemberExpression' && field === 'property'
+    || node.type === 'JSXAttribute' && field === 'name')
 
 /**
  * The bindings `node` reads, each a name or, for a member of a namespace, the
- * namespace and the member joined by a dot.
+ * namespace and the member joined by a dot, where an element of a TSX module
+ * reads the component it names as an identifier reads its binding.
  */
 function bindings(node: unknown, found = new Set<string>()): Set<string> {
   if (Array.isArray(node)) {
     for (const each of node) bindings(each, found)
   } else if (isNode(node)) {
-    if (node.type === 'Identifier') found.add(node.name as string)
-    else if (node.type === 'MemberExpression' && !node.computed && isNode(node.object)
-      && node.object.type === 'Identifier') {
+    if (node.type === 'Identifier' || node.type === 'JSXIdentifier') found.add(node.name as string)
+    else if ((node.type === 'MemberExpression' && !node.computed || node.type === 'JSXMemberExpression')
+      && isNode(node.object) && (node.object.type === 'Identifier' || node.object.type === 'JSXIdentifier')) {
       found.add(`${node.object.name as string}.${(node.property as Node).name as string}`)
     } else {
       for (const [field, value] of Object.entries(node)) {
@@ -115,7 +117,7 @@ function dynamic(node: unknown, found: string[] = []): string[] {
  * the declaration it exports.
  */
 const statements = (info: ModuleInfo): Node[] =>
-  (parseAst(info.code ?? '', { lang: 'ts' }, info.id).body as unknown as Node[])
+  (parseAst(info.code ?? '', { lang: info.id.endsWith('.tsx') ? 'tsx' : 'ts' }, info.id).body as unknown as Node[])
     .map(statement => statement.type === 'ExportNamedDeclaration' && isNode(statement.declaration)
       ? statement.declaration
       : statement)
@@ -210,7 +212,8 @@ async function registered(context: PluginContext, id: string, table: string): Pr
  * card from, through the Rolldown build the site's own bundle runs on, reading
  * it in the bundle's `generateBundle` hook, where every module and its imports
  * are known, and tracing each registry's keys to the modules their values
- * reach.
+ * reach. The build compiles each element of a TSX module away, since it links
+ * no element `tsconfig.json`'s `preserve` leaves in place.
  *
  * Args:
  *   site: The folder `.vitepress` the registries sit under.
@@ -235,7 +238,8 @@ export async function scanned(site: string): Promise<Scanned> {
         }
       },
       name: 'tidemark-lineage'
-    }]
+    }],
+    transform: { jsx: 'react' }
   })
   try {
     await build.generate({ format: 'es' })

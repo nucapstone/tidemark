@@ -11,22 +11,22 @@ import type { Box }    from '../../../../theme/components/data/wires.ts'
  * side in one row beneath its instrument, and the places in a row on the shelf.
  */
 const LAID: Readonly<Record<string, DOMRect>> = {
-  '.tm-clone-shelf'                                          : new DOMRect(0, 300, 600, 400),
-  '.tm-clone-tile[data-node="catalog"]'                      : new DOMRect(150, 320, 100, 120),
-  '.tm-clone-tile[data-node="passes"]'                       : new DOMRect(300, 320, 100, 120),
-  '.tm-clone-tile[data-node="passes"] .tm-clone-well'        : new DOMRect(310, 330, 80, 40),
-  '.tm-clone-tile[data-node="schedule"]'                     : new DOMRect(450, 320, 100, 120),
-  '.tm-clone-tile[data-node="series"]'                       : new DOMRect(0, 320, 100, 120),
-  '.tm-clone-top[data-side="gauge"] .tm-clone-chips'         : new DOMRect(0, 160, 280, 40),
-  '.tm-clone-top[data-side="satellite"] .tm-clone-chips'     : new DOMRect(300, 160, 280, 40),
-  '[data-instrument="gauge"]'                                : new DOMRect(0, 0, 200, 100),
-  '[data-instrument="satellite"]'                            : new DOMRect(300, 0, 200, 100),
-  '[data-node="AVISO"]'                                      : new DOMRect(480, 200, 60, 20),
-  '[data-node="CO-OPS"]'                                     : new DOMRect(100, 200, 60, 20),
-  '[data-node="ERDDAP"]'                                     : new DOMRect(20, 200, 60, 20),
-  '[data-node="Hohonu"]'                                     : new DOMRect(180, 200, 60, 20),
-  '[data-node="PO.DAAC"]'                                    : new DOMRect(400, 200, 60, 20),
-  '[data-node="USGS"]'                                       : new DOMRect(240, 200, 40, 20)
+  '[data-shelf]'                                    : new DOMRect(0, 300, 600, 400),
+  '[data-tiles] > [data-node="catalog"]'            : new DOMRect(150, 320, 100, 120),
+  '[data-tiles] > [data-node="passes"]'             : new DOMRect(300, 320, 100, 120),
+  '[data-tiles] > [data-node="passes"] [data-well]' : new DOMRect(310, 330, 80, 40),
+  '[data-tiles] > [data-node="schedule"]'           : new DOMRect(450, 320, 100, 120),
+  '[data-tiles] > [data-node="series"]'             : new DOMRect(0, 320, 100, 120),
+  '[data-chips="gauge"]'                            : new DOMRect(0, 160, 280, 40),
+  '[data-chips="satellite"]'                        : new DOMRect(300, 160, 280, 40),
+  '[data-instrument="gauge"]'                       : new DOMRect(0, 0, 200, 100),
+  '[data-instrument="satellite"]'                   : new DOMRect(300, 0, 200, 100),
+  '[data-node="AVISO"]'                             : new DOMRect(480, 200, 60, 20),
+  '[data-node="CO-OPS"]'                            : new DOMRect(100, 200, 60, 20),
+  '[data-node="ERDDAP"]'                            : new DOMRect(20, 200, 60, 20),
+  '[data-node="Hohonu"]'                            : new DOMRect(180, 200, 60, 20),
+  '[data-node="PO.DAAC"]'                           : new DOMRect(400, 200, 60, 20),
+  '[data-node="USGS"]'                              : new DOMRect(240, 200, 40, 20)
 }
 
 /**
@@ -40,7 +40,7 @@ const at = (...missing: readonly string[]) => (selector: string): Box =>
  * Finds a node of the clone laid out as `LAID` sets it, with its shelf drawn
  * just beneath the chips, so a wire into it runs a short way.
  */
-const near = (selector: string): Box => selector === '.tm-clone-shelf' ? new DOMRect(0, 210, 600, 400) : at()(selector)
+const near = (selector: string): Box => selector === '[data-shelf]' ? new DOMRect(0, 210, 600, 400) : at()(selector)
 
 describe('the wires into a place', () => {
   it('runs one wire from each service down to the tile it feeds, landing on a port', () => {
@@ -82,9 +82,9 @@ describe('the wires into a place on a phone', () => {
 
   it('draws no wire into a place the stage has not drawn, nor from a service or a place it has not', () => {
     expect([
-      fed('series', at('.tm-clone-tile[data-node="series"]'), false),
+      fed('series', at('[data-tiles] > [data-node="series"]'), false),
       fed('passes', at('[data-node="PO.DAAC"]', '[data-node="AVISO"]'), false),
-      fed('schedule', at('.tm-clone-tile[data-node="passes"] .tm-clone-well'), false)
+      fed('schedule', at('[data-tiles] > [data-node="passes"] [data-well]'), false)
     ]).toStrictEqual([[], [], []])
   })
 })

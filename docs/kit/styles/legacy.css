@@ -1,5 +1,6 @@
 /* The face the faces' sheet declares, the hue a key's tile and a chart's key hand their marks, and
-   the ink a row stands in, each registered so a rule reads it as a declared property. */
+   the hue a widget hands the parts it tints beside the step of it their words take, each registered
+   so a rule reads it as a declared property. */
 @property --tm-font-display {
   syntax   : '*';
   inherits : true;
@@ -10,12 +11,12 @@
   inherits : true;
 }
 
-@property --tm-stand {
+@property --tm-hue {
   syntax   : '*';
   inherits : true;
 }
 
-@property --tm-stand-text {
+@property --tm-hue-text {
   syntax   : '*';
   inherits : true;
 }
@@ -78,6 +79,22 @@
   .tm-values[open] & { rotate: 180deg; }
 }
 
+/* Beside the fold a table shuts in, a stamp stands at the end of the fold's own line. Where its open
+   fields would reach that line's words, the words make way at once and come back once the fields
+   have gone. */
+.tm-values-stamped {
+  position: relative;
+
+  > .tm-values > summary {
+    transition : color var(--tm-time-arrive) var(--tm-sine) calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
+  }
+
+  &:has(> [data-trades][data-on]) > .tm-values > summary {
+    color            : transparent;
+    transition-delay : calc(0 * var(--tm-time-lead));
+  }
+}
+
 /* A menu, a chip naming the option picked in the hue of its kind, which opens a list of every
    option under its headings, each heading staying at the top of the list while its own options
    scroll beneath it. The list stays on the page while it is shut, clipped away to nothing. */
@@ -95,8 +112,8 @@
   border                     : 0;
   border-radius              : var(--tm-radius-12);
   padding                    : var(--tm-space-6) var(--tm-space-12) var(--tm-space-6) var(--tm-space-9);
-  background                 : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 14%, var(--tm-raised));
-  box-shadow                 : 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-stand, var(--tm-link)) 45%, transparent);
+  background                 : color-mix(in srgb, var(--tm-hue, var(--tm-link)) 14%, var(--tm-raised));
+  box-shadow                 : 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-hue, var(--tm-link)) 45%, transparent);
   color                      : var(--tm-ink);
   font                       : var(--tm-text-16) var(--tm-font-display);
   line-height                : var(--tm-leading-1\.25);
@@ -107,8 +124,8 @@
   transition-timing-function : var(--tm-glide);
 
   &:is(:hover, [data-state='open']) {
-    background : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 20%, var(--tm-raised));
-    box-shadow : 0 0 0 var(--tm-stroke-1\.5) var(--tm-stand, var(--tm-link));
+    background : color-mix(in srgb, var(--tm-hue, var(--tm-link)) 20%, var(--tm-raised));
+    box-shadow : 0 0 0 var(--tm-stroke-1\.5) var(--tm-hue, var(--tm-link));
   }
 
   &:focus-visible {
@@ -154,7 +171,7 @@
   stroke-width    : var(--tm-stroke-1\.5);
   stroke-linecap  : round;
   stroke-linejoin : round;
-  opacity         : 0.6;
+  opacity         : var(--tm-opacity-60);
   transition      : rotate var(--tm-time-move) var(--tm-glide);
 
   [data-state='open'] > & { rotate: 180deg; }
@@ -179,7 +196,7 @@
 
   &[data-state='open'] {
     clip-path      : inset(0 round var(--tm-radius-6));
-    opacity        : 1;
+    opacity        : var(--tm-opacity-100);
     pointer-events : auto;
   }
 }
@@ -224,11 +241,11 @@
     text-align  : right;
   }
 
-  &[data-state='checked'] { background: color-mix(in srgb, var(--tm-stand, var(--tm-link)) 16%, var(--tm-raised)); }
+  &[data-state='checked'] { background: color-mix(in srgb, var(--tm-hue, var(--tm-link)) 16%, var(--tm-raised)); }
 
   &[data-highlighted] {
-    border-left-color : var(--tm-stand, var(--tm-link));
-    background        : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 10%, var(--tm-raised));
+    border-left-color : var(--tm-hue, var(--tm-link));
+    background        : color-mix(in srgb, var(--tm-hue, var(--tm-link)) 10%, var(--tm-raised));
   }
 }
 
@@ -279,6 +296,7 @@
 .tm-key-tile .tm-key-head {
   margin      : 0;
   line-height : var(--tm-leading-1\.55);
+  color       : var(--tm-ink);
 }
 
 .tm-key-tile .tm-key-told {
@@ -304,7 +322,7 @@
   transition     : opacity var(--tm-time-fade) var(--tm-glide);
 }
 
-.tm-key-lit::before { opacity: 1; }
+.tm-key-lit::before { opacity: var(--tm-opacity-100); }
 
 /* A tile the keyboard's focus stands on rings in the full paint of its own marks. */
 .tm-key-tile:focus-visible {
@@ -312,13 +330,13 @@
 
   &::before {
     border  : var(--tm-stroke-2) solid var(--tm-key-hue);
-    opacity : 1;
+    opacity : var(--tm-opacity-100);
   }
 }
 
 /* The rest of the key dims its tiles' contents rather than the tiles, so each bubble keeps the water
    out from beneath its words. */
-.tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: 0.45; }
+.tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: var(--tm-opacity-45); }
 
 /* A phone sets the entries one beneath another, each well a square at its tile's left. */
 @media (width < 48rem) {
@@ -365,7 +383,7 @@
   padding       : var(--tm-space-2);
   border-radius : var(--tm-radius-8);
 
-  &:focus-visible { outline: var(--tm-stroke-2) solid var(--tm-mark-ink, var(--tm-stand)); }
+  &:focus-visible { outline: var(--tm-stroke-2) solid var(--tm-mark-ink, var(--tm-hue)); }
 }
 
 .tm-mark-key-mark svg {
@@ -383,7 +401,7 @@
   background                 : var(--tm-page);
   padding                    : var(--tm-space-3) var(--tm-space-6);
   white-space                : nowrap;
-  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-stand-text)));
+  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-hue-text)));
   opacity                    : 0;
   transform                  : translate(var(--tm-space-5), -50%);
   transition-duration        : var(--tm-time-move);
@@ -393,6 +411,6 @@
 }
 
 .tm-mark-key-row:is(:hover, :focus-visible) .tm-mark-key-name {
-  opacity   : 1;
+  opacity   : var(--tm-opacity-100);
   transform : translateY(-50%);
 }

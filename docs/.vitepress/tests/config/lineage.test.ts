@@ -32,7 +32,7 @@ describe('the module graph of every registry a visual is drawn from', () => {
   })
 
   it('traces an opening the theme loads apart from the page to the module its import names', () => {
-    expect(scan.reached.ring).toContain(path.join(SITE, 'theme/components/schedule/ring/map.ts'))
+    expect(scan.reached.ring).toContain(path.join(SITE, 'theme/components/schedule/ring/map.tsx'))
   })
 
   it.each([

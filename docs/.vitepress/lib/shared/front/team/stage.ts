@@ -1,7 +1,8 @@
 import * as svg                                 from '@tidemark/kit/drawing'
 import { cumsum, max, pairs, range, sort, sum } from 'd3-array'
 
-import { ROLL, type Roll } from './schemas.ts'
+import { LEGS, type Waits } from './moves.ts'
+import { ROLL, type Roll }  from './schemas.ts'
 
 /**
  * A part's middle in one state of the section, beside the scale it stands at
@@ -117,26 +118,22 @@ const outAt = (side: Side, to: svg.Point, aside: At, rest: At): Spot['at'] => ({
 
 /**
  * The custom properties one spot is placed by inside `box` while the section
- * stands at `state`, each name carrying `layout`, meaning its resting box as
- * shares of the section's, and its translation from there as shares of its
- * own size beside its scale.
+ * stands at `state`, each name carrying the `column` the layout stands in,
+ * meaning its resting box as shares of the section's, its scale, and how far
+ * each of the `LEGS` carrying it moves from there across and down, as shares
+ * of its own size.
  */
-function placed(
-  { at, size }   : Spot,
-  [across, down] : Box,
-  layout         : string,
-  state          : State
-): Record<string, string> {
+function placed({ at, size }: Spot, [across, down]: Box, column: 'narrow' | 'wide', state: State): Record<string, string> {
   const [x, y]          = at.rest
   const [sx, sy, scale] = at[state]
   return {
-    [`--tm-team-${layout}-across`] : svg.percent(size / across),
-    [`--tm-team-${layout}-down`]   : svg.percent(size / down),
-    [`--tm-team-${layout}-left`]   : svg.percent((x - size / 2) / across),
-    [`--tm-team-${layout}-scale`]  : svg.fixed(scale, 3),
-    [`--tm-team-${layout}-top`]    : svg.percent((y - size / 2) / down),
-    [`--tm-team-${layout}-x`]      : svg.percent((sx - x) / size),
-    [`--tm-team-${layout}-y`]      : svg.percent((sy - y) / size)
+    [`--tm-${column}-across`] : svg.percent(size / across),
+    [`--tm-${column}-down`]   : svg.percent(size / down),
+    [`--tm-${column}-left`]   : svg.percent((x - size / 2) / across),
+    [`--tm-${column}-scale`]  : svg.fixed(scale, 3),
+    [`--tm-${column}-top`]    : svg.percent((y - size / 2) / down),
+    [`--tm-${column}-x`]      : svg.percent((sx - x) / size / LEGS),
+    [`--tm-${column}-y`]      : svg.percent((sy - y) / size / LEGS)
   }
 }
 
@@ -207,37 +204,32 @@ export class Stage {
   }
 
   /**
-   * The custom properties the section's box is sized by, its box on a laptop
-   * and on a phone in their own units, beside the widest each grows.
+   * The custom properties the section's box is sized by, the shape of its box
+   * on a laptop and on a phone, beside the widest each grows, as a count of
+   * pixels.
    */
   get boxed(): Record<string, number> {
     const [across, down] = this.#laptop.box
     const [narrow, deep] = this.#phone.box
     return {
-      '--tm-team-laptop-box'    : across / down,
-      '--tm-team-laptop-widest' : across,
-      '--tm-team-phone-box'     : narrow / deep,
-      '--tm-team-phone-widest'  : this.#roll.narrow.widest
+      '--tm-narrow-aspect' : narrow / deep,
+      '--tm-narrow-widest' : this.#roll.narrow.widest,
+      '--tm-wide-aspect'   : across / down,
+      '--tm-wide-widest'   : across
     }
   }
 
   /**
    * The style the coin of the party at `index` is placed by while the section
    * stands at `state`, waiting behind the badge, wherever the badge stands,
-   * until its side comes out, beside how many of its side come out ahead of
-   * it, the nearest the badge first, and how many after it.
+   * until its side comes out.
    */
-  coin(index: number, state: State): Record<string, number | string> {
-    const side  = this.sideOf(index)
-    const ahead = this.#ahead(index)
-    return {
-      ...this.#styled(state, 'coin', ({ coins, out, rest }) => {
-        const to = coins[index]!
-        return outAt(side, to, this.#behind(out, to), this.#behind(rest, to))
-      }),
-      '--tm-team-after' : this.#counts[side] - 1 - ahead,
-      '--tm-team-ahead' : ahead
-    }
+  coin(index: number, state: State): Record<string, string> {
+    const side = this.sideOf(index)
+    return this.#styled(state, 'coin', ({ coins, out, rest }) => {
+      const to = coins[index]!
+      return outAt(side, to, this.#behind(out, to), this.#behind(rest, to))
+    })
   }
 
   /**
@@ -263,14 +255,20 @@ export class Stage {
   }
 
   /**
-   * How many coins of its side come out ahead of the coin of the party at
-   * `index`, meaning those standing nearer the badge on a laptop.
+   * How many pauses the coin of the party at `index` waits before it moves
+   * once the section stands at `state` after `from`. A side coming out deals
+   * its coins a deal apart, the nearest the badge on a laptop first, and a
+   * side folding away takes them back farthest first, half a deal apart,
+   * while a side swapping in for the other waits a swap as well, as the other
+   * folds away.
    */
-  #ahead(index: number): number {
+  waits(index: number, state: State, from: State): Waits {
     const { coins, rest } = this.#laptop
+    const side            = this.sideOf(index)
     const reach           = svg.distance(coins[index]!, rest)
-    return this.membersOf(this.sideOf(index))
-      .filter(other => svg.distance(coins[other]!, rest) < reach).length
+    const ahead           = this.membersOf(side).filter(other => svg.distance(coins[other]!, rest) < reach).length
+    const out             = side === state
+    return { swap: out && from !== 'rest' ? 1 : 0, deal: out ? ahead : (this.#counts[side] - 1 - ahead) / 2 }
   }
 
   /**
@@ -284,14 +282,15 @@ export class Stage {
 
   /**
    * The style the badge or a coin is placed by while the section stands at
-   * `state`, on a laptop and on a phone, at the size its layout gives `part`
-   * and in each state where `at` stands it in that layout.
+   * `state`, in a laptop's wide column and a phone's narrow one, at the size
+   * its layout gives `part` and in each state where `at` stands it in that
+   * layout.
    */
   #styled(state: State, part: 'badge' | 'coin', at: (laid: Laid) => Spot['at']): Record<string, string> {
     const { narrow, wide } = this.#roll
     return {
-      ...placed({ at: at(this.#laptop), size: wide[part] }, this.#laptop.box, 'laptop', state),
-      ...placed({ at: at(this.#phone), size: narrow[part] }, this.#phone.box, 'phone', state)
+      ...placed({ at: at(this.#laptop), size: wide[part] }, this.#laptop.box, 'wide', state),
+      ...placed({ at: at(this.#phone), size: narrow[part] }, this.#phone.box, 'narrow', state)
     }
   }
 }

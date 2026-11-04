@@ -72,8 +72,15 @@ function leader({ drawn, stands }: Placed, { pin: sized } = CHART): string {
   ].join('')
 }
 
-const marked = (kind: gauges.Mark): string =>
-  `tm-pin ${of(gauges.toneOf(kind))}${kind === 'retired' ? ' tm-pin-retired' : ''}`
+/**
+ * What a gauge's mark takes on its root, the tone of its kind and, wherever a
+ * page draws it rather than a file `mise draw` writes, the gauge's own mark
+ * beside a flag where NOAA has removed the gauge, which the site's sheet
+ * reads.
+ */
+const marked = (kind: gauges.Mark, file = false): Record<string, string> => file
+  ? { class: of(gauges.toneOf(kind)) }
+  : { class: `${of('gauge')} ${of(gauges.toneOf(kind))}`, ...kind === 'retired' ? { 'data-retired': '' } : {} }
 
 /**
  * A gauge whose vertical reference is established, against one whose is not. A
@@ -88,7 +95,7 @@ function pin({ drawn, site }: Placed, { pin: sized } = CHART): string {
 
   return svg.el('g', {
     'aria-label'   : place.name,
-    class          : marked(kind),
+    ...marked(kind),
     'data-station' : place.station,
     role           : 'button',
     tabindex       : 0
@@ -144,8 +151,12 @@ const rim = (at: readonly number[], near: number, far: number, spec: Chart, acro
     d     : [svg.ticks(at, near, spec.tick, across), svg.ticks(at, far, -spec.tick, across)].join(' ')
   })
 
-const seat = (at: svg.Point, sized: Chart['pin']): string =>
-  svg.circle(at, sized.seat, { class: `tm-pin-seat ${of('halo')}` })
+/**
+ * The seat a gauge stands on, which takes the drawings' halo in a file `mise
+ * draw` writes and the gauge's own seat wherever a page draws it.
+ */
+const seat = (at: svg.Point, sized: Chart['pin'], file = false): string =>
+  svg.circle(at, sized.seat, { class: of(file ? 'halo' : 'seat') })
 
 /**
  * Where the gauges spread, in degrees, which is what the map is scaled to
@@ -215,9 +226,9 @@ export function coastChart(
     + 'drawn apart and joined back to the place they share',
     [
       svg.el('defs', {}, [svg.el('clipPath', { id: PLATE }, [svg.el('rect', frame)])]),
-      svg.el('g', { class: 'tm-shore', 'clip-path': `url(#${PLATE})` }, [
-        svg.el('rect', { class: 'tm-coast-sea', ...frame }),
-        svg.el('path', { class: 'tm-coast-land', d: shore, 'fill-rule': 'evenodd' }),
+      svg.el('g', { 'class': of('shore'), 'clip-path': `url(#${PLATE})` }, [
+        svg.el('rect', { class: of('coast-sea'), ...frame }),
+        svg.el('path', { 'class': of('coast-land'), 'd': shore, 'fill-rule': 'evenodd' }),
         svg.el('path', { class: of('ground'), d: shore })
       ]),
       recorder.railPair(spec),
@@ -226,7 +237,7 @@ export function coastChart(
       ...pins.map(one => leader(one, spec)),
       ...pins.map(one => pin(one, spec))
     ],
-    { mark: 'tm-chart', role: 'group', spec, window }
+    { role: 'group', spec, window }
   )
 }
 
@@ -237,7 +248,8 @@ export function coastChart(
 export function keyMark(mark: gauges.Mark): string {
   const sized  = CHART.pin
   const middle = [sized.key / 2, sized.key / 2] as const
-  return svg.root([0, 0, sized.key, sized.key], { 'aria-hidden': 'true', class: `tr ${marked(mark)}` }, [
+  const root   = marked(mark)
+  return svg.root([0, 0, sized.key, sized.key], { 'aria-hidden': 'true', ...root, class: `tr ${root.class}` }, [
     seat(middle, sized),
     stand(mark, middle, sized.mark)
   ])
@@ -252,10 +264,11 @@ export const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
 
 /**
  * A place's mark on its seat at `at`, drawn as the map draws a gauge, for a
- * drawing that sets places on a plate of its own.
+ * drawing that sets places on a plate of its own, as a page draws it or as a
+ * `file` `mise draw` writes.
  */
-export const markAt = (kind: gauges.Mark, at: svg.Point, { pin: sized } = CHART): string =>
-  svg.el('g', { class: marked(kind) }, [seat(at, sized), stand(kind, at, sized.mark)])
+export const markAt = (kind: gauges.Mark, at: svg.Point, { pin: sized } = CHART, file = false): string =>
+  svg.el('g', marked(kind, file), [seat(at, sized, file), stand(kind, at, sized.mark)])
 
 export const lonLat = ({ latitude, longitude }: Located): [number, number] => [longitude, latitude]
 

@@ -12,7 +12,7 @@ vi.mock('vitepress', async original => ({ ...await original<object>(), useData: 
  * Each drawing stood in for by a frame of its own, the ones whose record says
  * they set a values line setting the table their words hold folded shut.
  */
-vi.mock('../../../../theme/components/openings/openings.ts', async () => {
+vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   const { everyValue } = await import('@tidemark/kit/chrome')
   const Drawn          = defineComponent({
     props : { name: { required: true, type: String }, words: { default: undefined, type: Function } },
@@ -22,7 +22,7 @@ vi.mock('../../../../theme/components/openings/openings.ts', async () => {
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
 
-import { Figure }         from '../../../../theme/components/provenance/stamp.ts'
+import { Figure }         from '../../../../theme/components/provenance/stamp.tsx'
 import { resizing, test } from '../../../common/harness/mounting.ts'
 import { built }          from '../../../common/sandbox/built.ts'
 
@@ -39,21 +39,21 @@ const table = () => [h('table', [h('tr', [h('td', 'A value')])])]
 describe('a visual’s stamp', () => {
   test('stands on a line of its own beneath a visual that sets no values line, the visual marked with its key', () => {
     const page = figured('identity')
-    expect([page.find('.tm-drawn').attributes('data-visual'), page.findAll('.tm-provenance-line > .tm-provenance').length])
+    expect([page.find('.tm-drawn').attributes('data-visual'), page.findAll('[data-stamp-line] > [data-stamp]').length])
       .toStrictEqual(['identity', 1])
   })
 
   test('stands beside the fold a valued visual shuts its table in, outside its summary, and on no line of its own', () => {
     const page = figured('ring', table)
     expect([
-      page.findAll('.tm-values-stamped > .tm-values + .tm-provenance.tm-caps').length,
-      page.find('summary .tm-provenance').exists(),
-      page.find('.tm-provenance-line').exists()
+      page.findAll('.tm-values-stamped > .tm-values + [data-stamp].caps').length,
+      page.find('summary [data-stamp]').exists(),
+      page.find('[data-stamp-line]').exists()
     ]).toStrictEqual([1, false, false])
   })
 
   test('stands beneath nothing the build records as no visual', () => {
-    expect(figured('sandbox').find('.tm-provenance').exists()).toBe(false)
+    expect(figured('sandbox').find('[data-stamp]').exists()).toBe(false)
   })
 
   test.each([
@@ -61,17 +61,17 @@ describe('a visual’s stamp', () => {
     { fields: 2, key: 'catalog' },
     { fields: 3, key: 'ring'    }
   ])('opens on $fields fields for $key, each a word over a link where it can be read', ({ fields, key }) => {
-    const links = figured(key, table).findAll('.tm-provenance-field a').map(link => link.attributes('href'))
+    const links = figured(key, table).findAll('[data-stamp] [role=group] a').map(link => link.attributes('href'))
     expect([links.length, links[0]]).toStrictEqual([fields, `${built.repository}/tree/${built.commit}`])
   })
 
   test('rests on the commit the build read and opens on a press, saying so to a screen reader', async () => {
     const page   = figured('identity')
-    const button = page.find('.tm-provenance-open')
+    const button = page.find('[data-stamp] button')
     const rest   = [button.text(), button.attributes('aria-expanded')]
     await button.trigger('click')
-    expect([rest, button.attributes('aria-expanded'), page.find('.tm-provenance').classes('tm-provenance-on')])
-      .toStrictEqual([[built.commit.slice(0, 7), 'false'], 'true', true])
+    expect([rest, button.attributes('aria-expanded'), page.find('[data-stamp]').attributes('data-on')])
+      .toStrictEqual([[built.commit.slice(0, 7), 'false'], 'true', ''])
   })
 
   test.each([
@@ -83,6 +83,6 @@ describe('a visual’s stamp', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: row } as DOMRect)
     const page = figured('ring', table)
     await resized(640)
-    expect(page.find('.tm-provenance').classes('tm-provenance-trades')).toBe(reaches)
+    expect(page.find('[data-stamp]').attributes('data-trades') !== undefined).toBe(reaches)
   })
 })

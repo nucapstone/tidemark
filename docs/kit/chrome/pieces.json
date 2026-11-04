@@ -40,7 +40,7 @@
                 "says" :
                     "A tile for each column the tables join on, where the tile a reader points at lights while the rest of the key dims."
             }],
-            "exports"  : ["Lighting", "Tile", "keyTiles"],
+            "exports"  : ["Dressing", "Lighting", "Tile", "keyTiles"],
             "sources"  : ["key.tsx", "lighting.ts"]
         },
         {

@@ -33,6 +33,6 @@ describe('the stage’s type and chips', () => {
   })
 
   it('throws on a step the site does not declare', () => {
-    expect(() => step('spaces', 13)).toThrow('13 is not a declared step of spaces')
+    expect(() => step('spaces', 23)).toThrow('23 is not a declared step of spaces')
   })
 })

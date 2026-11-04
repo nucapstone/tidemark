@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 import { renderToString }           from 'vue/server-renderer'
 
-import { Layout }    from '../../../../theme/components/layout/layout.ts'
-import { NotFound }  from '../../../../theme/components/orbit/not-found.ts'
-import { Figure }    from '../../../../theme/components/provenance/stamp.ts'
+import { Layout }    from '../../../../theme/components/layout/layout.tsx'
+import { NotFound }  from '../../../../theme/components/orbit/not-found.tsx'
+import { Figure }    from '../../../../theme/components/provenance/stamp.tsx'
 import { reloading } from '../../../common/harness/mounting.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.

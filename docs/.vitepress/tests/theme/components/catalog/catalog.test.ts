@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, nextTick }      from 'vue'
 
 import * as catalog       from '../../../../lib/shared/catalog/catalog.ts'
-import { StationCatalog } from '../../../../theme/components/catalog/catalog.ts'
+import { StationCatalog } from '../../../../theme/components/catalog/catalog.tsx'
 import { placed }         from '../../../common/catalog/catalog.ts'
 import { test }           from '../../../common/harness/mounting.ts'
 
@@ -19,7 +19,7 @@ describe('a page opened at a gauge', () => {
     window.history.replaceState(null, '', `/data/stations${search}#the-station-table`)
     const figure = placed()
     await nextTick()
-    expect(figure.findAll('.tm-catalog-card .visually-hidden').map(line => line.text())).toStrictEqual([said])
+    expect(figure.findAll('.tm-card .visually-hidden').map(line => line.text())).toStrictEqual([said])
   })
 })
 

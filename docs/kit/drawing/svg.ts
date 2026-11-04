@@ -46,6 +46,13 @@ export const TAU                      = Math.PI * 2
 const XMLNS                           = 'http://www.w3.org/2000/svg'
 
 /**
+ * What an element takes to mark a state it is in, an attribute with no value
+ * that a variant of its classes or a rule of the drawings' sheet reads, or
+ * nothing where it is not in it.
+ */
+export const flag = (on: boolean): '' | undefined => on ? '' : undefined
+
+/**
  * Writes each of `attributes` onto `element` as written, unrounded, since a
  * live element's fractions, such as a stop's offset or a mark's opacity, keep
  * every place, and leaves unset each whose value is null, undefined, or false.
