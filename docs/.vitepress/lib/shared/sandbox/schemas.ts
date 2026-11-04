@@ -32,7 +32,7 @@ export interface Provenance {
 export interface Visual {
   /**
    * Each file of `DATA` the modules drawing it import, in the order of their
-   * names, none for a visual its code alone draws.
+   * names.
    */
   data     : readonly Datum[]
   /**

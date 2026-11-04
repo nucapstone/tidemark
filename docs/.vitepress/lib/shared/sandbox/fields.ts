@@ -54,7 +54,7 @@ export const partsOf = (datum: Datum): number =>
  * The fields a visual's stamp opens on, meaning the commit the build read,
  * then the data file it reads at that commit, then the release whose tars
  * carry the parts that file is rebuilt from, each where the visual has one, so
- * a visual its code alone draws names its commit alone.
+ * a visual reading no such file names its commit alone.
  *
  * Args:
  *   built  : Where the site's build stands.

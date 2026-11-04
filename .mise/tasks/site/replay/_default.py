@@ -36,7 +36,7 @@ def replay(tag: str | None = None) -> int:
     against, and exits 1 where a step fails.
 
     Args:
-        tag: The release to replay, by its tag, such as `1.1.0`.
+        tag: The release to replay, by its tag.
     """
     replayed = Replay(tag=tag)
 

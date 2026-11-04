@@ -174,7 +174,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `⛓️ Links` | `mise linkcheck` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, curve, and color from a declared value, a length placing or sizing a box in a style aside |
 | `🛟 Access` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each one an annotation on the page's Markdown source |
-| `🪨 Ballast` | `mise weigh` | The built site's JavaScript, the theme chunk every page loads, and the CSS each stay within the budget `docs/.vitepress/config/.size-limit.json` sets for it |
+| `🪨 Ballast` | `mise weigh` | The built site's JavaScript, the theme chunk every page loads, and the CSS each stay within the budget `docs/.vitepress/config/.size-limit.json` sets for it, and each visual's data within the gzipped budget `docs/.vitepress/config/size-limit.ts` sets |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
@@ -255,7 +255,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the Thursday its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, carrying one Zstandard tar for each gauge source and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying one Zstandard tar for each gauge source and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from, beside the site its build deployed as `site.tar` |
 
 ---
 

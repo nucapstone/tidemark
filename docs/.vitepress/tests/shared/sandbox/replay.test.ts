@@ -62,9 +62,9 @@ describe('what a replay found for the files a visual feeds', () => {
     expect(pageFound(visual(key), replayed).mark).toBe(found)
   })
 
-  it('says no release carries a site where the replay compared the rebuild with none', () => {
+  it('says the replay has no release’s site where it compared the rebuild with none', () => {
     expect(pageFound(visual('ring'), WORKING)).toMatchObject({
-      says : 'No release carries a site to compare this build with, so no file of it has been compared.',
+      says : 'This replay has no release’s site to compare this build with, so no file of it has been compared.',
       word : 'Not compared'
     })
   })

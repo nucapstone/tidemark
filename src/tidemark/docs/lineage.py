@@ -1,9 +1,10 @@
 """
 Holds `Lineage`, what each file `docs:render` writes for the site
 from a table the package ships is built from, which the task writes to
-`lineage.json` beside those files, so the site names each visual's data, the
-tables behind it, the analysis steps upstream of those tables, and the parts
-each was rebuilt from, without a list of its own.
+`lineage.json` beside those files, naming the command, the tables, the
+analysis steps upstream of those tables, and the parts behind each, so the
+site reads the command and the parts behind a visual's data, and the rail's
+card its tables, without a list of its own.
 """
 
 from collections.abc import Iterable

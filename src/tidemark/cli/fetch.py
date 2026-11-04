@@ -298,10 +298,11 @@ def gauges(
     Under `--release`, it seeds each month every NOAA station lacks from
     the tar of the NOAA stations that release carries and fetches nothing,
     printing the seed's line, and exits 1 where the release carries no such
-    tar, or after one failure line naming the release where the name matches
-    no release the repository published. The gauges the NERACOOS ERDDAP
-    serves and the USGS gauges stay out of the seed, since the request each
-    is fetched with is read from its service.
+    tar, or after one failure line naming the release where `gh` cannot read
+    it, as under a login that cannot, or the name matches no release the
+    repository published. The gauges the NERACOOS ERDDAP serves and the USGS
+    gauges stay out of that seed, since the request each is fetched with is
+    read from its service.
 
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge
@@ -928,8 +929,9 @@ def swot(
     printing each seed's line, and then prints a failure line and exits 1
     for each part `parts.json` records that the store still lacks or holds
     under another SHA-256, which is how a replay seeds a clone of a tag.
-    Where the name matches no release the repository published, it prints
-    one failure line naming it and exits 1 before reading any part.
+    Where `gh` cannot read the release, as under a login that cannot, or the
+    name matches no release the repository published, it prints one failure
+    line naming it and exits 1 before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their

@@ -26,7 +26,7 @@ interface Differing {
  * the rebuild: the tag it replayed, or none for the working tree, the commit it
  * built, the release whose site it compared the rebuild with, each check, and
  * how the rebuild's files compared with that site's, the release and the
- * comparison both none where no release carries a site.
+ * comparison both none where it has no release's site to compare with.
  */
 export interface Replayed {
   checks   : Readonly<Record<'excerpt' | 'render' | 'schedule' | 'snapshots', Check>>
@@ -55,9 +55,9 @@ const number = (value: number): string => value.toLocaleString('en-US')
 
 /**
  * What the replay found for a visual's data: whether the release's parts
- * rebuilt the file it reads and matched the one the package ships, or that the
- * file is drawn from the station catalog the release ships, which the replay
- * reads as the release holds it.
+ * rebuilt the tables behind the file it reads and matched the ones the package
+ * ships, or that the file is drawn from the station catalog the release's
+ * package ships, which the replay reads as the release holds it.
  *
  * Args:
  *   visual   : The visual.
@@ -66,13 +66,13 @@ const number = (value: number): string => value.toLocaleString('en-US')
 export function dataFound(visual: Visual, replayed: Replayed | null): Found {
   const fed = fedBy(visual)
   if (fed === undefined) {
-    return { mark: 'code', says: 'The code at this commit draws it alone, reading no data file.', word: 'Code' }
+    return { mark: 'code', says: 'The code at this commit draws it, reading no file written from a table the package ships.', word: 'Code' }
   }
   const { command, parts } = DATA[fed]
   if (Object.keys(parts).length === 0) {
     return {
       mark : 'catalog',
-      says : `It reads \`${fed}\`, which \`tidemark ${command}\` writes from the station catalog the release ships, `
+      says : `It reads \`${fed}\`, which \`docs:render\` writes from the station catalog the release’s package ships, `
            + 'so the replay reads it as the release holds it.',
       word : 'As shipped'
     }
@@ -82,13 +82,13 @@ export function dataFound(visual: Visual, replayed: Replayed | null): Found {
   return passed
     ? {
       mark : 'matched',
-      says : `Rebuilt from the ${number(partsOf(fed))} SWOT parts \`parts.json\` records, \`${fed}\` matches the one `
-           + 'the package ships.',
+      says : `Rebuilt from the ${number(partsOf(fed))} SWOT parts \`parts.json\` records, each table behind \`${fed}\` `
+           + 'matches the one the package ships.',
       word : 'Matches'
     }
     : {
       mark : 'differs',
-      says : `Rebuilt from the parts \`parts.json\` records, \`${fed}\` reads differently, since ${LISTED.format(lines)}.`,
+      says : `Rebuilt from the parts \`parts.json\` records, a table behind \`${fed}\` reads differently, since ${LISTED.format(lines)}.`,
       word : 'Differs'
     }
 }
@@ -127,7 +127,7 @@ export function pageFound(visual: Visual, replayed: Replayed | null): Found {
     return { mark: 'none', says: 'No replay ran beside this build, so no file of it has been compared.', word: 'Not replayed' }
   }
   if (replayed.compared === null) {
-    return { mark: 'none', says: 'No release carries a site to compare this build with, so no file of it has been compared.', word: 'Not compared' }
+    return { mark: 'none', says: 'This replay has no release’s site to compare this build with, so no file of it has been compared.', word: 'Not compared' }
   }
   const { release } = replayed
   const fed         = replayed.compared.differ.filter(each => each.visuals.includes(visual.key))

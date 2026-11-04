@@ -105,7 +105,7 @@
 }
 
 /* The mark each finding takes, its hue the finding's own: the gauge's celadon for the station
-   catalog, the datum's sand for the code alone, the reading's seacaller for a match, the ink for a
+   catalog, the datum's sand for the code, the reading's seacaller for a match, the ink for a
    difference, and a dashed ring where no replay ran. */
 .tm-cabinet-mark {
   flex         : none;
