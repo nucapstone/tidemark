@@ -5,6 +5,7 @@ the facts it adds on every run of `/handoff`.
 """
 
 from common.hooks import Payload, Project
+from pathlib      import Path
 from pytest       import mark, param
 
 from hooks.paths    import Checkout
@@ -190,3 +191,21 @@ def test_handoff_says_which_facts_are_missing(
     project.cleared(session or "s0", "2026-10-16T12:00:00Z", "", title)
 
     assert said in project.typed(session).verdict().details["handoff"]
+
+
+def test_the_commit_skill_names_each_open_step(building: Path):
+    """
+    Pins the steps a `--no-user` build holds open when `/commit` runs in its
+    checkout, through either route, and nothing beside the skill advisory in
+    a checkout with no build.
+    """
+    expected = Verdict(
+        advice  = ("skill", "skipped"),
+        details = {"skipped": "The log holds these steps open: `Cruft round 1`."}
+    )
+
+    assert (
+        Payload.skill("commit", cwd=str(building)).verdict(),
+        Payload.slash("commit", cwd=str(building)).verdict(),
+        Payload.skill("commit").verdict()
+    ) == (expected, expected, Verdict(advice=("skill",)))

@@ -108,6 +108,7 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
+| `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 
@@ -163,6 +164,6 @@ The `workspace:` group reaches the directory that holds every worktree, which is
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, rules, and skills into the `.claude` directory above the worktrees* |
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
 
 <!-- /tidemark-tasks-workspace -->

@@ -1,6 +1,19 @@
+---
+paths:
+  - "**/*.py"
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.vue"
+  - "**/.github/**/*.yaml"
+  - "**/.github/**/*.yml"
+  - "**/.gitignore"
+  - "**/.mise/**"
+  - "**/pyproject.toml"
+---
+
 # Code Comments and Docstrings
 
-The rules below apply to comments inside Python source (*`#` and `"""..."""`*) and differ from the Markdown rules at `writing-style.md`. A comment is published prose whatever the register of the conversation that produced it, so the shorter set at `writing-style.md` → Talking to the User never reaches a docstring. A findings list proposing a comment is a message, whereas the comment it proposes is an artifact.
+Claude Code loads this file into a session once it reads, writes, or edits a source file, a task, a workflow, or a config file whose comments it budgets, and `.claude/CLAUDE.md` → Writing and Comments keeps each prohibition and duty here loaded in every session as one line, so this file holds their examples, tables, and reasons. The rules below apply to comments inside Python source (*`#` and `"""..."""`*) and differ from the Markdown rules at `writing-style.md`. A comment is published prose whatever the register of the conversation that produced it, so the shorter set at `writing-style.md` → Talking to the User never reaches a docstring. A findings list proposing a comment is a message, whereas the comment it proposes is an artifact.
 
 ## The Bar for a Reader
 
@@ -111,4 +124,4 @@ An inline comment caps at one line, with anything longer moving into the docstri
 | `.github/**`, covering the workflows, the action manifest, the rulesets, the label registry, and the release-notes categories | *None, except the reason beside each finding `.github/zizmor.yml` ignores, per `ci.md`* |
 | A Python task script under `.mise/tasks/`, carrying a `.py` suffix that mise strips from the task name | *Source rather than config, so beneath its shebang and `# MISE` frontmatter it opens on a module docstring and takes the docstring rules above* |
 
-`.github/README.md` documents what each task does, so the task file itself stays bare, and the reason a design was chosen goes in the PR body.
+**[The Tasks](https://tidemark.fyi/reproduce/tasks)** documents what each task does, so the task file itself stays bare, and the reason a design was chosen goes in the PR body.

@@ -49,3 +49,28 @@ def test_git_splits_an_invocation_around_its_subcommand(
     Pins the directory, subcommand, and arguments read from a `git` call.
     """
     assert Git.from_argv(args) == expected
+
+
+@mark.parametrize(
+    ("args", "message"),
+    [
+        param(("-m", "x"), "x", id="short"),
+        param(("-am", "x"), "x", id="short-in-a-cluster"),
+        param(("--message=x",), "x", id="long-glued"),
+        param(("--message", "x"), "x", id="long"),
+        param(("--author", "a b", "-m", "x"), "x", id="behind-a-valued-option"),
+        param(("-m", "x", "-m", "y"), "x\n\ny", id="joined"),
+        param(("-m", "$(cat <<'EOF'\nx\n\n- y\nEOF\n)"), "x\n\n- y\n", id="heredoc"),
+        param(("-m", "$(date)"), None, id="other-substitution"),
+        param(("-m", "$body"), None, id="variable"),
+        param(("-F", "body.txt"), None, id="file"),
+        param(("--amend", "--no-edit"), None, id="reused"),
+        param((), None, id="editor")
+    ]
+)
+def test_message_reads_what_a_commit_gives(args: tuple[str, ...], message: str | None):
+    """
+    Pins the message `Git.message` reads off each form of `git commit`, and
+    `None` for each form giving none it can read.
+    """
+    assert Git(args=args, directory=None, subcommand="commit").message == message

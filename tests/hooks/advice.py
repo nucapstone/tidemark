@@ -1,8 +1,8 @@
 """
 Pins that every advisory in `advice.toml` carries no mark or word
 `writing-style.md` rules out, names every path and flag in backticks, and
-cites only `.claude/docs/` files that exist, and that each one is reachable,
-meaning some payload produces it.
+cites only `.claude/docs/` and `.claude/rules/` files that exist, and that
+each one is reachable, meaning some payload produces it.
 
 The reachability cases catch a rule that has stopped firing while every
 other test stays green, which is the one way a change to the path rules or
@@ -38,6 +38,7 @@ DENIALS = {
 REPOSITORY = {
     "commit"       : Payload.bash("git commit -m x", ROOT),
     "config"       : Payload.edit(ROOT / "pyproject.toml"),
+    "form"         : Payload.bash("git commit -m x", ROOT),
     "hooks"        : Payload.edit(ROOT / ".claude/settings.json"),
     "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md"),
     "merge"        : Payload.bash("git merge origin/main", ROOT),
@@ -92,15 +93,15 @@ def test_every_advisory_and_denial_has_a_reachability_case():
     advisory cannot land without a payload proving something produces it.
     """
     covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | set(HANDOFF) | {
-        "disk", "entry"
+        "disk", "entry", "skipped"
     }
     assert covered == set(Advice.declared().context) | set(Advice.declared().deny)
 
 
 def test_every_docs_path_an_advisory_cites_exists():
     """
-    Pins that every `.claude/docs/` file an advisory points a session at is
-    a file the repository carries, so a renamed reference fails here rather
+    Pins that every instruction file an advisory points a session at is a
+    file the repository carries, so a renamed reference fails here rather
     than sending a session to a page that is gone.
     """
     cited = {
@@ -108,7 +109,7 @@ def test_every_docs_path_an_advisory_cites_exists():
         for table in ("context", "deny")
         for text in getattr(Advice.declared(), table).values()
         for span in text.split("`")[1::2]
-        if span.startswith(".claude/docs/") and span.endswith(".md")
+        if span.startswith((".claude/docs/", ".claude/rules/")) and span.endswith(".md")
     }
     assert [path for path in sorted(cited) if not (ROOT / path).is_file()] == []
 
@@ -116,11 +117,12 @@ def test_every_docs_path_an_advisory_cites_exists():
 @mark.parametrize(("table", "key"), entries())
 def test_advice_backticks_paths_and_flags(key: str, table: str):
     """
-    Pins that no path, file name, or flag appears outside a backticked span.
+    Pins that no path, file name, or flag appears outside a backticked span,
+    or outside the address of a link to the site.
     """
     assert search(
         TOKENS,
-        sub(r"`[^`]*`", "", getattr(Advice.declared(), table)[key])
+        sub(r"`[^`]*`|\(https://[^)]*\)", "", getattr(Advice.declared(), table)[key])
     ) is None
 
 
@@ -202,3 +204,38 @@ def test_every_handoff_advisory_is_reachable(key: str, project: Project):
     reach.
     """
     assert key in handing(key, project).verdict().advice
+
+
+def test_the_build_skill_names_a_step_for_the_commit():
+    """
+    Pins the step `Build.skipped` reads up to, so the advisory never reads a
+    whole log as coming ahead of a commit it names nowhere.
+    """
+    assert "short name: Proceed → /commit" in (
+        ROOT / ".claude/skills/build/SKILL.md"
+    ).read_text(encoding="utf-8")
+
+
+@mark.parametrize(
+    "relative",
+    [".claude/skills/commit/SKILL.md", ".github/CONTRIBUTING.md"]
+)
+def test_every_commit_type_and_scope_stands_in_the_guides(relative: str):
+    """
+    Pins that each type and each scope the form takes appears in backticks
+    in `/commit` and in `CONTRIBUTING.md`, the two places a person reads
+    them.
+    """
+    form = Advice.declared().form
+
+    assert {*form.scopes, *form.types} <= set(
+        (ROOT / relative).read_text(encoding="utf-8").split("`")[1::2]
+    )
+
+
+def test_the_skipped_advisory_is_reachable(building: Path):
+    """
+    Pins that a commit in a build with an open step still produces the
+    advisory naming it.
+    """
+    assert "skipped" in Payload.bash("git commit -m x", building).verdict().advice

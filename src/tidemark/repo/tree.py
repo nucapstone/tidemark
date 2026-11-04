@@ -100,6 +100,18 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         )
 
     @cached_property
+    def sources(self) -> list[Path]:
+        """
+        Finds every Python file under the folders holding the project's
+        source, its hooks and drafts, its tasks, and its tests.
+        """
+        return sorted(
+            path
+            for folder in (".claude", ".mise/tasks", "src", "tests")
+            for path in Path(folder).rglob("*.py")
+        )
+
+    @cached_property
     def standalone(self) -> dict[Path, dict]:
         """
         Reads the inline metadata of every task script under `.mise/tasks/`

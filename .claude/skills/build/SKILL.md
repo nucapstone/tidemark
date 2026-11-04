@@ -1,11 +1,11 @@
 ---
 name: build
-description: Implement a `tidemark` issue end-to-end inside its worktree, in the shape the user actually steers, working through a task list, probing the canonical approach and sourcing its citations, hunting installed primitives, implementing one function and one test at a time, running adversarial multi-round tightening with deepening pattern recognition until the yield turns cosmetic, running the style and writing-style cross-checks, auditing test coverage against the spec, running `mise verify` once, and gating the `/commit` and `/deliver` handoffs behind a Proceed modal. Round `--polish` to skip implementation and run only the quality rounds against code already committed on the branch, and `--no-user` to run every round unattended, commit locally, and have three `graybeard` agents review the commit before `/deliver`.
-argument-hint: <issue number, e.g. 12> [--polish] [--no-user]
+description: Implement a `tidemark` issue end-to-end inside its worktree, in the shape the user actually steers, working through a task list, probing the canonical approach and sourcing its citations, hunting installed primitives, implementing one function and one test at a time, running adversarial multi-round tightening with deepening pattern recognition until the yield turns cosmetic, running the style and writing-style cross-checks, auditing test coverage against the spec, running `mise verify` once, and gating the `/commit` and `/deliver` handoffs behind a Proceed modal. Round `--polish` to skip implementation and run only the quality rounds against code already committed on the branch, `--revise` to carry a fresh builder on from the log of a stopped one, and `--no-user` to run every round unattended, commit locally, and stop for the review the session supervising the build runs.
+argument-hint: <issue number, e.g. 12> [--polish] [--revise] [--no-user]
 arguments: [issue]
 ---
 
-Arguments: **$ARGUMENTS**, where the issue number comes first, ahead of any flag, because the skill's one named argument takes the first word given. After it, `--polish` runs the polish mode below, `--no-user` runs either mode unattended, and anything else runs the full sequence from Step 1.
+Arguments: **$ARGUMENTS**, where the issue number comes first, ahead of any flag, because the skill's one named argument takes the first word given. After it, `--polish` runs the polish mode below, `--revise` starts a fresh builder on what its log holds, `--no-user` runs any of them unattended, and anything else runs the full sequence from Step 1.
 
 Paths for this issue:
 
@@ -14,7 +14,7 @@ Paths for this issue:
 
 GitHub holds the filed spec, so it is read back with `gh` rather than from a local copy, following the recipes at `.claude/docs/gh-retrieval.md`. Every build command runs inside the worktree after a `cd`.
 
-This skill writes for both audiences `.claude/docs/writing-style.md` separates. The docstrings, the README and `docs/` prose, the commit-message draft, and the PR body are published prose and take the full conventions, whereas a findings list, a round report, and any summary to the user take the narrower set at Talking to the User.
+This skill writes for both audiences `.claude/rules/writing-style.md` separates. The docstrings, the README and `docs/` prose, the commit-message draft, and the PR body are published prose and take the full conventions, whereas a findings list, a round report, and any summary to the user take the narrower set at Talking to the User.
 
 The posture throughout is adversarial, wherein every findings-driven round opens from the presumption that the work, whoever wrote it, contains the defects of speed, the overlooked primitive, the untaken compaction, the unverified claim, the duplicated shape, and hunts for them rather than confirming the work holds up.
 
@@ -32,7 +32,7 @@ The user invokes this skill in response to one of their canonical opener shapes:
 
 What the opener implies, even when unsaid:
 
-1. Read every memory before touching code, and `CLAUDE.md` in full wherever the session context lacks it
+1. Read the memory bodies matching the work before touching code, per Step 2
 2. Read `.claude/docs/python-style.md` *"scrupulously"*, since that word recurs in their kickoffs and sets the bar
 3. Run `/style` after the code lands
 4. Run `/tighten` for multiple rounds, going deeper each time, until a round's whole yield leaves the code unchanged, per Critical Rule 13
@@ -57,13 +57,13 @@ These rules supersede the procedure below wherever the two conflict.
 
 3. Present tightening findings before applying them, because every tightening round ends with a numbered list of findings rendered in the response body, and approval comes before any edit. Raise that approval through an `AskUserQuestion` modal rather than waiting for typed text, following the shape in **The Approval Modal** below, so the common case clears on a single Enter and the freeform replies the user has always used (*"All but #3", "Yes to both"*) arrive through the modal's auto *"Other"* option. Never apply a finding before the findings list has rendered and the modal has returned a selection. Under `--no-user` the list still renders in the response body before the first edit, and the round takes **Approve all** in the modal's place, raising neither `AskUserQuestion` nor its background nudge, per **Mode Selection** → Unattended Mode.
 
-4. No autonomous staging or commits, whereas routine local work (*editing files, running tests, `uv sync`, `mise verify`, a fetch task*) proceeds without approval. `git add`, `git commit`, and anything that touches GitHub state require explicit approval per `CLAUDE.md` → Agent Authorization. The one exception is `--no-user`, where `/commit` stages and commits locally without its modal once every round through Step 13b is complete, and again for each revision Step 14a lands, whereas a push, a pull request, and every other write to GitHub keep the approval they carry in either mode.
+4. No autonomous staging or commits, whereas routine local work (*editing files, running tests, `uv sync`, `mise verify`, a fetch task*) proceeds without approval. `git add`, `git commit`, and anything that touches GitHub state require explicit approval per `CLAUDE.md` → Agent Authorization. The one exception is `--no-user`, where `/commit` stages and commits locally without its modal once every round through Step 13b is complete, and again for each revision a fresh builder lands under `--revise`, whereas a push, a pull request, and every other write to GitHub keep the approval they carry in either mode.
 
-5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/docs/code-comments.md`, and `.claude/docs/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a safety net rather than the first line of defense.
+5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/rules/code-comments.md`, and `.claude/rules/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a safety net rather than the first line of defense.
 
 6. Read every figure and every table the build writes before the README or a `docs/` page quotes it, always opening the rendered image under `docs/pages/figures/` and confirming the picture supports the claim. Never chain a figure task into a commit blindly. A figure rendering output the round did not intend is a finding about the implementation rather than an artifact to commit.
 
-7. No comments that restate the code, in that comments and docstrings state logic rather than motivation, so the why goes to the PR body's Implementation Notes instead. A `#` comment lands only where a line makes a non-default choice, no multi-paragraph docstring, no *"added for X"* references, no emojis. Full rules at `.claude/docs/code-comments.md`.
+7. No comments that restate the code, in that comments and docstrings state logic rather than motivation, so the why goes to the PR body's Implementation Notes instead. A `#` comment lands only where a line makes a non-default choice, no multi-paragraph docstring, no *"added for X"* references, no emojis. Full rules at `.claude/rules/code-comments.md`.
 
 8. Tone-shift is a hard stop, so if the user's reply contains profanity, *"every fucking time"*, *"Are you serious?"*, *"So stupid"*, *"ridiculous"*, *"What a waste"*, or any escalation, halt the current action immediately. Re-read the most recent two memories that match the topic of the correction, then surface what was about to happen and why it was wrong. Do not continue the action that caused the escalation.
 
@@ -86,7 +86,7 @@ These rules supersede the procedure below wherever the two conflict.
     - The `/style` and writing-style cross-checks
     - The coverage audit
     - The claims adjudication through `/adjudicate`
-    - The `graybeard` review under `--no-user`
+    - The review under `--no-user`, which the session supervising the build runs once its builder stops, per Step 14a
 
     Never collapse, batch, reorder, or skip them, and never jump ahead to a later step on the presumption an earlier one is a no-op. A `Workflow`, an `Explore` fan-out, or any single comprehensive search is a search aid that feeds at most one round, leaving every remaining round to still run on its own afterward. Running one exhaustive sweep and treating the round sequence as satisfied is a hard violation ranking beside applying-before-presenting. When unsure whether a round applies, run it and report the actual result rather than reasoning it away.
 
@@ -100,7 +100,7 @@ These rules supersede the procedure below wherever the two conflict.
 
 ## Sub-Agent Prompt Discipline
 
-A round may dispatch `Explore` or `general-purpose` subagents to widen the search surface when a round runs large, and the fan-out always serves a single round on a single snapshot of the code. Every agent prompt opens with the presumption of defects, gives explicit examples of violations and non-violations, marks every finding HIGH / MEDIUM / LOW, tells the agent to verify each finding against the actual file and against the installed signature for any primitive it proposes, instructs it to distrust its own zero-finding result and re-sweep before reporting empty, caps its response length, and reminds it what previous rounds covered. After every agent report arrives, verify each finding against the actual file before forwarding to the user.
+A round may dispatch `Explore` or `general-purpose` subagents to widen the search surface when a round runs large, and the fan-out always serves a single round on a single snapshot of the code. Mechanical work runs from a definition pinning Sonnet and launches with no `model` parameter, meaning `lookup` for a lookup, a sweep, a log or CI read, a link or citation check, and a read-only audit, and `mover` for a file move, whereas a round of takes runs under `board`. Every agent prompt opens with the presumption of defects, gives explicit examples of violations and non-violations, marks every finding HIGH / MEDIUM / LOW, tells the agent to verify each finding against the actual file and against the installed signature for any primitive it proposes, instructs it to distrust its own zero-finding result and re-sweep before reporting empty, caps its response length, and reminds it what previous rounds covered. After every agent report arrives, verify each finding against the actual file before forwarding to the user.
 
 ## Known False-Positive Patterns
 
@@ -118,41 +118,56 @@ Agents and aggressive rounds over-flag in predictable ways here, and the pattern
 
 ## Mode Selection
 
-Two modes share the same steps and differ only in where they start, and either runs attended or, under `--no-user`, unattended.
+Three modes share the same steps and differ only in where they start, and each runs attended or, under `--no-user`, unattended.
 
 - **Full build** is the default, running from Step 1
 - **Polish** runs via `--polish`, skipping the implementation step and starting the quality rounds against a branch already carrying the work, with Step 1's task list still created against the polish subset. Polish mode does not run the canonicality probe or the primitive hunt from scratch, though Round 1 re-hunts for missed primitives within what is already there
+- **Revision** runs via `--revise`, starting a fresh builder from the log of a stopped one, per Revision Mode below
 
-Polish-mode warm-up, before the first round: `cd` into the worktree, run `git status` and surface any dirty state, read the issue spec in full plus every memory file, read `CLAUDE.md` in full wherever the session context lacks it, read the `.claude/docs/` conventions the work needs, derive the file roster from `git diff --name-only main`, and read every file in the roster in full.
+Polish-mode warm-up, before the first round: `cd` into the worktree, run `git status` and surface any dirty state, read the issue spec once, read the memory bodies matching the work, read the `.claude/docs/` conventions the work needs, derive the file roster from `git diff --name-only main`, and read every file in the roster in full.
 
 ### Unattended Mode
 
-Under `--no-user`, the build runs every step and every round in the order Critical Rule 12 gives, renders each findings list before applying it, and answers each gate itself, so the session moves from Step 1 to the publish recipe of `/deliver` without waiting on the user, except at a visual decision, where it stops on a board for the user's pick per item 6.
+Under `--no-user`, the build runs every step and every round in the order Critical Rule 12 gives, renders each findings list before applying it, and answers each gate itself, so the session moves from Step 1 to its commit without waiting on the user, except at a visual decision, where it stops on a board for the user's pick per item 6. A build running as a subagent stops at that commit, and the session that launched it, the session supervising the build, runs Step 14a's review and `/deliver` from there. Where no other session launched the build, its own session supervises it.
 
 1. Start only from an existing worktree, because creating one runs `gh issue develop` against GitHub, so where Step 1 finds no branch starting with `$issue/`, the session stops and reports the recipe for the user to approve
-2. Write the setting into the worktree at Step 1 as `.cache/build/$issue.json`, which the `/.cache/` line in `.gitignore` keeps out of git, beginning as `{"mode": "no-user", "decisions": [], "contradictions": [], "merges": []}`. Each list then gathers one kind of entry:
+2. Write the setting into the worktree at Step 1 as `.cache/build/$issue.json`, which the `/.cache/` line in `.gitignore` keeps out of git, beginning as `{"mode": "no-user", "decisions": [], "contradictions": [], "merges": [], "tasks": []}`. Each list then gathers one kind of entry:
 
    - `decisions`, each choice the session makes in the user's place, as `{"round": …, "question": …, "options": […], "chosen": …, "why": …}`
    - `contradictions`, each pair of `graybeard` findings that ask for opposite edits, as `{"findings": […], "why": …}`
    - `merges`, each note on how the branch meets another open pull request, as `{"pull": …, "note": …}`
-   - `tasks`, in a build running as a background subagent alone, Step 1's list as `{"task": …, "state": …}`, each state moving from `pending` through `in_progress` to `completed` as its step runs
+   - `tasks`, Step 1's list as `{"task": …, "state": …}`, each state moving from `pending` through `in_progress` to `completed` as its step runs, so the hooks can name each one still open ahead of the entry naming `/commit`
+   - `findings`, each in-branch fix the review verified, as `{"file": …, "fix": …}`, which the session supervising the build writes
+   - `directions`, each board pick or direction reaching that session after the stop, in the user's words
+
+   A build updates the log after every pass, meaning each task, decision, and finished file, and rereads it and its brief after a compaction, so a fresh builder restarts from the log and the uncommitted diff.
 
    An attended session that finds the file sets `mode` to `"attended"` and leaves the lists as they stand.
 3. Reread the setting at the start of every round in either mode, with `test -f .cache/build/$issue.json && jq -r .mode .cache/build/$issue.json`, so a session whose context was summarized carries on in the mode the file names rather than in whatever mode the summary happens to mention
 4. Take **Approve all** wherever a round would raise the approval modal, and the lead option (*Proceed to `/commit`, Proceed to `/deliver`*) wherever a handoff would. The message that would have preceded the modal still renders first, but neither `AskUserQuestion` nor its background nudge is raised, so none of these rounds ends the turn.
 5. Take the option that stays inside the spec wherever a round surfaces a fork or a question Step 5 would escalate, and record each such choice in `decisions`. Where a maintained package's primitive replaces hand-rolled code, adopt the package instead, recording in `decisions` the package, its version, and what it replaces, per `CLAUDE.md` → Upstream Primitives First
 6. Set a visual decision apart from the forks item 5 settles, since Step 5 gives it no default. The session adds its takes to the board whose address it was given, reading the board first because a publish to an artifact the conversation has not read is refused, or publishes one where it was given none. It then stops, giving the user the board's link and the decisions still open on it in prose, and resumes on the user's written reply, which is the pick, since a visual decision raises no modal, whereas a build running as a subagent writes a page of takes in place of the board and leaves the board, its link, and the request for the pick to the session that launched it, as the paragraph on subagents below sets out.
-7. Commit through `/commit` without its modal once every round through Step 13b is complete, per Critical Rule 4, and then run Step 14a before `/deliver`
+7. Commit through `/commit` without its modal once every round through Step 13b is complete, per Critical Rule 4, then run step 1 of Step 14a and stop
 
-The log records only the choices made in the user's place, so a round whose findings are all applied under **Approve all** adds no entry. `/deliver` sets the log out ahead of its publish recipe, where the user reverses any entry before the push, and the PR body states each choice as the change's own, per `.claude/docs/writing-style.md` → The Process Stays Out.
+The log records only the choices made in the user's place, so a round whose findings are all applied under **Approve all** adds no entry. `/deliver` sets the log out ahead of its publish recipe, where the user reverses any entry before the push, and the PR body states each choice as the change's own, per `.claude/rules/writing-style.md` → The Process Stays Out.
 
-A session may launch the build as a background [subagent](https://code.claude.com/docs/en/sub-agents) through the `Agent` tool, as a fresh subagent rather than a fork, with a prompt naming the issue, `--no-user`, and the memory directory Step 2 reads, since the main conversation's auto memory never reaches a subagent. A background subagent carries neither `AskUserQuestion` nor the `TaskCreate` and `TaskUpdate` tools Step 1 calls for, so it keeps Step 1's list as the log's `tasks`, and each stop reaches that session as the subagent's report, covering the recipe that item 1 reports for a missing worktree, the page of takes a build writes for a visual decision, the publish recipe that `/deliver` reports in place of its modal, and a failure a step names. Under auto mode the report travels through `SubagentHandback`, which carries only what the build passes it, so the build passes each stop's message in full. The user answers each stop through a modal that the launching session raises, except a visual decision, whose pick the user writes as feedback on the board that session publishes, and that session sends the answer back through `SendMessage` as task direction, which resumes the build with its history.
+A session may launch the build as a background [subagent](https://code.claude.com/docs/en/sub-agents) through the `Agent` tool, with `subagent_type: "builder"` and no `model` parameter, since a per-call model overrides the definition's pin, as a fresh subagent rather than a fork, with a prompt naming the issue, `--no-user`, and the memory directory Step 2 reads, since the main conversation's auto memory reaches a subagent only as its `MEMORY.md` index. `.claude/agents/builder.md` holds that type, the one definition keeping its prompt cache for an hour. A background subagent carries neither `AskUserQuestion` nor the `TaskCreate` and `TaskUpdate` tools Step 1 calls for, so it keeps Step 1's list as the log's `tasks`, and each stop reaches that session as the subagent's report, covering the recipe that item 1 reports for a missing worktree, the page of takes a build writes for a visual decision, its commit, and a failure a step names. Under auto mode the report travels through `SubagentHandback`, which carries only what the build passes it, so the build passes each stop's message whole, as a report near 200 words counted with `wc -w` on a scratch copy, naming the commits, `mise verify` on the final commit, anything waiting on the user, and a pointer to the log, with every other detail left in the log. The user answers each stop through a modal that the launching session raises, except a visual decision, whose pick the user writes as feedback on the board that session publishes. That session writes the answer into the log's `directions` and starts a fresh builder under `--revise` rather than sending the stopped one a message, since a message reaching a builder idle past its cache's life rewrites its whole context.
 
-A build running as a subagent writes the takes of a visual decision as one page, `$issue.html` in the parent-level `docs/boards/`, and stops without publishing it, and the session that launched it publishes every build's page on its one board, a tab apiece, since a build publishing to a board another build has changed since its read is refused until it merges that build's sections into its own source. The launching session also carries out the publish recipe itself, since the permission system counts no message from another agent as the user's approval, so on **Push and open the PR** that session runs the push, the create call, the milestone `PATCH`, and the edit writing ⚓ Files to Review in its own turn and sends the build the pull request's number to finish `/deliver`. A permission prompt the build meets surfaces in the launching session.
+A build running as a subagent writes the takes of a visual decision as one page, `$issue.html` in the parent-level `docs/boards/`, and stops without publishing it, and the session that launched it publishes every build's page on its one board, a tab apiece, since a build publishing to a board another build has changed since its read is refused until it merges that build's sections into its own source. The launching session also runs `/deliver` itself, publish recipe included, since the permission system counts no message from another agent as the user's approval. A permission prompt the build meets surfaces in the launching session.
 
 An unattended session stops at the first permission prompt, so it runs in a session whose permission mode lets edits, tasks, `git add`, and `git commit` through without one. Claude Code treats `.claude/` as a [protected directory](https://code.claude.com/docs/en/permission-modes#protected-paths), so a write there prompts under `default` and `acceptEdits`, goes to the classifier under auto mode, is denied under `dontAsk`, and passes only under `bypassPermissions`, whatever allow rules the settings carry. An unattended session therefore takes auto mode, since `.claude/settings.json` carries no allow rule that would let `mise`, `uv`, `git add`, or `git commit` through a mode that prompts. A build running as a subagent takes the mode of the session that launched it, so that session is the one in auto mode. A ticket that edits `.claude/` can still stop there, because the classifier may block a write to the project's own instructions, so such a ticket runs attended or under `bypassPermissions`.
 
 An unattended session removes no file, and `hooks.bash` denies every `rm` it could try. Every experiment starts in a fresh scratch directory under `/tmp`, and a stray file in the worktree, or a tracked file the change drops, moves into scratch with `mv`. Once a scratch directory's work is done, the session renames it with `mv "$S" "$S.junk"`, and the sweep in `.claude/hooks/sweep.py` removes the renamed directory when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch.
+
+### Revision Mode
+
+A fresh builder takes `--revise` to carry on from a stopped one, whether the stop was its commit or a visual decision's page of takes, so it starts from the log rather than from a message to the stopped builder.
+
+1. Read the issue once, the log's `tasks`, `decisions`, `findings`, and `directions`, and `git diff` for any uncommitted work, which is the stopped build's own and stays wherever it holds
+2. Render each entry of `findings` and `directions`, then apply them under **Approve all**
+3. Carry on through any task the log's `tasks` hold open, in Step 1's order
+4. Run the round check over what it changed and `mise verify`, land the revision through `/commit`, and run step 1 of Step 14a over it
+5. Stop at that commit with the same compact report, leaving what it applied marked in the log
 
 ---
 
@@ -165,7 +180,7 @@ Every item below is mandatory and lands in the list as its own task, with no con
 The list must include, in order:
 
 1. Locate or create the worktree through the recipe at `.claude/docs/git-workflow.md`, never through the `EnterWorktree` tool, and confirm a clean working tree (*short name: Worktree + clean tree*)
-2. Read the issue spec, every depended-on spec, every memory file, `CLAUDE.md` wherever the session context lacks it, `.claude/docs/python-style.md`, in-scope source files, and recent merged PRs in the same area (*short name: Read context*)
+2. Read the issue spec once, every depended-on spec, the memory bodies matching the work, `.claude/docs/python-style.md`, in-scope source files, and recent merged PRs in the same area (*short name: Read context*)
 3. Run a canonicality probe across the class materials, the product and library documentation, and the literature for each technique the spec calls for, sourcing the citation each choice will carry (*short name: Canonicality probe*)
 4. Hunt installed primitives in polars, numpy, xarray, earthaccess, and erddapy for every shape the spec calls for, verifying each signature against the locked version (*short name: Hunt primitives*)
 5. Resolve ambiguities by surfacing only the spec questions that genuinely need the user's decision, holding each visual decision for the user's pick on a board, and letting everything else proceed on default (*short name: Resolve ambiguities*)
@@ -182,14 +197,14 @@ The list must include, in order:
 16. Run the config round, sweeping for scattered literals, hand-built lookup maps, and out-of-band partitions that belong as a field of `PipelineConfig`, inline at their one reader, or derived from the data (*short name: Config round*)
 17. Run the object round, moving behavior onto the record holding its data and reopening one tightening round on the files it touched whenever it changes code (*short name: Object round*)
 18. Run the `/style` cross-check to resolve every formatter finding and the judgment calls the formatter leaves (*short name: /style cross-check*)
-19. Run the writing-style cross-check against every `.md` file, docstring, and `#` comment in the file roster, applying `.claude/docs/writing-style.md` (*short name: Writing-style cross-check*)
+19. Run the writing-style cross-check against every `.md` file, docstring, and `#` comment in the file roster, applying `.claude/rules/writing-style.md` (*short name: Writing-style cross-check*)
 20. Audit test coverage by walking each branch and behavioral surface of the new logic against the spec, surface gaps and borderline cases to the user, and apply the approved additions under `tests/` (*short name: Coverage audit*)
 21. Verify with a single `mise verify`, reading the formatter's output verbatim (*short name: Verify gate*)
 22. Land the `docs/` and README updates the change needs, meaning the page that describes the method or the figure the change produced, hunt each page the change touches for a widget to put on the board, and scan the README for a task, a path, or a claim the change made stale (*short name: Docs + README scan*)
 23. Run the claims adjudication through `/adjudicate` when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Adjudicate claims*)
 24. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
-25. Under `--no-user`, run the commit's tasks for real in a scratch clone, run the three `graybeard` reviews of the commit, apply every in-branch fix, commit the revision, and recruit one reviewer for the revision by what it changed, marking the task complete with a one-line note in an attended session (*short name: Graybeard review*)
-26. Raise the second **Proceed** modal and, on approval, invoke `/deliver $issue` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
+25. Under `--no-user`, run the commit's tasks for real in a scratch clone, land what the run turns up through `/commit`, and stop for the review the session supervising the build runs, marking the task complete with a one-line note in an attended session (*short name: Real run and stop*)
+26. Raise the second **Proceed** modal and, on approval, invoke `/deliver $issue` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** or the build runs under `--no-user`, since the session supervising it runs `/deliver` (*short name: Proceed → /deliver*)
 
 If `git -C ~/Projects/tidemark/.bare worktree list` has no entry whose branch starts with `$issue/`, create the worktree before proceeding to Step 2, or under `--no-user` stop and report the recipe per **Mode Selection** → Unattended Mode:
 
@@ -205,13 +220,13 @@ If `git -C ~/Projects/tidemark/.bare worktree list` has no entry whose branch st
 
 Read in parallel:
 
-1. The issue spec, read with `gh issue view $issue --repo nucapstone/tidemark --json title,body`. Its prerequisites come from the `blockedBy` GraphQL query at `.claude/docs/gh-retrieval.md`, which reports each one's state. If any depended-on issue is not yet merged, stop and surface that to the user.
+1. The issue spec, read once with `gh issue view $issue --repo nucapstone/tidemark --json title,body`. Its prerequisites come from the `blockedBy` GraphQL query at `.claude/docs/gh-retrieval.md`, which reports each one's state. If any depended-on issue is not yet merged, stop and surface that to the user.
 
 2. Every issue it depends on, so the implementation is written against the contract of every function it relies on.
 
-3. Every memory file in this project's auto-memory directory under `~/.claude/projects/`, which is what this item exists for, the one-line index hiding the nugget each body carries. A build running as a subagent reads them from the directory its prompt names, `MEMORY.md` among them, per **Mode Selection** → Unattended Mode. Skip `CLAUDE.md`, which arrives with the session context in either case, skip `MEMORY.md` wherever it arrives the same way, and read `CLAUDE.md` in full here only where it is absent. Do not skip the memories.
+3. The memory bodies whose subject matches the work, chosen from the `MEMORY.md` index that arrives with the session context and read from this project's auto-memory directory under `~/.claude/projects/`, since the one-line index hides the nugget each body carries. A build running as a subagent reads them from the directory its prompt names, per **Mode Selection** → Unattended Mode.
 
-4. `.claude/docs/python-style.md` in the worktree, *"scrupulously"*, plus `.claude/docs/code-comments.md`, `.claude/docs/reproducibility.md` when the work adds a fetch or a task, and `.claude/docs/taxonomy.md` when the work names a module, a subcommand, a task, or a label.
+4. `.claude/docs/python-style.md` in the worktree, *"scrupulously"*, plus `.claude/docs/reproducibility.md` when the work adds a fetch or a task, and `.claude/docs/taxonomy.md` when the work names a module, a subcommand, a task, or a label. A session started above the worktrees opens a file inside the worktree first, which attaches that worktree's `.claude/CLAUDE.md`, and each rules file attaches once a file it governs is read, so no step reads again a file a system reminder has already attached.
 
 5. The class guidance and the LLM policy, read off GitHub with `gh api repos/nucapstone/fall-2026/contents/docs/guidance.md -H 'Accept: application/vnd.github.raw+json'`, a header that returns the file's text as it stands, and the same for `docs/llm-policy.md`, since the guidance names the reproducibility bar every deliverable is graded on.
 
@@ -301,7 +316,7 @@ A round stops the turn only when it produces findings that need a selection, and
 
 The rounds that end a turn are the ones raising the approval modal over a non-empty findings list, plus the stop Step 5 makes on a visual decision's board, the two **Proceed** modals in Step 14, and the worktree-creation recipe in Step 1. The rounds that do not, and that must therefore chain straight into the next one, cover a round returning zero findings after its doubted second sweep, a round whose whole apply-set the user already approved and which has finished applying and verifying it, and any sub-skill applying its own fixes as it reads, which is what `/style` does under every mode.
 
-The failure this rule names is ending a turn on a report that needs no selection. Writing *"moving to the decomposition round"* and stopping, or posting a `/style` summary and waiting, both cost the user a turn to say *"continue"* and gain nothing. The report still gets written in full, because every round posts its own result and the one-round-per-message discipline from Critical Rule 12 holds. What changes is that the message ends the round rather than the turn, with the next round's first tool call following it. Under `--no-user` only a missing worktree, per item 1 of **Mode Selection** → Unattended Mode, and a visual decision's board, per its item 6, end the turn before the publish recipe of `/deliver`, so the session otherwise chains from Step 1 through to that recipe.
+The failure this rule names is ending a turn on a report that needs no selection. Writing *"moving to the decomposition round"* and stopping, or posting a `/style` summary and waiting, both cost the user a turn to say *"continue"* and gain nothing. The report still gets written in full, because every round posts its own result and the one-round-per-message discipline from Critical Rule 12 holds. What changes is that the message ends the round rather than the turn, with the next round's first tool call following it. Under `--no-user` only a missing worktree, per item 1 of **Mode Selection** → Unattended Mode, and a visual decision's board, per its item 6, end the turn before the build's commit, so the session otherwise chains from Step 1 through to that commit.
 
 ### The Approval Modal
 
@@ -382,7 +397,7 @@ Invoke `/style` via the `Skill` tool with the file roster as scope. The skill ru
 
 ## Step 11a: Writing-Style Cross-Check
 
-Apply `.claude/docs/writing-style.md` to the README, every `docs/` page, every docstring, and every `#` comment the build wrote, presuming the build left a violation in a sentence it wrote. Run the grep recipes from `.claude/docs/writing-style.md` → Quick-Reference Checklist against the worktree's Markdown and source, then verify each hit in context, since a colon introducing a list, a semicolon inside a string literal, and a quotation of the instructor's or the stakeholder's text are non-violations. Present findings as a numbered list with a before and after for each, and raise the approval modal.
+Apply `.claude/rules/writing-style.md` to the README, every `docs/` page, every docstring, and every `#` comment the build wrote, presuming the build left a violation in a sentence it wrote. Run the grep recipes from `.claude/rules/writing-style.md` → Quick-Reference Checklist against the worktree's Markdown and source, then verify each hit in context, since a colon introducing a list, a semicolon inside a string literal, and a quotation of the instructor's or the stakeholder's text are non-violations. Present findings as a numbered list with a before and after for each, and raise the approval modal.
 
 ## Step 12: Coverage Audit
 
@@ -418,33 +433,34 @@ On a **Proceed to `/commit`** selection, invoke `/commit` directly via the `Skil
 
 Once `/commit` lands the commit, raise a second **Proceed** modal asking whether to continue into `/deliver`, again per **The Approval Modal**. It leads with **Proceed to `/deliver`** and carries a **Stop here** option that ends the build with the commit landed and delivery left for a later invocation. On a **Proceed to `/deliver`** selection, invoke `/deliver $issue` via the `Skill` tool to prove the clone, produce the PR draft, and walk the publish recipe, where `/deliver` gates its own push and `gh pr create` on explicit approval. On **Stop here**, end the build, leaving `/deliver $issue` as the next step.
 
-Under `--no-user`, the summary still renders, and the build then takes the lead option at each handoff itself. `/commit` reads the setting and lands the commit without its modal, Step 14a runs next, and `/deliver $issue` follows, stopping at its publish recipe, which a build running as a subagent reports in place of the publish modal. That recipe, the worktree recipe of item 1, and a visual decision's board, per item 6 of **Mode Selection** → Unattended Mode, are the only gates the mode leaves to the user.
+Under `--no-user`, the summary still renders, and the build then takes the lead option at the handoff to `/commit` itself. `/commit` reads the setting and lands the commit without its modal, the build runs step 1 of Step 14a and stops there, and the session supervising the build carries the rest of Step 14a and `/deliver $issue` from there, stopping at its publish recipe. That recipe, the worktree recipe of item 1, and a visual decision's board, per item 6 of **Mode Selection** → Unattended Mode, are the only gates the mode leaves to the user.
 
-## Step 14a: Graybeard Review
+## Step 14a: Stop and Review
 
-This step runs under `--no-user` alone, after `/commit` lands the build's commit, and an attended session marks its task complete with a one-line note. `.claude/agents/graybeard.md` defines the reviewer, which reads a committed SHA from a `git archive` export and reports without editing. A reviewer is recruited for what a commit changed rather than by default, and only after a real run of the change, since an export whose tests fake every subprocess misses what running the change shows.
+This step runs under `--no-user` alone, after `/commit` lands the build's commit, and an attended session marks its task complete with a one-line note. The builder stops at its commit, so no builder stays open while a review runs, and the session supervising the build runs the review. `.claude/agents/graybeard.md` defines the reviewer, which reads a committed SHA from a `git archive` export and reports without editing. A reviewer is recruited for what a commit changed rather than by default, and only after a real run of the change, since an export whose tests fake every subprocess misses what running the change shows.
 
-1. Run every task and command the commit adds or alters, for real and end to end, in a scratch clone of the branch made the way `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards describes, and land what the run turns up through `/commit` before any reviewer starts
-2. Launch three `graybeard` agents in one message through the `Agent` tool with `subagent_type: "graybeard"` and no `model` parameter, since a per-call model overrides the definition's pin, each prompt naming the issue, the SHA from `git rev-parse HEAD`, and one lens:
+1. The builder runs every task and command the commit adds or alters, for real and end to end, in a scratch clone of the branch made the way `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards describes, lands what the run turns up through `/commit`, returns its report, and stops
+2. The session supervising the build runs `mise run repo:merges -- <sha>` from the worktree, records each conflict the report names in `merges`, and hands the report to every reviewer it launches
+3. That session launches three `graybeard` agents in one message through the `Agent` tool with `subagent_type: "graybeard"` and no `model` parameter, each prompt naming the issue, the SHA, the merge report, and one lens:
 
    - `spec`, the spec, the tests, and a mutation of each new behavior
    - `claims`, each factual claim against its live source and the installed version
-   - `merges`, the merges against every open pull request, the workflows, the lockfiles, and the hook rules
+   - `merges`, the merge report, the workflows, the lockfiles, and the hook rules
 
-3. Take each report as its completion notice arrives rather than polling for it, and verify every finding against the files, per **Sub-Agent Prompt Discipline**
-4. Render the verified findings, then act on each one by its label:
+4. It takes each report as its completion notice arrives rather than polling for it, and verifies every finding against the files, per **Sub-Agent Prompt Discipline**
+5. It renders the verified findings, then acts on each one by its label:
 
-   - Apply every *in-branch fix*
+   - Write each *in-branch fix* into the log's `findings`
    - Record each *decision for the user* in `decisions`, leaving the branch as it stands
    - Record each *merge note* in `merges`
-   - Record in `contradictions` any two findings that ask for opposite edits, applying neither
+   - Record in `contradictions` any two findings that ask for opposite edits, leaving both out of `findings`
 
-5. Run the round check over the revision and `mise verify` once, then land the revision through `/commit` without its modal
-6. Run step 1 over the revision, then recruit one `graybeard` for it under the lens matching what it changed, reading the revision's diff from the reviewed SHA to the new `HEAD`, and treat its report the same way once, with no review after it:
+6. Where `findings` holds a fix, it starts a fresh builder under `--revise`, per Revision Mode, which lands the revision and stops. A board pick or a direction arriving after the stop enters `directions` and starts a fresh builder the same way
+7. It recruits one `graybeard` for the revision under the lens matching what it changed, reading the revision's diff from the reviewed SHA to the new `HEAD`, and treats its report the same way once, with no review after it:
 
    - The `spec` lens, for a revision adding behavior, whose mutations test it
    - The `claims` lens, for a revision stating a new external fact, such as a version, a flag, or a service's answer
    - The `merges` lens, for a revision touching a workflow, a lockfile, or a hook rule
    - No reviewer, for a revision changing wording alone or resolving a merge, which the session reads through `git show --remerge-diff` instead
 
-The review of the session that launched the build may stand in for the revision's reviewer where the revision is small and a real run proved it, whereas the three reviews of the first commit never take a stand-in. Where the reviews carry no in-branch fix, no revision lands and no reviewer is recruited for one. A session whose agent list carries no `graybeard`, because the file or the `agents` link at the parent level arrived after the session started, launches `general-purpose` with the definition's body as its brief and `model: "opus"` in its place, and records the substitution in `decisions`. That agent keeps the model but neither the effort nor the removed edit tools, so the rules in its brief are all that keep it from writing.
+The review of the session supervising the build may stand in for the revision's reviewer where the revision is small and a real run proved it, whereas the three reviews of the first commit never take a stand-in. Where the reviews carry no in-branch fix, no revision lands and no reviewer is recruited for one. A session whose agent list carries no `graybeard` or no `builder`, because the file or the `agents` link at the parent level arrived after the session started, launches `general-purpose` with the definition's body as its brief and `model: "opus"` in its place, and records the substitution in `decisions`. That agent keeps the model but neither the effort nor the removed tools, so the rules in its brief are all that keep it from writing.

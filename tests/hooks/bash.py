@@ -213,7 +213,7 @@ ADVISORIES = [
     ),
     param(
         "git commit -m \"$(cat <<'EOF'\nfix(cli): refine the push rule\n\n"
-        '- Deny git push --force from any worktree\nEOF\n)"',
+        '- Deny git push --force from any worktree\n- Name the worktree\nEOF\n)"',
         ROOT,
         ("commit",),
         id = "commit-message-naming-a-force-push"
@@ -261,14 +261,20 @@ ADVISORIES = [
         (),
         id = "notebook-converted"
     ),
-    param("git commit -m x", ROOT, ("commit",), id="commit"),
+    param("git commit -m 'fix: x'", ROOT, ("commit",), id="commit"),
+    param("git commit -F body.txt", ROOT, ("commit",), id="commit-reading-a-file"),
     param(
-        "git commit -m x && printf y > src/tidemark/x.py",
+        "git commit -m 'fix: x' && printf y > src/tidemark/x.py",
         ROOT,
         ("commit", "python"),
         id = "commit-beside-a-written-module"
     ),
-    param(f"git -C {ROOT} commit -m x", ROOT, ("commit",), id="commit-through-C"),
+    param(
+        f"git -C {ROOT} commit -m 'fix: x'",
+        ROOT,
+        ("commit",),
+        id = "commit-through-C"
+    ),
     param("git merge origin/main", ROOT, ("merge",), id="merge-main"),
     param(
         "git merge --no-ff --no-commit origin/main",
@@ -1342,27 +1348,27 @@ def test_bash_denies_a_command_reaching_shared_state_outside_the_checkout(
     assert posed.verdict() == Verdict(deny=deny)
 
 
-def test_bash_denies_through_a_symlinked_working_directory(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_a_commit_in_an_unfinished_build_names_each_open_step(building: Path):
     """
-    Pins that a command reported from a symlinked directory still denies,
-    since the payload names the path the session used and the rules resolve
-    theirs, so the two only compare after both are resolved.
+    Pins the steps a `--no-user` build holds open ahead of its `/commit`,
+    read from the checkout the commit runs in, whether the session stands
+    there or moves there first.
     """
-    real = tmp_path / "real"
-    real.mkdir()
-    link = tmp_path / "link"
-    link.symlink_to(real)
-    monkeypatch.setattr(Checkout, "repository", classmethod(lambda cls: real))
-    assert Payload.bash("git stash pop", link).verdict() == Verdict(deny="stash")
+    expected = Verdict(
+        advice  = ("commit", "skipped"),
+        details = {"skipped": "The log holds these steps open: `Cruft round 1`."}
+    )
+
+    assert (
+        Payload.bash("git commit -m 'fix: x'", building).verdict(),
+        Payload.bash(f"cd {building} && git commit -m 'fix: x'", ROOT).verdict()
+    ) == (expected, expected)
 
 
 @mark.parametrize(
     ("command", "advice"),
     [
-        param("git commit -m x", ("commit", "merge"), id="commit"),
+        param("git commit -m 'fix: x'", ("commit", "merge"), id="commit"),
         param("git merge --continue", ("merge",), id="merge-continue"),
         param("git status", (), id="status")
     ]
@@ -1420,3 +1426,44 @@ def test_bash_reads_a_body_file_from_the_directory_the_command_reaches(
     command = f"cd {tmp_path} && gh issue create --title x --body-file body.md"
 
     assert Payload.bash(command, ROOT).verdict() == Verdict(deny=deny)
+
+
+def test_a_commit_message_names_the_part_of_its_form_it_lacks():
+    """
+    Pins the sentence a message lacking part of its form brings beside the
+    advisory, on a commit the hook lets through.
+    """
+    assert Payload.bash("git commit -m 'fix: Add x'", ROOT).verdict() == Verdict(
+        advice  = ("commit", "form"),
+        details = {"form": "It lacks a lowercase description after the prefix."}
+    )
+
+
+def test_a_denial_outranks_what_a_commit_message_lacks():
+    """
+    Pins that a line committing and force pushing is denied as it always
+    was.
+    """
+    assert Payload.bash(
+        "git commit -m x && git push --force",
+        ROOT
+    ).verdict() == Verdict(
+        deny = "push"
+    )
+
+
+def test_bash_denies_through_a_symlinked_working_directory(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Pins that a command reported from a symlinked directory still denies,
+    since the payload names the path the session used and the rules resolve
+    theirs, so the two only compare after both are resolved.
+    """
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    monkeypatch.setattr(Checkout, "repository", classmethod(lambda cls: real))
+    assert Payload.bash("git stash pop", link).verdict() == Verdict(deny="stash")

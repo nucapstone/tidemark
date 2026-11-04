@@ -3,7 +3,8 @@ Holds what the hook and task test modules share, meaning the repository
 root the hooks resolve, the `.mise/config.toml` under it read once, the
 `Command` record that runs a task or a check it declares the way mise runs
 it, the hook package's folder, a scratch directory outside the checkout,
-the `assistant` builder of one transcript line reporting input tokens, the
+the `assistant` builder of one transcript line reporting input tokens,
+`frontmatter`, which reads the block an instruction file opens on, the
 `Project` record that poses a session's transcript and the handoff folder
 beside it, and the `Payload` record that builds one Claude Code payload per
 hook event, reads it as the record every hook reads, and reports what the
@@ -24,6 +25,7 @@ from shlex       import split
 from subprocess  import CompletedProcess, run as spawn
 from tomllib     import loads
 from typing      import Self
+from yaml        import safe_load_all
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Request, Verdict
@@ -49,6 +51,13 @@ def assistant(fresh: int, cached: int = 0, caching: int = 0, **fields: object) -
             }
         }
     } | fields
+
+
+def frontmatter(path: Path) -> dict:
+    """
+    Reads the YAML block the instruction file at `path` opens on.
+    """
+    return next(safe_load_all(path.read_text(encoding="utf-8")))
 
 
 @dataclass(frozen=True)

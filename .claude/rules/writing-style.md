@@ -1,6 +1,12 @@
+---
+paths:
+  - "**/*.md"
+  - "**/.claude/hooks/advice.toml"
+---
+
 # Writing Style
 
-This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every rules file under `.claude/rules/`, every `.claude/skills/*/SKILL.md`, every agent definition under `.claude/agents/`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
+Claude Code loads this file into a session once it reads, writes, or edits a Markdown file or the hook advisories, and `.claude/CLAUDE.md` → Writing and Comments keeps each prohibition and duty here loaded in every session as one line, so this file holds their examples, tables, and reasons. This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every rules file under `.claude/rules/`, every `.claude/skills/*/SKILL.md`, every agent definition under `.claude/agents/`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
 
 ---
 
@@ -366,12 +372,12 @@ Every claim resting on published research cites the study with a footnote named 
 
 ## Cross-References and Repetition
 
-A reference to another file takes a Markdown link with the relative path, or an inline backticked path when the mention is in passing, and each concept appears once in the documentation, the other files linking to its owner.
+A reference to another file takes a Markdown link with the relative path, or an inline backticked path when the mention is in passing, and each concept appears once in the documentation, the other files linking to its owner. A bare name in the table sits under `.claude/docs/`.
 
 | **Concern** | **Owner** |
 |---|---|
-| Markdown prose conventions | `writing-style.md`, this file |
-| In-code `#` and docstring rules | `code-comments.md` |
+| Markdown prose conventions | `.claude/rules/writing-style.md`, this file |
+| In-code `#` and docstring rules | `.claude/rules/code-comments.md` |
 | Python conventions beyond what the formatter settles | `python-style.md` |
 | TypeScript conventions for the site under `docs/` | `typescript-style.md` |
 | The test suite's kinds, layout, and tooling | `testing.md` |

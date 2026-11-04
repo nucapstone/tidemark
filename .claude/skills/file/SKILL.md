@@ -8,7 +8,7 @@ You are filing an issue spec for `tidemark`, or replacing the body of an issue a
 
 This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. Several staged specs file through this skill one at a time, each spec's blockers before the spec that names them.
 
-The draft is published prose and takes the full conventions at `.claude/docs/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading round in Step 1 runs even when the lint prints `clean`.
+The draft is published prose and takes the full conventions at `.claude/rules/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading round in Step 1 runs even when the lint prints `clean`.
 
 ## Hard Rules
 
@@ -56,8 +56,8 @@ Run each check below over the draft and fix what it finds in the draft itself, t
    mise run drafts:lint <draft>
    ```
 
-2. Settle each `long requirement` finding by reading the requirement, since the lint reports it as a candidate rather than a failure. A requirement enumerating three or more paths or conditions takes them as a nested list per `.claude/docs/writing-style.md` → Lists, whereas one carrying a single line of reasoning stays whole.
-3. Run the grep recipes at `.claude/docs/writing-style.md` → Quick-Reference Checklist over the draft, then read it in full against `.claude/docs/spec-writing.md`, covering the lead, the voice a spec takes, what never appears in a spec, the cited sources, and every name `.claude/docs/taxonomy.md` governs.
+2. Settle each `long requirement` finding by reading the requirement, since the lint reports it as a candidate rather than a failure. A requirement enumerating three or more paths or conditions takes them as a nested list per `.claude/rules/writing-style.md` → Lists, whereas one carrying a single line of reasoning stays whole.
+3. Run the grep recipes at `.claude/rules/writing-style.md` → Quick-Reference Checklist over the draft, then read it in full against `.claude/docs/spec-writing.md`, covering the lead, the voice a spec takes, what never appears in a spec, the cited sources, and every name `.claude/docs/taxonomy.md` governs.
 4. For a spec not yet filed, read the open milestone's open issues for one that already plans the same work, and stop on an overlap, because a teammate's issue stands as filed and the spec then cuts the overlap and names that issue in `depends`.
 5. Keep each `depends` entry that is an issue number, and stop on a slug, since a slug names a spec still under `docs/unfiled/`, which is filed through this skill before any spec that names it.
 6. For an issue number, propose a shorter title in Step 2 where the issue is open and its title runs past the limit, and set the title finding aside where the issue is closed, since the pull request that closed it and the squash commit on `main` already carry that title.

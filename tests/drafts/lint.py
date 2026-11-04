@@ -415,6 +415,12 @@ def test_main_reads_a_draft_from_standard_input(
         ),
         param(
             "`src/tidemark/x.py`",
+            "`.claude/rules/kit.md`",
+            [".claude/rules/kit.md"],
+            id = "rules-beside-code"
+        ),
+        param(
+            "`src/tidemark/x.py`",
             "`docs/pages/index.md`",
             ["docs/pages/index.md"],
             id = "page-beside-code"
