@@ -4,7 +4,7 @@ import { compile }    from '@tailwindcss/node'
 import { expect, it } from 'vitest'
 
 const HERE   = path.join(import.meta.dirname, '../../../theme/tailwind')
-const SOURCE = "@import '../../lib/rendered/theme.css'; @import './shapes.css'; @tailwind utilities;"
+const SOURCE = "@import '@tidemark/kit/theme.css'; @import './shapes.css'; @tailwind utilities;"
 
 /**
  * The rules the shape language writes for `candidate`, compiled from the sheet

@@ -1,4 +1,5 @@
 import type { Plates } from '../front/plate/schemas.ts'
+import type { Glyphs } from '../front/team/schemas.ts'
 
 /**
  * One word the site explains the first time a page uses it, so a reader meets
@@ -51,14 +52,24 @@ export interface Cloned {
 
 /**
  * What the front page's own sections read from the repository as the site
- * builds, meaning the address the site publishes at and the plate of each
- * section First Soundings stands on its staff, which the configuration sets on
- * the page's frontmatter under `FRONT_KEY`.
+ * builds, meaning the address the site publishes at, the glyph of each service
+ * a teammate's marks link to, and the plate of each section First Soundings
+ * stands on its staff, which the configuration sets on the page's frontmatter
+ * under `FRONT_KEY`.
  */
 export interface Front {
   address : string
+  glyphs  : Glyphs
   plates  : Plates
 }
+
+/**
+ * Every module of the site and of the talks that imports a piece of the kit
+ * through one of its entries, under the piece's key, each as its path under
+ * `docs/`, which the configuration sets on the catalog page's frontmatter
+ * under `KIT_KEY`.
+ */
+export type Readers = Readonly<Record<string, readonly string[]>>
 
 export type Opening = (typeof OPENINGS)[number]
 
@@ -104,11 +115,12 @@ export const CLONE_KEY = 'clone'
  */
 export const CLOSING_KEY = 'closing'
 export const FRONT_KEY = 'front'
+export const KIT_KEY   = 'kit'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'pass', 'plate', 'rail', 'sandbox'
+  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail', 'sandbox'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

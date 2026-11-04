@@ -1,8 +1,8 @@
-import { useIntervalFn, useTimeoutFn }          from '@vueuse/core'
+import { DURATIONS, PAUSES }                        from '@tidemark/kit/drawing'
+import { useIntervalFn, useTimeoutFn }              from '@vueuse/core'
 import { type VNode, computed, h, ref, shallowRef } from 'vue'
 
-import * as analysis         from '../../../lib/shared/analysis/graph.ts'
-import { DURATIONS, PAUSES } from '../../../lib/shared/drawing/timing.ts'
+import * as analysis from '../../../lib/shared/analysis/graph.ts'
 
 /**
  * Where a step stands in a run, as one the run leaves out, one it has yet to

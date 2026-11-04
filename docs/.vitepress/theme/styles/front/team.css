@@ -1,86 +1,176 @@
 /* The team is stamped on a survey benchmark disk in the sand's tones the tokens declare, its monogram
    in the brand's. */
-/* The disk stands beside a smaller one for each partner, struck from the same metal and set straight
-   over the water, since each disk's face hides the water's lines behind it and every word the section
-   carries is stamped on one. */
-.tm-team {
-  display               : grid;
-  grid-template-columns : 320px repeat(3, minmax(0, 176px));
-  gap                   : 32px 24px;
-  justify-content       : space-between;
-  align-items           : center;
-  margin-top            : 1.5rem;
+/* The section draws at one size and scales with its column, each part placed once at rest and moved to the
+   state the section stands at by a translation in its own size, so nothing reflows and only the parts meant to
+   move ever move. A phone takes its own places, the box growing no wider than the widest it is drawn for. Every
+   move follows the site's glide, and a long one is carried in three equal legs, the part and its two nested
+   legs, each setting off a beat after the one holding it, so the move eases in rather than leaping out at the
+   glide's first speed. A reader who prefers reduced motion takes every leg, deal, and swap at once. */
+.vp-doc .tm-team {
+  --tm-team-box    : var(--tm-team-laptop-box, 1);
+  --tm-team-legs   : 1;
+  --tm-team-widest : var(--tm-team-laptop-widest, 0);
+
+  position     : relative;
+  display      : block;
+  width        : min(100%, var(--tm-team-widest) * 1px);
+  aspect-ratio : var(--tm-team-box);
+  margin       : var(--tm-space-24) auto 0;
 }
 
-.tm-team-disk svg {
-  display   : block;
-  width     : 100%;
-  max-width : 320px;
-  height    : auto;
+.vp-doc .tm-team-members {
+  display    : contents;
+  margin     : 0;
+  padding    : 0;
+  list-style : none;
 }
 
-/* The partners' disks take the team's own columns, so all four disks spread evenly across the section,
-   the first at its left edge and the last at its right. */
-.vp-doc .tm-team-partners {
-  display               : grid;
-  grid-column           : 2 / -1;
-  grid-template-columns : subgrid;
-  margin                : 0;
-  padding               : 0;
-  list-style            : none;
+.vp-doc .tm-team .tm-team-member { margin: 0; }
 
-  > li { margin: 0; }
+/* A part waits a number of deals before it moves, and a swap more where it comes out as the other side folds
+   away, so a side unfolds nearest coin first and folds farthest coin first. Each leg holding a part counts the
+   beats it sets off behind it. */
+.tm-team-piece {
+  --tm-team-dealt   : 0;
+  --tm-team-step    : 0;
+  --tm-team-swapped : 0;
+  --tm-team-scale   : var(--tm-team-laptop-scale, 1);
+  --tm-team-x       : var(--tm-team-laptop-x, 0%);
+  --tm-team-y       : var(--tm-team-laptop-y, 0%);
+
+  position       : absolute;
+  top            : var(--tm-team-laptop-top, 0%);
+  left           : var(--tm-team-laptop-left, 0%);
+  width          : var(--tm-team-laptop-across, 0%);
+  height         : var(--tm-team-laptop-down, 0%);
+  pointer-events : none;
 }
 
-.tm-team-partner {
-  display       : block;
-  border-radius : 50%;
+/* A part takes the pointer only where it is drawn, the box of the part and of each leg holding it lagging behind
+   it as it moves. */
+.tm-team-leg > .tm-team-leg > * { pointer-events: auto; }
 
-  svg {
+.tm-team-piece > .tm-team-leg { --tm-team-step: 1; }
+
+.tm-team-piece, .tm-team-leg {
+  translate  : calc(var(--tm-team-x) / 3) calc(var(--tm-team-y) / 3);
+  transition : translate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-team-legs) * (
+                 var(--tm-team-swapped) * var(--tm-pause-swap) + var(--tm-team-dealt) * var(--tm-pause-deal)
+                 + var(--tm-team-step) * var(--tm-pause-beat)
+               ));
+}
+
+.tm-team-leg {
+  position : relative;
+  display  : block;
+  width    : 100%;
+  height   : 100%;
+}
+
+.tm-team-leg > .tm-team-leg {
+  scale      : var(--tm-team-scale);
+  transition : translate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-team-legs) * (
+                 var(--tm-team-swapped) * var(--tm-pause-swap) + var(--tm-team-dealt) * var(--tm-pause-deal)
+                 + 2 * var(--tm-pause-beat)
+               )), scale var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-team-legs) * (
+                 var(--tm-team-swapped) * var(--tm-pause-swap) + var(--tm-team-dealt) * var(--tm-pause-deal)
+               ));
+}
+
+@media (width < 60rem) {
+  .vp-doc .tm-team {
+    --tm-team-box    : var(--tm-team-phone-box, 1);
+    --tm-team-widest : var(--tm-team-phone-widest, 0);
+  }
+
+  .tm-team-piece {
+    --tm-team-scale : var(--tm-team-phone-scale, 1);
+    --tm-team-x     : var(--tm-team-phone-x, 0%);
+    --tm-team-y     : var(--tm-team-phone-y, 0%);
+
+    top    : var(--tm-team-phone-top, 0%);
+    left   : var(--tm-team-phone-left, 0%);
+    width  : var(--tm-team-phone-across, 0%);
+    height : var(--tm-team-phone-down, 0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vp-doc .tm-team { --tm-team-legs: 0; }
+}
+
+.tm-team-member {
+  --tm-team-dealt: calc(var(--tm-team-after, 0) / 2);
+
+  z-index : 1;
+  height  : auto;
+
+  .tm-team-leg { height: auto; }
+}
+
+/* The side out is the one no longer inert, and it swaps in for the other wherever the section stood at the other
+   before. */
+.tm-team-members:not([inert]) .tm-team-member { --tm-team-dealt: var(--tm-team-ahead, 0); }
+
+.tm-team:not([data-from='rest']) .tm-team-members:not([inert]) .tm-team-member { --tm-team-swapped: 1; }
+
+.tm-team-badge { z-index: 4; }
+
+:is(.tm-team-face, .tm-team-coin, .tm-team-front, .tm-team-back) {
+  position : relative;
+  display  : block;
+
+  > svg {
     display : block;
     width   : 100%;
     height  : auto;
   }
+}
 
-  &:focus-visible {
-    outline        : 2px solid var(--vp-c-brand-2);
-    outline-offset : 4px;
-  }
+/* A partner's coin rings its face in the link's hue under the keyboard, as a mark of a turned coin rings its
+   own reach. */
+.tm-team-coin { outline: none; }
+
+.tm-team-coin:focus-visible .tm-disk-face {
+  stroke       : var(--tm-link);
+  stroke-width : var(--tm-stroke-3);
 }
 
 .tm-disk-face {
   fill         : var(--tm-disk-face);
   stroke       : var(--tm-disk-stamp);
-  stroke-width : 1.5;
+  stroke-width : var(--tm-stroke-1\.5);
 }
 
 .tm-disk-lip {
   fill           : none;
   stroke         : var(--tm-disk-stamp);
-  stroke-width   : 0.75;
+  stroke-width   : var(--tm-stroke-0\.75);
   stroke-opacity : 0.6;
 }
 
 .tm-disk-inner {
   fill         : var(--tm-disk-inner);
   stroke       : var(--tm-disk-stamp);
-  stroke-width : 1;
+  stroke-width : var(--tm-stroke-1);
 }
 
-/* The disk sets each line of its lettering's size and spacing itself, since it places every author's name
-   along the rim from them. */
-.tm-disk-rim {
+/* The disk sets each line of its lettering's size and spacing itself, since it places every line along the rim
+   from them. */
+.tm-disk-rim, .tm-disk-address {
   font-family : var(--vp-font-family-mono);
   font-weight : 500;
   fill        : var(--tm-disk-stamp);
 }
+
+.tm-disk-address { text-anchor: middle; }
 
 .tm-disk-dot { fill: var(--tm-disk-stamp); }
 
 .tm-disk-cross {
   fill         : none;
   stroke       : var(--tm-disk-stamp);
-  stroke-width : 1.5;
+  stroke-width : var(--tm-stroke-1\.5);
 }
 
 /* The wordmark the disk stamps names its letters and its monogram, which the disk stamps in its two tones. */
@@ -88,92 +178,218 @@
 
 .tm-disk-mark .m { fill: var(--vp-c-brand-2); }
 
-.tm-disk-address {
-  font           : 500 8px var(--vp-font-family-mono);
-  letter-spacing : 0.2em;
-  fill           : var(--tm-disk-stamp);
-  text-anchor    : middle;
+/* The badge's rim shows the reading marked shown, the party held or lit or the affiliation while none is. A
+   reading gives way as a dial turns, the line going easing out of place before the line coming eases into it. */
+.tm-disk-reading {
+  opacity          : 0;
+  rotate           : -5deg;
+  transform-box    : view-box;
+  transform-origin : center;
+  transition       : opacity calc(var(--tm-time-fade) * 0.8) var(--tm-glide), rotate var(--tm-time-fade) var(--tm-glide);
 }
 
-/* A partner's name and each author's name take the page's own ink, and a name the disk links takes the
-   link's hue under the pointer. */
-.tm-disk-partner {
-  font-family : var(--tm-font-display);
-  text-anchor : middle;
+.tm-disk-reading[data-shown] {
+  opacity    : 1;
+  rotate     : 0deg;
+  transition : opacity var(--tm-time-settle) var(--tm-glide) calc(var(--tm-time-fade) * 0.6),
+               rotate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-time-fade) * 0.6);
 }
 
-.tm-disk-partner, .tm-disk-name, .tm-disk-sep {
+.tm-disk-plumb, .tm-disk-bob {
+  fill         : none;
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : var(--tm-stroke-1\.2);
+}
+
+/* A coin's drawing keeps its own paper and ink in both schemes, framed by the stamp's ring. */
+.tm-disk-paper { fill: var(--tm-ground); }
+
+.tm-disk-frame, .tm-disk-plate {
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : var(--tm-stroke-1);
+}
+
+.tm-disk-frame { fill: none; }
+
+.tm-disk-plate { fill: var(--tm-disk-inner); }
+
+.tm-disk-name {
   fill       : var(--vp-c-text-1);
-  transition : fill var(--tm-time-hover) var(--tm-glide), font-weight var(--tm-time-hover) var(--tm-glide),
-               opacity var(--tm-time-fade) var(--tm-glide);
+  transition : fill var(--tm-time-hover) var(--tm-glide), font-weight var(--tm-time-hover) var(--tm-glide);
 }
 
-a.tm-team-partner:hover .tm-disk-partner, .tm-disk-author:is(:hover, :focus-visible) .tm-disk-name {
-  fill: var(--vp-c-brand-2);
-}
+.tm-disk-login { fill: var(--tm-disk-stamp); }
 
-/* Each author's name links across a band over its whole span of the rim, so the pointer reaches it between
-   and around its letters as well as over them. Under the pointer or the keyboard the name strikes heavier
-   without moving a letter, since the mono face keeps every letter one width at every weight. Its rule draws
-   along the rim beneath it and the other names dim, while the keyboard holds the rule heavier than the
-   pointer draws it. */
-.tm-disk .tm-disk-author {
-  outline         : none;
-  text-decoration : none;
-  transition      : opacity var(--tm-time-fade) var(--tm-glide);
-}
-
-.tm-disk-reach {
-  fill           : none;
-  pointer-events : all;
-}
-
-.tm-disk-rule {
+/* The rule beneath a coin's name and beneath each name the badge calls sits wholly in its pattern's gap at rest,
+   so its round end leaves no dot under the name, and draws in under a party held or lit. */
+.tm-disk-rule, .tm-team-rule {
   fill              : none;
   stroke            : var(--vp-c-brand-2);
-  stroke-width      : 1.25;
+  stroke-width      : var(--tm-stroke-1\.25);
   stroke-linecap    : round;
-  stroke-dasharray  : 1;
+  stroke-dasharray  : 1 2;
   stroke-dashoffset : 1;
-  transition        : stroke-dashoffset var(--tm-time-settle) var(--tm-glide),
-                      stroke-width var(--tm-time-hover) var(--tm-glide);
+  transition        : stroke-dashoffset var(--tm-time-settle) var(--tm-glide);
 }
 
-.tm-disk-author:is(:hover, :focus-visible) {
-  .tm-disk-name { font-weight: 760; }
+/* A held or lit party strikes its name heavier in the link's hue and draws its rule, while every other party
+   eases back. */
+.tm-team-member:is([data-held], [data-lit]) {
+  z-index: 3;
+
+  .tm-disk-name {
+    font-weight : 760;
+    fill        : var(--vp-c-brand-2);
+  }
+
   .tm-disk-rule { stroke-dashoffset: 0; }
 }
 
-.tm-disk-author:focus-visible .tm-disk-rule { stroke-width: 2; }
-
-.tm-disk:has(.tm-disk-author:is(:hover, :focus-visible))
-  :is(.tm-disk-author:not(:hover, :focus-visible), .tm-disk-sep) { opacity: 0.3; }
-
-/* A narrower window sets the disk smaller beside the partners, and then above them. */
-@media (width < 80rem) {
-  .tm-team { grid-template-columns: 240px repeat(3, minmax(0, 176px)); }
+.tm-team-member :is(.tm-disk-rim, .tm-disk-dot, .tm-disk-cross, .tm-disk-frame, image) {
+  transition: opacity var(--tm-time-settle) var(--tm-glide);
 }
 
-@media (width < 60rem) {
-  .tm-team {
-    grid-template-columns : minmax(0, 1fr);
-    justify-items         : center;
-  }
+.tm-team:not([data-said='rest']) .tm-team-member:not([data-held], [data-lit])
+  :is(.tm-disk-rim, .tm-disk-dot, .tm-disk-cross, .tm-disk-frame, image) { opacity: 0.4; }
 
-  .tm-team-disk { width: min(280px, 100%); }
+/* Each column of the badge's names is a button laid over the badge on a layer of the badge's own size, so it sits
+   in the page right before the coins it brings out. A column reached turns its names the link's hue, and a name
+   reached, lit, or held draws its rule beneath it. */
+.tm-team-roster { z-index: 5; }
 
-  .vp-doc .tm-team-partners {
-    grid-column           : auto;
-    grid-template-columns : repeat(3, minmax(0, 176px));
-    gap                   : 24px;
-    justify-content       : space-between;
-    width                 : min(576px, 100%);
+.tm-team-side {
+  position       : absolute;
+  margin         : 0;
+  padding        : 0;
+  font           : inherit;
+  color          : inherit;
+  cursor         : pointer;
+  background     : none;
+  border         : 0;
+  border-radius  : var(--tm-radius-4);
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-3);
   }
 }
 
-@media (width < 48rem) {
-  .vp-doc .tm-team-partners {
-    grid-template-columns : minmax(0, 1fr);
-    width                 : min(176px, 100%);
+.tm-team-side[aria-expanded='true'] { cursor: default; }
+
+.tm-team-column {
+  display  : block;
+  width    : 100%;
+  height   : 100%;
+  overflow : visible;
+
+  text {
+    font-family : var(--vp-font-family-mono);
+    font-weight : 500;
+    fill        : var(--vp-c-text-1);
+    transition  : fill var(--tm-time-hover) var(--tm-glide), opacity var(--tm-time-settle) var(--tm-glide);
+  }
+}
+
+.tm-team-row {
+  fill           : transparent;
+  pointer-events : all;
+}
+
+.tm-team-side:hover text, .tm-team-call:is(:hover, [data-lit]) text { fill: var(--vp-c-brand-2); }
+
+.tm-team-call:is(:hover, [data-lit]) .tm-team-rule { stroke-dashoffset: 0; }
+
+.tm-team:not([data-open='rest']) .tm-team-side[aria-expanded='false'] text { opacity: 0.62; }
+
+/* A held teammate's coin lifts and turns over to its reverse, struck with their marks, the turn carried in two
+   quarter turns a beat apart as a long move is. */
+.tm-team-flip, .tm-team-turn {
+  position        : relative;
+  transform-style : preserve-3d;
+  transition      : rotate var(--tm-time-zoom) var(--tm-glide), scale var(--tm-time-settle) var(--tm-glide);
+}
+
+.tm-team-turn { transition-delay: calc(var(--tm-team-legs) * var(--tm-pause-beat)); }
+
+.tm-team-front, .tm-team-back { backface-visibility: hidden; }
+
+.tm-team-back {
+  position : absolute;
+  inset    : 0;
+  rotate   : y 180deg;
+}
+
+.tm-team-member[data-held] {
+  .tm-team-flip {
+    rotate : y 90deg;
+    scale  : 1.05;
+  }
+
+  .tm-team-turn { rotate: y 90deg; }
+}
+
+/* Each mark on a turned coin is its service's own glyph in the ink the coins' names take, a link that takes the
+   pointer over a still circle about its place and rings that circle under the keyboard. Once the coin has
+   landed, a mark the pointer rests on for the hold, or the keyboard reaches, glides to the coin's middle and
+   grows while the other steps aside smaller, each move carried in three legs a beat apart, and both go back a
+   reach after the pointer leaves. */
+.tm-disk-glyph { color: var(--vp-c-text-1); }
+
+.tm-disk-link {
+  --tm-mark-shift : 0%;
+  --tm-mark-size  : 1;
+
+  outline: none;
+}
+
+.tm-team-member[data-landed] .tm-disk-link:is(:hover, :focus-visible) {
+  --tm-mark-shift : var(--tm-mark-to, 0%);
+  --tm-mark-size  : var(--tm-mark-grown, 1);
+}
+
+.tm-team-member[data-landed] .tm-team-back:has(.tm-disk-link:is(:hover, :focus-visible))
+  .tm-disk-link:not(:hover, :focus-visible) {
+  --tm-mark-shift : var(--tm-mark-aside, 0%);
+  --tm-mark-size  : var(--tm-mark-kept, 1);
+}
+
+.tm-disk-reach {
+  fill           : transparent;
+  stroke         : transparent;
+  stroke-width   : var(--tm-stroke-2);
+  pointer-events : all;
+}
+
+.tm-disk-link:focus-visible .tm-disk-reach { stroke: var(--tm-link); }
+
+.tm-disk-glide, .tm-disk-leg {
+  --tm-team-step: 0;
+
+  translate        : calc(var(--tm-mark-shift) / 3) 0;
+  transform-box    : view-box;
+  transform-origin : var(--tm-mark-at, center);
+  transition       : translate var(--tm-time-zoom) var(--tm-glide)
+                     calc(var(--tm-pause-reach) + var(--tm-team-legs) * var(--tm-team-step) * var(--tm-pause-beat));
+}
+
+.tm-disk-glide > .tm-disk-leg { --tm-team-step: 1; }
+
+.tm-disk-leg > .tm-disk-leg {
+  scale      : var(--tm-mark-size);
+  transition : translate var(--tm-time-zoom) var(--tm-glide)
+               calc(var(--tm-pause-reach) + var(--tm-team-legs) * 2 * var(--tm-pause-beat)),
+               scale var(--tm-time-zoom) var(--tm-glide) var(--tm-pause-reach);
+}
+
+/* The marks set off once the pointer has rested on one for the hold, and set back a reach after it leaves. */
+.tm-team-member[data-landed] .tm-team-back:has(.tm-disk-link:is(:hover, :focus-visible)) {
+  :is(.tm-disk-glide, .tm-disk-leg) {
+    transition-delay: calc(var(--tm-pause-hold) + var(--tm-team-legs) * var(--tm-team-step) * var(--tm-pause-beat));
+  }
+
+  .tm-disk-leg > .tm-disk-leg {
+    transition: translate var(--tm-time-zoom) var(--tm-glide)
+                calc(var(--tm-pause-hold) + var(--tm-team-legs) * 2 * var(--tm-pause-beat)),
+                scale var(--tm-time-zoom) var(--tm-glide) var(--tm-pause-hold);
   }
 }

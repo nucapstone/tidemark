@@ -16,12 +16,13 @@ from os            import environ
 from pathlib       import Path
 from pydantic      import ValidationError
 from pytest        import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from requests      import HTTPError, PreparedRequest
 from rich.console  import Console
 from unittest.mock import MagicMock, call
 
 from tidemark import credentials
-from tidemark.credentials.exceptions import Refused, Unsaved
-from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, EarthdataSource, Login, reason
+from tidemark.credentials.exceptions import Refused, Rejected, Unsaved
+from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login, Source, UsgsLogin, reason
 from tidemark.credentials.schemas    import Credential, EarthdataAuth
 
 
@@ -174,7 +175,7 @@ def test_a_rejected_credential_leaves_no_password_behind(
     """
     authenticate.side_effect = rejection()
 
-    with raises(Refused):
+    with raises(Rejected):
         earthdata.check(credential)
 
     assert "EARTHDATA_PASSWORD" not in environ
@@ -197,8 +198,8 @@ def test_a_fetch_at_a_terminal_logs_in_at_the_prompt_where_none_is_saved(
         "Logged in to NASA Earthdata as jybbs, with a token that expires on"
     )
     assert prompted.call_args_list == [
-        *(call(strategy=source) for source in EarthdataSource),
-        call(strategy=EarthdataSource.ENVIRONMENT)
+        *(call(strategy=source) for source in EarthdataLogin.sources),
+        call(strategy=Source.ENVIRONMENT)
     ]
 
     printed = capsys.readouterr().out
@@ -229,8 +230,8 @@ def test_a_credentials_module_imports_nothing_from_the_app(module: Path):
 
 @mark.parametrize(
     "command, login",
-    [("aviso", AvisoLogin), ("earthdata", EarthdataLogin)],
-    ids = ["aviso", "earthdata"]
+    [("aviso", AvisoLogin), ("earthdata", EarthdataLogin), ("usgs", UsgsLogin)],
+    ids = ["aviso", "earthdata", "usgs"]
 )
 def test_each_login_names_the_task_that_runs_its_command(
     command : str,
@@ -370,13 +371,13 @@ def test_the_sources_are_read_in_order_until_one_supplies_a_login(
     supplied                 = account(username="someone")
     authenticate.side_effect = [unavailable(), supplied]
 
-    assert earthdata.sourced() == (EarthdataSource.NETRC, supplied)
+    assert earthdata.sourced() == (Source.NETRC, supplied)
     assert authenticate.call_args_list == [
-        call(strategy=source) for source in EarthdataSource
+        call(strategy=source) for source in EarthdataLogin.sources
     ]
 
 
-@mark.parametrize("kind", [AvisoLogin, EarthdataLogin])
+@mark.parametrize("kind", [AvisoLogin, EarthdataLogin, UsgsLogin])
 def test_a_login_refuses_a_console_that_is_not_a_rich_console(kind: type[Login]):
     """
     Asserts that each login refuses either console of any type but rich's
@@ -390,3 +391,91 @@ def test_a_login_refuses_a_console_that_is_not_a_rich_console(kind: type[Login])
         kind(Console(), Console())
     with raises(ValidationError, match="frozen"):
         kind(console=Console(), error_console=Console()).console = Console()
+
+
+@mark.parametrize(
+    "variable, netrc, found",
+    [
+        param(
+            "s3cret",
+            "machine api.waterdata.usgs.gov login api_key password saved",
+            (Source.ENVIRONMENT, "s3cret"),
+            id = "variable-first"
+        ),
+        param(
+            "",
+            "machine api.waterdata.usgs.gov login api_key password saved",
+            (Source.NETRC, "saved"),
+            id = "empty-variable"
+        ),
+        param(
+            None,
+            "machine api.waterdata.usgs.gov login api_key password saved",
+            (Source.NETRC, "saved"),
+            id = "entry"
+        ),
+        param(
+            None,
+            "default login someone password elsewhere",
+            None,
+            id = "default-entry"
+        ),
+        param("", None, None, id="neither")
+    ]
+)
+def test_the_usgs_key_is_read_from_the_variable_and_then_the_entry(
+    found       : tuple[Source, str] | None,
+    monkeypatch : MonkeyPatch,
+    netrc       : str | None,
+    variable    : str | None
+):
+    """
+    Asserts that the key comes from `API_USGS_PAT` ahead of the
+    `api.waterdata.usgs.gov` entry, that an empty variable holds none, and
+    that the `default` entry, whose password another service issued, is
+    never read as a key.
+    """
+    if variable is not None:
+        monkeypatch.setenv(UsgsLogin.variables, variable)
+    if netrc:
+        netrc_path().write_text(f"{netrc}\n", encoding="utf-8")
+
+    match UsgsLogin.found():
+        case source, key : assert (source, key.get_secret_value()) == found
+        case None        : assert found is None
+
+
+@mark.parametrize(
+    "transport, raised, match",
+    [
+        param([(200,)], None, "", id="accepted"),
+        param([(429,)], None, "", id="limited"),
+        param([(403,)], Rejected, "^403 Forbidden$", id="rejected"),
+        param([(503,)], HTTPError, "^503 Server Error", id="unavailable")
+    ],
+    indirect = ["transport"]
+)
+def test_the_usgs_check_sends_the_key_and_reads_what_the_api_answers(
+    match     : str,
+    raised    : type[Exception] | None,
+    transport : list[PreparedRequest]
+):
+    """
+    Asserts that the check asks for one monitoring location with the key
+    in its `X-Api-Key` header and never in its address, accepting the key
+    wherever the API answers anything but a 403, which rejects it naming the
+    status, or another error, which raises as it came.
+    """
+    login = UsgsLogin(console=Console(), error_console=Console(stderr=True))
+    key   = Credential(password="s3cret", username=UsgsLogin.account)
+
+    if raised is None:
+        login.check(key)
+    else:
+        with raises(raised, match=match):
+            login.check(key)
+
+    (sent,) = transport
+
+    assert sent.url == f"{UsgsLogin.probe}?f=json&limit=1"
+    assert sent.headers[UsgsLogin.header] == "s3cret"

@@ -1,5 +1,5 @@
 import { figures }             from '../../common/listed.ts'
-import * as svg                from '../../drawing/svg.ts'
+import * as svg                from '@tidemark/kit/drawing'
 import { SOUNDINGS }           from '../../front/plate/schemas.ts'
 import { type Drawing, swell } from '../frame/kit.ts'
 

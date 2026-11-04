@@ -1,6 +1,6 @@
 import { type GeoPermissibleObjects, geoOrthographic, geoPath } from 'd3-geo'
 
-import * as svg                  from '../../drawing/svg.ts'
+import * as svg                  from '@tidemark/kit/drawing'
 import { mix, stop }             from '../../preview/elements.ts'
 import * as gulf                 from './gulf.ts'
 import { NIGHT, SINK }           from './ink.ts'

@@ -20,7 +20,7 @@
         "heath"          : 50.0,
         "muted"          : 50.0,
         "muted-ink"      : 45.0,
-        "muted-lift"     : 55.0,
+        "muted-lift"     : 56.0,
         "october"        : 50.0,
         "seacaller"      : 50.0,
         "seacaller-lift" : 62.5,
@@ -56,7 +56,7 @@
         "heath"          : "#c08597",
         "muted"          : "#999999",
         "muted-ink"      : "#848484",
-        "muted-lift"     : "#a3a3a3",
+        "muted-lift"     : "#a5a5a5",
         "october"        : "#c67533",
         "seacaller"      : "#4b8488",
         "seacaller-lift" : "#78a2a5",
@@ -157,7 +157,7 @@
         "dark-sink"      : "color-mix(in oklch, #1a1a1a, black 25%)",
         "ground-lift"    : "color-mix(in oklch, #f2f1ee, white 50%)",
         "muted-ink"      : "color-mix(in oklch, #999999, black 10%)",
-        "muted-lift"     : "color-mix(in oklch, #999999, white 10%)",
+        "muted-lift"     : "color-mix(in oklch, #999999, white 12%)",
         "seacaller-lift" : "color-mix(in oklch, #4b8488, white 25%)",
         "toronto-deep"   : "color-mix(in oklch, #5069ad, black 22%)",
         "toronto-haze"   :
@@ -315,8 +315,9 @@
     "meanings": [
         {
             "color" : null,
-            "role"  : "cited",
-            "says"  : "The color a citation mark takes while the pointer rests on it."
+            "role"  : "cite",
+            "says"  :
+                "The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the rule a list of sources opens on and the arrow back to the citation a reader followed."
         },
         {
             "color" : null,
@@ -595,8 +596,8 @@
             "name"  : "lift",
             "step"  : {
                 "chroma" : 1,
-                "hex"    : "#a3a3a3",
-                "share"  : 10,
+                "hex"    : "#a5a5a5",
+                "share"  : 12,
                 "toward" : "white"
             }
         },
@@ -772,8 +773,8 @@
             },
             "lift" : {
                 "chroma" : 1,
-                "hex"    : "#a3a3a3",
-                "share"  : 10,
+                "hex"    : "#a5a5a5",
+                "share"  : 12,
                 "toward" : "white"
             }
         },
@@ -857,7 +858,7 @@
         "heath"          : "As declared",
         "muted"          : "As declared",
         "muted-ink"      : "10% toward black",
-        "muted-lift"     : "10% toward white",
+        "muted-lift"     : "12% toward white",
         "october"        : "As declared",
         "seacaller"      : "As declared",
         "seacaller-lift" : "25% toward white",
@@ -873,11 +874,11 @@
     },
 
     "roles": {
-        "cited"    : {"dark": "ground", "kind": "text", "light": "toronto-night"},
+        "cite"     : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
         "deep"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
         "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
         "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
-        "link"     : {"dark": "toronto-mid", "kind": "text", "light": "toronto"},
+        "link"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
         "page"     : {"dark": "dark", "kind": "ground", "light": "ground"},
 
         "pairs": {
@@ -917,12 +918,12 @@
                 "light" : "celadon-deep"
             },
 
-            "cited" : {"dark": "ground", "kind": "text", "light": "toronto-night"},
-            "deep"  : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
-            "elevated"    : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
-            "ink"         : {"dark": "ground", "kind": "text", "light": "dark"},
-            "link"        : {"dark": "toronto-mid", "kind": "text", "light": "toronto"},
-            "muted-shown" : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
+            "cite" : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
+            "deep" : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
+            "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
+            "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
+            "link": {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
+            "muted-shown"   : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
             "october-shown" : {"dark": "october", "kind": "mark", "light": "october"},
             "page"          : {"dark": "dark", "kind": "ground", "light": "ground"},
             "quiet"         : {"dark": "muted-lift", "kind": "text", "light": "grid"},
@@ -1001,11 +1002,11 @@
             "cashmere-text"   : "var(--tm-cashmere)",
             "celadon-shown"   : "var(--tm-celadon)",
             "celadon-text"    : "var(--tm-celadon)",
-            "cited"           : "var(--tm-ground)",
+            "cite"            : "var(--tm-ube-lift)",
             "deep"            : "var(--tm-toronto-pale)",
             "elevated"        : "var(--tm-dark-lift)",
             "ink"             : "var(--tm-ground)",
-            "link"            : "var(--tm-toronto-mid)",
+            "link"            : "var(--tm-toronto-pale)",
             "muted-shown"     : "var(--tm-muted)",
             "october-shown"   : "var(--tm-october)",
             "page"            : "var(--tm-dark)",
@@ -1028,11 +1029,11 @@
             "cashmere-text"   : "var(--tm-cashmere-deep)",
             "celadon-shown"   : "var(--tm-celadon-ink)",
             "celadon-text"    : "var(--tm-celadon-deep)",
-            "cited"           : "var(--tm-toronto-night)",
+            "cite"            : "var(--tm-ube-ink)",
             "deep"            : "var(--tm-toronto-deep)",
             "elevated"        : "var(--tm-ground)",
             "ink"             : "var(--tm-dark)",
-            "link"            : "var(--tm-toronto)",
+            "link"            : "var(--tm-toronto-deep)",
             "muted-shown"     : "var(--tm-muted-ink)",
             "october-shown"   : "var(--tm-october)",
             "page"            : "var(--tm-ground)",
@@ -1063,15 +1064,15 @@
             "cashmere-text"   : "#e3c3a3",
             "celadon-shown"   : "#8cc5a3",
             "celadon-text"    : "#8cc5a3",
-            "cited"           : "#f2f1ee",
+            "cite"            : "#9e97d5",
             "deep"            : "#9babd3",
             "elevated"        : "#232323",
             "ink"             : "#f2f1ee",
-            "link"            : "#7c91c4",
+            "link"            : "#9babd3",
             "muted-shown"     : "#999999",
             "october-shown"   : "#c67533",
             "page"            : "#1a1a1a",
-            "quiet"           : "#a3a3a3",
+            "quiet"           : "#a5a5a5",
             "raised"          : "#232323",
             "seacaller-shown" : "#78a2a5",
             "sunken"          : "#0e0e0e",
@@ -1087,11 +1088,11 @@
             "cashmere-text"   : "#5c4e40",
             "celadon-shown"   : "#4c6d59",
             "celadon-text"    : "#364f40",
-            "cited"           : "#1f2a4b",
+            "cite"            : "#5a5387",
             "deep"            : "#37497b",
             "elevated"        : "#f2f1ee",
             "ink"             : "#1a1a1a",
-            "link"            : "#5069ad",
+            "link"            : "#37497b",
             "muted-shown"     : "#848484",
             "october-shown"   : "#c67533",
             "page"            : "#f2f1ee",
@@ -1121,33 +1122,31 @@
         "dark-sink"     : ["sunken · dark"],
         "eureka"        : [],
         "grid"          : ["quiet · light"],
+        "ground"      : ["elevated · light", "ink · dark", "page · light", "touch.svg"],
+        "ground-lift" : ["raised · light", "sunken · light", "sheer · light"],
+        "heath"       : ["series 7"],
+        "muted"       : ["muted-shown · dark", "rule · both"],
+        "muted-ink"   : ["muted-shown · light"],
+        "muted-lift"  : ["quiet · dark"],
+        "october"     : ["october-shown · both"],
+        "seacaller"   : ["seacaller-shown · light", "series 6"],
+        "seacaller-lift": ["seacaller-shown · dark"],
+        "toronto": ["logo.svg", "title.svg", "touch.svg", "favicon.svg", "series 1"],
 
-        "ground": [
-            "cited · dark", "elevated · light", "ink · dark",
-            "page · light", "touch.svg"
+        "toronto-deep": [
+            "deep · light", "link · light", "toronto-shown · light", "tint · light"
         ],
 
-        "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
-        "heath"          : ["series 7"],
-        "muted"          : ["muted-shown · dark", "rule · both"],
-        "muted-ink"      : ["muted-shown · light"],
-        "muted-lift"     : ["quiet · dark"],
-        "october"        : ["october-shown · both"],
-        "seacaller"      : ["seacaller-shown · light", "series 6"],
-        "seacaller-lift" : ["seacaller-shown · dark"],
-
-        "toronto": [
-            "link · light", "tint · light", "logo.svg", "title.svg",
-            "touch.svg", "favicon.svg", "series 1"
-        ],
-
-        "toronto-deep"  : ["deep · light", "toronto-shown · light"],
         "toronto-haze"  : ["title.svg"],
-        "toronto-mid"   : ["link · dark", "toronto-shown · dark", "tint · dark"],
-        "toronto-night" : ["cited · light"],
-        "toronto-pale"  : ["deep · dark", "title.svg", "favicon.svg"],
-        "ube"           : ["series 4"],
-        "ube-ink"       : ["ube-shown · light", "ube-text · light"],
-        "ube-lift"      : ["ube-shown · dark", "ube-text · dark"]
+        "toronto-mid"   : ["toronto-shown · dark"],
+        "toronto-night" : [],
+
+        "toronto-pale": [
+            "deep · dark", "link · dark", "tint · dark", "title.svg", "favicon.svg"
+        ],
+
+        "ube"      : ["series 4"],
+        "ube-ink"  : ["cite · light", "ube-shown · light", "ube-text · light"],
+        "ube-lift" : ["cite · dark", "ube-shown · dark", "ube-text · dark"]
     }
 }

@@ -87,7 +87,11 @@ export const CATALOG: {
     { filled: 'The ERDDAP', icon: 'server', short: 'ERDDAP' },
     { filled: 'CO-OPS', icon: 'server', short: 'CO-OPS' },
     { filled: 'The Hohonu dashboard', icon: 'server', short: 'Hohonu' },
+    { filled: 'The USGS Water Data API', icon: 'server', short: 'USGS' },
+    { filled: 'NGS', icon: 'server', short: 'NGS' },
+    { filled: 'VDatum', icon: 'server', short: 'VDatum' },
     { filled: 'The vendor and CO-OPS', icon: 'join', short: 'Vendor' },
+    { filled: 'CO-OPS, NGS, VDatum, and USGS', icon: 'join', short: 'Offset' },
     { filled: 'The previous table', icon: 'keep', short: 'Previous table' }
   ],
 

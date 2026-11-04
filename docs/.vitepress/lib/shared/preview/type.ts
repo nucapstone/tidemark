@@ -4,8 +4,8 @@ import path from 'node:path'
 import { Blob as Bytes, Buffer as Run, Face, Feature, Font, MetricsTag, shape } from 'harfbuzzjs'
 import type { Font as Loaded }                                                  from 'satori'
 
-import type { Point }            from '../drawing/svg.ts'
-import { fixed }                 from '../drawing/svg.ts'
+import type { Point }            from '@tidemark/kit/drawing'
+import { fixed }                 from '@tidemark/kit/drawing'
 import type { Face as Declared } from '../identity/faces.ts'
 
 /**

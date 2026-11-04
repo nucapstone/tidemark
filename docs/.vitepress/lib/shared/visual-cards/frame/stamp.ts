@@ -1,5 +1,5 @@
 import * as paint                  from '../../drawing/paint.ts'
-import * as svg                    from '../../drawing/svg.ts'
+import * as svg                    from '@tidemark/kit/drawing'
 import { PALETTE }                 from '../../identity/palette.ts'
 import { mix }                     from '../../preview/elements.ts'
 import { fedBy, fieldsOf, markOf } from '../../sandbox/fields.ts'

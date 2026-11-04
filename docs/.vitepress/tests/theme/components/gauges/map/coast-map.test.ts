@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
+import { PAUSES }               from '@tidemark/kit/drawing'
 import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { PAUSES }      from '../../../../../lib/shared/drawing/timing.ts'
 import * as gauges     from '../../../../../lib/shared/gauges/map/stations.ts'
 import { CoastMap }    from '../../../../../theme/components/gauges/map/coast-map.ts'
 import { after, test } from '../../../../common/harness/mounting.ts'

@@ -1,14 +1,13 @@
-import { type Ref, type VNode, h } from 'vue'
+import { drawn, markKey, reaching, touching } from '@tidemark/kit/chrome'
+import { type Ref, type VNode, h }            from 'vue'
 
-import * as svg                from '../../../../lib/shared/drawing/svg.ts'
+import * as svg                from '@tidemark/kit/drawing'
 import type { Frame }          from '../../../../lib/shared/front/cycle/frame.ts'
 import { KEY }                 from '../../../../lib/shared/front/cycle/marks.ts'
 import { CYCLE_SAID }          from '../../../../lib/shared/front/cycle/network.ts'
 import type { Named }          from '../../../../lib/shared/front/cycle/plate.ts'
 import { type Place, placeOf } from '../../../../lib/shared/schedule/schedule.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
-import { drawn, markKey }      from '../../../controls/key.ts'
-import { reaching, touching }  from '../../../controls/reaching.ts'
 
 /**
  * What tells the widget of a place a reader points at or holds with the

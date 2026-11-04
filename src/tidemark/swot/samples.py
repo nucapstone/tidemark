@@ -5,17 +5,16 @@ in the `samples/` folder of the SWOT directory in `data/`, beside `Footer`,
 what one file of it records, and `Sampling`, what every file is read with.
 `tidemark fetch swot` brings the folder up to date after each fetch, as
 `tidemark run` does in its `samples` step and `tidemark excerpt` before it
-copies its pass, and the `nearby` step reads it.
+copies its pass, and the `heights` and `selection` steps read it.
 """
 
-from collections.abc    import Mapping
+from collections.abc    import Iterable, Mapping
 from concurrent.futures import Executor
 from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain
-from numpy              import degrees
 from pathlib            import Path
-from polars             import LazyFrame, col, scan_parquet
+from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
@@ -25,7 +24,7 @@ from typing             import ClassVar, Self
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY, StationFrame
 from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Latitude, Longitude, PipelineConfig, Variant
+from tidemark.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
 from tidemark.storage.store   import Fingerprint, Request, Source, Store
 from tidemark.swot.aviso      import AvisoSubset
 from tidemark.swot.frames     import SampleSchema
@@ -170,6 +169,22 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return self.expert, self.unsmoothed, self.level3
 
     @property
+    def files(self) -> list[Path]:
+        """
+        Locates the files `Store.records` names in the folder, its
+        `manifest.json` where `update` has written it, and the samples file
+        of every part.
+        """
+        return [*Store.records(self.folder()), *self.tables]
+
+    @property
+    def fingerprint(self) -> Fingerprint:
+        """
+        Reads the fingerprint of `files`, as `Fingerprint.read` reads it.
+        """
+        return Fingerprint.read(self.folder(), self.files)
+
+    @property
     def footers(self) -> dict[Path, Footer | None]:
         """
         Reads the footer of each samples file the folder holds, as
@@ -201,6 +216,18 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return sorted(self.folder().glob("*.parquet"))
 
+    @staticmethod
+    def conditions(config: PipelineConfig, level: Level) -> Expr:
+        """
+        Reads whether each sample of `level` meets the quality, coast,
+        and surface conditions, as `SampleSchema.selected` reads each one,
+        from columns the samples files hold, a condition the level carries
+        nothing for keeping the sample.
+        """
+        *_, quality, coast, surface = SampleSchema.selected(config, level)
+
+        return all_horizontal(quality, coast.fill_null(True), surface.fill_null(True))
+
     @classmethod
     def folder(cls) -> Path:
         """
@@ -212,50 +239,144 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return Store().directory(Source.SWOT) / "samples"
 
-    def near(self, meters: int, stations: StationFrame) -> LazyFrame:
+    @staticmethod
+    def near(
+        meters   : int,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> LazyFrame:
         """
-        Reads every sample of the folder within `meters` of a gauge beside
-        the gauge's key and its distance in meters, measured as `Reach`
-        measures a reach, one row for each gauge a sample sits near.
+        Reads every sample of `tables` within `meters` of a gauge beside the
+        gauge's key and its distance in meters, measured as `Reach` measures
+        a reach, one row for each gauge a sample sits near.
 
-        The folder's files are read through one scan, and each sample is
-        joined, through an inequality join, to every gauge whose box of
-        `meters` holds it, the box's east and west edges widened for the
-        latitude `meters` reaches poleward of the gauge, so the distance is
-        measured for the few samples near each gauge rather than for every
-        sample and gauge.
+        The files are read through one scan, and each sample is joined, on
+        the cell of a grid holding it, to every gauge in that cell or one
+        beside it. A cell spans what `Reach.spans` measures, which places
+        every sample within `meters` of a gauge no more than one cell from
+        it. The hash table of the join holds only the gauges' cells, so
+        a step that collects the frame on the streaming engine keeps each
+        sample in memory only as it passes through, and the distance is
+        measured only for the few samples beside each gauge.
+
+        Args:
+            meters   : The distance from a gauge a sample is read within.
+            stations : The gauges.
+            tables   : The samples files to read.
 
         Returns:
-            The samples as a lazy frame, read from the folder only once a
-            step collects it, holding no row where the folder holds no file.
+            The samples as a lazy frame, read from the files only once a
+            step collects it, holding no row where `tables` names no file.
         """
-        angle = degrees(meters / Reach.RADIUS)
-        table = scan_parquet(
-            self.folder() / "*.parquet",
-            schema = SampleSchema.empty().schema
-        )
-        gauges = stations.lazy().select(
-            KEY,
-            across          = angle / (col("latitude").abs() + angle).radians().cos(),
-            gauge_latitude  = col("latitude"),
-            gauge_longitude = col("longitude")
+        north_south, east_west = Reach.spans(stations["latitude"], meters)
+        north = col("latitude")
+        east  = col("longitude")
+        cells = {
+            "band"  : (north // north_south).cast(Int64),
+            "strip" : (east // east_west).cast(Int64)
+        }
+        gauges = (
+            stations.lazy()
+            .select(
+                KEY,
+                gauge_latitude  = north,
+                gauge_longitude = east,
+                **{axis: int_ranges(cell - 1, cell + 2) for axis, cell in cells.items()}
+            )
+            .explode("band")
+            .explode("strip")
         )
 
         return (
-            table.join_where(
-                gauges,
-                col("latitude") >= col("gauge_latitude") - angle,
-                col("latitude") <= col("gauge_latitude") + angle,
-                col("longitude") >= col("gauge_longitude") - col("across"),
-                col("longitude") <= col("gauge_longitude") + col("across")
-            )
+            scan_parquet(list(tables), schema=SampleSchema.empty().schema)
+            .with_columns(**cells)
+            .join(gauges, build_side="force_right", on=list(cells))
+            .drop(*cells)
             .with_columns(
-                distance = Reach.RADIUS * Position(
-                    col("latitude"),
-                    col("longitude")
-                ).separation(Position(col("gauge_latitude"), col("gauge_longitude")))
+                distance = Reach.RADIUS * Position(north, east).separation(
+                    Position(col("gauge_latitude"), col("gauge_longitude"))
+                )
             )
             .filter(col("distance") <= meters)
+        )
+
+    def nearby(
+        self,
+        config   : PipelineConfig,
+        stations : StationFrame,
+        tables   : Iterable[Path],
+        *,
+        usable   : bool = False
+    ) -> LazyFrame:
+        """
+        Gathers every Level 3 and Level 2 Unsmoothed sample of `tables`
+        within `radius_m` of a gauge, as `SampleSchema.selected` reads each
+        level, marking each sample that meets every condition as usable.
+
+        A condition a level carries nothing for, such as the distance to
+        the coast on Level 3, leaves its column empty and keeps the sample,
+        whereas a sample with no height or no quality is never usable. Each
+        Level 3 sample takes as `load_tide_fes` the median load tide of the
+        Level 2 Expert samples of its pass within `radius_m` of its gauge,
+        so a Level 3 sample whose pass the Expert fetch never kept has no
+        height. The files are read through the one scan `near` makes, and
+        the samples stay lazy, so each step reading them scans the files
+        itself.
+
+        Under `usable`, the scan of each level leaves out each sample that
+        fails the quality, coast, or surface condition, as `conditions`
+        reads them, ahead of the join and the distance.
+
+        Args:
+            config   : The settings naming the radius and every condition.
+            stations : Every gauge the catalog holds.
+            tables   : The samples files to read, such as the ones a
+                       `Snapshot` of the samples table lists.
+            usable   : Whether to read only the samples those conditions
+                       keep.
+        """
+        rows = {Level.L2: self.unsmoothed.rows, Level.L3: self.level3.rows}
+
+        if usable:
+            rows = {
+                level: kept & self.conditions(config, level)
+                for level, kept in rows.items()
+            }
+
+        keys  = [KEY, "cycle_number", "pass_number"]
+        near  = self.near(config.radius_m, stations, tables)
+        loads = (
+            near.filter(self.expert.rows)
+                .group_by(keys)
+                .agg(col("load_tide_fes").median())
+        )
+        gathered = {
+            Level.L3: (
+                near.filter(rows[Level.L3])
+                    .drop("load_tide_fes")
+                    .join(loads, how="left", on=keys)
+            ),
+            Level.L2: near.filter(rows[Level.L2])
+        }
+
+        return concat(
+            [
+                rows.select(
+                    *keys,
+                    "time",
+                    "latitude",
+                    "longitude",
+                    "distance",
+                    *SampleSchema.selected(config, level)
+                )
+                for level, rows in gathered.items()
+            ]
+        ).with_columns(col("quality").fill_null(False)).with_columns(
+            usable = all_horizontal(
+                col("height_ellipsoid").is_not_null(),
+                "quality",
+                col("coast", "surface").fill_null(True)
+            )
         )
 
     @classmethod

@@ -1,5 +1,6 @@
-import * as svg                  from '../../drawing/svg.ts'
-import { easeOut }               from '../../drawing/timing.ts'
+import * as svg    from '@tidemark/kit/drawing'
+import { easeOut } from '@tidemark/kit/drawing'
+
 import type { Cycle }            from './cycle.ts'
 import type { Flight }           from './flight.ts'
 import type { Moment }           from './frame.ts'

@@ -11,7 +11,7 @@
         "parts"   : {"l2/expert": 889},
         "steps"   : [
             "catalog", "counts", "crossings", "cycles", "distances",
-            "ground_tracks", "looks", "stations", "tracks"
+            "ground_tracks", "looks", "parts", "stations", "tracks"
         ],
         "tables"  : [
             "src/tidemark/swot/counts.parquet", "src/tidemark/swot/cycles.parquet",

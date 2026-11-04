@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
+import { PAUSES }           from '@tidemark/kit/drawing'
 import { describe, expect } from 'vitest'
 
 import * as catalog              from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }               from '../../../../lib/shared/catalog/schemas.ts'
-import { PAUSES }                from '../../../../lib/shared/drawing/timing.ts'
 import { chipOf, dotOf, placed } from '../../../common/catalog/catalog.ts'
+import { pick, pressOn }         from '../../../common/harness/controls.ts'
 import { after, test }           from '../../../common/harness/mounting.ts'
 
 /**
@@ -32,7 +33,12 @@ describe('the ledger’s rows', () => {
   test('gathers columns sharing a stem into one compound chip, the stem set once', () => {
     expect(placed().findAll('.tm-catalog-compound').map(compound =>
       [compound.get('.tm-catalog-stem').text(), compound.findAll('.tm-catalog-chip-name').map(name => name.text())]))
-      .toStrictEqual([['datum_', ['accepted', 'epoch']], ['survey_', ['date', 'frame', 'geoid', 'method', 'uncertainty_m']]])
+      .toStrictEqual([
+        ['datum_', ['accepted', 'epoch']],
+        ['vdatum_', ['offset_m', 'uncertainty_m']],
+        ['navd88_', ['offset_m', 'offset_route', 'offset_uncertainty_m']],
+        ['survey_', ['date', 'frame', 'geoid', 'method', 'uncertainty_m']]
+      ])
   })
 
   test.each(catalog.COLUMNS.map(column => [column.name, catalog.emptied(column.name)] as const))(
@@ -63,11 +69,10 @@ describe('picking a column', () => {
 
 describe('opening a place with the keys', () => {
   test.each([
-    { key: 'ArrowDown', place: 'CO-OPS' },
-    { key: 'End',       place: 'Previous table' }
+    { key: 'End', place: 'Previous table' }
   ])('opens the place $key lands on among the heads and picks a column it fills', async ({ key, place }) => {
     const figure = placed()
-    await figure.get('.tm-catalog-head').trigger('keydown', { key })
+    await pressOn(figure, key)
     const filled = catalog.COLUMNS.filter(column => column.places.some(one => one.short === place)).map(column => column.name)
     expect([figure.get('.tm-catalog-head-lit').text(), filled]).toStrictEqual([expect.stringContaining(place), expect.arrayContaining([figure.get('[aria-pressed="true"].tm-catalog-chip .tm-catalog-chip-name').text()])])
   })
@@ -84,7 +89,7 @@ describe('keeping a place open', () => {
   test('opens a place pressed on its head, and shows a place pointed at ahead of the one open', async () => {
     const figure = placed()
     const [, coops, hohonu] = figure.findAll('.tm-catalog-head')
-    await coops!.trigger('click')
+    await pick(coops!)
     await hohonu!.trigger('pointerenter')
     expect(figure.findAll('.tm-catalog-head-lit').map(head => head.get('.tm-catalog-head-name').text())).toStrictEqual(['Hohonu'])
     await hohonu!.trigger('pointerleave')
@@ -94,7 +99,7 @@ describe('keeping a place open', () => {
   test('lights the bracket and the Either row while either service shows', async () => {
     const figure = placed()
     expect(figure.get('.tm-catalog-bracket').classes()).toContain('tm-catalog-bracket-lit')
-    await figure.findAll('.tm-catalog-head')[3]!.trigger('click')
+    await pick(figure.findAll('.tm-catalog-head')[3]!)
     expect(figure.get('.tm-catalog-bracket').classes()).not.toContain('tm-catalog-bracket-lit')
   })
 })

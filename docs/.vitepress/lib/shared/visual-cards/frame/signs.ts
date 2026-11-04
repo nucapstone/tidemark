@@ -1,5 +1,5 @@
 import * as paint     from '../../drawing/paint.ts'
-import * as svg       from '../../drawing/svg.ts'
+import * as svg       from '@tidemark/kit/drawing'
 import * as coast     from '../../gauges/map/coast.ts'
 import * as gauges    from '../../gauges/map/stations.ts'
 import { blur, stop } from '../../preview/elements.ts'

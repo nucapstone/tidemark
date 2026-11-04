@@ -20,6 +20,8 @@ Each subcommand that reaches a service, rebuilds a table the package ships, or c
 | `tidemark catalog --help` | *One subcommand alone, with each option it takes* |
 | `tidemark --version` | *The installed version* |
 
+In the panel below, a reader completes each subcommand as a sentence, and where a blank takes a gauge, each row names it as the station catalog does, from the NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], and the Hohonu dashboard[^hohonu2026].
+
 ## Every Subcommand
 
 Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through [`mise run docs:render`](tasks.md#docs). A page of its own describes in full what each of these subcommands reads and writes:
@@ -27,7 +29,7 @@ Each section below is written from the subcommand's own docstring, whose summary
 - `tidemark catalog` in [Inside the Station Catalog](../data/stations.md)
 - `tidemark fetch gauges` in [The Gauge Series](../data/series.md#fetching-the-series)
 - `tidemark fetch swot` in [The Satellite Passes](../data/swot.md#fetching-the-passes)
-- `tidemark login aviso` and `tidemark login earthdata` in [From a Fresh Clone](clone.md)
+- `tidemark login aviso`, `tidemark login earthdata`, and `tidemark login usgs` in [From a Fresh Clone](clone.md)
 - `tidemark run` in [The Analysis Graph](../methods/graph.md)
 - `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
@@ -35,7 +37,7 @@ Each section below is written from the subcommand's own docstring, whose summary
 
 ### `tidemark cache`
 
-Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
+Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.
 
 ```console
 tidemark cache [OPTIONS]
@@ -43,17 +45,26 @@ tidemark cache [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
+| `--check` | No value | Off | *Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
-Name the file holding each step's kept result, beside the steps the most recent run computed:
+Name the file holding each step's kept result, beside whether the most recent run computed it:
 
 ```bash
 tidemark cache
 ```
 
+Compute every kept step again and compare each result with the one the cache keeps:
+
+```bash
+tidemark cache --check
+```
+
 ### `tidemark catalog`
 
-Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
+Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.
+
+A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88 offset from its CO-OPS bench mark sheet, NGS's Data Explorer, and NOAA's VDatum, and a USGS gauge whose gage datum no survey set takes the altitude USGS records for it.
 
 A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a sensor type left unread, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
 
@@ -151,17 +162,21 @@ mise run data:excerpt -- --check
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
+Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
 
-For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
+For a gauge fetched from the ERDDAP already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30. Under `--refresh`, it compares the same tallies and then fetches the whole series again.
 
-Except under `--refresh`, it first reads through `gh`, with whichever login `gh` holds, the newest release the repository has published that carries the tar of the NOAA stations, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads that tar, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints a line naming how many months it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch.
+Except under `--refresh`, it first reads through `gh`, with whichever login `gh` holds, the newest release the repository has published that carries the tar of the NOAA stations, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads that tar, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints a line naming how many months it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch. It seeds each USGS gauge holding no range or recording another request the same way, from the tar of the USGS gauges, once it has read the gauge's monitoring location.
 
-Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints a notice naming how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every month of every station at once, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary, and keeping each station's months oldest first, whatever order they land in. A request any service refuses as too many, as busy, or by dropping the connection, the CO-OPS throttle's 403 among them, is sent again once its host reopens, every request to that host held back while it is closed and fewer taken at once after each refusal. A terminal shows a bar counting the gauges fetched beside one counting the NOAA months while any is fetched. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints a notice naming how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every month of every station at once, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary, and keeping each station's months oldest first, whatever order they land in. A request any service refuses as too many, as busy, or by dropping the connection, the CO-OPS throttle's 403 among them but not a USGS 429, is sent again once its host reopens, every request to that host held back while it is closed and fewer taken at once after each refusal. A terminal shows a bar counting the gauges fetched beside one counting the NOAA months while any is fetched. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88, at Bar Harbor through the NAVD 88 offset the station catalog measures from mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which a USGS gauge also fills and every other gauge leaves empty.
 
-Under `--release`, it seeds each month every NOAA station lacks from the tar of the NOAA stations that release carries and fetches nothing, printing the seed's line, and exits 1 where the release carries no such tar, or after one failure line naming the release where the name matches no release the repository published. The gauges the NERACOOS ERDDAP serves stay out of the seed, since the request each is fetched with is read from the ERDDAP itself.
+Each USGS gauge's series is read from its monitoring location's gage height, parameter `00065`, in windows of at most 1,100 days across its whole record on the first fetch, every window at once, and on a rerun as every reading USGS modified since the newest modification the gauge holds, which covers the readings published since and every one USGS revised. Each reading keeps its gage height in feet as `gage_feet` beside its elevation above NAVD 88, the gage height plus the altitude of the gage datum the monitoring location records, and carries its approval as `verified` and its qualifier codes as `usgs_qualifiers`. A notice names each USGS gauge whose gage datum no survey set before anything is fetched. Each request to the API carries the key `API_USGS_PAT` holds or `tidemark login usgs` saved, which raises its hourly limit on requests, and goes without one where neither holds a key.
 
-Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched and the days of the first and the newest reading its series holds, and closes on the total fetched beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
+Each NOAA month a station held that NOAA has verified since or whose verified monthly mean changed, each run of days a gauge held whose tally on the ERDDAP changed, and each run of days a USGS gauge held in which USGS modified a reading since, the last two leaving out the day of the newest reading, is recorded in the `revisions.json` beside the gauge's `manifest.json` once the fetch replaces it, beside the instant of the fetch and what showed the revision.
+
+Under `--release`, it seeds each month every NOAA station lacks from the tar of the NOAA stations that release carries and fetches nothing, printing the seed's line, and exits 1 where the release carries no such tar, or after one failure line naming the release where the name matches no release the repository published. The gauges the NERACOOS ERDDAP serves and the USGS gauges stay out of the seed, since the request each is fetched with is read from its service.
+
+Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, including a USGS gauge past the API's hourly limit on requests, one whose key the API rejects, or one whose gage datum sits on a datum other than NAVD 88 or on none, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
 
 ```console
 tidemark fetch gauges [OPTIONS] [ARGS...]
@@ -201,20 +216,28 @@ mise run data:fetch:gauges -- --release 1.1.0
 
 Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.
 
-Where `data/geoid/` does not hold the grid yet, it first seeds the grid from the newest release the repository has published that carries it, read through `gh` as `tidemark fetch gauges` reads one, checked against the SHA-256 digest GitHub lists for its tar, and printing a line naming the release or a notice naming why it seeded nothing. It downloads the grid only where the directory still lacks it, and keeps it only once its SHA-256 digest matches the one PROJ's catalog records.
+Where `data/geoid/` does not hold the grid yet and `--refresh` is not set, it first seeds the grid from the newest release the repository has published that carries it, read through `gh` as `tidemark fetch gauges` reads one, checked against the SHA-256 digest GitHub lists for its tar, and printing a line naming the release or a notice naming why it seeded nothing. It downloads the grid where the directory still lacks it, or under `--refresh` in any case, and keeps it only once its SHA-256 digest matches the one PROJ's catalog records.
 
 Closes on `Fetched` or `Kept` beside the folder holding the grid, over a ledger naming the grid's file and its size, and exits 1 when PROJ's CDN refuses the request or answers with bytes whose digest differs.
 
 ```console
-tidemark fetch geoid
+tidemark fetch geoid [OPTIONS]
 ```
 
-It takes no options.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--refresh` | No value | Off | *Download the grid again, replacing the one held* |
 
 Fetch the GEOID18 grid:
 
 ```bash
 mise run data:fetch:geoid
+```
+
+Pass `--refresh` after `--` to download it again from PROJ's CDN:
+
+```bash
+mise run data:fetch:geoid -- --refresh
 ```
 
 ### `tidemark fetch gnss`
@@ -251,13 +274,15 @@ Fetches every SWOT pass within reach of a gauge in the station catalog at each l
 
 For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name, the Expert file by default, within `reach_m` of a gauge, beside the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them, or the one file `--variant` names alone. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
 
-Where the directory of a Level 2 file lacks a pass that began before the newest release the repository has published that carries the tar of that file's passes, read through `gh`, it first downloads that tar, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing a line naming how many passes it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below.
+Where the directory of a Level 2 file lacks a pass that began before the newest release the repository has published that carries the tar of that file's passes, read through `gh`, it first downloads that tar, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing a line naming how many passes it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below, and under `--refresh` it seeds nothing and requests every pass again.
 
-For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, seeds the passes its directory lacks from the release's tar of them the same way, which needs no AVISO+ login, and requests the lines and the pixels of each pass still missing within reach through the server's DAP2 service, with the login `tidemark login aviso` saved, which only this level needs.
+For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, seeds the passes its directory lacks from the release's tar of them the same way, which needs no AVISO+ login, and requests the lines and the pixels of each pass still missing within reach through the server's DAP2 service, with the login `tidemark login aviso` saved, which only this level needs. Each part keeps the `temporality` its file carries, and a pass whose part reads `forward` is requested again once the catalog lists it under `reproc`.
+
+Each pass kept in place of a part its source revised, a Level 2 file of another CRID or product counter or a Level 3 file the catalog lists under `reproc` where the part reads `forward`, is recorded in the `revisions.json` beside the file's `manifest.json`, beside the instant of the fetch and what showed the revision.
 
 It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. It then requests the passes every file lacks at once, under one bar counting them all, and brings the samples table up to date once they land. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
 
-Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched, kept, and found empty, and the samples the table holds of the file. The fetch then closes on the page that explains the passes and, for `l2`, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
+Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched new, replaced as revised, fetched again where any were, kept, and found empty, and the samples the table holds of the file. The fetch then closes on the page that explains the passes and, for `l2`, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
 
 - A file provider syncs `data/`
 - Earthdata lists no Level 2 pass on the box around every gauge's reach, or AVISO's catalog no Level 3 pass on a covering track, or AVISO's catalog does not answer
@@ -277,6 +302,7 @@ tidemark fetch swot [OPTIONS] [ARGS...]
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `LEVELS` | One of `l2`, `l3`, any number of times | Optional | *The levels to fetch, `l2` for PO.DAAC's Level 2 product and `l3` for AVISO's Level 3 Unsmoothed product, or none for `l2` alone* |
+| `--refresh` | No value | Off | *Seed from no release and request every pass again, replacing every part held* |
 | `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds everything its tars hold that the store lacks and fetches nothing from any source* |
 | `--threads` | A whole number | Optional | *The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given* |
 | `--variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Optional | *The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them* |
@@ -311,6 +337,12 @@ Pass `--yes` to fetch without being asked, as an unattended run does:
 
 ```bash
 mise run data:fetch:swot l2 l3 --yes
+```
+
+Pass `--refresh` to request every pass of both levels again:
+
+```bash
+mise run data:fetch:swot l2 l3 --refresh
 ```
 
 Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
@@ -396,19 +428,64 @@ Ask which source already supplies the login, without prompting and without writi
 tidemark login earthdata --check
 ```
 
+### `tidemark login usgs`
+
+Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.
+
+Reads these sources in order:
+
+- The `API_USGS_PAT` variable, which USGS's own Python and R clients read
+- The `api.waterdata.usgs.gov` entry in `~/.netrc`
+
+Prompts for the key without showing it when neither holds one, and when the API rejects the `~/.netrc` entry, which the typed key then replaces. Asks the API for one monitoring location with the key before writing that entry, leaving every other entry in the file as it was.
+
+Prints the source the key came from, and exits 1 when:
+
+- The API rejects the key in `API_USGS_PAT`, since every fetch reads that variable first and would never reach a key the prompt saved
+- The API rejects the key typed at the prompt
+- The key typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to set `API_USGS_PAT` instead
+- `~/.netrc` holds a line the standard library cannot read
+- Nothing answers the prompt
+- The API cannot be reached at all, or answers with another error
+
+```console
+tidemark login usgs [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the key, and exits 1 when the API rejects it, answers with another error, or cannot be reached. A clone with no key passes, since every request goes without one under a lower hourly limit* |
+
+Save a USGS Water Data API key to `~/.netrc` once, so every later request to the API sends it:
+
+```bash
+mise run data:login:usgs
+```
+
+Ask which source already supplies the key, without prompting and without writing anything:
+
+```bash
+tidemark login usgs --check
+```
+
 ### `tidemark pack`
 
 Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
-- `erddap.tar.zst`, every other gauge's manifest and ranges
+- `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS ERDDAP serves
+- `usgs.tar.zst`, every USGS gauge's manifest and ranges
 - `geoid.tar.zst`, the GEOID18 grid beside its manifest
 - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
 - `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest and every pass's part, from which a fetch reads their samples again
 
+The directory of each gauge and of each SWOT file travels with the `revisions.json` its fetches wrote, wherever they replaced a range or a pass once its source revised it.
+
 Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy shared onward to carry, which no seed moves into `data/`. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
-Where any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. Otherwise it removes every tar and piece an earlier pack left in `data/packs/`, then draws a bar with no count while each tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one.
+Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, meaning the fingerprint of each record whose files it holds, the text of its credits, the digest of the code writing it, and the version of zstd. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
+
+Where any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar.
 
 ```console
 tidemark pack
@@ -424,9 +501,9 @@ mise run data:pack
 
 ### `tidemark present`
 
-Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.
+Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.
 
-Closes on `Built` or `Kept` beside the build's folder, over a ledger naming how many files the build read. Exits 1 where the package holds no such talk, where the site's packages are not installed, or where the build fails, printing Vite's output above the failure line.
+Closes on `Built` or `Kept` beside the build's folder, over a ledger naming how many files the build read. Exits 1 where the package holds no such talk, where the site's packages are not installed, where the build fails, printing Vite's output above the failure line, or where `--slide` names a slide or a beat the talk does not hold.
 
 ```console
 tidemark present [OPTIONS] NAME
@@ -436,6 +513,7 @@ tidemark present [OPTIONS] NAME
 |---|---|---|---|
 | `NAME` | Text | Required | *The talk to play, by its folder under `docs/classroom/presentations/`* |
 | `--rebuild` | No value | Off | *Build the talk even where its build is current* |
+| `--slide` | Text | Optional | *The place to open the talk at, as `<slide>.<beat>` counted from one, or a slide alone at its first beat* |
 
 Play the 1.0 talk, building it first where it is out of date:
 
@@ -449,11 +527,17 @@ Build the talk again before playing it:
 tidemark present 1.0 --rebuild
 ```
 
+Open the talk at the second beat of its seventh slide:
+
+```bash
+tidemark present 1.0 --slide 7.2
+```
+
 ### `tidemark run`
 
-Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
+Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.
 
-Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed and the tables it saved into the run's directory.
+Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed, the steps it read back, and the tables it saved into the run's directory.
 
 Prints a failure line for each name the graph declares no step for, over a line listing the steps it does declare, and exits 1 without computing or recording anything.
 
@@ -476,7 +560,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
 | `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 2 km grid, bounding `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
 | `--reduction` | One of `clipped`, `median` | Default `median` | *How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take* |
-| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water* |
+| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water* |
 | `--resamples` | A whole number | Default `1000` | *The resamples the bootstrap draws of each pass's samples, 1,000 by default and at least 2, since the standard error of one resample is undefined* |
 | `--seed` | A whole number | Default `0` | *The seed the bootstrap's random draws start from, so a run draws the same resamples every time* |
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin` | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
@@ -500,7 +584,7 @@ tidemark run looks
 
 Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
-A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
+A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
 A rebuild also writes `parts.json` beside the tables, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them.
 
@@ -526,3 +610,11 @@ mise run data:schedule -- --check
 ```
 
 <!-- /tidemark-commands -->
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
+
+[^hohonu2026]: Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.

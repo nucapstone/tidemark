@@ -47,8 +47,8 @@ runs:
         installs=$(mise x -- bun pm cache --cwd docs) || installs=""
         [[ -n "$installs" ]] || { echo "::error::Bun's cache directory resolved to nothing, which would stop caching silently"; exit 1; }
         {
-          echo "key=bun-$RUNNER_OS-$LOCK"
-          echo "fallback=bun-$RUNNER_OS-"
+          echo "key=bun-$RUNNER_OS-$RUNNER_ARCH-$LOCK"
+          echo "fallback=bun-$RUNNER_OS-$RUNNER_ARCH-"
           echo "path=$installs"
         } >> "$GITHUB_OUTPUT"
 

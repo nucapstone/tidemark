@@ -1,6 +1,6 @@
 import { SCENES }               from '../../data/drawings.ts'
 import { HOLDINGS, servicesOf } from '../../data/holdings.ts'
-import * as svg                 from '../../drawing/svg.ts'
+import * as svg                 from '@tidemark/kit/drawing'
 import { type Drawing, rooted } from '../frame/kit.ts'
 import type { Lettering }       from '../frame/lettering.ts'
 

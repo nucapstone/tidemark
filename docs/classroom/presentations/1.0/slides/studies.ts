@@ -8,10 +8,10 @@
  * its error once the gauges' offsets are removed as its chips give way to one
  * saying so.
  */
-import reports from '../../../../.vitepress/lib/rendered/reported.json' with { type: 'json' }
+import * as svg       from '@tidemark/kit/drawing'
+import { cubicInOut } from '@tidemark/kit/drawing'
 
-import * as svg              from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut }        from '../../../../.vitepress/lib/shared/drawing/timing.ts'
+import reports               from '../../../../.vitepress/lib/rendered/reported.json' with { type: 'json' }
 import { dot }               from '../../../../.vitepress/lib/shared/front/cycle/marks.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import { BOX }               from '../../stage/schemas.ts'

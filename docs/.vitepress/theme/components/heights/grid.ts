@@ -1,6 +1,6 @@
+import * as svg          from '@tidemark/kit/drawing'
 import { type VNode, h } from 'vue'
 
-import * as svg     from '../../../lib/shared/drawing/svg.ts'
 import * as pass    from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }  from '../../../lib/shared/heights/schemas.ts'
 import * as palette from '../../../lib/shared/identity/palette.ts'

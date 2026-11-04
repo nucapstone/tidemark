@@ -1,7 +1,7 @@
+import * as svg            from '@tidemark/kit/drawing'
 import { randomLcg }       from 'd3-random'
 import type { JSXElement } from 'satori/jsx'
 
-import * as svg                                  from '../drawing/svg.ts'
 import { PALETTE }                               from '../identity/palette.ts'
 import { at, blur, box, faded, mix, mono, stop } from './elements.ts'
 import { type Halo, PREVIEW, TONES }             from './schemas.ts'

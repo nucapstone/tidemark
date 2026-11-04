@@ -74,9 +74,14 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back |
 | `opendap` | *PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `shipyard:cpuset` | *On Linux and WSL 2, the user's own systemd delegates the `cpuset` and `memory` controllers, so the pod `shipyard:serve` starts can limit both, and a machine without Podman passes* | Write `[Service]` and `Delegate=memory pids cpu cpuset` into `/etc/systemd/system/user@.service.d/delegate.conf` with `sudo`, then log out and back in, as Podman's troubleshooting guide sets out for a rootless container's CPU limits |
+| `shipyard:engine` | *On Linux and WSL 2, the distro's Podman engine answers, and `/etc/subuid` and `/etc/subgid` each give the user the range of IDs a rootless container maps, and a machine without Podman passes* | Run `sudo apt install -y podman` for Ubuntu's engine, and where either file lists no range for the user, run `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER"`, as Podman's rootless tutorial sets out |
+| `shipyard:inhibit` | *On Linux and WSL 2, `systemd-inhibit` is installed, which `shipyard:serve` holds the distro awake through while it has a job of its own queued or running, and a machine without Podman passes* | Run `sudo apt install -y systemd`, the Ubuntu package that installs `systemd-inhibit`, as Ubuntu's manual page for the command names it |
+| `shipyard:wsl` | *On WSL 2, the distro's `/etc/wsl.conf` turns interop and automount off, so neither a Windows program nor a Windows drive is within reach of the distro a runner's container runs in, and a machine without Podman passes* | Write `[interop]` and `[automount]` into `/etc/wsl.conf` with `sudo`, each holding `enabled = false`, then run `wsl.exe --shutdown` from Windows and open the distro again |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
+| `usgs` | *The USGS Water Data API answers, so a fetch can read each USGS gauge's water levels and a catalog rebuild its monitoring location* | Check https://api.waterdata.usgs.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog`, and where a fetch names the hourly limit on requests, rerun once the seconds it names have passed, or save an API key with `mise run data:login:usgs`, which raises that limit |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, which rebuild `.venv` on the interpreter `mise` pins, since `uv sync` alone keeps a `.venv` whose interpreter still meets `requires-python` |
-| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |
+| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, rules, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |
 
 <!-- /tidemark-checks -->
 
@@ -103,6 +108,21 @@ mise run data:login:earthdata
 When none of the three is set, the task prompts for a username and password, offering the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill, and refusing an entry holding nothing but whitespace. It checks what was typed against Earthdata before anything reaches disk, then writes that entry, changing no other line of `~/.netrc`, and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt.
 
 A new entry goes ahead of a `default` entry, which the [GNU Inetutils manual's description of the file](https://www.gnu.org/software/inetutils/manual/html_node/The-_002enetrc-file.html) places after every `machine` entry. The task closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), the subcommand behind the task, lists each way the login can fail.
+
+## Save a USGS Key
+
+The USGS Water Data API answers without a key up to an hourly limit on each address, which one whole fetch of every USGS gauge can spend, whereas a free [API key](https://api.waterdata.usgs.gov/docs/ogcapi/keys/) raises that limit. Its [signup form](https://api.waterdata.usgs.gov/signup/) asks for a first name, a last name, and an email address, beside an optional description of the use and the terms, then shows the key and emails it, usable at once. Each request to the API sends the key in its `X-Api-Key` header, read from the first of these holding one:
+
+1. The `API_USGS_PAT` variable, which USGS's own Python and R clients read, so one `export API_USGS_PAT=...` serves all three
+2. The `api.waterdata.usgs.gov` entry in `~/.netrc`
+
+After signing up, log in once:
+
+```bash
+mise run data:login:usgs
+```
+
+The task prompts for the key without showing it, asks the API for one monitoring location with it, and only then writes that entry. [`tidemark login usgs`](commands.md#tidemark-login-usgs), the subcommand behind the task, lists each way the login can fail.
 
 ## Save the AVISO+ Login
 

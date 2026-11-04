@@ -1,10 +1,8 @@
+import { DURATIONS, clamp }     from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import session from '../../../lib/rendered/session.json' with { type: 'json' }
-
-import { clamp }     from '../../../lib/shared/drawing/svg.ts'
-import { DURATIONS } from '../../../lib/shared/drawing/timing.ts'
-import * as replay   from '../../../lib/shared/install/replay.ts'
+import session     from '../../../lib/rendered/session.json' with { type: 'json' }
+import * as replay from '../../../lib/shared/install/replay.ts'
 
 const NOTE = 'A new terminal opens next.'
 

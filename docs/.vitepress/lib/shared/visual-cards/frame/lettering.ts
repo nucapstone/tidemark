@@ -1,4 +1,4 @@
-import * as svg                            from '../../drawing/svg.ts'
+import * as svg                            from '@tidemark/kit/drawing'
 import type { Kind }                       from '../../identity/faces.ts'
 import type { Typeface, Fitting, Setting } from '../../preview/type.ts'
 

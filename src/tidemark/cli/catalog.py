@@ -13,7 +13,12 @@ from tidemark.identity.terminal import Guide, Unit
 def catalog(*, check: bool = False) -> int:
     """
     Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS
-    metadata API, and the Hohonu dashboard.
+    metadata API, the Hohonu dashboard, and the USGS Water Data API.
+
+    A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88
+    offset from its CO-OPS bench mark sheet, NGS's Data Explorer, and
+    NOAA's VDatum, and a USGS gauge whose gage datum no survey set takes the
+    altitude USGS records for it.
 
     A rebuild prints a notice line for each thing it could not read or
     settle, naming the gauge, or the column the table lost, beside the

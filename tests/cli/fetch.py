@@ -7,22 +7,20 @@ each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 and the closing each of the two prints once it fetches or keeps.
 """
 
-from collections.abc    import Callable, Iterable
+from collections.abc    import Callable, Iterable, Sequence
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, kin, ledger, listed
+from common.granules    import Archive, kin, ledger, listed, result
 from common.midas       import line
 from common.releases    import Releasing, tarred
-from common.series      import saved_levels, utc, whole_month
-from common.services    import Answered, Answering
-from concurrent.futures import Executor, Future
+from common.series      import fresh, saved_levels, utc, whole_month
+from common.services    import Answered, Answering, usgs_feature
 from datetime           import date
 from hashlib            import sha256
 from pathlib            import Path
-from polars             import read_parquet
+from polars             import DataFrame, read_parquet
 from pyarrow            import ArrowInvalid
 from pytest             import MonkeyPatch, fixture, mark, param
-from pytest_subprocess  import FakeProcess
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -35,16 +33,18 @@ from unittest.mock      import MagicMock, Mock, call
 from tidemark.cli               import fetch, login
 from tidemark.cli.fetch         import estimated
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY
+from tidemark.gauges.exceptions import Unreferenced
+from tidemark.gauges.frames     import Instant, KEY
 from tidemark.gauges.ranges     import Extent, Range
-from tidemark.gauges.schemas    import Fetched
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
+from tidemark.gauges.schemas    import UsgsLocation
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
+from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Fingerprint, Store
+from tidemark.storage.store     import Evidence, Fingerprint, Replacements, Store
 from tidemark.swot.origins      import Origins
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
@@ -52,8 +52,7 @@ type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]
 type Searching = Callable[..., None]
 # `MEYA` is the one line of NGL's table every case fetching or seeding a download
-# reads, and `UNRELEASED` is the notice a NOAA fetch prints where `release` answers
-# as `gh` does for a repository that has published no release.
+# reads.
 MEYA = line(
     latitude  = 43.6,
     longitude = -70.2,
@@ -61,10 +60,6 @@ MEYA = line(
     span      = 0.0,
     station   = "MEYA",
     up        = 0.0
-)
-UNRELEASED = (
-    "Notice ▌ coops.tar.zst no NOAA month seeded, since no release the repository "
-    "has published carries coops.tar.zst"
 )
 
 
@@ -123,13 +118,14 @@ def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> C
 def fetching(
     landing     : Store,
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess
+    release     : Releasing
 ) -> list[Asked]:
     """
-    Stands in for each gauge's fetch from the ERDDAP and for the months a
-    NOAA station asks for and saves, so the command runs without a request
-    reaching either service, with every fetch landing under the test's own
-    data root.
+    Stands in for each gauge's fetch from the ERDDAP or from the USGS Water
+    Data API, for the gage datum each USGS gauge is noted for, which no
+    case reads as unsurveyed, and for the months a NOAA station asks for and
+    saves, so the command runs without a request reaching any service, with
+    every fetch landing under the test's own data root.
 
     Returns:
         The station and the refresh each fetch was given, in the order the
@@ -145,34 +141,29 @@ def fetching(
         asked.append((series.station, refresh))
         return landed(series)
 
-    def months(series: CoopsSeries, *, refresh: bool) -> list[Range]:
+    def months(series: CoopsSeries, *, refresh: bool) -> list[Month]:
         """
         Records what `series` was asked with and names one month for it.
         """
         asked.append((series.station, refresh))
-        return [whole_month(2025, 6)]
+        return fresh(whole_month(2025, 6))
 
-    def sent(
-        self     : CoopsSeries,
-        months   : Iterable[Range],
-        requests : Executor
-    ) -> list[Future[Range]]:
+    def save(
+        self   : CoopsSeries,
+        months : Sequence[Month],
+        track  : Callable[[Sequence[Month]], Iterable[Month]] = iter
+    ) -> Fetch:
         """
-        Hands back each month it is handed through `requests`, sending none.
+        Hands each month it is handed to `track`, sending none, and returns
+        a fetch of the station that added one reading for each.
         """
-        return [requests.submit(lambda month: month, month) for month in months]
-
-    def save(self: CoopsSeries, answers: Iterable[Future[Range]]) -> Fetch:
-        """
-        Reads each month it is handed and returns a fetch of the station
-        that added one reading for each.
-        """
-        return landed(self, added=len([each.result() for each in answers]))
+        return landed(self, added=len([*track(months)]))
 
     monkeypatch.setattr(CoopsSeries, "months", months)
     monkeypatch.setattr(CoopsSeries, "save", save)
-    monkeypatch.setattr(CoopsSeries, "sent", sent)
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
+    monkeypatch.setattr(UsgsSeries, "fetch", fetch)
+    monkeypatch.setattr(UsgsSeries, "unsurveyed", None)
 
     return asked
 
@@ -209,7 +200,7 @@ def listing(
     data        : Store,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,
-    release     : FakeProcess
+    release     : Releasing
 ) -> Searching:
     """
     Answers the search with the passes given, the two in `granules` unless a
@@ -273,18 +264,20 @@ def estimate(result: CliRun) -> str:
     is the notice naming about how long its months from NOAA take, as one
     line, or nothing where it prints none.
     """
-    return result.unwrapped.partition("gauge fetched from to")[0].strip()
+    return result.unwrapped.partition("gauge fetched new revised from to")[0].strip()
 
 
 def landed(series: Series, *, added: int = 1) -> Fetch:
     """
     Writes a fetch of `series` that added `added` readings to a series
-    holding none before it.
+    holding none before it, in one range new to it and none revised.
     """
     return Fetch(
         added     = added,
         directory = series.directory,
-        extent    = Extent(first=None, last=None, rows=added),
+        extent    = Extent(rows=added),
+        new       = 1,
+        revised   = 0,
         station   = series.station
     )
 
@@ -319,6 +312,64 @@ def packing(
     return subsets
 
 
+def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
+    fetching: list[Asked]
+):
+    """
+    Asserts that each gauge named on the command line is fetched once,
+    however often it is named, with the refresh the flag gives, a NOAA
+    station through the months it asks for, and that the row each fetch
+    lands as prints under the column names in the order the gauges were
+    first named, every gauge fetched from the ERDDAP ahead of every USGS
+    gauge and every USGS gauge ahead of every NOAA station, each naming its
+    readings, its ranges fetched new, and its ranges replaced as revised,
+    above the totals.
+    """
+    result = invoke(
+        "fetch",
+        "gauges",
+        "NWLON_8418150",
+        "USGS_tide_Saco_ME",
+        "Hohonu_tide_Bath_ME",
+        "USGS_tide_Saco_ME",
+        "--refresh"
+    )
+
+    assert result.code == 0
+    assert " ".join(
+        f"Fetched {station} 1 1 0"
+        for station in ("Hohonu_tide_Bath_ME", "USGS_tide_Saco_ME", "NWLON_8418150")
+    ) in result.unwrapped
+    assert search(
+        r" 3 3 0 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
+        result.unwrapped
+    )
+    assert sorted(fetching) == [
+        ("Hohonu_tide_Bath_ME", True),
+        ("NWLON_8418150", True),
+        ("USGS_tide_Saco_ME", True)
+    ]
+
+
+def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
+    catalog  : Catalog,
+    fetching : list[Asked]
+):
+    """
+    Asserts that a name the station catalog does not list exits 1 on a
+    failure line naming it, over the gauges the catalog does list, and that
+    nothing is fetched, not even the names the catalog lists.
+    """
+    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
+        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
+    )
+    assert fetching == []
+
+
 @mark.parametrize(
     "failure",
     [
@@ -332,8 +383,9 @@ def packing(
 @mark.parametrize(
     "kind, method, station",
     [
-        param(ErddapSeries, "fetch", "USGS_tide_Saco_ME", id="erddap"),
-        param(CoopsSeries, "months", "NWLON_8418150", id="noaa")
+        param(ErddapSeries, "fetch", "Greenstream_tide_ME_BKS", id="erddap"),
+        param(CoopsSeries, "months", "NWLON_8418150", id="noaa"),
+        param(UsgsSeries, "fetch", "USGS_tide_Saco_ME", id="usgs")
     ]
 )
 @mark.usefixtures("fetching")
@@ -348,10 +400,10 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     Asserts that a gauge whose fetch the server refused, or answered with a
     file that is not Parquet, is named on a failure line of its own, beside
     the fetch that tries it again, while every other gauge is still fetched
-    and printed, a NOAA station's as much as one fetched from the ERDDAP,
-    and that the command then exits 1.
+    and printed, a NOAA station's and a USGS gauge's as much as one fetched
+    from the ERDDAP, and that the command then exits 1.
     """
-    def fail(series: CoopsSeries | ErddapSeries, **_: object) -> Fetch:
+    def fail(series: CoopsSeries | ErddapSeries | UsgsSeries, **_: object) -> Fetch:
         """
         Fails the fetch of the gauge `station` names as its service did, and
         fetches any other.
@@ -405,7 +457,7 @@ def test_fetch_names_how_long_noaa_takes_before_asking_for_stations_holding_noth
     )
 
     assert estimate(result) == (
-        f"{UNRELEASED} Notice ▌ CO-OPS 2 months to fetch, about 0:01:00"
+        f"{unreleased(Pack.COOPS)} Notice ▌ CO-OPS 2 months to fetch, about 0:01:00"
     )
 
 
@@ -426,7 +478,7 @@ def test_fetch_names_how_long_noaa_takes_where_any_station_holds_nothing(
     )
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8418150", "8419317")) == (
-        f"{UNRELEASED} Notice ▌ CO-OPS 2 months to fetch, about 0:01:00"
+        f"{unreleased(Pack.COOPS)} Notice ▌ CO-OPS 2 months to fetch, about 0:01:00"
     )
 
 
@@ -451,7 +503,7 @@ def test_fetch_names_how_long_noaa_takes_once_a_station_records_another_request(
     manifest.write_text(manifest.read_text().replace('"stnd"', '"mllw"'))
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == (
-        f"{UNRELEASED} Notice ▌ CO-OPS 1 month to fetch, about 0:01:00"
+        f"{unreleased(Pack.COOPS)} Notice ▌ CO-OPS 1 month to fetch, about 0:01:00"
     )
 
 
@@ -463,16 +515,23 @@ def test_fetch_names_no_estimate_where_no_month_is_asked_for(monkeypatch: Monkey
     """
     monkeypatch.setattr(CoopsSeries, "months", lambda series, *, refresh: [])
 
-    assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == UNRELEASED
+    assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == unreleased(
+        pack = Pack.COOPS
+    )
 
 
 @mark.parametrize(
     "gauges, steps",
     [
         param(
-            ["USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME"],
+            ["Greenstream_tide_ME_BKS", "Hohonu_tide_Bath_ME"],
             [("Fetching", 2, Unit.GAUGE)],
             id = "erddap"
+        ),
+        param(
+            ["USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME"],
+            [("Seeding", None, None), ("Fetching", 2, Unit.GAUGE)],
+            id = "usgs"
         ),
         param(
             ["Hohonu_tide_Bath_ME", "NWLON_8418150"],
@@ -495,67 +554,47 @@ def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
     Asserts that the bar a gauge fetch draws counts every gauge it fetches
     under `Fetching`, beside a second row counting the months it asks NOAA
     for wherever it asks for any, after waiting under `Seeding` while the
-    newest release is read wherever it fetches a NOAA station.
+    newest release is read wherever it fetches a NOAA station or a USGS
+    gauge.
     """
     invoke("fetch", "gauges", *gauges)
 
     assert opened == steps
 
 
-def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
-    fetching: list[Asked]
+def test_fetch_seeds_the_ranges_each_usgs_gauge_lacks_from_the_newest_release(
+    answering : Answering,
+    catalog   : Catalog,
+    clone     : Store,
+    fetching  : list[Asked],
+    released  : Releasing,
+    tmp_path  : Path
 ):
     """
-    Asserts that each gauge named on the command line is fetched once,
-    however often it is named, with the refresh the flag gives, a NOAA
-    station through the months it asks for, and that the row each fetch
-    lands as prints under the column names in the order the gauges were
-    first named, every gauge fetched from the ERDDAP ahead of every NOAA
-    station.
+    Asserts that a fetch of a USGS gauge holding nothing seeds each range
+    the newest release holds for it under the request its monitoring
+    location gives, prints the release, how long ago it was published, and
+    how many ranges it seeded, and then fetches the gauge.
     """
-    result = invoke(
-        "fetch",
-        "gauges",
-        "NWLON_8418150",
-        "USGS_tide_Saco_ME",
-        "Hohonu_tide_Bath_ME",
-        "USGS_tide_Saco_ME",
-        "--refresh"
+    (saco,) = catalog.series("USGS_tide_Saco_ME")
+    covered = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
+    answering(
+        UsgsLocation,
+        *[Answered(body=usgs_feature(saco.usgs_id))] * 2
     )
-
-    assert result.code == 0
-    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
-        f"  Fetched   {station:<19}{' ' * 12}1"
-        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
-    ]
-    assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
-        result.unwrapped
+    saco.ranges.prepare(saco.request)
+    DataFrame({"time": [utc(2025, 6, 1)]}, schema={"time": Instant}).write_parquet(
+        saco.directory / covered.name
     )
-    assert sorted(fetching) == [
-        ("Hohonu_tide_Bath_ME", True),
-        ("NWLON_8418150", True),
-        ("USGS_tide_Saco_ME", True)
-    ]
+    tar = tarred(Pack.USGS, saco.directory, directory=tmp_path, root=clone.root)
+    rmtree(saco.directory)
+    released(carried={Pack.USGS: tar})
 
-
-def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
-    catalog  : Catalog,
-    fetching : list[Asked]
-):
-    """
-    Asserts that a name the station catalog does not list exits 1 on a
-    failure line naming it, over the gauges the catalog does list, and that
-    nothing is fetched, not even the names the catalog lists.
-    """
-    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
-
-    assert result.code == 1
-    assert result.reported == (
-        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
-        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
+    assert estimate(invoke("fetch", "gauges", "USGS_tide_Saco_ME")) == (
+        "Seeded 1 USGS range from release 0.4.0, published 2 days ago"
     )
-    assert fetching == []
+    assert saco.ranges.held == [covered]
+    assert fetching == [("USGS_tide_Saco_ME", False)]
 
 
 def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
@@ -571,6 +610,27 @@ def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
     assert sorted(fetching) == [
         (station, False) for station in sorted(catalog.stations[KEY])
     ]
+
+
+def test_fetching_refuses_when_earthdata_lists_no_pass(
+    data    : Store,
+    listing : Searching
+):
+    """
+    Asserts that a search listing no pass over the box around the gauges
+    writes nothing and exits 1 on a failure line for each file naming its
+    reach and the setting that names the collection.
+    """
+    listing([])
+    result = invoke("fetch", "swot")
+
+    assert result.code == 1
+    assert result.reported == " ".join(
+        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
+        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    )
+    assert not (data.root / "swot").exists()
 
 
 @mark.usefixtures("listing", "threaded")
@@ -1035,9 +1095,155 @@ def test_a_gnss_refresh_reads_no_release(released: Releasing):
     Asserts that `tidemark fetch gnss --refresh` asks NGL for its newest
     table without reading any release, as the pull before a pack runs it.
     """
-    process = released()
+    released()
 
-    assert (invoke("fetch", "gnss", "--refresh").code, list(process.calls)) == (0, [])
+    assert (invoke("fetch", "gnss", "--refresh").code, list(released.calls)) == (0, [])
+
+
+@mark.parametrize(
+    "held",
+    [param(True, id="holding-the-grid"), param(False, id="lacking-the-grid")]
+)
+@mark.usefixtures("data")
+def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
+    answering   : Answering,
+    held        : bool,
+    monkeypatch : MonkeyPatch,
+    release     : Releasing
+):
+    """
+    Asserts that `tidemark fetch geoid --refresh` downloads the grid from
+    PROJ's CDN, again where the directory holds it and without the seed a
+    fetch lacking it takes otherwise, checking its digest, and closes on
+    `Fetched` without reading any release, where the stand-in for PROJ's CDN
+    holds one answer alone.
+    """
+    grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
+    monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
+
+    if held:
+        Store.prepare(grid.directory, grid)
+        grid.write(b"grid")
+
+    answering(Fetched, Answered(content=b"grid"))
+
+    result = invoke("fetch", "geoid", "--refresh")
+
+    assert (result.code, result.output.split()[0], list(release.calls)) == (
+        0, "Fetched",
+        []
+    )
+
+
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 2, id="holding-every-pass"),
+        param(False, 2, 0, id="holding-no-pass")
+    ]
+)
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
+    archive   : Archive,
+    fetched   : int,
+    granules  : list[Granule],
+    held      : bool,
+    refreshed : int,
+    release   : Releasing
+):
+    """
+    Asserts that `tidemark fetch swot --refresh` reads no release, whether
+    the directories hold every listed pass or none, where a fetch holding
+    none seeds from one otherwise, and downloads every pass of both files,
+    counting each as fetched again where it was held and new where it was
+    not.
+    """
+    if held:
+        invoke("fetch", "swot")
+        archive.asked.clear()
+        release.calls.clear()
+
+    result = invoke("fetch", "swot", "--refresh")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert len(archive.asked) == 2 * len(granules)
+    assert search(
+        fetches(
+            expert = closing(
+                fetched   = fetched,
+                refreshed = refreshed,
+                samples   = 12,
+                variant   = Variant.EXPERT
+            ),
+            seeded     = (),
+            unsmoothed = closing(
+                fetched   = fetched,
+                refreshed = refreshed,
+                samples   = 24,
+                variant   = Variant.UNSMOOTHED
+            )
+        ),
+        result.unwrapped
+    )
+
+
+@mark.usefixtures("archive", "threaded")
+def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
+    data    : Store,
+    listing : Searching,
+    release : Releasing
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch kept,
+    the next fetch keeps the newer file in place of the older one, counts
+    it as replaced in the Expert file's ledger, and records it among the
+    replacements beside the older file it removed, on the evidence of its
+    product counter.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+
+    fetched = invoke("fetch", "swot", "--variant", "expert")
+    subset  = Subset.over(variant=Variant.EXPERT)
+
+    assert fetched.code == 0
+    assert ledger(
+        fetched  = 0,
+        listed   = 1,
+        replaced = 1,
+        samples  = 6
+    ) in fetched.unwrapped
+    assert [part.name for part in subset.passes] == [newer.name]
+    assert [
+        (each.evidence, each.revised, each.replaced)
+        for each in Replacements.read(subset.directory).root
+    ] == [(Evidence.COUNTER, newer.name, older.name)]
+
+
+@mark.usefixtures("data", "release", "threaded")
+def test_a_newer_file_that_fails_to_download_records_no_replacement(
+    archive : Archive,
+    listing : Searching
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch
+    kept and that file fails to download, the fetch exits 1 and records no
+    replacement, since no part takes the older one's place.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+    archive.failing = {newer.name}
+
+    assert (
+        invoke("fetch", "swot", "--variant", "expert").code,
+        Replacements.read(Subset.over(variant=Variant.EXPERT).directory).root
+    ) == (1, [])
 
 
 @mark.usefixtures("data")
@@ -1061,25 +1267,15 @@ def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_download
     assert grid.path.read_bytes() == b"grid"
 
 
-def test_fetching_refuses_when_earthdata_lists_no_pass(
-    data    : Store,
-    listing : Searching
-):
+def unreleased(pack: Pack) -> str:
     """
-    Asserts that a search listing no pass over the box around the gauges
-    writes nothing and exits 1 on a failure line for each file naming its
-    reach and the setting that names the collection.
+    Writes the notice a seed prints where no release the repository has
+    published carries the tar of `pack`.
     """
-    listing([])
-    result = invoke("fetch", "swot")
-
-    assert result.code == 1
-    assert result.reported == " ".join(
-        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
-        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
-        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    return (
+        f"Notice ▌ {pack.asset} no {pack.named(1)} seeded, since no release the "
+        f"repository has published carries {pack.asset}"
     )
-    assert not (data.root / "swot").exists()
 
 
 @mark.usefixtures("archive", "listing", "threaded")
@@ -1260,14 +1456,69 @@ def test_a_level_that_fails_to_list_leaves_the_other_fetched(catalogued: MagicMo
     )
 
 
+@mark.usefixtures("fetching")
+def test_fetch_names_each_usgs_gauge_whose_gage_datum_no_survey_set(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a USGS gauge whose gage datum no survey set is named on a
+    notice above the ledger before its series is fetched, and the gauge is
+    then fetched like any other.
+    """
+    monkeypatch.setattr(
+        UsgsSeries,
+        "unsurveyed",
+        Notice(item="USGS_tide_Saco_ME", reason="gage datum at 0.0 ft above NAVD 88")
+    )
+    result = invoke("fetch", "gauges", "USGS_tide_Saco_ME")
+
+    assert result.code == 0
+    assert estimate(result) == (
+        "Notice ▌ USGS_tide_Saco_ME gage datum at 0.0 ft above NAVD 88 "
+        f"{unreleased(Pack.USGS)}"
+    )
+    assert "Fetched USGS_tide_Saco_ME 1" in result.unwrapped
+
+
+@mark.usefixtures("fetching")
+def test_fetch_names_a_usgs_gauge_off_navd88_and_fetches_every_other(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a USGS gauge whose monitoring location records its altitude
+    on a datum other than NAVD 88 is named on a failure line of its own and
+    never fetched, while every other gauge is, and that the command then
+    exits 1.
+    """
+    def refuse(series: UsgsSeries) -> Notice | None:
+        """
+        Refuses the gauge's gage datum as `UsgsRequest.from_location` does.
+        """
+        raise Unreferenced("USGS-432742070225401 records its altitude on NGVD29")
+
+    fetched = Mock()
+    monkeypatch.setattr(UsgsSeries, "unsurveyed", property(refuse))
+    monkeypatch.setattr(UsgsSeries, "fetch", fetched)
+    result = invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+
+    assert result.code == 1
+    fetched.assert_not_called()
+    assert result.reported == (
+        "Failed ▌ USGS_tide_Saco_ME USGS-432742070225401 records its altitude on "
+        "NGVD29 · "
+        "mise run data:fetch:gauges -- USGS_tide_Saco_ME"
+    )
+    assert "Fetched Hohonu_tide_Bath_ME 1" in result.unwrapped
+
+
 @mark.parametrize(
     "flags, day, line",
     [
-        param([], 7, UNRELEASED, id="a week behind"),
+        param([], 7, unreleased(Pack.COOPS), id="a week behind"),
         param(
             [],
             8,
-            f"{UNRELEASED} Notice ▌ CO-OPS 1 month to fetch, about 0:01:00",
+            f"{unreleased(Pack.COOPS)} Notice ▌ CO-OPS 1 month to fetch, about 0:01:00",
             id = "past a week behind"
         ),
         param(
@@ -1310,13 +1561,17 @@ def test_fetch_fetches_every_gauge_and_every_month_at_once(
     pools       : Mock
 ):
     """
-    Asserts that the gauges fetched from the ERDDAP and the NOAA stations
-    go through one pool holding a thread for each gauge, every ERDDAP fetch
-    waiting for every other to start before any finishes, and the months the
-    stations ask for through a second pool holding a thread for each month.
+    Asserts that the gauges fetched from the ERDDAP, the USGS gauges, and
+    the NOAA stations go through one pool holding a thread for each gauge,
+    every ERDDAP fetch waiting for every other to start before any finishes,
+    whereas each station's months go through a fan-out of its own, which the
+    stand-in for its fetch opens none of.
     """
-    gauges = [*catalog.low_cost[KEY][:4], "NWLON_8418150", "8419317"]
-    met    = Barrier(4, timeout=10)
+    gauges = [
+        *catalog.low_cost[KEY][:4],
+        "NWLON_8418150", "8419317", "USGS_tide_Saco_ME"
+    ]
+    met = Barrier(4, timeout=10)
 
     def fetch(series: ErddapSeries, **_) -> Fetch:
         """
@@ -1329,7 +1584,7 @@ def test_fetch_fetches_every_gauge_and_every_month_at_once(
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     assert invoke("fetch", "gauges", *gauges).code == 0
-    assert pools.call_args_list == [call(6), call(2)]
+    assert pools.call_args_list == [call(7)]
 
 
 @mark.parametrize(
@@ -1393,31 +1648,6 @@ def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
     assert not list(stations[0].store.root.rglob(Credit.path))
 
 
-@mark.usefixtures("fetching")
-def test_fetch_under_refresh_reads_no_release(release: FakeProcess):
-    """
-    Asserts that a fetch under `--refresh` seeds nothing and reads no
-    release, since it asks NOAA for every month again.
-    """
-    invoke("fetch", "gauges", "--refresh", "NWLON_8418150")
-
-    assert not release.calls
-
-
-def unseeded(*variants: Variant) -> str:
-    """
-    Writes the notice the seed of each Level 2 file `variants` names prints
-    where `release` answers as `gh` does for a repository that has published
-    no release, as `CliRun.unwrapped` reads them.
-    """
-    return " ".join(
-        f"Notice ▌ {Subset.packs[variant].asset} no Level 2 {variant} pass seeded, "
-        "since no release the repository has published carries "
-        f"{Subset.packs[variant].asset}"
-        for variant in variants
-    )
-
-
 @mark.usefixtures("listing", "threaded")
 def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     archive  : Archive,
@@ -1468,10 +1698,10 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     time_machine.move_to(utc(2025, 6, 3), tick=False)
     tar = tmp_path / Pack.COOPS.asset
     tar.write_bytes(b"tar")
-    process = released(carried={Pack.COOPS: [tar]}, days=5)
+    released(carried={Pack.COOPS: [tar]}, days=5)
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == ""
-    assert [command[:3] for command in process.calls] == [
+    assert [command[:3] for command in released.calls] == [
         ["gh", "release", "list"],
         ["gh", "release", "view"]
     ]
@@ -1503,15 +1733,42 @@ def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
     )
 
 
+@mark.parametrize(
+    "arguments",
+    [
+        param(
+            ["--refresh", "NWLON_8418150", "USGS_tide_Saco_ME"],
+            id = "under refresh"
+        ),
+        param(
+            ["Hohonu_tide_Bath_ME", "Greenstream_tide_ME_BKS"],
+            id = "only erddap gauges"
+        )
+    ]
+)
 @mark.usefixtures("fetching")
-def test_fetching_the_erddap_gauges_alone_reads_no_release(release: FakeProcess):
+def test_fetch_reads_no_release_under_refresh_or_for_erddap_gauges_alone(
+    arguments : list[str],
+    release   : Releasing
+):
     """
-    Asserts that a fetch naming only gauges the NERACOOS ERDDAP serves seeds
-    nothing and reads no release, since those gauges stay out of the seed.
+    Asserts that a fetch under `--refresh`, which asks every source for
+    everything again, NOAA and the USGS among them, and a fetch naming only
+    gauges the NERACOOS ERDDAP serves, which stay out of the seed, seed
+    nothing and read no release.
     """
-    invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "USGS_tide_Saco_ME")
+    invoke("fetch", "gauges", *arguments)
 
     assert not release.calls
+
+
+def unseeded(*variants: Variant) -> str:
+    """
+    Writes the notice the seed of each Level 2 file `variants` names prints
+    where `release` answers as `gh` does for a repository that has published
+    no release, as `CliRun.unwrapped` reads them.
+    """
+    return " ".join(unreleased(Subset.packs[variant]) for variant in variants)
 
 
 def fetches(

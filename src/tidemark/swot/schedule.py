@@ -30,7 +30,7 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.logs     import pool
-from tidemark.identity.terminal import Computing, Item, Sheet, Unit
+from tidemark.identity.terminal import Item, Sheet, Unit
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.graph    import Graph
 from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
@@ -205,17 +205,12 @@ class Schedule(BaseModel, extra="forbid"):
         ]
 
     @classmethod
-    def computed(
-        cls,
-        config   : PipelineConfig | None = None,
-        progress : Computing | None      = None,
-        recorded : Origins | None        = None
-    ) -> Self:
+    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
         """
-        Computes every table from the passes the fetch kept, through the
-        analysis graph over `config`, or over the default each setting
-        declares, counting each node on the bar `progress` moves where it
-        is given.
+        Computes every table from the passes the fetch kept, through
+        `graph`, or through the analysis graph over the default each setting
+        declares, reading back each table the graph's cache keeps under the
+        same key.
 
         Where `recorded` names the parts the schedule was built from, the
         nadir tracks are read from those parts alone, on every processor
@@ -223,19 +218,18 @@ class Schedule(BaseModel, extra="forbid"):
         that step, so a store holding later passes rebuilds the schedule the
         record describes.
         """
-        subset    = cls.parts(config)
+        graph     = graph or Graph.over()
+        subset    = cls.parts(graph.config)
         overrides = {}
 
         if recorded and (names := recorded.named("schedule", subset)) is not None:
             with pool() as cores:
-                overrides["tracks"] = subset.tracks(cores, names)
+                overrides["tracks"] = subset.tracks(
+                    cores,
+                    [path for path in subset.passes if path.name in names]
+                )
 
-        return cls(
-            **Graph.over(config, progress=progress).compute(
-                *cls.model_fields,
-                overrides = overrides
-            )
-        )
+        return cls(**graph.compute(*cls.model_fields, overrides=overrides))
 
     @classmethod
     def destination(cls, table: str) -> Path:

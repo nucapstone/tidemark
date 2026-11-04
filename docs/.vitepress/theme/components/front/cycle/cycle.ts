@@ -1,14 +1,14 @@
-import { useFocusWithin, useResizeObserver, whenever }                       from '@vueuse/core'
+import { useDriven }                                   from '@tidemark/kit/motion'
+import { useFocusWithin, useResizeObserver, whenever } from '@vueuse/core'
 import { type Ref, type VNode, defineComponent, h, ref, shallowRef, useId } from 'vue'
 
-import { Frame }     from '../../../../lib/shared/front/cycle/frame.ts'
-import { Layout }    from '../../../../lib/shared/front/cycle/layout.ts'
-import { Network }   from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }     from '../../../../lib/shared/front/cycle/ruler.ts'
-import { useDriven } from '../../../controls/motion.ts'
-import { plate }     from './plate.ts'
-import { Playing }   from './playing.ts'
-import { side }      from './side.ts'
+import { Frame }   from '../../../../lib/shared/front/cycle/frame.ts'
+import { Layout }  from '../../../../lib/shared/front/cycle/layout.ts'
+import { Network } from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }   from '../../../../lib/shared/front/cycle/ruler.ts'
+import { plate }   from './plate.ts'
+import { Playing } from './playing.ts'
+import { side }    from './side.ts'
 
 const NETWORK = new Network()
 /**

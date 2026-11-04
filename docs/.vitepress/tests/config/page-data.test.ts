@@ -26,7 +26,7 @@ const page = (relativePath: string, frontmatter: Record<string, unknown> = {}) =
  * `frontmatter` and takes `description` where one is given.
  */
 const added = (file: string, frontmatter: Record<string, unknown> = {}, description?: string) =>
-  withPageData(page(file, frontmatter), import.meta.url, plates, cloned, description)
+  withPageData(page(file, frontmatter), import.meta.url, plates, cloned, {}, description)
 
 describe('what the configuration adds to a page', () => {
   it('lays the front page out as the home page, which is the one page with a layout', () => {

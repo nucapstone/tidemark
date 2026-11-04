@@ -3,8 +3,9 @@
  * `ticking` and paused while nothing is left to draw, and one clock for the
  * page, so the water runs on unbroken from one slide to the next.
  */
-import { ticking }   from '../../../.vitepress/lib/shared/drawing/frames.ts'
-import { useMotion } from '../../../.vitepress/theme/controls/motion.ts'
+import { useMotion } from '@tidemark/kit/motion'
+
+import { ticking } from '../../../.vitepress/lib/shared/drawing/frames.ts'
 
 /**
  * Whatever the loop draws on every frame, handed the frame's time.

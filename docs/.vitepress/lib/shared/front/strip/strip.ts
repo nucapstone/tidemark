@@ -1,12 +1,13 @@
-import { isLength }            from '../../drawing/letters.ts'
-import * as marks              from '../../drawing/marks.ts'
-import * as paint              from '../../drawing/paint.ts'
-import * as recorder           from '../../drawing/recorder.ts'
-import * as schemas            from '../../drawing/schemas.ts'
-import { floatsAt }            from './lanterns.ts'
-import * as stripSchemas       from './schemas.ts'
-import * as svg                from '../../drawing/svg.ts'
-import { easeOut, smoothstep } from '../../drawing/timing.ts'
+import * as svg                from '@tidemark/kit/drawing'
+import { easeOut, smoothstep } from '@tidemark/kit/drawing'
+
+import { isLength }      from '../../drawing/letters.ts'
+import * as marks        from '../../drawing/marks.ts'
+import * as paint        from '../../drawing/paint.ts'
+import * as recorder     from '../../drawing/recorder.ts'
+import * as schemas      from '../../drawing/schemas.ts'
+import { floatsAt }      from './lanterns.ts'
+import * as stripSchemas from './schemas.ts'
 
 interface Bead {
   cx    : number

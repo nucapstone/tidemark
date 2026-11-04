@@ -1,7 +1,7 @@
 import catalog                from '../../../rendered/stations.json' with { type: 'json' }
 import { CATALOG }            from '../../catalog/schemas.ts'
 import { TABLES, holdingOf }  from '../../data/holdings.ts'
-import * as svg               from '../../drawing/svg.ts'
+import * as svg               from '@tidemark/kit/drawing'
 import { type Drawing, rule } from '../frame/kit.ts'
 
 type Column = (typeof COLUMNS)[number]

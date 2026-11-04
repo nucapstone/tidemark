@@ -27,7 +27,7 @@ jobs:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, TOOLS: "aqua:lycheeverse/lychee bun node" }
     outputs         : { site-coverage: "${{ steps.attach.outputs.artifact-url }}" }
-    runs-on         : &ubuntu ubuntu-26.04
+    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     strategy:
@@ -50,6 +50,8 @@ jobs:
             name    : ⛓️ Links
           - command : mise run site:proof
             name    : 🪟 Served
+          - command : mise run site:axe
+            name    : 🛟 Access
           - command : mise run site:weigh
             name    : 🪨 Ballast
 
@@ -76,7 +78,7 @@ jobs:
     name            : ⚓ All Clear
     if              : always()
     needs           : check
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     steps:

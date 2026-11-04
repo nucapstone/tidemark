@@ -1,8 +1,8 @@
+import { vFit }                 from '@tidemark/kit/chrome'
 import type { PropType, VNode } from 'vue'
 import { computed, defineComponent, h, onMounted, ref, useId, withDirectives } from 'vue'
 
 import { type Reading, matches } from '../../../../lib/shared/command/readings.ts'
-import { vFit }                  from '../../../controls/fitting.ts'
 
 /**
  * What the rows tell the panel, the value a reader picks and the one they point

@@ -1,10 +1,10 @@
+import { Switch } from '@tidemark/kit/controls'
+import * as svg   from '@tidemark/kit/drawing'
 import { promiseTimeout, transition, usePreferredReducedMotion } from '@vueuse/core'
 import { type PropType, type VNode, defineComponent, h, onUnmounted, ref } from 'vue'
 
-import * as svg     from '../../../../lib/shared/drawing/svg.ts'
 import * as palette from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }  from '../../../../lib/shared/identity/schemas.ts'
-import { Switch }   from '../../../controls/switch.ts'
 
 /**
  * One series' example line on a chart, as the points it runs through beside
@@ -108,13 +108,14 @@ function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
  * place in the order and its hue's name, its own line drawn in its hue over
  * the rest.
  */
-function tile(name: palette.DeclaredName, on: boolean, place: number, flipped: (on: boolean) => void): VNode {
+export function tile(name: palette.DeclaredName, on: boolean, place: number, flipped: (on: boolean) => void): VNode {
   const { height, width } = WIDGETS.series.tile
   return h(Switch, {
     'class'       : 'tm-series-tile',
     'on'          : on,
     'onUpdate:on' : flipped,
-    'style'       : { '--tm-switch-hue': palette.swatch(name) }
+    'style'       : { '--tm-switch-hue': palette.swatch(name) },
+    'tile'        : true
   }, () => [
     h('span', { class: 'tm-caps tm-series-name' }, [
       h('span', { 'aria-hidden': 'true' }, `${place + 1} · `),

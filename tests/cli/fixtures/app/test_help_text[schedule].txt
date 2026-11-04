@@ -5,10 +5,13 @@ kept, meaning how many passes cover each gauge, when each cycle began, where
 each gauge sits across every pass that runs within 60 km of it, the ground track
 of each of those passes, and every look due at each gauge.                      
 
-A rebuild closes on the folder it wrote beside the time the command took, over a
-ledger naming each table's file, how many rows it holds, what one row is, and a 
-note read from the table. Where the fetch has kept no pass, it prints a failure 
-line saying so and exits 1 without writing anything.                            
+A table is read back from the analysis graph's cache wherever its code, the data
+it reads, and the settings read as they did when a run computed it. A rebuild   
+closes on the folder it wrote beside the time the command took, over a ledger   
+naming each table's file, how many rows it holds, what one row is, and a note   
+read from the table, beneath which it counts the steps it computed and the steps
+it read back. Where the fetch has kept no pass, it prints a failure line saying 
+so and exits 1 without writing anything.                                        
 
 A rebuild also writes parts.json beside the tables, recording each part it read 
 the nadir tracks of by name beside its SHA-256 and the manifest.json of the     

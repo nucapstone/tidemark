@@ -51,7 +51,7 @@ describe('the columns and the places filling them', () => {
 
   it('stands the groups in the order of the places filling them, a pair just after the first of the two', () => {
     expect(catalog.GROUPS.map(group => group.places.map(place => place.short).join(' and '))).toStrictEqual([
-      'ERDDAP', 'ERDDAP and CO-OPS', 'CO-OPS', 'Hohonu', 'Vendor', 'Previous table'
+      'ERDDAP', 'ERDDAP and CO-OPS', 'CO-OPS', 'Hohonu', 'USGS', 'NGS', 'VDatum', 'Vendor', 'Offset', 'Previous table'
     ])
   })
 

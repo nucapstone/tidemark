@@ -3,9 +3,9 @@
  * the pass schedule holds for it and the network it belongs to, and a gauge's
  * dot as the site's cycle draws it.
  */
-import schedule from '../../../.vitepress/lib/rendered/schedule.json' with { type: 'json' }
+import * as svg from '@tidemark/kit/drawing'
 
-import * as svg       from '../../../.vitepress/lib/shared/drawing/svg.ts'
+import schedule       from '../../../.vitepress/lib/rendered/schedule.json' with { type: 'json' }
 import { dot, gapAt } from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
 import { SETTLING }   from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import * as stations  from '../../../.vitepress/lib/shared/gauges/map/stations.ts'

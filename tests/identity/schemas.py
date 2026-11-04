@@ -381,13 +381,13 @@ def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
     palette = Palette.model_validate(
         SHIPPED | {
             "roles": SHIPPED["roles"] | {
-                "cited": {"dark": "ground", "kind": "text", "light": "ground"}
+                "cite": {"dark": "ground", "kind": "text", "light": "ground"}
             }
         }
     )
 
-    assert "cited · both" in palette.uses["ground"]
-    assert "cited · light" not in palette.uses["ground"]
+    assert "cite · both" in palette.uses["ground"]
+    assert "cite · light" not in palette.uses["ground"]
 
 
 def test_a_terminal_refuses_a_style_naming_a_color_the_palette_lacks():
@@ -618,8 +618,8 @@ def test_each_color_says_how_it_is_made_and_where_it_stands(
 @mark.parametrize(
     "scheme, name, value",
     [
-        param("light", "link", "var(--tm-toronto)", id="pair-light"),
-        param("dark", "link", "var(--tm-toronto-mid)", id="pair-dark"),
+        param("light", "link", "var(--tm-toronto-deep)", id="pair-light"),
+        param("dark", "link", "var(--tm-toronto-pale)", id="pair-dark"),
         param(
             "dark",
             "sheer",
@@ -710,15 +710,12 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         ),
         param(
             "toronto",
-            [
-                "link · light", "tint · light", "logo.svg", "title.svg",
-                "touch.svg", "favicon.svg", "series 1"
-            ],
+            ["logo.svg", "title.svg", "touch.svg", "favicon.svg", "series 1"],
             id = "marks"
         ),
         param(
-            "toronto-mid",
-            ["link · dark", "toronto-shown · dark", "tint · dark"],
+            "toronto-deep",
+            ["deep · light", "link · light", "toronto-shown · light", "tint · light"],
             id = "translucent-over-a-role"
         ),
         param(
@@ -777,7 +774,7 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     )] == [
         "ground", "text", "mark"
     ]
-    assert dumped["shades"]["dark"]["link"] == dumped["colors"]["toronto-mid"]
+    assert dumped["shades"]["dark"]["link"] == dumped["colors"]["toronto-pale"]
     assert dumped["schemes"] == ["light", "dark"]
     assert {
         "color" : None,
@@ -894,7 +891,7 @@ def test_the_series_leave_out_the_state_colors():
         param("toronto", "#5069ad", id="color"),
         param(
             "link",
-            "light-dark(var(--tm-toronto), var(--tm-toronto-mid))",
+            "light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale))",
             id = "pair"
         ),
         param(

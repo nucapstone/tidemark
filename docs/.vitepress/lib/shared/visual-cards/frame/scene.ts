@@ -1,5 +1,5 @@
 import { craft }               from '../../drawing/marks.ts'
-import * as svg                from '../../drawing/svg.ts'
+import * as svg                from '@tidemark/kit/drawing'
 import { PALETTE }             from '../../identity/palette.ts'
 import { mix, stop }           from '../../preview/elements.ts'
 import { PREVIEW }             from '../../preview/schemas.ts'

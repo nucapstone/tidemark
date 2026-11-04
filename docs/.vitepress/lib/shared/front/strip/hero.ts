@@ -1,3 +1,5 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import * as marks        from '../../drawing/marks.ts'
 import * as paint        from '../../drawing/paint.ts'
 import * as recorder     from '../../drawing/recorder.ts'
@@ -5,7 +7,6 @@ import * as schemas      from '../../drawing/schemas.ts'
 import { carved }        from './lanterns.ts'
 import * as stripSchemas from './schemas.ts'
 import * as strip        from './strip.ts'
-import * as svg          from '../../drawing/svg.ts'
 
 /**
  * How far through a crossing the drawing is emitted at, which is the moment the

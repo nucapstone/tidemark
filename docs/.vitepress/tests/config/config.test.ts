@@ -55,13 +55,26 @@ describe('the site configuration', () => {
     expect(page?.frontmatter).toMatchObject({ layout: 'home' })
   })
 
-  it('layers the utilities over every other sheet and serves the generated sheets as modules', () => {
+  it('layers the utilities over every other sheet, serves the generated sheets as modules, and builds '
+   + 'the components written as TSX', () => {
     expect(config.vite?.plugins?.flat().map(plugin => (plugin as { name: string }).name)).toStrictEqual([
-      '@tailwindcss/vite:scan', '@tailwindcss/vite:generate:serve', '@tailwindcss/vite:generate:build',
-      'tidemark-legacy-layer', 'tidemark-stylesheets', 'tidemark-placed', 'tidemark-weighing'
+      '@tailwindcss/vite:scan',
+      '@tailwindcss/vite:generate:serve',
+      '@tailwindcss/vite:generate:build',
+      'tidemark-legacy-layer',
+      'tidemark-stylesheets',
+      'vite:vue-jsx',
+      'tidemark-placed',
+      'tidemark-weighing'
     ])
   })
 
+  it('links every registered section from the navigation bar', () => {
+    expect(config.themeConfig?.nav).toStrictEqual(buildNav())
+  })
+})
+
+describe('a page’s head', () => {
   it('writes a page’s preview tags into its head beside the faces it preloads', async () => {
     const { head } = await rendered(pageAt('index.md'))
     expect(head).toContainEqual(['meta', { content: SITE_TITLE, property: 'og:site_name' }])
@@ -81,8 +94,4 @@ describe('the site configuration', () => {
       const { head, meta } = await rendered(page)
       expect(head).toContainEqual(['meta', { content: meta, property: 'og:description' }])
     })
-
-  it('links every registered section from the navigation bar', () => {
-    expect(config.themeConfig?.nav).toStrictEqual(buildNav())
-  })
 })

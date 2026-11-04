@@ -1,4 +1,4 @@
-import * as svg                      from '../../drawing/svg.ts'
+import * as svg                      from '@tidemark/kit/drawing'
 import { type Drawing, rule, swell } from '../frame/kit.ts'
 
 /**

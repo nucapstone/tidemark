@@ -1,7 +1,7 @@
+import { Stack }                          from '@tidemark/kit/controls'
 import { type VNode, defineComponent, h } from 'vue'
 
 import * as commands from '../../../../lib/shared/command/commands.ts'
-import { Stack }     from '../../../controls/stack.ts'
 import { folder }    from '../folder/folder.ts'
 import { Panel }     from './panel.ts'
 import * as parts    from './parts.ts'

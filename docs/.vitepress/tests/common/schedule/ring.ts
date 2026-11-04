@@ -1,12 +1,12 @@
+import { Menu }                   from '@tidemark/kit/controls'
+import { DURATIONS }              from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { h, nextTick }            from 'vue'
 
-import { DURATIONS }     from '../../../lib/shared/drawing/timing.ts'
 import { NETWORK }       from '../../../lib/shared/schedule/network.ts'
 import { PLATE }         from '../../../lib/shared/schedule/ring.ts'
 import * as schedule     from '../../../lib/shared/schedule/schedule.ts'
 import { RingMap }       from '../../../theme/components/schedule/ring/map.ts'
-import { Menu }          from '../../../theme/controls/menu.ts'
 import { numbersOf }     from '../harness/markup.ts'
 import { after, frames } from '../harness/mounting.ts'
 

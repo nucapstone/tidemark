@@ -1,13 +1,12 @@
 import { readFileSync }  from 'node:fs'
 import { createRequire } from 'node:module'
 
+import values                   from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
-
-import values from '../../../lib/rendered/values.json' with { type: 'json' }
 
 import * as letters from '../../../lib/shared/drawing/letters.ts'
 import * as paint   from '../../../lib/shared/drawing/paint.ts'
-import { Sheet }     from '../../common/sheet/sheet.ts'
+import { Sheet }    from '../../common/sheet/sheet.ts'
 
 const required = createRequire(import.meta.url)
 

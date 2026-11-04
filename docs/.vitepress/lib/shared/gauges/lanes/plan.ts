@@ -1,4 +1,4 @@
-import * as svg                                    from '../../drawing/svg.ts'
+import * as svg                                    from '@tidemark/kit/drawing'
 import { Link, type Ports }                        from './link.ts'
 import type { Route }                              from './route.ts'
 import { LANES, type Lanes }                       from './schemas.ts'

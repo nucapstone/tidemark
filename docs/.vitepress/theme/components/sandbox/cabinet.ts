@@ -1,12 +1,12 @@
+import { Stack }                                from '@tidemark/kit/controls'
+import { DURATIONS, SINE }                      from '@tidemark/kit/drawing'
 import { useEventListener }                     from '@vueuse/core'
 import { type DefaultTheme, useData, withBase } from 'vitepress'
 import { type ShallowRef, type VNode, Transition, defineComponent, h, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 
-import { DURATIONS, SINE }                  from '../../../lib/shared/drawing/timing.ts'
 import * as cabinet                         from '../../../lib/shared/sandbox/cabinet.ts'
 import { type Replayed, dataFound }         from '../../../lib/shared/sandbox/replay.ts'
 import type { Provenance, Visual }          from '../../../lib/shared/sandbox/schemas.ts'
-import { Stack }                            from '../../controls/stack.ts'
 import { Placed, mark, pictureOf }          from './pieces.ts'
 import { type Reading, readingOf, readout } from './readout.ts'
 

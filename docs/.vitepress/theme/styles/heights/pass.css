@@ -32,17 +32,16 @@
   border        : var(--tm-hairline);
   border-radius : var(--tm-radius-12);
   padding       : var(--tm-space-4) var(--tm-space-12);
-  background    : none;
   color         : var(--tm-quiet);
   cursor        : pointer;
   transition    : color var(--tm-time-hover) var(--tm-glide), background-color var(--tm-time-hover) var(--tm-glide);
 
-  &[aria-checked='true'] {
+  &[data-state='checked'] {
     background : var(--vp-c-brand-soft);
     color      : var(--tm-link);
   }
 
-  &:focus-visible {
+  &[data-focus-visible] {
     outline        : var(--tm-stroke-2) solid var(--tm-link);
     outline-offset : var(--tm-space-2);
   }

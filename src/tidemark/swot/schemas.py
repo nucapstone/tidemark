@@ -13,7 +13,7 @@ from abc                import abstractmethod
 from collections.abc    import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Sized
 from concurrent.futures import Executor, Future
 from contextlib         import contextmanager, suppress
-from datetime           import datetime
+from datetime           import UTC, datetime
 from earthaccess        import __auth__, download, search_data
 from functools          import cache
 from importlib          import import_module
@@ -29,21 +29,42 @@ from shutil             import rmtree
 from threading          import RLock
 from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
-from xarray.backends    import NetCDF4BackendEntrypoint
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.schemas    import Fetched, Retrieved
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig, Quality
 from tidemark.pipeline.config   import Variant
+from tidemark.services.schemas  import Fetched, Retrieved
 from tidemark.storage.releases  import Credit, Pack, Release, Seeded
-from tidemark.storage.store     import Fingerprint, Request, Source, Store
+from tidemark.storage.store     import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 from tidemark.swot.exceptions   import Unserved
 from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 
+# Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
+import_module("xarray.backends.netCDF4_")
+
 type Track = tuple[Orbit, int]
+
+
+class Filed(Protocol):
+    """
+    A pass's file, by the name it and the part a fetch keeps of it both
+    take, beside what shows it revises a part kept of the same pass.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name of the pass's file.
+        """
+
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows the pass's file revises the part a fetch kept of
+        the same pass at `part`, or `None` where nothing does.
+        """
 
 
 class Granule(Retrieved):
@@ -253,6 +274,25 @@ class Granule(Retrieved):
         """
         return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
 
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows this file revises the part a fetch kept of the
+        same pass at `part`, from the CRID the part's name carries in the
+        field before its last, where §5.4 of JPL D-109532 places it, which
+        is `Evidence.CRID` where that CRID differs from this file's and
+        `Evidence.COUNTER` where the name differs under the same CRID, as a
+        newer product counter makes it.
+
+        Returns:
+            That evidence, or `None` where the part was made of this file.
+        """
+        if part.name == self.name:
+            return None
+
+        return (
+            Evidence.CRID if part.stem.split("_")[-2] != self.crid else Evidence.COUNTER
+        )
+
     @property
     def track(self) -> Track:
         """
@@ -263,16 +303,37 @@ class Granule(Retrieved):
         return Orbit.flown(self.cycle_number), self.pass_number
 
 
-class Named(Protocol):
+class Packed(BaseModel, frozen=True):
     """
-    A pass a listing names, by the name its file and the part a fetch keeps
-    of it both take, beside the instant it begins.
+    A part a release's tar holds, read off the tar with no listing behind
+    it, under the name its pass's file takes.
+    """
+
+    name: str
+
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads no evidence of a revision, since only a listing shows one.
+        """
+        return None
+
+
+class Named(Filed, Protocol):
+    """
+    A pass a listing names, a `Filed` beside its cycle, its pass, and the
+    instant it begins.
     """
 
     @property
-    def name(self) -> str:
+    def cycle_number(self) -> int:
         """
-        Reads the name of the pass's file.
+        Reads the cycle the pass belongs to.
+        """
+
+    @property
+    def pass_number(self) -> int:
+        """
+        Reads the pass within its cycle.
         """
 
     @property
@@ -624,26 +685,19 @@ class Reach(Request):
     def box(self) -> Box:
         """
         Draws a box holding every point within `meters` of a gauge, which is
-        the box a search sends and the box each line a fetch keeps crosses.
-
-        A degree of latitude spans the same distance everywhere on a
-        sphere, whereas a degree of longitude shrinks with the cosine of the
-        latitude, so the west and the east edges are widened by the reach at
-        whichever of the box's own edges lies further from the equator.
+        the box a search sends and the box each line a fetch keeps crosses,
+        each edge lying as far from the gauges as `spans` measures.
 
         Returns:
             The box, in decimal degrees.
         """
-        latitudes, longitudes = array(self.gauges).T
-        widened               = degrees(self.meters / self.RADIUS)
-        south                 = latitudes.min() - widened
-        north                 = latitudes.max() + widened
-        across                = widened / cos(radians(max(abs(south), abs(north))))
-        edges                 = (
-            longitudes.min() - across,
-            south,
-            longitudes.max() + across,
-            north
+        latitudes, longitudes  = array(self.gauges).T
+        north_south, east_west = self.spans(latitudes, self.meters)
+        edges = (
+            longitudes.min() - east_west,
+            latitudes.min() - north_south,
+            longitudes.max() + east_west,
+            latitudes.max() + north_south
         )
 
         return Box(*map(float, edges))
@@ -794,6 +848,26 @@ class Reach(Request):
             pixels = pixels
         )
 
+    @classmethod
+    def spans(cls, latitudes: Iterable[float], meters: float) -> tuple[float, float]:
+        """
+        Measures the degrees of latitude and of longitude that `meters`
+        spans around gauges at `latitudes`.
+
+        A degree of latitude spans the same distance everywhere on a
+        sphere, whereas a degree of longitude shrinks with the cosine of the
+        latitude, so the span east to west is widened for the latitude the
+        reach attains poleward of the gauge farthest from the equator.
+
+        Returns:
+            The span north to south and the span east to west, in decimal
+            degrees.
+        """
+        north_south = degrees(meters / cls.RADIUS)
+        farthest    = max(map(abs, latitudes), default=0)
+
+        return north_south, north_south / cos(radians(farthest + north_south))
+
     @staticmethod
     def spread(found: range, read: range) -> range:
         """
@@ -924,10 +998,11 @@ class Parts(Request):
     @property
     def files(self) -> list[Path]:
         """
-        Locates the fetch's `manifest.json` where a fetch has written it and
-        every part, which `tidemark pack` packs.
+        Locates the files `Store.records` names in the fetch's directory,
+        each where a fetch has written it, and every part, which `tidemark
+        pack` packs.
         """
-        return [*filter(Path.is_file, [Store.manifest(self.directory)]), *self.passes]
+        return [*Store.records(self.directory), *self.passes]
 
     @property
     def fingerprint(self) -> Fingerprint:
@@ -943,6 +1018,21 @@ class Parts(Request):
         the root alone, whose path is empty.
         """
         return ("",)
+
+    @property
+    def holding(self) -> dict[tuple[int, int], Path]:
+        """
+        Maps the cycle and the pass of each part the directory holds under
+        this manifest to the part, as `numbered` reads them from its name.
+
+        Returns:
+            Each part, and none where the directory's `manifest.json`
+            records another fetch, since `prepare` then empties it.
+        """
+        if not Store.matches(self.directory, self):
+            return {}
+
+        return {tuple(map(int, self.numbered(path))): path for path in self.passes}
 
     @property
     @abstractmethod
@@ -1014,23 +1104,28 @@ class Parts(Request):
             *(Held.EXPERT,) if self.variant is Variant.EXPERT else ()
         )
 
-    def absent[T: Named](self, listing: Iterable[T]) -> list[T]:
+    def absent[T: Filed](
+        self,
+        listing : Iterable[T],
+        *,
+        refresh : bool = False
+    ) -> list[T]:
         """
         Separates out the passes of `listing` the fetch's directory does
-        not hold a part of yet, which is every one of them where its
-        `manifest.json` records another fetch, since `prepare` then empties
-        the directory, which this leaves as it stands.
+        not hold a part of yet, or holds one of that the pass's file revises
+        under the same name, as `Filed.revises` reads it, which is every
+        one of them where its `manifest.json` records another fetch, since
+        `prepare` then empties the directory, which this leaves as it
+        stands, and under `refresh`.
 
         Returns:
-            Each listed pass whose part is missing, which is what the fetch
-            still requests.
+            Each listed pass whose part is missing or revised, which is what
+            the fetch still requests.
         """
-        if not Store.matches(self.directory, self):
+        if refresh or not Store.matches(self.directory, self):
             return list(listing)
 
-        return [
-            found for found in listing if not (self.directory / found.name).is_file()
-        ]
+        return [found for found in listing if not self.keeps(self.directory, found)]
 
     def carried(self, path: Path, samples: DataFrame) -> DataFrame:
         """
@@ -1081,30 +1176,27 @@ class Parts(Request):
     def gathered(
         self,
         cores  : Executor,
+        parts  : Iterable[Path],
         read   : Callable[[Path], DataFrame],
-        schema : type[PartSchema],
-        names  : Collection[str] | None = None
+        schema : type[PartSchema]
     ) -> DataFrame:
         """
-        Reads every part the directory holds through `read`, or only the
-        parts `names` names where it names any, reading the parts on `cores`
+        Reads each of `parts` through `read`, reading the parts on `cores`
         at once, and joins them into one table checked against `schema`,
         widening a type a part holds narrower than `schema` declares, such
         as a 16-bit cycle number.
 
         Returns:
-            The table, holding no row where the directory holds no part.
+            The table, holding no row where `parts` names no part.
         """
-        paths = [path for path in self.passes if names is None or path.name in names]
-
         return schema.validate(
             concat(
-                [schema.empty(), *cores.map(read, paths, chunksize=16)],
+                [schema.empty(), *cores.map(read, parts, chunksize=16)],
                 how = "vertical_relaxed"
             )
         )
 
-    def keep(self, found: Named, part: Path) -> Path:
+    def keep(self, found: Filed, part: Path) -> Path:
         """
         Moves the part made of the pass `found` into the fetch's directory,
         under the name its file takes.
@@ -1113,6 +1205,14 @@ class Parts(Request):
             The part, once it sits in the fetch's directory.
         """
         return part.move(self.directory / found.name)
+
+    @staticmethod
+    def keeps(directory: Path, found: Filed) -> bool:
+        """
+        Reads whether `directory` holds a part of the pass `found` that the
+        pass's file does not revise, as `Filed.revises` reads it.
+        """
+        return (part := directory / found.name).is_file() and not found.revises(part)
 
     @staticmethod
     def numbered(path: Path) -> tuple[str, str]:
@@ -1271,10 +1371,38 @@ class Parts(Request):
             lagging = lambda instant: [self],
             release = release,
             take    = lambda chosen, staged: self.seed(
-                self.absent(sorted(self.unpacked(staged).glob("*.nc"))),
+                self.absent(
+                    Packed(name=path.name)
+                    for path in sorted(self.unpacked(staged).glob("*.nc"))
+                ),
                 staged
             )
         )
+
+    def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
+        """
+        Records as replaced now each pass of `absent` whose file revises the
+        part the directory holds of the same pass, as `holding` maps them
+        and `Named.revises` reads it, which a fetch reads before it replaces
+        any part.
+
+        Returns:
+            Each such replacement, under the name of the pass's file.
+        """
+        holding = self.holding
+        fetched = datetime.now(UTC).replace(microsecond=0)
+
+        return {
+            found.name: Replacement(
+                evidence = evidence,
+                fetched  = fetched,
+                replaced = None if part.name == found.name else part.name,
+                revised  = found.name
+            )
+            for found in absent
+            if (part := holding.get((found.cycle_number, found.pass_number)))
+            and (evidence := found.revises(part))
+        }
 
     def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
         """
@@ -1332,12 +1460,14 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
-    def seed(self, absent: Iterable[Named], staged: Path) -> int:
+    def seed(self, absent: Iterable[Filed], staged: Path) -> int:
         """
         Moves into the fetch's directory, through `keep`, the part of each
         pass in `absent` that the release unpacked under `staged` holds,
-        where the release's `manifest.json` records this manifest, once
-        `prepare` has readied the directory.
+        unless the pass's file revises that part too, as `Filed.revises`
+        reads it, where the release's `manifest.json` records this manifest,
+        once `prepare` has readied the directory, and then records each of
+        the release's `Replacements` the directory does not record yet.
 
         The parts are read from the directory `unpacked` finds beneath
         `staged`.
@@ -1359,10 +1489,12 @@ class Parts(Request):
             return 0
 
         self.prepare()
-        taken = [found for found in absent if (unpacked / found.name).is_file()]
+        taken = [found for found in absent if self.keeps(unpacked, found)]
 
         for found in taken:
             self.keep(found, unpacked / found.name)
+
+        Replacements.record(self.directory, Replacements.read(unpacked))
 
         return len(taken)
 
@@ -1413,7 +1545,8 @@ class Parts(Request):
             How many samples the part holds.
         """
         samples = SampleSchema.validate(self.read(path))
-        samples.write_parquet(table, metadata=dict(stamp))
+        # Level 5 packs the samples 12% smaller than zstd's default of 3.
+        samples.write_parquet(table, compression_level=5, metadata=dict(stamp))
 
         return samples.height
 
@@ -1695,7 +1828,8 @@ class Subset(Parts):
         empty.
 
         Returns:
-            `samples`, beside those columns, or `samples` as they were for
+            `samples`, beside those columns, in the order of their lines and
+            across the track along each line, or `samples` as they were for
             a part of the Expert file, which holds them itself.
         """
         if self.variant is Variant.EXPERT:
@@ -1724,7 +1858,7 @@ class Subset(Parts):
             check_sortedness = False,
             on               = "cross_track_distance",
             strategy         = "nearest"
-        ).drop("line")
+        ).drop("line").sort("time", "cross_track_distance", maintain_order=True)
 
     def crossing(
         self,
@@ -1810,14 +1944,12 @@ class Subset(Parts):
         """
         latitude, longitude = self.positions(whole)
 
-        # The global lazy imports leave the `netcdf4` engine unregistered until
-        # `xarray.backends.netCDF4_` loads, so the engine is passed as its class.
         with (
             self.lock,
             open_datatree(
                 whole,
                 decode_times   = False,
-                engine         = NetCDF4BackendEntrypoint,
+                engine         = "netcdf4",
                 mask_and_scale = False
             ) as stored
         ):
@@ -2096,21 +2228,17 @@ class Subset(Parts):
             )
         ).select(TrackSchema.columns())
 
-    def tracks(
-        self,
-        cores : Executor,
-        names : Collection[str] | None = None
-    ) -> TrackFrame:
+    def tracks(self, cores: Executor, parts: Iterable[Path]) -> TrackFrame:
         """
-        Reads the nadir track of every part the directory holds, or of each
-        part `names` names where it names any, into one table, reading the
+        Reads the nadir track of each of `parts`, such as `passes` or the
+        parts a `Snapshot` of the fetch lists, into one table, reading the
         parts on `cores` at once.
 
         Returns:
             One row per line of every pass, checked against `TrackSchema`,
-            and a table holding no line where the directory holds no part.
+            and a table holding no line where `parts` names no part.
         """
-        return self.gathered(cores, self.track, TrackSchema, names)
+        return self.gathered(cores, parts, self.track, TrackSchema)
 
     @computed_field
     @property
@@ -2167,8 +2295,9 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     fetched: int
     """
-    The passes this fetch kept a part of, through the OPeNDAP service or a
-    whole download.
+    The passes this fetch kept a part of that the directory held no part
+    of, through the OPeNDAP service, a whole download, or AVISO's DAP2
+    service.
     """
 
     folder: Path
@@ -2191,6 +2320,18 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The reach the passes were listed within.
     """
 
+    refreshed: int
+    """
+    The passes this fetch kept a part of again with nothing showing their
+    source revised them, as a fetch under `--refresh` does.
+    """
+
+    replaced: int
+    """
+    The passes this fetch kept a part of in place of the part the directory
+    held once their source revised them.
+    """
+
     samples: int
     """
     The samples the folder holds.
@@ -2200,9 +2341,10 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def ledger(self) -> Sheet:
         """
         Lists the counts as the ledger `tidemark fetch swot` closes on, the
-        passes it listed, fetched, kept from an earlier fetch, found holding
-        no sample within reach, and, where any did, failed to fetch, then
-        the samples its samples folder holds.
+        passes it listed, fetched new, replaced once their source revised
+        them, fetched again where any were, kept from an earlier fetch,
+        found holding no sample within reach, and, where any did, failed to
+        fetch, then the samples its samples folder holds.
         """
         return Sheet.counts(
             [
@@ -2211,7 +2353,17 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     label = "listed",
                     rest  = ("pass", f"over {self.reach.meters / 1000:g} km reaches")
                 ),
-                Item(count=self.fetched, label="fetched", rest=("pass",)),
+                Item(count=self.fetched, label="fetched", rest=("pass", "new")),
+                Item(
+                    count = self.replaced,
+                    label = "replaced",
+                    rest  = ("pass", "revised at the source")
+                ),
+                *([Item(
+                    count = self.refreshed,
+                    label = "refreshed",
+                    rest  = ("pass", "fetched again")
+                )] if self.refreshed else []),
                 Item(
                     count = self.kept,
                     label = "kept",
@@ -2240,34 +2392,40 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def counted(
         cls,
         *,
-        absent  : Sized,
-        failed  : Sized,
-        folder  : Path,
-        listing : Sized,
-        rows    : Mapping[Path, int],
-        subset  : Parts
+        absent   : Sized,
+        failed   : Sized,
+        fetched  : Sized,
+        folder   : Path,
+        listing  : Sized,
+        replaced : Sized,
+        rows     : Mapping[Path, int],
+        subset   : Parts
     ) -> Self:
         """
         Counts what a fetch of `subset` did, from the passes `listing`
-        named, the ones it found `absent`, the ones that `failed`, and the
-        samples the file in `folder` of each part the fetch's directory
+        named, the ones it found `absent`, the ones that `failed`, the ones
+        it `fetched` new and `replaced` once their source revised them, and
+        the samples the file in `folder` of each part the fetch's directory
         holds counts, which `rows` gives under the part's path.
 
         Returns:
             The tally, where a listed pass that failed counts toward neither
-            the empty passes nor the kept ones.
+            the empty passes nor the kept ones, and an absent pass that
+            landed counts as refreshed where it is neither new nor replaced.
         """
         samples = [rows[path] for path in subset.passes]
 
         return cls(
-            empty   = len(listing) - len(failed) - sum(map(bool, samples)),
-            failed  = len(failed),
-            fetched = len(absent) - len(failed),
-            folder  = folder,
-            kept    = len(listing) - len(absent),
-            listed  = len(listing),
-            reach   = subset.reach,
-            samples = sum(samples)
+            empty     = len(listing) - len(failed) - sum(map(bool, samples)),
+            failed    = len(failed),
+            fetched   = len(fetched),
+            folder    = folder,
+            kept      = len(listing) - len(absent),
+            listed    = len(listing),
+            reach     = subset.reach,
+            refreshed = len(absent) - len(failed) - len(fetched) - len(replaced),
+            replaced  = len(replaced),
+            samples   = sum(samples)
         )
 
 

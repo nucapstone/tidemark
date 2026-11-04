@@ -69,7 +69,7 @@ describe('the steps and the studies', () => {
     const found = readings.listed('STEPS')
     expect(found.map(reading => reading.value)).toStrictEqual(STEPS.map(step => step.name))
     expect(valued(found, 'catalog').readings[0])
-      .toBe('Reads the station catalog the package ships from `stations.parquet`.')
+      .toBe('Reads the station catalog the package ships from `stations.parquet`, on every run.')
   })
 
   it('name a study by its authors and year, and read its title, then its main clause, then '
@@ -116,7 +116,7 @@ describe('the closed sets, the numbers, and the errands', () => {
     expect(found.map(reading => reading.names[0])).toStrictEqual(ANYTIME.map(errand => errand.name))
     expect(valued(found, 'tidemark catalog').readings).toStrictEqual([
         'Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, '
-      + 'and the Hohonu dashboard.',
+      + 'the Hohonu dashboard, and the USGS Water Data API.',
       'Rebuilds the station catalog from the NERACOOS ERDDAP.'
     ])
   })

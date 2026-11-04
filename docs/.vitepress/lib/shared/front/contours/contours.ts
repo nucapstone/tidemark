@@ -1,8 +1,8 @@
+import * as svg                       from '@tidemark/kit/drawing'
 import { useEventListener, useRafFn } from '@vueuse/core'
 
 import { ticking }    from '../../drawing/frames.ts'
 import type { Along } from '../../drawing/schemas.ts'
-import * as svg       from '../../drawing/svg.ts'
 import { TIMING }     from '../strip/schemas.ts'
 import * as schemas   from './schemas.ts'
 

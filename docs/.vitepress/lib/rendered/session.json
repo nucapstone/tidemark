@@ -119,9 +119,18 @@
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
+                    {"text": "result, beside ", "styles": []},
+                    {"text": "computed", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " where the most recent run computed it   │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "and ", "styles": []},
+                    {"text": "kept", "styles": ["bold", "cyan", "on-black"]},
                     {
                         "text"   :
-                            "result, and the steps the most recent run computed.             │",
+                            " where that run left it as kept.                        │",
                         "styles" : []
                     }
                 ],
@@ -140,7 +149,16 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "CO-OPS metadata API, and the Hohonu dashboard.                  │",
+                            "CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Data API.                                                       │",
                         "styles" : []
                     }
                 ],
@@ -422,18 +440,23 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "each slide's beats, F fills the screen, and D turns the dark    │",
+                            "each slide's beats, F fills the screen, D turns the dark scheme │",
                         "styles" : []
                     }
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "scheme off and on.                                              │",
-                        "styles" : []
-                    }
+                    {"text": "off and on, and ", "styles": []},
+                    {"text": "--slide 7.2", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " opens the talk at the second beat   │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "of its seventh slide, as ", "styles": []},
+                    {"text": "#7.2", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " after the address does.           │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
@@ -469,7 +492,25 @@
                     {"text": "data:browse", "styles": ["bold", "cyan", "on-black"]},
                     {
                         "text"   :
-                            " opens.                                              │",
+                            " opens. A step is read back from the cache wherever  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "its code, the data it reads, and the settings read as they did  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "when a run computed it.                                         │",
                         "styles" : []
                     }
                 ],

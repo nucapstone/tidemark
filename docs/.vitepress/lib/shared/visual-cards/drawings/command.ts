@@ -1,7 +1,7 @@
 import commands                             from '../../../rendered/commands.json' with { type: 'json' }
 import { SENTENCES, TABS }                  from '../../command/sentences.ts'
 import { figures }                          from '../../common/listed.ts'
-import * as svg                             from '../../drawing/svg.ts'
+import * as svg                             from '@tidemark/kit/drawing'
 import { mix }                              from '../../preview/elements.ts'
 import { type Context, type Drawing, tile } from '../frame/kit.ts'
 

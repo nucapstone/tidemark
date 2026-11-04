@@ -1,7 +1,7 @@
 import { formatHex, interpolate } from 'culori'
 import { quantile }               from 'd3-array'
 
-import * as svg                                                                     from '../../drawing/svg.ts'
+import * as svg                                                                     from '@tidemark/kit/drawing'
 import { DEFAULTS, PASS, RESAMPLES, SAMPLES, type Sample, cell, reduced, selected } from '../../heights/pass.ts'
 import { type Drawing, marked }                                                     from '../frame/kit.ts'
 

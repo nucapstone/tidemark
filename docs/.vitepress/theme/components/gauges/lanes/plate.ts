@@ -1,12 +1,11 @@
+import { coded, reaching } from '@tidemark/kit/chrome'
 import { type PropType, type VNode, defineComponent, h, ref, watch } from 'vue'
 
-import { coded }                 from '../../../../lib/shared/common/coded.ts'
 import { ICONED, LANED, LIGHTS } from '../../../../lib/shared/gauges/lanes/icons.ts'
 import { type Held, PLAN }       from '../../../../lib/shared/gauges/lanes/plan.ts'
 import type { Cap, Seat }        from '../../../../lib/shared/gauges/lanes/seat.ts'
 import { askable }               from '../../../../lib/shared/gauges/lanes/situation.ts'
 import * as steps                from '../../../../lib/shared/gauges/lanes/steps.ts'
-import { reaching }              from '../../../controls/reaching.ts'
 import type { Reading }          from './reading.ts'
 import { LanesTrace }            from './trace.ts'
 

@@ -1,13 +1,12 @@
-import { useResizeObserver } from '@vueuse/core'
-import { useData }           from 'vitepress'
+import { Intent, STAMPED, WORDS } from '@tidemark/kit/chrome'
+import { useResizeObserver }      from '@vueuse/core'
+import { useData }                from 'vitepress'
 import {
   type VNode, cloneVNode, defineComponent, h, provide, shallowRef, useTemplateRef
 } from 'vue'
 
 import { type Field, fieldsOf }    from '../../../lib/shared/sandbox/fields.ts'
 import type { Provenance, Visual } from '../../../lib/shared/sandbox/schemas.ts'
-import { Intent }                  from '../../controls/intent.ts'
-import { STAMPED, WORDS }          from '../../controls/values.ts'
 import { opening }                 from '../openings/openings.ts'
 
 /**
@@ -63,7 +62,7 @@ const visualOf = (built: Provenance, key: string): Visual | undefined =>
 /**
  * The stamp beneath a visual: the commit the build read beside the benchmark
  * disk, at rest on the line beneath the visual, which turns over once a mouse
- * has rested on it for the pause `PAUSES.intent` names, or once it is pressed
+ * has rested on it for the pause `PAUSES.hold` names, or once it is pressed
  * or reached with the keyboard, as its fields write in along the line one after
  * another, the commit, the data file the visual reads, and the release whose
  * tars feed that file, each linking where it can be read. A pointer crossing it

@@ -1,8 +1,9 @@
-import { smoothstep }              from '../../drawing/timing.ts'
+import { smoothstep } from '@tidemark/kit/drawing'
+
 import type { Place }              from '../../schedule/schedule.ts'
 import type { Flight }             from './flight.ts'
 import type { Network }            from './network.ts'
-import { type Settling, SETTLING } from './schemas.ts'
+import { SETTLING, type Settling } from './schemas.ts'
 
 /**
  * One pass's ring on one place, meaning how many days ago it landed, below zero

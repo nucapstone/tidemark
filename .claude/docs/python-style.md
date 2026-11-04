@@ -19,26 +19,20 @@ Mechanical Python style in *Tidemark* is whatever `prose format` produces, so li
 | `1` | Formatting would change something |
 | `2` | A lint rule fired |
 
-The `🪻 Prose` row fails on either nonzero code, so a lint finding is decided on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
+The `🪻 Prose` row fails on either nonzero code, so a lint finding is cleared on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
 
-### Skip Markers
+### Clearing a Finding
 
-Mark the construct in place rather than loosening the rule globally, and reach for the marker only when the ordering or shape carries meaning the tool cannot detect:
+Nothing in the source suppresses a rule inline, so a change carries no `# prose: ignore` and no `# prose: skip`. Every rewrite the formatter makes stands, and every lint finding is cleared by restructuring the code into its idiomatic shape. A change of syntax made only to get past a rule is a suppression by another route, meaning a `/` added to a signature, a lambda wrapped around a callback, an `*args` the body unpacks back into names, or a rename chosen because it sorts, so each finding takes the shape the table below names instead.
 
-```python
-STATIONS = [  # prose: skip
-    "8410140",
-    "8413320",
-    "8418150",
-    "8419317"
-]
-```
-
-The list runs down the coast from Eastport to Wells, and the one-per-line layout is what shows the geography, which `reflow-collections` folds onto a single line without the marker.
-
-The marker attaches to the construct whose opening line it trails, so it sits after the `[`, the `(`, or the `def`, whereas a marker on its own line above the construct attaches to nothing and reports `space-statements` besides. It exempts that construct alone rather than the whole statement, in that a finding anchored on the name an assignment binds still fires beside a marker trailing the collection assigned to it. On Prose 0.10.1 a bare `# prose: skip` holds out every format rewrite on the construct, and `# prose: skip[<rule>]` holds out that one rule's rewrite, such as `# prose: skip[reflow-collections]` for the fold above, whereas a lint finding is held out only by `# prose: ignore[<rule>]`, since neither form of `skip` silences one.
-
-A lint finding anchored on a name is reached by `# prose: ignore[<rule>]` trailing the line that binds the name.
+| **Finding** | **Idiomatic Shape** |
+|---|---|
+| `unsorted-positionals` on a callback an outside API calls with arguments the body never reads | *The unread parameters folded into `*_`, as the filter passed to `sys.set_lazy_imports_filter` names the importing module, the one argument it reads, and takes the rest as `*_`* |
+| `unsorted-positionals` on a parameter holding what another argument already carries | *The value read from the object that carries it, as a warning's category is read as `type(message)`* |
+| `unsorted-positionals` on a hand-written hook around work the standard library already wraps | *The library's higher-level tool, as `cProfile.Profile` takes the place of a raw `sys.setprofile` callback* |
+| `inlinable-bindings` on a stand-in bound only to read what it recorded | *What the stand-in recorded, read off the fixture that registered it, so the test binds nothing to read once* |
+| A test input whose order the formatter would sort, such as a dict written out of order | *The input derived from the ordered one, as `dict(reversed(asked.items()))` sits beside `asked`* |
+| A collection whose order carries meaning | *The order kept in the literal, since `reflow-collections` folds a list onto fewer lines without reordering it, or derived from the data that carries it, such as the positions the station catalog records* |
 
 ---
 
@@ -47,7 +41,7 @@ A lint finding anchored on a name is reached by `# prose: ignore[<rule>]` traili
 | **Kind** | **Rules** | **Behavior** |
 |---|---|---|
 | Format | Alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, alphabetization | *`prose format` rewrites the code, and the result is the house style by definition, with nothing exempt* |
-| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a `# prose: ignore[<rule>]` naming the rule* |
+| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is cleared in the source, per Clearing a Finding above* |
 
 The most common lint finding is `inlinable-bindings`, and a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 
@@ -86,6 +80,8 @@ src/tidemark/
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── pipeline/       The typed config, the Hamilton driver and the Parquet adapters it registers, and the record of each run
 ├── repo/           The checks repo:audit runs and the checkout they read
+├── services/       The request every source sends, the pace each host's refusals set,
+│                   and the pool every fan-out shares
 ├── startup/        The entry point setting how every interpreter of the environment
 │                   loads its imports
 ├── storage/        The data/ directory per source, the manifest each fetch writes, and the
@@ -105,7 +101,7 @@ src/tidemark/
 - A subpackage per subject holds the steps for that subject, where a function two subjects use lives in the one that owns the data it reads and a function used by exactly one stays private to it
 - **A fetch is a task rather than a function's side effect.** The first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge series into `data/`, and a function reads a file that task already produced
 - **Imports go at the top.** The formatter groups and aligns them, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.geodesy import to_navd88`*)
-- **The runner's scripts keep to 3.14.** `cut.py` and `prune.py` under `.mise/tasks/gha/`, and the `task_io.py` they import, run on the `python3` that `ubuntu-26.04` carries, which is 3.14, so they take none of the 3.15 forms this guide sets, meaning a `frozendict`, unpacking in a comprehension, and `TypeForm`, per `ci.md`
+- **The runner's scripts keep to 3.12.** `cut.py` and `prune.py` under `.mise/tasks/gha/`, and the `task_io.py` they import, run on the `python3` the runner carries, 3.14 on `ubuntu-26.04` and 3.12 on the shipyard's image, so they take nothing Python 3.13 or later adds, and none of the 3.15 forms this guide sets, meaning a `frozendict`, unpacking in a comprehension, and `TypeForm`, per `ci.md`
 - **An import loads where a line first reads it.** `start` in `tidemark.startup.imports`, the entry point the wheel installs as `tidemark.start`, sets Python's global mode `all` beside the filter `lazily`, so every import at the top of a module binds its name at once and loads the module once a line reads that name. The one exception is an import that a module of a package `EAGER` names makes, which loads as it runs, since each of those packages raises once its own imports load lazily, per `ci.md` → Lifting the Pins. A module therefore marks no import `lazy` and keeps no `if TYPE_CHECKING:` block, a command imports only the modules it runs, and `tidemark --help` imports none of the analysis stack. An import made for what it does as it runs is an explicit call where that effect is needed, since a lazy import whose name no line reads never loads, so `tidemark.gauges.frames` calls `import_module("pandera.backends.base.builtin_checks")`, the import that registers pandera's built-in checks, and a fetch writing AVISO parts calls `import_module("netCDF4")` on the thread writing them, the one thread netCDF-C turns HDF5's error report off on
 - **An import keeps its own name.** An `as` alias earns its place only where the bare name would collide with another import, with a name the module defines, or with a builtin it would shadow (*`from polars import DataFrame as Frame` beside pandera's `DataFrame`, `from tomllib import loads as from_toml` beside `json`'s `loads`*), and a builtin the library would shadow is better left unimported in favor of the library's own method (*`col("seen").len()` rather than polars' `len`*)
 - **Tests live under `tests/`.** One module lands per subpackage as it gains functions, per `testing.md`

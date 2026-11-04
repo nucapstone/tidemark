@@ -1,23 +1,27 @@
 """
 Resolves each source's directory under the repository's `data/` from any
 working directory, records in each fetched directory the `Request` that
-filled it, and reads the `Fingerprint` of what a fetch keeps there. A fetch
-whose request differs from the recorded one, the two compared as parsed
-JSON, empties the directory first. `tidemark clean`, which the `data:clean`
-task runs, removes everything under `data/` except the stakeholder's files
-and the record of each run.
+filled it beside the `Replacements` its fetches made once the source revised
+what the directory held, and reads the `Fingerprint` of what a fetch keeps
+there, which an analysis step reads the directory through as a `Snapshot`.
+A fetch whose request differs from the recorded one, the two compared
+as parsed JSON, empties the directory first. `tidemark clean`, which
+the `data:clean` task runs, removes everything under `data/` except the
+stakeholder's files and the record of each run.
 """
 
-from collections.abc    import Iterable
+from collections.abc    import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import contextmanager
 from datetime           import date
 from enum               import StrEnum, auto
 from functools          import cached_property
 from hashlib            import file_digest
 from importlib.metadata import distribution
 from json               import dumps
+from operator           import attrgetter
 from pathlib            import Path
-from pydantic           import BaseModel, Field, ValidationError
+from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
@@ -25,6 +29,35 @@ from sys                import platform
 from typing             import ClassVar, Self
 
 from tidemark.storage.releases import Seeded
+
+
+class Evidence(StrEnum):
+    """
+    What showed a fetch that the source revised a range of a gauge's series
+    or a SWOT pass the directory held, which `Replacement` records:
+
+    - `COUNTER`, a Level 2 file of the pass under the same CRID and another
+      product counter
+    - `CRID`, a Level 2 file of the pass under another CRID
+    - `MEAN`, a verified monthly mean of a NOAA month other than the one the
+      station recorded
+    - `MODIFIED`, a USGS reading modified after the newest modification the
+      gauge held, on a day before the one holding its newest reading
+    - `REPROC`, a Level 3 pass the catalog lists under `reproc` whose part
+      reads `forward`
+    - `TALLY`, a tally of an ERDDAP day other than the one the gauge's
+      readings make
+    - `VERIFIED`, a NOAA month holding a reading past the newest verified
+      one the station held, which the CO-OPS data inventory lists verified
+    """
+
+    COUNTER  = auto()
+    CRID     = auto()
+    MEAN     = auto()
+    MODIFIED = auto()
+    REPROC   = auto()
+    TALLY    = auto()
+    VERIFIED = auto()
 
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):
@@ -118,10 +151,11 @@ class Download(Request):
     @property
     def files(self) -> list[Path]:
         """
-        Locates the directory's `manifest.json` and the file, each where a
-        fetch has written it, which `tidemark pack` packs.
+        Locates the files `Store.records` names in the directory and the
+        file, each where a fetch has written it, which `tidemark pack`
+        packs.
         """
-        return list(filter(Path.is_file, [Store.manifest(self.directory), self.path]))
+        return [*Store.records(self.directory), *filter(Path.is_file, [self.path])]
 
     @property
     def fingerprint(self) -> Fingerprint:
@@ -221,13 +255,91 @@ class Download(Request):
 
     def write(self, content: bytes):
         """
-        Writes `content` beside the file under a `.part` suffix and renames
-        it over the file, so an interrupted write never leaves a partial
-        file under the file's name.
+        Writes `content` as the file, as `Store.replacing` sets out.
         """
-        partial = self.path.with_suffix(".part")
-        partial.write_bytes(content)
-        partial.replace(self.path)
+        with Store.replacing(self.path) as partial:
+            partial.write_bytes(content)
+
+
+class Replacement(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    One range of a gauge's series or one SWOT pass a fetch replaced once its
+    source revised it.
+    """
+
+    evidence: Evidence
+    """
+    What showed the source revised it.
+    """
+
+    fetched: AwareDatetime
+    """
+    The instant the fetch replaced it, in UTC.
+    """
+
+    revised: str
+    """
+    The range of the series, its two instants joined as the name of a
+    range's file joins them, or the file of the pass the directory holds in
+    its place.
+    """
+
+    replaced: str | None = None
+    """
+    The file of the pass the fetch removed, where the source made a new
+    file of the pass, and empty where the pass's file kept its name.
+    """
+
+
+class Replacements(RootModel[list[Replacement]]):
+    """
+    Every range or pass the fetches of one directory replaced once its
+    source revised it, oldest first, kept in the file `Store.revisions`
+    names beside the directory's `manifest.json`, which a release's tar
+    carries with it.
+    """
+
+    def __iter__(self) -> Iterator[Replacement]:
+        """
+        Yields each replacement, oldest first.
+        """
+        return iter(self.root)
+
+    @classmethod
+    def read(cls, directory: Path) -> Self:
+        """
+        Reads the replacements the file `Store.revisions` names in
+        `directory` records, none where no fetch has written it.
+        """
+        try:
+            return cls.model_validate_json(Store.revisions(directory).read_bytes())
+        except FileNotFoundError:
+            return cls([])
+
+    @classmethod
+    def record(cls, directory: Path, replaced: Iterable[Replacement]):
+        """
+        Adds to the file `Store.revisions` names in `directory` each of
+        `replaced` it does not hold yet, ordered by the instant each was
+        fetched and then by what it names, as `Store.replacing` writes a
+        file, and leaving it as it stands where nothing is added.
+        """
+        held   = cls.read(directory).root
+        merged = sorted(
+            dict.fromkeys([*held, *replaced]),
+            key = attrgetter("fetched", "revised")
+        )
+
+        if merged == held:
+            return
+
+        with Store.replacing(Store.revisions(directory)) as partial:
+            partial.write_text(cls(merged).model_dump_json(indent=2), encoding="utf-8")
 
 
 class Fingerprint(
@@ -294,11 +406,68 @@ class Fingerprint(
         )
 
 
+class Snapshot[R: BaseModel](
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    A record naming the files of one directory under `data/` beside the
+    `Fingerprint` of those files, read once, which an analysis step reads
+    the directory through, so the step's result is kept under what the
+    directory held and the step reads exactly the files the fingerprint
+    lists beyond the directory's records.
+    """
+
+    fingerprint: Fingerprint
+    """
+    The fingerprint of the files `record` names, as `record` read it when
+    the snapshot was taken.
+    """
+
+    record: R
+    """
+    The record naming the directory and its files, such as the fetch that
+    filled it.
+    """
+
+    @property
+    def paths(self) -> list[Path]:
+        """
+        Locates each file `record` names that the fingerprint holds a digest
+        of, in the order `record` names them, so a file added since the
+        snapshot was taken is left out, as is each file `Store.records`
+        names, which records what filled the directory rather than holding
+        what a step reads.
+        """
+        digests = self.fingerprint.digests
+
+        return [
+            path
+            for path in self.record.files
+            if path.name in digests and path not in Store.records(path.parent)
+        ]
+
+    @classmethod
+    def of(cls, record: R) -> Self:
+        """
+        Takes a snapshot of the files `record` names, reading their
+        fingerprint through its `fingerprint` property.
+        """
+        return cls(fingerprint=record.fingerprint, record=record)
+
+
 class Store(BaseModel, extra="forbid"):
     """
     The repository's `data/` directory, under which each source keeps its
     own directory, each fetch its own manifest, and each run its record
     under `runs/`.
+    """
+
+    incomplete: ClassVar[str] = ".part"
+    """
+    The suffix a file is written under until it is whole.
     """
 
     root: Path = Field(default_factory=lambda: Store.repository() / "data")
@@ -307,7 +476,7 @@ class Store(BaseModel, extra="forbid"):
     def packs(self) -> Path:
         """
         Locates the directory `tidemark pack` writes the tar of each source
-        into.
+        into, beside the record of what each was packed from.
 
         Returns:
             `data/packs/`, which `clean` removes with every other packed or
@@ -483,6 +652,39 @@ class Store(BaseModel, extra="forbid"):
 
         Store.manifest(directory).write_text(request.manifest, encoding="utf-8")
 
+    @staticmethod
+    def records(directory: Path) -> list[Path]:
+        """
+        Locates the files recording what filled `directory`, its
+        `manifest.json` and the file `revisions` names, each where a fetch
+        has written it, which `tidemark pack` packs beside what the fetch
+        kept.
+        """
+        return list(
+            filter(
+                Path.is_file,
+                [Store.manifest(directory), Store.revisions(directory)]
+            )
+        )
+
+    @staticmethod
+    @contextmanager
+    def replacing(path: Path) -> Iterator[Path]:
+        """
+        Opens a block writing `path` under its name with a `.part` suffix
+        in place of its own, and renames that file over `path` once the
+        block ends without an error, so an interrupted write never leaves a
+        partial file under the name.
+
+        Yields:
+            The temporary name to write.
+        """
+        partial = path.with_suffix(Store.incomplete)
+
+        yield partial
+
+        partial.replace(path)
+
     @classmethod
     def repository(cls) -> Path:
         """
@@ -494,6 +696,18 @@ class Store(BaseModel, extra="forbid"):
             it resolve the same from any working directory.
         """
         return Path.from_uri(distribution("tidemark").origin.url)
+
+    @staticmethod
+    def revisions(directory: Path) -> Path:
+        """
+        Locates the file recording what the fetches of `directory` replaced
+        once their source revised it, as `Replacements` reads it.
+
+        Returns:
+            The `revisions.json` of that directory, whether or not a fetch
+            has written it yet.
+        """
+        return directory / "revisions.json"
 
     def staged(self, directory: Path, staging: Path) -> Path:
         """

@@ -1,6 +1,6 @@
+import { range }                              from '@tidemark/kit/drawing'
 import { type Rgb, blend, rgb, wcagContrast } from 'culori'
 
-import { range }    from '../../../lib/shared/drawing/svg.ts'
 import { inkAt }    from '../../../lib/shared/front/contours/contours.ts'
 import { DEPTHS }   from '../../../lib/shared/front/contours/schemas.ts'
 import * as palette from '../../../lib/shared/identity/palette.ts'

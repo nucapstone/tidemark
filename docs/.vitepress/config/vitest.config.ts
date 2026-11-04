@@ -2,11 +2,11 @@ import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
 
-import talk             from '../../classroom/presentations/config/vite.config.ts'
-import { placedModule } from '../lib/config/sandbox.ts'
-import { stylesheets }  from '../lib/config/stylesheets.ts'
-import { projectFacts } from '../lib/shared/site/manifest.ts'
-import { cacheDir }     from '../lib/shared/site/paths.ts'
+import talk                        from '../../classroom/presentations/config/vite.config.ts'
+import { components, stylesheets } from '../lib/config/plugins.ts'
+import { placedModule }            from '../lib/config/sandbox.ts'
+import { projectFacts }            from '../lib/shared/site/manifest.ts'
+import { cacheDir }                from '../lib/shared/site/paths.ts'
 
 const { gate, sheet } = projectFacts(import.meta.url)
 
@@ -14,7 +14,7 @@ export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
-  plugins  : [stylesheets(), placedModule({})],
+  plugins  : [stylesheets(), components(), placedModule({})],
   test     : {
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],
@@ -29,7 +29,10 @@ export default defineConfig({
     unstubGlobals       : true,
 
     coverage: {
-      include          : ['.vitepress/lib/**', '.vitepress/theme/**', 'classroom/presentations/**/*.ts'],
+      include          : [
+        '.vitepress/lib/**', '.vitepress/theme/**', 'classroom/presentations/**/*.ts',
+        'kit/{chrome,controls,drawing,motion}/**'
+      ],
       provider         : 'v8',
       reportOnFailure  : true,
       reportsDirectory : cacheDir(import.meta.url, 'coverage/site'),

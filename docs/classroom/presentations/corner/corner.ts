@@ -3,10 +3,9 @@
  * printed from the voice around it, the stamp naming the speaker, and the
  * entrance a speaker makes the first time they speak.
  */
+import { clamp, cubicInOut, cubicOut, node }               from '@tidemark/kit/drawing'
 import { type UseResizeObserverReturn, useResizeObserver } from '@vueuse/core'
 
-import { clamp, node }             from '../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut, cubicOut }    from '../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as loop                   from '../beats/loop.ts'
 import * as schemas                from '../stage/schemas.ts'
 import { setHundredths, uid }      from '../stage/svg.ts'

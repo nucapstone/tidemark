@@ -6,6 +6,7 @@
 #MISE   "py:lint",
 #MISE   "py:cover",
 #MISE   "repo:audit",
+#MISE   "site:axe",
 #MISE   "site:build",
 #MISE   "site:cover",
 #MISE   "site:scour",

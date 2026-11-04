@@ -1,5 +1,5 @@
 import { HOLDINGS, JOINS, TABLES } from '../../data/holdings.ts'
-import * as svg                    from '../../drawing/svg.ts'
+import * as svg                    from '@tidemark/kit/drawing'
 import { DATA }                    from '../../sandbox/schemas.ts'
 import { JOINED, ROWS }            from '../../tables/drawings.ts'
 import * as kit                    from '../frame/kit.ts'

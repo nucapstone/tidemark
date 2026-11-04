@@ -3,7 +3,7 @@ import { type VNode, h } from 'vue'
 import * as marks            from '../../../lib/shared/drawing/marks.ts'
 import { CADENCE }           from '../../../lib/shared/network/schemas.ts'
 import { type Length, tone } from '../../../lib/shared/drawing/paint.ts'
-import { spelled }           from '../front/strip/key.ts'
+import { spelled }           from '../../shared/readings.ts'
 
 /**
  * How often the satellite comes back over the same stretch of coast, which the

@@ -4,6 +4,7 @@ import { nameOf, placeOf, titlesOf }                 from '../../sandbox/cabinet
 import { type Provenance, type Visual, readingData } from '../../sandbox/schemas.ts'
 import { DRAWN }                                     from '../drawings/drawn.ts'
 import { VisualCard }                                from './card.ts'
+import type { Drawing }                              from './kit.ts'
 
 /**
  * What a visual's card says of it: where it stands among the visuals the
@@ -39,12 +40,18 @@ export function shownOf(built: Provenance, sidebar: DefaultTheme.SidebarMulti): 
 }
 
 /**
+ * The drawing of a visual whose key registers none, which leaves its card to
+ * the frame alone, naming the visual and where it stands.
+ */
+const BARE: Drawing = () => ''
+
+/**
  * The card of each visual the sandbox lists, under the visual's key, each
- * drawn with the drawing its key registers.
+ * drawn with the drawing its key registers, or with `BARE`.
  *
  * Args:
  *   built   : Where the build stands, and every visual it places.
  *   sidebar : The sidebar the build writes, which names each page.
  */
 export const cardsOf = (built: Provenance, sidebar: DefaultTheme.SidebarMulti): Map<string, VisualCard> =>
-  new Map(shownOf(built, sidebar).map(shown => [shown.visual.key, new VisualCard(shown, DRAWN[shown.visual.key]!)]))
+  new Map(shownOf(built, sidebar).map(shown => [shown.visual.key, new VisualCard(shown, DRAWN[shown.visual.key] ?? BARE)]))

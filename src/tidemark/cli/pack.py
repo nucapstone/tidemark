@@ -5,36 +5,47 @@ tars a release carries for it, in `data/packs/`. The `data:pack` task runs
 week's draft release.
 """
 
-from shutil import rmtree
-
+from tidemark.citations.schemas import Bibliography
 from tidemark.cli.screen        import screen
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented, relative
-from tidemark.storage.releases  import Pack
+from tidemark.storage.releases  import Pack, Packed
 from tidemark.storage.store     import Store
 from tidemark.swot.aviso        import AvisoSubset
 from tidemark.swot.schemas      import Subset
 
+# `Holder` is every record whose files one of the tars packs.
+type Holder = (
+    CoopsSeries
+    | ErddapSeries
+    | UsgsSeries
+    | GeoidGrid
+    | MidasTable
+    | Subset
+    | AvisoSubset
+)
 
-def holders(
-    catalog: Catalog
-) -> list[CoopsSeries | ErddapSeries | GeoidGrid | MidasTable | Subset | AvisoSubset]:
+
+def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
-    Lists every record whose files a tar packs, meaning each gauge's series,
-    the GEOID18 grid, NGL's table, the fetch of each SWOT Level 2 file
-    `Subset.packs` names a tar for, and the fetch of the Level 3 file,
-    around every gauge `catalog` holds.
+    Groups every record whose files a tar packs under the tar's `Pack`, in
+    the order `Pack` declares them, meaning each gauge's series, the GEOID18
+    grid, NGL's table, the fetch of each SWOT Level 2 file `Subset.packs`
+    names a tar for, and the fetch of the Level 3 file, around every gauge
+    `catalog` holds.
     """
-    return [
+    held = [
         *catalog.series(),
         GeoidGrid(),
         MidasTable(),
         *Subset.packed(catalog),
         AvisoSubset.over(catalog)
     ]
+
+    return {each: [holder for holder in held if holder.pack is each] for each in Pack}
 
 
 def pack() -> int:
@@ -46,7 +57,9 @@ def pack() -> int:
 
     - `coops.tar.zst`, every NOAA station's manifest, months, and recorded
       monthly means
-    - `erddap.tar.zst`, every other gauge's manifest and ranges
+    - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS
+      ERDDAP serves
+    - `usgs.tar.zst`, every USGS gauge's manifest and ranges
     - `geoid.tar.zst`, the GEOID18 grid beside its manifest
     - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
     - `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each
@@ -55,20 +68,33 @@ def pack() -> int:
       each holding that file's manifest and every pass's part, from which
       a fetch reads their samples again
 
+    The directory of each gauge and of each SWOT file travels with the
+    `revisions.json` its fetches wrote, wherever they replaced a range or a
+    pass once its source revised it.
+
     Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy
     shared onward to carry, which no seed moves into `data/`. A tar reaching
     the 2 GiB GitHub allows a release file is written across numbered
     pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
+    Beside each tar it writes the record of what the tar was packed from,
+    such as `coops.json`, meaning the fingerprint of each record whose files
+    it holds, the text of its credits, the digest of the code writing it,
+    and the version of zstd. A tar whose record reads the same on the next
+    pack and whose files are whole is kept as it stands, and every other tar
+    is written again.
+
     Where any gauge, the grid, the table, or a SWOT file holds no file under
-    `data/` beyond its `manifest.json`, it prints a failure line for each,
-    naming its directory and the fetch that fills it, and exits 1 writing
-    no tar. Otherwise it removes every tar and piece an earlier pack left in
-    `data/packs/`, then draws a bar with no count while each tar is written,
-    and closes on the folder it packed into beside the time the command
-    took, over a ledger naming each tar, how many files it holds, and its
-    size in bytes, beside how many pieces it takes where it takes more than
-    one.
+    `data/` beyond its `manifest.json` and `revisions.json`, it prints a
+    failure line for each, naming its directory and the fetch that fills
+    it, and exits 1 writing no tar. Otherwise it keeps each tar whose
+    record reads the same beside that record, removes every other file in
+    `data/packs/`, such as a piece past a count that shrank, then draws a
+    bar with no count while each other tar is written, and closes on the
+    folder it packed into beside the time the command took, over a ledger
+    naming each tar, how many files it holds, and its size in bytes, beside
+    how many pieces it takes where it takes more than one and `kept` where
+    it kept the tar.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -82,47 +108,68 @@ def pack() -> int:
     store = Store()
 
     if empty := [
-        holder
-        for holder in held
-        if not {*holder.files} - {Store.manifest(holder.directory)}
+        record
+        for records in held.values()
+        for record in records
+        if not {*record.files} - {*Store.records(record.directory)}
     ]:
         shown.errors.print(
             *(
                 Failure(
-                    item    = relative(holder.directory),
+                    item    = relative(record.directory),
                     link    = documented("reproduce/commands#tidemark-pack"),
                     problem = "no file under it to pack",
-                    remedy  = holder.pack.fetch
+                    remedy  = record.pack.fetch()
                 )
-                for holder in empty
+                for record in empty
             )
         )
         return 1
 
-    if store.packs.exists():
-        rmtree(store.packs)
+    bibliography = Bibliography.shipped()
+    packed       = {
+        each: Packed(
+            credits      = records[0].credit.text(bibliography),
+            fingerprints = {
+                str(record.directory.relative_to(store.root)): record.fingerprint
+                for record in records
+            }
+        )
+        for each, records in held.items()
+    }
+    kept = {
+        each: paths
+        for each, record in packed.items()
+        if (paths := record.kept(store.packs, each))
+    }
+
+    keeping = {*[*paths, store.packs / each.packed] for each, paths in kept.items()}
+    for path in {*store.packs.glob("*")} - keeping:
+        path.unlink()
 
     written = []
 
-    for each in Pack:
-        holding = [holder for holder in held if holder.pack is each]
-        files   = [*holder.files for holder in holding]
+    for each, records in held.items():
+        files = [*record.files for record in records]
 
-        with shown.waiting("Packing"):
-            paths = each.write(
-                files,
-                credit    = holding[0].credit,
-                directory = store.packs,
-                root      = store.root
-            )
+        if not (paths := kept.get(each)):
+            with shown.waiting("Packing"):
+                paths = each.write(
+                    files,
+                    credits   = packed[each].credits,
+                    directory = store.packs,
+                    root      = store.root
+                )
+            packed[each].write(store.packs, each)
 
         size = f"{sum(path.stat().st_size for path in paths):,} bytes"
+        note = f"{size} in {len(paths)} pieces" if paths[1:] else size
         written.append(
             Item(
                 count = len(files),
                 label = each.asset,
                 link  = paths[0],
-                rest = ("file", f"{size} in {len(paths)} pieces" if paths[1:] else size)
+                rest  = ("file", f"{note}, kept" if each in kept else note)
             )
         )
 

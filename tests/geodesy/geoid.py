@@ -18,12 +18,13 @@ from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark,
 
 from tidemark.gauges.catalog       import Catalog
 from tidemark.gauges.frames        import KEY
-from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.exceptions   import Unverified
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange
+from tidemark.geodesy.schemas      import VdatumConversion
 from tidemark.geodesy.sphere       import Position
 from tidemark.pipeline.config      import PipelineConfig
+from tidemark.services.schemas     import Fetched
 from tidemark.storage.store        import Store
 from tidemark.swot.schemas         import Reach
 
@@ -88,10 +89,10 @@ def test_fetch_writes_the_grid_beside_the_request_that_filled_it(
     address, leaves no `.part` file beside it, and records the request as
     the directory's manifest.
     """
-    session = answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, Answered(content=b"grid"))
 
     assert grid.fetch()
-    assert [call["url"] for call in session.calls] == [grid.address]
+    assert [call["url"] for call in answering.calls(Fetched)] == [grid.address]
     assert grid.path.name == "us_noaa_g2018u0.tif"
     assert grid.path.read_bytes() == b"grid"
     assert sorted(path.name for path in grid.directory.iterdir()) == [
@@ -115,6 +116,23 @@ def test_fetching_again_keeps_the_grid_without_a_request(
 
     assert not grid.fetch()
     assert grid.path.read_bytes() == b"grid"
+
+
+@mark.usefixtures("data")
+def test_a_refresh_downloads_the_grid_it_holds_again(
+    answering : Answering,
+    grid      : GeoidGrid
+):
+    """
+    Asserts that a fetch under `refresh` downloads the grid again where
+    the directory already holds it under the same request, checking the new
+    bytes against the digest before writing them over the grid held.
+    """
+    answering(Fetched, Answered(content=b"grid"), Answered(content=b"grid"))
+    grid.fetch()
+
+    assert grid.fetch(refresh=True)
+    assert len(answering.calls(Fetched)) == 2
 
 
 @mark.usefixtures("data")
@@ -297,20 +315,17 @@ def test_the_frame_change_and_the_geoid_match_vdatum_at_each_anchor(
     """
     Asserts that a height of zero above the ITRF2014 ellipsoid at each
     anchor, measured on 2 July 2025, reaches within 5 mm of the NAVD 88
-    height NOAA's VDatum gives through its web service, documented at
-    https://vdatum.noaa.gov/docs/services.html, from ITRF2014 to NAD83(2011)
-    and NAVD 88 through GEOID18. VDatum rounds its answer to the millimeter
-    and is given the same epoch in and out, 2025.4986, the decimal year
-    HTDP reads that day as, so it moves no land between them. The 5 mm match
-    the geoid check above, since the grid PROJ reads sits 1.8 mm from NGS's
-    geoid height service at Cutler, 8411060, and VDatum's answer there sits
-    2.4 mm from this chain's.
+    height NOAA's VDatum gives through `VdatumConversion`, from ITRF2014
+    to NAD83(2011) and NAVD 88 through GEOID18. VDatum rounds its answer to
+    the millimeter and is given the same epoch in and out, 2025.4986, the
+    decimal year HTDP reads that day as, so it moves no land between them.
+    The 5 mm match the geoid check above, since the grid PROJ reads sits
+    1.8 mm from NGS's geoid height service at Cutler, 8411060, and VDatum's
+    answer there sits 2.4 mm from this chain's.
     """
-    served = Fetched.answered(
-        "https://vdatum.noaa.gov/vdatumweb/api/convert",
+    served = VdatumConversion.converted(
         epoch_in  = "2025.4986",
         epoch_out = "2025.4986",
-        region    = "contiguous",
         s_h_frame = "ITRF2014",
         s_v_frame = "ITRF2014",
         s_x       = f"{station['longitude']}",
@@ -319,7 +334,7 @@ def test_the_frame_change_and_the_geoid_match_vdatum_at_each_anchor(
         t_h_frame = "NAD83_2011",
         t_v_frame = "NAVD88",
         t_v_geoid = "geoid18"
-    ).json()
+    )
     moved = FrameChange().to_nad83(
         ground(
             station["latitude"],
@@ -329,6 +344,6 @@ def test_the_frame_change_and_the_geoid_match_vdatum_at_each_anchor(
     )
 
     assert published.to_navd88(moved)["height_navd88"].item() == approx(
-        float(served["t_z"]),
+        served.height,
         abs = 0.005
     )

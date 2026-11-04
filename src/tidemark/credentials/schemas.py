@@ -1,8 +1,8 @@
 """
-Holds `Credential`, the username and password typed at a login's prompt,
-beside `EarthdataAuth`, what a NASA Earthdata login reads off the object
-`earthaccess.login` returns, and `EarthdataExpiry`, the day that login's
-token stops working.
+Holds `Credential`, the username and password, or the key, typed at a
+login's prompt, beside `EarthdataAuth`, what a NASA Earthdata login reads
+off the object `earthaccess.login` returns, and `EarthdataExpiry`, the day
+that login's token stops working.
 """
 
 from collections.abc import Mapping
@@ -14,7 +14,9 @@ from typing          import ClassVar, Protocol, Self, runtime_checkable
 
 class Credential(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    A username and password typed at the prompt for one service.
+    A username and password typed at the prompt for one service, where a
+    service taking a key alone holds the key as the password beside the
+    login every entry of that service is written under.
     """
 
     password: SecretStr

@@ -306,15 +306,6 @@
   > .tm-stack { flex: 1; }
 }
 
-.tm-soundings-layers > .tm-stack-layer {
-  min-width : 0;
-
-  &:not(.tm-stack-now) {
-    visibility : hidden;
-    transition : opacity var(--tm-time-fade) var(--tm-glide), visibility var(--tm-time-fade) step-end;
-  }
-}
-
 .tm-soundings-layer {
   display         : flex;
   flex-direction  : column;
@@ -328,6 +319,7 @@
   margin        : 0;
   border        : 0;
   border-radius : 0;
+  outline       : none;
   box-shadow    : none;
 }
 

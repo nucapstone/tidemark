@@ -77,7 +77,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `startup`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `services`, `startup`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
@@ -173,7 +173,8 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪣 Cruft` | `mise scour` | knip reports no unused file, export, or dependency in the site, and no import cycle |
 | `⛓️ Links` | `mise linkcheck` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, curve, and color from a declared value, a length placing or sizing a box in a style aside |
-| `🪨 Ballast` | `mise weigh` | The built site's JavaScript and CSS stay within the budget `docs/.vitepress/config/.size-limit.json` sets |
+| `🛟 Access` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each one an annotation on the page's Markdown source |
+| `🪨 Ballast` | `mise weigh` | The built site's JavaScript, the theme chunk every page loads, and the CSS each stay within the budget `docs/.vitepress/config/.size-limit.json` sets for it |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
@@ -185,6 +186,40 @@ The site's tools install only from `docs/bun.lock`. Every site task runs its too
 Every row above begins by installing the pinned tools and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between workflow runs, but a workflow run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
 
 The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, or `docs/bun.lock`. Each workflow run installs the tools and the site's packages, and then saves them, beside one smaller copy of the tools for the package's rows and one for the site's. The Python packages are not cached, because uv downloads pre-built wheels about as fast as a cache restores them. Every later pull request restores only the copies its rows read, without saving anything of its own.
+
+### 🛳️ The Shipyard
+
+Every job of every workflow runs on GitHub's `ubuntu-26.04` image until the repository variable `SHIPYARD` reads `true`, which an admin sets with `gh variable set SHIPYARD --body true`. From then on GitHub hands each job to a runner a teammate's machine mints for it under the `shipyard` label, and bills no minutes for it, so a pull request's checks, and a merge's site, release draft, and caches, all run there. `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` route there as well, since each runs `main`'s own code and the token a single-use runner holds lasts only as long as its job. While the variable reads `true`, a job waits in the queue until some machine serves one.
+
+The one setup step is `mise run shipyard:install`, run once from any checkout of the clone. It turns on the pre-push hook at `.githooks/pre-push` for every checkout of the clone, so each push from the machine starts `shipyard:serve` in the background from the checkout pushing, which writes what it prints to that checkout's `.cache/shipyard/serve.log`. The push prints one line saying whether it started a serve or which checkout already serves. A serve takes at once the jobs of every run its own user started, and any other job once it has waited 2 minutes, so the machine that pushed serves its own checks first, and it stops once it has had nothing of its own to serve for 30 minutes. Between jobs it only polls GitHub, holding the machine neither awake nor busy.
+
+| **Task** | **What It Does** |
+|---|---|
+| `mise run shipyard:install` | *Installs the shipyard's own tools on macOS, checks the machine through `mise doctor project`, then turns the pre-push hook on, refusing where the clone already sends its hooks to another folder, and removes the login service an earlier install registered* |
+| `mise run shipyard:uninstall` | *Turns the pre-push hook off and removes that login service* |
+| `mise run shipyard:serve` | *Polls the repository every 15 seconds and mints a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) for each job it takes, as many at once as one push queues jobs, or as `--runners` or `SHIPYARD_RUNNERS` names, each taking its job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `zstd`, the libraries Chromium links against, and the DejaVu fonts added, a container that holds nothing of the machine's and that is removed once its job ends, and stops once it has had nothing of its own to serve for 30 minutes, whether a push or a hand started it* |
+| `mise run shipyard:stop` | *Drains the machine's serve from whichever checkout it serves, so it takes no new job and stops once its runners finish the jobs they run, then holds the machine's lock while a command given after `--` runs, such as removing the worktree a serve ran from, starts the drained serve again from its checkout where that checkout remains, and exits with that command's status* |
+| `mise run shipyard:retire` | *Asks first, then turns the pre-push hook off, removes the login service, drains the serve, and, holding the machine's lock meanwhile, deletes the `SHIPYARD` variable and every runner named `shipyard-` the repository still registers* |
+
+`shipyard:serve` cleans up and recovers on its own, so a running machine needs no tending:
+
+- Ctrl-C, `SIGTERM`, and `SIGHUP`, as a logout sends, each stop every container it started and remove every runner it minted before it closes the podman machine, and the hook starts the serve in a session of its own, so closing the terminal the push ran in stops nothing
+- Each runner's name carries the machine's tag, drawn at random once for the user on the machine, as `shipyard-macos-0a1b2c3d-1`, and each poll removes every runner under that tag that runs no job and that the serve does not tend, so a serve that ended without its cleanup, as on a crash or a power loss, leaves nothing registered past the next serve's first poll, while every other machine's runners are left alone
+- A poll that finds fewer jobs queued than runners waiting, as where another machine took one, removes each runner past the queue, so no runner waits while nothing is queued
+- A container that ends before finishing its job has its runner removed, and the next poll mints again for the job while it still queues
+- A podman machine stopped by sleep or by hand is started again before the next mint, and a podman machine or pod a crashed serve left still running a job is taken as it stands rather than replaced
+- A poll that fails, a GitHub call cut off or rate limited among them, is tried again after a wait drawn at random from a window that opens at 15 seconds and doubles up to five minutes, and a runner whose container fails ends alone while the serve keeps serving
+- A runner that loses its connection to GitHub is left to reconnect, as the runner does itself
+- One serve runs on a machine at a time, holding a lock under `~/.local/state/tidemark/` that the hook, `shipyard:stop`, and a serve started by hand all find whatever environment runs them. A serve started by hand refuses while another serves, naming the checkout that serve runs from, whereas the serve a push starts waits up to 3 minutes for one that is stopping as the push lands, and each push holds a running serve off its idle stop for another 30 minutes. A serve stops once git no longer reads the checkout it runs from, as once that worktree is removed, and lets the lock go
+
+How each platform serves:
+
+- On macOS, `shipyard:serve` creates a podman machine named `shipyard` from the `podman`, `gvproxy`, and `vfkit` that `.mise/mise.lock` records, holding every CPU of the Mac's but two and half its memory, which bound every job together, and sharing no folder with the Mac, where Podman's default shares `/Users`, `/private`, and `/var/folders`. It sets a machine an earlier serve left at another size to that shape through `podman machine set`, starts it only once a job it takes queues, and stops it once it has no work of its own
+- On Linux and WSL 2, the distro's own Podman engine runs the containers inside a pod named `shipyard`, which holds them together to every CPU of the host's but two and half its memory, and `mise doctor project` checks what it needs through `shipyard:engine`, `shipyard:cpuset`, `shipyard:inhibit`, and `shipyard:wsl`, each hinting the command that sets it up, which `shipyard:install` and `shipyard:serve` require to pass
+- Each container's `PYTEST_XDIST_AUTO_NUM_WORKERS`, `VITEST_MAX_WORKERS`, and `PYTHON_CPU_COUNT` read the shipyard's CPUs divided among the containers running once it starts, and one at the least, so jobs running together share the CPUs rather than each claiming all of them
+- `shipyard:serve` holds the machine awake while a runner runs, through `caffeinate` on macOS and `systemd-inhibit` on Linux, which on WSL 2 holds the distro alone while Windows' own power settings govern the host. It stops a container still running once its job outlives the jobs' `timeout-minutes`, and stops serving once the repository reads as public, since a pull request from a fork brings its own workflow. It also mints nothing while `SHIPYARD` reads other than `true`, naming the command that sets it
+- Run `mise run shipyard:retire` before the repository turns public, so the repository registers no self-hosted runner a fork's pull request could reach, and every other machine still serving stops at its next poll once the repository reads as public
+- `mise lift` names the runner image behind once GitHub publishes a newer runner, since GitHub stops sending jobs to a runner more than 30 days behind a release
 
 ---
 
@@ -232,7 +267,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|---|
 | Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
 | Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
-| Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
+| Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, and the USGS Water Data API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
 | Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws, and `mise draw` rewrites* |
 
@@ -257,7 +292,7 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ## 🪻 Code Style
 
-- `mise format` rewrites the Python source to the house style, and `mise lint` reports every rewrite the formatter would make and every lint finding, so a finding is either fixed in the source or held out with a `# prose: ignore[<rule>]` naming the rule where the shape carries meaning the tool cannot see.
+- `mise format` rewrites the Python source to the house style, and `mise lint` reports every rewrite the formatter would make and every lint finding, so a finding is cleared by restructuring the source into its idiomatic shape rather than by a `# prose: ignore`, a `# prose: skip`, or a change of syntax made only to get past the rule.
 - Every module and function opens with a multi-line docstring whose first sentence opens on the verb of the operation, and a `#` comment lands only where a line makes a non-default choice.
 - The only `__init__.py` is `src/tidemark/cli/__init__.py`, which has to be a package at import time so it can hold the app the entry point names, and every other directory becomes a package the moment its first module lands, because `src/tidemark` is a namespace package.
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.
@@ -288,7 +323,7 @@ The citation takes each part from the study's BibTeX entry:
 | Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
 | Year | The year, followed by a period |
 | Title | Title case inside double quotes, followed by a period, unless the title ends in its own question mark or exclamation mark |
-| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number`, and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and `: Pages` where the journal numbers neither, and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
 | Link | The DOI inside angle brackets, `<https://doi.org/…>`, which GitHub and the published site both turn into a link, as each does for a bare URL |
 
 A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
@@ -297,7 +332,7 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*). A second study by the same first author in the same year adds a `b` to its key, and the key already in the file stays as it is, since issues, pull requests, and pages already cite it.
 3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
 4. Write the title in title case, since Crossref returns some titles in sentence case.
-5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
+5. Take the page range or article number from the paper itself, where the journal numbers one, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
 6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
 7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
 
@@ -308,7 +343,7 @@ A table, a drawing, or a chart showing data a product supplies cites that produc
 ```markdown
 The map below sets every gauge the catalog keeps on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021].
 
-[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
 ```
 
 The citation takes each part from the product's entry:
@@ -321,14 +356,13 @@ The citation takes each part from the product's entry:
 | Version | `Version 3.` where the entry holds a `version` |
 | Publisher | Italics, followed by a period, where the entry holds a `publisher`, the one who publishes a product someone else produces |
 | Link | The DOI, or else the `url`, inside angle brackets as a study's DOI and followed by a period |
-| Notice | The `addendum`, closing the citation, where the entry holds one |
 
 A product is added once a page shows its data:
 
 1. Read the citation of a product carrying a DOI from the resolver as CSL-JSON with `curl -sL -H "Accept: application/vnd.citationstyles.csl+json" https://doi.org/<doi>`, since its BibTeX comes back as `@misc` and drops the version, and take each other product's from the publisher's own page.
 2. Save the entry in its alphabetical place under the key `<name><year>`, built from the first producer's short name (*`statcan2021`, `aviso2024`*).
-3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
-4. Add an `addendum` holding the notice the publisher's license requires, word for word and naming any change the project makes to the data, and none where the terms word no notice, since the citation then carries what the publisher's template sets out.
+3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from, or the publisher's own page for it where the project reads it from more than one address or reads none of it. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
+4. Add an `addendum` holding the acknowledgment the publisher's terms ask work using the product to carry, word for word where the terms word one and worded from what they ask acknowledged where they word none, naming any change the project makes to the data, and none where the terms ask for none, since the citation then carries what the publisher's template sets out. The definition leaves it out, and `mise run docs:render` writes it once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, whereas the `CREDITS.md` of each release tar holding the product's data sets it beneath the citation.
 5. Add a `shorthand`, the producer and the publisher as a caption shows them (*`AVISO/DUACS, CNES`*).
 6. Add an `annote` saying what the project reads from the product.
 

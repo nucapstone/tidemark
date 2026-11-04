@@ -2,16 +2,18 @@
  * Builds one talk of the package with the site's own toolchain, its root the
  * talk's folder: the site's utilities built from the talk's sheet, the sheets
  * the site writes from its declarations, and beside the build the list of
- * every file it read, which `tidemark present` holds the build to.
+ * every file it read, which `tidemark present` holds the build to, and the
+ * beats of each slide, which `tidemark present --slide` opens the talk at.
  */
 import { globSync, readFileSync } from 'node:fs'
 import path                       from 'node:path'
 
-import { type Plugin, defineConfig } from 'vite'
+import { type Plugin, defineConfig, runnerImport } from 'vite'
 
-import { layered, stylesheets } from '../../../.vitepress/lib/config/stylesheets.ts'
-import { projectFacts }         from '../../../.vitepress/lib/shared/site/manifest.ts'
-import * as paths               from '../../../.vitepress/lib/shared/site/paths.ts'
+import { components, layered, stylesheets } from '../../../.vitepress/lib/config/plugins.ts'
+import { projectFacts }                     from '../../../.vitepress/lib/shared/site/manifest.ts'
+import * as paths                           from '../../../.vitepress/lib/shared/site/paths.ts'
+import type { Talk }                        from '../deck/deck.ts'
 
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.
@@ -27,12 +29,21 @@ const READ = 'read.json'
  * library, which Tailwind reads without listing them among the build's
  * modules.
  */
-const SHEETS = 'docs/{classroom/presentations,.vitepress/theme,.vitepress/lib}/**/*.css'
+const SHEETS = 'docs/{classroom/presentations,.vitepress/theme,.vitepress/lib,kit}/**/*.css'
+/**
+ * The beats of each slide by name, in order, beside the build.
+ */
+const SLIDES = 'slides.json'
 /**
  * A file a sheet takes utilities from through an `@source` line, which
  * Tailwind scans for the classes it builds.
  */
 const SOURCED = /@source\s+'([^']+)'/gu
+/**
+ * The module of a talk's folder exporting, as `TALK`, the talk the step-through
+ * plays.
+ */
+const TALK = 'talk/talk.ts'
 
 /**
  * Every sheet `SHEETS` names and every file one of them takes utilities from
@@ -68,13 +79,32 @@ function listed(root: string): Plugin {
   }
 }
 
+/**
+ * Writes `SLIDES` beside the build, read off the talk the build's root exports
+ * through `TALK`, which Vite's module runner evaluates under the build's own
+ * definitions.
+ */
+function outlined(): Plugin {
+  return {
+    name: 'tidemark-talk-slides',
+
+    async generateBundle() {
+      const { define, root } = this.environment.config
+      const talk             = path.join(root, TALK)
+      const { module }       = await runnerImport<{ TALK: Talk }>(talk, { define, logLevel: 'silent', root })
+      const beats            = module.TALK.slides.map(({ slide }) => slide.beats)
+      this.emitFile({ fileName: SLIDES, source: JSON.stringify(beats), type: 'asset' })
+    }
+  }
+}
+
 const { host, repository } = projectFacts(import.meta.url)
 
 export default defineConfig({
   base     : './',
   build    : { emptyOutDir: true, reportCompressedSize: false },
   cacheDir : paths.cacheDir(import.meta.url, 'vite'),
-  plugins  : [...layered(ENTRY), stylesheets(), listed(paths.repoRoot(import.meta.url))],
+  plugins  : [...layered(ENTRY), stylesheets(), components(), listed(paths.repoRoot(import.meta.url)), outlined()],
   preview  : { host: '127.0.0.1' },
 
   // The facts a slide names that the package's manifest declares: the site's host and the repository's path.

@@ -1,8 +1,8 @@
+import type { Card }                 from '@tidemark/kit/chrome'
+import { inline }                    from '@tidemark/kit/chrome'
 import { type VNode, h, mergeProps } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
-import type { Card } from '../../controls/card.ts'
-import { inline }    from '../../controls/inline.ts'
 
 type Side = (typeof analysis.TIDES)[number]
 
@@ -88,7 +88,7 @@ export function stepCard(step: analysis.Step, plan: analysis.Laid, card: Card<an
   return h('div', mergeProps(
     { class: 'tr tm-step', style: hued(step) },
     card.seated,
-    { onPointerenter: card.hold, onPointerleave: card.release }
+    card.kept
   ), [
     h('div', { class: 'tm-card-band tm-step-band' }, [
       staff(plan.at.get(step.name)!.depth, plan.bands.length),

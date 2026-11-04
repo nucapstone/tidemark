@@ -1,12 +1,11 @@
+import { inline, vFit }                  from '@tidemark/kit/chrome'
 import { type VNode, h, withDirectives } from 'vue'
 
-import * as blanks    from '../../../../lib/shared/command/blanks.ts'
-import * as commands  from '../../../../lib/shared/command/commands.ts'
-import { listed }     from '../../../../lib/shared/common/listed.ts'
-import { swatch }     from '../../../../lib/shared/identity/palette.ts'
-import * as sentences from '../../../../lib/shared/command/sentences.ts'
-import { vFit }       from '../../../controls/fitting.ts'
-import { inline }     from '../../../controls/inline.ts'
+import * as blanks                    from '../../../../lib/shared/command/blanks.ts'
+import * as commands                  from '../../../../lib/shared/command/commands.ts'
+import { listed }                     from '../../../../lib/shared/common/listed.ts'
+import { swatch }                     from '../../../../lib/shared/identity/palette.ts'
+import * as sentences                 from '../../../../lib/shared/command/sentences.ts'
 import { ERRANDS, NAMED, type Panel } from './panel.ts'
 
 type Labels    = Readonly<Record<string, string>>

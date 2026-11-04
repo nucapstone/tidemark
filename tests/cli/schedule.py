@@ -9,11 +9,12 @@ from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
 
 from tidemark.identity.terminal import relative
+from tidemark.pipeline.graph    import Graph
 from tidemark.storage.store     import Fingerprint
 from tidemark.swot.origins      import Origins
 from tidemark.swot.schedule     import Schedule
 
-type Rebuilding = Callable[[Schedule], None]
+type Rebuilding = Callable[[Schedule], list[Origins | None]]
 
 
 @fixture
@@ -23,17 +24,29 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
     reading a fetched pass.
 
     Returns:
-        A function pointing `Schedule.computed` at the schedule it is given.
+        A function pointing `Schedule.computed` at the schedule it is given,
+        read back whole, as a graph whose cache keeps every table reads it,
+        and handing back the list each rebuild's record lands in.
     """
-    def point(live: Schedule):
+    def point(live: Schedule) -> list[Origins | None]:
         """
-        Points `Schedule.computed` at `live`.
+        Points `Schedule.computed` at `live`, through a graph that computed
+        no step.
+
+        Returns:
+            The record each rebuild was handed, as the rebuilds run.
         """
+        handed = []
         monkeypatch.setattr(
             Schedule,
             "computed",
-            classmethod(lambda cls, config=None, progress=None, recorded=None: live)
+            classmethod(
+                lambda cls, graph=None, recorded=None: handed.append(recorded) or live
+            )
         )
+        monkeypatch.setattr(Graph, "executed", property(lambda self: []))
+
+        return handed
 
     return point
 
@@ -89,27 +102,27 @@ def test_the_schedule_command_closes_on_the_folder_it_wrote(
     assert result.unwrapped.endswith("Read tidemark.fyi/methods/schedule")
 
 
+@fixture
+def handed(rebuilding: Rebuilding, scheduled: Path) -> list[Origins | None]:
+    """
+    Points the rebuild at the schedule the package ships.
+
+    Returns:
+        The record each rebuild was handed, as the rebuilds run.
+    """
+    return rebuilding(Schedule.shipped())
+
+
 @mark.parametrize("flags", [("--check",), ()], ids=["checking", "writing"])
-@mark.usefixtures("scheduled")
 def test_the_schedule_check_alone_rebuilds_from_the_record_parts_json_holds(
-    flags       : tuple[str, ...],
-    monkeypatch : MonkeyPatch
+    flags  : tuple[str, ...],
+    handed : list[Origins | None]
 ):
     """
     Asserts that `tidemark schedule --check` hands its rebuild the record
     `parts.json` holds, so the rebuild reads exactly the parts it names, and
     that a rebuild writing the schedule hands it none.
     """
-    handed  = []
-    shipped = Schedule.shipped()
-    monkeypatch.setattr(
-        Schedule,
-        "computed",
-        classmethod(
-            lambda cls, config=None, progress=None, recorded=None:
-                handed.append(recorded) or shipped
-        )
-    )
     invoke("schedule", *flags)
 
     assert handed == [Origins.shipped() if flags else None]
@@ -122,8 +135,8 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
 ):
     """
     Asserts that a rebuild writes the schedule it computed and closes on a
-    ledger counting the looks it wrote, and that the check mode leaves every
-    file as it found it.
+    ledger counting the looks it wrote beside the steps it computed and read
+    back, and that the check mode leaves every file as it found it.
     """
     shipped = Schedule.shipped()
     looks   = shipped.looks.slice(1)
@@ -135,7 +148,8 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
     assert (scheduled / "looks.parquet").read_bytes() == before
     assert not recorded.exists()
     assert (
-        f"looks.parquet {len(looks):,} look due {looks['seen'].sum():,} held Read "
+        f"looks.parquet {len(looks):,} look due {looks['seen'].sum():,} held "
+        f"computed 0 step read back {len(Schedule.model_fields)} step Read "
         "tidemark.fyi/methods/schedule"
     ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)

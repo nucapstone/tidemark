@@ -17,7 +17,7 @@ jobs:
   build:
     name            : 🪸 Build
     permissions     : { actions: read, contents: read, pull-requests: read }
-    runs-on         : &ubuntu ubuntu-26.04
+    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     outputs:
@@ -76,7 +76,7 @@ jobs:
     environment     : { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     needs           : build
     permissions     : { id-token: write, pages: write }
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     outputs:
@@ -91,7 +91,7 @@ jobs:
     name            : ⚓ All Clear
     if              : always()
     needs           : [build, deploy]
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     steps:

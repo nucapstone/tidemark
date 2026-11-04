@@ -1,6 +1,6 @@
 # Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color. Every piece the site's widgets are built from, set out at work beside its source, sits on [The Kit](kit.md).
 
 ## Color
 
@@ -50,7 +50,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `dark-sink` | `#0e0e0e` | Near Black Sink | `color-mix(in oklch, #1a1a1a, black 25%)` |
 | `ground-lift` | `#f8f8f6` | Cararra Lift | `color-mix(in oklch, #f2f1ee, white 50%)` |
 | `muted-ink` | `#848484` | Mid Gray Ink | `color-mix(in oklch, #999999, black 10%)` |
-| `muted-lift` | `#a3a3a3` | Mid Gray Lift | `color-mix(in oklch, #999999, white 10%)` |
+| `muted-lift` | `#a5a5a5` | Mid Gray Lift | `color-mix(in oklch, #999999, white 12%)` |
 | `seacaller-lift` | `#78a2a5` | Seacaller Lift | `color-mix(in oklch, #4b8488, white 25%)` |
 | `toronto-deep` | `#37497b` | Toronto Deep | `color-mix(in oklch, #5069ad, black 22%)` |
 | `toronto-haze` | `#8792ac` | Toronto Haze | `oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)` |
@@ -66,7 +66,7 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 
 - **A role that sets words** holds the 4.5:1 [contrast of text](https://www.w3.org/TR/WCAG22/#contrast-minimum).
 - **A hue's `shown` step** sets a pin, a trace, or any other shape a drawing draws in the hue, and holds the 3:1 [contrast of a graphical object](https://www.w3.org/TR/WCAG22/#non-text-contrast).
-- **A hue's `text` step** sets words in the hue, such as the number a page cites a study by, and holds the contrast of text.
+- **A hue's `text` step** sets words in the hue, such as the word a stamp frames, and holds the contrast of text.
 
 A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another color over whatever sits beneath it, which the table writes as the color and its share under each scheme.
 
@@ -74,18 +74,18 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 
 | **Role** | **Meaning** | **Light** | **Dark** |
 |---|---|---|---|
-| `cited` | *The color a citation mark takes while the pointer rests on it* | `toronto-night` `#1f2a4b` | `ground` `#f2f1ee` |
+| `cite` | *The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the rule a list of sources opens on and the arrow back to the citation a reader followed* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
 | `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |
-| `link` | *A link at rest* | `toronto` `#5069ad` | `toronto-mid` `#7c91c4` |
+| `link` | *A link at rest* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `page` | *The page's own ground* | `ground` `#f2f1ee` | `dark` `#1a1a1a` |
-| `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a3a3a3` |
+| `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a5a5a5` |
 | `raised` | *A surface set one step off the page, such as a header band or a card's face* | `ground-lift` `#f8f8f6` | `dark-lift` `#232323` |
 | `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
 | `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
-| `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#5069ad` at 14% | `link` `#7c91c4` at 16% |
+| `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#37497b` at 14% | `link` `#9babd3` at 16% |
 | `apricot-shown` | *A pin, a trace, or another shape set in Apricot* | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
 | `cashmere-shown` | *A pin, a trace, or another shape set in Cashmere* | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
 | `celadon-shown` | *A pin, a trace, or another shape set in Celadon* | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |
@@ -149,7 +149,7 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 
 <!-- /tidemark-identity-emblems -->
 
-The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast, whereas a page the [sandbox](../reproduce/sandbox/index.md) builds for one visual takes that visual's own card. `tidemark.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
+The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast[^statcan2021][^census2024] and its gauges[^gmri2026][^usgs1994][^coops2026], whereas a page the [sandbox](../reproduce/sandbox/index.md) builds for one visual takes that visual's own card. `tidemark.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
 
 - **The title** splits the monogram at the middle of its stem span, its left half beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. It stands the monogram on a fine horizon along the letters' foot, with the dashes and their pale glints beneath the monogram alone. The base preview card sets the title in its own tones, whereas the team's disk stamps the name in its own two with the monogram alone as its m.
 - **The logo** draws the monogram 96 units tall in Toronto, centered in a box 144 units tall, which the navigation bar sets at its logo height.
@@ -173,3 +173,13 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 - **The file, 1023 × 244 units.** The file's box holds the word, the water beneath its monogram, and the margin round them.
 
 <!-- /tidemark-identity-title -->
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
+
+[^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.

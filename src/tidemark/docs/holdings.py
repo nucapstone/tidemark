@@ -20,6 +20,7 @@ from re                import findall, sub
 from typing            import Annotated, ClassVar, Literal, Self
 from unicodedata       import normalize
 
+from tidemark.citations.schemas  import Cited
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.docs.outputs       import Region, Table
 from tidemark.docs.records       import Columns
@@ -37,9 +38,11 @@ from tidemark.gauges.frames     import (
     catalog_key
 )
 from tidemark.gauges.schemas import (
+    CoopsBenchmark,
     CoopsEntry,
     CoopsInventory,
     CoopsRoster,
+    CoopsSheet,
     CoopsStation,
     CoopsStretch,
     ErddapCatalog,
@@ -47,7 +50,11 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuSensor,
     HohonuStation,
-    Retrieved
+    Retrieved,
+    UsgsLocation,
+    UsgsLocations,
+    UsgsPage,
+    UsgsTimeSeries
 )
 from tidemark.gauges.series     import CoopsSeries
 from tidemark.pipeline.config   import Level, Quality
@@ -64,8 +71,8 @@ type Side = Literal["gauge", "satellite"]
 
 class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One table the project keeps, or one a step derives from the data on
-    every run without keeping it.
+    One table the project keeps, or one a step derives from what a fetch
+    keeps.
     """
 
     model: type[TableSchema]
@@ -202,10 +209,11 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     and the entry crediting it.
     """
 
-    cited: str
+    cited: tuple[str, ...]
     """
-    The key of the entry in `docs/references.bib` citing what the service
-    publishes.
+    The key of each entry in `docs/references.bib` citing what the service
+    publishes, its own first and then that of each producer whose data it
+    serves beside its own.
     """
 
     documented: str
@@ -254,16 +262,16 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     The `source` the station table writes on each row the service supplies,
     where it supplies rows, whose gauge's series a fetch reads from the same
-    service.
+    service unless the row names a USGS monitoring location.
     """
 
     @property
     def credited(self) -> str:
         """
         Names the service partway through a sentence beside the footnote
-        marker citing it.
+        marker citing each entry `cited` names.
         """
-        return f"{self.name}[^{self.cited}]"
+        return self.name + Cited.marked(self.cited)
 
     @property
     def opening(self) -> str:
@@ -352,11 +360,17 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The task that fetches or builds the data.
     """
 
+    cited: tuple[str, ...] = ()
+    """
+    The key of each entry in `docs/references.bib` citing the data the
+    tables are computed from, where they are computed from another kind of
+    data the project keeps.
+    """
+
     derived: frozendict[str, Kept] = frozendict()
     """
-    Each table a step derives from the data on every run without keeping
-    it, under the name of the region of the data's page that lists its
-    columns after `prefix`.
+    Each table a step derives from what a fetch keeps, under the name of
+    the region of the data's page that lists its columns after `prefix`.
     """
 
     banded: ClassVar[str] = "bands"
@@ -751,9 +765,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 else ","
             )
             if self.computed(holding):
+                cited = Cited.marked(holding.cited) if commanded else ""
                 return (
                     f"Ships with the clone in {place} as tables computed from {built}"
-                    f"{rebuilt} and {check} compares them with a rebuild"
+                    f"{cited}{rebuilt} and {check} compares them with a rebuild"
                 )
             return (
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
@@ -883,7 +898,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         Declares every kind of data the project keeps, the gauge's side
         first, and each service one of them is built from, each gauge's
         series read from the service that supplied its row of the station
-        table, as `Catalog.series` reads it.
+        table, or from the USGS Water Data API where the row names a USGS
+        monitoring location, as `Catalog.series` reads it.
         """
         scheduled = [
             Kept(file=Schedule.destination(table).name, model=schema)
@@ -891,7 +907,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         ]
         publishers = [
             Publisher(
-                cited      = "gmri2026",
+                cited      = ("gmri2026",),
                 documented = (
                     "The [ERDDAP documentation](https://data.neracoos.org/erddap/"
                     "information.html) on its `allDatasets` table and its `info` "
@@ -904,23 +920,26 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp   = "Public ERDDAP"
             ),
             Publisher(
-                cited      = "coops2026",
+                cited      = ("coops2026",),
                 documented = (
                     "The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/"
-                    "mdapi/prod/), and the [CO-OPS web services](https://opendap."
-                    "co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data "
-                    "Inventory the last two read"
+                    "mdapi/prod/), the [bench mark sheets](https://tidesandcurrents."
+                    "noaa.gov/benchmarks.html) CO-OPS publishes for each station, "
+                    "which `CoopsSheet` reads, and the [CO-OPS web services](https://"
+                    "opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met "
+                    "Data Inventory the last two read"
                 ),
                 key     = "CO-OPS",
                 name    = "NOAA CO-OPS",
                 records = [
-                    CoopsRoster, CoopsEntry, CoopsStation, CoopsInventory, CoopsStretch
+                    CoopsRoster, CoopsEntry, CoopsStation, CoopsBenchmark,
+                    CoopsSheet, CoopsInventory, CoopsStretch
                 ],
                 source = COOPS,
                 stamp  = "Public API"
             ),
             Publisher(
-                cited      = "hohonu2026",
+                cited      = ("hohonu2026",),
                 documented = (
                     "No published interface, since the record reads the data a "
                     "station's [dashboard page](https://dashboard.hohonu.io/) embeds"
@@ -931,8 +950,20 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp   = "Public dashboard"
             ),
             Publisher(
+                cited      = ("usgs1994",),
+                documented = (
+                    "The [USGS Water Data OGC API](https://api.waterdata.usgs.gov/"
+                    "docs/ogcapi/) on its `monitoring-locations`, "
+                    "`time-series-metadata`, and `continuous` collections"
+                ),
+                key     = "USGS",
+                name    = "the USGS Water Data API",
+                records = [UsgsLocations, UsgsLocation, UsgsTimeSeries, UsgsPage],
+                stamp   = "Public API"
+            ),
+            Publisher(
                 account    = "a free NASA Earthdata login",
-                cited      = "swot2025",
+                cited      = ("swot2025",),
                 documented = (
                     "The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/"
                     "docs/search/api.html) on the UMM record NASA Earthdata's search "
@@ -949,7 +980,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             Publisher(
                 account    = "a free AVISO+ login",
                 argument   = Level.L3,
-                cited      = "aviso2024",
+                cited      = ("aviso2024",),
                 documented = (
                     "The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/"
                     "tds/current/userguide/basic_client_catalog.html) on the `urlPath` "
@@ -968,7 +999,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return cls(
             holdings = [
                 Holding(
-                    built = ["ERDDAP", "CO-OPS", "Hohonu"],
+                    built = ["ERDDAP", "CO-OPS", "Hohonu", "USGS"],
                     holds = (
                         "Where each gauge sits, who runs it, and what measures the "
                         "water there"
@@ -983,7 +1014,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 ),
                 Holding(
                     built = [
-                        publisher.key for publisher in publishers if publisher.source
+                        *(one.key for one in publishers if one.source),
+                        "USGS"
                     ],
                     holds = (
                         "Every water level a gauge has published, with its quality "
@@ -1017,6 +1049,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 ),
                 Holding(
                     built = ["passes"],
+                    cited = ("swot2025",),
                     holds = (
                         "Which passes cover each gauge, when, and how far across the "
                         "swath"

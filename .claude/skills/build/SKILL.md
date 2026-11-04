@@ -111,7 +111,7 @@ Agents and aggressive rounds over-flag in predictable ways here, and the pattern
 - **A binding whose name teaches**, such as the `residual` before a threshold or the `pass_time` before an interpolation, is not an inlinable binding however many times it reads
 - **A primitive no tutorial would point a student toward**, where a dense one-liner replaces four readable polars lines in the analysis's own vocabulary and the user then has to explain the one-liner to the stakeholder
 - **Universal-baseline overlap**, where two figure builders both set a title and axis labels, shares baseline scaffolding rather than a meaningful pattern worth a helper
-- **A `# prose: skip` trailing a collection whose order carries meaning**, which is a decision rather than a lint to clear
+- **A `*_` or a derived input that clears a lint finding**, such as `*_` taking the arguments an outside API passes and the body never reads, which a plainer form would turn back into a finding, since the source carries no `# prose: ignore` and no `# prose: skip`
 - **A property, a constructor, or a context manager on the record holding its data**, such as `Graph.adapters`, `Run.from_settings`, or `Chart.drawn`, which the object round put there, stays on the record even where one caller reads it, because it states a fact about the record rather than one step of the function that calls it, so a later round leaves it in place rather than folding it back into that function as a helper used once
 
 ---
@@ -323,7 +323,9 @@ The question names the round or round (*"Apply Round 2's findings?", "Apply the 
 2. Any genuine fork the round surfaced, one option per fork, each a ready-made alternative apply-set the user would otherwise type by hand. A fork earns an option only when two shapes are both defensible (*a judgment call between a generic and a concrete helper, a canonicality divergence the probe flagged, an almost-right library call worth naming*). The label states the concrete outcome (*"Approve all, keep #4 concrete"*) rather than the question. Most rounds surface no fork and skip this slot.
 3. When no fork exists, a second option of **Apply none** fills the two-option minimum and gives a clean reject path.
 
-The modal's auto *"Other"* option carries the open-ended response for partial selection (*"All but #3"*), a redirect, or any direction the baked options miss, leaving the typed path the user has always used open underneath the one-key default.
+The modal's auto *"Other"* option carries the open-ended response for partial selection (*"All but #3"*), a redirect, or any direction the baked options miss, leaving the typed path the user has always used open underneath the one-key default. A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape (*"More bullets than that"*), the message is redrafted and presented again.
+
+A gate outside a findings round, such as a staged commit plan, a publish recipe, or a **Proceed** handoff, follows the same sequence, its lead option being that gate's own approval (*Run the commit, Push and open the PR, Proceed to `/commit`*) and **Stop here** filling the two-option minimum.
 
 Cap the baked options at the fork count plus the Approve-all lead, never padding to four. A round with no fork shows exactly Approve all and Apply none. A judgment-shaped round shows Approve all plus the one or two forks that genuinely divide.
 

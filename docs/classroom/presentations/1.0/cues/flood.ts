@@ -3,8 +3,8 @@
  * under the water and the water drawn on the glass, every frame moving what
  * each draws in place, so a frame writes no new string.
  */
-import { clamp, lerp, range } from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { smoothstep }         from '../../../../.vitepress/lib/shared/drawing/timing.ts'
+import { clamp, lerp, range, smoothstep } from '@tidemark/kit/drawing'
+
 import * as loop              from '../../beats/loop.ts'
 import type { Corner }        from '../../corner/corner.ts'
 import { seeded }             from '../../stage/random.ts'

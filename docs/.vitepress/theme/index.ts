@@ -1,8 +1,7 @@
 import './tailwind/site.css'
 
-import { useEventListener } from '@vueuse/core'
-import type { Theme }       from 'vitepress'
-import DefaultTheme         from 'vitepress/theme-without-fonts'
+import type { Theme } from 'vitepress'
+import DefaultTheme   from 'vitepress/theme-without-fonts'
 
 import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
@@ -10,6 +9,7 @@ import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
 import './styles/layout/tokens.css'
 import './styles/layout/page.css'
+import './styles/layout/links.css'
 import './styles/front/contours.css'
 import './styles/front/hero.css'
 import './styles/front/strip.css'
@@ -27,7 +27,7 @@ import './styles/gauges/lanes.css'
 import './styles/analysis/graph.css'
 import './styles/analysis/promises.css'
 import './styles/command/line.css'
-import './styles/controls/controls.css'
+import './styles/common/glyphs.css'
 import './styles/layout/motion.css'
 import './styles/heights/pass.css'
 import './styles/identity/palette.css'
@@ -48,26 +48,12 @@ import './styles/provenance/stamp.css'
 import './styles/sandbox/cabinet.css'
 
 import { FIGURE, STAMP } from '../lib/config/placements.ts'
+import { useCitations }  from './components/citing/citations.ts'
 import { GlossaryTerm }  from './components/glossary/term.ts'
+import { Home }          from './components/layout/home.ts'
 import { Layout }        from './components/layout/layout.ts'
 import { useOctober }    from './components/layout/season.ts'
 import * as stamp        from './components/provenance/stamp.ts'
-
-/**
- * Moves the document's target to the element the address names. VitePress's
- * router moves to a link within the page through `history.pushState`, which
- * leaves `:target` on the element the page opened at, so each move it announces
- * is replayed as a fragment navigation to the same address, which moves no
- * history entry, and the entry's state is put back as the router left it. A
- * move to an address with no fragment is left alone, since replaying it would
- * reload the page.
- */
-const retarget = (): void => {
-  if (!location.hash) return
-  const { state } = history
-  location.replace(location.href)
-  history.replaceState(state, '')
-}
 
 export default {
   Layout     : Layout,
@@ -76,7 +62,8 @@ export default {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, stamp.Figure)
     app.component(STAMP, stamp.StampLine)
-    useEventListener('hashchange', retarget)
+    app.component(Home.name!, Home)
+    useCitations()
   },
 
   setup: () => {

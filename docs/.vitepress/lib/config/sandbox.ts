@@ -2,9 +2,8 @@ import type { DefaultTheme, PageData } from 'vitepress'
 
 import { LIFTED, SANDBOX_PAGE, nameOf, titlesOf } from '../shared/sandbox/cabinet.ts'
 import { type Visual, readingData }               from '../shared/sandbox/schemas.ts'
+import { type Page, pageData }                    from './page-data.ts'
 import { virtualModules }                         from './virtual.ts'
-
-type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relativePath'>
 
 /**
  * The module holding what the configuration adds to the frontmatter of each
@@ -64,6 +63,31 @@ export const placedOf = (
  */
 export const placedModule = (placed: Readonly<Record<string, Readonly<Record<string, unknown>>>>) =>
   virtualModules({ [PLACED_MODULE]: () => JSON.stringify(placed) }, 'tidemark-placed')
+
+/**
+ * The transform the configuration hands VitePress, reading what it adds to
+ * each page through `pageData`, beside the plugin serving what it adds to each
+ * page holding a visual the sandbox's cabinet draws.
+ *
+ * Args:
+ *   metaUrl : Where the configuration sits.
+ *   srcDir  : The folder the site's pages sit in.
+ *   sidebar : The sidebar the configuration builds from each page's heading.
+ *   visuals : Every visual the site places, which the sandbox's cabinet draws
+ *     those reading data of.
+ */
+export async function liftedData(
+  metaUrl : string,
+  srcDir  : string,
+  sidebar : DefaultTheme.SidebarMulti,
+  visuals : readonly Visual[]
+): Promise<{ placed: ReturnType<typeof placedModule>, transform: (page: Page) => Partial<PageData> | undefined }> {
+  const adding = await pageData(metaUrl, srcDir, sidebar)
+  return {
+    placed    : placedModule(placedOf(adding, visuals)),
+    transform : page => withLifted(page, adding, visuals, sidebar)
+  }
+}
 
 /**
  * Names each page the sandbox builds for one visual it lists, by the visual

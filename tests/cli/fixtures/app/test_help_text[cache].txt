@@ -1,9 +1,13 @@
 Usage: tidemark cache [OPTIONS]
 
-Lists the file under .cache/hamilton/ holding each step's kept result, and the  
-steps the most recent run computed.
+Lists the file under .cache/hamilton/ holding each step's kept result, beside   
+computed where the most recent run computed it and kept where that run left it  
+as kept.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --check    Computes every kept step again with no result read back, prints   │
+│            one line for each step whose result differs from the one kept     │
+│            under the same key, and exits 1 where any does. [default: False]  │
 │ --verbose  Print the log lines the analysis steps write to standard error.   │
 │            [default: False]                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯

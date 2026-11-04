@@ -1,23 +1,23 @@
-import { defineConfigWithTheme } from 'vitepress'
+import { defineConfig } from 'vitepress'
 
-import * as head                   from './lib/config/head.ts'
-import { buildNav, buildSidebar }  from './lib/config/navigation.ts'
-import { pageData }                from './lib/config/page-data.ts'
-import { layered, stylesheets }    from './lib/config/stylesheets.ts'
-import { type Themed, provenance } from './lib/config/visuals.ts'
-import { markdownRules }           from './lib/markdown/rules.ts'
-import { PAGES_DIR, SITE_TITLE }   from './lib/shared/site/constants.ts'
-import { projectFacts }            from './lib/shared/site/manifest.ts'
-import * as paths                  from './lib/shared/site/paths.ts'
+import * as head                            from './lib/config/head.ts'
+import { buildNav, buildSidebar }           from './lib/config/navigation.ts'
+import { components, layered, stylesheets } from './lib/config/plugins.ts'
+import { liftedData }                       from './lib/config/sandbox.ts'
+import { type Themed, provenance }          from './lib/config/visuals.ts'
+import { markdownRules }                    from './lib/markdown/rules.ts'
+import { PAGES_DIR, SITE_TITLE }            from './lib/shared/site/constants.ts'
+import { projectFacts }                     from './lib/shared/site/manifest.ts'
+import * as paths                           from './lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
 const { built, weighed }              = await provenance(import.meta.url, sidebar)
 const previews                        = head.Previews.under(import.meta.url, built, sidebar)
-const { placed, transform }           = await pageData(import.meta.url, pages, sidebar, built.visuals)
+const { placed, transform }           = await liftedData(import.meta.url, pages, sidebar, built.visuals)
 
-export default defineConfigWithTheme<Themed>({
+export default defineConfig<Themed>({
   base              : base,
   buildEnd          : ({ outDir }) => previews.write(outDir),
   cacheDir          : paths.cacheDir(import.meta.url, 'vitepress'),
@@ -41,7 +41,7 @@ export default defineConfigWithTheme<Themed>({
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets(), placed, weighed],
+    plugins   : [...layered(), stylesheets(), components(), placed, weighed],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

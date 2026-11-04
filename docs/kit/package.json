@@ -1,0 +1,38 @@
+{
+    "name"    : "@tidemark/kit",
+    "private" : true,
+    "type"    : "module",
+
+    "dependencies": {
+        "@floating-ui/dom"    : "1.8.0",
+        "@zag-js/core"        : "2.0.0-next.3",
+        "@zag-js/meter"       : "2.0.0-next.3",
+        "@zag-js/pagination"  : "2.0.0-next.3",
+        "@zag-js/radio-group" : "2.0.0-next.3",
+        "@zag-js/select"      : "2.0.0-next.3",
+        "@zag-js/switch"      : "2.0.0-next.3",
+        "@zag-js/vue"         : "2.0.0-next.3",
+        "d3-ease"             : "3.0.1",
+        "tailwind-variants"   : "3.3.1"
+    },
+
+    "devDependencies": {"@types/d3-ease": "3.0.2"},
+
+    "exports": {
+        "./chrome"        : "./chrome/index.ts",
+        "./controls"      : "./controls/index.ts",
+        "./drawing"       : "./drawing/index.ts",
+        "./manifest.json" : "./manifest/values.json",
+        "./motion"        : "./motion/index.ts",
+        "./pieces"        : "./manifest/pieces.ts",
+        "./styles.css"    : "./styles/kit.css",
+        "./theme.css"     : "./styles/theme.css"
+    },
+
+    "peerDependencies": {
+        "@vueuse/core" : "15.0.0",
+        "vue"          : "3.6.0-rc.13"
+    },
+
+    "sideEffects": ["**/*.css"]
+}

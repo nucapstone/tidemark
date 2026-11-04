@@ -6,14 +6,15 @@ Every value is made up, so no value of AVISO's Level 3 product enters the
 repository.
 """
 
+from cProfile        import Profile
 from collections.abc import Callable, Iterable
 from common.granules import BAR_HARBOR, STARTED
 from datetime        import UTC, timedelta
 from math            import radians
 from pathlib         import Path
 from polars          import DataFrame, lit
-from sys             import setprofile
-from types           import FrameType
+from pstats          import Stats
+from sys             import modules
 
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Level, Variant
@@ -153,32 +154,26 @@ def surrounding(
 
 def traced(read: Callable[[], object]) -> set[str]:
     """
-    Runs `read` once, which loads each module it imports lazily, and then
-    again under a profile hook on the calling thread, which names the module
-    of every function the second read calls.
+    Runs `read` once, which loads each module it imports lazily, and
+    then again under the standard library's profiler, which records every
+    function the second read calls on any thread under the file defining it,
+    read back as the module loaded from that file.
 
     Returns:
         The names of the `tidemark` modules among them.
     """
     read()
 
-    called = set()
-
-    def profiled(frame: FrameType, event: str, *_: object):  # prose: ignore[unsorted-positionals]
-        """
-        Records the module of each function the hook is told was called.
-        """
-        if event == "call":
-            called.add(frame.f_globals.get("__name__", ""))
-
-    setprofile(profiled)
-
-    try:
+    with Profile() as profiler:
         read()
-    finally:
-        setprofile(None)
 
-    return {name for name in called if name.startswith("tidemark.")}
+    loaded = {
+        getattr(module, "__file__", None): name
+        for name, module in tuple(modules.items())
+        if name.startswith("tidemark.")
+    }
+
+    return {loaded[file] for file, _, _ in Stats(profiler).stats if file in loaded}
 
 
 def written(samples: DataFrame) -> Path:

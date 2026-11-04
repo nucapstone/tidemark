@@ -5,7 +5,7 @@ import { DEPTHS }            from '../../../../lib/shared/front/contours/schemas
 import * as palette          from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }           from '../../../../lib/shared/identity/schemas.ts'
 import { SECTIONS }          from '../../../../lib/shared/site/registries.ts'
-import { MARKS }             from '../../layout/marks.ts'
+import { MARKS }             from '../../../shared/marks.ts'
 
 /**
  * How the marker lays itself on a part of the page, behind its words, across
@@ -37,8 +37,9 @@ const WATER = contoursAt(0, 0)
 
 /**
  * The page's body, meaning a heading carrying a badge, a line of body text
- * with a citation mark, a link at rest, and a link under the pointer, then a
- * caption, a rule, a card, and a widget laid over the water.
+ * with a citation's pennant under the pointer, a link at rest, and a link under
+ * the pointer, then a caption, a rule, a card, and a widget laid over the
+ * water.
  */
 const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-main', 'page', [
   h('div', { class: 'tm-mock-title' }, [
@@ -47,7 +48,7 @@ const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-m
   ]),
   h('div', {}, [
     words('ink', 'Each gauge reports every six minutes,'),
-    words('cited', '1', 'tm-mock-cite'),
+    h('div', { class: 'tm-mock-pennant' }, [ground('card', 'tm-mock-cite', 'cite', '1')]),
     words('ink', ' and '),
     words('link', 'a link', 'tm-mock-link'),
     words('ink', ' turns to '),

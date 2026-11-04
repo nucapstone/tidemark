@@ -1,5 +1,5 @@
 import { figures }      from '../../common/listed.ts'
-import * as svg         from '../../drawing/svg.ts'
+import * as svg         from '@tidemark/kit/drawing'
 import { PALETTE }      from '../../identity/palette.ts'
 import { PREVIEW }      from '../../preview/schemas.ts'
 import type { Setting } from '../../preview/type.ts'

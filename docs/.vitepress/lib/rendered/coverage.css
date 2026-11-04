@@ -5,7 +5,7 @@
   --tm-covered-wash : light-dark(color-mix(in srgb, #8cc5a3 25%, transparent), color-mix(in srgb, #8cc5a3 15%, transparent));
   --tm-deep         : light-dark(#37497b, #9babd3);
   --tm-ink          : light-dark(#1a1a1a, #f2f1ee);
-  --tm-link         : light-dark(#5069ad, #7c91c4);
+  --tm-link         : light-dark(#37497b, #9babd3);
   --tm-missed       : #e8876f;
   --tm-missed-fill  : color-mix(in srgb, #e8876f 50%, transparent);
   --tm-missed-wash  : light-dark(color-mix(in srgb, #e8876f 25%, transparent), color-mix(in srgb, #e8876f 15%, transparent));
@@ -15,7 +15,7 @@
   --tm-page         : light-dark(#f2f1ee, #1a1a1a);
   --tm-partial      : #e8c840;
   --tm-partial-wash : light-dark(color-mix(in srgb, #e8c840 25%, transparent), color-mix(in srgb, #e8c840 15%, transparent));
-  --tm-quiet        : light-dark(#535353, #a3a3a3);
+  --tm-quiet        : light-dark(#535353, #a5a5a5);
   --tm-raised       : light-dark(#f8f8f6, #232323);
   --tm-rule         : light-dark(color-mix(in srgb, #999999 40%, transparent), color-mix(in srgb, #999999 30%, transparent));
   --tm-sans         : -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", sans-serif;

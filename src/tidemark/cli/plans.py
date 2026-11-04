@@ -4,7 +4,7 @@ beside the passes it lacks and what fetching them takes, which the command
 reads to ask before a large fetch and to fetch every file at once.
 """
 
-from collections.abc    import Callable, Iterator, Sequence, Sized
+from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence, Sized
 from concurrent.futures import Executor, FIRST_COMPLETED, wait
 from contextlib         import ExitStack
 from dataclasses        import dataclass
@@ -14,6 +14,7 @@ from operator           import itemgetter
 
 from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
 from tidemark.pipeline.config   import Level
+from tidemark.storage.store     import Replacement, Replacements
 from tidemark.swot.aviso        import AvisoPass
 from tidemark.swot.samples      import Samples
 from tidemark.swot.schemas      import Granule, Named, Parts, Tally
@@ -116,15 +117,14 @@ class Planned:
         """
         Fetches every pass each of `planned` lacks at once, as `landed`
         fetches them, under one bar on `shown`, once each plan is `readied`,
-        then brings the samples `table` up to date for each file in turn, as
-        `tallied` sets out.
+        then records what each file replaced and brings the samples `table`
+        up to date for each file in turn, as `tallied` sets out.
 
         Returns:
             The failure of each file naming how many of its passes failed to
             fetch.
         """
-        for plan in planned:
-            plan.readied()
+        held = {plan: plan.readied() for plan in planned}
 
         failed = map_reduce(
             (
@@ -144,7 +144,15 @@ class Planned:
         return [
             failure
             for plan in planned
-            if (failure := plan.tallied(cores, failed.get(plan, []), shown, table))
+            if (
+                failure := plan.tallied(
+                    cores,
+                    failed.get(plan, []),
+                    *held[plan],
+                    shown = shown,
+                    table = table
+                )
+            )
         ]
 
     @staticmethod
@@ -205,36 +213,54 @@ class Planned:
                 for future in settling:
                     future.cancel()
 
-    def readied(self):
+    def readied(self) -> tuple[Collection[tuple[int, int]], dict[str, Replacement]]:
         """
         Runs the file's login once wherever a pass it lacks needs one, then
         readies its directory through `Parts.prepare`, which empties one
-        whose manifest records another fetch.
+        whose manifest records another fetch, and reads what it holds before
+        any pass lands.
+
+        Returns:
+            The cycle and the pass of each part the directory holds, as
+            `Parts.holding` maps them, beside each pass it lacks whose file
+            revises a part it holds, as `Parts.revised` records them.
         """
         if self.absent and self.login is not None:
             self.login()
 
         self.subset.prepare()
 
+        return self.subset.holding.keys(), self.subset.revised(self.absent)
+
     def tallied(
         self,
-        cores  : Executor,
-        failed : Sized,
-        shown  : Screen,
-        table  : Samples
+        cores   : Executor,
+        failed  : Collection[Named],
+        holding : Collection[tuple[int, int]],
+        revised : Mapping[str, Replacement],
+        *,
+        shown   : Screen,
+        table   : Samples
     ) -> Failure | None:
         """
-        Removes each part the listing no longer names, then brings the
+        Records each pass that landed in place of a part its source revised,
+        as `revised` names them, among the directory's `Replacements`, and
+        removes each part the listing no longer names. It then brings the
         samples `table` up to date with the parts every fetch's directory
         holds on the worker processes `cores` holds, as `Samples.update`
         sets out, under a bar on `shown`, and closes on the file's ledger,
-        counting the passes that `failed` to fetch.
+        counting the passes that `failed` to fetch, and as new each that
+        landed where `holding` held no part of its pass.
 
         Returns:
             The failure naming how many passes failed to fetch, or `None`
             where every pass fetched.
         """
-        subset = self.subset
+        subset   = self.subset
+        landed   = [found for found in self.absent if found not in failed]
+        replaced = [revised[found.name] for found in landed if found.name in revised]
+
+        Replacements.record(subset.directory, replaced)
         subset.prune(self.listing)
 
         if not subset.passes:
@@ -244,10 +270,16 @@ class Planned:
             tally = Tally.counted(
                 absent  = self.absent,
                 failed  = failed,
-                folder  = table.folder(),
-                listing = self.listing,
-                rows    = table.update(cores),
-                subset  = subset
+                fetched = [
+                    found
+                    for found in landed
+                    if (found.cycle_number, found.pass_number) not in holding
+                ],
+                folder   = table.folder(),
+                listing  = self.listing,
+                replaced = replaced,
+                rows     = table.update(cores),
+                subset   = subset
             )
 
         shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")

@@ -1,3 +1,4 @@
+import { inline }                      from '@tidemark/kit/chrome'
 import { type DefaultTheme, withBase } from 'vitepress'
 import { type VNode, h }               from 'vue'
 
@@ -6,7 +7,6 @@ import * as cabinet                                  from '../../../lib/shared/s
 import { blobOf, fieldsOf, markOf }                  from '../../../lib/shared/sandbox/fields.ts'
 import { type Replayed, findingsOf }                 from '../../../lib/shared/sandbox/replay.ts'
 import { type Provenance, type Visual, readingData } from '../../../lib/shared/sandbox/schemas.ts'
-import { inline }                                    from '../../controls/inline.ts'
 import { chip, mark, sourced }                       from './pieces.ts'
 
 /**

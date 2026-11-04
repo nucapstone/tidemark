@@ -2,17 +2,20 @@
 Pins the graph's contract, covering where the cache lands, the Parquet
 adapters Hamilton's cache keeps a polars frame through, which steps a
 module declares, which of them a run computes, what a step naming `config`
-receives, how a rerun reads a frame back rather than computing it again,
-what the cache reports afterwards, how a result breaking its check stops the
-run at its own step, and what the shape the site draws from holds, over the
-one table the steps build.
+receives, how a rerun reads a frame back rather than computing it again and
+when it computes one again, what the cache reports afterwards and what its
+check finds, how a result breaking its check stops the run at its own step,
+and what the shape the site draws from holds, over the one table the steps
+build.
 """
 
 
-from common        import failing
-from common.graphs import built
-from common.steps  import Coverage, HEIGHT, HeightSchema, MODULE
-from gc            import collect
+from collections.abc import Callable, Mapping
+from common          import failing
+from common.granules import whole
+from common.graphs   import built
+from common.steps    import Coverage, HEIGHT, HeightSchema, MODULE
+from gc              import collect
 from hamilton.caching.stores.base import search_data_adapter_registry
 from hamilton.data_quality.base   import DataValidationError
 from importlib      import import_module, reload
@@ -33,6 +36,7 @@ from tidemark.pipeline.graph    import Graph, Unflagged, checked
 from tidemark.pipeline.runs     import Recorder
 from tidemark.pipeline.schemas  import CachedStep
 from tidemark.storage.store     import Store
+from tidemark.swot.schemas      import Subset
 
 
 @fixture
@@ -192,20 +196,30 @@ def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
     )
 
 
-def test_a_ledger_counts_the_steps_a_run_computed_and_the_tables_it_saved(
-    config: PipelineConfig
+@mark.parametrize(
+    "computed, read",
+    [param(1, 0, id="first-run"), param(0, 1, id="rerun")]
+)
+def test_a_ledger_counts_the_steps_a_run_computed_and_read_back(
+    computed : int,
+    config   : PipelineConfig,
+    read     : int
 ):
     """
     Asserts that the ledger of a run over one step counts that step as
-    computed and no table saved, since a graph leaving `recorded` unset
-    keeps no record to save into.
+    computed on the first run and as read back on a rerun, counting no table
+    saved where a graph leaving `recorded` unset keeps no record to save
+    into.
     """
+    if read:
+        Graph.over(config, MODULE).compute("samples")
+
     graph = Graph.over(config, MODULE)
 
-    assert graph.ledger(graph.compute("granules")) == Sheet.counts(
+    assert graph.ledger(graph.compute("samples")) == Sheet.counts(
         [
-            Item(count=1, label="computed", rest=("step",)),
-            Item(count=0, label="saved", rest=("table",))
+            Item(count=computed, label="computed", rest=("step",)),
+            Item(count=read, label="read back", rest=("step",))
         ]
     )
 
@@ -226,36 +240,46 @@ def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
 
 @mark.usefixtures("data")
 def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    modules: Callable[[Mapping[str, str]], Path]
 ):
     """
-    Asserts that a step whose body is one call into a helper returns the
-    helper's new answer once that helper changes, rather than the result the
-    first run kept.
+    Asserts that a step whose body is one call into a helper of its own
+    package is read back while the helper stands and returns the helper's
+    new answer once it changes, rather than the result the first run kept.
 
-    Hamilton fingerprints a step from that step's own source alone, so a
-    delegate's fingerprint never moves when the code it calls does, which is
-    why the cache computes every step again unless the step opts in.
+    Hamilton versions a step from that step's own source alone, so the key
+    `StepCache` files a result under covers every file of the package the
+    step's module belongs to as well.
     """
-    monkeypatch.syspath_prepend(tmp_path)
-    helper = tmp_path / "delegated.py"
-    helper.write_text("def derive():\n    return 7\n", encoding="utf-8")
-    (tmp_path / "delegating.py").write_text(
-        '"""A module whose one step delegates to a helper."""\n\n'
-        "import delegated\n\n\n"
-        "def derived() -> int:\n"
-        '    """\n    Returns whatever the helper derives.\n    """\n'
-        "    return delegated.derive()\n",
-        encoding = "utf-8"
+    modules(
+        {
+            "delegation/delegated.py"  : "def derive():\n    return 7\n",
+            "delegation/delegating.py" : (
+                "from delegation import delegated\n\n\n"
+                "def derived() -> int:\n"
+                "    return delegated.derive()\n"
+            )
+        }
     )
 
-    assert Graph.over(None, "delegating").compute("derived")["derived"] == 7
+    def derived() -> tuple[int, list[str]]:
+        """
+        Computes the delegating step through a graph of its own.
 
-    helper.write_text("def derive():\n    return 700\n", encoding="utf-8")
-    reload(import_module("delegated"))
+        Returns:
+            What the step returned beside the steps the run computed.
+        """
+        graph = Graph.over(None, "delegation.delegating")
 
-    assert Graph.over(None, "delegating").compute("derived")["derived"] == 700
+        return graph.compute("derived")["derived"], graph.executed
+
+    assert derived() == (7, ["derived"])
+    assert derived() == (7, [])
+
+    modules({"delegation/delegated.py": "def derive():\n    return 700\n"})
+    reload(import_module("delegation.delegated"))
+
+    assert derived() == (700, ["derived"])
 
 
 @mark.usefixtures("data")
@@ -294,18 +318,60 @@ def test_a_step_naming_config_receives_it():
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
 
-def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):
+def test_a_rerun_recomputes_only_the_fetch_every_run_computes(config: PipelineConfig):
     """
-    Asserts that a second run reads the validated frame and the saved file
-    back from the cache, computing again only the step reading the fetch,
-    whose caching is disabled so `data/` stays the one copy of a fetched
-    file.
+    Asserts that a second run reads the validated frame and the path back
+    from the cache, computing again only the step standing for the snapshot
+    of a fetch, which every run computes so the key of each step beneath it
+    covers what the fetch holds, and the saver, since Hamilton gives a saver
+    a fingerprint it never checks against the file it wrote.
     """
-    recomputed = {entry.step for entry in run_twice(config) if entry.recomputed}
+    assert {entry.step for entry in run_twice(config) if entry.recomputed} == {
+        "granules", "saved_samples"
+    }
 
-    assert "samples_raw"   in recomputed
-    assert "samples"       not in recomputed
-    assert "saved_samples" not in recomputed
+
+@mark.parametrize(
+    "held, written",
+    [param(None, 214, id="kept"), param(214, 242, id="rewritten")]
+)
+@mark.usefixtures("data")
+def test_a_rerun_computes_only_the_catalog_and_the_snapshots_it_reads(
+    held    : int | None,
+    written : int
+):
+    """
+    Asserts that a rerun over nothing changed computes the catalog and the
+    snapshot of the parts and reads back every step beneath them, whereas a
+    part the fetch keeps in the meantime, or one it writes again under the
+    same name with other bytes, computes again each step reading the parts.
+    """
+    def executed() -> set[str]:
+        """
+        Computes the counts through a graph of its own.
+
+        Returns:
+            The steps a reader can ask for among those the run computed.
+        """
+        graph = Graph.over()
+        graph.compute("counts")
+
+        return set(graph.executed) & set(graph.declared)
+
+    part = Subset.over().directory / "pass-214.nc"
+    part.parent.mkdir(parents=True)
+
+    if held:
+        whole(part, pass_number=held)
+
+    assert executed() == {
+        "catalog", "counts", "crossings", "parts", "stations", "tracks"
+    }
+    assert executed() == {"catalog", "parts"}
+
+    whole(part, pass_number=written)
+
+    assert executed() == {"catalog", "counts", "crossings", "parts", "tracks"}
 
 
 def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
@@ -348,35 +414,6 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     )
 
 
-@mark.parametrize(
-    "named, saved",
-    [
-        param((), 8, id="every step"),
-        param(("cycles",), 1, id="cycles"),
-        param(("stations",), 0, id="stations")
-    ]
-)
-@mark.usefixtures("clone")
-def test_a_ledger_counts_each_table_a_recorded_run_saved(
-    config : PipelineConfig,
-    named  : tuple[str, ...],
-    saved  : int
-):
-    """
-    Asserts that the ledger of a recorded run counts each step it computed
-    and each table it saved into its own directory, one for each saver the
-    graph names over every step and only the savers of the steps a reader
-    names, none for a step the run keeps no table of.
-    """
-    graph  = Graph.over(config, recorded=True)
-    counts = {
-        item.label: item.count for item in graph.ledger(graph.compute(*named)).items
-    }
-
-    assert counts["computed"] == len(named or graph.declared)
-    assert counts["saved"] == saved
-
-
 def test_a_step_returning_a_table_no_schema_names_is_refused():
     """
     Asserts that `checked` refuses a step whose return annotation names no
@@ -407,12 +444,99 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
     assert all(entry.path.parent == Graph.destination() for entry in kept)
 
 
+@mark.parametrize(
+    "named, saved",
+    [
+        param((), 8, id="every step"),
+        param(("cycles",), 1, id="cycles"),
+        param(("stations",), 0, id="stations")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_ledger_counts_each_table_a_recorded_run_saved(
+    config : PipelineConfig,
+    named  : tuple[str, ...],
+    saved  : int
+):
+    """
+    Asserts that the ledger of a recorded run counts each step it computed
+    and each table it saved into its own directory, one for each saver the
+    graph names over every step and only the savers of the steps a reader
+    names, none for a step the run keeps no table of.
+    """
+    graph  = Graph.over(config, recorded=True)
+    counts = {
+        item.label: item.count for item in graph.ledger(graph.compute(*named)).items
+    }
+
+    assert counts["computed"] == len(named or graph.declared)
+    assert counts["saved"] == saved
+
+
 def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     """
     Asserts that a cache no run has written reports no entry rather than
     raising.
     """
     assert Graph(config=config, modules=()).cached == []
+
+
+def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
+    """
+    Asserts that the check over a cache no run has written finds nothing to
+    compare and computes no step.
+    """
+    graph = Graph.over(config, MODULE)
+
+    assert graph.check() == []
+    assert graph.driver.cache.run_ids == []
+
+
+@mark.usefixtures("data")
+def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
+    """
+    Asserts that the check computes under the settings it is given and finds
+    nothing to compare for a result the cache keeps under others.
+    """
+    Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
+
+    assert Graph.over(PipelineConfig(), MODULE).check() == []
+
+
+def test_checking_finds_a_kept_result_its_step_no_longer_computes(
+    config  : PipelineConfig,
+    modules : Callable[[Mapping[str, str]], Path]
+):
+    """
+    Asserts that the check computes each kept step again and names the one
+    whose kept result reads differently from what it computes under the same
+    key, here a step reading a file no key covers, and that the check leaves
+    the cache's record of runs and every file the cache holds as they stood.
+    """
+    modules(
+        {
+            "read.txt"   : "first",
+            "unkeyed.py" : (
+                "from pathlib import Path\n\n\n"
+                "def text() -> str:\n"
+                "    return (Path(__file__).parent / 'read.txt').read_text()\n"
+            )
+        }
+    )
+    Graph.over(config, "unkeyed").compute("text")
+    graph = Graph.over(config, "unkeyed")
+    runs  = graph.driver.cache.metadata_store.get_run_ids()
+    files = sorted(Graph.destination().rglob("*"))
+
+    assert graph.check() == []
+
+    modules({"read.txt": "second"})
+
+    assert graph.check() == [
+        "text computes a result other than the one the cache keeps under its key"
+    ]
+    assert graph.driver.cache.metadata_store.get_run_ids() == runs
+    assert sorted(Graph.destination().rglob("*")) == files
 
 
 def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(
@@ -575,6 +699,38 @@ def test_the_graph_logs_what_it_builds_and_computes(
     assert "Computing granules" in written
 
 
+@mark.usefixtures("data")
+def test_the_report_marks_a_checked_step_computed_where_its_unchecked_result_ran():
+    """
+    Asserts that the cache marks a checked step as computed where the most
+    recent run computed the node holding its result before the check and
+    read the checked result back, as a setting the step reads but whose
+    result it leaves alone has it do.
+    """
+    Graph.over(PipelineConfig(), MODULE).compute("coverage")
+    graph = Graph.over(PipelineConfig(min_samples=7), MODULE)
+    graph.compute("coverage")
+
+    assert {entry.step: entry.standing for entry in graph.cached}["coverage"] == (
+        "computed"
+    )
+
+
+@mark.usefixtures("data")
+def test_the_report_says_where_no_step_the_cache_holds_is_read_back():
+    """
+    Asserts that the report over a cache holding only steps every run
+    computes names the directory and says no step keeps a result, rather
+    than printing an empty table.
+    """
+    Graph.over().compute("catalog")
+
+    assert Graph.over().report == [
+        f"Cache: {Graph.destination()}",
+        "", "No step the cache holds keeps a result a later run reads back."
+    ]
+
+
 def test_the_report_names_an_empty_cache(config: PipelineConfig):
     """
     Asserts that the report a cache with no run produces names the directory
@@ -585,19 +741,26 @@ def test_the_report_names_an_empty_cache(config: PipelineConfig):
     ]
 
 
-def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
-    config: PipelineConfig
+@mark.parametrize("runs, said", [param(1, "computed"), param(2, "kept")])
+def test_the_report_marks_whether_the_most_recent_run_computed_each_kept_step(
+    config : PipelineConfig,
+    runs   : int,
+    said   : str
 ):
     """
-    Asserts that the report says nothing was recomputed where a second run
-    read every declared step back, since the one step it computed again is a
-    node the report leaves out.
+    Asserts that the report names each kept step beside `computed` after
+    the run that computed it and beside `kept` after a rerun read every
+    one of them back, leaving out the fetch and the saver, which every run
+    computes.
     """
-    run_twice(config)
+    for _ in range(runs):
+        Graph.over(config, MODULE).compute("saved_samples")
 
-    assert "Computed by the most recent run: nothing" in "\n".join(
-        Graph.over(config, MODULE).report
-    )
+    heading, *rows = Graph.over(config, MODULE).report
+
+    assert heading == f"Cache: {Graph.destination()}"
+    assert [row.split()[0] for row in rows] == ["samples", "samples_path"]
+    assert {row.split()[-1] for row in rows} == {said}
 
 
 def test_the_samples_schema_carries_the_column_its_base_declares():
@@ -674,15 +837,17 @@ def test_the_shipped_graph_draws_its_own_steps():
         "crossings"     : ("stations", "tracks"),
         "cycles"        : ("tracks",),
         "distances"     : ("crossings",),
+        "geoid"         : (),
+        "gnss"          : (),
         "ground_tracks" : ("distances", "tracks"),
-        "heights"       : ("crossings", "nearby", "stations"),
+        "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "looks"         : ("crossings", "cycles"),
-        "nearby"        : ("samples", "stations"),
+        "parts"         : ("catalog",),
         "samples"       : ("catalog",),
-        "selection"     : ("heights", "nearby"),
+        "selection"     : ("heights", "samples", "stations"),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),
-        "tracks"        : ("catalog",)
+        "tracks"        : ("parts",)
     }
 
 

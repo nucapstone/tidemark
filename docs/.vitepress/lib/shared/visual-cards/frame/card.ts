@@ -1,4 +1,4 @@
-import * as svg                    from '../../drawing/svg.ts'
+import * as svg                    from '@tidemark/kit/drawing'
 import type { Kit }                from '../../preview/kit.ts'
 import { PREVIEW }                 from '../../preview/schemas.ts'
 import { SITE_TITLE }              from '../../site/constants.ts'

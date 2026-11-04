@@ -1,10 +1,10 @@
+import { OPEN }                 from '@tidemark/kit/chrome'
 import { describe, expect, it } from 'vitest'
 
 import * as swatch           from '../../../../lib/markdown/swatch.ts'
 import * as paint            from '../../../../lib/shared/drawing/paint.ts'
 import { CHART }             from '../../../../lib/shared/drawing/schemas.ts'
 import { ENTRIES }           from '../../../../lib/shared/front/strip/strip.ts'
-import { OPEN }              from '../../../../theme/controls/card.ts'
 import { COMMITTED, THEMED } from '../../../common/drawing/drawn.ts'
 import { stylesIn }          from '../../../common/harness/markup.ts'
 import { Sheet }             from '../../../common/sheet/sheet.ts'
@@ -24,7 +24,7 @@ const FRAMES = {
  * names, beside the opaque ground it takes wherever the surface is unset.
  */
 const WIDGETS = {
-  'tm-bubble'      : ['--vp-c-bg-soft'],
+  'tm-bubble'      : ['--tm-raised'],
   'tm-strip-plate' : ['--vp-c-bg']
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.

@@ -58,10 +58,6 @@ describe('the window beside the staff', () => {
       .toMatchObject({ reads: ['--tm-soundings-clear'], values: ['12px', '10px', '76px'] })
   })
 
-  it('hides a section’s feature once it has faded, so nothing in it stands over the one shown', () => {
-    expect(SHEET.declaredFor('tm-soundings-layers', 'tm-stack-layer').visibility?.values).toStrictEqual(['hidden'])
-  })
-
   it('sets the window aside under a 48rem viewport alone', () => {
     expect(setUnder('48rem')).toStrictEqual(['tm-soundings-panel: display none'])
   })

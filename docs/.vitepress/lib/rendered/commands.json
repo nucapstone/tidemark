@@ -4,30 +4,45 @@
             "name": "tidemark cache",
 
             "summary":
-                "Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.",
+                "Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.",
 
             "task"  : null,
             "usage" : "tidemark cache [OPTIONS]",
 
-            "options": [{
-                "accepts"    : "No value",
-                "default"    : null,
-                "flag"       : true,
-                "help"       :
-                    "Print the log lines the analysis steps write to standard error.",
-                "left"       : "Off",
-                "name"       : "--verbose",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }]
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ]
         },
         {
             "name": "tidemark catalog",
 
             "summary":
-                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.",
+                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.",
 
             "usage": "tidemark catalog [OPTIONS]",
 
@@ -137,7 +152,7 @@
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
+                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
 
             "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 
@@ -186,12 +201,27 @@
             "task": {"forwards": true, "name": "data:fetch:gauges"}
         },
         {
-            "name"    : "tidemark fetch geoid",
-            "summary" :
+            "name": "tidemark fetch geoid",
+
+            "summary":
                 "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
-            "usage"   : "tidemark fetch geoid",
-            "options" : [],
-            "task"    : {"forwards": true, "name": "data:fetch:geoid"}
+
+            "usage": "tidemark fetch geoid [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       : "Download the grid again, replacing the one held.",
+                "left"       : "Off",
+                "name"       : "--refresh",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:fetch:geoid"}
         },
         {
             "name": "tidemark fetch gnss",
@@ -236,6 +266,19 @@
                     "positional" : true,
                     "required"   : false,
                     "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Seed from no release and request every pass again, replacing every part held.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
                     "readings"   : {}
                 },
                 {
@@ -343,6 +386,30 @@
             "task": {"forwards": false, "name": "data:login:earthdata"}
         },
         {
+            "name": "tidemark login usgs",
+
+            "summary":
+                "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
+
+            "usage": "tidemark login usgs [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the key, and exits 1 when the API rejects it, answers with another error, or cannot be reached. A clone with no key passes, since every request goes without one under a lower hourly limit.",
+                "left"       : "Off",
+                "name"       : "--check",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": false, "name": "data:login:usgs"}
+        },
+        {
             "name"    : "tidemark pack",
             "summary" :
                 "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
@@ -354,7 +421,7 @@
             "name": "tidemark present",
 
             "summary":
-                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.",
+                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
 
             "usage": "tidemark present [OPTIONS] NAME",
 
@@ -383,6 +450,19 @@
                     "required"   : false,
                     "choices"    : [],
                     "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The place to open the talk at, as `<slide>.<beat>` counted from one, or a slide alone at its first beat.",
+                    "left"       : "Optional",
+                    "name"       : "--slide",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
                 }
             ],
 
@@ -392,7 +472,7 @@
             "name": "tidemark run",
 
             "summary":
-                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.",
+                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
 
             "task"  : null,
             "usage" : "tidemark run [OPTIONS] [ARGS...]",
@@ -584,7 +664,7 @@
                     "flag"    : false,
 
                     "help":
-                        "A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water.",
+                        "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
 
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
@@ -596,7 +676,7 @@
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
-                            "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+                            "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
                     }
                 },
                 {

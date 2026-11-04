@@ -3,13 +3,14 @@
 """
 Maintains the draft release for `pyproject.toml`'s `[project].version`
 on every push to `main`, as the `gha:cut` task, using the runner's own
-interpreter and the `gh` it carries. `Draft.maintain` creates the draft
-where no release carries the version, refreshes its notes where only a
-draft does, and fails the workflow run where a published release does,
-emitting the path it took as one of `Cut`'s words. The created draft and
-the refreshed one both record `main` as the place the tag will be written,
-so the tag is written on whatever commit `main` holds when the release is
-published, and both open their notes on the command replaying the release.
+interpreter and the `gh` mise installs for the job. `Draft.maintain` creates
+the draft where no release carries the version, refreshes its notes where
+only a draft does, and fails the workflow run where a published release
+does, emitting the path it took as one of `Cut`'s words. The created draft
+and the refreshed one both record `main` as the place the tag will be
+written, so the tag is written on whatever commit `main` holds when the
+release is published, and both open their notes on the command replaying
+the release.
 """
 
 from dataclasses import dataclass

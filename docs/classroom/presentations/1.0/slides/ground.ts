@@ -5,10 +5,10 @@
  * each step the sea deepens, so the shore is where the two runs of steps meet,
  * with pass 313 flying over it, and the site's title on a fine horizon.
  */
-import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
-import terrain  from '../data/terrain.json' with { type: 'json' }
+import * as svg from '@tidemark/kit/drawing'
 
-import * as svg       from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import measured       from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
+import terrain        from '../data/terrain.json' with { type: 'json' }
 import type { Scene } from '../../beats/scene.ts'
 import { TITLE }      from '../../stage/defs.ts'
 import * as gauges    from '../../stage/gauges.ts'

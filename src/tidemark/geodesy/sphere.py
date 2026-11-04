@@ -5,7 +5,9 @@ direction toward it, and how far along and across a heading it lies, and
 reaches the position a given angle away along or across a heading.
 """
 
-from numpy  import arcsin, arctan2, column_stack, concatenate, cos, degrees, ndarray, pi, radians, sin, sqrt
+import numpy
+
+from numpy  import arcsin, arctan2, column_stack, concatenate, cos, degrees, ndarray, pi, radians, sin
 from polars import Expr
 from typing import NamedTuple, Self
 
@@ -68,16 +70,22 @@ class Position(NamedTuple):
         through the haversine formula, which reads the angle from the
         haversines of their differences in latitude and longitude.
 
+        Columns are measured through `Expr` methods, which a lazy frame
+        runs without calling into Python for each row, and arrays through
+        `numpy`.
+
         Returns:
             The angle in radians, which the sphere's radius turns into a
             distance in meters.
         """
-        (phi, lam), (psi, mu) = map(radians, self), map(radians, other)
+        math = Expr if isinstance(self.latitude, Expr) else numpy
+        (phi, lam), (psi, mu) = map(math.radians, self), map(math.radians, other)
         haversine             = (
-            sin((psi - phi) / 2) ** 2 + cos(phi) * cos(psi) * sin((mu - lam) / 2) ** 2
+            math.sin((psi - phi) / 2) ** 2
+            + math.cos(phi) * math.cos(psi) * math.sin((mu - lam) / 2) ** 2
         )
 
-        return 2 * arcsin(sqrt(haversine))
+        return 2 * math.arcsin(math.sqrt(haversine))
 
     def toward(self, angle: float, azimuth: ndarray | Expr) -> Self:
         """

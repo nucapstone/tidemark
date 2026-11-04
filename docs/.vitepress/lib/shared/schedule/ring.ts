@@ -1,8 +1,8 @@
+import * as svg from '@tidemark/kit/drawing'
 import { type GeoPermissibleObjects, geoCircle, geoMercator, geoPath } from 'd3-geo'
 
 import { SHORE, lonLat }       from '../gauges/map/coast.ts'
 import { type Ring, SCHEDULE } from './schemas.ts'
-import * as svg                from '../drawing/svg.ts'
 import * as schedule           from './schedule.ts'
 
 /**

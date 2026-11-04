@@ -635,9 +635,13 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     read, so no surface decides a role for itself.
     """
 
-    cited: Text
+    cite: Text
     """
-    The color a citation mark takes while the pointer rests on it.
+    The hue a citation takes, meaning the staff its numbers fly on, the
+    cloth beneath them, and the fill a number takes while the pointer rests
+    on it or a reader jumps to its entry, beside the label and the rule a
+    list of sources opens on and the arrow back to the citation a reader
+    followed.
     """
 
     deep: Text
@@ -1437,7 +1441,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "muted": {
                     "ink"  : RampStep(hex="#848484", share=10, toward="black"),
-                    "lift" : RampStep(hex="#a3a3a3", share=10, toward="white")
+                    "lift" : RampStep(hex="#a5a5a5", share=12, toward="white")
                 },
 
                 "seacaller": {
@@ -1458,11 +1462,11 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 }
             },
             roles = Roles(
-                cited    = Text(dark="ground", light="toronto-night"),
+                cite     = Text(dark="ube-lift", light="ube-ink"),
                 deep     = Text(dark="toronto-pale", light="toronto-deep"),
                 elevated = Ground(dark="dark-lift", light="ground"),
                 ink      = Text(dark="ground", light="dark"),
-                link     = Text(dark="toronto-mid", light="toronto"),
+                link     = Text(dark="toronto-pale", light="toronto-deep"),
                 page     = Ground(dark="dark", light="ground"),
                 quiet    = Text(dark="muted-lift", light="grid"),
                 raised   = Ground(dark="dark-lift", light="ground-lift"),

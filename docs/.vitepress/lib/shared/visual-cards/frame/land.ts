@@ -1,5 +1,5 @@
 import lands               from '../../../data/land.json' with { type: 'json' }
-import * as svg            from '../../drawing/svg.ts'
+import * as svg            from '@tidemark/kit/drawing'
 import * as coast          from '../../gauges/map/coast.ts'
 import { blur, mix, stop } from '../../preview/elements.ts'
 import * as gulf           from './gulf.ts'

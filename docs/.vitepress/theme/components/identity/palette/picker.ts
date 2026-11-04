@@ -1,7 +1,7 @@
+import { Choice } from '@tidemark/kit/controls'
 import { type Ref, type VNode, computed, defineComponent, h, mergeProps, useId } from 'vue'
 
 import * as palette from '../../../../lib/shared/identity/palette.ts'
-import { Choice }   from '../../../controls/choice.ts'
 
 /**
  * What a picker holds while a reader picks, meaning the color picked, the one
@@ -28,12 +28,9 @@ function band(name: palette.DeclaredName, caption: string, { color, colors, shad
     class : ['tm-picker-band', { 'tm-picker-picked': name === color.value }],
     style : painted(name)
   }, [
-    h('button', mergeProps(colors.option(name), {
-      'aria-describedby' : caption,
-      'aria-label'       : palette.NAMES[name],
-      class              : 'tm-picker-color',
-      type               : 'button'
-    })),
+    h('label', mergeProps(colors.option(name), { class: 'tm-picker-color' }), [
+      colors.radio(name, { 'aria-describedby': caption, 'aria-label': palette.NAMES[name] })
+    ]),
     h('div', { class: 'tm-picker-words', inert: name !== color.value }, [
       h('span', { class: 'tm-caps' }, name),
       h('strong', {}, palette.NAMES[name]),
@@ -61,12 +58,13 @@ function shadesOf(name: palette.DeclaredName, shades: Choice<palette.PaletteName
     'aria-label' : `Shades of ${palette.NAMES[name]}`,
     class        : 'tm-picker-shades'
   }),
-    palette.LADDERS[name].map(token => h('button', mergeProps(shades.option(token), {
-      'aria-label' : palette.NAMES[token],
-      class        : 'tm-picker-shade',
-      style        : painted(token),
-      type         : 'button'
-    }), [h('span', {}, palette.RAMP_STEPS[token as keyof typeof palette.RAMP_STEPS]?.name ?? 'base')])))
+    palette.LADDERS[name].map(token => h('label', mergeProps(shades.option(token), {
+      class : 'tm-picker-shade',
+      style : painted(token)
+    }), [
+      shades.radio(token, { 'aria-label': palette.NAMES[token] }),
+      h('span', {}, palette.RAMP_STEPS[token as keyof typeof palette.RAMP_STEPS]?.name ?? 'base')
+    ])))
 }
 
 /**

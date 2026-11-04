@@ -1,16 +1,22 @@
+import { PAUSES }                                            from '@tidemark/kit/drawing'
+import { useMotion }                                         from '@tidemark/kit/motion'
 import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 import type { DetachedWindowAPI }                            from 'happy-dom'
-import { test as base, vi }                                  from 'vitest'
-import { nextTick }                                          from 'vue'
+import { afterAll, onTestFinished, test as base, vi }        from 'vitest'
+import { effectScope, nextTick }                             from 'vue'
 
-import { PAUSES }    from '../../../lib/shared/drawing/timing.ts'
-import { OCTOBER }   from '../../../theme/components/layout/season.ts'
-import { useMotion } from '../../../theme/controls/motion.ts'
+import { OCTOBER } from '../../../theme/components/layout/season.ts'
+
+/**
+ * The milliseconds between two frames of the stopped clock, the step at
+ * which Vitest's fake timers fire a page's `requestAnimationFrame` callbacks.
+ */
+export const FRAME = 16
 
 /**
  * Which frames a page fires: none, so a test hands each to the page through
- * `frames`, or the stopped clock's own, one every 16 ms as `after` moves it
- * on, with `performance.now()` moving in step, which a test of a drawing on
+ * `frames`, or the stopped clock's own, one every `FRAME` milliseconds as
+ * `after` moves it on, with `performance.now()` moving in step, which a test of a drawing on
  * animation frames sets by extending `test` with `frame: 'clocked'`.
  */
 type Frame = 'clocked' | 'never'
@@ -21,24 +27,29 @@ type Frame = 'clocked' | 'never'
  * whose root carries no season, and whose reader welcomes motion and has made
  * no choice about the site's drawings, which every component test starts
  * from, so an address one test opens reaches no other. Every component the
- * test mounts is taken off the page once it ends.
+ * test mounts is taken off the page once it ends, and its reader welcomes
+ * motion again after that, so a module the next file loads asks its
+ * reduced-motion query under no setting a test made.
  */
 export const test = base.extend<{ frame: Frame, page: void }>({
   frame : 'never',
-  page  : [async ({ frame, onTestFinished }, use) => {
+  page  : [async ({ frame, onTestFinished: finished }, use) => {
     document.body.replaceChildren()
     document.documentElement.removeAttribute(OCTOBER)
     window.history.replaceState(null, '', '/')
     browser().setViewport({ height: 768, width: 1024 })
-    await asking('no-preference')
     useMotion().choice.value = null
     vi.useFakeTimers()
     if (frame === 'never') vi.stubGlobal('requestAnimationFrame', vi.fn())
-    onTestFinished(() => {
+    finished(async () => {
       disableAutoUnmount()
+      // Zag.js treats every press and focus as inside a menu until two frames after it removes a layer.
+      if (frame === 'clocked') vi.advanceTimersByTime(2 * FRAME)
+      // happy-dom sends a query's listener no change until the query matches, whatever it matched when added.
+      await asking('no-preference')
       vi.useRealTimers()
     })
-    enableAutoUnmount(onTestFinished)
+    enableAutoUnmount(finished)
     await use()
   }, { auto: true }]
 })
@@ -120,6 +131,27 @@ export async function pointing(selector: string, kind = 'mouse'): Promise<void> 
 export async function holding(held = true): Promise<void> {
   useMotion().choice.value = held ? 'paused' : 'playing'
   await nextTick()
+}
+
+/**
+ * Has every later file load each module afresh once this file's last test
+ * ends, since a worker keeps the modules it loads from one file to the next,
+ * so no module this file loaded under its own mocks reaches another file.
+ */
+export function reloading(): void {
+  afterAll(() => { vi.resetModules() })
+}
+
+/**
+ * What `build` makes, built in a scope of its own as a component's setup
+ * builds it, so its clock, its watchers, and its computed values run outside
+ * any component, and stopped once the test ends, as a component taken off the
+ * page stops its own.
+ */
+export function scoped<Made>(build: () => Made): Made {
+  const scope = effectScope()
+  onTestFinished(() => { scope.stop() })
+  return scope.run(build)!
 }
 
 /**

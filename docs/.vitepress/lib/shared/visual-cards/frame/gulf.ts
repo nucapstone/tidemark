@@ -1,6 +1,6 @@
 import type { GeoGeometryObjects, GeoPermissibleObjects } from 'd3-geo'
 
-import * as svg         from '../../drawing/svg.ts'
+import * as svg         from '@tidemark/kit/drawing'
 import * as coast       from '../../gauges/map/coast.ts'
 import { PALETTE }      from '../../identity/palette.ts'
 import { PREVIEW }      from '../../preview/schemas.ts'

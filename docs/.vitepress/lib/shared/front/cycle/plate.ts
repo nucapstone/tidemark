@@ -1,10 +1,10 @@
+import * as svg from '@tidemark/kit/drawing'
 import { type GeoProjection, type GeoStreamWrapper, geoMercator, geoPath, geoTransform } from 'd3-geo'
 
 import { COASTLINE, SHORE, lonLat } from '../../gauges/map/coast.ts'
 import { alongOf }                  from '../../schedule/ring.ts'
 import type * as schedule           from '../../schedule/schedule.ts'
 import { of }                       from '../../drawing/paint.ts'
-import * as svg                     from '../../drawing/svg.ts'
 import { type Fitting, SETTLING }   from './schemas.ts'
 
 type Located = Pick<schedule.Place, 'latitude' | 'longitude'>

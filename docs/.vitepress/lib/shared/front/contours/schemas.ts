@@ -64,7 +64,7 @@ export const DEPTHS: Depths = {
 
   ink: {
     fade : 0.025,
-    lead : { opacity: 0.4, stroke: 'link', width: 2.4 },
+    lead : { opacity: 0.36, stroke: 'link', width: 2.4 },
     rest : { opacity: 0.26, stroke: 'toronto-pale', width: 1.3 }
   },
 

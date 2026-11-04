@@ -25,8 +25,10 @@ vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () =>
 import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
 import { type Site, built }      from '../../../../common/front/front.ts'
-import { test }                  from '../../../../common/harness/mounting.ts'
+import { reloading, test }       from '../../../../common/harness/mounting.ts'
 import { staffed }               from '../../../../common/front/staff.ts'
+
+reloading()
 
 Object.assign(site, built())
 
@@ -110,8 +112,8 @@ describe('the window’s page card', () => {
 
   test('trades the hint for what is held in one stack, read out as it changes', () => {
     const says = staffed().staff.get('.tm-soundings-says')
-    expect([says.attributes('aria-live'), says.findAll('.tm-stack-layer').map(layer => layer.classes())])
-      .toStrictEqual(['polite', [['tm-stack-layer', 'tm-stack-now'], ['tm-stack-layer']]])
+    expect([says.attributes('aria-live'), says.findAll('.tm-stack-layer').map(layer => layer.classes('tm-stack-now'))])
+      .toStrictEqual(['polite', [true, false]])
   })
 
   test('keeps what a reader held in each section apart, showing the hint for one that holds nothing', async () => {

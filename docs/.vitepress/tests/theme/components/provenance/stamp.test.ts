@@ -13,7 +13,7 @@ vi.mock('vitepress', async original => ({ ...await original<object>(), useData: 
  * they set a values line setting the table their words hold folded shut.
  */
 vi.mock('../../../../theme/components/openings/openings.ts', async () => {
-  const { everyValue } = await import('../../../../theme/controls/values.ts')
+  const { everyValue } = await import('@tidemark/kit/chrome')
   const Drawn          = defineComponent({
     props : { name: { required: true, type: String }, words: { default: undefined, type: Function } },
     setup : props => () => h('div', { class: 'tm-drawn' },

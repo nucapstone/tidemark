@@ -6,7 +6,7 @@ A SWOT pass measures many heights around a gauge, some over open water, some ove
 
 ## Choosing a Level
 
-Each pass at each gauge takes its height from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product wherever its samples within the search radius keep at least `min-samples` usable samples, five by default, and otherwise from PO.DAAC's Level 2 Unsmoothed file where those keep as many, as [Level 3's Differences](../data/swot.md#level-3-s-differences) explains. A pass whose two levels both fall short gives no height, and each row of the table names the level it was read from in its `product` column. A Level 3 pass up to cycle 32, pass 223 rests on Version C of the Level 2 processing, whereas every Level 2 pass the fallback reads is Version D. One sample carries no spread and two or three carry an unstable one, so five is the fewest a pass keeps.
+Each pass at each gauge takes its height from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product[^aviso2024] wherever its samples within the search radius keep at least `min-samples` usable samples, five by default, and otherwise from PO.DAAC's Level 2 Unsmoothed file[^swot2025] where those keep as many, as [Level 3's Differences](../data/swot.md#level-3-s-differences) explains. A pass whose two levels both fall short gives no height, and each row of the table names the level it was read from in its `product` column. A Level 3 pass up to cycle 32, pass 223 rests on Version C of the Level 2 processing, whereas every Level 2 pass the fallback reads is Version D. One sample carries no spread and two or three carry an unstable one, so five is the fewest a pass keeps.
 
 ## Rebuilding a Height
 
@@ -29,15 +29,15 @@ Level 3 carries no distance to the coast and no surface type, since the editing 
 
 ## Reaching NAVD 88
 
-Every gauge series but Bar Harbor's reads on NAVD 88, so on the `reference` setting's default of `navd88` each height moves onto that datum through the steps Fan and colleagues took the other way, moving their East Coast gauges from NAVD 88 into ITRF2014, the realization this conversion reads SWOT's heights in, since the product description names none[^fan2026]. Each sample's height above WGS 84 is read as its height in ITRF2014, whose GRS80 ellipsoid sits within 0.1 mm of WGS 84 along the Maine coast, and moved to NAD83(2011) through the time-dependent transformation NGS publishes in the [EPSG registry](https://epsg.org/), at the sample's own position and instant, and the [GEOID18](https://geodesy.noaa.gov/GEOID/GEOID18/) geoid height at that position is then subtracted. Both steps run before the pass reduces, since both change across a gauge's reach, by 1.2 mm and 0.09 m within the default 5 km of Portland.
+Every gauge series reads on NAVD 88, Bar Harbor's and Camp Ellis's through the [offset](../data/stations.md#the-navd-88-offset) the station catalog measures for each, so on the `reference` setting's default of `navd88` each height moves onto that datum through the steps Fan and colleagues took the other way, moving their East Coast gauges from NAVD 88 into ITRF2014, the realization this conversion reads SWOT's heights in, since the product description names none[^fan2026]. Each sample's height above WGS 84 is read as its height in ITRF2014, whose GRS80 ellipsoid sits within 0.1 mm of WGS 84 along the Maine coast, and moved to NAD83(2011) through the time-dependent transformation NGS publishes in the [EPSG registry](https://epsg.org/), at the sample's own position and instant, and the [GEOID18](https://geodesy.noaa.gov/GEOID/GEOID18/) geoid height at that position[^ngs2019] is then subtracted. Both steps run before the pass reduces, since both change across a gauge's reach, by 1.2 mm and 0.09 m within the default 5 km of Portland.
 
-Once the pass reduces, its height moves back to epoch 2010.0, the epoch GEOID18 is defined for, by the vertical rate the [Nevada Geodetic Laboratory](https://geodesy.unr.edu/) measures at the GNSS station chosen for the gauge, the most certain within `gnss-radius-m` among those whose series spans `gnss-span-years`, or the nearest beyond it where none lies within. Each row records the frame change and the geoid height as `frame_shift` and `geoid_height`, the median of each over the kept samples, so they need not sum exactly to `height_navd88`, beside the station, its rate moved into NAD83(2011) as `rate_up_nad83`, the `land_shift` it gives, and `height_navd88_2010`. On `ellipsoid`, every one of those columns stays empty and a run reads neither the grid nor the rates. The land's rate is the one step no NOAA tool confirms, since NGL's rates at the anchors differ from HTDP's velocity model by as much as 1.01 mm a year, at Saco.
+Once the pass reduces, its height moves back to epoch 2010.0, the epoch GEOID18 is defined for, by the vertical rate the [Nevada Geodetic Laboratory](https://geodesy.unr.edu/) measures at the GNSS station chosen for the gauge[^blewitt2018], the most certain within `gnss-radius-m` among those whose series spans `gnss-span-years`, or the nearest beyond it where none lies within. Each row records the frame change and the geoid height as `frame_shift` and `geoid_height`, the median of each over the kept samples, so they need not sum exactly to `height_navd88`, beside the station, its rate moved into NAD83(2011) as `rate_up_nad83`, the `land_shift` it gives, and `height_navd88_2010`. On `ellipsoid`, every one of those columns stays empty and a run reads neither the grid nor the rates. The land's rate is the one step no NOAA tool confirms, since NGL's rates at the anchors differ from HTDP's velocity model[^ngs2025] by as much as 1.01 mm a year, at Saco.
 
 ## Reducing a Pass
 
 The comparisons with gauges closest to this one take the median of the samples around a gauge on each pass[^lichtman2025][^rong2026][^vegagimenez2025], which one stray sample barely moves, and the `median` reduction does the same. Lichtman and colleagues first dropped every sample beyond three median absolute deviations within each pass[^lichtman2025], about two standard deviations over normally distributed heights. The `clipped` reduction first drops every sample further than two standard deviations from that median, reading the standard deviation as the median absolute deviation scaled to equal it over normally distributed heights, as Bazzi and colleagues filtered each acquisition before comparing it with a gauge[^bazzi2025]. Each row carries the median absolute deviation of the samples kept, their count, their mean distance from the gauge, the first and last instant among them and the median of those instants, and where the gauge sits across the pass, read from [The Pass Schedule](schedule.md).
 
-The site draws one Level 2 pass, pass 520 of cycle 11 on 4 March 2024, whose track runs 57.9 km from the Bar Harbor gauge, so the swath's outer edge crosses the search radius around it, and reduces that pass in the browser by the rules above as a reader moves each setting, on the ellipsoid since the browser holds no geoid grid, keeping only the samples in the default quality band and leaving out every sample the surface map classifies as land. [`mise run data:excerpt`](../reproduce/tasks.md#data) runs [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), which copies the pass into the package from the samples [`mise run data:fetch:swot`](../reproduce/tasks.md#data) fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
+The site draws one Level 2 pass, pass 520 of cycle 11 on 4 March 2024[^swot2025], whose track runs 57.9 km from the Bar Harbor gauge[^coops2026], so the swath's outer edge crosses the search radius around it, and reduces that pass in the browser by the rules above as a reader moves each setting, on the ellipsoid since the browser holds no geoid grid, keeping only the samples in the default quality band and leaving out every sample the surface map classifies as land. [`mise run data:excerpt`](../reproduce/tasks.md#data) runs [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), which copies the pass into the package from the samples [`mise run data:fetch:swot`](../reproduce/tasks.md#data) fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
 
 ## Stating the Uncertainty
 
@@ -51,7 +51,7 @@ The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a 
 
 The table also carries the spread excess, the part of the samples' standard deviation that their stated random error leaves unexplained, reading the two as variances that add, which is empty wherever the level states no random error.
 
-Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, produced by AVISO and licensed by CNES under the [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf), from data that ***Tidemark*** modified, and implies no endorsement by either.
+Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product[^aviso2024], under the license and with the changes [Credits](../data/index.md#credits) sets out, and implies no endorsement by AVISO or CNES.
 
 ## The Example Pass
 
@@ -76,12 +76,24 @@ The package ships the samples of the pass the site draws in `src/tidemark/swot/e
 
 [^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>
 
+[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>.
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
+
 [^rong2026]: Rong et al. 2026. "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK." *Geophysical Research Letters* 53(2): e2025GL116590. <https://doi.org/10.1029/2025GL116590>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
+
+[^ngs2019]: National Geodetic Survey 2019. "GEOID18." *PROJ*. <https://cdn.proj.org/us_noaa_g2018u0.tif>.
+
+[^blewitt2018]: Blewitt et al. 2018. "Harnessing the GPS Data Explosion for Interdisciplinary Science." *Eos* 99. <https://doi.org/10.1029/2018EO104623>
+
+[^ngs2025]: National Geodetic Survey 2025. "HTDP – Horizontal Time-Dependent Positioning." Version 3.6.0. <https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml>.
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 
 [^vegagimenez2025]: Vega-Gimenez et al. 2025. "Expanding the Coastal Observation Frontier: SWOT Reveals the Spatial Footprint of Storm Surges." *Geophysical Research Letters* 52(24): e2025GL117299. <https://doi.org/10.1029/2025GL117299>
 
 [^bazzi2025]: Bazzi et al. 2025. "Assessing SWOT Interferometric SAR Altimetry for Inland Water Monitoring: Insights From Lake Léman." *Frontiers in Remote Sensing* 6: 1572114. <https://doi.org/10.3389/frsen.2025.1572114>
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.

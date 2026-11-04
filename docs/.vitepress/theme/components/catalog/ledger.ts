@@ -1,9 +1,9 @@
+import { Choice, landing } from '@tidemark/kit/controls'
 import { type PropType, type VNode, computed, defineComponent, h, mergeProps } from 'vue'
 
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
-import { Choice, landing } from '../../controls/choice.ts'
-import { iconed }          from '../gauges/lanes/glyph.ts'
+import { iconed }          from '../../shared/glyph.ts'
 import type { Inspection } from './inspection.ts'
 
 /**
@@ -73,13 +73,13 @@ function compounded(names: readonly string[], inspection: Inspection): VNode[] {
  */
 function head(group: catalog.Group, at: number, inspection: Inspection, places: Choice<string>): VNode {
   const place = group.places[0]!
-  return h('button', mergeProps(places.option(place.filled), {
+  return h('label', mergeProps(places.option(place.filled), {
     class          : ['tm-catalog-head', { 'tm-catalog-head-lit': inspection.showing.value === place.filled }],
     onPointerenter : () => { inspection.peeking.value = place.filled },
     onPointerleave : () => { inspection.peeking.value = null },
-    style          : { '--tm-catalog-row': at },
-    type           : 'button'
+    style          : { '--tm-catalog-row': at }
   }), [
+    places.radio(place.filled),
     iconed(place.icon, 'tm-catalog'),
     h('span', { class: 'tm-catalog-head-name' }, place.short),
     h('span', { class: 'tm-catalog-head-count' }, String(catalog.filledBy(place.filled).length))

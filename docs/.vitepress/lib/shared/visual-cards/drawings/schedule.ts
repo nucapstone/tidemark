@@ -1,7 +1,7 @@
 import { median } from 'd3-array'
 
 import { DAY }           from '../../common/dates.ts'
-import * as svg          from '../../drawing/svg.ts'
+import * as svg          from '@tidemark/kit/drawing'
 import { mix }           from '../../preview/elements.ts'
 import { START }         from '../../schedule/calendar.ts'
 import { PLATE, footOf } from '../../schedule/ring.ts'

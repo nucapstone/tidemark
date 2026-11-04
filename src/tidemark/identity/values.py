@@ -2,37 +2,31 @@
 Holds `Values`, every design value the site reads beside the palette's
 colors, which `Values.shipped()` declares: the type sizes, the spacing
 steps, the radii, the stroke weights, the surfaces, the glide and every
-duration and pause, and the parameters of the shape language. `docs:render`
-writes them out for the site as custom properties, as a manifest the site
-imports, and as the theme Tailwind builds its utilities from, so each value
-is declared once. Beside them, `Faces` names the `Face` each kind of text
-takes, each shipped under `fonts/` beside its SIL Open Font License.
+duration and pause, the parameters of the shape language, and the measures
+of the pennant a citation flies its number on. `docs:render` writes them
+out for the site as custom properties, as a manifest the site imports, and
+as the theme Tailwind builds its utilities from, so each value is declared
+once. Beside them, `Faces` names the `Face` each kind of text takes, each
+shipped under `fonts/` beside its SIL Open Font License.
 """
 
 from collections.abc     import Mapping
+from fontTools.ttLib     import TTFont
+from functools           import cached_property
 from importlib.resources import files
+from math                import ceil
 from pathlib             import Path
 from pydantic            import (
-    AfterValidator, BaseModel, Field, HttpUrl, PositiveFloat, PositiveInt, computed_field,
-    model_validator
+    AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
+    PositiveInt, computed_field, model_validator
 )
 from typing import Annotated, ClassVar, Literal, NamedTuple, Self
 
 from tidemark.identity.schemas import Palette, Percent
 
-type Scale = Annotated[
-    list[PositiveInt | PositiveFloat], Field(min_length=1), AfterValidator(ascending)
-]
-
-
-def ascending(steps: list[float]) -> list[float]:
-    """
-    Raises where `steps` fall out of ascending order or repeat a value,
-    since two steps holding one value would take one name.
-    """
-    if steps != sorted(set(steps)):
-        raise ValueError(f"the steps {steps} do not ascend once each")
-    return steps
+type Ascending[T] = Annotated[list[T], Field(min_length=1), AfterValidator(ascending)]
+type Scale        = Ascending[PositiveInt | PositiveFloat]
+type Spacing      = Ascending[NonNegativeInt | NonNegativeFloat]
 
 
 class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -63,7 +57,8 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     How long a panel, a step of the analysis graph, a card's edge, a mark or
     a tile the splash strip's key dims, or the wash on the source a reader
-    jumps to in a page's list of sources takes to fade.
+    jumps to in a page's list of sources and the fill on its arrow back to
+    the citation followed take to fade.
     """
 
     fill: PositiveInt = 700
@@ -74,8 +69,9 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     hover: PositiveInt = 150
     """
-    How long a citation mark or a gauge's seat takes to take its color under
-    the pointer.
+    How long a citation mark, a gauge's seat, or a pager's dot takes to take
+    its color under the pointer, as the number of the entry a reader jumps to
+    takes its fill.
     """
 
     lag: PositiveInt = 60
@@ -106,6 +102,13 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     How long a reading's ring on the orbit a missing address shows takes to
     spread from its station.
+    """
+
+    rise: PositiveInt = 450
+    """
+    How long water takes to rise from a link's underline to the top of its
+    words, or of a button, under the pointer or the focus, and to drain away
+    once the reader leaves it.
     """
 
     settle: PositiveInt = 480
@@ -148,8 +151,128 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     zoom: PositiveInt = 680
     """
     How long the ring map takes to zoom in on a picked gauge and back out to
-    the whole network.
+    the whole network, and a coin of the front page's team takes to come
+    out from behind the badge, to turn over, or to set a mark at its middle.
     """
+
+
+class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One face the site sets, as a page names it and as the site loads it from
+    its Fontsource package.
+    """
+
+    entries: list[str]
+    """
+    Each stylesheet of the package the site imports, one per axis and style
+    it sets, named as the package names the file.
+    """
+
+    fallback: Literal["mono", "serif"]
+    """
+    The stack of the reader's own faces the site sets while the face loads,
+    named as `faces.ts` names it.
+    """
+
+    family: str
+    """
+    The family a page names the face by.
+    """
+
+    font: str
+    """
+    The file the package ships the face as, under `fonts/` in a directory
+    of the family's own beside its license, which the site's preview cards
+    set their words in and the title traces its letters from.
+    """
+
+    package: str
+    """
+    The Fontsource package the site loads the face from.
+    """
+
+    preloaded: bool
+    """
+    Whether a page sets the face above the fold, where the site preloads
+    the latin file of its first entry.
+    """
+
+    sets: str
+    """
+    What the face sets on the site.
+    """
+
+    specimen: HttpUrl
+    """
+    The page that shows the face whole.
+    """
+
+    @property
+    def cap(self) -> float:
+        """
+        Measures how tall the face's capitals stand above the baseline, as a
+        share of its em, the cap height the face declares.
+        """
+        outlines = self.outlines
+        return outlines["OS/2"].sCapHeight / outlines["head"].unitsPerEm
+
+    @property
+    def figure(self) -> float:
+        """
+        Measures how far each figure advances, as a share of the face's em,
+        the advance of its zero, which every tabular figure shares.
+        """
+        return self.advance("0")
+
+    @property
+    def file(self) -> Path:
+        """
+        Finds the file `font` names under the package's `fonts/`.
+        """
+        return files("tidemark.identity") / "fonts" / self.font
+
+    @cached_property
+    def outlines(self) -> TTFont:
+        """
+        Opens `file` as fontTools reads a face, its metrics and its glyphs.
+        """
+        return TTFont(self.file)
+
+    @property
+    def variable(self) -> bool:
+        """
+        Tells whether the package serves the face as a variable font, as
+        each package under `@fontsource-variable` does.
+        """
+        return self.package.startswith("@fontsource-variable/")
+
+    def advance(self, character: str) -> float:
+        """
+        Measures how far `character` advances, as a share of the face's em.
+        """
+        outlines = self.outlines
+        glyph    = outlines.getBestCmap()[ord(character)]
+        return outlines["hmtx"][glyph][0] / outlines["head"].unitsPerEm
+
+    @computed_field
+    @property
+    def css(self) -> str:
+        """
+        Names the family as the site's stylesheet does, a face its package
+        serves as a variable font carrying `Variable` after its name, as in
+        `Literata Variable`.
+        """
+        return f"{self.family} Variable" if self.variable else self.family
+
+    @computed_field
+    @property
+    def listing(self) -> str:
+        """
+        Links the page Fontsource keeps for the face, named after its
+        package without the package's scope. The dump carries it, so the
+        site links the page without naming it again.
+        """
+        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
 
 
 class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -191,6 +314,26 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     one lit.
     """
 
+    beat: PositiveInt = 150
+    """
+    How long each leg of a long move on the front page's team, a coin's
+    turn, or a mark's glide waits after the leg holding it sets off, so the
+    part eases out rather than leaping at the glide's first speed.
+    """
+
+    deal: PositiveInt = 70
+    """
+    How long each coin of a trio on the front page's team waits after the
+    one before it, as the trio comes out from behind the badge nearest coin
+    first or goes back behind it farthest coin first.
+    """
+
+    fold: PositiveInt = 700
+    """
+    How long the front page's team waits once the pointer leaves it before
+    it folds back to the badge alone.
+    """
+
     glossary: PositiveInt = 250
     """
     How long a glossary card stays up once the reader leaves it, so a
@@ -203,10 +346,12 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     pointer slipping off its edge and back keeps it open.
     """
 
-    intent: PositiveInt = 200
+    hold: PositiveInt = 200
     """
-    How long the pointer rests on a visual's stamp before it opens, so a
-    pointer crossing the stamp on its way elsewhere opens nothing.
+    How long the pointer rests on a party's coin on the front page's team
+    before the coin is held, on a mark of a turned coin before the mark
+    glides to the coin's middle, or on a visual's stamp before it opens, so
+    a pointer crossing any of them turns, moves, and opens nothing.
     """
 
     key: PositiveInt = 150
@@ -215,17 +360,38 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     pointer crossing the key opens nothing.
     """
 
+    land: PositiveInt = 460
+    """
+    How long a coin held on the front page's team takes to turn over before
+    the marks on its back answer the pointer, so a coin turning under a
+    resting pointer lights none of them on the way.
+    """
+
+    link: PositiveInt = 200
+    """
+    How long the pointer rests on a link or a button before water rises
+    through it, so a pointer crossing a line of links fills none of them.
+    """
+
     reach: PositiveInt = 160
     """
     How long a place, a step, or a column a reader points at in one of the
-    data pages' widgets stays shown once the pointer leaves it, so a
-    pointer crossing the gap onto the next never flips the widget back.
+    data pages' widgets, or a party or a mark on the front page's team,
+    stays shown once the pointer leaves it, so a pointer crossing the gap
+    onto the next never flips the widget back.
     """
 
     run: PositiveInt = 1800
     """
     How long a run of the analysis graph holds its last step before the
     graph comes back to rest.
+    """
+
+    side: PositiveInt = 90
+    """
+    How long the pointer rests on a side of the front page's team badge, or
+    on a name the badge carries, before that side's trio comes out, so a
+    pointer crossing the badge opens nothing.
     """
 
     station: PositiveInt = 200
@@ -237,6 +403,12 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How long a step's card on the analysis graph stays up once the reader
     leaves it.
+    """
+
+    swap: PositiveInt = 190
+    """
+    How long a trio coming out on the front page's team waits for the other
+    trio to go back behind the badge.
     """
 
     tile: PositiveInt = 90
@@ -298,11 +470,18 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the key reads as well.
     """
 
-    tints: frozendict[str, Percent] = frozendict(band=24, card=16, land=38)
+    tints: frozendict[str, Percent] = frozendict(
+        band  = 24,
+        card  = 16,
+        cloth = 30,
+        land  = 38,
+        track = 28
+    )
     """
     How much of its color a tinted band lays over the ground beneath it,
-    under the shape it tints, meaning a survey's band, a card's band, and
-    the land beneath the shore.
+    under the shape it tints, meaning a survey's band, a card's band, the
+    cloth of the pennant a run of citations flies on, the land beneath the
+    shore, and a switch's track once it stands on.
     """
 
     weights: frozendict[str, PositiveInt | PositiveFloat] = frozendict(
@@ -359,6 +538,242 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         return self.model_dump(exclude={"hairline"})
 
 
+class Faces(BaseModel, extra="forbid", frozen=True):
+    """
+    The face the site sets each kind of text in, meaning the numerals a
+    page's code carries, the words of a page, and its titles, each a face
+    the package ships under `fonts/`.
+    """
+
+    numerals: Face = Face(
+        entries   = ["wght.css"],
+        fallback  = "mono",
+        family    = "JetBrains Mono",
+        font      = "jetbrainsmono/JetBrainsMono-Regular.ttf",
+        package   = "@fontsource-variable/jetbrains-mono",
+        preloaded = False,
+        sets      = "Code",
+        specimen  = "https://www.jetbrains.com/lp/mono/"
+    )
+
+    text: Face = Face(
+        entries   = ["opsz.css", "opsz-italic.css"],
+        fallback  = "serif",
+        family    = "Literata",
+        font      = "literata/Literata-Regular.ttf",
+        package   = "@fontsource-variable/literata",
+        preloaded = True,
+        sets      = "Body text",
+        specimen  = "https://fonts.google.com/specimen/Literata"
+    )
+
+    title: Face = Face(
+        entries   = ["400.css"],
+        fallback  = "serif",
+        family    = "Young Serif",
+        font      = "youngserif/YoungSerif-Regular.ttf",
+        package   = "@fontsource/young-serif",
+        preloaded = True,
+        sets      = "Display text, titles, and the wordmark",
+        specimen  = "https://fonts.google.com/specimen/Young+Serif"
+    )
+
+    @property
+    def ordered(self) -> list[Face]:
+        """
+        Gathers each face in `order`.
+        """
+        return [getattr(self, kind) for kind in self.order]
+
+    @computed_field
+    @property
+    def order(self) -> list[Literal["numerals", "text", "title"]]:
+        """
+        Lists each kind of face in the order a page sets the faces out,
+        from the titles down to the numerals. The dump carries it as a list,
+        which keeps this order where the file sorts a dictionary's keys.
+        """
+        return ["title", "text", "numerals"]
+
+
+class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The measures of the pennant the numbers of a run of citations, the
+    number of each entry in the list of sources, and each source beneath a
+    drawing fly on, a staff of the citation's hue standing beside the words
+    and a cloth at its head holding each number on a panel of its own, every
+    panel cut to a swallowtail. Each measure is a whole number of pixels,
+    one size wherever a pennant stands, so the pennant's outline lands on
+    whole pixels once its corner does, while a panel in a sentence takes
+    the width of its own figures, which the face sets by a part of a pixel
+    at `size`.
+    """
+
+    caption: PositiveInt = 23
+    """
+    How tall the pennant each source beneath a drawing flies stands, its
+    number and its name set on its cloth, which its staff spans.
+    """
+
+    cut: PositiveInt = 5
+    """
+    How deep the swallowtail is cut into the fly of each panel.
+    """
+
+    figures: PositiveInt = 2
+    """
+    How many figures wide the number on each entry's pennant in the list of
+    sources stands, so a number of one figure and one of two share one width.
+    """
+
+    gap: PositiveInt = 3
+    """
+    The room between the pennant and the word or the mark on either side of
+    it.
+    """
+
+    height: PositiveInt = 16
+    """
+    How tall the staff of a run in a sentence stands, from its foot on the
+    words' baseline to its head at the cloth's top.
+    """
+
+    hoist: PositiveInt = 13
+    """
+    How tall the cloth hangs from the staff's head, its number set in its
+    middle by the face's cap height.
+    """
+
+    pad: PositiveInt = 5
+    """
+    The room on either side of a number on its panel.
+    """
+
+    size: PositiveInt = 8
+    """
+    The size a number on a pennant is set at.
+    """
+
+    staff: PositiveInt = 2
+    """
+    How wide the staff stands.
+    """
+
+    @property
+    def advance(self) -> float:
+        """
+        Measures how far each figure advances at `size`, in pixels.
+        """
+        return self.face.figure * self.size
+
+    @property
+    def cap(self) -> float:
+        """
+        Measures how tall the face's capitals stand at `size`, in pixels,
+        the height its figures rise to from the baseline.
+        """
+        return self.face.cap * self.size
+
+    @cached_property
+    def face(self) -> Face:
+        """
+        Names the face the numbers are set in, read once for the pennant.
+        """
+        return Faces().numerals
+
+    @property
+    def hang(self) -> float:
+        """
+        Measures how far the cloth of an entry's pennant in the list of
+        sources hangs below the entry's baseline, in pixels, where its
+        number stands on that baseline, half what the cloth's hoist leaves
+        beyond the `cap` of its figures.
+        """
+        return (self.hoist - self.cap) / 2
+
+    @property
+    def lengths(self) -> dict[str, float]:
+        """
+        Gathers every length the pennant is drawn at, in pixels, under its
+        name, beside the panel and the room of an entry's pennant.
+        """
+        return self.model_dump(exclude={"figures"}) | {
+            "panel" : self.panel,
+            "room"  : self.room
+        }
+
+    @property
+    def panel(self) -> float:
+        """
+        Measures how wide the panel of an entry's pennant in the list of
+        sources stands, `figures` of the face's figures at `size` between
+        its pads, then its swallowtail, rounded up to a whole pixel so every
+        entry's words start on one.
+        """
+        return ceil(2 * self.pad + self.figures * self.advance + self.cut)
+
+    @property
+    def room(self) -> float:
+        """
+        Measures the room an entry's pennant in the list of sources takes
+        ahead of the entry's words, from its staff through its panel to the
+        gap after it.
+        """
+        return self.staff + self.panel + self.gap
+
+    @property
+    def written(self) -> dict[str, str]:
+        """
+        Writes each measure as a stylesheet reads it under its name,
+        every length in pixels beside the panel and the room of an entry's
+        pennant, then how far below the top of a panel the cap line of
+        its number sits, at the cloth's height and at a caption's, which a
+        stylesheet works out from the face's own cap height in the number's
+        place, and the width a source's number and name beneath a drawing
+        take, their own rounded up to a whole pixel, beside the swallowtail
+        each panel is cut to and the outline of each panel after the first
+        in a run, its hoist pointed to sit in the notch of the panel before
+        it.
+        """
+        cut = f"{self.cut}px"
+        fly = f"100% 0, calc(100% - {cut}) 50%, 100% 100%"
+        return {name: f"{value:g}px" for name, value in self.lengths.items()} | {
+            "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
+            "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
+            "pieced"        : f"polygon({cut} 0, {fly}, {cut} 100%, 0 50%)",
+            "swallowtail"   : f"polygon(0 0, {fly}, 0 100%)",
+            "whole"         : "calc-size(max-content, round(up, size, 1px))"
+        }
+
+    @model_validator(mode="after")
+    def flies_above_baseline(self) -> Self:
+        """
+        Raises where the cloth of a run in a sentence would hang to the
+        words' baseline or below it, since the staff stands from that
+        baseline to the cloth's top.
+        """
+        if self.hoist >= self.height:
+            raise ValueError(
+                f"a {self.hoist} px cloth outgrows a {self.height} px staff"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def hangs_below_baseline(self) -> Self:
+        """
+        Raises where the cloth of an entry's pennant in the list of sources
+        would stand no taller than the cap height of its figures, which
+        would leave its foot on or above the entry's baseline, so the staff
+        spanning the cloth would stop short of that baseline.
+        """
+        if self.hang <= 0:
+            raise ValueError(
+                f"a {self.hoist} px cloth stands no taller than the "
+                f"{self.cap:g} px cap of its figures"
+            )
+        return self
+
+
 class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     Every design value the site reads beside the palette's colors, each
@@ -386,10 +801,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The type sizes in pixels words are set at.
     """
 
-    spaces: Annotated[Scale, Scaled("space", "px")]
+    spaces: Annotated[Spacing, Scaled("space", "px")]
     """
-    The spacing steps in pixels that set a gap, a padding, a margin, or an
-    offset.
+    The spacing steps in pixels that set a gap, a padding, a margin, an
+    offset, or a box's size, the first of them none at all.
     """
 
     strokes: Annotated[Scale, Scaled("stroke", "px")]
@@ -433,6 +848,12 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     pauses: Pauses = Field(default_factory=Pauses)
     """
     How long the site waits before it acts.
+    """
+
+    pennant: Pennant = Field(default_factory=Pennant)
+    """
+    The measures of the pennant a run of citations, each entry in the list
+    of sources, and each source beneath a drawing fly their numbers on.
     """
 
     shapes: Shapes = Field(default_factory=Shapes)
@@ -576,8 +997,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         role as `Palette.properties` writes it, each scale's steps, each
         surface, every parameter of the shape language, each type size that
         shrinks with its box, the size of a formula, the glide and the sine,
-        and each duration and pause. The dump carries it, so a committed
-        drawing declares the values its rules read.
+        each measure of the pennant a citation flies its number on, and
+        each duration and pause. The dump carries it, so a committed drawing
+        declares the values its rules read.
         """
         shapes = self.shapes
         return (
@@ -598,6 +1020,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 "key-mark" : f"{shapes.mark}px"
             }
             | self.eased
+            | {f"pennant-{name}": value for name, value in self.pennant.written.items()}
             | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
             | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
         )
@@ -613,7 +1036,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             leadings   = [1, 1.05, 1.25, 1.4, 1.55],
             radii      = [1, 2, 3, 4, 5, 6, 8, 10, 12],
             sizes      = [11, 11.5, 12, 13, 14, 15, 16, 20, 21, 24, 27],
-            spaces     = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24],
+            spaces     = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 28],
             strokes    = [
                 0.75, 0.9, 1, 1.15, 1.2, 1.25,
                 1.3, 1.5, 1.6, 1.75, 2, 2.25,
@@ -632,149 +1055,14 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return self
 
 
-class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+def ascending(steps: list[float]) -> list[float]:
     """
-    One face the site sets, as a page names it and as the site loads it from
-    its Fontsource package.
+    Raises where `steps` fall out of ascending order or repeat a value,
+    since two steps holding one value would take one name.
     """
-
-    entries: list[str]
-    """
-    Each stylesheet of the package the site imports, one per axis and style
-    it sets, named as the package names the file.
-    """
-
-    fallback: Literal["mono", "serif"]
-    """
-    The stack of the reader's own faces the site sets while the face loads,
-    named as `faces.ts` names it.
-    """
-
-    family: str
-    """
-    The family a page names the face by.
-    """
-
-    font: str
-    """
-    The file the package ships the face as, under `fonts/` in a directory
-    of the family's own beside its license, which the site's preview cards
-    set their words in and the title traces its letters from.
-    """
-
-    package: str
-    """
-    The Fontsource package the site loads the face from.
-    """
-
-    preloaded: bool
-    """
-    Whether a page sets the face above the fold, where the site preloads
-    the latin file of its first entry.
-    """
-
-    sets: str
-    """
-    What the face sets on the site.
-    """
-
-    specimen: HttpUrl
-    """
-    The page that shows the face whole.
-    """
-
-    @property
-    def file(self) -> Path:
-        """
-        Finds the file `font` names under the package's `fonts/`.
-        """
-        return files("tidemark.identity") / "fonts" / self.font
-
-    @property
-    def variable(self) -> bool:
-        """
-        Tells whether the package serves the face as a variable font, as
-        each package under `@fontsource-variable` does.
-        """
-        return self.package.startswith("@fontsource-variable/")
-
-    @computed_field
-    @property
-    def css(self) -> str:
-        """
-        Names the family as the site's stylesheet does, a face its package
-        serves as a variable font carrying `Variable` after its name, as in
-        `Literata Variable`.
-        """
-        return f"{self.family} Variable" if self.variable else self.family
-
-    @computed_field
-    @property
-    def listing(self) -> str:
-        """
-        Links the page Fontsource keeps for the face, named after its
-        package without the package's scope. The dump carries it, so the
-        site links the page without naming it again.
-        """
-        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
-
-
-class Faces(BaseModel, extra="forbid", frozen=True):
-    """
-    The face the site sets each kind of text in, meaning the numerals a
-    page's code carries, the words of a page, and its titles, each a face
-    the package ships under `fonts/`.
-    """
-
-    numerals: Face = Face(
-        entries   = ["wght.css"],
-        fallback  = "mono",
-        family    = "JetBrains Mono",
-        font      = "jetbrainsmono/JetBrainsMono-Regular.ttf",
-        package   = "@fontsource-variable/jetbrains-mono",
-        preloaded = False,
-        sets      = "Code",
-        specimen  = "https://www.jetbrains.com/lp/mono/"
-    )
-
-    text: Face = Face(
-        entries   = ["opsz.css", "opsz-italic.css"],
-        fallback  = "serif",
-        family    = "Literata",
-        font      = "literata/Literata-Regular.ttf",
-        package   = "@fontsource-variable/literata",
-        preloaded = True,
-        sets      = "Body text",
-        specimen  = "https://fonts.google.com/specimen/Literata"
-    )
-
-    title: Face = Face(
-        entries   = ["400.css"],
-        fallback  = "serif",
-        family    = "Young Serif",
-        font      = "youngserif/YoungSerif-Regular.ttf",
-        package   = "@fontsource/young-serif",
-        preloaded = True,
-        sets      = "Display text, titles, and the wordmark",
-        specimen  = "https://fonts.google.com/specimen/Young+Serif"
-    )
-
-    @property
-    def ordered(self) -> list[Face]:
-        """
-        Gathers each face in `order`.
-        """
-        return [getattr(self, kind) for kind in self.order]
-
-    @computed_field
-    @property
-    def order(self) -> list[Literal["numerals", "text", "title"]]:
-        """
-        Lists each kind of face in the order a page sets the faces out,
-        from the titles down to the numerals. The dump carries it as a list,
-        which keeps this order where the file sorts a dictionary's keys.
-        """
-        return ["title", "text", "numerals"]
+    if steps != sorted(set(steps)):
+        raise ValueError(f"the steps {steps} do not ascend once each")
+    return steps
 
 
 def escaped(name: str) -> str:

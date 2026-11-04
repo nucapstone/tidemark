@@ -7,14 +7,21 @@ carries `checked`, which holds its table to the `StationSchema` its return
 annotation names.
 """
 
+from hamilton.function_modifiers import cache
+
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import StationFrame
 from tidemark.pipeline.graph import checked
 
 
+@cache(behavior="recompute")
 def catalog() -> Catalog:
     """
-    Reads the station catalog the package ships from `stations.parquet`.
+    Reads the station catalog the package ships from `stations.parquet`, on
+    every run.
+
+    The key a step's result is kept under covers the package's Python files
+    and no table it ships, so no key covers the catalog's file.
     """
     return Catalog.shipped()
 

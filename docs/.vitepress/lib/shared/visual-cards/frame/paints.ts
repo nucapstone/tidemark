@@ -1,7 +1,7 @@
 import { type Color, clampRgb, converter }                                                                   from 'culori'
 import { type CssColor, type Declaration, Features, type Rule, type Selector, type TokenOrValue, transform } from 'lightningcss'
 
-import values                from '../../../rendered/values.json' with { type: 'json' }
+import values                from '@tidemark/kit/manifest.json' with { type: 'json' }
 import * as paint            from '../../drawing/paint.ts'
 import { PALETTE, property } from '../../identity/palette.ts'
 

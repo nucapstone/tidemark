@@ -1,8 +1,9 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import { bearing, resting }  from './circuit.ts'
 import * as marks            from '../drawing/marks.ts'
 import { ORBIT, type Orbit } from './schemas.ts'
 import { of }                from '../drawing/paint.ts'
-import * as svg              from '../drawing/svg.ts'
 
 /**
  * The parts of the orbit the page turns and rings, which the drawing writes

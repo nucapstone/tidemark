@@ -1,3 +1,4 @@
+import { type Box, fmt }        from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import * as drawings                         from '../../../lib/shared/drawing/drawings.ts'
@@ -5,7 +6,6 @@ import { heroStrip }                         from '../../../lib/shared/front/str
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
 import * as recorder                         from '../../../lib/shared/drawing/recorder.ts'
 import * as schemas                          from '../../../lib/shared/drawing/schemas.ts'
-import { type Box, fmt }                     from '../../../lib/shared/drawing/svg.ts'
 import { COMMITTED }                         from '../../common/drawing/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/harness/markup.ts'
 import { spread }                            from '../../common/harness/measure.ts'

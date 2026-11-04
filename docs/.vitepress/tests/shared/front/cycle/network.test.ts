@@ -1,7 +1,7 @@
+import { distance }             from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { DAY }       from '../../../../lib/shared/common/dates.ts'
-import { distance }  from '../../../../lib/shared/drawing/svg.ts'
 import { Network }   from '../../../../lib/shared/front/cycle/network.ts'
 import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
 

@@ -1,0 +1,41 @@
+/* The kit's sheet, which a site's own Tailwind entry imports after Tailwind's theme: every declared
+   value as a custom property on the root and the theme Tailwind builds its utilities from, the kit's
+   modules named as sources of the utilities they set, the state each machine marks a part with, the
+   ring the keyboard's focus draws, the utilities a part takes the hue a widget hands it through, a
+   stack's fades, and the surfaces a widget sets around what it draws, laid in the legacy layer
+   beneath every utility. */
+@import './values.css' layer(theme);
+@import './theme.css';
+@import './surfaces.css' layer(legacy);
+@import './legacy.css' layer(legacy);
+
+@source '../controls/*.tsx';
+@source '../chrome/*.tsx';
+
+/* A part a machine marks checked, such as a switch turned on or a radio picked. */
+@custom-variant on (&[data-state='checked']);
+
+/* The ring the keyboard's focus draws around a part, in the link's color and set off from it. */
+@utility focus-ring {
+  outline        : var(--tm-stroke-2) solid var(--tm-link);
+  outline-offset : var(--tm-space-2);
+}
+
+/* A switch's thumb, and its track as a wash of the same hue over the sunken ground, take the hue the
+   widget hands the switch, or the link's where the widget names none. */
+@utility switch-hue { background-color: var(--tm-switch-hue, var(--tm-link)); }
+
+@utility switch-wash {
+  background-color: color-mix(in srgb, var(--tm-switch-hue, var(--tm-link)) var(--tm-tint-track), var(--tm-sunken));
+}
+
+/* A stack's layer fades out as it leaves and hides once it has faded, whereas the layer shown appears
+   and fades in a beat later, so the old words clear before the new ones settle. */
+@utility stack-leave {
+  transition: opacity var(--tm-time-fade) var(--tm-glide), visibility var(--tm-time-fade) var(--tm-glide);
+}
+
+@utility stack-enter {
+  transition: opacity var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag),
+              visibility var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag);
+}

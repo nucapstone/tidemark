@@ -1,8 +1,10 @@
 """
 Holds the responses the station catalog's services, the gauge fetch's
 services, Earthdata's token request, and AVISO's THREDDS server answer with,
-so a test exercises the real request path offline and a malformed answer is
-as easy to pose as a well-formed one.
+so a test exercises the real request path offline and a malformed answer
+is as easy to pose as a well-formed one, beside `responded`, the response
+a stand-in transport hands a real session, and `Answering`, which points a
+record's session at a stand-in and reads back the calls it recorded.
 
 `Answered` stands in for what `requests` hands back, meaning an object
 carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
@@ -13,26 +15,49 @@ an error status raises, whereas `raised` poses the error `requests` raises
 where no response arrives, over the error raised beneath it.
 """
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
+from http            import HTTPStatus
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
-from requests        import HTTPError, RequestException
-from types           import MappingProxyType
-from typing          import Self
+from pydantic        import BaseModel
+from pytest          import MonkeyPatch
+from requests        import HTTPError, PreparedRequest, RequestException, Response
+from requests.structures import CaseInsensitiveDict
+from types               import MappingProxyType
 
-from tidemark.gauges.ranges  import Tally
-from tidemark.gauges.schemas import ErddapDataset
+from tidemark.gauges.ranges   import Tally
+from tidemark.gauges.schemas  import ErddapDataset
+from tidemark.geodesy.offsets import Offset, Route
 
-type Answering    = Callable[..., Recorded]
 type CoopsReading = tuple[str, float | None, str]
-# `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
-# CO-OPS data inventory lists, the last two holding six-minute water levels.
-HOURLY      = "Verified Hourly Height Water Level"
-PRELIMINARY = "Preliminary 6-Minute Water Level"
-VERIFIED    = "Verified 6-Minute Water Level"
+type UsgsReading  = tuple[str, float, str, list[str] | None, str]
+# `CAMP_ELLIS` holds the fields `usgs_feature` changes to describe Camp Ellis's
+# monitoring location, whose 0.0 ft altitude USGS interpolated from an elevation
+# model. `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
+# CO-OPS data inventory lists, the last two holding six-minute water levels, and
+# `K22_OFFSET` and `VDATUM_OFFSET` are the offsets Bar Harbor's mean lower low
+# water takes from `K 22` as `ngs_mark` describes it and from `vdatum_answer`.
+CAMP_ELLIS = frozendict(
+    accuracy   = 4.3,
+    altitude   = 0.0,
+    identifier = "USGS-432742070225401",
+    method     = "Interpolated from Digital Elevation Model",
+    position   = (-70.3817, 43.46163),
+    site_type  = "Estuary"
+)
+HOURLY     = "Verified Hourly Height Water Level"
+K22_OFFSET = Offset(
+    mark          = "PE0281",
+    meters        = -1.821,
+    route         = Route.MARK,
+    uncertainty_m = 0.018
+)
+PRELIMINARY   = "Preliminary 6-Minute Water Level"
+VDATUM_OFFSET = Offset(meters=-1.812, route=Route.VDATUM, uncertainty_m=0.117)
+VERIFIED      = "Verified 6-Minute Water Level"
 
 
 @dataclass
@@ -103,16 +128,6 @@ class Recorded:
     answers : Iterator[Answered | RequestException]
     calls   : list[dict[str, object]] = field(default_factory=list)
 
-    @classmethod
-    def answering(cls, *answers: Answered | RequestException) -> Self:
-        """
-        Builds a session standing in for the one every record shares.
-
-        Returns:
-            A session answering with each of `answers` in turn.
-        """
-        return cls(answers=iter(answers))
-
     def get(
         self,
         url     : str,
@@ -134,6 +149,57 @@ class Recorded:
             raise answer
 
         return answer
+
+
+@dataclass
+class Answering:
+    """
+    Points a record's session at a stand-in answering each request with the
+    responses a test gives, through `monkeypatch`, so the patch is undone
+    when the test ends, and keeps the stand-in each record was pointed at
+    last, so a test reads back the calls a record sent once it has sent
+    them.
+    """
+
+    monkeypatch : MonkeyPatch
+    sessions    : dict[type[BaseModel], Recorded] = field(default_factory=dict)
+
+    def __call__(self, record: type[BaseModel], *answers: Answered | RequestException):
+        """
+        Points `record`'s session at a stand-in answering with each of
+        `answers` in turn, raising each one that is an exception, as
+        `requests` raises a timeout or a connection it lost, in place of any
+        stand-in pointed at `record` before.
+        """
+        session = self.sessions[record] = Recorded(answers=iter(answers))
+        self.monkeypatch.setattr(record, "connection", classmethod(lambda cls: session))
+
+    def calls(self, record: type[BaseModel]) -> list[dict[str, object]]:
+        """
+        Reads each call `record` sent through the stand-in pointed at it
+        last, in the order it sent them.
+        """
+        return self.sessions[record].calls
+
+
+def coops_benchmark(
+    designation : str        = "K 22",
+    *,
+    pid         : str | None = "PE0281",
+    published   : bool       = True,
+    stamping    : str | None = "K 22 1934"
+) -> dict[str, object]:
+    """
+    Builds one bench mark the CO-OPS metadata API lists for a station, as
+    the `benchmarks` block `expand` folds in writes it, `K 22` at Bar Harbor
+    unless a caller names otherwise.
+    """
+    return {
+        "designation" : designation,
+        "idbPid"      : pid,
+        "published"   : published,
+        "stamping"    : stamping
+    }
 
 
 def erddap_dataset(
@@ -183,6 +249,31 @@ def erddap_readings(
     ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
 
 
+def ngs_mark(
+    pid            : str = "PE0281",
+    *,
+    datum          : str = "NAVD 88",
+    height         : str = "16.305",
+    source         : str = "ADJUSTED",
+    vertical_class : str = "0",
+    vertical_order : str = "2"
+) -> dict[str, str]:
+    """
+    Builds one mark NGS's Data Explorer answers a PID with, `K 22` at
+    Bar Harbor as NGS describes it unless a caller names otherwise, with
+    a single space for each attribute a caller passes as one, as the API
+    writes an attribute the datasheet carries none of.
+    """
+    return {
+        "orthoHt"    : height,
+        "pid"        : pid,
+        "vertClass"  : vertical_class,
+        "vertDatum"  : datum,
+        "vertOrder"  : vertical_order,
+        "vertSource" : source
+    }
+
+
 def raised(error: RequestException, *, over: BaseException) -> RequestException:
     """
     Poses `error` as `requests` raises it over `over`, the error the
@@ -194,6 +285,57 @@ def raised(error: RequestException, *, over: BaseException) -> RequestException:
     error.__cause__ = over
 
     return error
+
+
+def responded(
+    prepared : PreparedRequest,
+    status   : int               = 200,
+    headers  : Mapping[str, str] = MappingProxyType({})
+) -> Response:
+    """
+    Builds the response a transport hands back for `prepared`, carrying
+    `status`, its reason phrase, and `headers` over an empty body, which a
+    real session reads as it reads one a service answered with.
+    """
+    response             = Response()
+    response._content    = b""
+    response.headers     = CaseInsensitiveDict(headers)
+    response.reason      = HTTPStatus(status).phrase
+    response.request     = prepared
+    response.status_code = status
+    response.url         = prepared.url
+
+    return response
+
+
+def usgs_feature(
+    identifier : str                    = "USGS-01049505",
+    *,
+    accuracy   : float | None = 0.1,
+    altitude   : float | None = -0.9,
+    datum      : str | None   = "NAVD88",
+    method     : str | None   =
+        "GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System",
+    position   : tuple[float, float] = (-69.7694444444444, 44.2302777777778),
+    site_type  : str                 = "Tidal stream"
+) -> dict[str, object]:
+    """
+    Builds one feature of the USGS Water Data API's `monitoring-locations`
+    collection, Gardiner's as the API describes it unless a caller names
+    otherwise, with `position` given longitude first.
+    """
+    return {
+        "geometry"   : {"coordinates": list(position), "type": "Point"},
+        "id"         : identifier,
+        "type"       : "Feature",
+        "properties" : {
+            "altitude"             : altitude,
+            "altitude_accuracy"    : accuracy,
+            "altitude_method_name" : method,
+            "site_type"            : site_type,
+            "vertical_datum"       : datum
+        }
+    }
 
 
 def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
@@ -281,9 +423,31 @@ def coops_means(*months: tuple[int, int, float]) -> Answered:
     )
 
 
+def coops_sheet(*marks: tuple[str, float, float]) -> Answered:
+    """
+    Builds the page of a station's bench mark sheet CO-OPS publishes that
+    holds its table of bench mark heights, one line per mark naming it
+    before its height above mean lower low water and above mean high water,
+    laid out as the sheet lays the table out inside its `PRE` element.
+    """
+    rows = "\n".join(
+        f"     {name:<43}{mllw:>6.3f}{mhw:>9.3f}" for name, mllw, mhw in marks
+    )
+
+    return Answered(
+        text = (
+            "<HTML><BODY><PRE>Bench Mark Elevation Information"
+            "                In METERS above:\n\n"
+            "     Stamping or Designation                    MLLW        MHW\n\n"
+            f"{rows}\n\n\n</PRE></BODY></HTML>"
+        )
+    )
+
+
 def coops_station(
-    accepted   : str                 = "Sep 14 2017",
-    datums     : Mapping[str, float] = MappingProxyType(
+    accepted   : str = "Sep 14 2017",
+    benchmarks : Sequence[dict[str, object]] = (),
+    datums     : Mapping[str, float]         = MappingProxyType(
         {"MLLW": 4.502, "NAVD88": 6.068}
     ),
     details    : bool  = True,
@@ -296,13 +460,13 @@ def coops_station(
 ) -> Answered:
     """
     Builds the single-station response CO-OPS answers with, carrying the
-    datum table `expand` folds in, which lists each datum `datums` names at
-    its height above the station datum in `units`, beside the date CO-OPS
-    accepted them and their epoch.
+    bench marks `benchmarks` lists and the datum table `expand` folds in,
+    which lists each datum `datums` names at its height above the station
+    datum in `units`, beside the date CO-OPS accepted them and their epoch.
 
     Returns:
-        That response, omitting the details and datums blocks `expand`
-        folds in where `details` is false.
+        That response, omitting the bench marks, details, and datums blocks
+        `expand` folds in where `details` is false.
     """
     station = {
         "id"   : identifier,
@@ -311,7 +475,8 @@ def coops_station(
         "name" : name
     }
     expanded = {
-        "datums"  : {
+        "benchmarks" : {"benchmarks": list(benchmarks)},
+        "datums"     : {
             "accepted" : accepted,
             "datums"   : [
                 {"name": "STND", "value": 0.0},
@@ -320,7 +485,7 @@ def coops_station(
             "epoch"    : "1983-2001",
             "units"    : units
         },
-        "details" : {"removed": removed}
+        "details"    : {"removed": removed}
     }
 
     return Answered(
@@ -533,3 +698,52 @@ def hohonu_page(
     element = f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
 
     return Answered(text=element if embedded else "<html>not a station page</html>")
+
+
+def usgs_page(*readings: UsgsReading, following: str | None = None) -> Answered:
+    """
+    Builds one page the `continuous` collection answers a gage height
+    query with, one feature for each `(time, feet, approval, qualifiers,
+    modified)` reading, each value written as text as the API writes it,
+    beside a link to `following` as the next page where it is given.
+    """
+    return Answered(
+        body = {
+            "features": [
+                {
+                    "properties": {
+                        "approval_status" : approval,
+                        "last_modified"   : modified,
+                        "qualifier"       : qualifiers,
+                        "time"            : time,
+                        "value"           : f"{feet}"
+                    }
+                }
+                for time, feet, approval, qualifiers, modified in readings
+            ],
+
+            "links": [
+                {"href": "https://api.test/self", "rel": "self"},
+                *([{"href": following, "rel": "next"}] if following else [])
+            ]
+        }
+    )
+
+
+def usgs_series(begin: str | None = "2025-06-01T00:00:00+00:00") -> Answered:
+    """
+    Builds the `time-series-metadata` answer for one location's gage height,
+    a series beginning at `begin`, or no series at all where it is `None`.
+    """
+    return Answered(
+        body = {"features": [] if begin is None else [{"properties": {"begin": begin}}]}
+    )
+
+
+def vdatum_answer(height: str = "-1.812", uncertainty: str = "0.117") -> Answered:
+    """
+    Builds VDatum's answer to a conversion, giving the converted height as
+    `t_z` beside its uncertainty, the height on NAVD 88 of mean lower low
+    water at Bar Harbor unless a caller names otherwise.
+    """
+    return Answered(body={"t_z": height, "uncertainty": uncertainty})

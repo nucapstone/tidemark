@@ -52,7 +52,7 @@ mise trust && mise x -- uv sync
 
 1. The issue with `gh issue view <issue> --repo nucapstone/tidemark --json title,body`, and its blockers through the `blockedBy` query at `.claude/docs/gh-retrieval.md`
 2. The commit's diff against its merge base with `main`, through `base=$(git -C "$S/mirror" merge-base origin/main <sha>)` and `git -C "$S/mirror" diff "$base" <sha>`
-3. `.claude/CLAUDE.md` inside the export, and every `.claude/docs/` reference its routing table names for the files the diff touches
+3. `.claude/CLAUDE.md` inside the export, every `.claude/docs/` reference its routing table names for the files the diff touches, and every rules file under `.claude/rules/` whose `paths` match one of those files, since Claude Code loads a rules file on its own only for a file inside the project, never for one read from the export
 4. The project's auto-memory directory at `~/.claude/projects/*-Projects-tidemark/memory/`, the `MEMORY.md` index first and then every body its lines point to for the files and tools in the diff, since the measured facts and the rulings recorded there are what a reviewer outside the build's conversation lacks
 5. Every file the diff touches, in full rather than as hunks
 

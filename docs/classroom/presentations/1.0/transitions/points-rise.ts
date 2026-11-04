@@ -4,8 +4,9 @@
  * will stand, and its two halves rise to become the arms of slide 9's horizon,
  * so nothing drawn ever crosses the title.
  */
-import * as svg                                        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
+import * as svg       from '@tidemark/kit/drawing'
+import { cubicInOut } from '@tidemark/kit/drawing'
+
 import { H, W }                                        from '../../stage/schemas.ts'
 import { opacityOf, pointed, ramp, uid }               from '../../stage/svg.ts'
 import * as geometry                                   from '../../transition/geometry.ts'

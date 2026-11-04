@@ -39,7 +39,7 @@ vi.mock('../../../../theme/components/openings/openings.ts', async () => {
   return { opening: (name: string) => h(Stood, { name }) }
 })
 
-import { DURATIONS }           from '../../../../lib/shared/drawing/timing.ts'
+import { DURATIONS }           from '@tidemark/kit/drawing'
 import { LIFTED, liftedAt }    from '../../../../lib/shared/sandbox/cabinet.ts'
 import type { Replayed }       from '../../../../lib/shared/sandbox/replay.ts'
 import { Cabinet }             from '../../../../theme/components/sandbox/cabinet.ts'

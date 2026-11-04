@@ -83,7 +83,8 @@ class Example(BaseModel, extra="forbid"):
         return cls(
             samples = table.near(
                 cls.RADIUS,
-                catalog.stations.filter(col(KEY) == cls.STATION)
+                catalog.stations.filter(col(KEY) == cls.STATION),
+                table.tables
             ).filter(
                 table.unsmoothed.rows,
                 cycle_number = cls.CYCLE,

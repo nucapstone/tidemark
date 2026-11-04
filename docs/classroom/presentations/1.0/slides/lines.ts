@@ -2,7 +2,8 @@
  * The lines and words slide 3 draws with: a bracket drawn on four points a
  * frame moves in place, and a formula whose subscripts drop.
  */
-import { node }       from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { node } from '@tidemark/kit/drawing'
+
 import type { Scene } from '../../beats/scene.ts'
 
 /**

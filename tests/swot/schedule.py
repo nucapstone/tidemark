@@ -7,38 +7,55 @@ regions carry, and the half swaths of the passes that cover a gauge.
 
 from collections.abc import Mapping
 from common.clones   import RecordedRun
-from io              import StringIO
 from math            import pi, radians
 from numpy           import array
 from polars          import col, concat, lit, read_parquet, when
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
-from rich.console    import Console
 
-from tidemark.docs.outputs      import Bullets
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY
-from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Screen
-from tidemark.pipeline.graph    import Graph
-from tidemark.storage.store     import Fingerprint
-from tidemark.swot.frames       import Half
-from tidemark.swot.origins      import Origins
-from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Reach, Subset
+from tidemark.docs.outputs   import Bullets
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import KEY
+from tidemark.geodesy.sphere import Position
+from tidemark.pipeline.graph import Graph
+from tidemark.storage.store  import Fingerprint
+from tidemark.swot.frames    import Half
+from tidemark.swot.origins   import Origins
+from tidemark.swot.schedule  import Schedule
+from tidemark.swot.schemas   import Reach, Subset
 
 
-def cells(name: str, table: str) -> list[str]:
+def answering() -> tuple[Graph, list[tuple[tuple[str, ...], dict[str, object]]]]:
     """
-    Reads the cells of the row whose first cell is `name` in `table`.
-    """
-    (row,) = [
-        line.strip("| ").split(" | ")
-        for line in table.splitlines()
-        if line.startswith(f"| {name} |")
-    ]
+    Builds a graph answering each table from the shipped schedule, recording
+    the tables each computation asks for and the results it is handed in
+    place of a step.
 
-    return row
+    Returns:
+        The graph beside what each computation asked and was handed, in the
+        order they ran.
+    """
+    shipped = Schedule.shipped()
+    asked   = []
+
+    class Answering(Graph):
+        """
+        Records each table asked for and answers it from the shipped
+        schedule.
+        """
+
+        def compute(
+            self,
+            *wanted   : str,
+            overrides : Mapping[str, object] | None = None
+        ) -> dict[str, object]:
+            """
+            Answers each wanted table from the shipped schedule.
+            """
+            asked.append((wanted, dict(overrides or {})))
+            return {table: getattr(shipped, table) for table in wanted}
+
+    return Answering.over(), asked
 
 
 @fixture(scope="module")
@@ -74,38 +91,17 @@ def schedule() -> Schedule:
     return Schedule.shipped()
 
 
-def recording(monkeypatch: MonkeyPatch) -> list[tuple[object, dict[str, object]]]:
+def cells(name: str, table: str) -> list[str]:
     """
-    Points `Schedule.computed` at a graph recording the progress hook it
-    is built with and the results each computation is handed in place of a
-    step, answering each table from the shipped schedule.
-
-    Returns:
-        The hook and the stand-ins of each computation, in the order they ran.
+    Reads the cells of the row whose first cell is `name` in `table`.
     """
-    shipped = Schedule.shipped()
-    handed  = []
+    (row,) = [
+        line.strip("| ").split(" | ")
+        for line in table.splitlines()
+        if line.startswith(f"| {name} |")
+    ]
 
-    class Recording(Graph):
-        """
-        Records the progress hook and the stand-ins, and answers each table
-        from the shipped schedule.
-        """
-
-        def compute(
-            self,
-            *wanted   : str,
-            overrides : Mapping[str, object] | None = None
-        ) -> dict[str, object]:
-            """
-            Answers each wanted table from the shipped schedule.
-            """
-            handed.append((self.progress, dict(overrides or {})))
-            return {table: getattr(shipped, table) for table in wanted}
-
-    monkeypatch.setattr("tidemark.swot.schedule.Graph", Recording)
-
-    return handed
+    return row
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():
@@ -194,20 +190,16 @@ def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     assert len(uncovered.swaths) == len(shipped.swaths)
 
 
-def test_a_schedule_computes_through_the_progress_hook_it_is_handed(
-    monkeypatch: MonkeyPatch
-):
+def test_a_schedule_computes_through_the_graph_it_is_handed():
     """
-    Asserts that a schedule computed with a progress hook hands the graph it
-    computes through that hook, so the command's bar counts its nodes.
+    Asserts that a schedule computed through a graph asks that graph for
+    each table, so the command's bar counts the nodes of the graph it hands
+    over and its ledger counts the steps that graph computed.
     """
-    # The graph is stood in for before the schedule computes through it.
-    handed = recording(monkeypatch)  # prose: ignore[inlinable-bindings]
+    graph, asked = answering()
 
-    with Screen(console=Console(file=StringIO()), errors=Console()).computing() as hook:
-        assert Schedule.computed(progress=hook).looks.equals(Schedule.shipped().looks)
-
-    assert handed == [(hook, {})]
+    assert Schedule.computed(graph).looks.equals(Schedule.shipped().looks)
+    assert asked == [(tuple(Schedule.model_fields), {})]
 
 
 @mark.parametrize(
@@ -227,26 +219,31 @@ def test_a_schedule_rebuilt_from_a_record_reads_the_tracks_of_its_parts_alone(
     to every step reading `tracks`, and that a record naming no part of the
     file the settings name hands nothing.
     """
-    # The graph is stood in for before the schedule computes through it.
-    handed = recording(monkeypatch)  # prose: ignore[inlinable-bindings]
-    record = Origins(
+    parts = Schedule.parts()
+    parts.directory.mkdir(parents=True)
+
+    for name in ("a.nc", "b.nc", "later.nc"):
+        (parts.directory / name).touch()
+
+    monkeypatch.setattr(
+        Subset,
+        "tracks",
+        lambda subset, cores, paths: frozenset(path.name for path in paths)
+    )
+    graph, asked = answering()
+    record       = Origins(
         schedule = frozendict(
             {} if named is None else {
-                Origins.folder(Schedule.parts()): Fingerprint(
+                Origins.folder(parts): Fingerprint(
                     digests  = frozendict(dict.fromkeys(named, "0" * 64)),
                     manifest = None
                 )
             }
         )
     )
-    monkeypatch.setattr(
-        Subset,
-        "tracks",
-        lambda subset, cores, names=None: frozenset(names)
-    )
-    Schedule.computed(recorded=record)
+    Schedule.computed(graph, record)
 
-    assert handed == [(None, overridden)]
+    assert asked == [(tuple(Schedule.model_fields), overridden)]
 
 
 @mark.parametrize("table", Schedule.model_fields)

@@ -1,0 +1,63 @@
+{
+    "name"   : "Motion",
+    "says"   :
+        "The gate every moving drawing passes, which holds it while the site's drawings hold or while it is off the screen, and lands it at once for a reader who prefers less motion.",
+    "pieces" : [
+        {
+            "key"      : "motion",
+            "name"     : "Motion",
+            "replaces" :
+                "A drawing reading the reader's reduced-motion setting on its own.",
+            "use"      : "A drawing asks whether the site's drawings hold or play.",
+            "examples" : [{
+                "name" : "The Bar's Switch",
+                "says" :
+                    "Turning it holds every moving drawing on the site, and the choice holds from page to page."
+            }],
+            "exports"  : ["MOTION_KEY", "PAUSED", "useMotion"],
+            "sources"  : ["motion.ts"]
+        },
+        {
+            "key"      : "driven",
+            "name"     : "Driven",
+            "replaces" :
+                "A frame loop started at mount and left running off the screen.",
+            "use"      :
+                "A drawing moves on the browser's clock from mounting to unmounting.",
+            "examples" : [{
+                "name" : "A Drawing on the Clock",
+                "says" :
+                    "The dot runs on the browser's clock and holds while the drawings hold or while it is off the screen."
+            }],
+            "exports"  : ["useDriven"],
+            "sources"  : ["motion.ts"]
+        },
+        {
+            "key"      : "settled",
+            "name"     : "Settled",
+            "replaces" : "A tween and a reduced-motion check written for each widget.",
+            "use": "A value settles on each new one over the site's settle duration.",
+            "examples" : [{
+                "name" : "A Figure That Glides",
+                "says" :
+                    "The figure glides to its new value along the site's curve, or lands at once for less motion."
+            }],
+            "exports"  : ["useSettled"],
+            "sources"  : ["motion.ts"]
+        },
+        {
+            "key"      : "folding",
+            "name"     : "Folding",
+            "replaces" :
+                "A fade out and back written around each change a widget makes to its view.",
+            "use": "A widget folds its view away while it changes what the view shows.",
+            "examples" : [{
+                "name" : "A View Folding Away",
+                "says" :
+                    "The view folds out before the change lands and back in after it, or changes at once for less motion."
+            }],
+            "exports"  : ["useFolding"],
+            "sources"  : ["motion.ts"]
+        }
+    ]
+}

@@ -1,27 +1,28 @@
 import { describe, expect, it } from 'vitest'
 
-import { themedCss }   from '../../../../lib/shared/drawing/sheet.ts'
-import * as svg        from '../../../../lib/shared/drawing/svg.ts'
-import { DRAWN }       from '../../../../lib/shared/visual-cards/drawings/drawn.ts'
-import { VisualCard }  from '../../../../lib/shared/visual-cards/frame/card.ts'
-import { shownOf }     from '../../../../lib/shared/visual-cards/frame/shown.ts'
-import { KIT }         from '../../../common/preview/preview.ts'
-import { built, listed }       from '../../../common/sandbox/built.ts'
-import { SIDEBAR }     from '../../../common/site/sidebar.ts'
+import * as svg             from '@tidemark/kit/drawing'
+import { themedCss }        from '../../../../lib/shared/drawing/sheet.ts'
+import { DRAWN }            from '../../../../lib/shared/visual-cards/drawings/drawn.ts'
+import { cardsOf, shownOf } from '../../../../lib/shared/visual-cards/frame/shown.ts'
+import { KIT }              from '../../../common/preview/preview.ts'
+import { built, listed }    from '../../../common/sandbox/built.ts'
+import { SIDEBAR }          from '../../../common/site/sidebar.ts'
 
 const SHEET = await themedCss()
 const SHOWN = shownOf(built, SIDEBAR)
 /**
  * Each visual's card as the build draws it, drawn once for every case.
  */
-const CARDS = await Promise.all(SHOWN.map(async shown => {
-  const card = new VisualCard(shown, DRAWN[shown.visual.key]!)
-  return { card, drawn: await card.drawn(KIT, SHEET), key: shown.visual.key }
-}))
+const CARDS = await Promise.all([...cardsOf(built, SIDEBAR)].map(async ([key, card]) =>
+  ({ card, drawn: await card.drawn(KIT, SHEET), key })))
 
 describe('the card each visual the sandbox lists takes', () => {
   it('draws a card for each visual the sandbox lists and for no other', () => {
-    expect(Object.keys(DRAWN).toSorted()).toStrictEqual(listed.map(visual => visual.key).toSorted())
+    expect(CARDS.map(({ key }) => key).toSorted()).toStrictEqual(listed.map(visual => visual.key).toSorted())
+  })
+
+  it('registers a drawing for no visual the sandbox leaves out', () => {
+    expect(Object.keys(DRAWN).filter(key => !listed.some(visual => visual.key === key))).toStrictEqual([])
   })
 
   it('counts each visual’s place among them from one, in the order the cabinet holds them', () => {
