@@ -21,3 +21,7 @@ An anchor whose NAVD 88 offset is less certain than its residuals are spread is 
 ## Each Gauge Against SWOT
 
 The `residuals` table summarizes each gauge by the median of its residuals, each pass weighed alike, which a few stray passes barely move, the median absolute deviation of its residuals about that median, and the passes behind them. These numbers are a draft, computed at the default 5 km search radius, and they stay a draft until the comparison is checked gauge by gauge. The figure below draws each gauge's median as a point on the line of its median absolute deviation, the anchors apart from the targets, against the ±5 cm a field survey's protocol is designed to hold a sensor's elevation within[^baranes2026], and `mise run data:compare` regenerates the table it draws.
+
+[^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
+
+[^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
