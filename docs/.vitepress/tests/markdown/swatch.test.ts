@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { SWATCH_MARK, joinMark, swatchMark } from '../../lib/markdown/swatch.ts'
-import { JOINS }                             from '../../lib/shared/data/holdings.ts'
-import { PALETTE }                           from '../../lib/shared/identity/palette.ts'
-import { JOINED }                            from '../../lib/shared/tables/drawings.ts'
-import * as markup                           from '../common/harness/markup.ts'
-import { renderer }                          from '../common/site/renderer.ts'
+import { JOINED_MARK, SWATCH_MARK, joinMark, swatchMark } from '../../lib/markdown/swatch.ts'
+import { JOINS }                                          from '../../lib/shared/data/holdings.ts'
+import { PALETTE }                                        from '../../lib/shared/identity/palette.ts'
+import { JOINED }                                         from '../../lib/shared/tables/drawings.ts'
+import * as markup                                        from '../common/harness/markup.ts'
+import { renderer }                                       from '../common/site/renderer.ts'
 
 const md     = await renderer(swatchMark)
 const joined = await renderer(joinMark)
@@ -46,11 +46,11 @@ const columns = (region: string, name: string): string =>
  * How many shared keys' marks `source` sets.
  */
 const marks = (source: string): number =>
-  markup.elementsIn(joined.render(source)).filter(one => markup.classesOf(one.node).includes('tm-joined-mark')).length
+  markup.elementsIn(joined.render(source)).filter(one => markup.attributeOf(one.node, 'class') === JOINED_MARK).length
 
 describe('marking a shared key on its row of a table of columns', () => {
   it.for(JOINS)('sets %s\'s mark before its name in a region of a table\'s columns', name => {
-    expect(joined.render(columns('tables-catalog', name))).toContain(`<td><span class="tm-joined-mark" aria-hidden="true">${JOINED[name]}</span><code>${name}</code>`)
+    expect(joined.render(columns('tables-catalog', name))).toContain(`<td><span class="${JOINED_MARK}" aria-hidden="true">${JOINED[name]}</span><code>${name}</code>`)
   })
 
   it.each([

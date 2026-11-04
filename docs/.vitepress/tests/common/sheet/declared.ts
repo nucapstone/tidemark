@@ -1,4 +1,6 @@
 import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
+import { type StyleValue, h }                                                          from 'vue'
+import { renderToString }                                                              from 'vue/server-renderer'
 
 import lint from '../../../config/.stylelintrc.json' with { type: 'json' }
 
@@ -16,6 +18,10 @@ const DISTANCES = (lint.rules['unit-disallowed-list'][0] as string[]).filter(uni
  * distance, which the parser gives a stroke width written as a bare number.
  */
 const LENGTH = new RegExp(String.raw`^-?[\d.]+(?:${DISTANCES.join('|')})$`, 'u')
+/**
+ * A property that sets how much of a mark shows.
+ */
+const OPACITY = /opacity$/u
 /**
  * A property that places or sizes a box.
  */
@@ -130,7 +136,7 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * colors, its timing functions, the grow a `flex` shorthand sets, the display
  * types a `display` sets, the bare numbers it holds at any depth, a percentage it sets, the bare number it sets,
  * whether it runs an animation for good, and every length, stroke width, time,
- * curve, and color it writes out rather than reads.
+ * opacity, curve, and color it writes out rather than reads.
  */
 export class Declared {
   readonly amount  : number | undefined
@@ -170,14 +176,22 @@ export class Declared {
   }
 
   /**
-   * Every length, stroke width, time, curve, and color the declaration writes
-   * out rather than reads from a custom property, apart from a zero and a
-   * color painting nothing, which need no declared value.
+   * Every length, stroke width, time, opacity, curve, and color the declaration
+   * writes out rather than reads from a custom property, apart from a zero and
+   * a color painting nothing, which need no declared value.
    */
   get literals(): string[] {
-    return [...this.values.filter(value => LENGTH.test(value)), ...this.times]
+    return [...this.values.filter(value => LENGTH.test(value)), ...this.times, ...this.opacities]
       .filter(value => !ZERO.test(value))
       .concat(this.curves, this.paints)
+  }
+
+  /**
+   * The opacity the declaration writes out, as the bare number the parser
+   * reads whether the sheet wrote a number or a percentage.
+   */
+  get opacities(): string[] {
+    return OPACITY.test(this.name) && this.amount !== undefined ? [String(this.amount)] : []
   }
 
   /**
@@ -188,12 +202,13 @@ export class Declared {
   }
 
   /**
-   * Whether the declaration places or sizes a box, a length a widget works out
-   * from what it lays out, what it measures, or what a reader sets, rather
-   * than one a declared scale holds.
+   * Whether a widget works the declaration's value out rather than reading it
+   * from a declared scale, meaning a length that places or sizes a box from
+   * what it lays out, what it measures, or what a reader sets, and an opacity
+   * it steps along a run of marks.
    */
-  get places(): boolean {
-    return PLACING.test(this.name)
+  get worked(): boolean {
+    return PLACING.test(this.name) || OPACITY.test(this.name)
   }
 
   /**
@@ -236,4 +251,13 @@ export function declaredIn(attribute: string): Declared[] {
     visitor : { Declaration: setting => { read.push(new Declared(setting)) } }
   })
   return read
+}
+
+/**
+ * Every declaration a component's `style` makes, by the property each sets,
+ * as the server writes that style out.
+ */
+export async function declaredBy(style: StyleValue): Promise<Record<string, Declared>> {
+  const [, written] = /style="([^"]*)"/u.exec(await renderToString(h('i', { style })))!
+  return Object.fromEntries(declaredIn(written!).map(one => [one.name, one]))
 }

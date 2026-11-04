@@ -5,7 +5,7 @@ import { h, nextTick }            from 'vue'
 
 import { SITE_TITLE, TAGLINE } from '../../../../../lib/shared/site/constants.ts'
 import { SECTIONS }            from '../../../../../lib/shared/site/registries.ts'
-import { BrowserWindow }       from '../../../../../theme/components/identity/emblems/browser.ts'
+import { BrowserWindow }       from '../../../../../theme/components/identity/emblems/browser.tsx'
 import { browser, test }       from '../../../../common/harness/mounting.ts'
 
 /**
@@ -13,7 +13,8 @@ import { browser, test }       from '../../../../common/harness/mounting.ts'
  * named for the slot it fills.
  */
 const drawn = (): VueWrapper => mount(BrowserWindow, {
-  slots: {
+  props : { label: 'A window' },
+  slots : {
     icon  : () => [h('i', { class: 'icon' })],
     logo  : () => [h('i', { class: 'logo' })],
     title : () => [h('i', { class: 'title' })],
@@ -23,19 +24,18 @@ const drawn = (): VueWrapper => mount(BrowserWindow, {
 
 describe('a browser window open on the site', () => {
   test.each([
-    { mark: 'icon',  on: '.tm-browser-tab',       says: `${SITE_TITLE}×`                                   },
-    { mark: 'touch', on: '.tm-browser-favorites', says: SITE_TITLE                                         },
-    { mark: 'logo',  on: '.tm-browser-nav',       says: SECTIONS.map(section => section.label).join(' · ') },
-    { mark: 'title', on: '.tm-browser-hero',      says: TAGLINE                                            }
-  ])('sets the $mark it is handed on $on, beside what the site sets there', ({ mark, on, says }) => {
-    const part = drawn().find(on)
-    expect([part.find(`.${mark}`).exists(), part.text()]).toStrictEqual([true, says])
+    { mark: 'icon',  on: 'the tab',            says: `${SITE_TITLE}×`                                   },
+    { mark: 'touch', on: 'the favorites',      says: SITE_TITLE                                         },
+    { mark: 'logo',  on: 'the navigation bar', says: SECTIONS.map(section => section.label).join(' · ') },
+    { mark: 'title', on: 'the page',           says: TAGLINE                                            }
+  ])('sets the $mark it is handed on $on, beside what the site sets there', ({ mark, says }) => {
+    expect(drawn().get(`.${mark}`).element.parentElement!.textContent).toBe(says)
   })
 
   test('names the page the reader is on in its address bar once the page is mounted', async () => {
     browser().setURL('https://tidemark.fyi/identity/')
     const drawing = drawn()
-    const said    = () => [drawing.find('.tm-browser-host').text(), drawing.find('.tm-browser-route').text()]
+    const said    = () => [...drawing.get('svg[viewBox="0 0 12 12"]').element.parentElement!.children].slice(1).map(part => part.textContent)
     expect(said()).toStrictEqual(['', ''])
     await nextTick()
     expect(said()).toStrictEqual(['tidemark.fyi', '/identity/'])

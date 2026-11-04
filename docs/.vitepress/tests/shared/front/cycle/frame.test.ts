@@ -101,7 +101,7 @@ describe('the frame while nothing moves', () => {
   })
 
   it('draws no tally, no fan, and no cursor', () => {
-    expect([frame.tallies, frame.fan(RULER), frame.ruled(RULER).includes('tm-cycle-cursor')])
+    expect([frame.tallies, frame.fan(RULER), frame.ruled(RULER).includes('tr-cycle-cursor')])
       .toStrictEqual(['', '', false])
   })
 })
@@ -125,13 +125,13 @@ describe('the frame for a place pointed at', () => {
 describe('the frame for a place the keyboard’s focus holds', () => {
   it('seats that place’s dot alone, and sets every other back as pointing does', () => {
     const { dots } = framed({ focused: true, pointed: POINTED })
-    const seated   = markup.marked(markup.elementsIn(dots), 'tm-cycle-held')
-    expect([seated.length, markup.nested(dots, 'tm-cycle-held', 'tm-pin-seat')]).toStrictEqual([1, true])
+    const seated   = markup.marked(markup.elementsIn(dots), 'tr-cycle-held')
+    expect([seated.length, markup.nested(dots, 'tr-cycle-held', 'tr-cycle-seat')]).toStrictEqual([1, true])
     expect(stationed(dots)).toStrictEqual(stationed(framed({ pointed: POINTED }).dots))
   })
 
   it('seats nothing where a pointer, not the focus, holds the place', () => {
-    expect(framed({ pointed: POINTED }).dots).not.toContain('tm-cycle-held')
+    expect(framed({ pointed: POINTED }).dots).not.toContain('tr-cycle-held')
   })
 })
 

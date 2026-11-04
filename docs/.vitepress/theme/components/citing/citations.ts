@@ -62,7 +62,7 @@ const retarget = (): void => {
  * Every pennant a page flies a number on, in a sentence, in the list of
  * sources, beneath a drawing, and in the identity page's roles mock.
  */
-const PENNANTS = '.vp-doc :is(.tm-cite-hold, .tm-caption-source, .tm-mock-pennant)'
+const PENNANTS = '.vp-doc .tm-pennant'
 
 /**
  * How far `plant` last moved each pennant, which it takes back out of where

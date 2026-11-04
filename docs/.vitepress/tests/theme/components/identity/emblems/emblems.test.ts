@@ -7,7 +7,7 @@ import { nextTick }                                from 'vue'
 import * as emblems                          from '../../../../../lib/shared/identity/emblems.ts'
 import * as palette                          from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }                           from '../../../../../lib/shared/identity/schemas.ts'
-import { Emblems }                           from '../../../../../theme/components/identity/emblems/emblems.ts'
+import { Emblems }                           from '../../../../../theme/components/identity/emblems/emblems.tsx'
 import { optionsIn, pick, pickedIn, stepOn } from '../../../../common/harness/controls.ts'
 import { after, test }                       from '../../../../common/harness/mounting.ts'
 
@@ -17,7 +17,7 @@ const TITLE = palette.EMBLEMS['docs/assets/title.svg'].size
 /**
  * The size the held mark is drawn at, as the style on it writes it.
  */
-const held = (widget: VueWrapper): string | undefined => widget.find('.tm-emblems-held').attributes('style')
+const held = (widget: VueWrapper): string | undefined => widget.find('img[data-held]').attributes('style')
 
 /**
  * Picks the mark `name` names by its name beneath the window.
@@ -36,24 +36,27 @@ const slider = (widget: VueWrapper): DOMWrapper<Element> => widget.find('[role=s
 
 describe('the window the marks are set in', () => {
   test.each([
-    { at: 'the tab',            path: 'docs/public/favicon.svg', within: '.tm-browser-tab'       },
-    { at: 'the favorites',      path: 'docs/assets/touch.svg',   within: '.tm-browser-favorites' },
-    { at: 'the navigation bar', path: 'docs/assets/logo.svg',    within: '.tm-browser-nav'       },
-    { at: 'the page',           path: 'docs/assets/title.svg',   within: '.tm-browser-hero'      }
+    { at: 'the tab',            path: 'docs/public/favicon.svg', within: [0, 1] },
+    { at: 'the favorites',      path: 'docs/assets/touch.svg',   within: [2]    },
+    { at: 'the navigation bar', path: 'docs/assets/logo.svg',    within: [3]    },
+    { at: 'the page',           path: 'docs/assets/title.svg',   within: [4]    }
   ] as const)('sets $path on $at at the size it rests at', ({ path, within }) => {
     const { shown, side } = palette.EMBLEMS[path].size
-    expect(placed().find(`${within} .tm-emblems-mark`).attributes('style')).toBe(`${side}: ${shown}px;`)
+    const widget          = placed()
+    const part            = within.reduce((one: Element, at) => one.children[at]!, widget.get('[role="img"]').element)
+    const mark            = widget.get(`img[src="${emblems.SOURCES[path]}"]`)
+    expect([mark.element.parentElement, mark.attributes('style')]).toStrictEqual([part, `${side}: ${shown}px;`])
   })
 
   test('sets each mark as an image of its own file, in the colors its own sheet gives it', () => {
     const widget = placed()
-    expect(widget.findAll('.tm-emblems-mark').map(mark => mark.attributes('src')).toSorted())
+    expect(widget.findAll('img').map(mark => mark.attributes('src')).toSorted())
       .toStrictEqual(emblems.PATHS.map(path => emblems.SOURCES[path]).toSorted())
   })
 
   test('marks a mark the pointer rests on in the window, until the pointer leaves it', async () => {
     const widget = placed()
-    const title  = widget.find('.tm-browser-hero .tm-emblems-mark')
+    const title  = widget.find(`img[src="${emblems.SOURCES['docs/assets/title.svg']}"]`)
     await title.trigger('pointerenter')
     expect(title.attributes()).toHaveProperty('data-peeked')
     await title.trigger('pointerleave')
@@ -61,10 +64,10 @@ describe('the window the marks are set in', () => {
   })
 
   test('reads as one picture, its marks hidden inside it', () => {
-    const drawn = placed().find('.tm-browser')
+    const drawn = placed().find('[role="img"]')
     expect([drawn.attributes('role'), drawn.attributes('aria-label')])
       .toStrictEqual(['img', 'A browser window showing each mark where the site sets it'])
-    expect(drawn.findAll('.tm-emblems-mark').map(mark => mark.attributes('aria-hidden')))
+    expect(drawn.findAll('img').map(mark => mark.attributes('aria-hidden')))
       .toStrictEqual(Object.keys(palette.EMBLEMS).map(() => 'true'))
   })
 })
@@ -75,14 +78,14 @@ describe('the names beneath the window', () => {
     const names  = Object.keys(palette.EMBLEMS).map(path => path.slice(path.lastIndexOf('/') + 1))
     expect(optionsIn(widget).map(chip => chip.text())).toStrictEqual(names)
     expect(pickedIn(widget).text()).toBe('logo.svg')
-    expect(widget.findAll('.tm-emblems-dim')).toHaveLength(names.length - 1)
+    expect(widget.findAll('img:not([data-held])')).toHaveLength(names.length - 1)
   })
 
   test('hold the spotlight on the mark picked by its name or clicked in the window', async () => {
     const widget = placed()
     await picking(widget, 'title.svg')
-    expect(widget.find('.tm-browser-hero .tm-emblems-mark').classes()).toContain('tm-emblems-held')
-    await widget.find('.tm-browser-tab .tm-emblems-mark').trigger('click')
+    expect(widget.find(`img[src="${emblems.SOURCES['docs/assets/title.svg']}"]`).attributes()).toHaveProperty('data-held')
+    await widget.find(`img[src="${emblems.SOURCES['docs/public/favicon.svg']}"]`).trigger('click')
     expect(pickedIn(widget).text()).toBe('favicon.svg')
   })
 
@@ -91,10 +94,10 @@ describe('the names beneath the window', () => {
     { off: 'focusout',     on: 'focusin'      }
   ])('mark a mark in the window from $on on its name until $off', async ({ off, on }) => {
     const widget = placed()
-    const chip   = widget.findAll('.tm-emblems-name')[1]!
-    const peeked = () => widget.findAll('[data-peeked]').map(one => one.classes()[0])
+    const chip   = widget.findAll('label')[1]!
+    const peeked = () => widget.findAll('[data-peeked]').map(one => one.element.tagName)
     await chip.trigger(on)
-    expect(peeked()).toStrictEqual(['tm-emblems-mark', 'tm-emblems-name'])
+    expect(peeked()).toStrictEqual(['IMG', 'LABEL'])
     await chip.trigger(off)
     expect(peeked()).toStrictEqual([])
   })
@@ -102,7 +105,7 @@ describe('the names beneath the window', () => {
   test('take a mark back to the size it rests at', async () => {
     const widget = placed()
     await stepOn(slider(widget), 'End')
-    await widget.find('.tm-emblems-resets .tm-stack-layer:not([inert]) .tm-button').trigger('click')
+    await widget.find('.tm-stack-layer:not([inert]) .tm-button').trigger('click')
     expect(held(widget)).toBe(`height: ${LOGO.shown}px;`)
   })
 })
@@ -150,32 +153,32 @@ describe('the spotlight on the held mark', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 600, 300))
     const widget = placed()
     await nextTick()
-    const spot   = widget.find('.tm-emblems-spot')
+    const spot   = widget.find('[data-placed]')
     expect(spot.attributes()).toMatchObject({ 'data-placed': '' })
     expect(spot.attributes('style')).toBe(
-      '--tm-emblems-height: 12px; --tm-emblems-width: 22px; --tm-emblems-x: 30px; --tm-emblems-y: 20px;'
+      'height: calc(12px + var(--tm-space-12)); left: calc(30px - var(--tm-space-6)); top: calc(20px - var(--tm-space-6)); width: calc(22px + var(--tm-space-12));'
     )
   })
 
   test('says the held mark’s size beside the handle', async () => {
     const widget = placed()
     await stepOn(slider(widget), 'ArrowDown')
-    expect(widget.find('.tm-emblems-readout').text()).toBe(`${LOGO.shown - WIDGETS.emblems.steps.height} px`)
+    expect(widget.find('[role=slider] + span').text()).toBe(`${LOGO.shown - WIDGETS.emblems.steps.height} px`)
   })
 
   test('drops the marks’ easing while a drag holds one, so the mark follows the pointer', async () => {
     const widget = placed()
     await slider(widget).trigger('pointerdown', { button: 0, clientX: 0, clientY: 0, pointerId: 1 })
-    expect(widget.classes()).toContain('tm-emblems-dragging')
+    expect(widget.attributes()).toHaveProperty('data-dragging')
     await slider(widget).trigger('pointerup', { pointerId: 1 })
-    expect(widget.classes()).not.toContain('tm-emblems-dragging')
+    expect(widget.attributes()).not.toHaveProperty('data-dragging')
   })
 
   test('follows its mark directly while the mark resizes, and a beat after', async () => {
     const widget = placed()
     await stepOn(slider(widget), 'ArrowUp')
-    expect(widget.find('.tm-emblems-spot').classes()).toContain('tm-emblems-tracking')
+    expect(widget.find('[role="img"] + div').attributes()).toHaveProperty('data-tracking')
     await after(DURATIONS.settle)
-    expect(widget.find('.tm-emblems-spot').classes()).not.toContain('tm-emblems-tracking')
+    expect(widget.find('[role="img"] + div').attributes()).not.toHaveProperty('data-tracking')
   })
 })

@@ -1,6 +1,7 @@
 import * as svg                from '@tidemark/kit/drawing'
 import { easeOut, smoothstep } from '@tidemark/kit/drawing'
 
+import { of }                         from '../../drawing/paint.ts'
 import type { Place }                 from '../../schedule/schedule.ts'
 import { Cycle, type Ring }           from './cycle.ts'
 import type { Layout }                from './layout.ts'
@@ -111,7 +112,7 @@ export class Frame {
       const out    = this.layout.ring(ring.place.numbers.length - 1) * 0.75
       const rise   = ring.age / tally
       return svg.words(String(cycle.count(ring.place)), {
-        'class'        : 'tm-cycle-tally',
+        'class'        : of('cycle-tally'),
         'data-station' : ring.place.station,
         'font-size'    : svg.fixed(type * unit, 2),
         'opacity'      : svg.fixed(Math.min(1, ring.age * 3) * (1 - smoothstep(rise)), 3),
@@ -137,7 +138,7 @@ export class Frame {
       const to   = this.layout.placed(this.network.plate.at(place))
       const turn = [from[0], svg.lerp(to[1], from[1], bend)] as const
       return svg.el('path', {
-        'class'            : 'tm-cycle-fan',
+        'class'            : of('cycle-fan'),
         'd'                : `M${svg.xy(from)} Q${svg.xy(turn)} ${svg.xy(to)}`,
         'opacity'          : svg.fixed(opacity * (1 - smoothstep(line / fade)), 3),
         'pathLength'       : 1,

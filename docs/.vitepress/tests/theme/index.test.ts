@@ -6,7 +6,8 @@ import { type VNode, h }            from 'vue'
 import { FIGURE }            from '../../lib/config/placements.ts'
 import { GLOSSARY_TERM }     from '../../lib/glossary/entries.ts'
 import { HOME }              from '../../lib/shared/site/constants.ts'
-import { Layout }            from '../../theme/components/layout/layout.ts'
+import { Layout }            from '../../theme/components/layout/layout.tsx'
+import { identity }          from '../../theme/components/network/ways.tsx'
 import theme                 from '../../theme/index.ts'
 import { reloading, scoped } from '../common/harness/mounting.ts'
 
@@ -73,7 +74,7 @@ describe('what the theme hands the renderer', () => {
 
   it('draws whichever figure the rule that placed it named', () => {
     const figure = registered('identity')
-    expect(figure?.props?.class).toBe('tr tm-opening tm-identity')
+    expect(figure?.props?.class).toBe(identity().props?.class)
   })
 
   it('draws nothing for a name no drawing answers to, rather than an empty frame', () => {
@@ -83,6 +84,6 @@ describe('what the theme hands the renderer', () => {
   it('hands a drawing that wraps its section the section’s own words', () => {
     const words = [h('p', {}, 'The section’s own words.')]
     const cards = registered('inputs', () => words)
-    expect((cards!.children as VNode[]).at(-1)).toBe(words[0])
+    expect((cards!.children as VNode[]).flat().at(-1)).toBe(words[0])
   })
 })

@@ -3,7 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import * as faces                                      from '../../../../../lib/shared/identity/faces.ts'
-import { Faces, SAMPLE }                               from '../../../../../theme/components/identity/faces/faces.ts'
+import { Faces, SAMPLE }                               from '../../../../../theme/components/identity/faces/faces.tsx'
 import { optionsIn, pick, pickedIn, pressOn, stateOf } from '../../../../common/harness/controls.ts'
 import { test }                                        from '../../../../common/harness/mounting.ts'
 

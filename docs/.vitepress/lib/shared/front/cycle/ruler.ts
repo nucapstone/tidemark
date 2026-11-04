@@ -1,6 +1,7 @@
 import * as svg    from '@tidemark/kit/drawing'
 import { easeOut } from '@tidemark/kit/drawing'
 
+import { of }                    from '../../drawing/paint.ts'
 import type { Cycle }            from './cycle.ts'
 import type { Flight }           from './flight.ts'
 import type { Moment }           from './frame.ts'
@@ -59,7 +60,7 @@ export class Ruler {
       const share = (cycle.time - flight.day) / days
       if (cycle.opening || share < 0 || share >= 1) return []
       return [svg.circle(this.pin(flight), from + grow * easeOut(share), {
-        'class'          : 'tm-cycle-burst',
+        'class'          : of('cycle-burst'),
         'stroke-opacity' : svg.fixed(1 - share, 3)
       })]
     })
@@ -67,7 +68,7 @@ export class Ruler {
 
   #cursor(cycle: Cycle): string {
     const [top, bottom] = this.#spec.cursor
-    return svg.el('path', { class: 'tm-cycle-cursor', d: svg.plumb(this.x(cycle.time), top, bottom) })
+    return svg.el('path', { class: of('cycle-cursor'), d: svg.plumb(this.x(cycle.time), top, bottom) })
   }
 
   /**
@@ -102,16 +103,16 @@ export class Ruler {
       Object.assign(side, { at, far })
       return svg.el('g', { 'data-pass': flight.number }, [
         svg.el('path', {
-          class   : 'tm-cycle-stem',
+          class   : of('cycle-stem'),
           d       : svg.plumb(at, from, to),
           opacity : svg.fixed(0.35 + 0.65 * shown, 3)
         }),
         svg.circle([at, y], pin.radius + pin.grow * shown, {
-          'class'        : 'tm-cycle-pin',
+          'class'        : of('cycle-pin'),
           'fill-opacity' : svg.fixed(shown, 3)
         }),
         svg.words(String(flight.number), {
-          'class'       : 'tm-cycle-number',
+          'class'       : of('cycle-number'),
           'opacity'     : svg.fixed(0.5 + 0.5 * shown, 3),
           'text-anchor' : 'middle',
           'x'           : svg.fmt(at),
@@ -133,17 +134,17 @@ export class Ruler {
       const at   = this.x(Math.min(day, length))
       const tall = day % 7 === 0
       const half = tall ? tick.tall : tick.short
-      const mark = svg.el('path', { class: 'tm-cycle-notch', d: svg.plumb(at, rule - half, rule + half) })
+      const mark = svg.el('path', { class: of('cycle-notch'), d: svg.plumb(at, rule - half, rule + half) })
       if (!tall) return mark
       const [anchor, shift] = day === 0 ? ['start', -nudge] : day === days ? ['end', nudge] : ['middle', 0]
       return mark + svg.words(`Day ${Math.min(day + 1, days)}`, {
-        'class'       : 'tm-cycle-day',
+        'class'       : of('cycle-day'),
         'text-anchor' : anchor,
         'x'           : svg.fmt(at + shift),
         'y'           : dated
       })
     })
-    const whole = svg.el('path', { class: 'tm-cycle-axis', d: svg.level(rule, this.x(0), this.x(length)) })
+    const whole = svg.el('path', { class: of('cycle-axis'), d: svg.level(rule, this.x(0), this.x(length)) })
     return [whole, ...ticks].join('')
   }
 }

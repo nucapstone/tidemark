@@ -115,7 +115,7 @@ export const Meter = defineComponent({
       return (
         <div {...api.value.getRootProps()} class={parts.base()}>
           <span class={parts.head()}>
-            <span {...api.value.getLabelProps()} class='tm-caps'>{props.label}</span>
+            <span {...api.value.getLabelProps()} class='caps'>{props.label}</span>
             <code {...api.value.getValueTextProps()} class={parts.ratio()}>{written(shown.value)}</code>
           </span>
           <span {...api.value.getTrackProps()} class={parts.track()}>
@@ -130,7 +130,7 @@ export const Meter = defineComponent({
           </span>
           <span aria-hidden='true' class={parts.scale()}>
             {ticks.map(([kind, ratio]) => (
-              <span class={['tm-caps', parts.step()]} key={kind} style={{ left: along(ratio) }}>
+              <span class={['caps', parts.step()]} key={kind} style={{ left: along(ratio) }}>
                 {String(ratio)}
               </span>
             ))}

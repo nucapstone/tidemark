@@ -1,0 +1,149 @@
+/* The pennant a citation flies its number on, which a run of citations in a sentence, the number
+   opening each entry in the list of sources, each source named beneath a drawing, and the mock page
+   of the identity page's roles all take their shape from. Its cloth, the ground its figures stand
+   on, its wash, which the other figures of a run pale to while one is pointed at and the name of a
+   source stands on, and its band, which a source's name deepens to while its figure is pointed at,
+   are each the citation's hue mixed into the page's ground. */
+:root {
+  --tm-cite-band  : color-mix(in srgb, var(--tm-cite) var(--tm-tint-band), var(--tm-page));
+  --tm-cite-cloth : color-mix(in srgb, var(--tm-cite) var(--tm-tint-cloth), var(--tm-page));
+  --tm-cite-wash  : color-mix(in srgb, var(--tm-cite) var(--tm-tint-card), var(--tm-page));
+}
+
+/* The staff, a rule of the citation's hue along the pennant's left edge spanning its box, and the
+   keyboard's ring, which takes the whole pennant, since its panels are clipped to it. */
+.tm-pennant {
+  position     : relative;
+  padding-left : var(--tm-pennant-staff);
+
+  &::before {
+    content    : '';
+    position   : absolute;
+    inset      : 0 auto 0 0;
+    width      : var(--tm-pennant-staff);
+    background : var(--tm-cite);
+  }
+
+  &:has(a:focus-visible) {
+    border-radius  : var(--tm-radius-2);
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-2);
+  }
+}
+
+/* A pennant flown among words, its staff standing from the words' baseline to the top of the cloth
+   at its head. The cloth sits in an inline block whose overflow is hidden, which sets its baseline
+   at its foot, so the staff stands on the words' baseline however the face sits, and the block
+   stands inside the line's own height. */
+.tm-pennant-flown {
+  display     : inline-block;
+  overflow    : hidden;
+  height      : var(--tm-pennant-height);
+  margin      : 0 var(--tm-pennant-gap);
+  line-height : 0;
+}
+
+/* The pennant opening an entry in the list of sources, an inline flex box, which takes its baseline
+   from the cloth's figure and its height from the cloth, so the cloth stands level with the words
+   and the staff spans it, standing in the room ahead of the entry's words on the column's own edge,
+   whose width a negative margin cancels. Its figure stands centered on a panel of the width every
+   entry's takes. */
+.tm-pennant-listed {
+  display     : inline-flex;
+  height      : auto;
+  margin-left : calc(-1 * var(--tm-pennant-room));
+
+  .tm-pennant-figure {
+    inline-size : var(--tm-pennant-panel);
+    text-align  : center;
+  }
+}
+
+/* The cloth, holding each figure of the pennant on a panel of its own, every panel cut to a
+   swallowtail and each after the first pointed at its hoist to sit in the notch of the one before
+   it, a stroke of the page's ground apart, so a run reads as one flag pieced together from a flag
+   for each figure. A pointer or the focus on one figure pales the others to the wash. */
+.tm-pennant-cloth {
+  display        : inline-block;
+  vertical-align : top;
+
+  .tm-pennant-figure {
+    height     : var(--tm-pennant-hoist);
+    padding    : var(--tm-pennant-inset) calc(var(--tm-pennant-pad) + var(--tm-pennant-cut)) 0 var(--tm-pennant-pad);
+    font-size  : var(--tm-pennant-size);
+    clip-path  : var(--tm-pennant-swallowtail);
+    background : var(--tm-cite-cloth);
+  }
+
+  > :not(:first-child) .tm-pennant-figure {
+    margin-left  : calc(var(--tm-stroke-1) - var(--tm-pennant-cut));
+    padding-left : calc(var(--tm-pennant-pad) + var(--tm-pennant-cut));
+    clip-path    : var(--tm-pennant-pieced);
+  }
+
+  &:has(a:is(:hover, :focus-visible)) a.tm-pennant-figure:not(:hover, :focus-visible) { background: var(--tm-cite-wash); }
+}
+
+/* A figure on its panel stands upright in the mono face's tabular figures, whatever the words around
+   it are set in, its cap line set below its panel's top by the room that leaves it in the panel's
+   middle by the face's own cap height, on a line of the face's own height, since WebKit draws the
+   figures of a line of no height above their panel, where the cloth clips them. The pennant scopes
+   it, so it holds against a page's own rules for its links. */
+.tm-pennant .tm-pennant-figure {
+  display              : inline-block;
+  box-sizing           : border-box;
+  font-family          : var(--vp-font-family-mono);
+  font-variant-numeric : tabular-nums;
+  font-weight          : var(--tm-weight-600);
+  line-height          : normal;
+  color                : var(--tm-ink);
+  outline              : none;
+  text-box             : trim-start cap alphabetic;
+  transition           : background-color var(--tm-time-hover) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
+}
+
+/* A source beneath a drawing flies its figure on the cloth and its name on the wash, cut to the
+   swallowtail, each at the caption's height with its cap line set below its top by the room that
+   leaves its letters in the middle. The figure stands centered on a panel of its own without the
+   letter spacing that would leave room after it, and the figure's panel and the name each take
+   their own width rounded up to a whole pixel, so every source keeps its width and its baseline to
+   within a pixel and no row grows. A pointer or the focus on the figure deepens the name to the
+   band. */
+.tm-pennant-named {
+  display     : inline-flex;
+  align-items : baseline;
+  white-space : nowrap;
+
+  :is(.tm-pennant-figure, .tm-pennant-name) {
+    inline-size : var(--tm-pennant-whole);
+    height      : var(--tm-pennant-caption);
+    padding-top : var(--tm-pennant-caption-inset);
+  }
+
+  .tm-pennant-figure {
+    padding-inline : var(--tm-space-5);
+    letter-spacing : normal;
+    text-align     : center;
+    background     : var(--tm-cite-cloth);
+  }
+
+  &:has(a:is(:hover, :focus-visible)) .tm-pennant-name { background: var(--tm-cite-band); }
+}
+
+.tm-pennant-name {
+  box-sizing     : border-box;
+  padding-inline : var(--tm-space-6);
+  text-box       : trim-start cap alphabetic;
+  clip-path      : polygon(0 0, 100% 0, calc(100% - var(--tm-space-4)) 50%, 100% 100%, 0 100%);
+  background     : var(--tm-cite-wash);
+  transition     : background-color var(--tm-time-hover) var(--tm-glide);
+}
+
+/* A pointer or the focus on a figure, the jump to the entry holding it, and a pennant drawn as one
+   under the pointer fill its panel with the hue and set its figure in the page's ground. */
+.tm-pennant a.tm-pennant-figure:is(:hover, :focus-visible),
+:target .tm-pennant .tm-pennant-figure,
+.tm-pennant .tm-pennant-filled {
+  color      : var(--tm-page);
+  background : var(--tm-cite);
+}

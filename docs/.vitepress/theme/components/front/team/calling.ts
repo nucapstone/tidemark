@@ -1,7 +1,12 @@
-import { touching }                                 from '@tidemark/kit/chrome'
-import { DURATIONS, PAUSES }                        from '@tidemark/kit/drawing'
-import { onClickOutside, useTimeout, useTimeoutFn } from '@vueuse/core'
-import { computed, shallowRef, watchEffect }        from 'vue'
+import { touching }                from '@tidemark/kit/chrome'
+import { DURATIONS, flag, PAUSES } from '@tidemark/kit/drawing'
+import {
+  onClickOutside,
+  usePreferredReducedMotion,
+  useTimeout,
+  useTimeoutFn
+} from '@vueuse/core'
+import { computed, shallowRef, watchEffect } from 'vue'
 
 import * as stage from '../../../../lib/shared/front/team/stage.ts'
 
@@ -25,14 +30,17 @@ const KEYS: Readonly<Record<string, stage.State>> = {
  * the badge's rim reads its role and place and a teammate's coin turns over
  * to the marks of their profiles, which answer a pointer only once the coin
  * has landed. The roll call marks the reading the rim shows, the party held or
- * lit or else the affiliation, and hides every other. A pointer leaving the
- * section, a click outside it, or Escape sets the badge back alone, and the
- * arrow keys swap the two sides.
+ * lit or else the affiliation, and hides every other, while every other
+ * party eases back. A pointer leaving the section, a click outside it, or
+ * Escape sets the badge back alone, and the arrow keys swap the two sides. A
+ * long move is carried in legs a beat apart, which a reader who prefers
+ * reduced motion takes at once.
  *
  * Args:
  *   layout: Where each party stands, and which side it comes out on.
  */
 export class Calling {
+  readonly carried = computed(() => this.#motion.value !== 'reduce')
   readonly from    = shallowRef<stage.State>('rest')
   readonly held    = shallowRef<number | null>(null)
   readonly lit     = shallowRef<number | null>(null)
@@ -59,6 +67,7 @@ export class Calling {
   readonly #unlighting = useTimeoutFn(() => { this.lit.value = null }, PAUSES.reach, { immediate: false })
 
   readonly #layout: stage.Stage
+  readonly #motion = usePreferredReducedMotion()
 
   #waiting: number | null = null
 
@@ -73,14 +82,16 @@ export class Calling {
   }
 
   /**
-   * What the name of the party at `index` in a column of the badge takes, so
-   * a pointer resting on it brings its side out and lights the party, and a
+   * What the name of the party at `index` in a column of the badge takes,
+   * marked as a name the column calls and as lit while its party is, so a
+   * pointer resting on it brings its side out and lights the party, and a
    * pointer leaving it lets the party lit go a beat later unless it rests on
    * another name.
    */
   call(index: number): Record<string, unknown> {
     return {
-      'data-lit'     : this.lit.value === index || this.held.value === index ? '' : undefined,
+      'data-call'    : '',
+      'data-lit'     : flag(this.lit.value === index || this.held.value === index),
       onPointerenter : (event: PointerEvent) => {
         if (touching(event)) return
         this.#unlighting.stop()
@@ -106,15 +117,18 @@ export class Calling {
 
   /**
    * What the coin of the party at `index` takes, meaning whether it is held,
-   * landed, or lit, beside the handlers that hold it from the pointer, a tap,
-   * and the keyboard's focus.
+   * landed, or lit, or eased back while the badge reads out another party,
+   * beside the handlers that hold it from the pointer, a tap, and the
+   * keyboard's focus.
    */
   member(index: number): Record<string, unknown> {
     const held = this.held.value === index
+    const lit  = this.lit.value === index
     return {
-      'data-held'    : held ? '' : undefined,
-      'data-landed'  : held && this.#landing.ready.value ? '' : undefined,
-      'data-lit'     : this.lit.value === index ? '' : undefined,
+      'data-dimmed'  : flag(this.said.value !== 'rest' && !held && !lit),
+      'data-held'    : flag(held),
+      'data-landed'  : flag(held && this.#landing.ready.value),
+      'data-lit'     : flag(lit),
       onClick        : (event: MouseEvent) => { this.#press(event, index) },
       onFocusin      : () => {
         this.show(this.#layout.sideOf(index))

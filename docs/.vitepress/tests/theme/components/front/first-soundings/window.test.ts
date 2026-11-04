@@ -19,11 +19,12 @@ vi.mock('vitepress', async original => ({
 /**
  * Each section's feature, stood in by a button holding the section's slug.
  */
-vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () =>
+vi.mock('../../../../../theme/components/front/first-soundings/live.tsx', () =>
   import('../../../../common/front/live.ts'))
 
 import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
+import { sounding }              from '../../../../../theme/components/front/first-soundings/rising.ts'
 import { type Site, built }      from '../../../../common/front/front.ts'
 import { reloading, test }       from '../../../../common/harness/mounting.ts'
 import { staffed }               from '../../../../common/front/staff.ts'
@@ -40,6 +41,19 @@ const plates = (site.frontmatter[FRONT_KEY] as Front).plates
 const showing = (staff: ReturnType<typeof staffed>['staff']): string[] =>
   staff.findAll('.feature[data-shown="true"]').map(feature => feature.text())
 
+describe('the frames standing on the sheer surface', () => {
+  test('stands the browser, each address, and the window on the surface beneath them, laying none of their own', () => {
+    const browser = staffed().staff.get(sounding('browser'))
+    const frames  = browser.findAll('.on-sheer')
+    const panes   = [...browser.element.children].filter(child => child.classList.contains('on-sheer'))
+    expect([browser.classes('on-sheer'), browser.findAll('p.on-sheer').length, panes.length])
+      .toStrictEqual([true, SOUNDINGS.length, 1])
+    expect(frames).toHaveLength(SOUNDINGS.length + 1)
+    expect([browser, ...frames].flatMap(frame => frame.classes()).filter(name => /^(?:bg-|wash-|elevated-|tm-bubble$)/u.test(name)))
+      .toStrictEqual([])
+  })
+})
+
 describe('the window beside the staff', () => {
   test('mounts every section’s feature at once, showing the first section’s alone', () => {
     const { staff } = staffed()
@@ -52,10 +66,10 @@ describe('the window beside the staff', () => {
     'opens on $section.label’s first page, its minutes stamped, and its other pages bookmarked',
     async ({ index, section }) => {
       const { staff } = staffed()
-      await staff.findAll('.tm-soundings-rung')[index]!.trigger('focus')
+      await staff.findAll(sounding('rung'))[index]!.trigger('focus')
       const { opener, others } = plates[section.slug]
-      const field              = staff.findAll('.tm-soundings-field .tm-stack-now')
-      const marks              = staff.findAll('.tm-soundings-marks .tm-stack-now a')
+      const field              = staff.findAll(`${sounding('field')} .tm-stack-now`)
+      const marks              = staff.findAll(`${sounding('marks')} .tm-stack-now a`)
       expect(field.map(one => one.text())).toStrictEqual([`tidemark.fyi${opener.link}${opener.minutes} min`])
       expect(marks.map(mark => mark.attributes('href'))).toStrictEqual(others.map(page => `/under${page.link}`))
       expect(showing(staff)).toStrictEqual([section.slug])
@@ -64,12 +78,12 @@ describe('the window beside the staff', () => {
 
   test('names a section with one page in place of its bookmarks', () => {
     const { staff } = staffed()
-    expect(staff.get('.tm-soundings-marks .tm-stack-now').text()).toBe('Background has one page')
+    expect(staff.get(`${sounding('marks')} .tm-stack-now`).text()).toBe('Background has one page')
   })
 
   test('names the window for its section and describes it by what the section holds', () => {
     const { staff } = staffed()
-    const panel     = staff.get('.tm-soundings-panel')
+    const panel     = staff.get('[role="region"]')
     expect(panel.attributes('aria-label')).toBe('Background')
     expect(staff.get(`#${panel.attributes('aria-describedby')!}`).text()).toBe(SOUNDINGS[0]!.today)
   })
@@ -82,11 +96,11 @@ describe('the window beside the staff', () => {
 function carded(
   staff : ReturnType<typeof staffed>['staff']
 ): { says: string, title: string, href?: string, label?: string } {
-  const page = staff.get('.tm-soundings-page')
+  const page = staff.get(sounding('page'))
   return {
     href  : page.attributes('href'),
     label : page.attributes('aria-label'),
-    says  : staff.get('.tm-soundings-says .tm-stack-now').text(),
+    says  : staff.get(`${sounding('says')} .tm-stack-now`).text(),
     title : page.text()
   }
 }
@@ -111,7 +125,7 @@ describe('the window’s page card', () => {
   })
 
   test('trades the hint for what is held in one stack, read out as it changes', () => {
-    const says = staffed().staff.get('.tm-soundings-says')
+    const says = staffed().staff.get(sounding('says'))
     expect([says.attributes('aria-live'), says.findAll('.tm-stack-layer').map(layer => layer.classes('tm-stack-now'))])
       .toStrictEqual(['polite', [true, false]])
   })
@@ -119,7 +133,7 @@ describe('the window’s page card', () => {
   test('keeps what a reader held in each section apart, showing the hint for one that holds nothing', async () => {
     const { staff } = staffed()
     await staff.get('.feature[data-shown="true"]').trigger('click')
-    await staff.findAll('.tm-soundings-rung')[1]!.trigger('focus')
+    await staff.findAll(sounding('rung'))[1]!.trigger('focus')
     const { link, title } = plates.data.opener
     expect(carded(staff))
       .toStrictEqual({ href: `/under${link}`, label: `Open ${title}`, says: 'Point in data', title })
