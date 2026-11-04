@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { CLOSING_CUE }                                   from '../../../../../classroom/presentations/1.0/cues/closing.ts'
-import { CUE }                                           from '../../../../../classroom/presentations/1.0/cues/tide.ts'
-import { CLOSING }                                       from '../../../../../classroom/presentations/1.0/slides/closing.ts'
-import { SOUNDS }                                        from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
-import type { Scene }                                    from '../../../../../classroom/presentations/beats/scene.ts'
-import { Corner }                                        from '../../../../../classroom/presentations/corner/corner.ts'
-import { after, holding }                                from '../../../common/harness/mounting.ts'
-import { hearing, tonesOf }                              from '../../../common/presentations/audio.ts'
-import { PLAYED_THROUGH, framed, staged, staging, test } from '../../../common/presentations/stage.ts'
+import { CLOSING_CUE }                   from '../../../../../classroom/presentations/1.0/cues/closing.ts'
+import { CUE }                           from '../../../../../classroom/presentations/1.0/cues/tide.ts'
+import { CLOSING }                       from '../../../../../classroom/presentations/1.0/slides/closing.ts'
+import { SOUNDS }                        from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
+import type { Scene }                    from '../../../../../classroom/presentations/beats/scene.ts'
+import { Corner }                        from '../../../../../classroom/presentations/corner/corner.ts'
+import { after, holding }                from '../../../common/harness/mounting.ts'
+import { hearing, tonesOf }              from '../../../common/presentations/audio.ts'
+import { framed, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * The browser's own animations as a stand-in keeps them, as a CSS animation
@@ -53,7 +53,7 @@ const showing = (svg: SVGSVGElement): string[] =>
     wrap.querySelector('text')?.style.fillOpacity ?? wrap.style.opacity)
 
 describe('the closing cue, played', () => {
-  test('floods the last slide with its sound, the corner going under, every word melting away', PLAYED_THROUGH, async () => {
+  test('floods the last slide with its sound, the corner going under, every word melting away', async () => {
     const audio                    = hearing({ sounds: SOUNDS })
     const { corner, frame, scene } = await closing()
     const stop                     = CLOSING_CUE.play(scene.svg, corner)

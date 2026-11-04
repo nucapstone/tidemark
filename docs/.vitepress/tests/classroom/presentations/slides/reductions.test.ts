@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { states }         from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
-import * as pass          from '../../../../lib/shared/heights/pass.ts'
-import { PLAYED_THROUGH } from '../../../common/presentations/stage.ts'
+import { states } from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
+import * as pass  from '../../../../lib/shared/heights/pass.ts'
 
 describe('slide 6’s reductions', () => {
-  it('holds one moment for each sample a beat takes away, sorted from the first to go', PLAYED_THROUGH, () => {
+  it('holds one moment for each sample a beat takes away, sorted from the first to go', () => {
     for (const state of states()) {
       const sorted = [...state.leave.values()].toSorted((one, other) => one - other)
       expect(state.leaving).toHaveLength(state.leave.size)

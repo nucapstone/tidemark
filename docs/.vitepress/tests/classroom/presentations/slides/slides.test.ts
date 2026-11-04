@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
 
-import { SLIDES }                                        from '../../../../../classroom/presentations/1.0/slides/slides.ts'
-import type { Scene }                                    from '../../../../../classroom/presentations/beats/scene.ts'
-import { after }                                         from '../../../common/harness/mounting.ts'
-import { PLAYED_THROUGH, broken, staged, staging, test } from '../../../common/presentations/stage.ts'
+import { SLIDES }                        from '../../../../../classroom/presentations/1.0/slides/slides.ts'
+import type { Scene }                    from '../../../../../classroom/presentations/beats/scene.ts'
+import { after }                         from '../../../common/harness/mounting.ts'
+import { broken, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * The beats of each slide on which its drawing moves on its own once the
@@ -67,7 +67,7 @@ const stepped = <Read>(
   }, Promise.resolve([] as Read[]))
 
 describe('each slide of the talk', () => {
-  test.for(CASES)('draws every beat of $name with every number a number', PLAYED_THROUGH, async ({ slide }) => {
+  test.for(CASES)('draws every beat of $name with every number a number', async ({ slide }) => {
     staging()
     const scene = staged(slide)
     const odd   = await stepped(scene, () => broken(scene.svg), async beat => {
@@ -77,7 +77,7 @@ describe('each slide of the talk', () => {
     expect(odd.flat()).toStrictEqual([])
   })
 
-  test.for(CASES)('stands still on each beat of $name once its motion ends, unless it moves on its own', PLAYED_THROUGH, async ({
+  test.for(CASES)('stands still on each beat of $name once its motion ends, unless it moves on its own', async ({
     moving,
     slide
   }) => {
