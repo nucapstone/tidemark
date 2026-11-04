@@ -39,8 +39,9 @@ surface heights against the water levels Maine's tide gauges record.
 │              build read has changed since, then serves the build on          │
 │              127.0.0.1 and opens it in the browser until the command is      │
 │              stopped. The arrow keys, a click, or the space bar step through │
-│              each slide's beats, F fills the screen, and D turns the dark    │
-│              scheme off and on.                                              │
+│              each slide's beats, F fills the screen, D turns the dark scheme │
+│              off and on, and --slide 7.2 opens the talk at the second beat   │
+│              of its seventh slide, as #7.2 after the address does.           │
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, and records the settings and the revision of the  │
 │              code that computed them under data/runs/, which mise run        │

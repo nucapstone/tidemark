@@ -28,16 +28,36 @@ from requests        import HTTPError, PreparedRequest, RequestException, Respon
 from requests.structures import CaseInsensitiveDict
 from types               import MappingProxyType
 
-from tidemark.gauges.ranges  import Tally
-from tidemark.gauges.schemas import ErddapDataset
+from tidemark.gauges.ranges   import Tally
+from tidemark.gauges.schemas  import ErddapDataset
+from tidemark.geodesy.offsets import Offset, Route
 
 type CoopsReading = tuple[str, float | None, str]
 type UsgsReading  = tuple[str, float, str, list[str] | None, str]
-# `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
-# CO-OPS data inventory lists, the last two holding six-minute water levels.
-HOURLY      = "Verified Hourly Height Water Level"
-PRELIMINARY = "Preliminary 6-Minute Water Level"
-VERIFIED    = "Verified 6-Minute Water Level"
+# `CAMP_ELLIS` holds the fields `usgs_feature` changes to describe Camp Ellis's
+# monitoring location, whose 0.0 ft altitude USGS interpolated from an elevation
+# model. `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
+# CO-OPS data inventory lists, the last two holding six-minute water levels, and
+# `K22_OFFSET` and `VDATUM_OFFSET` are the offsets Bar Harbor's mean lower low
+# water takes from `K 22` as `ngs_mark` describes it and from `vdatum_answer`.
+CAMP_ELLIS = frozendict(
+    accuracy   = 4.3,
+    altitude   = 0.0,
+    identifier = "USGS-432742070225401",
+    method     = "Interpolated from Digital Elevation Model",
+    position   = (-70.3817, 43.46163),
+    site_type  = "Estuary"
+)
+HOURLY     = "Verified Hourly Height Water Level"
+K22_OFFSET = Offset(
+    mark          = "PE0281",
+    meters        = -1.821,
+    route         = Route.MARK,
+    uncertainty_m = 0.018
+)
+PRELIMINARY   = "Preliminary 6-Minute Water Level"
+VDATUM_OFFSET = Offset(meters=-1.812, route=Route.VDATUM, uncertainty_m=0.117)
+VERIFIED      = "Verified 6-Minute Water Level"
 
 
 @dataclass
@@ -162,6 +182,26 @@ class Answering:
         return self.sessions[record].calls
 
 
+def coops_benchmark(
+    designation : str        = "K 22",
+    *,
+    pid         : str | None = "PE0281",
+    published   : bool       = True,
+    stamping    : str | None = "K 22 1934"
+) -> dict[str, object]:
+    """
+    Builds one bench mark the CO-OPS metadata API lists for a station, as
+    the `benchmarks` block `expand` folds in writes it, `K 22` at Bar Harbor
+    unless a caller names otherwise.
+    """
+    return {
+        "designation" : designation,
+        "idbPid"      : pid,
+        "published"   : published,
+        "stamping"    : stamping
+    }
+
+
 def erddap_dataset(
     identifier : str,
     title      : str,
@@ -207,6 +247,31 @@ def erddap_readings(
         }
         | columns
     ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
+
+
+def ngs_mark(
+    pid            : str = "PE0281",
+    *,
+    datum          : str = "NAVD 88",
+    height         : str = "16.305",
+    source         : str = "ADJUSTED",
+    vertical_class : str = "0",
+    vertical_order : str = "2"
+) -> dict[str, str]:
+    """
+    Builds one mark NGS's Data Explorer answers a PID with, `K 22` at
+    Bar Harbor as NGS describes it unless a caller names otherwise, with
+    a single space for each attribute a caller passes as one, as the API
+    writes an attribute the datasheet carries none of.
+    """
+    return {
+        "orthoHt"    : height,
+        "pid"        : pid,
+        "vertClass"  : vertical_class,
+        "vertDatum"  : datum,
+        "vertOrder"  : vertical_order,
+        "vertSource" : source
+    }
 
 
 def raised(error: RequestException, *, over: BaseException) -> RequestException:
@@ -358,9 +423,31 @@ def coops_means(*months: tuple[int, int, float]) -> Answered:
     )
 
 
+def coops_sheet(*marks: tuple[str, float, float]) -> Answered:
+    """
+    Builds the page of a station's bench mark sheet CO-OPS publishes that
+    holds its table of bench mark heights, one line per mark naming it
+    before its height above mean lower low water and above mean high water,
+    laid out as the sheet lays the table out inside its `PRE` element.
+    """
+    rows = "\n".join(
+        f"     {name:<43}{mllw:>6.3f}{mhw:>9.3f}" for name, mllw, mhw in marks
+    )
+
+    return Answered(
+        text = (
+            "<HTML><BODY><PRE>Bench Mark Elevation Information"
+            "                In METERS above:\n\n"
+            "     Stamping or Designation                    MLLW        MHW\n\n"
+            f"{rows}\n\n\n</PRE></BODY></HTML>"
+        )
+    )
+
+
 def coops_station(
-    accepted   : str                 = "Sep 14 2017",
-    datums     : Mapping[str, float] = MappingProxyType(
+    accepted   : str = "Sep 14 2017",
+    benchmarks : Sequence[dict[str, object]] = (),
+    datums     : Mapping[str, float]         = MappingProxyType(
         {"MLLW": 4.502, "NAVD88": 6.068}
     ),
     details    : bool  = True,
@@ -373,13 +460,13 @@ def coops_station(
 ) -> Answered:
     """
     Builds the single-station response CO-OPS answers with, carrying the
-    datum table `expand` folds in, which lists each datum `datums` names at
-    its height above the station datum in `units`, beside the date CO-OPS
-    accepted them and their epoch.
+    bench marks `benchmarks` lists and the datum table `expand` folds in,
+    which lists each datum `datums` names at its height above the station
+    datum in `units`, beside the date CO-OPS accepted them and their epoch.
 
     Returns:
-        That response, omitting the details and datums blocks `expand`
-        folds in where `details` is false.
+        That response, omitting the bench marks, details, and datums blocks
+        `expand` folds in where `details` is false.
     """
     station = {
         "id"   : identifier,
@@ -388,7 +475,8 @@ def coops_station(
         "name" : name
     }
     expanded = {
-        "datums"  : {
+        "benchmarks" : {"benchmarks": list(benchmarks)},
+        "datums"     : {
             "accepted" : accepted,
             "datums"   : [
                 {"name": "STND", "value": 0.0},
@@ -397,7 +485,7 @@ def coops_station(
             "epoch"    : "1983-2001",
             "units"    : units
         },
-        "details" : {"removed": removed}
+        "details"    : {"removed": removed}
     }
 
     return Answered(
@@ -650,3 +738,12 @@ def usgs_series(begin: str | None = "2025-06-01T00:00:00+00:00") -> Answered:
     return Answered(
         body = {"features": [] if begin is None else [{"properties": {"begin": begin}}]}
     )
+
+
+def vdatum_answer(height: str = "-1.812", uncertainty: str = "0.117") -> Answered:
+    """
+    Builds VDatum's answer to a conversion, giving the converted height as
+    `t_z` beside its uncertainty, the height on NAVD 88 of mean lower low
+    water at Bar Harbor unless a caller names otherwise.
+    """
+    return Answered(body={"t_z": height, "uncertainty": uncertainty})

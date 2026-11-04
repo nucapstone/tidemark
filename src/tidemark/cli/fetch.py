@@ -249,10 +249,10 @@ def gauges(
     each refusal. A terminal shows a bar counting the gauges fetched beside
     one counting the NOAA months while any is fetched. A NOAA station's
     months hold its elevation above its station datum as `stnd_meters`,
-    which the series reads on NAVD 88 or, at Bar Harbor, above mean
-    lower low water, beside `sigma_meters`, the four `coops_` flags, and
-    `verified`, which a USGS gauge also fills and every other gauge leaves
-    empty.
+    which the series reads on NAVD 88, at Bar Harbor through the NAVD 88
+    offset the station catalog measures from mean lower low water, beside
+    `sigma_meters`, the four `coops_` flags, and `verified`, which a USGS
+    gauge also fills and every other gauge leaves empty.
 
     Each USGS gauge's series is read from its monitoring location's gage
     height, parameter `00065`, in windows of at most 1,100 days across its
