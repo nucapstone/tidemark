@@ -48,10 +48,12 @@ It sends the due date at noon UTC, because GitHub keeps only a calendar date for
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
 3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
 4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
-5. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
-6. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
+5. Runs `mise run data:schedule -- --check`, which rebuilds the shipped schedule from exactly the parts `parts.json` records against the store just packed, and stops where it fails
+6. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
+7. Replaces the draft's `site.tar`, where it carries one, with the `github-pages` artifact of the newest successful `🌊 Pages` run on the commit checked out, refusing before the draft changes where no run kept its site
+8. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
 
-It records nothing beyond the tars, meaning no stamp asset, no label, no text in the body, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
+It records nothing beyond the tars and the site, meaning no stamp asset, no label, no text in the body beyond the line `gha:cut` opens the notes on, which names `mise run site:replay -- <version>`, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
 
 ### The Refusals
 
@@ -68,6 +70,8 @@ Every refusal stops the run before the write it guards and names the command to 
 | `The checkout is at X rather than main's head Y` | `gha:attach` | *Run `git pull --ff-only` in a checkout of `main`* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the data on the next release day* |
 | `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
+| `mise run data:schedule -- --check failed` | `gha:attach` | *Read the table the check names as rebuilt differently from the shipped schedule, and commit the rebuilt schedule before the roll runs again* |
+| `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
 | `X was published while the data were packed` | `gha:roll`, `gha:attach` | *Nothing beyond the roll's rerun, which skips the data step and rolls the milestones over* |
@@ -110,6 +114,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 - `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
 - The Level 3 parts hold only the lines and the pixels of a pass within reach of a gauge and the variables the tables read, which the project reads as a Value-Added Product, so the tar never carries a file as AVISO serves it, per `swot-data.md` → The AVISO License
+- A release also carries `site.tar`, the site `🌊 Pages` deployed for the commit the data were packed from, which `Release.site` in `tidemark.storage.releases` names and `mise run site:replay` compares a rebuild with
 - A `revisions.json` travels in a tar wherever a fetch has written one, as Revisions Between Releases below sets out
 
 ### Left Out of Every Tar

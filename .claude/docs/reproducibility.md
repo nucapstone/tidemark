@@ -109,6 +109,8 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The headless Chromium `site:axe` runs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in `.mise/tasks/site/axe` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The settings the shipyard's podman machine is created under, and the log a serve the pre-push hook starts writes | `.cache/shipyard/` | `PodmanMachine.settings` and `Shipyard.log` in `tidemark.repo.shipyard` |
+| Each release file a seed or a replay downloads, under its SHA-256 | `.cache/releases/` | `Release.cache` in `tidemark.storage.releases` |
+| The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.repo.replays` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
 
