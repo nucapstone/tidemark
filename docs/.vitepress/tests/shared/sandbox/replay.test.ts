@@ -17,7 +17,14 @@ const REPLAYED: Replayed = {
     snapshots : { command: 'mise run site:test', lines: [], passed: true }
   },
   commit   : built.commit,
-  compared : { differ: [{ file: 'methods/schedule.html', visuals: ['ring', 'calendar'] }], rebuilt: [], released: [], same: 9 },
+  compared : {
+    differ: [
+      { file: 'methods/schedule.html',    held: 'both',     visuals: ['ring', 'calendar'] },
+      { file: 'assets/pass.bbbb2222.js',  held: 'rebuilt',  visuals: ['pass'] },
+      { file: 'assets/pass.aaaa1111.js',  held: 'released', visuals: ['pass'] }
+    ],
+    same: 9
+  },
   release  : '1.1.0',
   tag      : '1.1.0'
 }
@@ -47,7 +54,8 @@ describe('what a replay found for a visual’s data', () => {
 describe('what a replay found for the files a visual feeds', () => {
   it.each([
     { found: 'differs', key: 'ring',    replayed: REPLAYED },
-    { found: 'matched', key: 'pass',    replayed: REPLAYED },
+    { found: 'differs', key: 'pass',    replayed: REPLAYED },
+    { found: 'matched', key: 'palette', replayed: REPLAYED },
     { found: 'none',    key: 'pass',    replayed: null     },
     { found: 'none',    key: 'pass',    replayed: WORKING  }
   ])('reads $found for $key', ({ found, key, replayed }) => {
@@ -59,6 +67,12 @@ describe('what a replay found for the files a visual feeds', () => {
       says : 'No release carries a site to compare this build with, so no file of it has been compared.',
       word : 'Not compared'
     })
+  })
+
+  it('names a chunk a changed datum renamed as held by one site alone', () => {
+    expect(pageFound(visual('pass'), REPLAYED).says).toBe(
+      '`assets/pass.bbbb2222.js` is not in release 1.1.0’s site and `assets/pass.aaaa1111.js` is in release 1.1.0’s site alone.'
+    )
   })
 
   it('names each differing file and the release it was compared with', () => {

@@ -63,7 +63,7 @@ const REPLAYED: Replayed = {
     snapshots : { command: 'snapshots', lines: [], passed: true }
   },
   commit   : built.commit,
-  compared : { differ: [], rebuilt: [], released: [], same: 230 },
+  compared : { differ: [], same: 230 },
   release  : '1.1.0',
   tag      : '1.1.0'
 }

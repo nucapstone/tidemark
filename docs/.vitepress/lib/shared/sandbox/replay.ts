@@ -12,11 +12,12 @@ interface Check {
 }
 
 /**
- * One file of the rebuild that differs from the release's own site, beside
- * each visual it feeds.
+ * One file that differs between the rebuild and the release's own site, which
+ * sites hold it, and each visual it feeds.
  */
 interface Differing {
   file    : string
+  held    : 'both' | 'rebuilt' | 'released'
   visuals : readonly string[]
 }
 
@@ -30,12 +31,7 @@ interface Differing {
 export interface Replayed {
   checks   : Readonly<Record<'excerpt' | 'render' | 'schedule' | 'snapshots', Check>>
   commit   : string
-  compared : {
-    differ   : readonly Differing[]
-    released : readonly string[]
-    rebuilt  : readonly string[]
-    same     : number
-  } | null
+  compared : { differ: readonly Differing[], same: number } | null
   release  : string | null
   tag      : string | null
 }
@@ -109,6 +105,16 @@ const none = (datum: Datum): Found => ({
 })
 
 /**
+ * How a sentence says a file differs, by the sites holding it, for one file
+ * and for several.
+ */
+const WORDED: Readonly<Record<Differing['held'], readonly [string, string]>> = {
+  both     : ['differs from', 'differ from'],
+  rebuilt  : ['is not in', 'are not in'],
+  released : ['is in', 'are in']
+}
+
+/**
  * What the replay found for the files a visual's build feeds: whether each of
  * them matched the release's own site byte for byte.
  *
@@ -123,15 +129,15 @@ export function pageFound(visual: Visual, replayed: Replayed | null): Found {
   if (replayed.compared === null) {
     return { mark: 'none', says: 'No release carries a site to compare this build with, so no file of it has been compared.', word: 'Not compared' }
   }
-  const differ = replayed.compared.differ.filter(each => each.visuals.includes(visual.key)).map(each => each.file)
-  return differ.length === 0
-    ? { mark: 'matched', says: `Every file it feeds matches release ${replayed.release}’s site byte for byte.`, word: 'Same' }
-    : {
-      mark : 'differs',
-      says : `${LISTED.format(differ.map(file => `\`${file}\``))} ${differ.length === 1 ? 'differs' : 'differ'} from release `
-           + `${replayed.release}’s site.`,
-      word : 'Differs'
-    }
+  const { release } = replayed
+  const fed         = replayed.compared.differ.filter(each => each.visuals.includes(visual.key))
+  const clauses     = Object.entries(WORDED).flatMap(([held, [one, many]]) => {
+    const files = fed.filter(each => each.held === held).map(each => `\`${each.file}\``)
+    return files.length === 0 ? [] : [`${LISTED.format(files)} ${files.length === 1 ? one : many} release ${release}’s site${held === 'released' ? ' alone' : ''}`]
+  })
+  return clauses.length === 0
+    ? { mark: 'matched', says: `Every file it feeds matches release ${release}’s site byte for byte.`, word: 'Same' }
+    : { mark: 'differs', says: `${LISTED.format(clauses)}.`, word: 'Differs' }
 }
 
 /**

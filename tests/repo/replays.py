@@ -69,10 +69,93 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
 
     assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
         "same"   : 1,
-        "differ" : [{"file": "methods/schedule.html", "visuals": ["calendar", "ring"]}],
-        "rebuilt"  : ["visuals.json"],
-        "released" : ["coverage.json"]
+        "differ" : [
+            {"file": "coverage.json",          "held": "released", "visuals": []},
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            },
+            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+        ]
     }
+
+
+@mark.parametrize(
+    "kept, differ",
+    [
+        param(
+            True,
+            [
+                {
+                    "file"    : "assets/chart.aaaa1111.js",
+                    "held"    : "released",
+                    "visuals" : ["chart"]
+                },
+                {
+                    "file"    : "assets/chart.bbbb2222.js",
+                    "held"    : "rebuilt",
+                    "visuals" : ["chart"]
+                },
+                {"file": "visuals.json",             "held": "both",     "visuals": []}
+            ],
+            id = "the release's visuals.json names the old chunk"
+        ),
+        param(
+            False,
+            [
+                {"file": "assets/chart.aaaa1111.js", "held": "released", "visuals": []},
+                {
+                    "file"    : "assets/chart.bbbb2222.js",
+                    "held"    : "rebuilt",
+                    "visuals" : ["chart"]
+                },
+                {"file": "visuals.json",             "held": "rebuilt",  "visuals": []}
+            ],
+            id = "the release's site carries no visuals.json"
+        )
+    ]
+)
+def test_a_chunk_renamed_by_its_data_reads_as_a_difference_beside_its_visuals(
+    differ   : list[dict[str, object]],
+    kept     : bool,
+    tmp_path : Path
+):
+    """
+    Asserts that a chunk whose data changed, which takes a new hash and so
+    a new name, differs from the release's chunk of the old name, each file
+    taking the visuals its own site's `visuals.json` names, and the old
+    chunk naming none where the release's site carries no `visuals.json`.
+    """
+    files    = {"assets/chart.aaaa1111.js": b"old", "assets/chart.bbbb2222.js": b"new"}
+    released = site(
+        root  = tmp_path / "released",
+        files = {
+            "assets/chart.aaaa1111.js": files["assets/chart.aaaa1111.js"],
+            **(
+                {
+                    "visuals.json": dumps(
+                        {"chart": {"files": ["assets/chart.aaaa1111.js"]}}
+                    ).encode()
+                }
+                if kept else {}
+            )
+        }
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "assets/chart.bbbb2222.js" : files["assets/chart.bbbb2222.js"],
+            "visuals.json"             : dumps(
+                {"chart": {"files": ["assets/chart.bbbb2222.js"]}}
+            ).encode()
+        }
+    )
+
+    assert Compared.read(
+        rebuilt  = rebuilt,
+        released = released
+    ).model_dump()["differ"] == differ
 
 
 @mark.parametrize(
@@ -210,10 +293,8 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(fp: FakeProcess):
         "tag"      : "1.1.0",
         "checks"   : {},
         "compared" : {
-            "same"     : 1,
-            "differ"   : [],
-            "rebuilt"  : ["visuals.json"],
-            "released" : []
+            "same"   : 1,
+            "differ" : [{"file": "visuals.json", "held": "rebuilt", "visuals": []}]
         }
     }
 

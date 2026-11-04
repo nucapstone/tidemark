@@ -69,8 +69,8 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
 class Differing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One file of the rebuild that differs from the release's own site, beside
-    each visual it feeds.
+    One file that differs between the rebuild and the release's own site,
+    beside each visual it feeds.
     """
 
     file: str
@@ -78,10 +78,19 @@ class Differing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     The file's path below the site's root.
     """
 
+    held: Literal["both", "rebuilt", "released"]
+    """
+    Which sites hold the file, so a chunk whose data changed, which takes a
+    new name beside its new hash, reads as the release's chunk and the
+    rebuild's chunk each held alone.
+    """
+
     visuals: list[str]
     """
-    The key of each visual the file feeds, as the rebuild's `visuals.json`
-    names them.
+    The key of each visual the file feeds, as the `visuals.json` of each site
+    holding it names them, so a file the release's site holds alone takes its
+    visuals from the release's own `visuals.json` where that site carries
+    one, and a file neither names feeds none.
     """
 
 
@@ -94,18 +103,9 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     differ: list[Differing]
     """
-    Each file both sites hold that differs.
-    """
-
-    rebuilt: list[str]
-    """
-    Each file the rebuild holds that the release's site lacks.
-    """
-
-    released: list[str]
-    """
-    Each file the release's site holds that the rebuild lacks, such as the
-    coverage totals the `🌊 Pages` workflow writes from its own suites.
+    Each file that differs, whether both sites hold it or one holds it alone,
+    such as the coverage totals the `🌊 Pages` workflow writes from its own
+    suites.
     """
 
     same: int
@@ -117,9 +117,10 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     def read(cls, *, rebuilt: Path, released: Path) -> Self:
         """
         Compares the site under `released` with the one under `rebuilt`,
-        naming the visuals each differing file feeds as the rebuild's
-        `visuals.json` names them.
+        naming the visuals each differing file feeds as the `visuals.json`
+        of each site holding it names them.
         """
+        roots = {"rebuilt": rebuilt, "released": released}
         files = {
             side: {
                 path.relative_to(root).as_posix()
@@ -128,7 +129,7 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                     part.startswith(".") for part in path.relative_to(root).parts
                 )
             }
-            for side, root in (("released", released), ("rebuilt", rebuilt))
+            for side, root in roots.items()
         }
         same, differ, _ = cmpfiles(
             released,
@@ -136,21 +137,35 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             sorted(files["released"] & files["rebuilt"]),
             shallow = False
         )
-        weighed = loads((rebuilt / "visuals.json").read_text(encoding="utf-8"))
+        weighed = {
+            side: loads((root / "visuals.json").read_text(encoding="utf-8"))
+            if (root / "visuals.json").is_file() else {}
+            for side, root in roots.items()
+        }
+        held = {
+            file: "both" if file in files["released"] & files["rebuilt"]
+            else "rebuilt" if file in files["rebuilt"] else "released"
+            for file in sorted(set(differ) | files["released"] ^ files["rebuilt"])
+        }
 
         return cls(
             differ = [
                 Differing(
                     file    = file,
+                    held    = sides,
                     visuals = sorted(
-                        key for key, held in weighed.items() if file in held["files"]
+                        {
+                            key
+                            for side, names in weighed.items()
+                            if file in files[side]
+                            for key, kept in names.items()
+                            if file in kept["files"]
+                        }
                     )
                 )
-                for file in differ
+                for file, sides in held.items()
             ],
-            rebuilt  = sorted(files["rebuilt"] - files["released"]),
-            released = sorted(files["released"] - files["rebuilt"]),
-            same     = len(same)
+            same = len(same)
         )
 
 
