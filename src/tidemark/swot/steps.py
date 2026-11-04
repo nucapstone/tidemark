@@ -374,7 +374,12 @@ def heights(
     """
     keys   = [KEY, "cycle_number", "pass_number"]
     navd88 = config.reference is Reference.NAVD88
-    usable = samples.record.nearby(config, stations, samples.paths).filter("usable")
+    usable = samples.record.nearby(
+        config,
+        stations,
+        samples.paths,
+        usable = True
+    ).filter("usable")
     chosen = (
         usable.group_by(*keys, "product")
               .len()

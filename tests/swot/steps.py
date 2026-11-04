@@ -15,6 +15,7 @@ from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
 from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
+from polars.testing  import assert_frame_equal
 from pytest          import MonkeyPatch, approx, fixture, mark, raises
 from unittest.mock   import MagicMock
 
@@ -819,7 +820,7 @@ def test_a_pass_draws_the_same_bootstrap_whatever_order_its_samples_arrive_in(
         """
         Reduces the pass from the samples `arrived` gathers, in its order.
         """
-        monkeypatch.setattr(Samples, "nearby", lambda *_: arrived.lazy())
+        monkeypatch.setattr(Samples, "nearby", lambda *_, **__: arrived.lazy())
 
         return reduced()["uncertainty_bootstrap"].item()
 
@@ -961,6 +962,41 @@ def test_a_sample_failing_a_condition_is_gathered_but_not_usable():
     nearby = near(PipelineConfig()).collect()
 
     assert nearby.sort("distance")["usable"].to_list() == [True, False]
+
+
+@mark.usefixtures("data")
+@mark.parametrize(
+    ("level", "failing"),
+    [
+        (Level.L3, {"quality": "rain"}),
+        (Level.L2, {"quality": "degraded"}),
+        (Level.L2, {"surface": "land"}),
+        (Level.L2, {"coast": -500.0})
+    ]
+)
+def test_nearby_reading_usable_samples_holds_what_the_full_gathering_marks_usable(
+    level   : Level,
+    failing : dict[str, object]
+):
+    """
+    Asserts that leaving out each sample failing a condition at the scan
+    gathers the samples the full gathering marks usable, and leaves out the
+    one failing `failing`, whichever condition it fails at either level.
+    """
+    kept(
+        level,
+        [sample(-27.0, level), sample(-27.0, level, meters=2_000.0, **failing)]
+    )
+    config   = PipelineConfig(min_coast_distance_m=100)
+    snapshot = taken(config)
+    stations = Catalog.shipped().stations
+    whole    = snapshot.record.nearby(config, stations, snapshot.paths).collect()
+
+    assert whole["usable"].sort().to_list() == [False, True]
+    assert_frame_equal(
+        snapshot.record.nearby(config, stations, snapshot.paths, usable=True).collect(),
+        whole.filter("usable")
+    )
 
 
 @mark.usefixtures("converted")
