@@ -131,16 +131,15 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
             stdout     = "looks holds 3309 rows\n\n" if name == "schedule" else ""
         )
 
-    # The file is read only once the checks have written it.
-    checked = replay.check()  # prose: ignore[inlinable-bindings]
-    written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
-
-    assert {name: each.passed for name, each in checked.items()} == {
+    assert {name: each.passed for name, each in replay.check().items()} == {
         "excerpt"   : True,
         "render"    : True,
         "schedule"  : False,
         "snapshots" : True
     }
+
+    written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
+
     assert "--update=none" in written["snapshots"]["command"]
     assert written["schedule"] == {
         "command" : join(Replay.checks["schedule"]),

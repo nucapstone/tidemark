@@ -30,7 +30,7 @@ const own = (relativePath: string): Page => ({ filePath: relativePath, frontmatt
  *   visuals : Every visual the site places.
  *   sidebar : The sidebar the configuration builds, which names each page.
  */
-export function withLifted(
+function withLifted(
   page    : Page,
   adding  : (page: Page) => Partial<PageData> | undefined,
   visuals : readonly Visual[],
@@ -50,7 +50,7 @@ export function withLifted(
  *   adding  : What the configuration adds to any one page.
  *   visuals : Every visual the site places.
  */
-export const placedOf = (
+const placedOf = (
   adding  : (page: Page) => Partial<PageData> | undefined,
   visuals : readonly Visual[]
 ): Record<string, Record<string, unknown>> => Object.fromEntries([...new Set(readingData(visuals).map(visual => visual.page))]
