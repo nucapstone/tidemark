@@ -10,8 +10,10 @@ interface Around {
 }
 
 /**
- * What the line a widget's table folds shut on sets at its end, the stamp of
- * the visual a section's figure draws, which the figure provides.
+ * What stands at the end of the line a widget's table folds shut on, beside the
+ * fold rather than inside its summary, since a summary is a control and holds
+ * no control of its own, the stamp of the visual a section's figure draws,
+ * which the figure provides.
  */
 export const STAMPED: InjectionKey<() => VNode> = Symbol('stamped')
 /**
@@ -47,14 +49,17 @@ export function aroundTable(words?: () => VNode[]): Around {
  * Args:
  *   words: The region's own table, as the widget takes it in.
  */
-export const everyValue = (words?: () => VNode[]): VNode | null => words
-  ? (
+export function everyValue(words?: () => VNode[]): VNode | null {
+  if (!words) return null
+  const fold = (
     <details class='tm-values'>
-      <summary class='tm-caps'>{ring()}Every value as a table{inject(STAMPED, null)?.() ?? null}</summary>
+      <summary class='tm-caps'>{ring()}Every value as a table</summary>
       {words()}
     </details>
   )
-  : null
+  const stamp = inject(STAMPED, null)?.()
+  return stamp ? <div class='tm-values-stamped'>{fold}{stamp}</div> : fold
+}
 
 /**
  * The ring the summary opens on, holding a plus whose upright folds down into

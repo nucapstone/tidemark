@@ -78,8 +78,7 @@ export class Intent {
    * Opens the reveal on a press until a press elsewhere, or shuts it where a
    * press had opened it.
    */
-  readonly press = (event: MouseEvent): void => {
-    event.preventDefault()
+  readonly press = (): void => {
     Object.assign(this.#opened, { pressed: !this.#opened.pressed, shut: false })
   }
 

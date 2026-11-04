@@ -16,10 +16,16 @@ import { MARKS }       from '../../shared/marks.ts'
  */
 const MotionSwitch = defineAsyncComponent(async () => (await import('./motion.ts')).MotionSwitch)
 
+/**
+ * The drawing a page's frontmatter closes it on, beside its stamp, in a landmark
+ * of its own, since the slot stands past the page's main landmark.
+ */
 const closes = () => {
   const { frontmatter, page } = useData()
   const closing               = frontmatter.value[CLOSING_KEY] as unknown
-  return typeof closing === 'string' ? h(Figure, { at: page.value.relativePath, name: closing }) : null
+  return typeof closing === 'string'
+    ? h('section', { 'aria-label': 'Where this page leads' }, [h(Figure, { at: page.value.relativePath, name: closing })])
+    : null
 }
 
 /**

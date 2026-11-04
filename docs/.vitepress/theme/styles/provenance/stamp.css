@@ -24,24 +24,22 @@
   white-space : nowrap;
 }
 
-/* On the line a table folds shut on, the stamp stands at the end of the line's own row, and the
-   line's words keep their color while the pointer rests on the stamp. Where the open fields would
-   reach those words, the words make way at once and come back once the fields have gone. */
-.tm-values:has(> summary > .tm-provenance) {
+/* Beside the fold a table shuts in, the stamp stands at the end of the fold's own line. Where the
+   open fields would reach that line's words, the words make way at once and come back once the
+   fields have gone. */
+.tm-values-stamped {
   position: relative;
 
-  > summary {
+  > .tm-values > summary {
     transition : color var(--tm-time-arrive) var(--tm-sine) calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
-
-    &:has(> .tm-provenance:hover) { color: var(--vp-c-text-2); }
-
-    &:has(> .tm-provenance-trades.tm-provenance-on) {
-      color            : transparent;
-      transition-delay : calc(0 * var(--tm-time-lead));
-    }
   }
 
-  .tm-provenance {
+  &:has(> .tm-provenance-trades.tm-provenance-on) > .tm-values > summary {
+    color            : transparent;
+    transition-delay : calc(0 * var(--tm-time-lead));
+  }
+
+  > .tm-provenance {
     top        : 0;
     height     : var(--tm-key-mark);
     margin-top : 0;

@@ -36,18 +36,23 @@ const field = (each: Field, at: number): VNode => h('span', { class: 'tm-provena
 ])
 
 /**
+ * The line a table folds shut on that the stamp `root` stands beside, or nothing
+ * for a stamp on a line of its own.
+ */
+const lineOf = (root: HTMLElement | null): HTMLElement | null =>
+  root?.parentElement?.querySelector('summary') ?? null
+
+/**
  * Whether the fields `row` sets out, open, would reach the words of the line
  * a table folds shut on that the stamp `root` stands at the end of, which
  * then make way while it stands open.
  */
 function reaches(root: HTMLElement | null, row: HTMLElement | null): boolean {
-  const line = root?.closest('summary')
+  const line = lineOf(root)
   if (!line || !row) return false
   const words = document.createRange()
-  const right = Math.max(-Infinity, ...[...line.childNodes].filter(node => node !== root).flatMap(node => {
-    words.selectNodeContents(node)
-    return [...words.getClientRects()].map(box => box.right)
-  }))
+  words.selectNodeContents(line)
+  const right = Math.max(-Infinity, ...[...words.getClientRects()].map(box => box.right))
   return row.getBoundingClientRect().left < right + CLEAR
 }
 
@@ -84,7 +89,7 @@ const Stamp = defineComponent({
     const trades    = shallowRef(false)
     const measure   = (): void => { trades.value = reaches(root.value, row.value) }
 
-    useResizeObserver(() => root.value?.closest('summary') ?? null, measure)
+    useResizeObserver(() => lineOf(root.value), measure)
 
     return () => h('span', {
       'class'      : ['tm-provenance', { 'tm-provenance-on': intent.on.value, 'tm-provenance-trades': trades.value }],
@@ -146,7 +151,7 @@ export const Figure = defineComponent({
   setup : (props, { slots }) => {
     const { theme } = useData<{ provenance: Provenance }>()
     const visual    = visualOf(theme.value.provenance, props.name)
-    if (visual) provide(STAMPED, () => h(Stamp, { name: props.name }))
+    if (visual) provide(STAMPED, () => h(Stamp, { class: 'tm-caps', name: props.name }))
     return () => {
       const drawn = opening(props.name, { at: props.at, of: props.of, words: slots.default })
       return [drawn && cloneVNode(drawn, { 'data-visual': props.name }), visual?.valued ? null : stampLine(props.name)]

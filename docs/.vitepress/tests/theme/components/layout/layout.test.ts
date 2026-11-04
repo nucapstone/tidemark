@@ -55,11 +55,14 @@ describe('the layout', () => {
 })
 
 describe('what a page closes on', () => {
-  it('closes a page that takes one error source on a rail of the other three, a landmark of its own', () => {
+  it('closes a page that takes one error source on a rail of the other three, a landmark holding its stamp too', () => {
     open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'studies/gauge.md'
-    const rail        = slots()['doc-after']!()
-    expect([rail.type, rail.props]).toStrictEqual([Figure, { at: 'studies/gauge.md', name: 'sources' }])
+    const landmark    = slots()['doc-after']!()
+    const [rail]      = landmark.children as VNode[]
+    expect([landmark.type, landmark.props, rail!.type, rail!.props]).toStrictEqual([
+      'section', { 'aria-label': 'Where this page leads' }, Figure, { at: 'studies/gauge.md', name: 'sources' }
+    ])
   })
 
   it('closes an ordinary page on nothing', () => {

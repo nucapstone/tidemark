@@ -43,9 +43,13 @@ describe('a visual’s stamp', () => {
       .toStrictEqual(['identity', 1])
   })
 
-  test('stands at the end of the line a valued visual folds its table shut on, and on no line of its own', () => {
+  test('stands beside the fold a valued visual shuts its table in, outside its summary, and on no line of its own', () => {
     const page = figured('ring', table)
-    expect([page.findAll('summary > .tm-provenance').length, page.find('.tm-provenance-line').exists()]).toStrictEqual([1, false])
+    expect([
+      page.findAll('.tm-values-stamped > .tm-values + .tm-provenance.tm-caps').length,
+      page.find('summary .tm-provenance').exists(),
+      page.find('.tm-provenance-line').exists()
+    ]).toStrictEqual([1, false, false])
   })
 
   test('stands beneath nothing the build records as no visual', () => {
