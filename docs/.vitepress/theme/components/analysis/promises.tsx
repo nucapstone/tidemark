@@ -27,7 +27,7 @@ const PARTS = tv({
     code   : 'px-4 py-1 text-em-0.84',
     foot   : 'tm-card-well m-0 px-14.4 pt-8.8 pb-10.4 text-12.8 text-quiet',
     list   : 'm-0 grid flex-auto list-none content-start gap-6.4 px-14.4 pt-11.2 pb-12 *:m-0 *:flex *:items-baseline *:gap-8.8',
-    model  : 'tm-caps text-quiet',
+    model  : 'caps text-quiet',
     none   : 'm-0 flex-auto px-14.4 pt-11.2 pb-12.8 text-quiet',
     rule   : 'flex h-36 items-center gap-11.2',
     step   : 'font-numerals text-14.72 font-800 -tracking-0.01',

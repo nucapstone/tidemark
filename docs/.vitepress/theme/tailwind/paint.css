@@ -12,7 +12,7 @@
   --animate-tr-travel : tr-travel var(--tm-time-travel) linear infinite;
 
   @keyframes tr-close {
-    from { opacity: 1; scale: 1; }
+    from { scale: 1; }
     to   { opacity: 0; scale: 0.55; }
   }
 
@@ -21,7 +21,7 @@
   }
 
   @keyframes tr-spread {
-    from { opacity: 1; scale: 1; }
+    from { scale: 1; }
     to   { opacity: 0; scale: 2.4; }
   }
 
@@ -91,7 +91,7 @@
 
 @utility tr-coast {
   @apply pen-sand stroke-0.75;
-  stroke-opacity : 0.8;
+  stroke-opacity : var(--tm-opacity-80);
   vector-effect  : non-scaling-stroke;
 }
 
@@ -118,9 +118,9 @@
    strip, the count rising beside a gauge, and a tick for each ring of the cycle. */
 @utility tr-cycle-anchor {
   fill    : --theme(--color-stand);
-  opacity : 0.35;
+  opacity : var(--tm-opacity-35);
 
-  &[data-on] { opacity: 1; }
+  &[data-on] { opacity: var(--tm-opacity-100); }
 }
 
 @utility tr-cycle-arrow { @apply solid-accent; }
@@ -131,9 +131,9 @@
 
 @utility tr-cycle-cell {
   fill         : --theme(--color-accent);
-  fill-opacity : 0.13;
+  fill-opacity : var(--tm-opacity-13);
 
-  &[data-on] { fill-opacity: 1; }
+  &[data-on] { fill-opacity: var(--tm-opacity-100); }
 }
 
 @utility tr-cycle-cursor {
@@ -180,7 +180,7 @@
 
 @utility tr-cycle-spare {
   @apply stroke-faint stroke-1 unscaled;
-  opacity: 0.5;
+  opacity: var(--tm-opacity-50);
 }
 
 @utility tr-cycle-stem { @apply stroke-accent stroke-1; }
@@ -192,9 +192,9 @@
 
 @utility tr-cycle-tick {
   fill         : --theme(--color-accent);
-  fill-opacity : 0.2;
+  fill-opacity : var(--tm-opacity-20);
 
-  &[data-on] { fill-opacity: 1; }
+  &[data-on] { fill-opacity: var(--tm-opacity-100); }
 }
 
 /* The analysis graph, whose steps a reader lights and a run stages through the attributes the
@@ -367,7 +367,7 @@
     transition: opacity var(--tm-time-settle) var(--tm-glide);
   }
 
-  [data-dimmed] & :is(.tr-disk-rim, .tr-disk-dot, .tr-disk-cross, .tr-disk-frame, image) { opacity: 0.4; }
+  [data-dimmed] & :is(.tr-disk-rim, .tr-disk-dot, .tr-disk-cross, .tr-disk-frame, image) { opacity: var(--tm-opacity-40); }
 
   [data-landed] &:has(.tr-disk-link:is(:hover, :focus-visible)) {
     & .tr-disk-link:not(:hover, :focus-visible) {
@@ -478,7 +478,7 @@
   @apply stroke-0.75;
   fill           : none;
   stroke         : var(--tr-disk-stamp);
-  stroke-opacity : 0.6;
+  stroke-opacity : var(--tm-opacity-60);
 }
 
 @utility tr-disk-login { fill: var(--tr-disk-stamp); }
@@ -536,7 +536,7 @@
   transition       : opacity calc(var(--tm-time-fade) * 0.8) var(--tm-glide), rotate var(--tm-time-fade) var(--tm-glide);
 
   &[data-shown] {
-    opacity    : 1;
+    opacity    : var(--tm-opacity-100);
     rotate     : 0deg;
     transition : opacity var(--tm-time-settle) var(--tm-glide) calc(var(--tm-time-fade) * 0.6),
                  rotate var(--tm-time-zoom) var(--tm-glide) calc(var(--tm-time-fade) * 0.6);
@@ -572,7 +572,7 @@
 
 @utility tr-footprint {
   @apply pen-accent stroke-4;
-  stroke-opacity: 0.5;
+  stroke-opacity: var(--tm-opacity-50);
 }
 
 @utility tr-gap {
@@ -679,7 +679,7 @@
 
 @utility tr-glow {
   @apply pen-accent stroke-9;
-  stroke-opacity: 0.26;
+  stroke-opacity: var(--tm-opacity-26);
 }
 
 @utility tr-ground {
@@ -736,7 +736,7 @@
 
 @utility tr-land-wash {
   @apply solid-shore;
-  fill-opacity: 0.17;
+  fill-opacity: var(--tm-opacity-17);
 }
 
 @utility tr-lantern { @apply stroke-ground stroke-1 fill-lantern; }
@@ -752,17 +752,17 @@
 
 @utility tr-lead {
   @apply pen-ink stroke-1;
-  stroke-opacity: 0.85;
+  stroke-opacity: var(--tm-opacity-85);
 }
 
 @utility tr-lead-edge {
   @apply pen-faint stroke-2;
-  stroke-opacity: 0.2;
+  stroke-opacity: var(--tm-opacity-20);
 }
 
 @utility tr-leader {
   @apply pen-deep stroke-0.75;
-  stroke-opacity: 0.75;
+  stroke-opacity: var(--tm-opacity-75);
 }
 
 @utility tr-leg {
@@ -830,7 +830,7 @@
 
 @utility tr-sea {
   @apply solid-trace;
-  fill-opacity: 0.08;
+  fill-opacity: var(--tm-opacity-8);
 }
 
 /* The seat a gauge a page draws stands on, in the page's ground ringed in the gauge's hue half washed
@@ -855,7 +855,7 @@
 @utility tr-shade {
   @apply pen-faint stroke-3.25;
   stroke-linecap : butt;
-  stroke-opacity : 0.3;
+  stroke-opacity : var(--tm-opacity-30);
 }
 
 /* The shore a map of the coast draws, which a reader's pointer passes through to the gauges on it,
@@ -863,7 +863,7 @@
 @utility tr-shore {
   pointer-events: none;
 
-  & .tr-ground { stroke-opacity: 0.3; }
+  & .tr-ground { stroke-opacity: var(--tm-opacity-30); }
 }
 
 @utility tr-station {
@@ -908,7 +908,7 @@
 
 @utility tr-track {
   @apply pen-ink stroke-0.75 dash-track;
-  stroke-opacity: 0.28;
+  stroke-opacity: var(--tm-opacity-28);
 }
 
 @utility tr-turned {
@@ -923,7 +923,7 @@
 
 @utility tr-witness {
   @apply pen-deep stroke-0.75;
-  stroke-opacity: 0.6;
+  stroke-opacity: var(--tm-opacity-60);
 }
 
 @utility tr-tone-* {
@@ -943,25 +943,25 @@
 }
 
 @utility tr-focus {
-  & [data-role] { opacity: 0.22; }
+  & [data-role] { opacity: var(--tm-opacity-22); }
 
-  & .tr-land { opacity: 0.4; }
+  & .tr-land { opacity: var(--tm-opacity-40); }
 
   & * { vector-effect: non-scaling-stroke; }
 }
 
 @utility tr-focus-gauge {
-  & :is([data-role='gauge'], [data-role='sensor']) { opacity: 1; }
+  & :is([data-role='gauge'], [data-role='sensor']) { opacity: var(--tm-opacity-100); }
 }
 
 @utility tr-focus-height {
-  & :is([data-role='height'], [data-role='sensor']) { opacity: 1; }
+  & :is([data-role='height'], [data-role='sensor']) { opacity: var(--tm-opacity-100); }
 }
 
 @utility tr-focus-satellite {
-  & [data-role='satellite'] { opacity: 1; }
+  & [data-role='satellite'] { opacity: var(--tm-opacity-100); }
 }
 
 @utility tr-focus-water {
-  & [data-role='water'] { opacity: 1; }
+  & [data-role='water'] { opacity: var(--tm-opacity-100); }
 }

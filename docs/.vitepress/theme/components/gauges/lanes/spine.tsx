@@ -25,11 +25,11 @@ const PARTS = tv({
     lights  : 'pen-seacaller-shown stroke-2',
     said    : '*:not-italic',
     spine   : 'mx-14 mt-4 mb-14 list-none p-0',
-    where   : 'tm-caps mb-4 flex items-center gap-6',
+    where   : 'mb-4 flex items-center gap-6 caps',
 
     card: 'border-1.6 border-transparent text-15.2/1.38',
 
-    reply: 'tm-caps cursor-pointer p-0 not-italic disabled:cursor-default',
+    reply: 'cursor-pointer p-0 caps not-italic disabled:cursor-default',
 
     stop: [
       'relative m-0 pb-12 pl-16 before:absolute before:-top-12 before:left-5 motion-safe:transition-opacity',

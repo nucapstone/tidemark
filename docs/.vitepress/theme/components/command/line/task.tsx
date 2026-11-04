@@ -16,11 +16,11 @@ import type { Panel } from './panel.ts'
  */
 const PARTS = tv({
   slots: {
-    label : 'tm-caps flex-none rounded-3 px-5 py-2 text-9.6 text-quiet inset-ring-1 inset-ring-rule',
+    label : 'flex-none rounded-3 px-5 py-2 caps text-9.6 text-quiet inset-ring-1 inset-ring-rule',
     row   : 'flex h-36 items-center gap-10 border-t px-24 @max-480:pl-16 hovers:pr-53.6',
 
     copy: [
-      'tm-caps flex-none cursor-pointer rounded-pill px-10 py-2 text-hue-ink hover:wash-hue/26',
+      'flex-none cursor-pointer rounded-pill px-10 py-2 caps text-hue-ink hover:wash-hue/26',
       'focus-visible:wash-hue/26 focus-visible:outline-none motion-safe:transition-colors motion-safe:duration-hover'
     ],
     line: [

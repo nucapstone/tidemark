@@ -22,7 +22,7 @@ const PARTS = tv({
     bar    : 'flex flex-wrap items-center justify-between gap-x-16 gap-y-10 px-14 pt-12 pb-6',
     frame  : 'rounded-8 border border-rule bg-raised',
     pinned : 'sticky z-5 bg-raised motion-safe:transition-all',
-    reset  : 'tm-caps cursor-pointer border-0 bg-transparent px-2 py-4 text-link hover:underline',
+    reset  : 'cursor-pointer border-0 bg-transparent px-2 py-4 caps text-link hover:underline',
     stage  : 'px-10 pb-10'
   },
 

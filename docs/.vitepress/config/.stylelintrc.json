@@ -46,7 +46,8 @@
                 "stroke-width",
                 "/^border(-[a-z]+)*-width$/",
                 "outline-width",
-                "box-shadow"
+                "box-shadow",
+                "/opacity$/"
             ],
             {
                 "expandShorthand" : true,

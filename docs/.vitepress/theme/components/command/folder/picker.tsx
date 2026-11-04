@@ -19,9 +19,9 @@ const PARTS = tv({
   slots: {
     bar      : 'h-4 w-96 flex-none rounded-2 wash-ink/8',
     base     : 'box-border flex h-full flex-col px-4 pt-10 pb-8',
-    caps     : 'tm-caps text-hue-ink',
+    caps     : 'caps text-hue-ink',
     count    : 'flex-none font-numerals text-11 leading-1 text-quiet',
-    fallback : 'tm-caps ml-auto flex-none rounded-3 px-5 py-3 text-8.96 text-quiet ringed-hue-ink/30',
+    fallback : 'ml-auto flex-none rounded-3 px-5 py-3 caps text-8.96 text-quiet ringed-hue-ink/30',
     find     : 'mt-0 mr-12 mb-4 ml-20 flex h-28 flex-none items-baseline gap-10 border-b edge-hue-ink/18',
     mark     : 'w-12 flex-none text-center font-numerals text-12/1 font-700 text-hue-ink',
     none     : 'm-0 px-20 py-4 font-text text-14 leading-20 text-quiet italic',

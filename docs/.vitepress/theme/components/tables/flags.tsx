@@ -42,8 +42,8 @@ const PARTS = tv({
     cited   : '*:m-0 *:text-13/1.5 *:text-quiet',
     figure  : 'mx-0 mt-0 mb-14 grid gap-14',
     foot    : 'grid gap-4',
-    label   : 'tm-caps m-0 text-quiet',
-    name    : 'tm-caps mx-0 mt-2 mb-0 text-quiet',
+    label   : 'm-0 caps text-quiet',
+    name    : 'mx-0 mt-2 mb-0 caps text-quiet',
     numeral : 'font-title text-30/1 font-400 text-ink lining-nums tabular-nums max-40:text-24',
     said    : '*:m-0 *:text-14/1.5 *:text-quiet',
     says    : 'mx-0 mt-8 mb-0 border-t border-rule pt-12 text-17/1.55 text-pretty text-ink',
@@ -178,7 +178,7 @@ const stop = (one: Code, reach: Reach<Code>): VNode => (
   >
     <span class={PARTS().numeral()}>{String(one.code)}</span>
     {' '}
-    <span class={PARTS().word()}>{mark(one)}<span class='tm-caps'>{one.meaning}</span></span>
+    <span class={PARTS().word()}>{mark(one)}<span class='caps'>{one.meaning}</span></span>
   </button>
 )
 

@@ -27,7 +27,7 @@ const PARTS = tv({
     note   : 'flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-rule px-14 py-8',
     slot   : 'inline-grid min-w-0 *:col-start-1 *:row-start-1 *:truncate',
     swatch : 'grid grid-rows-hexed px-10 py-12 motion-safe:transition-colors motion-safe:duration-settle',
-    use    : 'tm-caps rounded-3 border border-rule px-5 py-1'
+    use    : 'rounded-3 border border-rule px-5 py-1 caps'
   }
 })
 
@@ -37,8 +37,8 @@ const PARTS = tv({
 const LINES = {
   hex    : 'row-start-3 font-numerals text-11 leading-16 tabular-nums',
   name   : 'font-title text-17 leading-24 font-400',
-  says   : 'tm-caps leading-16 text-quiet',
-  step   : 'tm-caps leading-24'
+  says   : 'caps leading-16 text-quiet',
+  step   : 'caps leading-24'
 } as const
 
 /**
@@ -174,7 +174,7 @@ const said = (token: palette.PaletteName): VNode => (
   <div class={PARTS().note()} key={token}>
     {palette.USES[token].length > 0
       ? [
-        <span class='tm-caps text-quiet'>Set in</span>,
+        <span class='caps text-quiet'>Set in</span>,
         ...palette.USES[token].map(use => <span class={PARTS().use()}>{use}</span>)
       ]
       : [<span class='text-quiet'>No role, mark, or series takes it.</span>]}

@@ -23,7 +23,7 @@ interface Dressed {
  * The switch's parts: the words saying what it turns, laid among the root's
  * own children, the track, ringed while the keyboard's focus stands on it,
  * and the thumb sliding along it. A switch lays its words in a row beside its
- * track unless it is a `tile`, which the widget's own sheet lays out. A switch
+ * track unless it is a `tile`, which the widget's own classes lay out. A switch
  * a widget does not dress sets its own track in the sunken ground, washed in
  * the widget's hue or the link's once it stands on, and its own thumb, sliding
  * to the far end in that hue, whereas a dressed one takes both from the
@@ -73,7 +73,7 @@ const PARTS = tv({
  *   dressed : The classes the widget dresses the track and the thumb in, where
  *     it dresses them itself.
  *   on      : Whether the switch stands on.
- *   tile    : Whether the widget's own sheet lays the switch out as a tile.
+ *   tile    : Whether the widget's own classes lay the switch out as a tile.
  *   title   : The hint the switch shows under the pointer.
  */
 export const Switch = defineComponent({

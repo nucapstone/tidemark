@@ -3,6 +3,7 @@
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
 :root, :host {
   --tm-half: .2;
+  --tm-opacity-8: 8%;
   --tm-stroke-1: 1px;
   --tm-stroke-1\.75: 1.75px;
 }
@@ -42,7 +43,7 @@
 .tr-sea {
   fill: var(--tr-trace);
   stroke: none;
-  fill-opacity: .08;
+  fill-opacity: var(--tm-opacity-8);
 }
 
 .tr-halo {

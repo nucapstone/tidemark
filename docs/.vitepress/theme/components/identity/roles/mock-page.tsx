@@ -7,7 +7,7 @@ import { DEPTHS }            from '../../../../lib/shared/front/contours/schemas
 import * as palette          from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }           from '../../../../lib/shared/identity/schemas.ts'
 import { SECTIONS }          from '../../../../lib/shared/site/registries.ts'
-import { MARKS }             from '../../../shared/marks.ts'
+import { MARKS }             from '../../../shared/marks.tsx'
 
 /**
  * How the marker lays itself on a part of the page, behind its words, across
@@ -50,7 +50,7 @@ const PARTS = tv({
     mock    : 'overflow-hidden rounded-6 border border-rule bg-page text-13/1.55 text-ink',
     nav     : 'flex items-center gap-8 border-b border-rule px-12 py-7',
     rule    : 'my-2 h-1',
-    scheme  : 'tm-caps ml-auto text-9.6 text-quiet',
+    scheme  : 'ml-auto caps text-9.6 text-quiet',
     sheer   : 'absolute inset-y-7 right-10 left-19/50 grid items-center rounded-4 px-9 text-11.5 ring-1 ring-rule',
     side    : 'grid content-start gap-4 border-r border-rule p-10 text-11',
     title   : 'flex items-center gap-6 font-title text-15/1.2 font-400',

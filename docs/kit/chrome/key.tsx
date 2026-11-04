@@ -62,7 +62,7 @@ export const markKey = (corner: string, marks: readonly Named[]): VNode => (
         style={{ '--tm-mark-ink': one.ink, '--tm-mark-word': one.word }}
         tabindex={0}
       >
-        <span class='tm-caps tm-mark-key-name'>
+        <span class='caps tm-mark-key-name'>
           {one.shows ? <span class='visually-hidden'>{one.name}</span> : one.name}
           {one.shows}
         </span>

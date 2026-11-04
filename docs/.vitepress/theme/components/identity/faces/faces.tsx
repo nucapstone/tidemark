@@ -48,7 +48,7 @@ function facts(kind: faces.Kind): VNode {
   const face = faces.FACES[kind]
   return (
     <div class={PARTS.said()} key={kind}>
-      <span class='tm-caps'>{face.sets}</span>
+      <span class='caps'>{face.sets}</span>
       <a href={face.listing} rel='noreferrer' target='_blank'><code>{face.package}</code></a>
     </div>
   )

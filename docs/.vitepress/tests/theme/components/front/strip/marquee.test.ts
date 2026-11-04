@@ -15,13 +15,14 @@ const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'
 
 /**
- * The opacity the error frames' focus dims every mark it names to, read off
- * the rule that matches any mark carrying a role, whatever the role.
+ * The step of the opacity scale the error frames' focus dims every mark it
+ * names to, read off the rule that matches any mark carrying a role, whatever
+ * the role.
  */
 const FOCUSED = THEMED.rules
   .filter(rule => rule.names('tr-focus') && rule.attributes.length > 0)
   .find(rule => rule.attributes.every(({ value }) => value === undefined))!
-  .declared.find(one => one.name === 'opacity')!.amount!
+  .declared.find(one => one.name === 'opacity')!.reads[0]!.replace('--tm-opacity-', '')
 
 /**
  * What the strip's plate lays beneath its drawing, as its own style declares
@@ -154,7 +155,7 @@ describe('painting the strip again', () => {
 describe('the strip on the page', () => {
   test('sets the drawing on its plate and puts it on the browser’s clock', () => {
     const drawn = mount(Marquee)
-    expect(drawn.find('figure > div > svg').exists()).toBe(true)
+    expect(drawn.find('figure > div > svg.tr').exists()).toBe(true)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalled()
   })
 
@@ -192,7 +193,7 @@ describe('the sheer surface the strip lays', () => {
 
 describe('lighting an entry of the strip’s key', () => {
   test('dims every mark the key names by as much as the error frames’ focus dims', () => {
-    expect(mount(Marquee).get('figure > div').classes()).toContain(`**:data-dim:opacity-${Math.round(FOCUSED * 100)}`)
+    expect(mount(Marquee).get('figure > div').classes()).toContain(`**:data-dim:opacity-${FOCUSED}`)
   })
 
   test.for(strip.ENTRIES)('keeps every mark of %s whole while a reader points at it, and dims the rest', async (entry) => {

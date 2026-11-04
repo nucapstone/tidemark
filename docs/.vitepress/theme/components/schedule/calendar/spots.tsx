@@ -35,8 +35,8 @@ const EDGE = schedule.SWATH.outer / 1000
  */
 const PARTS = tv({
   slots: {
-    ends    : 'tm-caps mt-4 flex justify-between text-8.96 whitespace-nowrap text-quiet',
-    heading : 'tm-caps mb-8 block text-quiet',
+    ends    : 'mt-4 flex justify-between caps text-8.96 whitespace-nowrap text-quiet',
+    heading : 'mb-8 block caps text-quiet',
     spots   : 'border-t border-rule px-14 py-12',
     stage   : 'relative h-72',
 

@@ -1,3 +1,5 @@
+@reference '../../tailwind/site.css';
+
 /* The color a hex's swatch takes, which the markdown renderer sets on its code span, and the slots
    a drawing's frame reads, which the drawings' sheet declares, each registered so a rule reads it as
    a declared property. */
@@ -21,18 +23,12 @@
   font-weight : var(--tm-weight-400);
 }
 
-/* The small capitals every caption, label, and key name is set in, which the default
-   theme's code label, its copied notice, and the list of sources take as well. */
-.tm-caps,
+/* The default theme's code label, its copied notice, and the list of sources take the small capitals
+   the kit declares for every caption and label. */
 .vp-doc [class*='language-'] > span.lang,
 .vp-doc [class*='language-'] > button.copy.copied::before,
 .vp-doc [class*='language-'] > button.copy:hover.copied::before,
-.vp-doc .footnotes::before {
-  font-family    : var(--vp-font-family-mono);
-  font-size      : var(--tm-text-11\.2);
-  letter-spacing : var(--tm-tracking-0\.1);
-  text-transform : uppercase;
-}
+.vp-doc .footnotes::before { @apply caps; }
 
 /* The front page's hero stacks its parts in one centered column, the wordmark over the words
    beneath it. The wordmark is the hero's heading, so the default theme's own heading, empty

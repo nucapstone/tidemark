@@ -7,7 +7,7 @@ import { HOME }     from '../../../lib/shared/site/constants.ts'
 import { Contours } from '../front/contours/contours.tsx'
 import { Marquee }  from '../front/strip/marquee.tsx'
 import { opening }  from '../openings/openings.tsx'
-import { Wordmark } from '../../shared/marks.ts'
+import { Wordmark } from '../../shared/marks.tsx'
 
 /**
  * The front page's box, which stands above the water and clips what spills

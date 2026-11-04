@@ -14,7 +14,7 @@ import { besides } from '../../../lib/config/sources.ts'
 const SOURCES = tv({
   slots: {
     base   : 'mt-40 grid grid-cols-cards gap-12.8',
-    number : 'tm-caps text-quiet',
+    number : 'caps text-quiet',
     says   : 'm-0 text-12.8 text-quiet',
     title  : 'font-title text-15.68/1.25',
 

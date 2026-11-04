@@ -31,12 +31,12 @@ import { JOINED, ROWS } from '../../../lib/shared/tables/drawings.ts'
 const PARTS = tv({
   slots: {
     base    : 'tr @container mx-0 mt-22 mb-28',
-    count   : 'tm-caps text-quiet tabular-nums',
+    count   : 'caps text-quiet tabular-nums',
     drawn   : '*:size-46 max-48:*:size-34',
     file    : 'max-w-full justify-self-start text-12 wrap-anywhere text-ink',
-    group   : 'tm-caps col-span-full m-0 border-t border-rule px-16 pt-16 pb-8 text-quiet',
+    group   : 'col-span-full m-0 border-t border-rule px-16 pt-16 pb-8 caps text-quiet',
     head    : 'leading-normal',
-    heading : 'tm-caps pt-14 pr-12 pb-12 pl-16 text-quiet',
+    heading : 'pt-14 pr-12 pb-12 pl-16 caps text-quiet',
     heads   : 'col-span-full grid grid-cols-subgrid items-center border-b border-rule',
     index   : 'grid grid-cols-index overflow-hidden rounded-12 border border-rule bg-raised @max-600:grid-cols-indexed',
     join    : 'bg-transparent p-0 text-14.5 font-600 text-ink',

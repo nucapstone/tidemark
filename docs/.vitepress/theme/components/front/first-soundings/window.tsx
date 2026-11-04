@@ -24,7 +24,7 @@ import { type Held, LIVE } from './live.tsx'
  */
 const PARTS = tv({
   slots: {
-    alone   : 'tm-caps text-quiet',
+    alone   : 'caps text-quiet',
     base    : 'flex shrink-0 grow basis-auto flex-col overflow-hidden rounded-10 border edge-cashmere-text/50 on-sheer',
     field   : 'min-w-0 flex-1',
     hint    : 'm-0 min-h-line truncate text-14 leading-20 text-quiet',

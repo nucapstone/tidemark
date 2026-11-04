@@ -33,7 +33,7 @@ export const MARKING: InjectionKey<(key: string) => boolean> = Symbol('marking')
  */
 export const PARTS = tv({
   slots: {
-    caps    : 'tm-caps text-quiet',
+    caps    : 'caps text-quiet',
     drawing : 'tr block h-auto w-full',
     figure  : 'rounded-6 bg-raised px-10 py-6 text-20 tabular-nums',
     full    : 'col-span-2 @max-460:col-span-1',

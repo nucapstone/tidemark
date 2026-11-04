@@ -106,7 +106,7 @@ describe('the walk', () => {
   test('opens on the first piece and walks the whole kit with Back and Next, wrapping at either end', async () => {
     const walk = placed(KitCatalog)
     const [back, next] = walk.findAll('button.tm-button').slice(0, 2)
-    const head = (): string => walk.find('.tm-caps').text()
+    const head = (): string => walk.find('.caps').text()
     expect(head()).toBe(`1 of ${PIECES.length} · ${ENTRIES.controls.name}`)
     await back!.trigger('click')
     expect(head()).toBe(`${PIECES.length} of ${PIECES.length} · ${ENTRIES[PIECES.at(-1)!.entry].name}`)
@@ -126,7 +126,7 @@ describe('reaching through the walk', () => {
     await menu.trigger('pointerdown')
     await walk.find('figure > div:nth-of-type(3)').trigger('pointerleave')
     await after(PAUSES.reach)
-    expect([walk.find('.tm-caps').text(), walk.find('section').attributes('aria-label')])
+    expect([walk.find('.caps').text(), walk.find('section').attributes('aria-label')])
       .toStrictEqual([`${at + 1} of ${PIECES.length} · ${ENTRIES.controls.name}`, pieceOf('menu').name])
   })
 })

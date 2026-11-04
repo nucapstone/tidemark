@@ -79,7 +79,7 @@ const PARTS = tv({
     foot   : 'flex justify-end',
     height : 'font-numerals text-10',
     line   : 'fill-none stroke-2.4',
-    name   : 'tm-caps min-w-0 truncate text-quiet duration-move group-on:text-ink motion-safe:transition-colors',
+    name   : 'min-w-0 truncate caps text-quiet duration-move group-on:text-ink motion-safe:transition-colors',
     nib    : 'stroke-1.5',
     other  : 'pen-grid stroke-1.2 opacity-60',
     own    : 'fill-none stroke-2',

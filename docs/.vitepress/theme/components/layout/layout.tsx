@@ -5,7 +5,7 @@ import { type VNode, defineAsyncComponent } from 'vue'
 import { CLOSING_KEY } from '../../../lib/config/openings.ts'
 import { NotFound }    from '../orbit/not-found.tsx'
 import { opening }     from '../openings/openings.tsx'
-import { MARKS }       from '../../shared/marks.ts'
+import { MARKS }       from '../../shared/marks.tsx'
 
 /**
  * The switch that holds and plays the drawings, loaded as a chunk of its own.

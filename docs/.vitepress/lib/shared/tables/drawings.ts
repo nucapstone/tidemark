@@ -125,7 +125,7 @@ const monthly = (from: number, to: number): number => mean(svg.sampled(from, to,
  * A drawing of one row of a table, its marks painted as every drawing's are.
  */
 const row = (children: readonly string[]): string =>
-  svg.root([0, 0, W, H], { 'aria-hidden': 'true', 'class': 'tr tm-row' }, children)
+  svg.root([0, 0, W, H], { 'aria-hidden': 'true', 'class': 'tr' }, children)
 
 /**
  * A nadir track curving down the drawing, a point on each of its lines, the

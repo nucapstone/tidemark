@@ -1,5 +1,13 @@
 {
-    "formula"     : 1.21,
+    "formula": 1.21,
+
+    "below": {
+        "40" : "(width < 40rem)",
+        "48" : "(width < 48rem)",
+        "60" : "(width < 60rem)",
+        "80" : "(width < 80rem)"
+    },
+
     "breakpoints" : [40, 48, 60, 80],
     "containers"  : [380, 460, 480, 520, 600, 640, 660],
 
@@ -37,7 +45,7 @@
         0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
     ],
 
-    "enlargements" : [15, 40, 108, 110, 125, 130, 170, 180],
+    "enlargements" : [15, 40, 50, 100, 108, 110, 125, 130, 170, 180],
     "fits"         : {"sample": {"share": 4.6, "size": 27}},
     "glide"        : [0.32, 0.72, 0, 1],
 
@@ -125,10 +133,10 @@
     },
 
     "opacities": [
-        0, 7, 10, 12, 16, 18, 20,
-        22, 25, 28, 30, 32, 35,
-        38, 40, 45, 50, 55, 60,
-        62, 70, 75, 85, 90, 100
+        0, 7, 8, 10, 12, 13, 15, 16,
+        17, 18, 20, 22, 25, 26, 28, 30,
+        32, 35, 38, 40, 45, 50, 55, 60,
+        62, 70, 75, 80, 85, 90, 100
     ],
 
     "pauses": {
@@ -339,11 +347,15 @@
         "opacity-10"      : "10%",
         "opacity-100"     : "100%",
         "opacity-12"      : "12%",
+        "opacity-13"      : "13%",
+        "opacity-15"      : "15%",
         "opacity-16"      : "16%",
+        "opacity-17"      : "17%",
         "opacity-18"      : "18%",
         "opacity-20"      : "20%",
         "opacity-22"      : "22%",
         "opacity-25"      : "25%",
+        "opacity-26"      : "26%",
         "opacity-28"      : "28%",
         "opacity-30"      : "30%",
         "opacity-32"      : "32%",
@@ -358,11 +370,14 @@
         "opacity-7"       : "7%",
         "opacity-70"      : "70%",
         "opacity-75"      : "75%",
+        "opacity-8"       : "8%",
+        "opacity-80"      : "80%",
         "opacity-85"      : "85%",
         "opacity-90"      : "90%",
         "opened"          : "0.96",
         "orbit"           : "min(100%, 560px)",
         "page"            : "light-dark(var(--tm-ground), var(--tm-dark))",
+        "pane"            : "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)",
         "parted"          : "0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.22)",
         "pause-aim"       : "450ms",
         "pause-beat"      : "150ms",
@@ -442,6 +457,7 @@
         "ruled":
             "0 0 0 var(--tm-stroke-1) var(--tm-hue), inset 0 0 0 var(--tm-stroke-1) var(--tm-hue)",
 
+        "scale-100"       : "100%",
         "scale-108"       : "108%",
         "scale-110"       : "110%",
         "scale-125"       : "125%",
@@ -450,6 +466,7 @@
         "scale-170"       : "170%",
         "scale-180"       : "180%",
         "scale-40"        : "40%",
+        "scale-50"        : "50%",
         "schedule-chip"   : "calc(var(--tm-schedule-side) - 2 * var(--tm-space-14))",
         "schedule-side"   : "256px",
         "sea"             : "min(42%, 236px)",
@@ -915,6 +932,7 @@
         "marked"      :
             "inset 0 0 0 var(--tm-flood) color-mix(in srgb, var(--tm-hue) var(--tm-share-14), transparent)",
         "miniature"   : "0 6px 16px -12px rgb(0 0 0 / 0.5)",
+        "pane"        : "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)",
         "parted"      : "0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.22)",
         "picked"      :
             "0 var(--tm-space-2) var(--tm-space-8) calc(-1 * var(--tm-space-4)) color-mix(in srgb, var(--tm-ink) var(--tm-share-40), transparent), inset 0 0 0 var(--tm-stroke-1\\.5) var(--tm-hue)",
@@ -945,8 +963,7 @@
         "turned"      :
             "0 0 0 var(--tm-stroke-1\\.5) var(--tm-link), 0 8px 18px -12px rgb(0 0 0 / 0.55)",
         "well"        :
-            "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 var(--tm-rule)",
-        "window"      : "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)"
+            "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 var(--tm-rule)"
     },
 
     "trackings" : [0, 0.01, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12],

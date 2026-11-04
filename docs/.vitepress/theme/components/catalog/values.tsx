@@ -33,7 +33,7 @@ const PARTS = tv({
   slots: {
     along   : 'grid gap-6',
     bar     : 'flex h-8 gap-3',
-    caption : 'tm-caps m-0 flex items-center gap-10 text-quiet',
+    caption : 'm-0 flex items-center gap-10 caps text-quiet',
     foot    : 'tm-card-well',
     held    : 'tm-stamp mr-2 self-center px-5 pt-3 pb-2 text-9.5',
     keys    : 'm-0 grid list-none gap-1 p-0 *:m-0',
@@ -67,7 +67,7 @@ const PARTS = tv({
     ],
 
     town: [
-      'tm-caps absolute top-18 text-10 whitespace-nowrap text-quiet motion-safe:transition-opacity',
+      'absolute top-18 caps text-10 whitespace-nowrap text-quiet motion-safe:transition-opacity',
       'data-faded:opacity-20 data-here:text-ink motion-safe:duration-fade max-40:hidden'
     ]
   },

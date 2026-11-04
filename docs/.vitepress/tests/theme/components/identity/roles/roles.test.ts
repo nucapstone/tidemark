@@ -38,7 +38,7 @@ describe('the roles’ deck', () => {
 
   test('opens on the first role, saying what it colors, with every other card inert', () => {
     const widget = rolled()
-    expect(widget.get('[data-pagination-root] .tm-caps').text()).toBe(`1 of ${PAGED.length} · ${PAGED[0]!.role}`)
+    expect(widget.get('[data-pagination-root] .caps').text()).toBe(`1 of ${PAGED.length} · ${PAGED[0]!.role}`)
     expect(shown(widget)).toContain(PAGED[0]!.says)
     expect(widget.findAll('[data-placing][inert]')).toHaveLength(PAGED.length - 1)
   })

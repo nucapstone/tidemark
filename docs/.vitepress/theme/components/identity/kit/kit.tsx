@@ -23,7 +23,7 @@ const PARTS = tv({
     group  : 'grid content-start gap-6',
     head   : 'flex flex-wrap items-center justify-between gap-x-12 gap-y-8',
     how    : 'm-0 text-15/1.55 text-quiet',
-    name   : 'tm-caps',
+    name   : 'caps',
     rail   : 'flex flex-wrap gap-x-20 gap-y-10',
     stage  : '@container relative rounded-8 bg-sunken p-20 @max-460:p-12',
     turns  : 'flex gap-6',
@@ -61,7 +61,7 @@ const HOW = 'Back and Next walk the whole kit one piece at a time, and the scene
  */
 const heading = (walk: UseCycleListReturn<string>, held: Walked): VNode => (
   <div class={PARTS.head()}>
-    <span class='tm-caps'>{`${walk.index.value + 1} of ${PIECES.length} · ${ENTRIES[held.entry].name}`}</span>
+    <span class='caps'>{`${walk.index.value + 1} of ${PIECES.length} · ${ENTRIES[held.entry].name}`}</span>
     <span class={PARTS.turns()}>
       <button class='tm-button' onClick={() => { walk.prev() }} type='button'><span aria-hidden='true'>← </span>Back</button>
       <button class='tm-button' onClick={() => { walk.next() }} type='button'>Next<span aria-hidden='true'> →</span></button>

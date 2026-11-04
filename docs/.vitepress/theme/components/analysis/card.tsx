@@ -26,7 +26,7 @@ const PARTS = tv({
     count  : 'ml-auto inline-flex items-center gap-3.2 pl-8 font-numerals text-11.52 whitespace-nowrap text-quiet',
     dot    : 'solid-hue',
     glyph  : 'block size-12 pen-hue stroke-1.4',
-    label  : 'tm-caps min-w-62.4',
+    label  : 'min-w-62.4 caps',
     link   : 'flex items-baseline gap-7.2',
     links  : 'tm-card-well grid gap-7.2 px-12.8 pt-8.8 pb-10.4',
     name   : 'font-800 -tracking-0.01',
@@ -36,7 +36,7 @@ const PARTS = tv({
     sig    : 'min-w-0 font-numerals text-13.76 wrap-anywhere',
     staff  : 'inline-grid shrink-0 gap-2',
     tick   : 'h-2 w-8 rounded-1 bg-rule data-on:w-12 data-on:bg-hue',
-    tag    : 'tm-caps ml-auto rounded-4 elevated-hue/22 px-6.4 py-0.8'
+    tag    : 'ml-auto rounded-4 elevated-hue/22 px-6.4 py-0.8 caps'
   }
 })
 const TOWARD: Readonly<Record<Side, string>> = { from: 'above', into: 'below' }

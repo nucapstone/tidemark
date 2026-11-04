@@ -2,13 +2,13 @@ import { useMediaQuery, useResizeObserver }                            from '@vu
 import { type DefaultTheme, useData }                                  from 'vitepress'
 import { type Ref, type VNode, defineComponent, reactive, ref, useId } from 'vue'
 
-import { FRONT_KEY, type Front }   from '../../../../lib/shared/site/content-schemas.ts'
-import { SOUNDINGS, type Sounded } from '../../../../lib/shared/front/plate/schemas.ts'
-import { openerOf }                from '../../../../lib/shared/site/routes.ts'
-import type { Held }               from './live.tsx'
-import { sounding, useRising }     from './rising.ts'
-import { rungOf, staffOf }         from './staff.tsx'
-import * as windowing              from './window.tsx'
+import { FRONT_KEY, type Front }            from '../../../../lib/shared/site/content-schemas.ts'
+import { SOUNDINGS, STACKED, type Sounded } from '../../../../lib/shared/front/plate/schemas.ts'
+import { openerOf }                         from '../../../../lib/shared/site/routes.ts'
+import type { Held }                        from './live.tsx'
+import { sounding, useRising }              from './rising.ts'
+import { rungOf, staffOf }                  from './staff.tsx'
+import * as windowing                       from './window.tsx'
 
 /**
  * Where each key a rung takes moves the water from the section at `index`,
@@ -108,7 +108,7 @@ export const FirstSoundings = defineComponent({
     const staff                  = ref<HTMLElement>()
     const water                  = ref<SVGSVGElement>()
     const id                     = useId()
-    const stacked                = useMediaQuery('(width < 60rem)')
+    const stacked                = useMediaQuery(STACKED)
     const touch                  = useMediaQuery('(hover: none)')
     const rising                 = useRising(staff, water, at, () =>
       stacked.value ? 0 : windowing.unstretched(framed.value!))

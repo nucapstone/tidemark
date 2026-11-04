@@ -17,7 +17,7 @@ import { type Role, mockPage } from './mock-page.tsx'
 const PARTS = tv({
   slots: {
     arrow  : 'size-0 border-y-4.5 border-y-transparent',
-    edge   : 'tm-caps pointer-events-none absolute bottom-8 rounded-3 bg-elevated px-6 py-2 text-ink',
+    edge   : 'pointer-events-none absolute bottom-8 rounded-3 bg-elevated px-6 py-2 caps text-ink',
     handle : 'pointer-events-none absolute inset-y-0 -ml-1 w-2 bg-elevated shadow-parted',
     over   : 'absolute inset-0',
     seam   : 'group/seam relative cursor-ew-resize select-none',

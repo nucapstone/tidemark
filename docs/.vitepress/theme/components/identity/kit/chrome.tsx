@@ -34,7 +34,7 @@ const READINGS = [
  * reader reaches for.
  */
 const standings = (lit?: string): VNode => (
-  <figure class='tm-keyed m-0' style={{ '--tm-keyed-joins': STANDINGS.length }}>
+  <figure class='m-0'>
     {keyTiles(STANDINGS.map(standing => ({
       drawn : coast.keyMark(standing),
       entry : standing,
@@ -74,7 +74,7 @@ const folded = (): VNode | null => everyValue(() => [
  */
 const carded = (card: Card<Placed>): VNode => card.shown(held => (
   <div {...card.seated} {...card.kept} style={{ '--tm-card-hue': hueOf(gauges.toneOf(held.kind)) }}>
-    <p class='tm-caps tm-card-band m-0 px-12 pt-8 pb-6'>{`${gauges.nameOf(held.kind)} gauge`}</p>
+    <p class='caps tm-card-band m-0 px-12 pt-8 pb-6'>{`${gauges.nameOf(held.kind)} gauge`}</p>
     <p class='m-0 px-12 pt-8 pb-6 text-16'>{held.site[0]!.name}</p>
     <p class='tm-card-well m-0 px-12 py-8'><code>{held.site[0]!.station}</code></p>
   </div>

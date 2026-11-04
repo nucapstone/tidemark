@@ -52,6 +52,16 @@ const COINS = 'li a:not(.tr-disk-link)'
 const mounted = () =>
   mount(Team, { slots: { default: () => h('p', { class: 'said' }, 'Advised by a professor.') } })
 
+describe('a teammate’s coin', () => {
+  test('hides each face from behind and sets the back face turned, so the coin turns over onto its back', () => {
+    const turning  = mounted().findAll('.transform-3d .transform-3d')
+    const carrying = (name: string): boolean[][] =>
+      turning.map(turn => [...turn.element.children].map(face => face.classList.contains(name)))
+    expect(carrying('backface-hidden')).toStrictEqual(parties.TEAMMATES.map(() => [true, true]))
+    expect(carrying('rotate-y-180')).toStrictEqual(parties.TEAMMATES.map(() => [false, true]))
+  })
+})
+
 describe('the team’s badge', () => {
   test('stamps the address the site publishes at under the badge’s wordmark', () => {
     expect(mounted().get('.tr-disk-address').text()).toBe(SAID.address.toUpperCase())

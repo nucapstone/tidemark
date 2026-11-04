@@ -6,7 +6,7 @@ import { ticking }      from '../../../../lib/shared/drawing/frames.ts'
 import { of }           from '../../../../lib/shared/drawing/paint.ts'
 import * as palette     from '../../../../lib/shared/identity/palette.ts'
 import { SECTIONS }     from '../../../../lib/shared/site/registries.ts'
-import { MARKS }        from '../../../shared/marks.ts'
+import { MARKS }        from '../../../shared/marks.tsx'
 import { MotionSwitch } from '../../layout/motion.tsx'
 import { HUES, PARTS, type Scened, stepping, useParts } from './parts.tsx'
 

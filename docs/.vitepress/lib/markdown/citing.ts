@@ -124,8 +124,8 @@ export function captionMark(md: MarkdownRenderer): void {
     for (const opens of opened.toReversed()) {
       const closes = state.tokens.findIndex((token, index) => index > opens && captioning(token, true))
       for (const [index, token] of state.tokens.slice(opens, closes).entries()) {
-        if (token.type === 'paragraph_open' && !token.hidden) token.attrSet('class', 'tm-caps tm-caption-label')
-        if (token.type === 'bullet_list_open') token.attrSet('class', 'tm-caps tm-caption-list')
+        if (token.type === 'paragraph_open' && !token.hidden) token.attrSet('class', 'caps tm-caption-label')
+        if (token.type === 'bullet_list_open') token.attrSet('class', 'caps tm-caption-list')
         if (token.type === 'list_item_open') token.attrSet('class', CITE_NAMED)
         if (token.type === 'inline' && state.tokens[opens + index - 1]!.hidden) sourced(token, state.Token)
       }

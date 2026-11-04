@@ -6,7 +6,7 @@ import { HOME }       from '../../../../lib/shared/site/constants.ts'
 import { Contours }   from '../../../../theme/components/front/contours/contours.tsx'
 import { Marquee }    from '../../../../theme/components/front/strip/marquee.tsx'
 import { Home }       from '../../../../theme/components/layout/home.tsx'
-import { Wordmark }   from '../../../../theme/shared/marks.ts'
+import { Wordmark }   from '../../../../theme/shared/marks.tsx'
 import { declaredBy } from '../../../common/sheet/declared.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.

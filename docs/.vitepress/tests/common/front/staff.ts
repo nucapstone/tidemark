@@ -87,7 +87,7 @@ export function staffed(
  * The section whose name the lit row carries.
  */
 export const lit = (staff: VueWrapper): string[] =>
-  staff.findAll(`${sounding('row')}[data-on] .tm-caps`).map(on => on.text())
+  staff.findAll(`${sounding('row')}[data-on] .caps`).map(on => on.text())
 
 /**
  * How tall the staff has set each section's row.

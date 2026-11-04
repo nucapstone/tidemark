@@ -29,11 +29,11 @@ const PARTS = tv({
     facts  : 'm-0 grid grid-cols-facts items-baseline gap-x-9.6 gap-y-2.4 px-12.8 py-9.6 text-11.52',
     frame  : 'relative',
     key    : 'right-11.2 bottom-chart-key',
-    label  : 'tm-caps text-quiet',
+    label  : 'caps text-quiet',
     map    : 'relative rounded-8 border border-rule bg-sunken p-8',
     name   : 'tm-card-band block px-12.8 pt-8 pb-6.4 font-title text-15.2 text-hue-text',
     plate  : 'wide-children',
-    rest   : 'tm-caps text-center text-quiet',
+    rest   : 'text-center caps text-quiet',
     says   : 'tm-card-well m-0 px-12.8 py-8.8 text-12.16 text-quiet',
     value  : 'm-0 wrap-anywhere text-ink',
     where  : 'tm-card-band block px-12.8 pb-8.8'

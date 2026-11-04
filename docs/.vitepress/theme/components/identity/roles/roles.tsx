@@ -34,7 +34,7 @@ const PARTS = tv({
     card   : 'tm-card col-start-1 row-start-1 grid grid-rows-banded text-14.4/1.55',
     line   : 'grid grid-cols-sampled items-center gap-10 border-l-2 border-hue py-4 pl-10',
     patch  : 'size-3/5 rounded-4 ring-1 ring-rule',
-    ratio  : 'tm-caps rounded-pill border px-7 py-4 leading-1 whitespace-nowrap',
+    ratio  : 'rounded-pill border px-7 py-4 caps leading-1 whitespace-nowrap',
     rows   : 'mt-4 grid gap-6',
     sample : 'grid h-28 place-items-center rounded-4 bg-page text-ink ring-1 ring-rule',
     says   : 'grid gap-8 px-14 pt-12 pb-13 text-quiet',
@@ -75,8 +75,8 @@ const card = ({ role, says }: Meaning, placing: Placing, moved: boolean): VNode 
     style={{ '--tm-card-hue': palette.swatch(role) }}
   >
     <div class={PARTS().band()}>
-      <span class='tm-caps'>{role}</span>
-      <span class='tm-caps ml-auto'>{kindOf(role)}</span>
+      <span class='caps'>{role}</span>
+      <span class='caps ml-auto'>{kindOf(role)}</span>
     </div>
     <div class={PARTS().says()}>
       <p class='m-0'>{says}</p>
@@ -98,7 +98,7 @@ const kindOf = (role: Role): string =>
  */
 const line = (role: Role, scheme: palette.Scheme): VNode => (
   <div class={PARTS().line()} data-line={scheme} style={{ '--tm-hue': palette.swatchUnder(WIDGETS.roles.marker.hue, scheme) }}>
-    <span class='tm-caps'>{scheme}</span>
+    <span class='caps'>{scheme}</span>
     <span class={PARTS().sample()} style={palette.scopedTo(scheme)}>{sample(role)}</span>
     <code class='justify-self-start'>{takes(role, scheme)}</code>
     {kindOf(role) === 'text' ? ratio(role as palette.RoleName, scheme) : <span />}

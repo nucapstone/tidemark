@@ -17,14 +17,14 @@ import type { Reading }      from './reading.ts'
  */
 const PARTS = tv({
   slots: {
-    count : 'tm-caps col-span-full text-quiet',
+    count : 'col-span-full caps text-quiet',
     rail  : 'absolute inset-x-0 top-16 bottom-auto h-1.4 bg-rule',
     strip : 'grid grid-cols-mark items-center gap-x-12 gap-y-4 border-b border-rule px-14 pt-4 pb-8',
     tick  : 'absolute rounded-1',
     track : 'relative mx-14 h-34 cursor-pointer',
 
     play: [
-      'tm-caps min-w-80 cursor-pointer rounded-pill border border-rule bg-raised px-11 py-5 text-link hover:border-link',
+      'min-w-80 cursor-pointer rounded-pill border border-rule bg-raised px-11 py-5 caps text-link hover:border-link',
       'motion-safe:transition-colors motion-safe:duration-hover'
     ],
 

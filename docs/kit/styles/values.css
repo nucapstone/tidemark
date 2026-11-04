@@ -81,6 +81,8 @@
   --tm-em-34: 34em;
   --tm-scale-15: 15%;
   --tm-scale-40: 40%;
+  --tm-scale-50: 50%;
+  --tm-scale-100: 100%;
   --tm-scale-108: 108%;
   --tm-scale-110: 110%;
   --tm-scale-125: 125%;
@@ -104,13 +106,18 @@
   --tm-leading-1\.75: 1.75;
   --tm-opacity-0: 0%;
   --tm-opacity-7: 7%;
+  --tm-opacity-8: 8%;
   --tm-opacity-10: 10%;
   --tm-opacity-12: 12%;
+  --tm-opacity-13: 13%;
+  --tm-opacity-15: 15%;
   --tm-opacity-16: 16%;
+  --tm-opacity-17: 17%;
   --tm-opacity-18: 18%;
   --tm-opacity-20: 20%;
   --tm-opacity-22: 22%;
   --tm-opacity-25: 25%;
+  --tm-opacity-26: 26%;
   --tm-opacity-28: 28%;
   --tm-opacity-30: 30%;
   --tm-opacity-32: 32%;
@@ -124,6 +131,7 @@
   --tm-opacity-62: 62%;
   --tm-opacity-70: 70%;
   --tm-opacity-75: 75%;
+  --tm-opacity-80: 80%;
   --tm-opacity-85: 85%;
   --tm-opacity-90: 90%;
   --tm-opacity-100: 100%;
@@ -415,6 +423,7 @@
   --tm-looked: 0 0 0 var(--tm-stroke-2) var(--tm-raised), 0 0 0 var(--tm-stroke-3\.5) var(--tm-apricot-shown);
   --tm-marked: inset 0 0 0 var(--tm-flood) color-mix(in srgb, var(--tm-hue) var(--tm-share-14), transparent);
   --tm-miniature: 0 6px 16px -12px rgb(0 0 0 / 0.5);
+  --tm-pane: 0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift);
   --tm-parted: 0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.22);
   --tm-picked: 0 var(--tm-space-2) var(--tm-space-8) calc(-1 * var(--tm-space-4)) color-mix(in srgb, var(--tm-ink) var(--tm-share-40), transparent), inset 0 0 0 var(--tm-stroke-1\.5) var(--tm-hue);
   --tm-railed: inset var(--tm-stroke-2) 0 0 var(--tm-link), 0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift);
@@ -433,7 +442,6 @@
   --tm-turn: 0 0 0 var(--tm-stroke-1) var(--tm-rule), 0 8px 18px -12px rgb(0 0 0 / 0.55);
   --tm-turned: 0 0 0 var(--tm-stroke-1\.5) var(--tm-link), 0 8px 18px -12px rgb(0 0 0 / 0.55);
   --tm-well: inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 var(--tm-rule);
-  --tm-window: 100vw;
   --tm-content-aim: '\203A';
   --tm-content-away: ' \2197';
   --tm-content-caret: '\25BE';
@@ -481,6 +489,7 @@
   --tm-three-lines: calc(3lh + var(--tm-space-8));
   --tm-two-lines: calc(2lh + var(--tm-space-4));
   --tm-under-bar: calc(var(--vp-nav-height) + var(--tm-space-10));
+  --tm-window: 100vw;
   --tm-wordmark: min(512px, 86%);
   --tm-dash-bench: 2 3;
   --tm-dash-branch: 3 4;

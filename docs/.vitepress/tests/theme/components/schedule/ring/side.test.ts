@@ -62,7 +62,7 @@ describe('the whole network', () => {
   test('opens the map, with the key to the marks it draws in the map’s corner', () => {
     const map = mount(RingMap)
     expect(map.get('.tm-menu-chip .tm-menu-prompt').text()).toBe('Choose a gauge…')
-    expect(map.findAll('.tm-mark-key-name').map(name => name.element.firstChild!.textContent))
+    expect(map.findAll('[data-keyed] .tm-mark-key-name').map(name => name.element.firstChild!.textContent))
       .toStrictEqual(['Anchor', 'Target', 'Retired', 'Half swath'])
     expect(map.find('[data-close]').exists()).toBe(false)
     expect(map.find('[data-column] .tm-mark-key').exists()).toBe(false)

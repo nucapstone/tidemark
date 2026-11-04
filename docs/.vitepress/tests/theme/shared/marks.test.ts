@@ -8,7 +8,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import logo                from '../../../../assets/logo.svg?raw'
-import { MARKS, Wordmark } from '../../../theme/shared/marks.ts'
+import { MARKS, Wordmark } from '../../../theme/shared/marks.tsx'
 import { test }            from '../../common/harness/mounting.ts'
 import { Sheet }           from '../../common/sheet/sheet.ts'
 

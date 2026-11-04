@@ -23,10 +23,10 @@ const PARTS = tv({
   slots: {
     date  : 'absolute top-3 left-5 font-numerals text-9.92 leading-12',
     grid  : 'grid grid-cols-week gap-calendar-gap px-14 pb-10 @max-480:grid-cols-weekly @max-480:gap-calendar-gap-narrow @max-480:px-8',
-    opens : 'tm-caps absolute top-4 right-4 text-8.96 leading-10 tracking-0.06 text-quiet',
-    turn  : 'tm-caps pt-4 text-9.6 leading-12 text-ink',
+    opens : 'absolute top-4 right-4 caps text-8.96 leading-10 tracking-0.06 text-quiet',
+    turn  : 'pt-4 caps text-9.6 leading-12 text-ink',
     word  : '@max-480:hidden',
-    year  : 'tm-caps self-end pb-5 text-9.6 leading-12 text-ink',
+    year  : 'self-end pb-5 caps text-9.6 leading-12 text-ink',
 
     day  : 'relative grid h-calendar-day items-end justify-items-center rounded-4 pb-3 @max-480:h-calendar-day-narrow',
     look : [
@@ -34,7 +34,7 @@ const PARTS = tv({
       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link',
       'motion-safe:transition motion-safe:duration-hover @max-480:size-20 @max-480:text-8'
     ],
-    weekday : 'tm-caps pb-4 text-center text-quiet',
+    weekday : 'pb-4 text-center caps text-quiet',
     weeks   : [
       'col-span-full grid h-weeks grid-cols-subgrid gap-calendar-gap *:translate-y-slid',
       '@max-480:h-weeks-narrow @max-480:gap-calendar-gap-narrow @max-480:*:translate-y-slid-narrow'

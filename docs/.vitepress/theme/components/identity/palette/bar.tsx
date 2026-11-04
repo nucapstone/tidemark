@@ -79,8 +79,8 @@ export function bar(barred: Barred, token: palette.PaletteName, color: palette.D
         />
       </div>
       <div class={parts.ends()}>
-        <span class='tm-caps'>Black</span>
-        <span class='tm-caps'>White</span>
+        <span class='caps'>Black</span>
+        <span class='caps'>White</span>
       </div>
     </div>
   )

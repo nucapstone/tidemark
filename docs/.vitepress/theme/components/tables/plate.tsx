@@ -19,7 +19,7 @@ import { JOINED, ROWS }                  from '../../../lib/shared/tables/drawin
 const PARTS = tv({
   slots: {
     base    : 'tr @container mx-0 mt-16 mb-20',
-    caps    : 'tm-caps m-0 text-quiet',
+    caps    : 'm-0 caps text-quiet',
     code    : 'bg-transparent p-0 text-12',
     drawing : 'wide-children *:rounded-10 *:border *:border-rule *:bg-page',
     joins   : 'mt-4 text-14/1.4 text-pretty text-quiet',

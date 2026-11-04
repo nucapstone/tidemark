@@ -615,6 +615,12 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     card on the roles' page.
     """
 
+    pane: str = "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)"
+    """
+    The edge and the shadow a window drawn on the page casts, such as the
+    install's terminal.
+    """
+
     parted: str = "0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.22)"
     """
     The faint ring that sets the roles' seam apart from both pages.
@@ -760,12 +766,6 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     )
     """
     The shadow a card's foot sinks into.
-    """
-
-    window: str = "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)"
-    """
-    The edge and the shadow a window drawn on the page casts, such as the
-    install's terminal.
     """
 
     @property
@@ -1041,9 +1041,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     enlargements: Annotated[Scale, Scaled("scale", "%")]
     """
-    The sizes in percent a mark grows to about its own center, such as a
-    grip a pointer reaches or a number a phone's plate would shrink past
-    reading.
+    The sizes in percent a mark takes about its own center, such as a grip a
+    pointer reaches, a number a phone's plate would shrink past reading, or
+    the half size an icon grows from.
     """
 
     leadings: Annotated[Scale, Scaled("leading", "")]
@@ -1053,8 +1053,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     opacities: Annotated[Spacing, Scaled("opacity", "%")]
     """
-    The opacities in percent a mark stands at while it gives way to another,
-    such as each mark the strip's key names but the entry a reader points at.
+    The opacities in percent a mark or a wash stands at, such as each mark the
+    strip's key names but the entry a reader points at, or the sea in a drawing.
     """
 
     radii: Annotated[Scale, Scaled("radius", "px")]
@@ -1601,6 +1601,16 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
         return ruled(declared, "@theme inline")
 
+    @computed_field
+    @property
+    def below(self) -> dict[str, str]:
+        """
+        Writes the width query that holds beneath each breakpoint, under the
+        breakpoint's width in rems, which a widget's script reads where its
+        classes read the `max-*` variant of the same step.
+        """
+        return {f"{width:g}": f"(width < {width:g}rem)" for width in self.breakpoints}
+
     @model_validator(mode="after")
     def fits_declared_sizes(self) -> Self:
         """
@@ -1668,16 +1678,16 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
                 0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
             ],
-            enlargements = [15, 40, 108, 110, 125, 130, 170, 180],
+            enlargements = [15, 40, 50, 100, 108, 110, 125, 130, 170, 180],
             leadings     = [
                 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35,
                 1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75
             ],
             opacities = [
-                0, 7, 10, 12, 16, 18, 20,
-                22, 25, 28, 30, 32, 35,
-                38, 40, 45, 50, 55, 60,
-                62, 70, 75, 85, 90, 100
+                0, 7, 8, 10, 12, 13, 15, 16,
+                17, 18, 20, 22, 25, 26, 28, 30,
+                32, 35, 38, 40, 45, 50, 55, 60,
+                62, 70, 75, 80, 85, 90, 100
             ],
             radii  = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 18, 20],
             shares = [

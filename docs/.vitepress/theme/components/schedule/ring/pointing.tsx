@@ -38,7 +38,7 @@ export const TAGS = tv({
       'motion-safe:animate-rises-hover'
     ],
     title : 'font-title text-14.72/1.2 text-balance text-ink',
-    under : 'tm-caps'
+    under : 'caps'
   },
 
   variants: {

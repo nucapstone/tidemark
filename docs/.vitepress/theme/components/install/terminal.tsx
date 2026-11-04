@@ -41,7 +41,7 @@ const PARTS = tv({
     light  : 'size-12 rounded-pill',
     lights : 'flex gap-7',
     title  : 'truncate text-center font-text text-14/1.4 font-500 text-quiet',
-    window : 'absolute flex flex-col overflow-hidden rounded-10 bg-vp-code shadow-window',
+    window : 'absolute flex flex-col overflow-hidden rounded-10 bg-vp-code shadow-pane',
 
     again: [
       'grid h-22 w-24 cursor-pointer place-items-center justify-self-end rounded-5 text-quiet hover:wash-ink/8 hover:text-ink',

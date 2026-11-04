@@ -215,13 +215,18 @@
   --leading-1\.75: var(--tm-leading-1\.75);
   --opacity-0: var(--tm-opacity-0);
   --opacity-7: var(--tm-opacity-7);
+  --opacity-8: var(--tm-opacity-8);
   --opacity-10: var(--tm-opacity-10);
   --opacity-12: var(--tm-opacity-12);
+  --opacity-13: var(--tm-opacity-13);
+  --opacity-15: var(--tm-opacity-15);
   --opacity-16: var(--tm-opacity-16);
+  --opacity-17: var(--tm-opacity-17);
   --opacity-18: var(--tm-opacity-18);
   --opacity-20: var(--tm-opacity-20);
   --opacity-22: var(--tm-opacity-22);
   --opacity-25: var(--tm-opacity-25);
+  --opacity-26: var(--tm-opacity-26);
   --opacity-28: var(--tm-opacity-28);
   --opacity-30: var(--tm-opacity-30);
   --opacity-32: var(--tm-opacity-32);
@@ -235,6 +240,7 @@
   --opacity-62: var(--tm-opacity-62);
   --opacity-70: var(--tm-opacity-70);
   --opacity-75: var(--tm-opacity-75);
+  --opacity-80: var(--tm-opacity-80);
   --opacity-85: var(--tm-opacity-85);
   --opacity-90: var(--tm-opacity-90);
   --opacity-100: var(--tm-opacity-100);
@@ -441,6 +447,8 @@
   --ring-width-9: var(--tm-stroke-9);
   --scale-15: var(--tm-scale-15);
   --scale-40: var(--tm-scale-40);
+  --scale-50: var(--tm-scale-50);
+  --scale-100: var(--tm-scale-100);
   --scale-108: var(--tm-scale-108);
   --scale-110: var(--tm-scale-110);
   --scale-125: var(--tm-scale-125);
@@ -1034,6 +1042,7 @@
   --shadow-looked: var(--tm-looked);
   --shadow-marked: inset 0 0 0 var(--tm-flood) color-mix(in srgb, var(--tm-hue) var(--tm-share-14), transparent);
   --shadow-miniature: var(--tm-miniature);
+  --shadow-pane: var(--tm-pane);
   --shadow-parted: var(--tm-parted);
   --shadow-picked: 0 var(--tm-space-2) var(--tm-space-8) calc(-1 * var(--tm-space-4)) color-mix(in srgb, var(--tm-ink) var(--tm-share-40), transparent), inset 0 0 0 var(--tm-stroke-1\.5) var(--tm-hue);
   --shadow-railed: var(--tm-railed);
@@ -1052,5 +1061,4 @@
   --shadow-turn: var(--tm-turn);
   --shadow-turned: var(--tm-turned);
   --shadow-well: var(--tm-well);
-  --shadow-window: var(--tm-window);
 }

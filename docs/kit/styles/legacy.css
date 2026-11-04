@@ -155,7 +155,7 @@
   stroke-width    : var(--tm-stroke-1\.5);
   stroke-linecap  : round;
   stroke-linejoin : round;
-  opacity         : 0.6;
+  opacity         : var(--tm-opacity-60);
   transition      : rotate var(--tm-time-move) var(--tm-glide);
 
   [data-state='open'] > & { rotate: 180deg; }
@@ -180,7 +180,7 @@
 
   &[data-state='open'] {
     clip-path      : inset(0 round var(--tm-radius-6));
-    opacity        : 1;
+    opacity        : var(--tm-opacity-100);
     pointer-events : auto;
   }
 }
@@ -306,7 +306,7 @@
   transition     : opacity var(--tm-time-fade) var(--tm-glide);
 }
 
-.tm-key-lit::before { opacity: 1; }
+.tm-key-lit::before { opacity: var(--tm-opacity-100); }
 
 /* A tile the keyboard's focus stands on rings in the full paint of its own marks. */
 .tm-key-tile:focus-visible {
@@ -314,13 +314,13 @@
 
   &::before {
     border  : var(--tm-stroke-2) solid var(--tm-key-hue);
-    opacity : 1;
+    opacity : var(--tm-opacity-100);
   }
 }
 
 /* The rest of the key dims its tiles' contents rather than the tiles, so each bubble keeps the water
    out from beneath its words. */
-.tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: 0.45; }
+.tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: var(--tm-opacity-45); }
 
 /* A phone sets the entries one beneath another, each well a square at its tile's left. */
 @media (width < 48rem) {
@@ -395,6 +395,6 @@
 }
 
 .tm-mark-key-row:is(:hover, :focus-visible) .tm-mark-key-name {
-  opacity   : 1;
+  opacity   : var(--tm-opacity-100);
   transform : translateY(-50%);
 }

@@ -23,7 +23,7 @@
   }
 
   @keyframes card-hidden {
-    from { opacity: 1; }
+    from { opacity: var(--tm-opacity-100); }
     to   { opacity: 0; }
   }
 

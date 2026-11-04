@@ -32,7 +32,7 @@ export const PARTS = tv({
     key      : 'stroke-grid',
     knob     : 'absolute top-1/2 size-14 -translate-1/2 rounded-8 bg-link ring-2 ring-raised focus-visible:focus-ring',
     label    : 'fill-quiet font-numerals text-11',
-    name     : 'tm-caps text-quiet',
+    name     : 'caps text-quiet',
     plate    : 'wide-children overflow-hidden rounded-8 border border-rule bg-raised',
     readout  : 'm-0 flex flex-wrap gap-x-24 gap-y-8 font-numerals text-13',
     ring     : 'pen-quiet dash-unknown',
@@ -40,14 +40,14 @@ export const PARTS = tv({
     spread   : 'pen-quiet dash-dotted',
     surfaces : 'col-span-full flex flex-wrap gap-x-14 gap-y-8',
     swot     : 'pen-ink stroke-2 dash-bench',
-    term     : 'tm-caps text-quiet',
+    term     : 'caps text-quiet',
     track    : 'relative col-span-full my-6 h-6 cursor-pointer rounded-3 bg-sunken',
     value    : 'font-numerals text-13 tabular-nums',
     wide     : 'pen-quiet stroke-2',
     worth    : 'm-0 tabular-nums',
 
     option: [
-      'tm-caps cursor-pointer rounded-12 border border-rule px-12 py-4 text-quiet',
+      'cursor-pointer rounded-12 border border-rule px-12 py-4 caps text-quiet',
       'duration-hover data-focus-visible:focus-ring motion-safe:transition-colors on:bg-tint on:text-link'
     ],
 

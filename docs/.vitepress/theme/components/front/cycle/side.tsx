@@ -18,11 +18,11 @@ import type { Counted, Said } from '../../../../lib/shared/front/cycle/said.ts'
  */
 const PARTS = tv({
   slots: {
-    band     : 'tm-caps -mx-18 my-0 wash-accent/15 px-18 pt-10 pb-14 text-ink scallop max-60:tracking-0.05',
-    caps     : 'tm-caps max-60:tracking-0.05',
+    band     : '-mx-18 my-0 wash-accent/15 px-18 pt-10 pb-14 caps text-ink scallop max-60:tracking-0.05',
+    caps     : 'caps max-60:tracking-0.05',
     card     : 'grid min-w-0 grid-cols-1 gap-11 overflow-hidden rounded-12 wash-accent/6 px-18 pt-0 pb-16 ringed-accent/18',
     count    : 'grid gap-2 text-quiet',
-    cut      : 'tm-caps block truncate max-60:tracking-0.05',
+    cut      : 'block truncate caps max-60:tracking-0.05',
     drawn    : 'wide-children *:max-w-full *:overflow-visible',
     figures  : 'font-numerals whitespace-pre tabular-nums',
     glyph    : '*:block *:size-28 *:max-w-full *:overflow-visible',
@@ -38,13 +38,13 @@ const PARTS = tv({
     stack    : 'grid gap-2',
     swapping : 'motion-safe:transition-opacity motion-safe:duration-hover',
     title    : 'line-clamp-2 font-title text-20/1.3 font-400 text-ink',
-    told     : 'tm-caps line-clamp-2 text-quiet',
+    told     : 'line-clamp-2 caps text-quiet',
     total    : 'flex h-20 items-baseline justify-between text-quiet',
     way      : 'flex min-w-0 items-center text-ink',
     words    : 'grid min-w-0 gap-2 text-quiet',
 
     line: [
-      'tm-caps m-0 flex items-center gap-8 overflow-hidden leading-20 text-quiet max-60:tracking-0.05',
+      'm-0 flex items-center gap-8 overflow-hidden caps leading-20 text-quiet max-60:tracking-0.05',
       '*:first:block *:first:min-w-0 *:first:flex-auto *:first:truncate'
     ]
   },

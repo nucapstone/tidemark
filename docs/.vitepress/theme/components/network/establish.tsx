@@ -26,7 +26,7 @@ const PARTS = tv({
   slots: {
     bar     : 'relative flex min-h-0 items-center justify-center overflow-hidden rounded-5 shadow-rim *:relative',
     base    : 'flex flex-col gap-8 select-none',
-    caps    : 'tm-caps',
+    caps    : 'caps',
     caption : 'm-0 text-center text-pretty text-quiet',
     column  : 'absolute flex w-26 flex-col gap-3',
     gauge   : 'relative w-58 flex-none',
@@ -249,7 +249,7 @@ export const EstablishZ = defineComponent({
                 ))}
               </Stack>
               <span {...grip.slider} {...grip.track} class={parts.grip()}>
-                <span aria-hidden='true' class={['tm-caps', parts.words()]} style={PLACED.words}>Drag the water</span>
+                <span aria-hidden='true' class={['caps', parts.words()]} style={PLACED.words}>Drag the water</span>
               </span>
             </div>
             {gauge(network.WAYS[way.value].known, bars)}

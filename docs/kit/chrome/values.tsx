@@ -44,7 +44,7 @@ export function aroundTable(words?: () => VNode[]): Around {
 export const everyValue = (words?: () => VNode[]): VNode | null => words
   ? (
     <details class='tm-values'>
-      <summary class='tm-caps'>{ring()}Every value as a table</summary>
+      <summary class='caps'>{ring()}Every value as a table</summary>
       {words()}
     </details>
   )

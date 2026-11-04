@@ -200,9 +200,13 @@ describe('the card’s chart', () => {
     expect(figure.getComponent(ColumnChart).props()).toMatchObject({ column: 'vendor', height: CATALOG.chart.wide, width: CATALOG.chart.full })
   })
 
-  test('draws the chart shorter on a phone', () => {
-    browser().setViewport({ width: 390 })
-    expect(placed().getComponent(ColumnChart).props('height')).toBe(CATALOG.chart.narrow)
+  test.each([
+    { height: CATALOG.chart.narrow, width: 390 },
+    { height: CATALOG.chart.narrow, width: 639 },
+    { height: CATALOG.chart.wide, width: 640 }
+  ])('draws the chart $height tall in a window $width wide, shorter beneath 40rem', ({ height, width }) => {
+    browser().setViewport({ width })
+    expect(placed().getComponent(ColumnChart).props('height')).toBe(height)
   })
 
   test('points at and holds the gauge the chart reports', async () => {

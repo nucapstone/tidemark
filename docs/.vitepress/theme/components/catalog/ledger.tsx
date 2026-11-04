@@ -23,7 +23,7 @@ import type { Inspection } from './inspection.ts'
  */
 const PARTS = tv({
   slots: {
-    caps     : 'tm-caps text-quiet',
+    caps     : 'caps text-quiet',
     count    : 'ml-auto font-numerals text-13 text-quiet tabular-nums',
     glyph    : 'size-15 flex-none fill-none stroke-current stroke-1.25 text-quiet group-data-lit:text-link',
     ledgered : 'grid grid-cols-1 gap-8',
@@ -53,7 +53,7 @@ const PARTS = tv({
     compound: 'inline-flex flex-wrap items-stretch gap-3 rounded-6 py-2 pr-2 inset-ring-1 inset-ring-rule',
 
     either: [
-      'tm-caps col-start-1 row-placed mr-8 justify-self-end text-quiet motion-safe:transition-colors',
+      'col-start-1 row-placed mr-8 justify-self-end caps text-quiet motion-safe:transition-colors',
       'data-lit:text-link motion-safe:duration-hover max-40:row-auto max-40:mt-4 max-40:mr-0 max-40:ml-12',
       'max-40:justify-self-start'
     ],

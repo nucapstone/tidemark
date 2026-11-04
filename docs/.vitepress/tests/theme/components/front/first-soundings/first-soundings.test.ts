@@ -25,13 +25,13 @@ vi.mock('../../../../../theme/components/front/first-soundings/live.tsx', () =>
 
 import { PAUSES } from '@tidemark/kit/drawing'
 
-import { RISE, SOUNDINGS }                            from '../../../../../lib/shared/front/plate/schemas.ts'
-import { openerOf }                                   from '../../../../../lib/shared/site/routes.ts'
-import { FRONT_KEY, type Front }                      from '../../../../../lib/shared/site/content-schemas.ts'
-import { sounding }                                   from '../../../../../theme/components/front/first-soundings/rising.ts'
-import { type Site, built }                           from '../../../../common/front/front.ts'
-import { asking, holding, reloading, resizing, test } from '../../../../common/harness/mounting.ts'
-import * as staffing                                  from '../../../../common/front/staff.ts'
+import { RISE, SOUNDINGS }                                     from '../../../../../lib/shared/front/plate/schemas.ts'
+import { openerOf }                                            from '../../../../../lib/shared/site/routes.ts'
+import { FRONT_KEY, type Front }                               from '../../../../../lib/shared/site/content-schemas.ts'
+import { sounding }                                            from '../../../../../theme/components/front/first-soundings/rising.ts'
+import { type Site, built }                                    from '../../../../common/front/front.ts'
+import { asking, browser, holding, reloading, resizing, test } from '../../../../common/harness/mounting.ts'
+import * as staffing                                           from '../../../../common/front/staff.ts'
 
 reloading()
 
@@ -253,10 +253,14 @@ describe('a staff the page lays out anew', () => {
     expect(top()).toBe(was)
   })
 
-  test('stands the staff as tall as the window of itself, read with its stretch to the staff let go', async () => {
+  test.each([
+    { rows: ['120px', '120px', '120px', '120px'], width: 960 },
+    { rows: ['100px', '100px', '120px', '100px'], width: 959 }
+  ])('stands the staff as tall as the window only from 60rem up, stretch let go, at $width', async ({ rows, width }) => {
+    browser().setViewport({ width })
     const { resized, staff } = relaid(0, 460)
     await resized()
-    expect(staffing.rowHeights(staff)).toStrictEqual(['120px', '120px', '120px', '120px'])
+    expect(staffing.rowHeights(staff)).toStrictEqual(rows)
     expect(staff.get<HTMLElement>(sounding('browser')).element.style.flex).toBe('')
   })
 })

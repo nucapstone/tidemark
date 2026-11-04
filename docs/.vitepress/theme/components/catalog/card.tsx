@@ -41,7 +41,7 @@ const PARTS = tv({
     ring   : 'relative grid size-54 place-items-center',
     rings  : 'absolute inset-0 size-full',
     says   : '*:content-start',
-    words  : 'tm-caps text-right leading-1.35 text-quiet max-40:hidden',
+    words  : 'text-right caps leading-1.35 text-quiet max-40:hidden',
 
     sea: [
       'absolute right-1/40 bottom-2/25 grid w-sea gap-10 rounded-6 border border-rule wash-page/90 px-12 pt-12 pb-8',
@@ -185,7 +185,7 @@ export const RingCard = defineComponent({
   setup(props) {
     const { compact, inspection } = props
     const frame                   = ref<HTMLElement>()
-    const narrow                  = useMediaQuery('(width < 40rem)')
+    const narrow                  = useMediaQuery(CATALOG.chart.below)
     const { width }               = useElementSize(frame)
     const focus                   = computed<Focus>(() => new Set(catalog.siteOf(inspection.gauge.value)))
     const parts                   = PARTS({ compact })

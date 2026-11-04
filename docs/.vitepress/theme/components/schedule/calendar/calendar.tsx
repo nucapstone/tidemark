@@ -21,8 +21,8 @@ const PARTS = tv({
     frame : 'rounded-8 border border-rule bg-raised',
     head  : 'flex flex-wrap items-center gap-x-12 gap-y-8 px-14 py-12',
     menu  : 'min-w-0 basis-schedule-chip @max-600:basis-full',
-    note  : 'tm-caps px-14 pb-6 text-right text-8.96 text-quiet',
-    stat  : 'tm-caps text-quiet',
+    note  : 'px-14 pb-6 text-right caps text-8.96 text-quiet',
+    stat  : 'caps text-quiet',
     well  : 'tm-card-well mt-8 min-h-73 px-14 pt-12 pb-13 text-14.4/1.6 text-quiet @max-480:min-h-121'
   }
 })()

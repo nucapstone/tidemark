@@ -101,7 +101,7 @@ describe('the line of sources beneath a drawing', () => {
 
   it('sets the label over the list, each source its number ahead of its name', () => {
     expect(md.render(page)).toContain([
-      '<div class="tm-caption">\n<p class="tm-caps tm-caption-label">Data from</p>\n<ul class="tm-caps tm-caption-list">\n',
+      '<div class="tm-caption">\n<p class="caps tm-caption-label">Data from</p>\n<ul class="caps tm-caption-list">\n',
       `<li class="tm-pennant tm-pennant-named"><sup class="footnote-ref"><a class="${CITE_NUMBER}" aria-label="Source 1" href="#footnote-a">1</a>`,
       '<a class="footnote-anchor" id="footnote-ref-a"></a></sup><span class="tm-pennant-name">Source a</span></li>\n'
     ].join(''))

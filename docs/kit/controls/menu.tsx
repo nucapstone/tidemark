@@ -73,7 +73,7 @@ type Dressing = Partial<Record<'chip' | 'detail' | 'name' | 'title', string>>
  */
 const worded = (offered: Offered, dressed: Dressing): VNode[] => [
   <span class={['tm-menu-title', dressed.title]}>{offered.title ?? offered.label}</span>,
-  ...offered.detail ? [<span class={['tm-caps', 'tm-menu-detail', dressed.detail]}>{offered.detail}</span>] : []
+  ...offered.detail ? [<span class={['caps', 'tm-menu-detail', dressed.detail]}>{offered.detail}</span>] : []
 ]
 
 /**
@@ -121,7 +121,7 @@ function panelOf(api: Api, groups: readonly Offering[], label: string, dressed: 
       <div {...list} aria-label={label} class='tm-menu-list'>
         {groups.map((group, heading) => (
           <div {...api.getItemGroupProps({ id: String(heading) })} class='tm-menu-set'>
-            <div {...api.getItemGroupLabelProps({ htmlFor: String(heading) })} class='tm-caps tm-menu-group'>
+            <div {...api.getItemGroupLabelProps({ htmlFor: String(heading) })} class='caps tm-menu-group'>
               {group.label}
             </div>
             {group.options.map(offered => optionOf(api, offered, dressed))}

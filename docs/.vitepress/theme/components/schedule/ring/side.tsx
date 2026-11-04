@@ -53,7 +53,7 @@ const PARTS = tv({
     gathered  : 'grid w-full gap-7 motion-safe:animate-ring-slides',
     gathering : 'grid grid-cols-gathered items-center gap-8',
     gauges    : 'flex flex-wrap gap-4',
-    heading   : 'tm-caps mt-6 mb-2 text-quiet',
+    heading   : 'mt-6 mb-2 caps text-quiet',
     km        : 'text-right font-numerals text-11.2/normal text-quiet tabular-nums',
     list      : 'grid w-full gap-2 motion-safe:animate-ring-slides',
     pass      : 'inline-flex items-center gap-5 font-numerals text-11.52/normal font-500',

@@ -46,7 +46,7 @@ const PARTS = tv({
     drawing : '*:m-0',
     head    : 'm-0 text-ink',
     mark    : 'row-span-2 inline-flex overflow-visible',
-    name    : 'tm-caps whitespace-nowrap',
+    name    : 'caps whitespace-nowrap',
     row     : 'mt-9.6 grid grid-cols-swatched content-start items-start gap-x-14.4 gap-y-0',
     says    : 'col-start-2 mt-5.6 mb-0 text-14.08/1.55 text-quiet'
   },

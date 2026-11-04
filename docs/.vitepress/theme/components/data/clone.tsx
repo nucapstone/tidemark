@@ -21,7 +21,7 @@ import { Shelf }                  from './shelf.tsx'
  */
 const PARTS = tv({
   slots: {
-    caps   : 'tm-caps text-ink',
+    caps   : 'caps text-ink',
     count  : 'font-numerals text-13/1.4 font-400 text-quiet tabular-nums',
     fills  : 'm-0 text-15 leading-1.5 text-quiet',
     foot   : 'grid gap-12 px-2 pt-14 pb-2',

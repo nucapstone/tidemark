@@ -24,7 +24,7 @@ interface Reading {
  */
 const PARTS = tv({
   slots: {
-    said : 'tm-caps whitespace-nowrap max-48:whitespace-normal',
+    said : 'caps whitespace-nowrap max-48:whitespace-normal',
 
     letter: [
       'absolute top-1/2 left-letter -translate-y-14/25 text-26/1',

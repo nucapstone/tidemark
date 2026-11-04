@@ -41,6 +41,19 @@ const plates = (site.frontmatter[FRONT_KEY] as Front).plates
 const showing = (staff: ReturnType<typeof staffed>['staff']): string[] =>
   staff.findAll('.feature[data-shown="true"]').map(feature => feature.text())
 
+describe('the frames standing on the sheer surface', () => {
+  test('stands the browser, each address, and the window on the surface beneath them, laying none of their own', () => {
+    const browser = staffed().staff.get(sounding('browser'))
+    const frames  = browser.findAll('.on-sheer')
+    const panes   = [...browser.element.children].filter(child => child.classList.contains('on-sheer'))
+    expect([browser.classes('on-sheer'), browser.findAll('p.on-sheer').length, panes.length])
+      .toStrictEqual([true, SOUNDINGS.length, 1])
+    expect(frames).toHaveLength(SOUNDINGS.length + 1)
+    expect([browser, ...frames].flatMap(frame => frame.classes()).filter(name => /^(?:bg-|wash-|elevated-|tm-bubble$)/u.test(name)))
+      .toStrictEqual([])
+  })
+})
+
 describe('the window beside the staff', () => {
   test('mounts every section’s feature at once, showing the first section’s alone', () => {
     const { staff } = staffed()

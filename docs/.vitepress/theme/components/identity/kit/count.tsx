@@ -28,8 +28,8 @@ const PARTS = tv({
 export const either = (now: boolean, yes: string, no: string): VNode => (
   <Stack shown={now ? 'yes' : 'no'}>
     {{ default: () => [
-      <span class='tm-caps whitespace-nowrap' key='yes'>{yes}</span>,
-      <span class='tm-caps whitespace-nowrap' key='no'>{no}</span>
+      <span class='caps whitespace-nowrap' key='yes'>{yes}</span>,
+      <span class='caps whitespace-nowrap' key='no'>{no}</span>
     ] }}
   </Stack>
 )
@@ -68,7 +68,7 @@ export const Count = defineComponent({
         {either(users.value.length === 1, 'module reads it', 'modules read it')}
         {card.shown(paths => (
           <div {...card.seated} {...card.kept} class={PARTS.paths()}>
-            <span class='tm-caps text-quiet'>Read by</span>
+            <span class='caps text-quiet'>Read by</span>
             {...paths.map(path => <code class={PARTS.path()} key={path}>{path}</code>)}
           </div>
         ))}

@@ -61,7 +61,7 @@ describe('the key of the columns the tables join on', () => {
 
   test('counts each table\'s columns and marks the column of each shared key it holds', () => {
     expect(placed().findAll('nav a').map(row => [
-      row.get('.tm-caps').text(),
+      row.get('.caps').text(),
       [...row.element.children].slice(3).map(cell => cell.querySelector('[role="img"]') !== null)
     ])).toStrictEqual(TABLES.map(table => [`${table.columns} columns`, JOINS.map(key => table.keys.includes(key))]))
   })

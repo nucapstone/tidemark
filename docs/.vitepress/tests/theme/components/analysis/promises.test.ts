@@ -52,7 +52,7 @@ describe('the card the promises widget shows', () => {
   test('names the schema the table is checked against in its band', async () => {
     const widget = promises()
     await widget.tick('crossings')
-    expect(widget.shown()[0]!.find('.tm-caps').text()).toBe('CrossingSchema')
+    expect(widget.shown()[0]!.find('.caps').text()).toBe('CrossingSchema')
   })
 
   test('closes on the step a broken promise stops the run at, before each step reading it', async () => {
@@ -153,7 +153,7 @@ describe('the card of a step returning an object', () => {
   const said = (steps: analysis.Step[]): string => carded(steps).find('[data-step] > p').text()
 
   test('says in its band that no schema checks it', () => {
-    expect(carded([root, leaf]).find('.tm-caps').text()).toBe('not checked')
+    expect(carded([root, leaf]).find('.caps').text()).toBe('not checked')
   })
 
   test('names the one checked step reading it in the singular', () => {

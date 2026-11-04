@@ -35,7 +35,7 @@ const PARTS = tv({
   slots: {
     bands  : 'flex overflow-hidden rounded-6 ring-1 ring-rule motion-safe:transition-all motion-safe:duration-settle',
     hex    : 'font-numerals text-11.52 tabular-nums',
-    label  : 'tm-caps leading-1.3 motion-safe:transition-colors motion-safe:duration-settle',
+    label  : 'caps leading-1.3 motion-safe:transition-colors motion-safe:duration-settle',
     named  : 'font-title text-20/1.1 font-400',
     picker : '@container grid content-start gap-6',
     row    : 'grid grid-cols-picker items-start gap-10',
@@ -97,7 +97,7 @@ function band(name: palette.DeclaredName, caption: string, picking: Picking): VN
         {colors.radio(name, { 'aria-describedby': caption, 'aria-label': palette.NAMES[name] })}
       </label>
       <div class={parts.words()} data-words='' inert={name !== color.value}>
-        <span class='tm-caps'>{name}</span>
+        <span class='caps'>{name}</span>
         <strong class={parts.named()}>{palette.NAMES[name]}</strong>
         <span class={parts.hex()}>{palette.PALETTE[name]}</span>
         {palette.LADDERS[name].length > 1 ? shadesOf(name, picking) : null}

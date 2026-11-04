@@ -98,7 +98,7 @@ describe('playing the install again', () => {
   test('sets the control that plays it again in the title bar of the window in use alone', async () => {
     const terminal = await shown()
     await played()
-    expect(terminal.findAll('.shadow-window').map(window => window.find('button[title]').exists()))
+    expect(terminal.findAll('.shadow-pane').map(window => window.find('button[title]').exists()))
       .toStrictEqual([false, true])
   })
 
@@ -124,7 +124,7 @@ describe('the replay on the page setting out the install', () => {
   test('opens in one window on the clone, the installer counted as run', async () => {
     const terminal = await shown(1)
     await played()
-    expect(terminal.findAll('.shadow-window')).toHaveLength(1)
+    expect(terminal.findAll('.shadow-pane')).toHaveLength(1)
     expect(commands(terminal)[0]).toBe(replay.COMMANDS[1]!.command)
     expect(terminal.get('[aria-label^="Terminal"] > div').text()).toMatch(/^Last login: \w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d on ttys000$/u)
   })

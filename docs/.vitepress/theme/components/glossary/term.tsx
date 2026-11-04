@@ -51,11 +51,11 @@ const CARD = {
 function opened(term: string, entry: Entry, card: Card<Entry>): VNode {
   return (
     <span {...card.seated} class={PARTS.card()} style={CARD}>
-      <span class={['tm-caps tm-card-band', PARTS.word()]}>{term}</span>
+      <span class={['caps tm-card-band', PARTS.word()]}>{term}</span>
       <span class={PARTS.says()}>{entry.definition}</span>
       {entry.href
         ? (
-          <a class={['tm-caps tm-card-well', PARTS.more(), PARTS.onward()]} href={withBase(entry.href)}>
+          <a class={['caps tm-card-well', PARTS.more(), PARTS.onward()]} href={withBase(entry.href)}>
             Read the page
           </a>
         )
@@ -63,7 +63,7 @@ function opened(term: string, entry: Entry, card: Card<Entry>): VNode {
       {entry.source
         ? (
           <a
-            class={['tm-caps tm-card-well', PARTS.more(), PARTS.source()]}
+            class={['caps tm-card-well', PARTS.more(), PARTS.source()]}
             href={entry.source.url}
             rel='noreferrer'
             target='_blank'

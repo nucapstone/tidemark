@@ -1,6 +1,6 @@
-import * as svg                           from '@tidemark/kit/drawing'
-import { tv }                             from 'tailwind-variants/lite'
-import { type VNode, defineComponent, h } from 'vue'
+import * as svg            from '@tidemark/kit/drawing'
+import { tv }              from 'tailwind-variants/lite'
+import { defineComponent } from 'vue'
 
 import monogram from '../../../assets/logo.svg'
 import wordmark from '../../../assets/title.svg'
@@ -47,9 +47,11 @@ export const Wordmark = defineComponent({
   name: 'Wordmark',
 
   setup() {
-    return (): VNode => h('div', { class: PARTS.base() }, [
-      h('img', { alt: 'tidemark', class: PARTS.mark(), src: MARKS.wordmark }),
-      h('span', { class: PARTS.bat(), innerHTML: BAT, style: PERCHED })
-    ])
+    return () => (
+      <div class={PARTS.base()}>
+        <img alt='tidemark' class={PARTS.mark()} src={MARKS.wordmark} />
+        <span class={PARTS.bat()} innerHTML={BAT} style={PERCHED} />
+      </div>
+    )
   }
 })

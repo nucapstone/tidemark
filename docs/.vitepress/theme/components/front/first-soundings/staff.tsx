@@ -30,7 +30,7 @@ export interface Staffed {
  */
 const PARTS = tv({
   slots: {
-    datum      : 'tm-caps m-0 pt-10 pl-76 leading-19.6',
+    datum      : 'm-0 pt-10 pl-76 caps leading-19.6',
     graduation : 'pen-cashmere-shown stroke-1 data-on:stroke-toronto-shown data-on:stroke-1.5 motion-safe:transition-all',
     ladder     : 'pointer-events-none absolute top-0 left-0 size-full overflow-visible',
     row        : 'group/row relative m-0 pt-5 pr-12 pb-10 pl-76',
@@ -41,7 +41,7 @@ const PARTS = tv({
     asks: 'max-w-em-34 font-text text-15/1.45 font-400 text-balance italic',
 
     named: [
-      'tm-caps leading-19.6 text-quiet motion-safe:transition-colors',
+      'caps leading-19.6 text-quiet motion-safe:transition-colors',
       'group-hover/row:text-cashmere-text group-data-on/row:text-cashmere-text'
     ],
 

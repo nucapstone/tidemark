@@ -26,8 +26,13 @@ it('sets each child of a box under wide-children as a block across the box at it
   expect(await built('wide-children')).toMatch(/\{\s*display: block;\s*height: auto;\s*width: 100%;\s*\}/u)
 })
 
-it('grows a mark by a declared step rather than a written percentage', async () => {
-  expect(await built('scale-125')).toContain('--tw-scale-x: var(--tm-scale-125);')
+it.each([
+  { candidate: 'scale-50', rule: '--tw-scale-x: var(--tm-scale-50);' },
+  { candidate: 'scale-100', rule: '--tw-scale-x: var(--tm-scale-100);' },
+  { candidate: 'scale-125', rule: '--tw-scale-x: var(--tm-scale-125);' },
+  { candidate: 'opacity-15', rule: 'opacity: var(--tm-opacity-15);' }
+])('writes $candidate on a declared step rather than a written percentage', async ({ candidate, rule }) => {
+  expect(await built(candidate)).toContain(rule)
 })
 
 it('lays nothing beneath a frame on the sheer surface, and the raised ground wherever the surface is unset', async () => {

@@ -43,8 +43,8 @@ const YEARS = Array.from(
 const PARTS = tv({
   slots: {
     count  : 'absolute bottom-full left-1/2 -translate-x-1/2 -translate-y-1 font-numerals text-8.32/normal font-500 text-apricot-text',
-    ends   : 'tm-caps mt-3 flex h-14 justify-between text-quiet @max-480:invisible',
-    named  : 'tm-caps absolute top-full mt-3 -translate-x-1/2 text-quiet',
+    ends   : 'mt-3 flex h-14 justify-between caps text-quiet @max-480:invisible',
+    named  : 'absolute top-full mt-3 -translate-x-1/2 caps text-quiet',
     span   : 'px-14 pt-2',
     tick   : 'pen-apricot-shown stroke-1 opacity-70 unscaled',
     ticks  : 'absolute top-18 left-0 h-8 w-full overflow-visible',

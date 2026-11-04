@@ -147,6 +147,12 @@ describe('the frames standing on the sheer surface', () => {
   })
 })
 
+describe('the marks on a turned coin', () => {
+  it('takes the pointer over the still circle about each mark', () => {
+    expect(THEMED.declaredFor('tr-disk-reach')['pointer-events']?.values).toStrictEqual(['all'])
+  })
+})
+
 describe('where the sheer surface begins and ends', () => {
   it.each([
     'tm-key-tile', 'tm-key-tiles'

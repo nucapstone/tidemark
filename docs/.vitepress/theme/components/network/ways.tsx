@@ -17,9 +17,9 @@ import { spelled }           from '../../shared/readings.tsx'
 const CADENCE_PARTS = tv({
   slots: {
     base      : 'grid grid-cols-1 gap-18',
-    caps      : 'tm-caps text-quiet',
+    caps      : 'caps text-quiet',
     gauge     : '*:block *:h-24 *:w-22',
-    installed : 'tm-caps m-0 flex items-center gap-8 text-quiet',
+    installed : 'm-0 flex items-center gap-8 caps text-quiet',
     label     : 'm-0 flex flex-col gap-2 leading-1.4 text-ink',
     lane      : 'relative flex min-h-40 items-center border-l border-l-deep',
     passes    : 'pb-34',
@@ -61,7 +61,7 @@ const IDENTITY_PARTS = tv({
     term   : 'flex flex-col gap-3.2',
     terms  : 'grid w-full grid-cols-1 gap-14.4 text-center 40:grid-cols-3 40:gap-x-25.6 40:gap-y-4.8',
     times  : 'text-formula',
-    who    : 'tm-caps mt-auto text-quiet'
+    who    : 'mt-auto caps text-quiet'
   }
 })()
 /**
@@ -101,7 +101,7 @@ const WAYS_PARTS = tv({
     title : 'font-title text-19.2',
     way   : 'flex flex-col gap-4.8 border-t-2 pt-12.8',
     ways  : 'grid grid-cols-1 gap-22.4 40:grid-cols-2',
-    when  : 'tm-caps text-quiet'
+    when  : 'caps text-quiet'
   },
 
   variants: {

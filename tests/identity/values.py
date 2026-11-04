@@ -1,15 +1,16 @@
 """
 Pins what the design values guarantee, meaning that each scale's custom
-properties carry the step they are named for in its unit, that a scale
-out of order is refused, that a type size shrinking with its box and a
-mark's weight each read a declared step, that every measure of the pennant
-is a whole number of pixels, sets each figure in the middle of its panel,
-and hangs an entry's cloth below the baseline its number stands on, that
-the site's stylesheet declares every value and takes each duration to
-a millisecond for a reader who prefers reduced motion, that the theme
-Tailwind builds from clears every default and reads only the properties the
-stylesheet declares, and that each face names the family its package serves
-and the file it ships.
+properties carry the step they are named for in its unit, that a scale out
+of order is refused, that a type size shrinking with its box and a mark's
+weight each read a declared step, that every measure of the pennant is
+a whole number of pixels, that no family of the root's properties writes
+over another's name, sets each figure in the middle of its panel, and hangs
+an entry's cloth below the baseline its number stands on, that the site's
+stylesheet declares every value and takes each duration to a millisecond
+for a reader who prefers reduced motion, that the theme Tailwind builds from
+clears every default and reads only the properties the stylesheet declares,
+and that each face names the family its package serves and the file it
+ships.
 """
 
 from fontTools.ttLib import TTFont
@@ -21,7 +22,8 @@ from tidemark.identity.values import (
     Durations, Faces, Fit, Pauses, Pennant, Values, ruled
 )
 
-SHIPPED = Values.shipped()
+SHIPPED  = Values.shipped()
+DECLARED = SHIPPED.model_dump(exclude={"below", "properties"})
 
 PENNANT = SHIPPED.pennant
 
@@ -95,7 +97,7 @@ def test_a_scale_out_of_ascending_order_is_refused(steps: list[int]):
     refused, since two steps holding one value would take one name.
     """
     with raises(ValidationError, match=r"spaces\n.*do not ascend once each"):
-        Values(**SHIPPED.model_dump(exclude={"properties"}) | {"spaces": steps})
+        Values(**DECLARED | {"spaces": steps})
 
 
 @mark.parametrize(
@@ -117,7 +119,7 @@ def test_a_fitted_size_no_size_declares_is_refused():
     """
     with raises(ValidationError, match=r"no declared type size holds \[28\]"):
         Values(
-            **SHIPPED.model_dump(exclude={"properties"})
+            **DECLARED
             | {"fits": {"sample": Fit(share=4.6, size=28)}}
         )
 
@@ -130,7 +132,7 @@ def test_a_mark_weighed_at_no_declared_stroke_is_refused():
     shapes = SHIPPED.shapes.model_copy(update={"weights": {"trace": 2.7}})
 
     with raises(ValidationError, match=r"no declared stroke holds \[2\.7\]"):
-        Values(**SHIPPED.model_dump(exclude={"properties"}) | {"shapes": shapes})
+        Values(**DECLARED | {"shapes": shapes})
 
 
 @mark.parametrize("model", [Durations, Pauses])
@@ -162,11 +164,20 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     """
     assert SHIPPED.surfaces.shadows.keys() == {
         "frame", "grasp", "groove", "handle", "handled", "highlighted", "knob",
-        "knobbed", "knotted", "lift", "looked", "marked", "miniature", "parted",
-        "picked", "railed", "refused", "rim", "rise", "ruled",
-        "seam", "sighted", "spotlight", "stone", "stuck", "tagged",
-        "tread", "trough", "turn", "turned", "well", "window"
+        "knobbed", "knotted", "lift", "looked", "marked", "miniature", "pane",
+        "parted", "picked", "railed", "refused", "rim", "rise",
+        "ruled", "seam", "sighted", "spotlight", "stone", "stuck",
+        "tagged", "tread", "trough", "turn", "turned", "well"
     }
+
+
+@mark.parametrize("family", ["grows", "keywords", "measures", "surfaces"])
+def test_the_root_keeps_each_family_under_its_own_names(family: str):
+    """
+    Asserts no other family writes a name out of `family`, whose custom
+    property would read the other family's value.
+    """
+    assert dict(getattr(SHIPPED, family)).items() <= SHIPPED.properties.items()
 
 
 @mark.parametrize(
@@ -307,6 +318,17 @@ def test_the_faces_run_from_the_titles_down_to_the_numerals():
     assert sorted(faces.order) == sorted(Faces.model_fields)
     assert dumped["order"] == faces.order
     assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
+
+
+def test_the_manifest_writes_the_query_held_beneath_each_breakpoint():
+    """
+    Asserts `below` writes the width query a widget's script reads, under
+    each breakpoint's width in rems, and no breakpoint goes without one.
+    """
+    assert SHIPPED.model_dump()["below"] == SHIPPED.below
+    assert SHIPPED.below["40"] == "(width < 40rem)"
+    assert SHIPPED.below["60"] == "(width < 60rem)"
+    assert len(SHIPPED.below) == len(SHIPPED.breakpoints)
 
 
 @mark.parametrize(
