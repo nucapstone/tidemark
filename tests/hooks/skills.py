@@ -193,6 +193,21 @@ def test_handoff_says_which_facts_are_missing(
     assert said in project.typed(session).verdict().details["handoff"]
 
 
+@mark.parametrize(
+    "name",
+    [name for name in SKILLS if name not in {"commit", "handoff"}]
+)
+def test_no_other_skill_names_an_open_step_in_a_build(building: Path, name: str):
+    """
+    Pins that the open steps of a `--no-user` build reach `/commit` alone,
+    so every other skill run in that checkout gets the skill advisory only.
+    """
+    assert (
+        Payload.skill(name, cwd=str(building)).verdict(),
+        Payload.slash(name, cwd=str(building)).verdict()
+    ) == (Verdict(advice=("skill",)),) * 2
+
+
 def test_the_commit_skill_names_each_open_step(building: Path):
     """
     Pins the steps a `--no-user` build holds open when `/commit` runs in its

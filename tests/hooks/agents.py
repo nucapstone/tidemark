@@ -11,7 +11,10 @@ DEFINED = {
     path.stem: frontmatter(path)
     for path in (ROOT / ".claude" / "agents").glob("*.md")
 }
-HELD = {"Artifact", "ArtifactComments", "ArtifactData", "EnterWorktree", "ExitWorktree"}
+HELD = {
+    "Artifact", "ArtifactComments", "ArtifactData",
+    "EnterWorktree", "ExitWorktree", "SendMessage"
+}
 
 
 def test_each_definition_names_itself_and_the_model_its_work_takes():
@@ -74,3 +77,15 @@ def test_a_mechanical_definition_loads_no_project_instructions(name: str):
     `CLAUDE.md` and is offered no MCP tool.
     """
     assert (DEFINED[name]["omitClaudeMd"], "mcp__*" in withheld(name)) == (True, True)
+
+
+@mark.parametrize(
+    ("name", "tool"),
+    [("mover", "Write"), ("builder", "NotebookEdit"), ("graybeard", "SendMessage")]
+)
+def test_each_definition_withholds_the_tool_its_work_never_calls(name: str, tool: str):
+    """
+    Pins one tool each of the mover, the builder, and the graybeard leaves
+    out, so dropping it from any one list changes a verdict.
+    """
+    assert tool in withheld(name)

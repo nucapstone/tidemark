@@ -228,6 +228,21 @@ def test_every_conflicted_path_shares_the_pull_request_line(
     assert task.ran(origin.clone).stdout == "#9 9/branch conflicts in first second\n"
 
 
+def test_every_open_pull_request_is_listed(
+    origin : Origin,
+    placed : Placer,
+    task   : Command
+):
+    """
+    Asserts that the task asks `gh` for up to 1000 open pull requests, since
+    its default stops at 30.
+    """
+    placed('case "$*" in *"--limit 1000"*"--state open"*) ;; *) exit 9 ;; esac\n', "gh")
+    ran = task.ran(origin.clone)
+
+    assert (ran.returncode, ran.stdout) == (0, "No pull request is open.\n")
+
+
 def test_no_open_pull_request_says_so(origin: Origin, placed: Placer, task: Command):
     """
     Asserts the line a run with nothing to merge prints, exiting zero.

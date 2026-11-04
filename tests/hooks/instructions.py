@@ -10,8 +10,20 @@ from pathlib      import Path
 from pytest       import mark
 from re           import MULTILINE, search
 
-CLAUDE = ROOT / ".claude" / "CLAUDE.md"
-RULES  = sorted((ROOT / ".claude" / "rules").glob("*.md"))
+CLAUDE   = ROOT / ".claude" / "CLAUDE.md"
+RULES    = sorted((ROOT / ".claude" / "rules").glob("*.md"))
+GOVERNED = {
+    "claude-code"   : ["**/.claude/**", "**/tests/hooks/**"],
+    "code-comments" : [
+        "**/*.py", "**/*.ts", "**/*.tsx", "**/*.vue", "**/.github/**/*.yaml",
+        "**/.github/**/*.yml", "**/.gitignore", "**/.mise/**", "**/pyproject.toml"
+    ],
+    "kit"           : [
+        "**/docs/kit/**", "**/docs/.vitepress/theme/components/**",
+        "**/docs/.vitepress/theme/shared/**"
+    ],
+    "writing-style" : ["**/*.md", "**/.claude/hooks/advice.toml"]
+}
 LOADED = mark.parametrize("path", [CLAUDE, *RULES], ids=attrgetter("stem"))
 
 
@@ -45,10 +57,12 @@ def test_each_rules_file_loads_once_a_session_reaches_a_file_it_governs(path: Pa
 @mark.parametrize(
     "duty",
     [
-        "anthropomorphize", "American spelling", "made-up verb", "`footgun`",
-        "em-dash", "semicolon", "`namely`", "Serial comma",
-        "comma splice", "pseudo-header", "`(*italic*)`", "No count",
-        "no date", "Only what the code does", "credits no build", "*refine*",
+        "engineer would say it aloud", "opens on its subject", "anthropomorphize",
+        "American spelling", "made-up verb", "`footgun`",
+        "em-dash", "semicolon", "`namely`",
+        "Serial comma", "comma splice", "pseudo-header",
+        "`(*italic*)`", "No count", "no date",
+        "Only what the code does", "credits no build", "*refine*",
         "Backticks", "`$...$`", "title case",
         "Numbered lists", "hard line wrap", '*"honest"*',
         "instruction file opens", "first person plural", "`tidemark.fyi`",
@@ -65,3 +79,11 @@ def test_each_prohibition_and_duty_stays_loaded_in_every_session(duty: str):
     files that load only once a session reaches a file they govern.
     """
     assert duty in CLAUDE.read_text(encoding="utf-8")
+
+
+def test_each_rules_file_governs_exactly_the_paths_it_names():
+    """
+    Pins the paths each rules file loads on, so a pattern dropped or added
+    changes which sessions receive the file.
+    """
+    assert {path.stem: frontmatter(path)["paths"] for path in RULES} == GOVERNED

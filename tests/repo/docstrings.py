@@ -36,6 +36,16 @@ def documented(signature: str, *section: str, title: str = "Args") -> str:
             id = "method-opening-on-self"
         ),
         param(
+            documented("a, /, b", "a : One.", "b : Two."),
+            [],
+            id = "positional-only-marker"
+        ),
+        param(
+            f"class C:\n{indent(documented('cls, a', 'a : One.'), '    ')}",
+            [],
+            id = "method-opening-on-cls"
+        ),
+        param(
             documented("a, *rest, **named", "a : 1.", "*rest : 2.", "**named : 3."),
             [],
             id = "starred-names"

@@ -2,7 +2,7 @@
 name: builder
 description: Background builder of one `tidemark` issue under `/build <issue> --no-user`, working in the worktree its prompt names, which commits through `/commit` and stops at that commit, so the session supervising the build runs the review with no builder left open
 model: opus
-disallowedTools: Artifact, ArtifactComments, ArtifactData, EnterWorktree, ExitWorktree, NotebookEdit
+disallowedTools: Artifact, ArtifactComments, ArtifactData, EnterWorktree, ExitWorktree, NotebookEdit, SendMessage
 experimental:
   cacheTtl: 1h
 ---

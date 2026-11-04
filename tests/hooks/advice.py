@@ -233,6 +233,30 @@ def test_every_commit_type_and_scope_stands_in_the_guides(relative: str):
     )
 
 
+@mark.parametrize(
+    ("relative", "opening"),
+    [
+        param(".claude/skills/commit/SKILL.md", "- Scopes are", id="commit"),
+        param(".github/CONTRIBUTING.md", "| Scope |", id="contributing")
+    ]
+)
+def test_each_guide_lists_no_scope_the_form_lacks(opening: str, relative: str):
+    """
+    Pins the other direction of the check above, that the scopes a guide
+    names are exactly the ones the form takes, so dropping a scope from the
+    form fails here.
+    """
+    line = next(
+        text
+        for text in (ROOT / relative).read_text(encoding="utf-8").splitlines()
+        if text.startswith(opening)
+    )
+
+    assert {
+        span for span in line.split("`")[1::2] if not search(r"[/.]", span)
+    } == set(Advice.declared().form.scopes)
+
+
 def test_the_skipped_advisory_is_reachable(building: Path):
     """
     Pins that a commit in a build with an open step still produces the

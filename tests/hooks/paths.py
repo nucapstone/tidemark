@@ -97,12 +97,15 @@ def test_sibling_names_the_worktree_holding_the_path(
     )
 
 
-def test_build_reads_the_log_of_the_branch_a_checkout_stands_on(building: Path):
+def test_build_reads_no_log_off_a_branch_that_is_not_an_issue_slug(building: Path):
     """
-    Pins that a checkout on an issue's branch reads that issue's log through
-    the git directory its `.git` file names.
+    Pins that a branch named `24-slug` rather than `24/slug` carries no
+    issue number, so the checkout reads no log.
     """
-    assert Checkout(root=building).build.mode == "no-user"
+    named = (building / ".git").read_text(encoding="utf-8").partition(":")[2].strip()
+    (Path(named) / "HEAD").write_text("ref: refs/heads/24-slug\n", encoding="utf-8")
+
+    assert Checkout(root=building).build == Build()
 
 
 @mark.parametrize(
@@ -118,13 +121,15 @@ def test_skipped_names_each_open_step_ahead_of_the_commit(
 ):
     """
     Pins that an open step ahead of the one naming `/commit` is named under
-    `--no-user` alone, while a completed step and any step after it are not.
+    `--no-user` alone, while a completed step, one completed with a note,
+    and any step after it are not.
     """
     assert Build(
         mode  = mode,
         tasks = {
             "Cruft"             : "in_progress",
             "Docs"              : "completed",
+            "Notes"             : "completed: a one-line note",
             "Proceed → /commit" : "pending",
             "Report"            : "pending"
         }
@@ -149,6 +154,33 @@ def test_read_gives_a_build_naming_no_mode_for_a_log_it_cannot_parse(
         log.write_text(text, encoding="utf-8")
 
     assert Build.read(log) == Build()
+
+
+def test_build_reads_the_log_of_the_branch_a_checkout_stands_on(building: Path):
+    """
+    Pins that a checkout on an issue's branch reads that issue's log through
+    the git directory its `.git` file names.
+    """
+    assert Checkout(root=building).build.mode == "no-user"
+
+
+@mark.parametrize(
+    "text",
+    [
+        '{"mode": "no-user", "tasks": []}',
+        '{"mode": "no-user", "tasks": [{"state": "pending", "task": "A"}]}'
+    ],
+    ids = ["empty-list", "no-commit-step"]
+)
+def test_read_names_every_step_only_ahead_of_a_commit_step(text: str, tmp_path: Path):
+    """
+    Pins that a log holding no tasks reads as no open step, and that a log
+    naming no `/commit` step names each open one it lists.
+    """
+    log = tmp_path / "24.json"
+    log.write_text(text, encoding="utf-8")
+
+    assert Build.read(log).skipped == (["A"] if "pending" in text else [])
 
 
 def test_read_gives_a_build_with_no_tasks_for_a_log_listing_none(tmp_path: Path):

@@ -58,7 +58,7 @@ class Build:
         return [
             task
             for task in takewhile(lambda task: "/commit" not in task, self.tasks)
-            if self.mode == "no-user" and self.tasks[task] != "completed"
+            if self.mode == "no-user" and not self.tasks[task].startswith("completed")
         ]
 
     @classmethod
