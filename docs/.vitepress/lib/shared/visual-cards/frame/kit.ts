@@ -114,8 +114,8 @@ export function short({ locality, title }: { locality: string | null, title: str
 /**
  * A tile in the night's raised tone, the one surface every drawing sets.
  */
-export const tile = ([x, y, w, h]: svg.Box, fill: string, stroke = 'none', rx = 10): string =>
-  svg.el('rect', { fill, height: svg.fixed(h, 2), rx, stroke, width: svg.fixed(w, 2), x: svg.fixed(x, 2), y: svg.fixed(y, 2) })
+export const tile = ([x, y, w, h]: svg.Box, fill: string, stroke = 'none', rx = 10, attributes: svg.Attributes = {}): string =>
+  svg.el('rect', { fill, height: svg.fixed(h, 2), rx, stroke, width: svg.fixed(w, 2), x: svg.fixed(x, 2), y: svg.fixed(y, 2), ...attributes })
 
 /**
  * The water's line from `from` to `to`, swelling `rise` either side of

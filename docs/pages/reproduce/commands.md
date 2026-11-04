@@ -186,7 +186,7 @@ tidemark fetch gauges [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge the station catalog lists* |
 | `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
-| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds everything its tars hold that the store lacks and fetches nothing from any source* |
+| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source* |
 
 Fetch what each gauge's series lacks, from its first reading to now:
 
@@ -303,7 +303,7 @@ tidemark fetch swot [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `LEVELS` | One of `l2`, `l3`, any number of times | Optional | *The levels to fetch, `l2` for PO.DAAC's Level 2 product and `l3` for AVISO's Level 3 Unsmoothed product, or none for `l2` alone* |
 | `--refresh` | No value | Off | *Seed from no release and request every pass again, replacing every part held* |
-| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds everything its tars hold that the store lacks and fetches nothing from any source* |
+| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source* |
 | `--threads` | A whole number | Optional | *The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given* |
 | `--variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Optional | *The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them* |
 | `--yes` | No value | Off | *Fetch without asking first, however large the fetch, which a fetch run without a terminal needs once it comes to a gigabyte* |

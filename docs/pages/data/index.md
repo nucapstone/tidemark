@@ -66,6 +66,7 @@ The terms of each source below ask that work using its data carry the acknowledg
 - **AVISO/DUACS, CNES**[^aviso2024], *"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.*
 - **GMRI, NERACOOS**[^gmri2026], *These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.*
 - **Natural Earth**[^naturalearth2022], *Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain.*
+- **NOAA ETOPO1**[^ngdc2009], *Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M.*
 - **NOAA National Ocean Service**[^noaa2026], *The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS.*
 - **Statistics Canada**[^statcan2021], *Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.*
 - **USGS**[^usgs1994], *Credit: U.S. Geological Survey*
@@ -97,6 +98,8 @@ Each kind of data brings an error of its own into the comparison, and [Studies](
 [^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>.
 
 [^naturalearth2022]: Natural Earth 2022. "Natural Earth 1:10m Physical Vectors: Land, Minor Islands, and Lakes." Version 5.1.1. <https://www.naturalearthdata.com/downloads/10m-physical-vectors/>.
+
+[^ngdc2009]: NOAA National Geophysical Data Center 2009. "ETOPO1 1 Arc-Minute Global Relief Model." *NOAA National Centers for Environmental Information*. <https://doi.org/10.7289/V5C8276M>.
 
 [^noaa2026]: NOAA National Ocean Service 2026. "VDatum." <https://vdatum.noaa.gov/>.
 

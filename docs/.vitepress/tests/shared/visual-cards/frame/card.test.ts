@@ -25,6 +25,10 @@ describe('the card each visual the sandbox lists takes', () => {
     expect(Object.keys(DRAWN).filter(key => !listed.some(visual => visual.key === key))).toStrictEqual([])
   })
 
+  it('names no page beneath a visual the page itself is named for', () => {
+    expect(SHOWN.filter(({ name, page }) => name === page)).toStrictEqual([])
+  })
+
   it('counts each visual’s place among them from one, in the order the cabinet holds them', () => {
     expect(SHOWN.map(({ at, of }) => `${at}/${of}`)).toStrictEqual(SHOWN.map((_, k) => `${k + 1}/${SHOWN.length}`))
   })

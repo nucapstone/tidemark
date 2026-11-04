@@ -64,8 +64,8 @@ type Released = Annotated[
         help = (
             "The release to seed from, by its tag, such as `1.1.0`, or by a day "
             "written as `2026-10-29` for the newest release the repository published "
-            "by the end of that day in UTC, which seeds everything its tars hold "
-            "that the store lacks and fetches nothing from any source."
+            "by the end of that day in UTC, which seeds what the store lacks from "
+            "the tars this fetch reads and fetches nothing from any source."
         )
     )
 ]

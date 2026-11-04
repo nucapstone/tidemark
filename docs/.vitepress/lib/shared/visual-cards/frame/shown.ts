@@ -9,8 +9,8 @@ import type { Drawing }                              from './kit.ts'
 /**
  * What a visual's card says of it: where it stands among the visuals the
  * sandbox lists and how many there are, its name, the part of the site and
- * the page it stands on where the page is not the part, the visual itself, and
- * where the build drawing it stands.
+ * the page it stands on where the page is neither the part nor the name, the
+ * visual itself, and where the build drawing it stands.
  */
 export interface Shown {
   at     : number
@@ -35,7 +35,8 @@ export function shownOf(built: Provenance, sidebar: DefaultTheme.SidebarMulti): 
   const listed = readingData(built.visuals)
   return listed.map((visual, at) => {
     const [part, page] = placeOf(visual, titles).split(' · ') as [string, string | undefined]
-    return { at: at + 1, built, name: nameOf(visual, titles), of: listed.length, page, part, visual }
+    const name         = nameOf(visual, titles)
+    return { at: at + 1, built, name, of: listed.length, page: page === name ? undefined : page, part, visual }
   })
 }
 

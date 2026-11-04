@@ -1,13 +1,13 @@
-import type { Drawing }          from '../frame/kit.ts'
-import { anchors }               from './anchors.ts'
-import { plate, stations }       from './catalog.ts'
-import { coast }                 from './coast.ts'
-import { command }               from './command.ts'
-import { inputs }                from './inputs.ts'
-import { pass }                  from './pass.ts'
-import { calendar, cycle, ring } from './schedule.ts'
-import { soundings }             from './soundings.ts'
-import { keyed, rail }           from './tables.ts'
+import type { Drawing }            from '../frame/kit.ts'
+import { anchors }                 from './anchors.ts'
+import { offset, plate, stations } from './catalog.ts'
+import { coast }                   from './coast.ts'
+import { command }                 from './command.ts'
+import { inputs }                  from './inputs.ts'
+import { pass }                    from './pass.ts'
+import { calendar, cycle, ring }   from './schedule.ts'
+import { soundings }               from './soundings.ts'
+import { keyed, rail }             from './tables.ts'
 
 /**
  * The drawing each visual the sandbox lists sets on its card, under the key
@@ -23,6 +23,7 @@ export const DRAWN: Readonly<Record<string, Drawing>> = {
   'first-soundings' : soundings,
   'inputs'          : inputs,
   'keyed'           : keyed,
+  'offset'          : offset,
   'pass'            : pass,
   'plate'           : plate,
   'rail'            : rail,

@@ -1,8 +1,12 @@
-import catalog                from '../../../rendered/stations.json' with { type: 'json' }
-import { CATALOG }            from '../../catalog/schemas.ts'
-import { TABLES, holdingOf }  from '../../data/holdings.ts'
-import * as svg               from '@tidemark/kit/drawing'
-import { type Drawing, rule } from '../frame/kit.ts'
+import catalog                                           from '../../../rendered/stations.json' with { type: 'json' }
+import { CATALOG }                                       from '../../catalog/schemas.ts'
+import { TABLES, holdingOf }                             from '../../data/holdings.ts'
+import * as svg                                          from '@tidemark/kit/drawing'
+import * as bench                                        from '../../offset/bench.ts'
+import { READING }                                       from '../../offset/rungs.ts'
+import { MARKED, meters }                                from '../../offset/schemas.ts'
+import { mix }                                           from '../../preview/elements.ts'
+import { type Context, type Drawing, rule, swell, tile } from '../frame/kit.ts'
 
 type Column = (typeof COLUMNS)[number]
 
@@ -125,5 +129,112 @@ export const stations: Drawing = ([x, y, , h], { letters: { caps, said }, pen })
         + said(sourceName(source), [kx + 24, y + 96 + g * 64], pen.ink, 18)
         + caps(`${columns.length} ${columns.length === 1 ? 'column' : 'columns'} · ${share}% held`, [kx + 24, y + 96 + g * 64 + 22], pen.quiet, { size: 13 })
     })
+  ].join('')
+}
+
+/**
+ * The pixels a meter stands on the offset's card.
+ */
+const SCALE  = 120
+const VDATUM = MARKED.vdatum!
+
+/**
+ * One datum on the offset's card, its height on the card beside its hue.
+ */
+type Datum = readonly [level: number, hue: string]
+
+/**
+ * A rounded tile tinted with the hue of what it names.
+ */
+const tinted = (box: svg.Box, hue: string, { pen }: Context): string =>
+  tile(box, mix(hue, pen.tile, 0.16), hue, 12, { 'stroke-width': 1.8 })
+
+/**
+ * One name on a chip tinted with `hue`, its value beside it, with its left
+ * edge at `x`, or its right edge where `anchor` says so, and its middle at `y`.
+ */
+function chip(
+  context : Context,
+  hue     : string,
+  label   : string,
+  value   : string | null,
+  [x, y]  : svg.Point,
+  anchor  : 'end' | 'start' = 'start'
+): string {
+  const { letters: { caps, widthOf, words }, pen } = context
+  const [size, worth, pad, tall] = [15, 24, 13, 42]
+  const named = widthOf(label.toUpperCase(), 'numerals', size, 0.1)
+  const wide  = 2 * pad + named + (value ? 12 + widthOf(value, 'numerals', worth) : 0)
+  const left  = anchor === 'start' ? x : x - wide
+  return [
+    tinted([left, y - tall / 2, wide, tall], hue, context),
+    caps(label, [left + pad, y + size * 0.36], hue, { size }),
+    value ? words(value, [left + pad + named + 12, y + worth * 0.36], { face: 'numerals', fill: pen.ink, size: worth }) : ''
+  ].join('')
+}
+
+/**
+ * The bench mark at `at`, a disk with a surveyor's cross over a center dot, on
+ * a leg down to each datum, both cut where the meters above the box are left
+ * out.
+ */
+function benched(at: svg.Point, top: Datum, low: Datum, { ground, pen }: Context): string {
+  const [left, right] = [at[0] - 22, at[0] + 22]
+  const cut           = at[1] + 66
+  const breaks        = [cut - 8, cut + 8].map(level => svg.trail(swell(left - 18, right + 18, level, 3.5, 44))).join(' ')
+  const leg           = ([foot, stroke]: Datum, stand: number): string => svg.el('path', {
+    'd'            : `${svg.plumb(stand, at[1] + 22, cut - 9)} ${svg.plumb(stand, cut + 9, foot)} M${svg.xy([stand - 10, foot])} h20`,
+    'fill'         : 'none',
+    stroke,
+    'stroke-width' : 3
+  })
+  return [
+    leg(top, left),
+    leg(low, right),
+    svg.el('path', { 'd': breaks, 'fill': 'none', 'stroke': pen.quiet, 'stroke-width': 1.8 }),
+    svg.circle(at, 22, { 'fill': ground, 'stroke': pen.gauge, 'stroke-width': 2.4 }),
+    svg.el('path', { 'd': bench.cross(at, 22), 'stroke': pen.gauge, 'stroke-width': 2.4 }),
+    svg.circle(at, 3.6, { fill: pen.gauge })
+  ].join('')
+}
+
+/**
+ * The NAVD 88 Offset as the bench mark on two legs over both datums, the
+ * offset's dimension between them to scale, VDatum's band beside it, and one
+ * reading on the gauge carried onto NAVD 88, every name and value on a chip
+ * tinted with the hue of what it names.
+ */
+export const offset: Drawing = ([x, y, w], context) => {
+  const { letters: { said }, pen } = context
+  const top     = y + 200
+  const low     = top - MARKED.offset.meters * SCALE
+  const water   = low - READING * SCALE
+  const at      = [x + 40, y + 70] as const
+  const from    = at[0] + 60
+  const dim     = x + w * 0.56
+  const band    = x + w - 50
+  const modeled = top - VDATUM.meters * SCALE
+  const spread  = VDATUM.sigma * SCALE
+  const middle  = (water + low) / 2
+  const dashed  = { 'stroke-dasharray': '7 6', 'stroke-width': 1.6 }
+  return [
+    rule(top, x, x + w, pen.sand, dashed),
+    rule(low, x, x + w, pen.trace, dashed),
+    benched(at, [top, pen.sand], [low, pen.trace], context),
+    svg.el('path', { 'd': `${svg.plumb(dim, top, low)} M${svg.xy([dim - 12, top])} h24 M${svg.xy([dim - 12, low])} h24`, 'fill': 'none', 'stroke': pen.pass, 'stroke-width': 3 }),
+    svg.el('path', { 'd': svg.trail(swell(from, x + w, water, 3, 69)), 'fill': 'none', 'stroke': pen.trace, 'stroke-linecap': 'round', 'stroke-width': 3.2 }),
+    svg.el('path', { 'd': svg.plumb(dim - 14, top, water), 'stroke': pen.sand, 'stroke-width': 5 }),
+    svg.el('path', { 'd': svg.plumb(dim - 14, water, low), 'stroke': pen.trace, 'stroke-width': 5 }),
+    tinted([band - 30, modeled - spread, 60, spread * 2], pen.solve, context),
+    rule(modeled, band - 30, band + 30, pen.solve, { 'stroke-width': 3 }),
+    said('The land survey’s national zero', [from, top + 46], pen.quiet, 17),
+    said('The low-water line the gauge counts from', [from, low + 46], pen.quiet, 17),
+    chip(context, pen.sand, 'NAVD 88', null, [from, top]),
+    chip(context, pen.trace, 'Mean lower low water', null, [from, low]),
+    chip(context, pen.gauge, 'Bench mark', MARKED.mark, [at[0] + 38, at[1]]),
+    chip(context, pen.sand, 'On NAVD 88', meters(READING + MARKED.offset.meters), [dim + 24, (top + water) / 2]),
+    chip(context, pen.trace, 'The gauge', meters(READING), [dim + 24, middle]),
+    chip(context, pen.pass, 'The offset', meters(MARKED.offset.meters), [dim - 32, middle], 'end'),
+    chip(context, pen.solve, 'VDatum', meters(VDATUM.meters), [x + w, low + 70], 'end')
   ].join('')
 }
