@@ -77,7 +77,7 @@ describe('each slide of the talk', () => {
     expect(odd.flat()).toStrictEqual([])
   })
 
-  test.for(CASES)('stands still on each beat of $name once its motion ends, unless it moves on its own', async ({
+  test.for(CASES)('stands still on each beat of $name once its motion ends, unless it moves on its own', PLAYED_THROUGH, async ({
     moving,
     slide
   }) => {

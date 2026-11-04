@@ -91,7 +91,7 @@ timeout     = "5s"
 [doctor.checks."shipyard:wsl"]
 depends     = "shipyard:engine"
 description = "On WSL 2, the distro's `/etc/wsl.conf` turns interop and automount off, so neither a Windows program nor a Windows drive is within reach of the distro a runner's container runs in, and a machine without Podman passes"
-hint        = "Write `[interop]` and `[automount]` into `/etc/wsl.conf` with `sudo`, each holding `enabled = false`, then run `wsl.exe --shutdown` from Windows and open the distro again."
+hint        = "Install a distro kept for serving with `wsl.exe --install <Distribution Name>`, a name `wsl.exe --list --online` prints, and in it write `[interop]` and `[automount]` into `/etc/wsl.conf` with `sudo`, each holding `enabled = false`, then run `wsl.exe --terminate <Distribution Name>` from Windows and open it again, so the distro the editor connects to keeps both settings on."
 os          = "linux"
 run         = '''! grep -qi microsoft /proc/sys/kernel/osrelease || ! command -v podman || { test "$(git config --file /etc/wsl.conf --type bool interop.enabled)" = false && test "$(git config --file /etc/wsl.conf --type bool automount.enabled)" = false; }'''
 timeout     = "5s"
