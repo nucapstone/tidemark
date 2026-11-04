@@ -15,7 +15,8 @@ so and exits 1 without writing anything.
 
 A rebuild also writes parts.json beside the tables, recording each part it read 
 the nadir tracks of by name beside its SHA-256 and the manifest.json of the     
-directory holding them.
+directory holding them, and the version of the package as the release whose tars
+carry those parts.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check    Computes the schedule from exactly the parts parts.json records   │

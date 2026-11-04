@@ -1,12 +1,14 @@
 """
 Pins `Origins`, the record of the SWOT parts each shipped table was built
-from, covering what a command records reading, the parts it names back, the
-part the store lacks or holds in other bytes, the failure line naming each,
-and the file the record is written to and read back from.
+from, covering what a command records reading, the release it records those
+parts were rebuilt for, the parts it names back, the part the store lacks or
+holds in other bytes, the failure line naming each, and the file the record
+is written to and read back from.
 """
 
-from pathlib import Path
-from pytest  import mark, param
+from importlib.metadata import version
+from pathlib            import Path
+from pytest             import mark, param
 
 from tidemark.storage.store import Store
 from tidemark.swot.origins  import Origins
@@ -53,6 +55,48 @@ def test_a_record_names_the_parts_a_command_read_under_their_directory():
     )
     assert kept.schedule["l2/expert"].manifest == '{"fetch": "expert"}\n'
     assert (kept.named("excerpt", subset), Origins.shipped()) == (None, kept)
+
+
+@mark.parametrize(
+    "command, before",
+    [
+        param("schedule", {}, id="first"),
+        param("schedule", {"excerpt": "0.0.1"}, id="keeps-excerpt"),
+        param("excerpt", {"schedule": "0.0.1"}, id="keeps-schedule"),
+        param("schedule", {"schedule": "0.0.1"}, id="replaces-its-own")
+    ]
+)
+@mark.usefixtures("data", "recorded")
+def test_a_rebuild_records_the_version_under_its_own_command_alone(
+    command : str,
+    before  : dict[str, str]
+):
+    """
+    Asserts that a rebuild records the version the package carries as the
+    release its parts were rebuilt for, under its own command, leaving the
+    other command's release as it stood, and that a record written and read
+    back holds the same releases.
+    """
+    subset, paths = parts(("a.nc",))
+    Origins(releases=frozendict(before)).kept(command, {subset: paths}).write()
+
+    assert Origins.shipped().releases == before | {command: version("tidemark")}
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_compares_its_parts_alone_at_a_later_version_than_it_records():
+    """
+    Asserts that a record naming a release older than the version the
+    package carries reports nothing against a store holding every part as
+    recorded, for its own command and for every command at once.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins(
+        releases = frozendict({"schedule": "0.0.1"}),
+        schedule = Origins().kept("schedule", {subset: paths}).schedule
+    )
+
+    assert (kept.lacking("schedule"), kept.failures()) == ({}, [])
 
 
 @mark.usefixtures("recorded")

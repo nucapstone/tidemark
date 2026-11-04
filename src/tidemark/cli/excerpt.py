@@ -33,7 +33,8 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     A copy also records in the `parts.json` beside the tables the
     part of the pass it copied and the Expert part its samples take
     their corrections from, each by name beside its SHA-256 and the
-    `manifest.json` of the directory holding it.
+    `manifest.json` of the directory holding it, and the version of the
+    package as the release whose tars carry those parts.
 
     Args:
         check: Copies the pass without writing it, prints a line where

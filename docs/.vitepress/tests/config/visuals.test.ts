@@ -30,8 +30,8 @@ describe('every visual the site places', () => {
     })
   })
 
-  it('names the commit the checkout holds and the release and the repository the manifest names', () => {
-    const { repository, version } = projectFacts(import.meta.url)
-    expect([/^[\da-f]{40}$/u.test(built.commit), built.release, built.repository]).toStrictEqual([true, version, repository])
+  it('names the commit the checkout holds and the repository the manifest names', () => {
+    expect([/^[\da-f]{40}$/u.test(built.commit), built.repository, Object.hasOwn(built, 'release')])
+      .toStrictEqual([true, projectFacts(import.meta.url).repository, false])
   })
 })

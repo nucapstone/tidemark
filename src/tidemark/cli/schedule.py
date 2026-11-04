@@ -35,7 +35,8 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
 
     A rebuild also writes `parts.json` beside the tables, recording each
     part it read the nadir tracks of by name beside its SHA-256 and the
-    `manifest.json` of the directory holding them.
+    `manifest.json` of the directory holding them, and the version of the
+    package as the release whose tars carry those parts.
 
     Args:
         check: Computes the schedule from exactly the parts `parts.json`

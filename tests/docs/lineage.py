@@ -1,8 +1,9 @@
 """
 Pins `Lineage`, what each file `docs:render` writes for the site from a
 shipped table is built from, covering the command, the parts it recorded,
-the analysis steps upstream of its tables, the tables themselves, and the
-files written from the repository's declarations alone, which it leaves out.
+the release it recorded them for, the analysis steps upstream of its
+tables, the tables themselves, and the files written from the repository's
+declarations alone, which it leaves out.
 """
 
 from pathlib import Path
@@ -18,13 +19,14 @@ from tidemark.swot.origins   import Origins
 @mark.usefixtures("recorded")
 def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
     """
-    Asserts that a file written from the schedule's tables reads as built
-    by `tidemark schedule` from the parts its record holds, by every step
-    upstream of the step computing its table, and from that table below the
-    repository's root, and that a file written from declarations alone is
-    left out.
+    Asserts that a file written from the schedule's tables reads as built by
+    `tidemark schedule` from the parts its record holds, under the release
+    it records, by every step upstream of the step computing its table, and
+    from that table below the repository's root, and that a file written
+    from declarations alone is left out.
     """
     Origins(
+        releases = frozendict({"schedule": "0.0.1"}),
         schedule = frozendict(
             {
                 "l2/expert": Fingerprint(
@@ -50,13 +52,45 @@ def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
     schedule = lineage.document["schedule.json"]
 
     assert list(lineage.document) == ["schedule.json"]
-    assert (schedule["command"], schedule["parts"], schedule["tables"]) == (
-        "schedule",
-        {"l2/expert": 2},
-        ["src/tidemark/swot/looks.parquet"]
-    )
+    assert (
+        schedule["command"],
+        schedule["parts"],
+        schedule["release"],
+        schedule["tables"]
+    ) == ("schedule", {"l2/expert": 2}, "0.0.1", ["src/tidemark/swot/looks.parquet"])
     assert {"looks", "tracks"} <= set(schedule["steps"])
     assert schedule["steps"] == sorted(schedule["steps"])
+
+
+@mark.usefixtures("recorded")
+def test_each_file_names_the_release_its_own_command_recorded():
+    """
+    Asserts that each file reads the release of the one command writing its
+    tables, whatever release the other command recorded, and that a file
+    whose command records nothing names none.
+    """
+    Origins(releases=frozendict({"excerpt": "0.0.1", "schedule": "0.0.2"})).write()
+    lineage = Lineage.read(
+        [
+            Document.json(
+                command = command,
+                name    = name,
+                page    = Path(name),
+                value   = dict
+            )
+            for command, name in (
+                ("catalog", "stations.json"),
+                ("excerpt", "example.json"),
+                ("schedule", "schedule.json")
+            )
+        ]
+    )
+
+    assert {name: lineal["release"] for name, lineal in lineage.document.items()} == {
+        "example.json"  : "0.0.1",
+        "schedule.json" : "0.0.2",
+        "stations.json" : None
+    }
 
 
 @mark.usefixtures("recorded")
@@ -94,7 +128,8 @@ def test_reading_the_lineage_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path: 
 def test_the_lineage_of_a_file_no_step_computes_names_no_step_and_no_part():
     """
     Asserts that a file written from a table a command writes without the
-    analysis graph, reading no SWOT part, names neither a step nor a part.
+    analysis graph, reading no SWOT part, names no step, no part, and no
+    release.
     """
     lineage = Lineage.read(
         [
@@ -110,6 +145,7 @@ def test_the_lineage_of_a_file_no_step_computes_names_no_step_and_no_part():
 
     assert lineage.document["stations.json"] == {
         "command" : "catalog",
+        "release" : None,
         "parts"   : {},
         "steps"   : [],
         "tables"  : ["src/tidemark/gauges/stations.parquet"]

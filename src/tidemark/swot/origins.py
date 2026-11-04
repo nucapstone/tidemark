@@ -1,16 +1,18 @@
 """
-Holds `Origins`, the record of the SWOT parts each table the package ships
-was built from, which `tidemark schedule` and `tidemark excerpt` write as
-`parts.json` beside the tables and read back under `--check`, so a rebuild
-reads exactly the parts the shipped tables were built from.
+Holds `Origins`, the record of the SWOT parts each table the package
+ships was built from and the release each command rebuilt them for, which
+`tidemark schedule` and `tidemark excerpt` write as `parts.json` beside the
+tables and read back under `--check`, so a rebuild reads exactly the parts
+the shipped tables were built from.
 """
 
 from collections.abc     import Iterable, Mapping
+from importlib.metadata  import version
 from importlib.resources import files
 from json                import dumps
 from pathlib             import Path
 from pydantic            import BaseModel
-from typing              import Literal, Self
+from typing              import Literal, Self, get_args
 
 from tidemark.docs.outputs      import Document
 from tidemark.identity.terminal import Failure, documented, relative
@@ -25,7 +27,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The parts each command writing a table the package ships read, under
     the command's name, each a `Fingerprint` of the parts it read in one
     directory under `data/swot/`, filed under that directory's path below
-    `data/swot/`, such as `l2/expert`.
+    `data/swot/`, such as `l2/expert`, beside the release each command
+    rebuilt them for.
     """
 
     excerpt: frozendict[str, Fingerprint] = frozendict()
@@ -33,6 +36,13 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The parts `tidemark excerpt` copied the example pass out of, meaning the
     Level 2 Unsmoothed part of the pass beside the Expert part it takes its
     corrections from.
+    """
+
+    releases: frozendict[Command, str] = frozendict()
+    """
+    The version of the package each command last wrote its parts at, filed
+    under the command's name, which names the release whose tars carry those
+    parts. `lacking` compares the parts alone.
     """
 
     schedule: frozendict[str, Fingerprint] = frozendict()
@@ -63,7 +73,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 problem = problem,
                 remedy  = "mise run data:fetch:swot"
             )
-            for command in commands or type(self).model_fields
+            for command in commands or get_args(Command.__value__)
             for path, problem in self.lacking(command).items()
         ]
 
@@ -80,11 +90,13 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Records the parts `command` read in place of those it recorded
         before, as the fingerprint of each directory `read` names beside the
-        parts read there, the directory's `manifest.json` included.
+        parts read there, the directory's `manifest.json` included, and the
+        version of the package in place of the release `command` recorded
+        before, leaving every other command's as it stands.
         """
         return self.model_copy(
             update = {
-                command: frozendict(
+                command    : frozendict(
                     {
                         self.folder(parts): Fingerprint.read(
                             parts.directory,
@@ -92,7 +104,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         )
                         for parts, paths in read.items()
                     }
-                )
+                ),
+                "releases" : self.releases | {command: version("tidemark")}
             }
         )
 

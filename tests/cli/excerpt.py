@@ -7,6 +7,7 @@ from common.cli         import invoke
 from common.granules    import kin, listed, whole
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
+from importlib.metadata import version
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark
 from unittest.mock      import MagicMock
@@ -129,6 +130,21 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     ) in invoke("excerpt").unwrapped
     assert Example.shipped().samples.equals(samples)
     assert Origins.shipped().excerpt.keys() == {"l2/expert", "l2/unsmoothed"}
+    assert Origins.shipped().releases == {"excerpt": version("tidemark")}
+
+
+@mark.usefixtures("data", "excerpted")
+def test_the_excerpt_check_passes_at_a_later_version_than_the_record_names(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark excerpt --check` exits zero over a record naming
+    a release older than the version the package carries.
+    """
+    copying(Example.shipped(), monkeypatch)
+    Origins(releases=frozendict({"excerpt": "0.0.1"})).write()
+
+    assert invoke("excerpt", "--check").code == 0
 
 
 @mark.usefixtures("data", "excerpted")

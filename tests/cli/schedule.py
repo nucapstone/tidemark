@@ -3,10 +3,11 @@ Pins the `tidemark schedule` command, covering what it writes, what it
 reports under `--check`, and the status each mode exits with.
 """
 
-from collections.abc import Callable
-from common.cli      import invoke
-from pathlib         import Path
-from pytest          import MonkeyPatch, fixture, mark
+from collections.abc    import Callable
+from common.cli         import invoke
+from importlib.metadata import version
+from pathlib            import Path
+from pytest             import MonkeyPatch, fixture, mark
 
 from tidemark.identity.terminal import relative
 from tidemark.pipeline.graph    import Graph
@@ -154,6 +155,18 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
     ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)
     assert Origins.shipped().schedule.keys() == {Origins.folder(Schedule.parts())}
+    assert Origins.shipped().releases == {"schedule": version("tidemark")}
+
+
+@mark.usefixtures("handed")
+def test_the_schedule_check_passes_at_a_later_version_than_the_record_names():
+    """
+    Asserts that `tidemark schedule --check` exits zero over a record naming
+    a release older than the version the package carries.
+    """
+    Origins(releases=frozendict({"schedule": "0.0.1"})).write()
+
+    assert invoke("schedule", "--check").code == 0
 
 
 @mark.usefixtures("data", "scheduled")

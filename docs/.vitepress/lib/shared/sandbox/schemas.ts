@@ -15,12 +15,10 @@ export type Lineal = (typeof lineage)[Datum]
 
 /**
  * Where the site's build stands, which every visual's stamp names: the commit
- * its code was read at, the release `[project].version` names, whose tars a
- * release's data is packed in, and the repository both live in.
+ * its code was read at and the repository it lives in.
  */
 export interface Provenance {
   commit     : string
-  release    : string
   repository : string
   visuals    : readonly Visual[]
 }

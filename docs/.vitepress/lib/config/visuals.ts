@@ -44,10 +44,10 @@ function placedVisuals(
 
 /**
  * Reads where the site's build stands, meaning the commit `git` names for the
- * checkout, the release and the repository `pyproject.toml` names, and every
- * visual the site places beside the data each reads, beside the module graph
- * of the registries each visual and its card are drawn from and the plugin
- * that weighs each visual's chunks in the client's build.
+ * checkout, the repository `pyproject.toml` names, and every visual the site
+ * places beside the data each reads, beside the module graph of the registries
+ * each visual and its card are drawn from and the plugin that weighs each
+ * visual's chunks in the client's build.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
@@ -57,16 +57,14 @@ export async function provenance(
   metaUrl : string,
   sidebar : DefaultTheme.SidebarMulti
 ): Promise<{ built: Provenance, scan: Scanned, weighed: ReturnType<typeof weighing> }> {
-  const { repository, version } = projectFacts(metaUrl)
-  const root                    = repoRoot(metaUrl)
-  const srcDir                  = pagesDir(metaUrl)
-  const scan                    = await scanned(siteDir(metaUrl))
-  const visuals                 = await rendering(srcDir, md => placedVisuals(md, srcDir, sidebar, scan))
+  const root    = repoRoot(metaUrl)
+  const srcDir  = pagesDir(metaUrl)
+  const scan    = await scanned(siteDir(metaUrl))
+  const visuals = await rendering(srcDir, md => placedVisuals(md, srcDir, sidebar, scan))
   return {
     built: {
       commit     : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
-      release    : version,
-      repository : repository,
+      repository : projectFacts(metaUrl).repository,
       visuals    : visuals
     },
     scan    : scan,

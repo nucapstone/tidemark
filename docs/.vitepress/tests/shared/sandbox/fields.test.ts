@@ -9,6 +9,12 @@ import { built }   from '../../common/sandbox/built.ts'
  */
 const visual = (key: string) => built.visuals.find(each => each.key === key)!
 
+/**
+ * A build whose version has moved past every release a file records, as
+ * `[project].version` does once the week's bump merges.
+ */
+const MIDWEEK = { ...built, release: '99.0.0' }
+
 describe('the fields a stamp opens on', () => {
   it.each([
     { key: 'palette', words: ['Commit']                    },
@@ -18,14 +24,33 @@ describe('the fields a stamp opens on', () => {
     expect(fields.fieldsOf(built, visual(key)).map(field => field.word)).toStrictEqual(words)
   })
 
-  it('links the commit’s tree, the file it holds, and the release, each at the commit the build read', () => {
+  it('links the commit’s tree and the file it holds at the commit the build read, and the release the file records', () => {
     const [commit, data, release] = fields.fieldsOf(built, visual('ring'))
     expect([commit!.href, data!.href, release!.href, commit!.label]).toStrictEqual([
       `${built.repository}/tree/${built.commit}`,
       `${built.repository}/blob/${built.commit}/docs/.vitepress/lib/rendered/schedule.json`,
-      `${built.repository}/releases/tag/${built.release}`,
+      `${built.repository}/releases/tag/${DATA['schedule.json'].release}`,
       built.commit.slice(0, 7)
     ])
+  })
+
+  it.each([
+    { file: 'example.json',  key: 'pass' },
+    { file: 'schedule.json', key: 'ring' }
+  ] as const)('names the release $file records while the build’s version has moved past it', ({ file, key }) => {
+    const { release } = DATA[file]
+    expect(fields.fieldsOf(MIDWEEK, visual(key)).at(-1)).toStrictEqual({
+      href  : `${built.repository}/releases/tag/${release}`,
+      label : release,
+      title : `Release ${release}, whose tars carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts `
+            + `${file} is rebuilt from`,
+      word  : 'Release'
+    })
+  })
+
+  it('links no release for a file fed by no parts while the build’s version has moved on', () => {
+    expect([DATA['stations.json'].release, fields.fieldsOf(MIDWEEK, visual('catalog')).map(field => field.word)])
+      .toStrictEqual([null, ['Commit', 'Data']])
   })
 
   it('names the file a release’s parts rebuild ahead of any other a visual reads', () => {
