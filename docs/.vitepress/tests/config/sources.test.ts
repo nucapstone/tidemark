@@ -4,6 +4,7 @@ import { CLOSES }           from '../../lib/config/openings.ts'
 import { SOURCES, besides } from '../../lib/config/sources.ts'
 import { FOCUSES }          from '../../lib/shared/drawing/paint.ts'
 import { fileOf }           from '../../lib/shared/site/routes.ts'
+import { markdownOf }       from '../common/site/pages.ts'
 
 describe('the four sources', () => {
   it('holds one for each source the drawing numbers', () => {
@@ -33,6 +34,14 @@ describe('the four sources', () => {
   it.each(Object.keys(CLOSES))('leaves %s off the rail it closes on, which a reader is already on', page => {
     expect(besides(page).map(source => source.file)).not.toContain(page)
     expect(besides(page)).toHaveLength(SOURCES.length - 1)
+  })
+
+  it.each(Object.keys(CLOSES))('sets out %s under the sections every source page carries, in the same order', page => {
+    expect(markdownOf(page).match(/^## .+$/gmu)).toStrictEqual([
+      '## The Error Itself',
+      '## Its Measured Size',
+      '## Workarounds in the Studies'
+    ])
   })
 
   it('keeps all four on the rail of the page that names none of them', () => {
