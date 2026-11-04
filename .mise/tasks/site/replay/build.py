@@ -6,8 +6,16 @@
 # MISE     "repo/docs/.vitepress/config.ts",
 # MISE     "repo/docs/.vitepress/lib/**/*",
 # MISE     "repo/docs/.vitepress/theme/**/*",
+# MISE     "repo/docs/.vitepress/tsconfig.json",
+# MISE     "repo/docs/assets/**/*",
+# MISE     "repo/docs/bun.lock",
+# MISE     "repo/docs/bunfig.toml",
+# MISE     "repo/docs/kit/**/*",
+# MISE     "repo/docs/package.json",
 # MISE     "repo/docs/pages/**/*",
-# MISE     "repo/pyproject.toml"
+# MISE     "repo/docs/public/**/*",
+# MISE     "repo/pyproject.toml",
+# MISE     "repo/src/tidemark/identity/fonts/**/*"
 # MISE ]
 """
 Builds the site a replay's clone holds, as the `site:replay:build` step,

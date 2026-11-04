@@ -7,8 +7,11 @@ stood in for, so no test clones, builds, or serves anything.
 """
 
 from common.tasks      import TaskLoader
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param
+from pathlib           import PurePosixPath
+from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from pytest_subprocess import FakeProcess
+from subprocess        import run
+from tomllib           import loads
 from types             import ModuleType
 
 from tidemark.repo.replays import Replay
@@ -120,3 +123,46 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     )
     assert asked == ["prepare", *(["serve"] if failing is None else [])]
     assert set(named) == {(str(Replay(tag=tag).directory), tag or "")}
+
+
+def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
+    pytestconfig: Config
+):
+    """
+    Asserts that every file the repository tracks under `docs/`, beside
+    `pyproject.toml` and the faces the cards set their words from, matches
+    a source of the build step, apart from the suites, the linters'
+    configuration, the classroom's pages, and the bibliography, which the
+    site's build never reads, so a replay changing one file alone rebuilds.
+    """
+    root    = pytestconfig.rootpath
+    task    = (root / ".mise/tasks/site/replay/build.py").read_text(encoding="utf-8")
+    sources = loads(
+        "\n".join(
+            line.removeprefix("# MISE")
+            for line in task.splitlines()
+            if line.startswith("# MISE")
+        )
+    )["sources"]
+    tracked = run(
+        ["git", "ls-files", "docs", "pyproject.toml", "src/tidemark/identity/fonts"],
+        capture_output = True,
+        check          = True,
+        cwd            = root,
+        encoding       = "utf-8"
+    ).stdout.splitlines()
+    read = [
+        file for file in tracked
+        if not file.startswith(
+            ("docs/.vitepress/config/", "docs/.vitepress/tests/", "docs/classroom/")
+        ) and file != "docs/references.bib"
+    ]
+
+    assert [
+        file for file in read
+        if not any(
+            PurePosixPath(file).full_match(
+                source.removeprefix("repo/")
+            ) for source in sources
+        )
+    ] == []
