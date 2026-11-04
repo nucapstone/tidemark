@@ -34,7 +34,7 @@ export const PARTS = tv({
     label    : 'fill-quiet font-numerals text-11',
     name     : 'caps text-quiet',
     plate    : 'wide-children overflow-hidden rounded-8 border border-rule bg-raised',
-    readout  : 'm-0 flex flex-wrap gap-x-24 gap-y-8 font-numerals text-13',
+    readout  : 'flex flex-wrap gap-x-24 gap-y-8 font-numerals text-13',
     ring     : 'pen-quiet dash-unknown',
     setting  : 'grid grid-cols-tile items-baseline gap-6',
     spread   : 'pen-quiet dash-dotted',

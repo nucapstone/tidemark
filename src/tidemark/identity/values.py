@@ -12,9 +12,10 @@ shipped under `fonts/` beside its SIL Open Font License.
 
 from collections.abc     import Mapping
 from fontTools.ttLib     import TTFont
-from functools           import cached_property
+from functools           import cached_property, reduce
 from importlib.resources import files
 from math                import ceil
+from operator            import or_
 from pathlib             import Path
 from pydantic            import (
     AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
@@ -1491,6 +1492,47 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return f"cubic-bezier({', '.join(f'{point:g}' for point in self.glide)})"
 
     @property
+    def families(self) -> list[dict[str, str]]:
+        """
+        Writes each family of custom properties the site declares on its
+        root, under its names after `--tm-`, meaning each palette color and
+        role as `Palette.properties` writes it, each scale's steps, each
+        surface, each keyword, every parameter of the shape language, each
+        type size that shrinks with its box, the size of a formula, the
+        glide, each measure of the pennant a citation flies its number on,
+        and each duration and pause.
+        """
+        shapes = self.shapes
+        return [
+            self.palette.properties,
+            {
+                f"{scale}-{value:g}": f"{value:g}{unit}"
+                for scale, (unit, steps) in self.scales.items()
+                for value in steps
+            },
+            dict(self.surfaces),
+            {f"content-{name}": words for name, words in self.contents.items()},
+            dict(self.grows),
+            dict(self.keywords),
+            dict(self.measures),
+            {f"dash-{name}": dash for name, dash in shapes.dashes.items()},
+            {f"fit-{name}": fit.written for name, fit in self.fits.items()},
+            {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()},
+            {
+                "formula"  : f"{self.formula:g}em",
+                "glide"    : self.eased,
+                "grown"    : f"{shapes.grown:g}",
+                "half"     : f"{shapes.half:g}",
+                "key-mark" : f"{shapes.mark}px",
+                "lifted"   : f"{shapes.lifted:g}",
+                "opened"   : f"{shapes.opened:g}"
+            },
+            {f"pennant-{name}": value for name, value in self.pennant.written.items()},
+            {f"time-{name}": f"{ms}ms" for name, ms in self.durations},
+            {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
+        ]
+
+    @property
     def scales(self) -> dict[str, tuple[str, list[float]]]:
         """
         Gathers each scale's unit and steps under the name its custom
@@ -1626,43 +1668,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def properties(self) -> dict[str, str]:
         """
         Writes the value of every custom property the site declares on its
-        root, under its name after `--tm-`, meaning each palette color and
-        role as `Palette.properties` writes it, each scale's steps, each
-        surface, each keyword, every parameter of the shape language, each
-        type size that shrinks with its box, the size of a formula, the
-        glide, each measure of the pennant a citation flies its number on,
-        and each duration and pause. The dump carries it, so a committed
+        root, from each of `families`. The dump carries it, so a committed
         drawing declares the values its rules read.
         """
-        shapes = self.shapes
-        return (
-            self.palette.properties
-            | {
-                f"{scale}-{value:g}": f"{value:g}{unit}"
-                for scale, (unit, steps) in self.scales.items()
-                for value in steps
-            }
-            | dict(self.surfaces)
-            | {f"content-{name}": words for name, words in self.contents.items()}
-            | dict(self.grows)
-            | dict(self.keywords)
-            | dict(self.measures)
-            | {f"dash-{name}": dash for name, dash in shapes.dashes.items()}
-            | {f"fit-{name}": fit.written for name, fit in self.fits.items()}
-            | {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()}
-            | {
-                "formula"  : f"{self.formula:g}em",
-                "glide"    : self.eased,
-                "grown"    : f"{shapes.grown:g}",
-                "half"     : f"{shapes.half:g}",
-                "key-mark" : f"{shapes.mark}px",
-                "lifted"   : f"{shapes.lifted:g}",
-                "opened"   : f"{shapes.opened:g}"
-            }
-            | {f"pennant-{name}": value for name, value in self.pennant.written.items()}
-            | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
-            | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
-        )
+        return reduce(or_, self.families)
 
     @classmethod
     def shipped(cls) -> Self:

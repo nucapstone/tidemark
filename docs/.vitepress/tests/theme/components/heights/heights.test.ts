@@ -40,6 +40,7 @@ describe('the pass heights widget', () => {
     const usable = pass.selected(pass.DEFAULTS).usable
     expect(readOf(widget, 'Height')).toBe(`${median(usable.map(sample => sample.height)).toFixed(3)} m`)
     expect(readOf(widget, 'Kept')).toMatch(new RegExp(`^${usable.length} of ${usable.length} usable`, 'u'))
+    expect(widget.find('dl[aria-live]').classes()).toContain('m-0')
     expect(pickedIn(widget).text()).toBe('Median')
     expect(widget.findAll('[data-switch-root]').map(one => [one.text(), one.attributes('data-state')])).toStrictEqual(
       pass.SURFACES.map(surface => [
@@ -73,7 +74,9 @@ describe('the pass heights widget', () => {
       expect(readOf(widget, 'Kept')).not.toBe(before)
     }
   )
+})
 
+describe('a pass without a height', () => {
   test('gives no height once the fewest samples outnumber the usable ones', async () => {
     const widget = mount(PassHeights)
     await stepped(widget, 'Radius', 'Home')
@@ -81,6 +84,7 @@ describe('the pass heights widget', () => {
       .reduce(async (done, one) => { await done; await one.trigger('click') }, Promise.resolve())
     await reducing()
     expect(widget.find('p[aria-live]').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
+    expect(widget.find('p[aria-live]').classes()).toContain('my-16')
     expect(widget.findAll('svg[aria-label]')).toHaveLength(1)
   })
 })

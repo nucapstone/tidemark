@@ -91,14 +91,14 @@ function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings
   const radius = `${(settings.radius / 1000).toFixed(2)} km`
   if (!reduced) {
     return (
-      <p aria-live='polite' class={PARTS.readout()}>
+      <p aria-live='polite' class={[PARTS.readout(), 'my-16']}>
         {`No height, since ${selected.usable.length} of the ${selected.within.length} samples within ${radius} `
       + `meet every condition, fewer than the ${settings.fewest} a pass needs.`}
       </p>
     )
   }
   return (
-    <dl aria-live='polite' class={PARTS.readout()}>
+    <dl aria-live='polite' class={[PARTS.readout(), 'm-0']}>
       {[
     ['Height', `${reduced.height.toFixed(3)} m`],
     ['Kept', `${reduced.count} of ${selected.usable.length} usable, ${selected.within.length} within ${radius}`]

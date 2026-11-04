@@ -13,6 +13,7 @@ and that each face names the family its package serves and the file it
 ships.
 """
 
+from collections     import Counter
 from fontTools.ttLib import TTFont
 from pydantic        import ValidationError
 from pytest          import approx, fixture, mark, param, raises
@@ -171,13 +172,14 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     }
 
 
-@mark.parametrize("family", ["grows", "keywords", "measures", "surfaces"])
-def test_the_root_keeps_each_family_under_its_own_names(family: str):
+def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
     """
-    Asserts no other family writes a name out of `family`, whose custom
-    property would read the other family's value.
+    Asserts an entry's pennant in the list of sources, its number standing
+    on the entry's baseline, centers its cloth on the middle of its figures'
+    cap height, so the cloth's foot hangs below that baseline and the staff
+    spanning the cloth reaches past it.
     """
-    assert dict(getattr(SHIPPED, family)).items() <= SHIPPED.properties.items()
+    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((3.58, 9.42))
 
 
 @mark.parametrize(
@@ -247,16 +249,6 @@ def test_the_theme_maps_each_namespace_onto_its_declared_value(
     their value.
     """
     assert f"  --{key}: {read};\n" in theme
-
-
-def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
-    """
-    Asserts an entry's pennant in the list of sources, its number standing
-    on the entry's baseline, centers its cloth on the middle of its figures'
-    cap height, so the cloth's foot hangs below that baseline and the staff
-    spanning the cloth reaches past it.
-    """
-    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((3.58, 9.42))
 
 
 def test_an_entry_takes_its_pennant_staff_panel_and_gap_ahead_of_its_words():
@@ -329,6 +321,15 @@ def test_the_manifest_writes_the_query_held_beneath_each_breakpoint():
     assert SHIPPED.below["40"] == "(width < 40rem)"
     assert SHIPPED.below["60"] == "(width < 60rem)"
     assert len(SHIPPED.below) == len(SHIPPED.breakpoints)
+
+
+def test_the_root_takes_each_name_from_one_family():
+    """
+    Asserts no two of the root's families write one name, whose custom
+    property would read only the later family's value.
+    """
+    names = Counter(name for family in SHIPPED.families for name in family)
+    assert {name for name, count in names.items() if count > 1} == set()
 
 
 @mark.parametrize(
