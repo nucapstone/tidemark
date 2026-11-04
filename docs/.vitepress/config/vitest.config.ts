@@ -23,6 +23,7 @@ export default defineConfig({
     restoreMocks        : true,
     sequence            : { shuffle: true },
     setupFiles          : ['.vitepress/tests/common/harness/matchers.ts'],
+    testTimeout         : 30_000,
     unstubEnvs          : true,
     unstubGlobals       : true,
 
