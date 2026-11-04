@@ -31,8 +31,8 @@ const ringOf = (drawn: string) => markup.elementsIn(drawn)[0]!.node
 
 describe('the orbit at rest', () => {
   it.each([
-    { count: 2, part: 'tm-orbit-band'  },
-    { count: 2, part: 'tm-orbit-swath' },
+    { count: 2, part: 'tr-orbit-band'  },
+    { count: 2, part: 'tr-orbit-swath' },
     { count: 1, part: 'tr-track'       }
   ])('draws every $part round the one middle of its square', ({ count, part }) => {
     expect(markup.partsOf(HELD, part).map(circle => markup.placed(circle, 'cx', 'cy')))
@@ -49,20 +49,20 @@ describe('the orbit at rest', () => {
     expect([inner + ORBIT.swath / 2, outer - ORBIT.swath / 2]).toStrictEqual([
       ORBIT.track - ORBIT.gap, ORBIT.track + ORBIT.gap
     ])
-    expect(markup.partsOf(HELD, 'tm-orbit-band').map(band => markup.placed(band, 'r', 'stroke-width')))
+    expect(markup.partsOf(HELD, 'tr-orbit-band').map(band => markup.placed(band, 'r', 'stroke-width')))
       .toStrictEqual(orbit.bands().map(radius => [radius, ORBIT.swath]))
   })
 
   it('stands the 404’s ink, rather than its type, on the middle every circle shares', () => {
-    const [x, y]                           = markup.placed(partOf('tm-orbit-numeral'), 'x', 'y')
+    const [x, y]                           = markup.placed(partOf('tr-numeral'), 'x', 'y')
     const { ascent, descent, left, right } = ORBIT.ink
     expect((x! - left + x! + right) / 2).toBeCloseTo(MIDDLE[0], 1)
     expect((y! - ascent + y! + descent) / 2).toBeCloseTo(MIDDLE[1], 1)
   })
 
   it('marks this address beneath the 404, clear of its ink and of every swath', () => {
-    const [ring, dot]    = ['here-ring', 'here-dot'].map(part => partOf(`tm-orbit-${part}`))
-    const [, y]          = markup.placed(partOf('tm-orbit-numeral'), 'x', 'y')
+    const [ring, dot]    = ['here', 'here-dot'].map(part => partOf(`tr-${part}`))
+    const [, y]          = markup.placed(partOf('tr-numeral'), 'x', 'y')
     const [inner]        = orbit.bands()
     const [across, down] = orbit.address()
     expect(markup.placed(ring!, 'cx', 'cy', 'r')).toStrictEqual([across, down, ORBIT.mark])
@@ -88,7 +88,7 @@ describe('the parts a turn of the plate moves', () => {
 
   // Chromium notches a dash starting where its circle closes, at the join there.
   it.each([0, 1])('stands swath %i under the craft, clear of where its circle closes', index => {
-    const swath       = markup.partsOf(HELD, 'tm-orbit-swath')[index]!
+    const swath       = markup.partsOf(HELD, 'tr-orbit-swath')[index]!
     const [dash, gap] = markup.numbersOf(markup.attributeOf(swath, 'stroke-dasharray'))
     const [turn]      = markup.numbersOf(markup.attributeOf(swath, 'transform'))
     const [offset]    = markup.placed(swath, 'stroke-dashoffset')
@@ -111,7 +111,7 @@ describe('the parts a turn of the plate moves', () => {
 describe('the stations', () => {
   it.each(NAMES.map((name, index) => ({ index, name })))(
     'stands $name round the orbit in reading order, on the band its turn falls to', ({ index, name }) => {
-      const station           = markup.partsOf(HELD, 'tm-orbit-station')[index]!
+      const station           = markup.partsOf(HELD, 'tr-station')[index]!
       const drawnAt           = markup.numbersOf(markup.attributeOf(station, 'transform')) as [number, number]
       const [radius, degrees] = polar(drawnAt)
       expect(radius).toBeCloseTo(orbit.bands()[index % 2]!, 0)
@@ -134,7 +134,7 @@ describe('the stations', () => {
 
   it('stands one for every section it is given, however many there are', () => {
     const more = markup.elementsIn(orbit.orbitPlate([...NAMES, 'Later'], 'An orbit'))
-    expect(markup.partsOf(more, 'tm-orbit-station')).toHaveLength(COUNT + 1)
+    expect(markup.partsOf(more, 'tr-station')).toHaveLength(COUNT + 1)
   })
 })
 
@@ -144,7 +144,7 @@ describe('the rings the page draws on the plate', () => {
     const [x, y] = orbit.stations(COUNT)[2]!
     expect(markup.placed(ring, 'cx', 'cy', 'r'))
       .toStrictEqual([x, y, ORBIT.halo].map(value => Number(svg.fmt(value))))
-    expect(markup.classesOf(ring)).toStrictEqual(['tm-orbit-pulse'])
+    expect(markup.classesOf(ring)).toStrictEqual(['tr-pulse'])
   })
 
   it('draws the miss in on the mark for this address from the inner band’s nearest edge', () => {

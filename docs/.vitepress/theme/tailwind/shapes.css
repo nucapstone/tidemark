@@ -1,11 +1,13 @@
 /* The site's states, meaning the dark scheme the default theme marks with its dark class, the dark
    scheme a reader's system sets, which a committed drawing read as an image of its own follows, the
-   pause the site's switch sets on the page's root, and the month of October by the reader's own
-   clock, which the page's root carries once the page is mounted. */
+   pause the site's switch sets on the page's root, the month of October by the reader's own clock,
+   which the page's root carries once the page is mounted, and a pointer that can rest over a part
+   without pressing it. */
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant system-dark (@media (prefers-color-scheme: dark));
 @custom-variant paused (&:where([data-paused], [data-paused] *));
 @custom-variant october (&:where([data-october], [data-october] *));
+@custom-variant hovers (@media (hover: hover));
 
 /* The pen line, a stroke in one color with nothing filled beneath it. */
 @utility pen-* {
@@ -23,4 +25,216 @@
 @utility dash-* { stroke-dasharray: --value(--dash-*); }
 
 /* The tinted band, a color laid over the ground beneath it at the share the band's tint names. */
-@utility tint-* { fill: color-mix(in oklch, --value(--color-*) --modifier(--tint-*), --theme(--color-ground)); }
+@utility tint-* { fill: color-mix(in srgb, --value(--color-*) --modifier(--tint-*), --theme(--color-ground)); }
+
+/* A drawing that fades out short of its left and right edges, so every mark inside them stands at
+   full strength. */
+@utility fade-x { mask-image: linear-gradient(90deg, transparent, var(--tm-ink) 3%, var(--tm-ink) 97%, transparent); }
+
+/* A line that trails off past the middle of its length, as a wait with no end the drawing can show. */
+@utility fade-trail { mask-image: linear-gradient(90deg, var(--tm-ink) 45%, transparent); }
+
+/* A ground of one color laid over the clear beneath it at one of the declared shares. */
+@utility wash-* { background-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
+
+/* The hatching of a length that follows from the other two, stripes of its own hue over the page's
+   ground. */
+@utility hatch {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, currentColor var(--tm-share-30), var(--tm-page)) 0
+              var(--tm-space-3), var(--tm-page) var(--tm-space-3) var(--tm-space-7));
+}
+
+/* A box whose drawings each stand as a block running its full width at the drawing's own height. */
+@utility wide-children { & > * { display: block; height: auto; width: 100%; } }
+
+/* A stroke that keeps its width on the page however far the drawing around it is scaled. */
+@utility unscaled { vector-effect: non-scaling-stroke; }
+
+/* A fill of one color laid over the clear beneath it at one of the declared shares, the wash a
+   mark in a drawing takes. */
+@utility veil-* { fill: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
+
+/* A ground that fades in from the clear over its first ten pixels, so words passing beneath its left
+   edge trail off into it rather than end at a line. */
+@utility fade-in-* { background: linear-gradient(to right, transparent, --value(--color-*) var(--tm-space-10)); }
+
+/* A ground of one color mixed into an elevated surface's, a raised one's, or a sunken one's, at one
+   of the declared shares, such as a tag on a card washed in the card's hue. */
+@utility elevated-* { background-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-elevated)); }
+
+@utility sunken-* { background-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-sunken)); }
+
+@utility raised-* { background-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+/* A fill, a stroke, an edge, words, and a gradient's stop of one color mixed into a raised surface's
+   at one of the declared shares, each as solid as the surface, so a mark drawn on a raised frame
+   covers what lies beneath it, such as a step's box over the band of its lane. */
+@utility raised-fill-* { fill: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+@utility raised-stroke-* { stroke: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+@utility raised-edge-* { border-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+@utility raised-text-* { color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+@utility raised-stop-* { stop-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+/* A gradient's stop in one color. */
+@utility stop-* { stop-color: --value(--color-*); }
+
+/* The first and the last color of one of Tailwind's own gradients mixed into a raised surface's at
+   one of the declared shares, which the other end's own utility sets the gradient's stops from. */
+@utility raised-from-* { --tw-gradient-from: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+@utility raised-to-* { --tw-gradient-to: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)); }
+
+/* A card whose edge runs from its top left corner to its bottom right along the first and the last
+   color its gradient utilities set, while the ground inside the edge takes one color mixed into a
+   raised surface's at one of the declared shares, such as a step bordered from the color of the
+   answer that led into it into a paler one. */
+@utility rimmed-* {
+  background:
+    linear-gradient(color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised)),
+    color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised))) padding-box,
+    linear-gradient(135deg, var(--tw-gradient-from), var(--tw-gradient-to)) border-box;
+}
+
+/* The gap beneath the satellite between a pass's two half swaths, hatched in fine stripes of one color
+   mixed toward clear at one of the declared shares, such as the middle of the axis across a swath. */
+@utility gapped-* {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent) 0
+              var(--tm-space-1), transparent var(--tm-space-1) var(--tm-space-4));
+}
+
+/* The ring inside a part's edge drawn in one color mixed toward clear at one of the declared shares,
+   its width set by an `inset-ring-*` step beside it, such as a gauge's dot beside the ring map. */
+@utility tinged-* { --tw-inset-ring-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
+
+/* Bars of one color mixed into a raised surface's at one of the declared shares, running up to the
+   right over that surface, such as the dot of a gauge NOAA has removed. */
+@utility barred-* {
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-raised))
+              0 var(--tm-space-2), var(--tm-raised) var(--tm-space-2) var(--tm-space-4));
+}
+
+/* The radius of a circle at one of the declared spacing steps, which a circle takes over the one its
+   attribute draws, such as a place's dot grown under the pointer. */
+@utility r-* { r: --value(--spacing-*); }
+
+/* A line run down a box in short stitches of one color, such as the stem of a pass leaving a gauge
+   in its gap. */
+@utility stitched-* {
+  background: repeating-linear-gradient(to bottom, --value(--color-*) 0 var(--tm-space-2), transparent var(--tm-space-2)
+              var(--tm-space-4));
+}
+
+/* A line drawn as a ground in the dashes of a branch a route leaves out, in one color mixed into a
+   raised surface's at one of the declared shares, such as a key's swatch for a dashed line. */
+@utility dashes-* {
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, --value(--color-*) --modifier(--share-*),
+              var(--tm-raised)) 0 var(--tm-space-3), transparent var(--tm-space-3) var(--tm-space-7));
+}
+
+/* A scrolling box whose scrollbar takes the thin width the browser draws. */
+@utility scrollbar-thin { scrollbar-width: thin; }
+
+/* A ground of one color mixed into the page's at one of the declared shares, such as an entry a
+   pointer rests on washed in its own hue. */
+@utility ground-* { background-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-page)); }
+
+/* Stripes of the hue a widget hands a part, running down to the right, each as wide as the first
+   stroke step and repeating at the second, as a mark for a reading there is none of. */
+@utility stripes-* {
+  background: repeating-linear-gradient(135deg, var(--tm-hue) 0 --value(--stroke-width-*),
+              transparent --value(--stroke-width-*) --modifier(--stroke-width-*));
+}
+
+/* Words trimmed to their capitals above and their baseline below, so a box holds them as tightly
+   as their letters stand. */
+@utility trim-cap { text-box: trim-both cap alphabetic; }
+
+/* An edge of one color laid over the clear beneath it at one of the declared shares. */
+@utility edge-* { border-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
+
+/* An outline of one color laid over the clear beneath it at one of the declared shares. */
+@utility outlined-* { outline-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
+
+/* A run standing for no value, hatched in the quiet ink at a third of its strength running down to the
+   left. */
+@utility hatched {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tm-quiet) var(--tm-share-30), transparent) 0
+              var(--tm-space-2), transparent var(--tm-space-2) var(--tm-space-6));
+}
+
+/* A stroke of one color laid over the clear beneath it at one of the declared shares. */
+@utility stroked-* { stroke: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
+
+/* A gauge a reader reaches, grown about its own center as far as the site grows one. */
+@utility grown { scale: var(--tm-grown); }
+
+/* An outline of one color laid over the rule at one of the declared shares, such as the dashes around
+   a place a fresh clone holds nothing in yet. */
+@utility ruled-* { outline-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), var(--tm-rule)); }
+
+/* A tab that keeps the ring around it on three sides and leaves it off along its foot, where the tab
+   opens onto the page beneath it. */
+@utility clip-tab { clip-path: inset(calc(-1 * var(--tm-space-2)) calc(-1 * var(--tm-space-2)) 0 calc(-1 * var(--tm-space-2))); }
+
+/* A ring one stroke wide just inside a box's edge, Tailwind's own inset ring, in one color laid over
+   the clear beneath it at one of the declared shares, which takes none of the box's own room. */
+@utility ringed-* {
+  @apply inset-ring-1;
+  --tw-inset-ring-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent);
+}
+
+/* A band whose foot is scalloped, a row of half circles six pixels deep and twelve across, the mask
+   reading only the opaque ink it is drawn in. */
+@utility scallop {
+  mask: linear-gradient(var(--tm-ink) 0 0) top / 100% calc(100% - var(--tm-space-6)) no-repeat,
+        radial-gradient(circle at var(--tm-space-6) 0, var(--tm-ink) var(--tm-space-5\.5), transparent var(--tm-space-6))
+        bottom / var(--tm-space-12) var(--tm-space-6) repeat-x;
+}
+
+/* A ring one stroke wide just outside a box's edge in one color laid over the clear beneath it at one
+   of the declared shares, such as a shade of the palette ringed in the ink its words take. */
+@utility haloed-* {
+  @apply ring-1;
+  --tw-ring-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent);
+}
+
+/* A layer whose corners take the rounding of the part it lies on, such as the marker's wash laid into
+   a card on the roles' page. */
+@utility corners-inherit { border-radius: inherit; }
+
+/* A rule running from black through the color a widget hands it as its middle to white, in the oklch
+   space the palette's ramp steps mix in, whose middle glides to a newly handed color, such as the bar
+   beneath the palette's card. */
+@utility ramped {
+  background: linear-gradient(to right in oklch, var(--tm-color-black), var(--tm-middle), var(--tm-color-white));
+
+  @variant motion-safe { transition: --tm-middle var(--tm-time-settle) var(--tm-glide); }
+}
+
+/* A ring two strokes wide around a box, in one color laid over the clear beneath it at one of the
+   declared shares. */
+@utility circled-* {
+  @apply ring-2;
+  --tw-ring-color: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent);
+}
+
+/* The ink a widget mixes from the hue it hands its parts, the hue laid over the page's ink at one
+   of the declared shares, which every part beneath it reads as the hue's ink. */
+@utility inked-* { --tm-hue-ink: color-mix(in srgb, var(--tm-hue) --value(--share-*), var(--tm-ink)); }
+
+/* The pocket a widget mixes from the hue it hands its parts, the hue laid over a code block's ground
+   at one of the declared shares, which a folder the widget opens over its code block takes. */
+@utility pocketed-* {
+  --tm-hue-pocket: color-mix(in srgb, var(--tm-hue) --value(--share-*), var(--vp-code-block-bg));
+}
+
+/* An inline box raised off the line's baseline by one of the lengths in ems. */
+@utility align-em-* { vertical-align: --value(--spacing-em-*); }
+
+/* A frame standing on the sheer surface a widget lays, which lays nothing beneath its own content
+   where the surface is laid once beneath it, and the raised ground wherever the surface is unset. */
+@utility on-sheer { background-color: var(--tm-on-sheer, var(--tm-raised)); }

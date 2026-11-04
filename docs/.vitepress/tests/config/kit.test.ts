@@ -67,8 +67,8 @@ describe('readersOf', () => {
   test('reads the bar\'s motion switch among the readers of the switch and of the motion gate', async () => {
     const readers = await readersOf(docsDir(import.meta.url))
     expect([readers.switch, readers.motion]).toStrictEqual([
-      expect.arrayContaining(['.vitepress/theme/components/layout/motion.ts']),
-      expect.arrayContaining(['.vitepress/theme/components/layout/motion.ts'])
+      expect.arrayContaining(['.vitepress/theme/components/layout/motion.tsx']),
+      expect.arrayContaining(['.vitepress/theme/components/layout/motion.tsx'])
     ])
   })
 })

@@ -5,7 +5,7 @@ import { nextTick }               from 'vue'
 
 import * as palette     from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }      from '../../../../../lib/shared/identity/schemas.ts'
-import { Series }       from '../../../../../theme/components/identity/series/series.ts'
+import { Series }       from '../../../../../theme/components/identity/series/series.tsx'
 import { asking, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -13,7 +13,7 @@ import { asking, test } from '../../../../common/harness/mounting.ts'
  * the pen has drawn it to.
  */
 const drawn = (widget: VueWrapper): number =>
-  1 - Number(widget.find('.tm-series-line').attributes('stroke-dashoffset'))
+  1 - Number(widget.find('path[stroke-dasharray]').attributes('stroke-dashoffset'))
 
 /**
  * Moves the stopped clock on, then runs every frame the pens asked for, as
@@ -31,23 +31,31 @@ describe('the series widget', () => {
   test('sets a switch for each series in the order a chart takes them, each turned on and named for its hue', () => {
     const widget   = mount(Series)
     const switches = widget.findAll('[data-switch-root]')
-    expect(switches.map(one => one.find('.tm-series-name').text()))
+    expect(switches.map(one => one.find('[data-switch-label] > span').text()))
       .toStrictEqual(palette.SERIES.map((name, at) => `${at + 1} · ${palette.NAMES[name]}`))
     expect(switches.map(one => one.attributes('data-state'))).toStrictEqual(palette.SERIES.map(() => 'checked'))
   })
 
   test('draws every line whole, the first starting at the height its two tides give the first hour', () => {
     const widget = mount(Series)
-    expect(widget.findAll('.tm-series-line').map(line => line.attributes('stroke-dashoffset')))
+    expect(widget.findAll('path[stroke-dasharray]').map(line => line.attributes('stroke-dashoffset')))
       .toStrictEqual(palette.SERIES.map(() => '0'))
-    expect(widget.find('.tm-series-line').attributes('d')).toMatch(/^M44 118 L/u)
+    expect(widget.find('path[stroke-dasharray]').attributes('d')).toMatch(/^M44 118 L/u)
   })
 
   test('rules the full chart at every whole meter it spans', () => {
-    expect(mount(Series).findAll('.tm-series-height').map(height => height.text()))
+    expect(mount(Series).findAll('svg[role=img] text').map(height => height.text()))
       .toStrictEqual(['-2 m', '-1 m', '0 m', '+1 m', '+2 m'])
   })
 
+  test('stands each pen’s nib at the far end of the line it has drawn whole', () => {
+    const widget = mount(Series)
+    const ends   = widget.findAll('path[stroke-dasharray]').map(line => line.attributes('d')!.split(/[\sLM]+/u).slice(-2))
+    widget.findAll('circle').forEach((nib, at) => {
+      expect(Number(nib.attributes('cx'))).toBeCloseTo(Number(ends[at]![0]), 1)
+      expect(Number(nib.attributes('cy'))).toBeCloseTo(Number(ends[at]![1]), 1)
+    })
+  })
 })
 
 describe('the pen that draws each series’ line', () => {
@@ -55,12 +63,12 @@ describe('the pen that draws each series’ line', () => {
     const widget = mount(Series)
     await widget.find('[role=switch]').trigger('click')
     expect(widget.find('[data-switch-root]').attributes('data-state')).toBe('unchecked')
-    expect(widget.findAll('.tm-series-moving')).toHaveLength(1)
+    expect(widget.findAll('circle.opacity-100')).toHaveLength(1)
     await framed(WIDGETS.series.lift / 2)
     expect(drawn(widget)).toBeCloseTo(0.5)
     await framed(WIDGETS.series.lift / 2)
-    expect(widget.find('.tm-series-line').attributes('visibility')).toBe('hidden')
-    expect(widget.findAll('.tm-series-moving')).toHaveLength(0)
+    expect(widget.find('path[stroke-dasharray]').attributes('visibility')).toBe('hidden')
+    expect(widget.findAll('circle.opacity-100')).toHaveLength(0)
   })
 
   test('sets the pen’s nib at the start of a line it draws on from nothing', async () => {
@@ -68,8 +76,8 @@ describe('the pen that draws each series’ line', () => {
     await widget.find('[role=switch]').trigger('click')
     await framed(WIDGETS.series.lift)
     await widget.find('[role=switch]').trigger('click')
-    const nib = widget.find('.tm-series-nib')
-    expect([nib.classes('tm-series-moving'), nib.attributes('cx'), nib.attributes('cy')])
+    const nib = widget.find('circle')
+    expect([nib.classes('opacity-100'), nib.attributes('cx'), nib.attributes('cy')])
       .toStrictEqual([true, '44', '118'])
   })
 
@@ -88,10 +96,20 @@ describe('the pen that draws each series’ line', () => {
     await asking('reduce')
     const widget = mount(Series)
     await widget.find('[role=switch]').trigger('click')
-    expect(widget.find('.tm-series-line').attributes('visibility')).toBe('hidden')
-    expect(widget.findAll('.tm-series-moving')).toHaveLength(0)
+    expect(widget.find('path[stroke-dasharray]').attributes('visibility')).toBe('hidden')
+    expect(widget.findAll('circle.opacity-100')).toHaveLength(0)
   })
 
+})
+
+describe('the nib partway along a line', () => {
+  test('stands the nib on the line between two of its points while the pen is partway', async () => {
+    const widget = mount(Series)
+    await widget.find('[role=switch]').trigger('click')
+    await framed(WIDGETS.series.lift / 2)
+    const xs = widget.find('path[stroke-dasharray]').attributes('d')!.split(/[ML]/u).slice(1).map(point => Number(point.split(' ')[0]))
+    expect(xs).not.toContain(Number(widget.find('circle').attributes('cx')))
+  })
 })
 
 describe('drawing every line again', () => {
@@ -100,10 +118,10 @@ describe('drawing every line again', () => {
     await widget.findAll('[role=switch]')[1]!.trigger('click')
     await framed(WIDGETS.series.lift)
     await widget.find('button.tm-button').trigger('click')
-    expect(widget.findAll('.tm-series-line[visibility=hidden]')).toHaveLength(palette.SERIES.length)
-    expect(widget.findAll('.tm-series-moving')).toHaveLength(1)
+    expect(widget.findAll('path[stroke-dasharray][visibility=hidden]')).toHaveLength(palette.SERIES.length)
+    expect(widget.findAll('circle.opacity-100')).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(WIDGETS.series.again)
-    expect(widget.findAll('.tm-series-nib').map(nib => nib.classes('tm-series-moving')))
+    expect(widget.findAll('circle').map(nib => nib.classes('opacity-100')))
       .toStrictEqual([true, false, true, false, false, false, false])
   })
 })

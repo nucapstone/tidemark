@@ -1,6 +1,7 @@
 import * as svg from '@tidemark/kit/drawing'
 
 import type { Letters, Rim } from './schemas.ts'
+import { type Mark, of }     from '../../drawing/paint.ts'
 
 /**
  * Which path a line of lettering runs along, over the top of the rim or under
@@ -9,15 +10,21 @@ import type { Letters, Rim } from './schemas.ts'
 type Course = 'foot' | 'names'
 
 /**
- * One line of a rim's lettering, as the words it stamps beside the class that
+ * One line of a rim's lettering, as the words it stamps beside the mark that
  * colors them.
  */
-type Lettering = readonly [words: readonly string[], role: string]
+type Lettering = readonly [words: readonly string[], role: Mark]
 
 /**
  * What stands between two words a line of lettering stamps.
  */
 const SEPARATOR = ' · '
+
+/**
+ * The rule drawn along `d` beneath a name, measured as one length, so it
+ * starts wholly in its pattern's gap and draws in along its whole length.
+ */
+export const ruling = (d: string): svg.Attributes => ({ class: of('disk-rule'), d, pathLength: 1 })
 
 /**
  * How far `words` run set in `letters`, from the first letter's left edge to
@@ -70,7 +77,7 @@ export class Blank<Spec extends Rim = Rim> {
    */
   root(label: string, parts: readonly string[], role = 'img'): string {
     const { size } = this.spec
-    return svg.root([0, 0, size, size], { 'aria-label': label, class: 'tm-disk', role }, parts)
+    return svg.root([0, 0, size, size], { 'aria-label': label, class: of('disk'), role }, parts)
   }
 
   /**
@@ -83,7 +90,7 @@ export class Blank<Spec extends Rim = Rim> {
     const { size, spacing } = this.spec.letters
     return svg.el('text', {
       'aria-hidden'    : 'true',
-      class            : `tm-disk-rim ${role}`,
+      class            : `${of('disk-rim')} ${of(role)}`,
       'font-size'      : size,
       'letter-spacing' : `${spacing}em`
     }, [svg.el('textPath', {
@@ -109,11 +116,11 @@ export class Blank<Spec extends Rim = Rim> {
         })
       ]),
       ...(['face', 'lip', 'inner'] as const).map(ring =>
-        svg.circle(this.center, this.spec[ring], { class: `tm-disk-${ring}` })),
+        svg.circle(this.center, this.spec[ring], { class: of(`disk-${ring}`) })),
       ...over,
       ...under ? [this.stamped('foot', under)] : [],
       ...[-dots.at, dots.at].map(at =>
-        svg.circle(this.at(dots.radius, at), dots.size, { class: 'tm-disk-dot' }))
+        svg.circle(this.at(dots.radius, at), dots.size, { class: of('disk-dot') }))
     ]
   }
 

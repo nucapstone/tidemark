@@ -3,6 +3,8 @@
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
 :root, :host {
   --tm-dash-gap: 2 2.5;
+  --tm-opacity-17: 17%;
+  --tm-opacity-80: 80%;
   --tm-stroke-0\.75: .75px;
   --tm-stroke-1: 1px;
   --tm-stroke-1\.15: 1.15px;
@@ -13,7 +15,7 @@
   fill: none;
   stroke: var(--tr-sand);
   stroke-width: var(--tm-stroke-0\.75);
-  stroke-opacity: .8;
+  stroke-opacity: var(--tm-opacity-80);
   vector-effect: non-scaling-stroke;
 }
 
@@ -42,7 +44,7 @@
 .tr-land-wash {
   fill: var(--tr-shore);
   stroke: none;
-  fill-opacity: .17;
+  fill-opacity: var(--tm-opacity-17);
 }
 
 .tr-gauge-anchor {

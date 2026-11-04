@@ -4,7 +4,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
-import { GlossaryTerm }           from '../../../../theme/components/glossary/term.ts'
+import { GlossaryTerm }           from '../../../../theme/components/glossary/term.tsx'
 import { after, reloading, test } from '../../../common/harness/mounting.ts'
 
 const LEAVING = ['pointerleave', 'blur']
@@ -23,7 +23,7 @@ const opened = async (name: string) => {
   return one
 }
 
-const panel = (): HTMLElement | null => document.querySelector('.tm-term-card')
+const panel = (): HTMLElement | null => document.querySelector('[role=tooltip]')
 
 const term = (name: string) =>
   mount(GlossaryTerm, { props: { term: name }, slots: { default: () => 'the words' } })
@@ -40,7 +40,7 @@ describe('a word the glossary explains', () => {
 
   test('says nothing beyond the words where the glossary carries no such entry', () => {
     const word = term('a word nothing explains')
-    expect(word.find('.tm-term').exists()).toBe(false)
+    expect(word.find('[tabindex]').exists()).toBe(false)
     expect(word.text()).toBe('the words')
   })
 
@@ -99,18 +99,18 @@ describe('what the panel says', () => {
   // A page a component links to takes the base, which the renderer adds for Markdown alone.
   test('offers the page that treats the word at length, under the site’s own base', async () => {
     await opened('survey')
-    expect([...panel()!.querySelectorAll<HTMLAnchorElement>('.tm-term-more:not(.tm-term-source)')]
+    expect([...panel()!.querySelectorAll<HTMLAnchorElement>('a:not([target])')]
       .map(link => link.getAttribute('href'))).toStrictEqual(['/under/background/network'])
   })
 
   test('offers no such link where no page treats the word at length', async () => {
     await opened('geoid')
-    expect(panel()!.querySelector('.tm-term-more:not(.tm-term-source)')).toBeNull()
+    expect(panel()!.querySelector('a:not([target])')).toBeNull()
   })
 
   test('offers the outside source the entry cites, in a tab of its own', async () => {
     await opened('CO-OPS')
-    const source = panel()!.querySelector<HTMLAnchorElement>('.tm-term-source')!
+    const source = panel()!.querySelector<HTMLAnchorElement>('a[target]')!
     expect([source.getAttribute('href'), source.target, source.rel])
       .toStrictEqual(['https://tidesandcurrents.noaa.gov/', '_blank', 'noreferrer'])
   })
@@ -119,8 +119,8 @@ describe('what the panel says', () => {
     const page = mount({
       render: () => ['datum', 'survey'].map(name => h(GlossaryTerm, { term: name }, () => name))
     })
-    await Promise.all(page.findAll('.tm-term').map(one => one.trigger('focus')))
-    const ids = [...document.querySelectorAll('.tm-term-card')].map(card => card.id)
+    await Promise.all(page.findAll('[tabindex]').map(one => one.trigger('focus')))
+    const ids = [...document.querySelectorAll('[role=tooltip]')].map(card => card.id)
     expect(ids).toHaveLength(2)
     expect(new Set(ids).size).toBe(2)
   })

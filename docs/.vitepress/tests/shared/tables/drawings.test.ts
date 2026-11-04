@@ -16,8 +16,8 @@ describe('the mark of each join', () => {
 
   it('sets the craft of a cycle at the middle of the loop drawn around it', () => {
     const held          = markup.elementsIn(JOINED.cycle_number!)
-    const [craft]       = markup.partsOf(held, 'tm-keyed-craft')
-    const [loop]        = markup.partsOf(held, 'tm-keyed-loop')
+    const [craft]       = markup.partsOf(held, 'tr-joined-craft')
+    const [loop]        = markup.partsOf(held, 'tr-joined-loop')
     const [x, y, w, h]  = markup.placed(craft!, 'x', 'y', 'width', 'height')
     const numbers       = markup.numbersOf(markup.attributeOf(loop!, 'd'))
     const [radius]      = numbers.slice(2)

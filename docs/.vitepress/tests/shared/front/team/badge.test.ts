@@ -71,9 +71,9 @@ const said = (say: string): string[] =>
 
 describe('the badge’s rim', () => {
   it.each([
-    { part: 'tm-disk-face',  radius: DISK.face },
-    { part: 'tm-disk-lip',   radius: DISK.lip },
-    { part: 'tm-disk-inner', radius: DISK.inner }
+    { part: 'tr-disk-face',  radius: DISK.face },
+    { part: 'tr-disk-lip',   radius: DISK.lip },
+    { part: 'tr-disk-inner', radius: DISK.inner }
   ])('rings the $part at radius $radius about the middle of its box', ({ part, radius }) => {
     expect(markup.placed(partOf(part), 'cx', 'cy', 'r')).toStrictEqual([DISK.size / 2, DISK.size / 2, radius])
     expect(markup.attributeOf(HELD[0]!.node, 'viewBox')).toBe(`0 0 ${DISK.size} ${DISK.size}`)
@@ -101,7 +101,7 @@ describe('the badge’s readings', () => {
   })
 
   it('marks the affiliation’s reading shown and every party’s hidden until the section shows it', () => {
-    const readings = HELD.filter(one => markup.classesOf(one.node).includes('tm-disk-reading'))
+    const readings = HELD.filter(one => markup.classesOf(one.node).includes('tr-disk-reading'))
     expect(readings.map(one => ['data-say', 'data-shown'].map(name => markup.attributeOf(one.node, name))))
       .toStrictEqual([['rest', ''], ...PARTIES.map((_, at) => [String(at), undefined])])
   })
@@ -122,7 +122,7 @@ describe('the badge’s readings', () => {
   })
 
   it('stamps every line of its lettering in the rim’s letters', () => {
-    const lines = HELD.filter(one => markup.classesOf(one.node).includes('tm-disk-rim'))
+    const lines = HELD.filter(one => markup.classesOf(one.node).includes('tr-disk-rim'))
     const set   = lines.map(one => ['font-size', 'letter-spacing']
       .map(name => markup.attributeOf(one.node, name))
       .join(' '))
@@ -130,7 +130,7 @@ describe('the badge’s readings', () => {
   })
 
   it('sets a dot either side of the top on its own radius', () => {
-    const dots = markup.partsOf(HELD, 'tm-disk-dot')
+    const dots = markup.partsOf(HELD, 'tr-disk-dot')
       .map(dot => polar(...markup.placed(dot, 'cx', 'cy') as [number, number]))
     expect(dots.map(([radius, degrees]) => [Math.round(radius), Math.round(degrees)]))
       .toStrictEqual([[DISK.dots.radius, -DISK.dots.at], [DISK.dots.radius, DISK.dots.at]])
@@ -140,7 +140,7 @@ describe('the badge’s readings', () => {
 
 describe('the stamping inside the badge’s rim', () => {
   it('nests the stamped wordmark with its ink centered at its height, without the hero’s sheet', () => {
-    const mark          = partOf('tm-disk-mark')
+    const mark          = partOf('tr-disk-mark')
     const box           = /viewBox="([^"]+)"/u.exec(stamp)![1]!
     const { ink }       = measured
     const scale         = DISK.mark.width / ink.wide
@@ -153,14 +153,14 @@ describe('the stamping inside the badge’s rim', () => {
   })
 
   it('stamps the address under the wordmark in capitals', () => {
-    expect(markup.placed(partOf('tm-disk-address'), 'x', 'y')).toStrictEqual([DISK.address.x, DISK.address.y])
+    expect(markup.placed(partOf('tr-disk-address'), 'x', 'y')).toStrictEqual([DISK.address.x, DISK.address.y])
     expect(DRAWN).toContain('>TIDEMARK.FYI</text>')
   })
 
   it('hangs the plumb line down the middle above its bob', () => {
-    expect(markup.numbersOf(markup.attributeOf(partOf('tm-disk-plumb'), 'd')))
+    expect(markup.numbersOf(markup.attributeOf(partOf('tr-disk-plumb'), 'd')))
       .toStrictEqual([DISK.size / 2, DISK.plumb.from, DISK.plumb.to])
-    expect(markup.placed(partOf('tm-disk-bob'), 'cx', 'cy', 'r'))
+    expect(markup.placed(partOf('tr-disk-bob'), 'cx', 'cy', 'r'))
       .toStrictEqual([DISK.size / 2, DISK.plumb.y, DISK.plumb.bob])
   })
 
@@ -217,7 +217,7 @@ describe('the columns of names laid over the badge', () => {
         .map(wide => [flush, flush + runs * wide]
           .toSorted((one, other) => one - other)
           .map(end => Number(svg.fmt(end))))
-      expect(column(NAMES, side).calls.map(call => markup.numbersOf(call.rule).filter((_, at) => at !== 1)))
+      expect(column(NAMES, side).calls.map(call => markup.numbersOf(String(call.rule.d)).filter((_, at) => at !== 1)))
         .toStrictEqual(ends)
     })
 })

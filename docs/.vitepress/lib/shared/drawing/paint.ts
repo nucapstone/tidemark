@@ -36,13 +36,22 @@ export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfie
  * `theme/tailwind/paint.css`, from which the drawings' sheet is built.
  */
 export const MARKS = [
-  'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',
-  'coast', 'cone', 'cone-stop', 'craft', 'datum', 'depth', 'disc', 'dotted', 'edge', 'footprint', 'gap',
-  'gauge-anchor', 'gauge-retired', 'gauge-target', 'glow', 'ground', 'half', 'halo', 'key', 'known',
-  'land', 'land-wash', 'lantern', 'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge',
-  'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail', 'reach', 'ring', 'sea', 'sensor', 'serif',
-  'shade', 'swath', 'target', 'tick', 'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown',
-  'wash-stop', 'witness'
+  'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built', 'clone-band',
+  'clone-fold', 'clone-paper', 'clone-rule', 'clone-sheet', 'coast', 'coast-land', 'coast-sea', 'cone', 'cone-stop', 'craft', 'cycle-anchor',
+  'cycle-arrow', 'cycle-axis', 'cycle-burst', 'cycle-cell', 'cycle-cursor', 'cycle-day', 'cycle-fan', 'cycle-fresh',
+  'cycle-held', 'cycle-key-line', 'cycle-notch', 'cycle-number', 'cycle-pin', 'cycle-seat', 'cycle-spare',
+  'cycle-stem', 'cycle-tally', 'cycle-tick',
+  'dag', 'dag-box', 'dag-edge', 'dag-name', 'dag-reach', 'dag-ring', 'dag-sill', 'dag-step', 'dag-tint',
+  'dag-waterline', 'datum', 'depth', 'disc', 'disk', 'disk-address', 'disk-bob', 'disk-cross', 'disk-dot', 'disk-face',
+  'disk-frame', 'disk-glide', 'disk-glyph', 'disk-grow', 'disk-inner', 'disk-leg', 'disk-link', 'disk-lip',
+  'disk-login', 'disk-mark', 'disk-name', 'disk-paper', 'disk-plate', 'disk-plumb', 'disk-reach',
+  'disk-reading', 'disk-rim', 'disk-rule', 'disk-said', 'dotted', 'edge', 'footprint', 'gap', 'gauge', 'gauge-anchor',
+  'gauge-retired', 'gauge-target', 'glow', 'ground', 'half', 'halo', 'here', 'here-dot', 'joined-arrow',
+  'joined-beam', 'joined-craft', 'joined-loop', 'joined-strip', 'joined-wing', 'key', 'known', 'land',
+  'land-wash', 'lantern', 'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge', 'leader', 'leg',
+  'miss', 'numeral', 'orbit-band', 'orbit-swath', 'pair-cell', 'pair-edge', 'paper', 'pass-ring', 'pin', 'pulse', 'rail', 'reach',
+  'ring', 'sea', 'seat', 'sensor', 'serif', 'shade', 'shore', 'station', 'steps-seam', 'swath', 'target', 'tick', 'tick-mid', 'tick-top',
+  'trace', 'track', 'turned', 'unknown', 'wash-stop', 'witness'
 ] as const
 /**
  * What each slot is painted in. A slot naming a palette color takes that
@@ -73,7 +82,7 @@ export const PAINTED = {
 export const PAINTS = schemes(PAINTED)
 /**
  * The class a drawing carries where a page embeds it, which
- * `theme/styles/layout/page.css` sizes to the width of the page's text column.
+ * `theme/styles/doc/prose.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
 export const SLOTS      = [

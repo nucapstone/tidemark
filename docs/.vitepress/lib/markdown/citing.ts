@@ -3,20 +3,25 @@ import type { MarkdownRenderer } from 'vitepress'
 import { type Core, type Piece, enclosed, marker, onInlines, spanned } from './tokens.ts'
 
 /**
- * The class of the inline holding each run of citations a sentence writes one
- * straight after another, a lone citation a run of its own, of the box inside
- * it the sheet flies as one pennant, and of the cloth inside that box holding
- * the run's numbers, one box behind every number of the run.
+ * The classes of the inline holding each run of citations a sentence writes
+ * one straight after another, a lone citation a run of its own, and of the
+ * pennant inside it, which the kit's sheet flies, meaning the box holding its staff, the cloth inside that box, and the
+ * panel each figure stands on, the panel the number's own link.
  */
-export const CITE_RUN   = 'tm-cite-run'
-export const CITE_HOLD  = 'tm-cite-hold'
-export const CITE_CLOTH = 'tm-cite-cloth'
+export const CITE_RUN    = 'tm-cite-run'
+export const CITE_HOLD   = 'tm-pennant tm-pennant-flown'
+export const CITE_CLOTH  = 'tm-pennant-cloth'
+export const CITE_NUMBER = 'tm-pennant-figure'
 
 /**
- * The class of the number on the pennant opening each entry in the list of
- * sources.
+ * The class the pennant opening each entry in the list of sources takes
+ * beside the box of a pennant flown in a sentence, and the classes of each
+ * source a caption lists, flown as a pennant naming the source beside its
+ * figure.
  */
-export const CITE_NUMBER = 'tm-cite-number'
+const CITE_LISTED = 'tm-pennant-listed'
+const CITE_NAMED  = 'tm-pennant tm-pennant-named'
+const CITE_NAME   = 'tm-pennant-name'
 
 /**
  * The word joiner opening and closing a run, which keeps a line from breaking
@@ -79,9 +84,9 @@ export function citeMark(md: MarkdownRenderer): void {
   md.renderer.rules.footnote_caption = (tokens, index): string => String(numbered(tokens[index]!))
 
   md.renderer.rules.footnote_ref = (tokens, index, ...rest): string => {
-    const html  = cited!(tokens, index, ...rest)
     const token = tokens[index]!
-    return token.meta.listed ? html.replace('<a ', `<a aria-label="Source ${numbered(token)}" `) : html
+    const label = token.meta.listed ? ` aria-label="Source ${numbered(token)}"` : ''
+    return cited!(tokens, index, ...rest).replace('<a ', `<a class="${CITE_NUMBER}"${label} `)
   }
 
   md.renderer.rules.footnote_anchor = (tokens, index, ...rest): string => {
@@ -99,7 +104,7 @@ function sourced(inline: Piece, mint: Core['Token']): void {
   const [number, ...name] = inline.children!
   number!.meta.listed = true
   name[0]!.content    = name[0]!.content.trimStart()
-  inline.children     = [number!, ...enclosed('tm-caption-name', name, number!.level, mint)]
+  inline.children     = [number!, ...enclosed(CITE_NAME, name, number!.level, mint)]
 }
 
 /**
@@ -119,9 +124,9 @@ export function captionMark(md: MarkdownRenderer): void {
     for (const opens of opened.toReversed()) {
       const closes = state.tokens.findIndex((token, index) => index > opens && captioning(token, true))
       for (const [index, token] of state.tokens.slice(opens, closes).entries()) {
-        if (token.type === 'paragraph_open' && !token.hidden) token.attrSet('class', 'tm-caps tm-caption-label')
-        if (token.type === 'bullet_list_open') token.attrSet('class', 'tm-caps tm-caption-list')
-        if (token.type === 'list_item_open') token.attrSet('class', 'tm-caption-source')
+        if (token.type === 'paragraph_open' && !token.hidden) token.attrSet('class', 'caps tm-caption-label')
+        if (token.type === 'bullet_list_open') token.attrSet('class', 'caps tm-caption-list')
+        if (token.type === 'list_item_open') token.attrSet('class', CITE_NAMED)
         if (token.type === 'inline' && state.tokens[opens + index - 1]!.hidden) sourced(token, state.Token)
       }
       state.tokens.splice(closes, 0, tag('</div>\n'))
@@ -132,10 +137,11 @@ export function captionMark(md: MarkdownRenderer): void {
 }
 
 /**
- * Holds `pieces` on the cloth inside the box the sheet flies as a pennant.
+ * Holds `pieces` on the cloth inside the box the kit's sheet flies as a
+ * pennant, which takes the classes `hold` names.
  */
-const flown = (pieces: Piece[], level: number, mint: Core['Token']): Piece[] =>
-  enclosed(CITE_HOLD, enclosed(CITE_CLOTH, pieces, level + 1, mint), level, mint)
+const flown = (pieces: Piece[], level: number, mint: Core['Token'], hold = CITE_HOLD): Piece[] =>
+  enclosed(hold, enclosed(CITE_CLOTH, pieces, level + 1, mint), level, mint)
 
 /**
  * Holds the citations among `children` that a sentence writes one straight
@@ -173,7 +179,7 @@ export function listMark(md: MarkdownRenderer): void {
     for (const token of tokens) {
       if (token.type === 'footnote_open') entry = token
       if (token.type !== 'inline' || !entry) continue
-      token.children!.unshift(...flown(spanned(CITE_NUMBER, String(numbered(entry)), 2, Token), 0, Token))
+      token.children!.unshift(...flown(spanned(CITE_NUMBER, String(numbered(entry)), 2, Token), 0, Token, `${CITE_HOLD} ${CITE_LISTED}`))
       entry = undefined
     }
     return true

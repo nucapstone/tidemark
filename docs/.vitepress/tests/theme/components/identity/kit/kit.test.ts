@@ -14,12 +14,12 @@ vi.mock('vitepress', async original => ({
   useData: () => ({ frontmatter: { value: site.frontmatter } })
 }))
 
-import { KIT_KEY }                                         from '../../../../../lib/shared/site/content-schemas.ts'
-import { PieceCard }                                       from '../../../../../theme/components/identity/kit/card.ts'
-import { KitCatalog }                                      from '../../../../../theme/components/identity/kit/kit.ts'
+import { KIT_KEY }                     from '../../../../../lib/shared/site/content-schemas.ts'
+import { PieceCard }                   from '../../../../../theme/components/identity/kit/card.tsx'
+import { KitCatalog }                  from '../../../../../theme/components/identity/kit/kit.tsx'
 import { ENTRIES, KEYS, PIECES, lineOf, pathsOf, pieceOf } from '../../../../../theme/components/identity/kit/pieces.ts'
-import { SCENED }                                          from '../../../../../theme/components/identity/kit/scenes.ts'
-import { after, asking, frames, test }                     from '../../../../common/harness/mounting.ts'
+import { SCENED }                      from '../../../../../theme/components/identity/kit/scenes.ts'
+import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
 
 site.frontmatter[KIT_KEY] = { choice: ['.vitepress/theme/one.ts'], switch: ['.vitepress/theme/one.ts', '.vitepress/theme/two.ts'] }
 
@@ -106,7 +106,7 @@ describe('the walk', () => {
   test('opens on the first piece and walks the whole kit with Back and Next, wrapping at either end', async () => {
     const walk = placed(KitCatalog)
     const [back, next] = walk.findAll('button.tm-button').slice(0, 2)
-    const head = (): string => walk.find('.tm-caps').text()
+    const head = (): string => walk.find('.caps').text()
     expect(head()).toBe(`1 of ${PIECES.length} · ${ENTRIES.controls.name}`)
     await back!.trigger('click')
     expect(head()).toBe(`${PIECES.length} of ${PIECES.length} · ${ENTRIES[PIECES.at(-1)!.entry].name}`)
@@ -126,7 +126,7 @@ describe('reaching through the walk', () => {
     await menu.trigger('pointerdown')
     await walk.find('figure > div:nth-of-type(3)').trigger('pointerleave')
     await after(PAUSES.reach)
-    expect([walk.find('.tm-caps').text(), walk.find('section').attributes('aria-label')])
+    expect([walk.find('.caps').text(), walk.find('section').attributes('aria-label')])
       .toStrictEqual([`${at + 1} of ${PIECES.length} · ${ENTRIES.controls.name}`, pieceOf('menu').name])
   })
 })

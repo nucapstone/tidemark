@@ -5,7 +5,7 @@ import { h, nextTick, ref }                        from 'vue'
 
 import * as palette               from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }                from '../../../../../lib/shared/identity/schemas.ts'
-import { ContrastCurve }          from '../../../../../theme/components/identity/palette/curve.ts'
+import { ContrastCurve }          from '../../../../../theme/components/identity/palette/curve.tsx'
 import { asking, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -31,7 +31,7 @@ async function curved(color: palette.DeclaredName, step: palette.PaletteName = c
 /**
  * Every circle the curve draws, light line first, as `x,y,r`.
  */
-const circles = (curve: VueWrapper): string[] => curve.findAll('.tm-curve-point')
+const circles = (curve: VueWrapper): string[] => curve.findAll('[data-point]')
   .map(point => ['cx', 'cy', 'r'].map(name => point.attributes(name)).join(','))
 
 /**
@@ -39,7 +39,7 @@ const circles = (curve: VueWrapper): string[] => curve.findAll('.tm-curve-point'
  * end of the color's ladder.
  */
 const drawn = (curve: VueWrapper): DOMWrapper<Element>[] =>
-  curve.findAll('.tm-curve-point').filter(point => Number(point.attributes('r')) > 0)
+  curve.findAll('[data-point]').filter(point => Number(point.attributes('r')) > 0)
 
 /**
  * Where each point stands, light line first, as `x,y`.
@@ -61,13 +61,13 @@ describe('the contrast curve', () => {
     const places    = placesOf(curve).flatMap(place => place.split(',').map(Number))
     expect(curve.get('svg').attributes('viewBox')).toBe(`0 0 600 ${WIDGETS.palette.curve.height}`)
     expect(places.every(at => Number.isInteger(at))).toBe(true)
-    expect(curve.findAll('.tm-curve-guide').map(guide => Number(guide.attributes('y1')) % 1))
+    expect(curve.findAll('[data-guide]').map(guide => Number(guide.attributes('y1')) % 1))
       .toStrictEqual([0.5, 0.5])
   })
 
   test('rules the ratio WCAG asks of a mark and of text, naming each', async () => {
     const { curve } = await curved('toronto')
-    const said      = curve.findAll('.tm-curve-said').map(label => label.text())
+    const said      = curve.findAll('[data-said]').map(label => label.text())
     expect(said).toStrictEqual(expect.arrayContaining(['3:1 mark', '4.5:1 text']))
   })
 
@@ -75,7 +75,7 @@ describe('the contrast curve', () => {
     const { curve } = await curved('toronto', 'toronto-haze')
     const slot      = palette.LADDERS.toronto.indexOf('toronto-haze')
     const places    = placesOf(curve)
-    const rings     = curve.findAll('.tm-curve-halo')
+    const rings     = curve.findAll('[data-halo]')
       .map(ring => `${ring.attributes('cx')},${ring.attributes('cy')}`)
     expect(rings).toStrictEqual([places[slot], places[places.length / 2 + slot]])
   })
@@ -89,18 +89,18 @@ describe('the contrast curve', () => {
 describe('a reader on the contrast curve', () => {
   test('writes back the ramp step a reader picks by its point', async () => {
     const { curve, picked } = await curved('toronto')
-    await curve.findAll('.tm-curve-point')[0]!.trigger('click')
+    await curve.findAll('[data-point]')[0]!.trigger('click')
     expect(picked.value).toStrictEqual([palette.LADDERS.toronto[0]])
   })
 
   test('lights a ramp step’s point on both lines while the pointer rests on either', async () => {
     const { curve } = await curved('toronto')
     const named     = palette.NAMES[palette.LADDERS.toronto[1]!]
-    const hot       = () => curve.findAll('.tm-curve-hot').map(point => point.find('title').text())
-    await curve.findAll('.tm-curve-point')[1]!.trigger('pointerenter')
+    const hot       = () => curve.findAll('[data-hot]').map(point => point.find('title').text())
+    await curve.findAll('[data-point]')[1]!.trigger('pointerenter')
     expect(hot())
       .toStrictEqual(palette.SCHEMES.map(scheme => expect.stringMatching(`^${named} on the ${scheme} page`)))
-    await curve.findAll('.tm-curve-point')[1]!.trigger('pointerleave')
+    await curve.findAll('[data-point]')[1]!.trigger('pointerleave')
     expect(hot()).toStrictEqual([])
   })
 
@@ -110,7 +110,7 @@ describe('a reader on the contrast curve', () => {
     { reaches: 'short of a mark',   scheme: 'light', token: 'toronto-pale'  }
   ] as const)('says $token reads $reaches on the $scheme page', async ({ reaches, scheme, token }) => {
     const { curve } = await curved('toronto')
-    const said      = curve.findAll('.tm-curve-point title').map(title => title.text())
+    const said      = curve.findAll('[data-point] title').map(title => title.text())
     expect(said.filter(line => line.startsWith(`${palette.NAMES[token]} on the ${scheme} page, `)))
       .toStrictEqual([expect.stringMatching(new RegExp(`, ${reaches}$`, 'u'))])
   })
@@ -145,7 +145,7 @@ describe('the contrast curve between two colors', () => {
     const { curve } = await curved('toronto', 'toronto', width)
     const places    = placesOf(curve)
     const last      = Number(places[places.length / 2 - 1]!.split(',')[0])
-    const moved     = curve.get('.tm-curve-key').attributes('transform')!
+    const moved     = curve.get('[data-key]').attributes('transform')!
     const keyed     = /translate\((?<x>\S+)/u.exec(moved)!.groups!
     expect(Number(keyed.x) > last).toBe(roomy)
   })
