@@ -1636,6 +1636,25 @@ def test_an_unsmoothed_part_takes_its_corrections_from_the_nearest_expert_sample
 
 
 @mark.usefixtures("archive")
+def test_an_unsmoothed_part_reads_in_the_order_of_its_lines_and_across_the_track(
+    smoothed : Subset,
+    subset   : Subset
+):
+    """
+    Asserts that the samples of an Unsmoothed part keep their lines in the
+    order they were measured, and each line's samples in order across the
+    track, once each has taken its terms from the Expert part.
+    """
+    parted(listed(214)[0], subset)
+    samples = smoothed.read(
+        parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    )
+
+    assert samples.height == 12
+    assert samples.equals(samples.sort("time", "cross_track_distance"))
+
+
+@mark.usefixtures("archive")
 def test_an_unsmoothed_part_without_an_expert_part_leaves_its_corrections_empty(
     smoothed: Subset
 ):
@@ -1888,6 +1907,28 @@ def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
     assert BAR_HARBOR.latitude - box.south == approx(widened)
     assert box.east - BAR_HARBOR.longitude > widened
     assert BAR_HARBOR.longitude - box.west == approx(box.east - BAR_HARBOR.longitude)
+
+
+@mark.parametrize(
+    ("latitudes", "widening"),
+    [
+        param([], 1.0, id="no-gauge"),
+        param([10.0, 60.0], 2.0, id="farthest-to-the-north"),
+        param([10.0, -60.0], 2.0, id="farthest-to-the-south")
+    ]
+)
+def test_a_reach_spans_longitude_widened_for_the_gauge_farthest_from_the_equator(
+    latitudes : list[float],
+    widening  : float
+):
+    """
+    Asserts that a reach spans more degrees of longitude than of latitude
+    by what the latitude of the gauge farthest from the equator takes, in
+    either hemisphere, and the same degrees of each with no gauge at all.
+    """
+    north_south, east_west = Reach.spans(latitudes, 5_000)
+
+    assert east_west == approx(widening * north_south, rel=1e-2)
 
 
 def test_the_box_widens_at_the_gauge_furthest_from_the_equator():

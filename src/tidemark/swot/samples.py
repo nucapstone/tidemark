@@ -13,9 +13,8 @@ from concurrent.futures import Executor
 from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain
-from numpy              import cos, degrees, radians
 from pathlib            import Path
-from polars             import Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
+from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
@@ -217,6 +216,18 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return sorted(self.folder().glob("*.parquet"))
 
+    @staticmethod
+    def conditions(config: PipelineConfig, level: Level) -> Expr:
+        """
+        Reads whether each sample of `level` meets the quality, coast,
+        and surface conditions, as `SampleSchema.selected` reads each one,
+        from columns the samples files hold, a condition the level carries
+        nothing for keeping the sample.
+        """
+        *_, quality, coast, surface = SampleSchema.selected(config, level)
+
+        return all_horizontal(quality, coast.fill_null(True), surface.fill_null(True))
+
     @classmethod
     def folder(cls) -> Path:
         """
@@ -241,14 +252,12 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         The files are read through one scan, and each sample is joined, on
         the cell of a grid holding it, to every gauge in that cell or one
-        beside it. A cell spans the angle `meters` covers north to south,
-        and east to west that angle widened for the latitude it reaches
-        poleward of the gauge farthest from the equator, which places every
-        sample within `meters` of a gauge no more than one cell from it.
-        The hash table of the join holds only the gauges' cells, so a step
-        that collects the frame on the streaming engine keeps each sample in
-        memory only as it passes through, and the distance is measured only
-        for the few samples beside each gauge.
+        beside it. A cell spans what `Reach.spans` measures, which places
+        every sample within `meters` of a gauge no more than one cell from
+        it. The hash table of the join holds only the gauges' cells, so
+        a step that collects the frame on the streaming engine keeps each
+        sample in memory only as it passes through, and the distance is
+        measured only for the few samples beside each gauge.
 
         Args:
             meters   : The distance from a gauge a sample is read within.
@@ -259,13 +268,12 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             The samples as a lazy frame, read from the files only once a
             step collects it, holding no row where `tables` names no file.
         """
-        angle    = degrees(meters / Reach.RADIUS)
-        farthest = max(stations["latitude"].abs(), default=0)
-        north    = col("latitude")
-        east     = col("longitude")
-        cells    = {
-            "band"  : (north // angle).cast(Int64),
-            "strip" : (east // (angle / cos(radians(farthest + angle)))).cast(Int64)
+        north_south, east_west = Reach.spans(stations["latitude"], meters)
+        north = col("latitude")
+        east  = col("longitude")
+        cells = {
+            "band"  : (north // north_south).cast(Int64),
+            "strip" : (east // east_west).cast(Int64)
         }
         gauges = (
             stations.lazy()
@@ -296,7 +304,9 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         self,
         config   : PipelineConfig,
         stations : StationFrame,
-        tables   : Iterable[Path]
+        tables   : Iterable[Path],
+        *,
+        usable   : bool = False
     ) -> LazyFrame:
         """
         Gathers every Level 3 and Level 2 Unsmoothed sample of `tables`
@@ -313,12 +323,26 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         the samples stay lazy, so each step reading them scans the files
         itself.
 
+        Under `usable`, the scan of each level leaves out each sample that
+        fails the quality, coast, or surface condition, as `conditions`
+        reads them, ahead of the join and the distance.
+
         Args:
             config   : The settings naming the radius and every condition.
             stations : Every gauge the catalog holds.
             tables   : The samples files to read, such as the ones a
                        `Snapshot` of the samples table lists.
+            usable   : Whether to read only the samples those conditions
+                       keep.
         """
+        rows = {Level.L2: self.unsmoothed.rows, Level.L3: self.level3.rows}
+
+        if usable:
+            rows = {
+                level: kept & self.conditions(config, level)
+                for level, kept in rows.items()
+            }
+
         keys  = [KEY, "cycle_number", "pass_number"]
         near  = self.near(config.radius_m, stations, tables)
         loads = (
@@ -328,11 +352,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
         gathered = {
             Level.L3: (
-                near.filter(self.level3.rows)
+                near.filter(rows[Level.L3])
                     .drop("load_tide_fes")
                     .join(loads, how="left", on=keys)
             ),
-            Level.L2: near.filter(self.unsmoothed.rows)
+            Level.L2: near.filter(rows[Level.L2])
         }
 
         return concat(
