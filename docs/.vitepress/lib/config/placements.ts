@@ -38,7 +38,8 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('data', 'stations')]: [
-    { after: 'The Two Filters', draw: 'coast'    },
+    { after: 'The Two Filters', draw: 'coast'     },
+    { draw: 'offset',  region: 'offsets'        },
     { draw: 'catalog', region: 'tables-catalog' }
   ],
 

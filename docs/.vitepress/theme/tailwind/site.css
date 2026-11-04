@@ -10,4 +10,6 @@
 
 @source '../components/identity/faces/faces.ts';
 @source '../components/identity/kit/*.ts';
+@source '../components/offset/*.ts';
+@source '../../lib/shared/offset/*.ts';
 @source '../shared/marks.ts';

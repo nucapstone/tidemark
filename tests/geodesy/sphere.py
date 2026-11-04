@@ -7,7 +7,7 @@ sphere.
 
 from math   import pi
 from numpy  import array
-from polars import lit, select
+from polars import Float64, LazyFrame, col, lit, select
 from pytest import approx, mark, param
 
 from tidemark.geodesy.sphere import Position
@@ -47,6 +47,22 @@ def test_a_degree_of_latitude_spans_the_radius_times_pi_over_180():
     assert select(
         Position(lit(44.0), lit(-68.0)).separation(Position(lit(45.0), lit(-68.0)))
     ).item() == approx(pi / 180)
+
+
+def test_outlined_runs_out_along_one_edge_and_back_along_the_other():
+    """
+    Asserts that an outline joins one edge's positions in order to the
+    other's in reverse, as longitude and latitude pairs.
+    """
+    near = Position(array([44.0, 44.1]), array([-68.0, -68.0]))
+    far  = Position(array([44.0, 44.1]), array([-67.9, -67.9]))
+
+    assert near.outlined(far).tolist() == [
+        [-68.0, 44.0],
+        [-68.0, 44.1],
+        [-67.9, 44.1],
+        [-67.9, 44.0]
+    ]
 
 
 @mark.parametrize(("longitude", "side"), [(-67.9, 1), (-68.1, -1)])
@@ -119,20 +135,15 @@ def test_a_position_across_a_heading_lies_on_the_side_its_sign_names(
     assert (along, across) == approx((0.0, side * 0.01), abs=1e-9)
 
 
-def test_outlined_runs_out_along_one_edge_and_back_along_the_other():
+def test_the_angle_between_two_columns_stays_within_polars():
     """
-    Asserts that an outline joins one edge's positions in order to the
-    other's in reverse, as longitude and latitude pairs.
+    Asserts that the angle between two columns reads through polars' own
+    functions, so the samples beside every gauge never cross into Python.
     """
-    near = Position(array([44.0, 44.1]), array([-68.0, -68.0]))
-    far  = Position(array([44.0, 44.1]), array([-67.9, -67.9]))
+    columns = Position(col("latitude"), col("longitude"))
+    frame   = LazyFrame(schema=dict.fromkeys(columns._fields, Float64))
 
-    assert near.outlined(far).tolist() == [
-        [-68.0, 44.0],
-        [-68.0, 44.1],
-        [-67.9, 44.1],
-        [-67.9, 44.0]
-    ]
+    assert "python_udf" not in frame.select(columns.separation(columns)).explain()
 
 
 @mark.parametrize(

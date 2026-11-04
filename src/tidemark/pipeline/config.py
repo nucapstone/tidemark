@@ -296,7 +296,8 @@ class Reference(StrEnum):
                     "heights above."
                 )
             case Reference.NAVD88: return (
-                "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+                "NAVD 88, the datum every gauge series reads on, Bar Harbor's "
+                "through the offset the station catalog measures."
             )
 
     @property
@@ -548,8 +549,9 @@ class PipelineConfig(
 
     reference: Reference = Reference.NAVD88
     """
-    A height reference, NAVD 88 by default, the datum every gauge series uses
-    but Bar Harbor's, which sits on mean lower low water.
+    A height reference, NAVD 88 by default, the datum every gauge series
+    reads on, Bar Harbor's through the offset the station catalog measures
+    from mean lower low water.
     """
 
     resamples: Annotated[int, Field(ge=2)] = 1000

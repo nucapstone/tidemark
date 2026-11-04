@@ -661,7 +661,7 @@
                     "flag"    : false,
 
                     "help":
-                        "A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water.",
+                        "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
 
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
@@ -673,7 +673,7 @@
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
-                            "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+                            "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
                     }
                 },
                 {

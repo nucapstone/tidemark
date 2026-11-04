@@ -22,7 +22,7 @@ from typing          import ClassVar, Self
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
 from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
-from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
+from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables, FOOT
 from tidemark.gauges.schemas    import UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.geodesy.datums    import Datum
 from tidemark.identity.terminal import Item, Notice, Status
@@ -433,9 +433,7 @@ class UsgsRequest(Request):
     The gage datum is the altitude the monitoring location records in feet
     above NAVD 88, beside its accuracy and the method that set it, and each
     reading's elevation above NAVD 88 is its gage height plus that altitude,
-    times 0.3048, the meters in the international foot, the one foot the
-    Federal Register notice at 85 FR 62698 left in use after the U.S. survey
-    foot was deprecated on 2022-12-31.
+    times `FOOT`, the meters in the international foot.
     """
 
     accuracy : float | None
@@ -456,7 +454,7 @@ class UsgsRequest(Request):
         Computes each reading's elevation in meters above NAVD 88 from its
         gage height.
         """
-        return ((col("gage_feet") + self.altitude) * 0.3048).alias("navd88_meters")
+        return ((col("gage_feet") + self.altitude) * FOOT).alias("navd88_meters")
 
     @classmethod
     def from_location(cls, location: UsgsLocation) -> Self:
@@ -543,8 +541,9 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def elevations(self) -> list[Expr]:
         """
-        Computes each elevation the frame reads off another the source
-        publishes, which a series its source gives on NAVD 88 needs none of.
+        Computes each elevation the frame works out from another the source
+        publishes, none where the frame reads every elevation as the ranges
+        hold it.
         """
         return []
 
@@ -931,7 +930,12 @@ class RequestedSeries(Series):
     reading is fetched, as the `request` of a NOAA station's series and of
     a USGS gauge's builds it, so a release's tar seeds the gauge wherever it
     lags, and each range a fetch writes records `provenance` in its footer.
+    Either series reads NAVD 88 through `navd88_offset_m`, the NAVD 88
+    offset the station catalog measures for a gauge without a surveyed NAVD
+    88 tie, wherever the catalog measures one.
     """
+
+    navd88_offset_m: float | None = None
 
     @cached_property
     def provenance(self) -> dict[str, object]:
@@ -1004,9 +1008,11 @@ class CoopsSeries(RequestedSeries):
     """
     One NOAA station's water level series, which NOAA's CO-OPS Data API
     answers one calendar month at a time on the station datum, each month
-    saved as a range of its own, and which the frame reads on the datum the
-    station catalog names for the station, through the height of that datum
-    above the station datum the catalog keeps.
+    saved as a range of its own, and which the frame reads on the datum
+    the station catalog names for the station, through the height of that
+    datum above the station datum the catalog keeps, and on NAVD 88 as well
+    through the NAVD 88 offset the catalog measures for a station without a
+    NAVD 88 tie.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -1057,18 +1063,33 @@ class CoopsSeries(RequestedSeries):
     @property
     def elevations(self) -> list[Expr]:
         """
-        Computes the elevation above the datum the catalog names for the
-        station, as the elevation above the station datum less that datum's
-        height above it, which stays empty where the catalog keeps no
-        height.
+        Computes the elevation above each datum of `heights`, as the
+        elevation above the station datum less that datum's height above it,
+        which stays empty where the catalog keeps no height.
         """
-        height = {Datum.MLLW: self.mllw_stnd_m, Datum.NAVD: self.navd88_stnd_m}
-
         return [
-            (col("stnd_meters") - lit(height[self.datum], Float64)).alias(
-                SeriesSchema.elevations()[self.datum]
+            (col("stnd_meters") - lit(height, Float64)).alias(
+                SeriesSchema.elevations()[datum]
             )
+            for datum, height in self.heights.items()
         ]
+
+    @property
+    def heights(self) -> dict[Datum, float | None]:
+        """
+        Reads the height above the station datum of the datum the catalog
+        names for the station, and where the catalog measures a NAVD 88
+        offset for the station and keeps that datum's height, the height of
+        NAVD 88 as well, that datum's height less the offset.
+        """
+        above = {Datum.MLLW: self.mllw_stnd_m, Datum.NAVD: self.navd88_stnd_m}[
+            self.datum
+        ]
+
+        return {self.datum: above} | (
+            {} if above is None or self.navd88_offset_m is None
+            else {Datum.NAVD: above - self.navd88_offset_m}
+        )
 
     @cached_property
     def inventory(self) -> CoopsInventory:
@@ -1349,7 +1370,9 @@ class UsgsSeries(RequestedSeries):
     1,100 days at a time across the gauge's whole record, the longest `time`
     the collection accepts, and afterward as every reading USGS has modified
     since the newest modification the gauge's directory holds, which covers
-    both the readings published since and the ones USGS has revised.
+    both the readings published since and the ones USGS has revised. Where
+    no survey set the gauge's gage datum, the frame reads each elevation
+    above NAVD 88 through the NAVD 88 offset the catalog measures for it.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -1388,6 +1411,18 @@ class UsgsSeries(RequestedSeries):
     pack: ClassVar[Pack] = Pack.USGS
 
     usgs_id: str
+
+    @property
+    def elevations(self) -> list[Expr]:
+        """
+        Computes each gage height's elevation above NAVD 88 through the NAVD
+        88 offset the catalog measures, as the gage height times `FOOT` plus
+        the offset, which leaves a gauge the catalog measures none for on
+        the elevation each range holds.
+        """
+        return [] if self.navd88_offset_m is None else [
+            (col("gage_feet") * FOOT + self.navd88_offset_m).alias("navd88_meters")
+        ]
 
     @cached_property
     def location(self) -> UsgsLocation:

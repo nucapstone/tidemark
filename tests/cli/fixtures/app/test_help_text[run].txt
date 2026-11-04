@@ -108,9 +108,10 @@ anything.
 │                              the closest comparisons with gauges take.       │
 │                              [choices: clipped, median] [default: median]    │
 │ --reference CHOICE           A height reference, NAVD 88 by default, the     │
-│                              datum every gauge series uses but Bar Harbor's, │
-│                              which sits on mean lower low water. [choices:   │
-│                              ellipsoid, navd88] [default: navd88]            │
+│                              datum every gauge series reads on, Bar Harbor's │
+│                              through the offset the station catalog measures │
+│                              from mean lower low water. [choices: ellipsoid, │
+│                              navd88] [default: navd88]                       │
 │ --resamples INT              The resamples the bootstrap draws of each       │
 │                              pass's samples, 1,000 by default and at least   │
 │                              2, since the standard error of one resample is  │

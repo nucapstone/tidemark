@@ -2,30 +2,35 @@
 Pins the samples table, meaning the file the folder holds for each part of
 each fetch and the columns it reads them into, which part an update stages
 again and which file it removes, what the folder's manifest records, what a
-file's footer reads, and the one scan the table is read through.
+file's footer reads, the one scan the table is read through, and the samples
+it reads near each gauge.
 """
 
 from collections.abc    import Callable
 from common.granules    import listed, parted, rewritten
+from common.samples     import kept, sample
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from importlib.metadata import version
 from importlib.util     import find_spec
 from json               import dumps
 from pathlib            import Path
-from polars             import DataFrame, read_parquet, scan_parquet
+from polars             import DataFrame, col, lit, read_parquet, scan_parquet
+from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
 from pytest             import MonkeyPatch, approx, fixture, mark, param
 from unittest.mock      import MagicMock
 
 from tidemark.gauges.catalog  import Catalog
+from tidemark.gauges.frames   import KEY
 from tidemark.geodesy.coast   import Coastline
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Level, Quality, Variant
 from tidemark.storage.store   import Fingerprint, Snapshot, Source, Store
 from tidemark.swot            import samples
 from tidemark.swot.aviso      import AvisoSubset
 from tidemark.swot.frames     import SampleSchema
 from tidemark.swot.samples    import Footer, Samples, Sampling
-from tidemark.swot.schemas    import Granule, Subset
+from tidemark.swot.schemas    import Granule, Reach, Subset
 
 
 class Refusing(Executor):
@@ -369,6 +374,117 @@ def test_the_table_is_read_through_one_scan_of_every_file(
     assert near["level"].unique().to_list() == [Level.L2]
 
 
+@mark.parametrize(
+    "positions",
+    [
+        param([Position(43.0, -68.0)], id="one gauge"),
+        param([Position(0.0, 0.0)], id="a gauge on a corner of the grid"),
+        param(
+            [Position(44.0, -68.0), Position(44.03, -68.03)],
+            id = "two gauges sharing samples"
+        ),
+        param(
+            [Position(43.0, -68.0), Position(62.0, -150.0)],
+            id = "gauges of unequal boxes"
+        ),
+        param(
+            [Position(-43.0, 172.0)],
+            id = "a gauge south of the equator and east of Greenwich"
+        ),
+        param(
+            [Position(43.0, -68.0), Position(-62.0, -150.0)],
+            id = "a gauge farther south than another is north"
+        )
+    ]
+)
+@mark.usefixtures("data")
+def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
+    positions: list[Position]
+):
+    """
+    Asserts that the samples read near the gauges are exactly the pairs of
+    a sample and a gauge the distance between them keeps, each pair once,
+    wherever each gauge's box falls on the grid the samples are joined
+    on, over samples just inside and just outside the distance in every
+    direction from each gauge, and that each row holds the table's columns
+    beside the gauge's key, its position, and the distance.
+    """
+    azimuths = range(-180, 180, 15)
+    gauges   = DataFrame(positions).with_row_index(KEY)
+    tables   = kept(
+        Level.L2,
+        (
+            sample(0.0, Level.L2, azimuth=azimuth, gauge=gauge, meters=meters)
+            for gauge in positions
+            for meters in (4_999, 5_001)
+            for azimuth in azimuths
+        )
+    )
+    named  = [KEY, "latitude", "longitude"]
+    within = read_parquet(tables).select("latitude", "longitude").join(
+        gauges,
+        how = "cross"
+    ).filter(
+        Reach.RADIUS * Position(col("latitude"), col("longitude")).separation(
+            Position(col("latitude_right"), col("longitude_right"))
+        ) <= 5_000
+    ).select(named)
+
+    read = Samples.near(5_000, gauges, tables).collect()
+
+    assert within.height >= len(azimuths) * len(positions)
+    assert read.columns == [
+        *SampleSchema.columns(),
+        KEY, "gauge_latitude", "gauge_longitude", "distance"
+    ]
+    assert_frame_equal(read.select(named), within, check_row_order=False)
+
+
+@mark.usefixtures("data")
+def test_near_reads_no_sample_where_it_is_given_no_gauge():
+    """
+    Asserts that reading the samples near no gauge holds no row.
+    """
+    tables = kept(Level.L2, [sample(0.0, Level.L2)])
+
+    assert (
+        Samples.near(5_000, Catalog.shipped().stations.clear(), tables)
+               .collect()
+               .is_empty()
+    )
+
+
+@mark.usefixtures("data")
+def test_near_pairs_a_gauge_only_with_the_samples_beside_it(monkeypatch: MonkeyPatch):
+    """
+    Asserts that the join `Samples.near` reads through leaves out a sample
+    more than twice the distance from a gauge in every direction, since the
+    pairs it makes are what the step holds in memory. A separation reading
+    every pair as no distance apart stands in, so the filter on the distance
+    keeps each pair the join makes.
+    """
+    gauge  = Position(43.0, -68.0)
+    tables = kept(
+        Level.L2,
+        (
+            sample(0.0, Level.L2, azimuth=azimuth, gauge=gauge, meters=meters)
+            for meters in (1_000, 11_000)
+            for azimuth in (0, 90, 180, 270)
+        )
+    )
+    monkeypatch.setattr(
+        samples,
+        "Position",
+        MagicMock(**{"return_value.separation.return_value": lit(0.0)})
+    )
+    paired = (
+        Samples.near(5_000, DataFrame([gauge]).with_row_index(KEY), tables)
+               .collect()
+    )
+
+    assert paired.height == 4
+
+
 def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
     """
     Asserts that a footer reads how many rows its file holds and records
@@ -382,6 +498,19 @@ def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
     assert footer.records({"part": "1a"})
     assert not footer.records({"part": "1b"})
     assert not footer.records({"expert": "", "part": "1a"})
+
+
+def test_the_join_near_reads_through_hashes_only_the_gauges():
+    """
+    Asserts that the join `Samples.near` reads through is an equality join
+    whose hash table holds the gauges, so the samples pass through it on the
+    streaming engine without being gathered in memory.
+    """
+    plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
+
+    assert "INNER JOIN" in plan
+    assert "BUILD SIDE: ForceRight" in plan
+    assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
 
 
 @mark.usefixtures("archive")

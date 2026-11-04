@@ -35,6 +35,7 @@ dependencies    = [
     "rich",
     "scipy",
     "tenacity",
+    "turbohtml",
     "urllib3",
     "xarray"
 ]

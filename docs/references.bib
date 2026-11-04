@@ -212,6 +212,25 @@
     annote    = {HTDP moves a position and its velocity between reference frames and between dates through the velocity model NGS publishes with it. The heights page compares the vertical rate NGL's MIDAS table gives at each anchor with the rate HTDP's model gives there, and the change of frame each SWOT height takes from ITRF2014 into NAD83(2011) matches the heights HTDP gives at Portland and Eastport to the millimeter.}
 }
 
+@dataset{ngs2026,
+    author    = {{National Geodetic Survey}},
+    title     = {NGS Data Explorer API},
+    year      = {2026},
+    url       = {https://geodesy.noaa.gov/web_services/data-explorer.shtml},
+    shorthand = {NGS},
+    annote    = {The Data Explorer API serves the attributes of each survey mark's datasheet, among them its orthometric height, the datum the height sits on, how NGS set it, and the order and class of the leveling behind it. The station catalog reads the height on NAVD 88 of each bench mark a NOAA station without a NAVD 88 tie publishes, and the datasheet documentation's tolerance for its order and class, to measure the station's NAVD 88 offset.}
+}
+
+@dataset{noaa2026,
+    author    = {{NOAA National Ocean Service}},
+    title     = {VDatum},
+    year      = {2026},
+    url       = {https://vdatum.noaa.gov/},
+    shorthand = {NOAA National Ocean Service},
+    addendum  = {The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS.},
+    annote    = {VDatum converts a height between vertical datums, the tidal datums among them, through gridded models of the tides and of the sea surface's height above NAVD 88, and its web service gives each conversion beside its uncertainty. The station catalog reads the height of mean lower low water above NAVD 88 at a NOAA station without a NAVD 88 tie, beside the uncertainty VDatum gives it, to compare with the offset the station's own bench mark gives.}
+}
+
 @article{oelsmann2021,
     author   = {Oelsmann, Julius and Passaro, Marcello and Dettmering, Denise and Schwatke, Christian and Sánchez, Laura and Seitz, Florian},
     title    = {The Zone of Influence: Matching Sea Level Variability From Coastal Altimetry and Tide Gauges for Vertical Land Motion Estimation},

@@ -206,6 +206,7 @@
 /* A compound chip: the stem its columns share set once and quiet, and each ending a chip beside it. */
 .tm-catalog-compound {
   display       : inline-flex;
+  flex-wrap     : wrap;
   align-items   : stretch;
   gap           : 3px;
   padding       : 2px 2px 2px 0;
@@ -745,8 +746,6 @@
   .tm-catalog-cell { padding-left: 30px; }
 
   .tm-catalog-bracket { display: none; }
-
-  .tm-catalog-compound { flex-wrap: wrap; }
 
   /* The line under the ledger wraps onto a second line it keeps room for, and a place's name holds to
      one, cut short where it runs long. */
