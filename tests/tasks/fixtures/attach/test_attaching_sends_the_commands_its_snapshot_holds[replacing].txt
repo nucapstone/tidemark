@@ -11,6 +11,7 @@ mise run data:fetch:swot --yes
 mise run data:fetch:swot l3 --yes
 mise run data:pack
 mise run data:schedule -- --check
+mise run data:excerpt -- --check
 gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml

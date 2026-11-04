@@ -1,15 +1,15 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, the schedule's check after the pack, the site
-the `🌊 Pages` workflow built from `main`'s head, each file of each tar it
-keeps on the draft read again after the pack, every other file of the tar it
-deletes from the draft before it uploads the files the pack holds that the
-draft lacks, and the checkout, the release, the fetch, the pack, the check,
-the missing site, or the publish between its two reads it stops on, with
-every command answered by `pytest-subprocess`, so no test reaches GitHub
-or a source. The commands a run sends are compared against a plain snapshot
-under `fixtures/attach/`, so a change to what the task sends GitHub reads as
-a diff.
+run once and before the pack, the schedule's and the example pass's checks
+after the pack, the site the `🌊 Pages` workflow built from `main`'s head,
+each file of each tar it keeps on the draft read again after the pack, every
+other file of the tar it deletes from the draft before it uploads the files
+the pack holds that the draft lacks, and the checkout, the release, the
+fetch, the pack, each check, the missing site, or the publish between its
+two reads it stops on, with every command answered by `pytest-subprocess`,
+so no test reaches GitHub or a source. The commands a run sends are compared
+against a plain snapshot under `fixtures/attach/`, so a change to what the
+task sends GitHub reads as a diff.
 """
 
 from collections.abc   import Callable, Mapping
@@ -30,7 +30,10 @@ from tidemark.storage.releases import Pack
 from tidemark.storage.store    import Store
 
 type Answerer = Callable[..., None]
-RELEASED      = {
+CHECKS        = (
+    "mise run data:schedule -- --check", "mise run data:excerpt -- --check"
+)
+RELEASED = {
     "description" : "",
     "due_on"      : None,
     "number"      : 4,
@@ -92,7 +95,8 @@ def answered(
 
         for command in [
             *dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack),
-            "mise run data:pack", "mise run data:schedule -- --check"
+            "mise run data:pack",
+            *CHECKS
         ]:
             fp.register(split(command), returncode=int(command == failing))
 
@@ -232,10 +236,10 @@ def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
             for command in dict.fromkeys(pack.fetch() for pack in Pack)
         ),
         param("mise run data:pack", id="pack"),
-        param("mise run data:schedule -- --check", id="check")
+        *(param(check, id=check.split()[2]) for check in CHECKS)
     ]
 )
-def test_a_fetch_the_pack_or_the_check_failing_changes_no_file(
+def test_a_fetch_the_pack_or_a_check_failing_changes_no_file(
     answered : Answerer,
     attach   : ModuleType,
     failing  : str,
@@ -244,8 +248,8 @@ def test_a_fetch_the_pack_or_the_check_failing_changes_no_file(
     """
     Asserts that a fetch exiting nonzero stops the task naming it once every
     fetch has run, without packing, that a pack exiting nonzero stops it
-    without the check, and that the check exiting nonzero stops it as well,
-    each before a file of the draft is deleted or uploaded.
+    without a check, and that a check exiting nonzero stops it without the
+    check after it, each before a file of the draft is deleted or uploaded.
     """
     answered(attached={"coops.tar.zst": {}}, failing=failing)
 
@@ -255,11 +259,12 @@ def test_a_fetch_the_pack_or_the_check_failing_changes_no_file(
     assert (
         not any(command[:2] == ["gh", "release"] for command in fp.calls),
         ["mise", "run", "data:pack"] in fp.calls,
-        split("mise run data:schedule -- --check") in fp.calls
+        *(split(check) in fp.calls for check in CHECKS)
     ) == (
         True,
-        failing in {"mise run data:pack", "mise run data:schedule -- --check"},
-        failing == "mise run data:schedule -- --check"
+        failing in {"mise run data:pack", *CHECKS},
+        failing in CHECKS,
+        failing == CHECKS[1]
     )
 
 
@@ -343,5 +348,5 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
         "mise run data:fetch:swot --yes --refresh",
         "mise run data:fetch:swot l3 --yes --refresh",
         "mise run data:pack",
-        "mise run data:schedule -- --check"
+        *CHECKS
     ]

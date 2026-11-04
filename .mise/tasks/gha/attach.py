@@ -6,12 +6,12 @@ Puts the week's data and site on the draft release of the open milestone,
 as the `gha:attach` task, on the repository `gh` resolves, from a checkout
 holding nothing uncommitted at the commit `main` heads. `Attachment` reads
 the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
-`Pack` names, `mise run data:pack`, and `mise run data:schedule -- --check`,
-and reads the draft again, keeping each file of a tar it carries whole with
-the digest of the file the pack holds and replacing every other, beside
-the site the `🌊 Pages` workflow built from that commit as `site.tar`.
-`gha:roll` runs it before it publishes, and a run between releases refreshes
-the draft's files alone.
+`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`, and
+`mise run data:excerpt -- --check`, and reads the draft again, keeping each
+file of a tar it carries whole with the digest of the file the pack holds
+and replacing every other, beside the site the `🌊 Pages` workflow built
+from that commit as `site.tar`. `gha:roll` runs it before it publishes, and
+a run between releases refreshes the draft's files alone.
 """
 
 from cyclopts   import App, Parameter
@@ -49,13 +49,14 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         """
         Runs each command `Pack.fetch` names once, under `refresh` where it
         is set, in the order of the packs, then `mise run data:pack`, then
-        `mise run data:schedule -- --check`, which rebuilds the shipped
-        schedule from exactly the parts `parts.json` records against
-        the store just packed, then reads the draft again, replaces its
-        `site.tar` with the site the `🌊 Pages` workflow built from `head`,
-        as `site` and `replace` set out, and compares each tar's files on
-        the draft with the files the pack holds, as `Shipment.compared`
-        reads them. For each tar, it then:
+        `mise run data:schedule -- --check` and `mise run data:excerpt --
+        --check`, which rebuild the shipped schedule and the example pass
+        from exactly the parts `parts.json` records against the store just
+        packed, then reads the draft again, replaces its `site.tar` with
+        the site the `🌊 Pages` workflow built from `head`, as `site` and
+        `replace` set out, and compares each tar's files on the draft with
+        the files the pack holds, as `Shipment.compared` reads them. For
+        each tar, it then:
 
         1. Prints a line for each file it keeps
         2. Deletes every file of the tar the draft carries that it does not
@@ -67,7 +68,7 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         left in place is the pack's own.
 
         Raises:
-            SystemExit: Where a fetch, the pack, or the check fails, naming
+            SystemExit: Where a fetch, the pack, or a check fails, naming
                         each that failed, the release is published while
                         the data are packed, or no run of `🌊 Pages` built
                         `head`, before the draft changes.
@@ -81,12 +82,13 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             if run(split(command)).returncode
         ]
 
-        # The pack runs only once every fetch passed, and the check once it passed.
+        # The pack waits on every fetch, and each check on what ran before it.
         failed = failed or next(
             (
                 [command]
                 for command in (
-                    "mise run data:pack", "mise run data:schedule -- --check"
+                    "mise run data:pack", "mise run data:schedule -- --check",
+                    "mise run data:excerpt -- --check"
                 )
                 if run(split(command)).returncode
             ),

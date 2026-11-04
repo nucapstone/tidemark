@@ -216,20 +216,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return Clone(path=self.directory / "repo")
 
     @property
-    def compared_with(self) -> str | None:
+    def compared_with(self) -> Release | None:
         """
-        Names the release the rebuild is compared with, the tag replayed, or
-        for the working tree the newest release the repository has published
-        carrying the site, or `None` where none does.
+        Reads the release the rebuild is compared with, the tag replayed,
+        or for the working tree the newest release the repository has
+        published, wherever it carries the site, or `None` where none does.
         """
-        if self.tag is not None:
-            return self.tag
+        tags = (
+            (listed.tag for listed in Release.listed())
+            if self.tag is None
+            else (self.tag,)
+        )
 
         return next(
             (
-                listed.tag
-                for listed in Release.listed()
-                if Release.site in Release.tagged(listed.tag).carried
+                release
+                for release in map(Release.tagged, tags)
+                if Release.site in release.carried
             ),
             None
         )
@@ -300,18 +303,18 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         release's site file by file, and writes `replay.json` beside the
         rebuild, holding the tag, the commit the clone holds, the release,
         each check `checks.json` holds, and the comparison, which holds
-        nothing where no release carries a site to compare with.
+        nothing where `compared_with` names no release.
 
         Returns:
-            The comparison, or `None` where no release carries a site.
+            The comparison, or `None` where `compared_with` names no release.
         """
-        named    = self.compared_with
+        release  = self.compared_with
         compared = None
         self.found.unlink(missing_ok=True)
 
-        if named is not None:
+        if release is not None:
             if not self.released.is_dir():
-                (site,) = Release.tagged(named).downloaded([Release.site])
+                (site,) = release.downloaded([Release.site])
                 self.released.mkdir(parents=True)
 
                 with opened(site) as tar:
@@ -325,7 +328,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     "checks"   : loads(self.results.read_text("utf-8")),
                     "commit"   : self.clone.head,
                     "compared" : compared and compared.model_dump(),
-                    "release"  : named,
+                    "release"  : release and release.tag,
                     "tag"      : self.tag
                 }
             ),
@@ -447,8 +450,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             f"The release's site at {addresses[0]}, the rebuild at {addresses[-1]}"
             if self.released in sites.values()
             else (
-                f"The rebuild at {addresses[-1]}, since no release carries a site "
-                "to serve beside it"
+                f"The rebuild at {addresses[-1]}, since this replay has no release's "
+                "site to serve beside it"
             ),
             flush = True
         )

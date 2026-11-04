@@ -21,6 +21,25 @@ from tidemark.storage.releases import Pack, Release
 from tidemark.storage.store    import Store
 
 
+def carried(fp: FakeProcess, root: Path, *, carrying: bool):
+    """
+    Answers `gh release view` for release `1.1.0`, carrying the NOAA
+    stations' tar beside `site.tar` where `carrying` is set, each file
+    written under `root`.
+    """
+    tar, kept = root / Pack.COOPS.asset, root / Release.site
+    tar.write_bytes(b"tar")
+    kept.write_bytes(b"site")
+    fp.register(
+        ["gh", "release", "view", "1.1.0", fp.any()],
+        stdout = viewed(
+            {Pack.COOPS: [tar, *([kept] if carrying else [])]},
+            days = 1,
+            tag  = "1.1.0"
+        )
+    )
+
+
 def site(root: Path, *, files: dict[str, bytes]) -> Path:
     """
     Writes each of `files` under `root` at its path below the site's root.
@@ -266,7 +285,10 @@ def test_a_replay_seeds_its_clone_through_the_tag_s_own_fetches(
 
 
 @mark.usefixtures("data")
-def test_a_replay_writes_what_it_found_beside_the_rebuild(fp: FakeProcess):
+def test_a_replay_writes_what_it_found_beside_the_rebuild(
+    fp       : FakeProcess,
+    tmp_path : Path
+):
     """
     Asserts that a replay compares the rebuild with the release's site it
     already unpacked, leaving out the `replay.json` an earlier comparison
@@ -280,6 +302,7 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(fp: FakeProcess):
         root  = replay.rebuilt
     )
     (replay.directory / "checks.json").write_text("{}", encoding="utf-8")
+    carried(fp, tmp_path, carrying=True)
     fp.register(
         ["git", "-C", str(replay.clone.path), "rev-parse", "HEAD"],
         stdout = "abc123\n"
@@ -339,8 +362,59 @@ def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
         )
     )
 
-    assert (Replay(tag=None).compared_with, Replay(tag="1.1.0").compared_with) == (
-        compared, "1.1.0"
+    assert getattr(Replay(tag=None).compared_with, "tag", None) == compared
+
+
+@mark.parametrize(
+    "carrying, compared",
+    [param(True, "1.1.0", id="carried"), param(False, None, id="none carried")]
+)
+def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
+    carrying : bool,
+    compared : str | None,
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Asserts that a replay of a tag compares its rebuild with that release
+    alone, and with none where that release carries no site.
+    """
+    carried(fp, tmp_path, carrying=carrying)
+
+    assert getattr(Replay(tag="1.1.0").compared_with, "tag", None) == compared
+
+
+@mark.usefixtures("data")
+def test_a_release_carrying_no_site_leaves_the_replay_nothing_to_compare(
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Asserts that a replay of a release carrying no site downloads nothing,
+    unpacks nothing, and writes beside the rebuild that it compared nothing.
+    """
+    replay = Replay(tag="1.1.0")
+    site(replay.rebuilt, files={"index.html": b"front"})
+    replay.results.write_text("{}", encoding="utf-8")
+    carried(fp, tmp_path, carrying=False)
+    fp.register(
+        ["git", "-C", str(replay.clone.path), "rev-parse", "HEAD"],
+        stdout = "abc123\n"
+    )
+
+    assert (
+        replay.compare(),
+        replay.released.exists(),
+        loads(replay.found.read_text(encoding="utf-8"))
+    ) == (
+        None, False,
+        {
+            "commit"   : "abc123",
+            "compared" : None,
+            "release"  : None,
+            "tag"      : "1.1.0",
+            "checks"   : {}
+        }
     )
 
 
@@ -416,18 +490,11 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     with opened(tar, "w") as packed:
         packed.add(built / "index.html", arcname="index.html")
 
-    monkeypatch.setattr(
-        Release,
-        "tagged",
-        classmethod(
-            lambda cls, tag: cls(
-                assets      = [],
-                publishedAt = "2026-10-29T00:00:00Z",
-                tagName     = tag
-            )
-        )
-    )
     monkeypatch.setattr(Release, "downloaded", lambda release, names: iter([tar]))
+    fp.register(
+        ["gh", "release", "view", "1.1.0", fp.any()],
+        stdout = viewed({Pack.COOPS: [tar]}, days=1, tag="1.1.0")
+    )
     fp.register(
         ["git", "-C", fp.any(max=1, min=1), "rev-parse", "HEAD"],
         stdout = "abc123\n"
@@ -460,7 +527,10 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
             ("rebuilt",),
             False,
             Replay.ports[1:],
-            "The rebuild at {0}, since no release carries a site to serve beside it",
+            (
+                "The rebuild at {0}, since this replay has no release's site to serve "
+                "beside it"
+            ),
             id = "alone"
         )
     ]
