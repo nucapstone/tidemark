@@ -52,10 +52,12 @@ from tidemark.gauges.schemas      import CoopsInventory
 from tidemark.services            import pacing
 from tidemark.services.pacing     import Pace
 from tidemark.services.schemas    import Fetched
+from tidemark.storage.releases    import Release
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.aviso          import AvisoPass
 from tidemark.swot.example        import Example
+from tidemark.swot.origins        import Origins
 from tidemark.swot.schedule       import Schedule
 from tidemark.swot.schemas        import OpendapPass
 
@@ -288,11 +290,12 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
 
 
 @fixture
-def excerpted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def excerpted(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     """
     Points every read and write of the example pass's Parquet file at a copy
     inside `tmp_path` and returns that directory, so a test copies the pass
-    without touching the file the package ships.
+    without touching the file the package ships, nor the record of the parts
+    it was copied out of, which `recorded` points there too.
     """
     Example.destination().copy(tmp_path / "example.parquet")
 
@@ -526,17 +529,23 @@ def recorded_run(
 
 
 @fixture
-def released(fp: FakeProcess) -> Iterator[Releasing]:
+def released(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+) -> Iterator[Releasing]:
     """
     Answers the `gh release list`, `gh release view`, and `gh release
-    download` a seed runs through `fp`, letting every other command run, so
-    no case reaches GitHub.
+    download` a seed runs through `fp`, letting every other command run,
+    so no case reaches GitHub, and keeps each download under a cache of the
+    case's own inside `tmp_path`.
 
     Yields:
         The stand-in registering the releases a case names, as `Releasing`
         sets out, and reading back the calls it answered.
     """
     fp.allow_unregistered(True)
+    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
 
     with ExitStack() as stack:
         yield Releasing(fp=fp, stack=stack)
@@ -639,11 +648,26 @@ def stale(tmp_path: Path) -> StaleRegion:
 
 
 @fixture
-def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def recorded(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `parts.json` at a file inside `tmp_path`,
+    which holds no record until a test writes one, and returns its path,
+    so a rebuild records the parts it read without touching the record the
+    package ships.
+    """
+    path = tmp_path / "parts.json"
+    monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))
+
+    return path
+
+
+@fixture
+def scheduled(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     """
     Points every read and write of the pass schedule's Parquet files at
     copies inside `tmp_path` and returns that directory, so a test rebuilds
-    the schedule without touching the files the package ships.
+    the schedule without touching the files the package ships, nor the
+    record of the parts it read, which `recorded` points there too.
     """
     for table in Schedule.model_fields:
         Schedule.destination(table).copy(tmp_path / f"{table}.parquet")

@@ -110,11 +110,24 @@ export interface Source {
 }
 
 export const CLONE_KEY = 'clone'
+/**
+ * The frontmatter a page closing on a drawing carries the drawing's name under.
+ */
+export const CLOSING_KEY = 'closing'
 export const FRONT_KEY = 'front'
 export const KIT_KEY   = 'kit'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail'
+  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail', 'sandbox'
 ] as const
+/**
+ * The drawing the front page opens on beneath its title.
+ */
+export const HERO = 'two-ways' satisfies Opening
+/**
+ * The drawing the sandbox page closes on, the cabinet of every visual that
+ * reads data, which is itself none of them.
+ */
+export const SANDBOX = 'sandbox' satisfies Opening

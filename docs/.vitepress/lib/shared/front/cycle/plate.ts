@@ -154,6 +154,15 @@ export class Plate {
   }
 
   /**
+   * Where a place stands on the plate, each coordinate rounded to a tenth as a
+   * drawing is written.
+   */
+  written(place: Located): [cx: string, cy: string] {
+    const [cx, cy] = this.at(place)
+    return [svg.fmt(cx), svg.fmt(cy)]
+  }
+
+  /**
    * The land tinted in the shore's sand, fading toward the edges of the part
    * of the plate the drawing shows, under the shore drawn as one pen line kept
    * inside the box the coastline is cut to.

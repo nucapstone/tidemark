@@ -34,7 +34,7 @@ from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item
 from tidemark.pipeline.config   import Level, PipelineConfig, Quality, Variant
 from tidemark.services.schemas  import Fetched
-from tidemark.storage.releases  import Pack, Seeded
+from tidemark.storage.releases  import Pack, Release, Seeded
 from tidemark.storage.store     import Evidence, Replacement, Replacements, Store
 from tidemark.swot              import schemas
 from tidemark.swot.aviso        import AvisoSubset
@@ -2248,6 +2248,17 @@ def test_a_scan_finds_the_window_the_whole_strided_read_finds(
     assert [pixels for _, pixels in asked] == [range(7, 8), range(0, 15, 4)]
     assert asked[0][0] == range(0, 900, 4)
     assert south or len(asked[1][0]) < len(asked[0][0]) / 4
+
+
+@mark.parametrize("variant", [Variant.BASIC, Variant.WINDWAVE])
+def test_a_file_no_tar_carries_seeds_nothing_from_a_named_release(variant: Variant):
+    """
+    Asserts that a fetch of a Level 2 file no release's tar carries seeds
+    nothing from a named release and asks `gh` for nothing.
+    """
+    assert Subset.over(variant=variant).restored(
+        Release(publishedAt="2026-10-29T00:00:00Z", tagName="1.1.0")
+    ) is None
 
 
 def test_the_manifest_of_a_fetch_names_only_the_collection_the_file_and_the_reach(

@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { MarkdownRenderer } from 'vitepress'
 
 import { requireString } from './require-string.ts'
+import { addressOf }     from './routes.ts'
 
 export interface ContentPage {
   slug  : string
@@ -44,7 +45,8 @@ export function pageTitle(file: string, md: MarkdownRenderer): string {
 
 /**
  * Lists one section's pages, each titled by its own first heading, ordered by
- * the slugs `leading` names and then by name.
+ * the slugs `leading` names and then by name, where a page whose folder holds
+ * pages of its own is that folder's index, under the folder's slug.
  *
  * Args:
  *   directory : The folder the section's pages sit in.
@@ -62,8 +64,8 @@ export function contentPages(
     return found === -1 ? leading.length : found
   }
 
-  return fs.globSync('*.md', { cwd: directory, exclude: ['index.md'] })
+  return fs.globSync(['*.md', '*/index.md'], { cwd: directory, exclude: ['index.md'] })
     .toSorted()
-    .map(file => ({ slug: path.basename(file, '.md'), title: pageTitle(path.join(directory, file), md) }))
+    .map(file => ({ slug: addressOf(file), title: pageTitle(path.join(directory, file), md) }))
     .toSorted((one, other) => ranked(one.slug) - ranked(other.slug))
 }

@@ -1,0 +1,30 @@
+# The Sandbox
+
+A release of ***Tidemark*** carries the data its visuals were drawn from and the site its build deployed, so a reader can take one release, rebuild its site from its own code and data, and compare the two file by file. This page holds every visual on the site that reads data, beside the file it reads, the commit the site's build read, and the release whose data feeds that file. Only a replay's own rebuild of this page adds what the replay found for each.
+
+## The Cabinet
+
+Each part of the site keeps its visuals in a drawer of its own, and lifting a visual onto the glass draws it live, as it draws on its own page. The site's build reads each visual's data from the modules that draw it, meaning the files `docs:render` writes from a table the package ships. A visual a change adds joins its drawer on its own, a newly rendered file needing its `Document` to name the command and the tables behind it, and the visual's card holding only its frame until `DRAWN` registers a drawing. A visual reading none of those files, such as the palette or the analysis graph, stays out of the cabinet.
+
+Each visual on the glass has an address of its own beneath this page's, which opens the cabinet with that visual lifted, so lifting a visual puts its address in the bar. A link to that address unfurls in a chat as the visual's own card, its drawing in the night beside the Earth at dawn over the Gulf of Maine, under its name and the stamp the site sets beneath it, drawn when the site is built from the same data the visual reads. The land beyond the gulf on each card comes from Natural Earth[^naturalearth2022], and the depths the Two Filters card engraves from NOAA's ETOPO1[^ngdc2009].
+
+## Beneath Each Visual
+
+Every visual on the site carries a benchmark disk on the line beneath it, beside the short commit its build read. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking to GitHub, where it opens for a login that reads the private repository. `parts.json` names that release at each rebuild as the version the package carries then, so its link opens once that release publishes. A visual drawn from the station catalog names its commit and its data file, and a visual reading no file written from a table the package ships names its commit alone.
+
+## Replaying a Release
+
+`mise run site:replay -- <tag>` replays the release a tag names in a clone of that tag, from the release's own tars and the code they were packed beside:
+
+1. Seeds the clone through the tag's own [`tidemark fetch swot --release <tag>`](../commands.md#tidemark-fetch-swot) and [`tidemark fetch gauges --release <tag>`](../commands.md#tidemark-fetch-gauges), which fetch nothing from any source, and stops where either fails, leaving the ERDDAP and USGS tars the release carries unread
+2. Runs the tag's own `tidemark schedule --check` and `tidemark excerpt --check`, which rebuild the shipped tables from exactly the parts `parts.json` records, then `docs:render --check` and the drawings' snapshots
+3. Builds the tag's site and compares it with the release's `site.tar` file by file, naming each file that differs and each visual it feeds
+4. Writes what it found to `replay.json` beside the rebuild, which this page reads, and serves the release's site and the rebuild side by side
+
+A replay reaches a release whose tag holds `src/tidemark/swot/parts.json`, and refuses any other before cloning anything. A release carrying no `site.tar` leaves no site to compare, so the replay still seeds, checks, and builds, and serves the rebuild alone.
+
+With no tag, `mise run site:replay` replays the working tree's changes in a clone over the local store instead, comparing the rebuild with the newest release that carries a site and serving the rebuild alone where none does, while the tables and rendered files the working tree tracks stay as they stand. A step whose outputs are current is skipped on a second run, and the deployed site carries no `replay.json`, so its cabinet names no replay.
+
+[^naturalearth2022]: Natural Earth 2022. "Natural Earth 1:10m Physical Vectors: Land, Minor Islands, and Lakes." Version 5.1.1. <https://www.naturalearthdata.com/downloads/10m-physical-vectors/>.
+
+[^ngdc2009]: NOAA National Geophysical Data Center 2009. "ETOPO1 1 Arc-Minute Global Relief Model." *NOAA National Centers for Environmental Information*. <https://doi.org/10.7289/V5C8276M>.

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { aroundTable, everyValue } from '@tidemark/kit/chrome'
-import { mount }                   from '@vue/test-utils'
-import { describe, expect, it }    from 'vitest'
-import { defineComponent, h }      from 'vue'
+import { STAMPED, aroundTable, everyValue } from '@tidemark/kit/chrome'
+import { mount }                            from '@vue/test-utils'
+import { describe, expect, it }             from 'vitest'
+import { defineComponent, h }               from 'vue'
 
 /**
  * A widget standing over a table of every value it shows, folded shut
@@ -19,6 +19,14 @@ describe('the fold beneath a widget', () => {
 
   it('sets nothing where the widget stands over no table', () => {
     expect(everyValue()).toBeNull()
+  })
+
+  it('stands a stamp beside the fold, leaving its summary free of any control', () => {
+    const page = mount(defineComponent({ setup: () => () => everyValue(() => [h('table', 'every value')]) }), {
+      global: { provide: { [STAMPED as symbol]: () => h('button', 'stamp') } }
+    })
+    expect([page.element.className, page.find('.tm-values + button').text(), page.find('summary button').exists()])
+      .toStrictEqual(['tm-values-stamped', 'stamp', false])
   })
 })
 

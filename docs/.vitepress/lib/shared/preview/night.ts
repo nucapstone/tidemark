@@ -2,11 +2,11 @@ import * as svg            from '@tidemark/kit/drawing'
 import { randomLcg }       from 'd3-random'
 import type { JSXElement } from 'satori/jsx'
 
-import { faded }                     from '../identity/color.ts'
-import { PALETTE }                   from '../identity/palette.ts'
-import { at, box, mix, mono }        from './elements.ts'
-import { type Halo, PREVIEW, TONES } from './schemas.ts'
-import type { Typeface }             from './type.ts'
+import { faded }                          from '../identity/color.ts'
+import { PALETTE }                        from '../identity/palette.ts'
+import { at, blur, box, mix, mono, stop } from './elements.ts'
+import { type Halo, PREVIEW, TONES }      from './schemas.ts'
+import type { Typeface }                  from './type.ts'
 
 /**
  * The halo's lettering, the dot at each end drawn into the card's drawing and
@@ -16,25 +16,6 @@ interface Lettered {
   dots    : string
   letters : JSXElement[]
 }
-
-/**
- * A blur `deviation` wide, drawn with room past its element's box on every
- * side so the blur is not cut off at the box's edge.
- */
-const blur = (id: string, deviation: number): string => svg.el('filter', {
-  'color-interpolation-filters' : 'sRGB',
-  height                        : '220%',
-  id                            : id,
-  width                         : '220%',
-  x                             : '-60%',
-  y                             : '-60%'
-}, [svg.el('feGaussianBlur', { stdDeviation: deviation })])
-
-/**
- * A gradient's stop at `offset` in `color` at `opacity`.
- */
-const stop = (offset: number, color: string, opacity = 1): string =>
-  svg.el('stop', { offset, 'stop-color': color, 'stop-opacity': svg.fixed(opacity, 3) })
 
 /**
  * Where a gradient runs straight down the card, from `from` to `to`.

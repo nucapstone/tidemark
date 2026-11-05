@@ -82,8 +82,23 @@
                 "says" :
                     "The table a widget stands over stays on the page, folded shut beneath it."
             }],
-            "exports"  : ["WORDS", "aroundTable", "everyValue", "ring"],
+            "exports"  : ["STAMPED", "WORDS", "aroundTable", "everyValue", "ring"],
             "sources"  : ["values.tsx"]
+        },
+        {
+            "key"      : "intent",
+            "name"     : "Intent",
+            "replaces" :
+                "A hover state each reveal times by hand, which a passing pointer opens.",
+            "use"      :
+                "A calm reveal opens once a mouse rests on it, on a press, or on keyboard focus.",
+            "examples" : [{
+                "name" : "A Visual's Stamp",
+                "says" :
+                    "The stamp beneath a visual stays shut as a pointer crosses it and opens once one rests on it."
+            }],
+            "exports"  : ["Intent"],
+            "sources"  : ["intent.ts"]
         },
         {
             "key"      : "inline",

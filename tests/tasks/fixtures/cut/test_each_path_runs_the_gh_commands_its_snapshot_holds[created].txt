@@ -1,2 +1,2 @@
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
-gh release create 0.2.0 --draft --generate-notes --target main
+gh release create 0.2.0 --draft --generate-notes --notes 'Replay this release'"'"'s data and site from a clone of its tag with `mise run site:replay -- 0.2.0`.' --target main

@@ -137,13 +137,15 @@ Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11,
 
 A copy closes on the folder it wrote beside the time the command took, over a ledger naming the file and how many samples it holds. Where the fetch kept no sample of that pass, it prints a failure line saying so and exits 1 without writing anything.
 
+A copy also records in the `parts.json` beside the tables the part of the pass it copied and the Expert part its samples take their corrections from, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry those parts.
+
 ```console
 tidemark excerpt [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does* |
+| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the pass or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Copy the pass once a fetch of the Level 2 Unsmoothed file has kept it:
@@ -172,6 +174,8 @@ Each USGS gauge's series is read from its monitoring location's gage height, par
 
 Each NOAA month a station held that NOAA has verified since or whose verified monthly mean changed, each run of days a gauge held whose tally on the ERDDAP changed, and each run of days a USGS gauge held in which USGS modified a reading since, the last two leaving out the day of the newest reading, is recorded in the `revisions.json` beside the gauge's `manifest.json` once the fetch replaces it, beside the instant of the fetch and what showed the revision.
 
+Under `--release`, it seeds each month every NOAA station lacks from the tar of the NOAA stations that release carries and fetches nothing, printing the seed's line, and exits 1 where the release carries no such tar, or after one failure line naming the release where `gh` cannot read it, as under a login that cannot, or the name matches no release the repository published. The gauges the NERACOOS ERDDAP serves and the USGS gauges stay out of that seed, since the request each is fetched with is read from its service.
+
 Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, including a USGS gauge past the API's hourly limit on requests, one whose key the API rejects, or one whose gage datum sits on a datum other than NAVD 88 or on none, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
 
 ```console
@@ -182,6 +186,7 @@ tidemark fetch gauges [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge the station catalog lists* |
 | `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
+| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source* |
 
 Fetch what each gauge's series lacks, from its first reading to now:
 
@@ -199,6 +204,12 @@ Fetch each gauge's whole series again, replacing every range it holds:
 
 ```bash
 mise run data:fetch:gauges -- --refresh
+```
+
+Seed the NOAA stations from release 1.1.0 alone, fetching nothing:
+
+```bash
+mise run data:fetch:gauges -- --release 1.1.0
 ```
 
 ### `tidemark fetch geoid`
@@ -282,6 +293,8 @@ Closes each file it fetched on the folder it fetched into beside the time the co
 
 An answer of no at the prompt fetches nothing and exits 0.
 
+Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256, which is how a replay seeds a clone of a tag. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
+
 ```console
 tidemark fetch swot [OPTIONS] [ARGS...]
 ```
@@ -290,6 +303,7 @@ tidemark fetch swot [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `LEVELS` | One of `l2`, `l3`, any number of times | Optional | *The levels to fetch, `l2` for PO.DAAC's Level 2 product and `l3` for AVISO's Level 3 Unsmoothed product, or none for `l2` alone* |
 | `--refresh` | No value | Off | *Seed from no release and request every pass again, replacing every part held* |
+| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source* |
 | `--threads` | A whole number | Optional | *The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given* |
 | `--variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Optional | *The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them* |
 | `--yes` | No value | Off | *Fetch without asking first, however large the fetch, which a fetch run without a terminal needs once it comes to a gigabyte* |
@@ -329,6 +343,12 @@ Pass `--refresh` to request every pass of both levels again:
 
 ```bash
 mise run data:fetch:swot l2 l3 --refresh
+```
+
+Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
+
+```bash
+mise run data:fetch:swot --release 1.1.0
 ```
 
 ### `tidemark login aviso`
@@ -566,13 +586,15 @@ Rebuilds the pass schedule the package ships from the passes `tidemark fetch swo
 
 A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
+A rebuild also writes `parts.json` beside the tables, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
+
 ```console
 tidemark schedule [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the schedule without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs* |
+| `--check` | No value | Off | *Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the schedule once a fetch has added passes:

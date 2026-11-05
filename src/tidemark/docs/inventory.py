@@ -17,6 +17,7 @@ from tidemark.docs.captions     import Caption
 from tidemark.docs.commands     import Commands
 from tidemark.docs.holdings     import Holdings
 from tidemark.docs.kit          import Kit
+from tidemark.docs.lineage      import Lineage
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
@@ -113,9 +114,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: holdings.document
             ),
             Document.json(
-                name  = "example",
-                page  = RENDERED / "example.json",
-                value = lambda: Example.shipped().document(catalog())
+                command = "excerpt",
+                name    = "example",
+                page    = RENDERED / "example.json",
+                tables  = (Example.destination(),),
+                value   = lambda: Example.drawn().document(catalog())
             ),
             Document.json(
                 name  = "faces",
@@ -148,9 +151,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: values.model_dump()
             ),
             Document.json(
-                name  = "positions",
-                page  = RENDERED / "stations.json",
-                value = lambda: catalog().positions
+                command = "catalog",
+                name    = "positions",
+                page    = RENDERED / "stations.json",
+                tables  = (Catalog.destination(),),
+                value   = lambda: catalog().positions
             ),
             Document.json(
                 name  = "reported",
@@ -158,9 +163,12 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: Reports.shipped().listed
             ),
             Document.json(
-                name  = "schedule",
-                page  = RENDERED / "schedule.json",
-                value = lambda: schedule().document
+                command = "schedule",
+                name    = "schedule",
+                page    = RENDERED / "schedule.json",
+                steps   = tuple(Schedule.model_fields),
+                tables  = tuple(map(Schedule.destination, Schedule.model_fields)),
+                value   = lambda: schedule().document
             ),
             Document.json(
                 name  = "session",
@@ -262,10 +270,16 @@ class Outputs(RootModel[list[Output]]):
             *tasks.regions(),
             *(*caption.regions(bibliography) for caption in Caption.committed())
         ]
+        lineage = Document.json(
+            name  = "lineage",
+            page  = RENDERED / "lineage.json",
+            value = lambda: Lineage.read(rendered).document
+        )
         return cls(
             [
                 *rendered,
-                *Layout.tracked(rendered),
+                lineage,
+                *Layout.tracked([*rendered, lineage]),
                 *Footnotes.tracked(bibliography)
             ]
         )

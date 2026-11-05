@@ -5,6 +5,7 @@ import { FRONT_PAGE }      from '../site/constants.ts'
 import { SECTIONS }        from '../site/registries.ts'
 import { requireString }   from '../site/require-string.ts'
 import { addressOf }       from '../site/routes.ts'
+import type { Card }       from './cards.ts'
 import { Previewed }       from './preview.ts'
 
 /**
@@ -13,7 +14,7 @@ import { Previewed }       from './preview.ts'
  */
 export interface Named {
   card     : string
-  preview  : Previewed
+  preview  : Card
   address ?: string
 }
 
@@ -21,7 +22,7 @@ export interface Named {
  * The card beside the page built from `relativePath`, under the page's own
  * name.
  */
-const cardOf = (relativePath: string): string => relativePath.replace(/\.md$/u, '.png')
+export const cardOf = (relativePath: string): string => relativePath.replace(/\.md$/u, '.png')
 /**
  * The card the front page names, which the not-found page names as well.
  */

@@ -79,6 +79,22 @@
   .tm-values[open] & { rotate: 180deg; }
 }
 
+/* Beside the fold a table shuts in, a stamp stands at the end of the fold's own line. Where its open
+   fields would reach that line's words, the words make way at once and come back once the fields
+   have gone. */
+.tm-values-stamped {
+  position: relative;
+
+  > .tm-values > summary {
+    transition : color var(--tm-time-arrive) var(--tm-sine) calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
+  }
+
+  &:has(> [data-trades][data-on]) > .tm-values > summary {
+    color            : transparent;
+    transition-delay : calc(0 * var(--tm-time-lead));
+  }
+}
+
 /* A menu, a chip naming the option picked in the hue of its kind, which opens a list of every
    option under its headings, each heading staying at the top of the list while its own options
    scroll beneath it. The list stays on the page while it is shut, clipped away to nothing. */

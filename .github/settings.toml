@@ -3,8 +3,9 @@ allowed_actions      = "all"
 enabled              = true
 sha_pinning_required = true
 
-[dependabot]
+[switches]
 automated-security-fixes = false
+immutable-releases       = true
 vulnerability-alerts     = true
 
 [pages]

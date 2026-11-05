@@ -481,17 +481,6 @@ def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     assert Graph(config=config, modules=()).cached == []
 
 
-@mark.usefixtures("data")
-def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
-    """
-    Asserts that the check computes under the settings it is given and finds
-    nothing to compare for a result the cache keeps under others.
-    """
-    Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
-
-    assert Graph.over(PipelineConfig(), MODULE).check() == []
-
-
 def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
     """
     Asserts that the check over a cache no run has written finds nothing to
@@ -501,6 +490,17 @@ def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
 
     assert graph.check() == []
     assert graph.driver.cache.run_ids == []
+
+
+@mark.usefixtures("data")
+def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
+    """
+    Asserts that the check computes under the settings it is given and finds
+    nothing to compare for a result the cache keeps under others.
+    """
+    Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
+
+    assert Graph.over(PipelineConfig(), MODULE).check() == []
 
 
 def test_checking_finds_a_kept_result_its_step_no_longer_computes(
@@ -537,6 +537,22 @@ def test_checking_finds_a_kept_result_its_step_no_longer_computes(
     ]
     assert graph.driver.cache.metadata_store.get_run_ids() == runs
     assert sorted(Graph.destination().rglob("*")) == files
+
+
+def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(
+    config: PipelineConfig
+):
+    """
+    Asserts that a result handed under a step's name stands in for that
+    step, so every step reading it reads the stand-in in place of what the
+    step would compute.
+    """
+    graph  = Graph.over(config, MODULE)
+    handed = graph.compute("granules")["granules"][:1]
+
+    assert graph.compute("collected", overrides={"granules": handed})["collected"] == (
+        graph.compute("collected")["collected"][:1]
+    )
 
 
 def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
