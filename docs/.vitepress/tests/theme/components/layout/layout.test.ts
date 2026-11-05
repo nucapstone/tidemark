@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 import { renderToString }           from 'vue/server-renderer'
 
-import { Layout }    from '../../../../theme/components/layout/layout.tsx'
-import { NotFound }  from '../../../../theme/components/orbit/not-found.tsx'
-import { reloading } from '../../../common/harness/mounting.ts'
+import { Layout }   from '../../../../theme/components/layout/layout.tsx'
+import { NotFound } from '../../../../theme/components/orbit/not-found.tsx'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -19,9 +18,6 @@ vi.mock('vitepress', () => ({
     page        : { value: { relativePath: open.relativePath } }
   })
 }))
-
-reloading()
-
 
 const slots = (): Record<string, () => VNode> =>
   (Layout() as VNode & { children: Record<string, () => VNode> }).children

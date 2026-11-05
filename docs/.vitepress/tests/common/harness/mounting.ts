@@ -2,7 +2,7 @@ import { PAUSES }                                            from '@tidemark/kit
 import { useMotion }                                         from '@tidemark/kit/motion'
 import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 import type { DetachedWindowAPI }                            from 'happy-dom'
-import { afterAll, onTestFinished, test as base, vi }        from 'vitest'
+import { onTestFinished, test as base, vi }                  from 'vitest'
 import { effectScope, nextTick }                             from 'vue'
 
 import { OCTOBER } from '../../../theme/components/layout/season.ts'
@@ -131,15 +131,6 @@ export async function pointing(selector: string, kind = 'mouse'): Promise<void> 
 export async function holding(held = true): Promise<void> {
   useMotion().choice.value = held ? 'paused' : 'playing'
   await nextTick()
-}
-
-/**
- * Has every later file load each module afresh once this file's last test
- * ends, since a worker keeps the modules it loads from one file to the next,
- * so no module this file loaded under its own mocks reaches another file.
- */
-export function reloading(): void {
-  afterAll(() => { vi.resetModules() })
 }
 
 /**
