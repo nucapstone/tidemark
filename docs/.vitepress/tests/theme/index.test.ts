@@ -59,7 +59,7 @@ describe('what the theme hands the renderer', () => {
     expect([[...named.keys()], named.get(FIGURE)]).toStrictEqual([[GLOSSARY_TERM, FIGURE, STAMP, HOME], Figure])
   })
 
-  it('loads the front page as a chunk of its own, apart from what every page loads', async () => {
+  it('registers the front page as the site’s own once its import settles', async () => {
     const named = new Map<string, Component>()
     enhance({ component: (name: string, given: Component) => named.set(name, given) })
     const front = mount({ render: () => h(named.get(HOME)!) })

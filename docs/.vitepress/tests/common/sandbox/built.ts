@@ -1,3 +1,6 @@
+import path from 'node:path'
+
+import { closure }     from '../../../lib/config/lineage.ts'
 import { provenance }  from '../../../lib/config/visuals.ts'
 import { readingData } from '../../../lib/shared/sandbox/schemas.ts'
 import { sidebar }     from '../front/front.ts'
@@ -14,3 +17,14 @@ export const { built, scan, weighed } = await provenance(import.meta.url, sideba
  * in the order a reader meets them.
  */
 export const listed = readingData(built.visuals)
+/**
+ * The name of each data file the site holds, meaning those `docs:render`
+ * writes and the coastline, that the module at the end of `end` reaches
+ * through its static imports alone, which a build sets in the chunk loading
+ * that module.
+ */
+export const staticData = (end: string): string[] => {
+  const statically = new Map([...scan.graph].map(([id, info]) => [id, { dynamicallyImportedIds: [], importedIds: info.importedIds }]))
+  return [...closure(statically, [...scan.graph.keys()].filter(id => id.endsWith(end)))]
+    .filter(id => /\/lib\/(?:rendered|data)\/[^/]+\.json$/u.test(id)).map(id => path.basename(id)).toSorted()
+}

@@ -46,8 +46,8 @@ describe('the layout', () => {
     expect(await renderToString(slots()['nav-bar-content-after']!())).toContain('aria-label="Moving drawings"')
   })
 
-  it('fills the page a missing address reaches with the site’s own, in place of the default theme’s, loaded as a chunk '
-   + 'of its own the server still renders', async () => {
+  it('fills the page a missing address reaches with the site’s own, in place of the default theme’s, which the server '
+   + 'renders whole', async () => {
     expect(await renderToString(slots()['not-found']!())).toBe(await renderToString(h(NotFound)))
   })
 })

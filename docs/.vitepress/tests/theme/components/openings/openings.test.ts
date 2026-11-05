@@ -25,14 +25,14 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-import { SOURCES }                    from '../../../../lib/config/sources.ts'
-import { HERO, KIT_KEY, OPENINGS }    from '../../../../lib/shared/site/content-schemas.ts'
-import * as paint                     from '../../../../lib/shared/drawing/paint.ts'
-import { opening }                    from '../../../../theme/components/openings/openings.tsx'
-import { THEMED }                     from '../../../common/drawing/drawn.ts'
-import { type Site, built, overview } from '../../../common/front/front.ts'
-import { test }                       from '../../../common/harness/mounting.ts'
-import { built as provenance }        from '../../../common/sandbox/built.ts'
+import { SOURCES }                         from '../../../../lib/config/sources.ts'
+import { HERO, KIT_KEY, OPENINGS }         from '../../../../lib/shared/site/content-schemas.ts'
+import * as paint                          from '../../../../lib/shared/drawing/paint.ts'
+import { opening }                         from '../../../../theme/components/openings/openings.tsx'
+import { THEMED }                          from '../../../common/drawing/drawn.ts'
+import { type Site, built, overview }      from '../../../common/front/front.ts'
+import { test }                            from '../../../common/harness/mounting.ts'
+import { built as provenance, staticData } from '../../../common/sandbox/built.ts'
 
 Object.assign(site, await built(), { provenance })
 // The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.
@@ -56,6 +56,12 @@ const settled = async (named: string): Promise<VueWrapper> => {
 
 // The sandbox's cabinet reads the replay's results and each visual's page, which no server here serves.
 beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 }))) })
+
+describe('what the openings load on every page', () => {
+  it('reaches no page-only drawing or its data through a static import, only the palette every page shares', () => {
+    expect(staticData('theme/components/openings/openings.tsx')).toStrictEqual(['palette.json'])
+  })
+})
 
 describe('a page that opens on a drawing', () => {
   test.each(OPENINGS)('draws %s', async named => {

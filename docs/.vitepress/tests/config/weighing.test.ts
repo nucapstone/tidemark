@@ -22,9 +22,10 @@ const hooks = weighed as unknown as {
 }
 
 /**
- * Runs the client's build over the app, its framework, the schedule page, the
- * front page and its layout, the ring map's chunk, and the schedule's data, and reads back each file the
- * plugin writes under its name.
+ * Runs the client's build over the app, its framework, the switch the layout
+ * loads on every page, the schedule page, the front page and its layout, the
+ * ring map's chunk and the chunk it imports, and the schedule's data, and reads
+ * back each file the plugin writes under its name.
  */
 const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<string, unknown> => {
   const emitFile = vi.fn<(file: { fileName: string, source: string }) => void>()
@@ -36,7 +37,10 @@ const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<str
     { facadeModuleId: '/site/methods/schedule.md', fileName: 'assets/methods_schedule.md.js', imports: [FRAMEWORK], isEntry: true },
     { facadeModuleId: '/site/index.md', fileName: 'assets/index.md.js', imports: [FRAMEWORK], isEntry: true },
     { facadeModuleId: '/site/.vitepress/theme/components/layout/home.tsx', fileName: 'assets/chunks/home.js', imports: [FRAMEWORK] },
-    { facadeModuleId: ring, fileName: 'assets/chunks/map.js', imports: [], moduleIds: [ring] },
+    { facadeModuleId: null, fileName: 'assets/chunks/motion.js', imports: [FRAMEWORK],
+      moduleIds: ['/site/.vitepress/theme/components/layout/motion.tsx'] },
+    { facadeModuleId: ring, fileName: 'assets/chunks/map.js', imports: ['assets/chunks/plate.js'], moduleIds: [ring] },
+    { facadeModuleId: null, fileName: 'assets/chunks/plate.js', imports: [FRAMEWORK] },
     { facadeModuleId: null, fileName: 'assets/chunks/schedule.js', imports: [], moduleIds: [rendered('schedule.json')] }
   ].map(chunk => [chunk.fileName, { isEntry: false, moduleIds: [], type: 'chunk', ...chunk }] as const)
   hooks.generateBundle.call({ emitFile, environment: { name: 'client' } }, {},
@@ -67,14 +71,16 @@ describe('the plugin weighing each visual’s chunks', () => {
     }])
   })
 
-  it('writes the files a first load runs, the entry every page loads and each page’s own, its lean copy, its layout, '
-   + 'and each visual it draws', () => {
-    const entry = ['assets/app.js', FRAMEWORK]
+  it('writes the files a first load runs, the entry every page loads with the layout’s own parts, and each page’s own, '
+   + 'its lean copy, its layout, and each visual it draws with every chunk it imports', () => {
+    const motion = 'assets/chunks/motion.js'
     expect(emitted({ vitepress: { configDeps: [], srcDir: '/site' } })['loads.json']).toStrictEqual({
-      entry : entry,
+      entry : ['assets/app.js', FRAMEWORK, motion],
       pages : {
-        'index.html'           : [...entry, 'assets/chunks/home.js', 'assets/chunks/schedule.js', 'assets/index.md.lean.js'],
-        'methods/schedule.html': [...entry, 'assets/chunks/map.js', 'assets/chunks/schedule.js', 'assets/methods_schedule.md.lean.js']
+        'index.html'           : ['assets/app.js', FRAMEWORK, 'assets/chunks/home.js', motion, 'assets/chunks/schedule.js',
+          'assets/index.md.lean.js'],
+        'methods/schedule.html': ['assets/app.js', FRAMEWORK, 'assets/chunks/map.js', motion, 'assets/chunks/plate.js',
+          'assets/chunks/schedule.js', 'assets/methods_schedule.md.lean.js']
       }
     })
   })

@@ -19,7 +19,8 @@ export type Weighed = Readonly<Record<string, { card: readonly string[], data: r
 
 /**
  * The files of a build a reader's first load of the site runs, the entry every
- * page loads, meaning the app and each chunk it imports, beside each page's
+ * page loads, meaning the app, the parts the layout loads apart on every page,
+ * and each chunk they import, beside each page's
  * own, meaning that entry, the page's chunk, its layout's where the theme loads
  * one apart, and the chunks of each visual the page draws with their data, each
  * with every chunk it imports, as the build writes them into `loads.json`
@@ -31,6 +32,12 @@ export interface Loads {
 }
 
 /**
+ * The modules the layout draws on every page, under their paths in the site,
+ * which the theme loads apart from the entry.
+ */
+const EVERY_PAGE: readonly string[] = ['theme/components/layout/motion.tsx']
+
+/**
  * The layout each page names in its frontmatter in place of the default
  * theme's, under the path of its module in the site, which the theme loads as
  * a chunk of its own on that page alone.
@@ -40,9 +47,10 @@ const LAID_OUT: Readonly<Record<string, string>> = { [FRONT_PAGE]: 'theme/compon
 /**
  * Names the files a reader's first load of the site runs out of a client
  * build's `chunks`, the entry being the closure of each chunk the build enters
- * on that no page faces, and a page's own load being that entry beside the
- * closure of its chunk, of its layout's where `LAID_OUT` names one, and of the
- * chunks `drawnOn` names for it.
+ * on that no page faces and of each chunk holding a module `EVERY_PAGE` names,
+ * and a page's own load being that entry beside the closure of its chunk, of
+ * its layout's where `LAID_OUT` names one, and of the chunks `drawnOn` names
+ * for it.
  *
  * Args:
  *   chunks   : Every chunk the client's build writes.
@@ -54,7 +62,8 @@ const loaded = (chunks: readonly Rolldown.OutputChunk[], pagesDir: string, drawn
   const imports = new Map(chunks.map(chunk => [chunk.fileName, { dynamicallyImportedIds: [], importedIds: chunk.imports }]))
   const loading = (files: readonly string[]): string[] => [...closure(imports, files)]
   const pages   = chunks.filter(chunk => chunk.isEntry && chunk.facadeModuleId?.endsWith('.md'))
-  const entry   = loading(chunks.filter(chunk => chunk.isEntry && !pages.includes(chunk)).map(chunk => chunk.fileName))
+  const shared  = chunks.filter(chunk => chunk.moduleIds.some(id => EVERY_PAGE.some(module => id.endsWith(`/${module}`))))
+  const entry   = loading(chunks.filter(chunk => chunk.isEntry && !pages.includes(chunk)).concat(shared).map(chunk => chunk.fileName))
   return {
     entry : entry.toSorted(),
     pages : Object.fromEntries(pages.map(page => {

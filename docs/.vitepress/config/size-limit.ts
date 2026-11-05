@@ -11,7 +11,7 @@ const BUDGET = '100 kB'
 /**
  * The most the entry every page loads may weigh.
  */
-const ENTRY = '180 kB'
+const ENTRY = '195 kB'
 /**
  * The files a reader's first load runs, as the client's build writes them
  * beside the site.
