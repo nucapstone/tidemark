@@ -3,7 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import title            from '../../../../../lib/rendered/title.json' with { type: 'json' }
-import { Title }        from '../../../../../theme/components/identity/title/title.ts'
+import { Title }        from '../../../../../theme/components/identity/title/title.tsx'
 import { asking, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -13,9 +13,9 @@ import { asking, test } from '../../../../common/harness/mounting.ts'
 function built() {
   const widget = mount(Title, { attachTo: document.body })
   return {
-    caption : () => widget.find('[data-pagination-root] .tm-caps').text(),
+    caption : () => widget.find('[data-pagination-root] .caps').text(),
     says    : () => widget.find('.tm-stack-layer:not([inert])').text(),
-    value   : () => widget.find('.tm-title-value').text(),
+    value   : () => widget.element.children[2]!.textContent,
     widget  : widget
   }
 }

@@ -19,7 +19,8 @@ export interface Named {
 /**
  * One tile of a key set out in tiles, meaning the entry it lights, the mark
  * drawn large in its well beside anything set by the mark, its name, what it
- * records, and the hue its ring and its wash take when it is lit.
+ * records, the hue its ring and its wash take when it is lit, and any class
+ * the widget lays the tile out by among the others.
  */
 export interface Tile {
   drawn   : string
@@ -28,7 +29,15 @@ export interface Tile {
   name    : VNode
   told    : string
   beside? : VNode
+  class?  : string
 }
+
+/**
+ * The classes a widget dresses the parts of a key set out in tiles in beside
+ * the key's own, meaning the list of tiles, the well of each, the mark drawn
+ * in it, the words beneath it, the name heading them, and what it records.
+ */
+export type Dressing = Partial<Record<'drawn' | 'head' | 'tiles' | 'told' | 'well' | 'words', string>>
 
 /**
  * The glyph of a mark a chart draws from markup, at the size a key sets it.
@@ -53,7 +62,7 @@ export const markKey = (corner: string, marks: readonly Named[]): VNode => (
         style={{ '--tm-mark-ink': one.ink, '--tm-mark-word': one.word }}
         tabindex={0}
       >
-        <span class='tm-caps tm-mark-key-name'>
+        <span class='caps tm-mark-key-name'>
           {one.shows ? <span class='visually-hidden'>{one.name}</span> : one.name}
           {one.shows}
         </span>
@@ -71,25 +80,26 @@ export const markKey = (corner: string, marks: readonly Named[]): VNode => (
  * at lights while the rest of the key dims.
  *
  * Args:
- *   tiles : Every entry the key names, in the order it sets them out.
- *   lit   : The entry a reader points at on the key.
+ *   tiles   : Every entry the key names, in the order it sets them out.
+ *   lit     : The entry a reader points at on the key.
+ *   dressed : The classes the widget dresses the key's parts in.
  */
-export const keyTiles = (tiles: readonly Tile[], lit?: string): VNode => (
-  <ul class={['tr', 'tm-key-tiles', { 'tm-key-lighting': lit }]}>
+export const keyTiles = (tiles: readonly Tile[], lit?: string, dressed: Dressing = {}): VNode => (
+  <ul class={['tr', 'tm-key-tiles', dressed.tiles, { 'tm-key-lighting': lit }]}>
     {tiles.map(tile => (
       <li
-        class={['tm-bubble', 'tm-key-tile', { 'tm-key-lit': tile.entry === lit }]}
+        class={['tm-bubble', 'tm-key-tile', tile.class, { 'tm-key-lit': tile.entry === lit }]}
         data-entry={tile.entry}
         style={{ '--tm-key-hue': tile.hue }}
         tabindex={0}
       >
-        <div class='tm-card-well tm-key-well'>
-          <span class='tm-key-drawn' innerHTML={tile.drawn} />
+        <div class={['tm-card-well', 'tm-key-well', dressed.well]}>
+          <span class={['tm-key-drawn', dressed.drawn]} innerHTML={tile.drawn} />
           {tile.beside}
         </div>
-        <div class='tm-key-words'>
-          <p class='tm-key-head'>{tile.name}</p>
-          <p class='tm-key-told'>{tile.told}</p>
+        <div class={['tm-key-words', dressed.words]}>
+          <p class={['tm-key-head', dressed.head]}>{tile.name}</p>
+          <p class={['tm-key-told', dressed.told]}>{tile.told}</p>
         </div>
       </li>
     ))}

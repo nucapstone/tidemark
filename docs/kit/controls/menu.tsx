@@ -1,12 +1,12 @@
-import * as select                                              from '@zag-js/select'
-import type { PropTypes }                                       from '@zag-js/vue'
+import * as select        from '@zag-js/select'
+import type { PropTypes } from '@zag-js/vue'
 import { type PropType, type VNode, computed, defineComponent } from 'vue'
 
 import { unlabelled, useConnected } from './machine.ts'
 
 /**
  * One option a menu offers, meaning the key it writes back, the words it reads
- * under, the mark set before them as SVG markup, and the class that tints its
+ * under, the mark set before them as SVG markup, and the hue that tints its
  * row and the chip once it is picked. Where the words run long, `title` and
  * `detail` split them in two, the title in the display face and the detail in
  * small capitals, beneath it on the chip and at a row's far end. The option a
@@ -14,10 +14,10 @@ import { unlabelled, useConnected } from './machine.ts'
  * its words in the muted text color.
  */
 export interface Offered {
+  hue     : string
   key     : string
   label   : string
   mark    : string
-  tone    : string
   detail? : string
   prompt? : string
   title?  : string
@@ -61,25 +61,35 @@ function reveal(row: HTMLElement | null, centered: boolean): void {
 type Api = select.Api<PropTypes, Offered>
 
 /**
+ * The classes a widget dresses the parts of a menu in beside the menu's own,
+ * meaning the chip, the name it reads under, and the title and the detail of
+ * the chip and of every row.
+ */
+type Dressing = Partial<Record<'chip' | 'detail' | 'name' | 'title', string>>
+
+/**
  * An option's title beside the detail under it, where it carries one, which
  * the chip and the option's row both set.
  */
-const worded = (offered: Offered): VNode[] => [
-  <span class='tm-menu-title'>{offered.title ?? offered.label}</span>,
-  ...offered.detail ? [<span class='tm-caps tm-menu-detail'>{offered.detail}</span>] : []
+const worded = (offered: Offered, dressed: Dressing): VNode[] => [
+  <span class={['tm-menu-title', dressed.title]}>{offered.title ?? offered.label}</span>,
+  ...offered.detail ? [<span class={['caps', 'tm-menu-detail', dressed.detail]}>{offered.detail}</span>] : []
 ]
 
 /**
  * The chip naming the option `picked`, read out before the list's `label`,
  * which opens the list.
  */
-function chipOf(api: Api, picked: Offered, label: string): VNode {
+function chipOf(api: Api, picked: Offered, label: string, dressed: Dressing): VNode {
   const chip = unlabelled(api.getTriggerProps())
   return (
-    <button {...chip} aria-label={`${picked.label}, ${label}`} class={['tm-menu-chip', picked.tone]}>
+    <button {...chip} aria-label={`${picked.label}, ${label}`} class={['tm-menu-chip', dressed.chip]}
+      style={{ '--tm-hue': picked.hue }}>
       <span aria-hidden='true' class='tm-menu-mark' innerHTML={picked.mark} />
-      <span class='tm-menu-name' key={picked.key}>
-        {picked.prompt ? <span class='tm-menu-title tm-menu-prompt'>{picked.prompt}</span> : worded(picked)}
+      <span class={['tm-menu-name', dressed.name]} key={picked.key}>
+        {picked.prompt
+          ? <span class={['tm-menu-title', 'tm-menu-prompt', dressed.title]}>{picked.prompt}</span>
+          : worded(picked, dressed)}
       </span>
       {caret()}
     </button>
@@ -90,11 +100,11 @@ function chipOf(api: Api, picked: Offered, label: string): VNode {
  * One option's row, which the pointer reaches by resting on it, keeping it
  * reached once the pointer leaves, and picks by pressing it.
  */
-const optionOf = (api: Api, offered: Offered): VNode => (
+const optionOf = (api: Api, offered: Offered, dressed: Dressing): VNode => (
   <div {...api.getItemProps({ item: offered, persistFocus: true })}
-    aria-label={offered.label} class={['tm-menu-option', offered.tone]} key={offered.key}>
+    aria-label={offered.label} class='tm-menu-option' key={offered.key} style={{ '--tm-hue': offered.hue }}>
     <span aria-hidden='true' class='tm-menu-mark' innerHTML={offered.mark} />
-    {worded(offered)}
+    {worded(offered, dressed)}
   </div>
 )
 
@@ -103,7 +113,7 @@ const optionOf = (api: Api, offered: Offered): VNode => (
  * `label`, which stays on the page while it is shut but takes no focus and is
  * read out to no one.
  */
-function panelOf(api: Api, groups: readonly Offering[], label: string): VNode {
+function panelOf(api: Api, groups: readonly Offering[], label: string, dressed: Dressing): VNode {
   const list                    = unlabelled(api.getListProps())
   const { hidden: _, ...panel } = api.getContentProps()
   return (
@@ -111,10 +121,10 @@ function panelOf(api: Api, groups: readonly Offering[], label: string): VNode {
       <div {...list} aria-label={label} class='tm-menu-list'>
         {groups.map((group, heading) => (
           <div {...api.getItemGroupProps({ id: String(heading) })} class='tm-menu-set'>
-            <div {...api.getItemGroupLabelProps({ htmlFor: String(heading) })} class='tm-caps tm-menu-group'>
+            <div {...api.getItemGroupLabelProps({ htmlFor: String(heading) })} class='caps tm-menu-group'>
               {group.label}
             </div>
-            {group.options.map(offered => optionOf(api, offered))}
+            {group.options.map(offered => optionOf(api, offered, dressed))}
           </div>
         ))}
       </div>
@@ -138,6 +148,7 @@ function panelOf(api: Api, groups: readonly Offering[], label: string): VNode {
  * `unpicked`, or else the first option.
  *
  * Args:
+ *   dressed  : The classes the widget dresses the menu's parts in.
  *   groups   : Every option, under the heading it is listed beneath.
  *   label    : What the list is read out as, after the chip's option.
  *   picked   : The key of the option picked.
@@ -148,6 +159,7 @@ export const Menu = defineComponent({
   name  : 'Menu',
 
   props: {
+    dressed  : { default: () => ({}), type: Object as PropType<Dressing> },
     groups   : { required: true, type: Array as PropType<readonly Offering[]> },
     label    : { required: true, type: String },
     picked   : { required: true, type: String },
@@ -177,8 +189,8 @@ export const Menu = defineComponent({
       const all = listed.value
       return (
         <div {...api.value.getRootProps()} class='tm-menu'>
-          {chipOf(api.value, all.find(props.picked) ?? props.unpicked ?? all.at(0)!, props.label)}
-          {panelOf(api.value, props.groups, props.label)}
+          {chipOf(api.value, all.find(props.picked) ?? props.unpicked ?? all.at(0)!, props.label, props.dressed)}
+          {panelOf(api.value, props.groups, props.label, props.dressed)}
         </div>
       )
     }

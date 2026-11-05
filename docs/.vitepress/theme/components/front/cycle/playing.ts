@@ -1,10 +1,11 @@
 import { type ShallowRef, shallowRef } from 'vue'
 
-import { ticking }      from '../../../../lib/shared/drawing/frames.ts'
-import { Cycle }        from '../../../../lib/shared/front/cycle/cycle.ts'
-import type { Moment }  from '../../../../lib/shared/front/cycle/frame.ts'
-import type { Network } from '../../../../lib/shared/front/cycle/network.ts'
-import type { Place }   from '../../../../lib/shared/schedule/schedule.ts'
+import { ticking }            from '../../../../lib/shared/drawing/frames.ts'
+import { Cycle }              from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Frame, type Moment } from '../../../../lib/shared/front/cycle/frame.ts'
+import type { Layout }        from '../../../../lib/shared/front/cycle/layout.ts'
+import type { Network }       from '../../../../lib/shared/front/cycle/network.ts'
+import type { Place }         from '../../../../lib/shared/schedule/schedule.ts'
 
 /**
  * The network's cycle as the widget plays it, and the place a reader points at
@@ -34,6 +35,13 @@ export class Playing {
    */
   get moment(): Moment {
     return { cycle: this.cycle.value, focused: this.focused.value, pointed: this.pointed.value }
+  }
+
+  /**
+   * What the widget draws now, the plate laid out as `layout` lays it.
+   */
+  framed(layout: Layout): Frame {
+    return new Frame(this.#network, layout, this.moment)
   }
 
   /**

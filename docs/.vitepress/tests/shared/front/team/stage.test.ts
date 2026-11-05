@@ -2,8 +2,9 @@ import { range, sort } from 'd3-array'
 
 import { describe, expect, it } from 'vitest'
 
-import { ROLL }   from '../../../../lib/shared/front/team/schemas.ts'
-import * as stage from '../../../../lib/shared/front/team/stage.ts'
+import * as moves     from '../../../../lib/shared/front/team/moves.ts'
+import { ROLL }       from '../../../../lib/shared/front/team/schemas.ts'
+import * as stage     from '../../../../lib/shared/front/team/stage.ts'
 
 /**
  * A box in the section's own units, as how far across and how far down it
@@ -12,20 +13,21 @@ import * as stage from '../../../../lib/shared/front/team/stage.ts'
 type Box = readonly [across: number, down: number]
 
 /**
- * One layout the section takes, the custom properties naming it, the size of
- * its badge and of each coin, and the axis a side centers on the badge along,
- * down on a laptop and across on a phone.
+ * One layout the section takes, the column whose custom properties place it,
+ * the size of its badge and of each coin, and the axis a side centers on the
+ * badge along, down on a laptop and across on a phone.
  */
 interface Layout {
   badge    : number
   centered : 0 | 1
   coin     : number
+  column   : 'narrow' | 'wide'
   layout   : 'laptop' | 'phone'
 }
 
 const LAYOUTS: readonly Layout[] = [
-  { badge: ROLL.wide.badge, centered: 1, coin: ROLL.wide.coin, layout: 'laptop' },
-  { badge: ROLL.narrow.badge, centered: 0, coin: ROLL.narrow.coin, layout: 'phone' }
+  { badge: ROLL.wide.badge, centered: 1, coin: ROLL.wide.coin, column: 'wide', layout: 'laptop' },
+  { badge: ROLL.narrow.badge, centered: 0, coin: ROLL.narrow.coin, column: 'narrow', layout: 'phone' }
 ]
 /**
  * The section staged for the three authors the citation names beside each
@@ -55,9 +57,9 @@ const PARTIES = stage.SIDES.flatMap(side => STAGE.membersOf(side))
  * properties it sizes the section's box by, since a laptop's box grows across
  * and a phone's down to hold the longer side.
  */
-function boxOf(staged: stage.Stage, { layout }: Layout): Box {
-  const across = layout === 'laptop' ? staged.boxed['--tm-team-laptop-widest']! : ROLL.narrow.box[0]
-  return [across, across / staged.boxed[`--tm-team-${layout}-box`]!]
+function boxOf(staged: stage.Stage, { column }: Layout): Box {
+  const across = column === 'wide' ? staged.boxed['--tm-wide-widest']! : ROLL.narrow.box[0]
+  return [across, across / staged.boxed[`--tm-${column}-aspect`]!]
 }
 
 /**
@@ -80,17 +82,21 @@ const span = (one: readonly number[], other: readonly number[]): number =>
 
 /**
  * Where a part's middle stands in its layout's own units, and the scale it
- * stands at, read back from the custom properties `styled` places it by.
+ * stands at, read back from the custom properties `styled` places it by, its
+ * resting box as the inset of each edge and its move as what each of the
+ * legs carrying it moves.
  */
-function standing(staged: stage.Stage, styled: Record<string, number | string>, layout: Layout): number[] {
-  const [across, down] = boxOf(staged, layout)
-  const read           = (name: string): number => Number(String(styled[`--tm-team-${layout.layout}-${name}`])
-    .replace('%', ''))
-  const size           = read('across') / 100 * across
+function standing(staged: stage.Stage, styled: Record<string, string>, layout: Layout): number[] {
+  const [across, down]             = boxOf(staged, layout)
+  const read                       = (name: string): string => styled[`--tm-${layout.column}-${name}`]!
+  const shares                     = (name: string): number[] =>
+    read(name).split(' ').map(share => Number(share.replace('%', '')) / 100)
+  const [wide, high, left, top]    = ['across', 'down', 'left', 'top'].map(name => shares(name)[0]!)
+  const size                       = wide! * across
   return [
-    (read('left') + read('across') / 2) / 100 * across + read('x') / 100 * size,
-    (read('top') + read('down') / 2) / 100 * down + read('y') / 100 * size,
-    read('scale')
+    (left! + wide! / 2) * across + shares('x')[0]! * moves.LEGS * size,
+    (top! + high! / 2) * down + shares('y')[0]! * moves.LEGS * size,
+    Number(read('scale'))
   ]
 }
 
@@ -113,10 +119,10 @@ describe('where the badge stands', () => {
     'sizes the section’s box as declared beside $partners partners, the authors the longer side or as long',
     ({ staged }) => {
       expect(staged.boxed).toStrictEqual({
-        '--tm-team-laptop-box'    : ROLL.wide.box[0] / ROLL.wide.box[1],
-        '--tm-team-laptop-widest' : ROLL.wide.box[0],
-        '--tm-team-phone-box'     : ROLL.narrow.box[0] / ROLL.narrow.box[1],
-        '--tm-team-phone-widest'  : ROLL.narrow.widest
+        '--tm-narrow-aspect' : ROLL.narrow.box[0] / ROLL.narrow.box[1],
+        '--tm-narrow-widest' : ROLL.narrow.widest,
+        '--tm-wide-aspect'   : ROLL.wide.box[0] / ROLL.wide.box[1],
+        '--tm-wide-widest'   : ROLL.wide.box[0]
       })
     })
 
@@ -204,10 +210,19 @@ describe('where each coin waits', () => {
     ]))
   })
 
-  it('counts the coins of its side that come out ahead of and after each, the nearest first', () => {
-    const counted = PARTIES.map(index => STAGE.coin(index, 'rest'))
-    expect(counted.map(one => [one['--tm-team-ahead'], one['--tm-team-after']])).toStrictEqual([
-      [2, 0], [0, 2], [1, 1], [1, 0], [0, 1]
-    ])
+  it('deals a side out nearest coin first and takes it back farthest first, half a deal apart', () => {
+    const dealt = PARTIES.map(index => {
+      const side = STAGE.sideOf(index)
+      return [STAGE.waits(index, side, 'rest').deal, STAGE.waits(index, 'rest', side).deal]
+    })
+    expect(dealt).toStrictEqual([[2, 0], [0, 1], [1, 0.5], [1, 0], [0, 0.5]])
+  })
+
+  it.each(stage.SIDES)('waits a swap more for each coin of the %s swapping in for the other side', side => {
+    const other   = stage.SIDES.find(one => one !== side)!
+    const swaps   = (from: stage.State): (number | undefined)[] =>
+      PARTIES.map(index => STAGE.waits(index, side, from).swap)
+    const swapped = PARTIES.map(index => Number(STAGE.sideOf(index) === side))
+    expect([swaps(other), swaps('rest')]).toStrictEqual([swapped, PARTIES.map(() => 0)])
   })
 })

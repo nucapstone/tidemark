@@ -1,54 +1,24 @@
 import { OPEN }                 from '@tidemark/kit/chrome'
+import values                   from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
 
 import * as swatch           from '../../../../lib/markdown/swatch.ts'
 import * as paint            from '../../../../lib/shared/drawing/paint.ts'
 import { CHART }             from '../../../../lib/shared/drawing/schemas.ts'
-import { ENTRIES }           from '../../../../lib/shared/front/strip/strip.ts'
 import { COMMITTED, THEMED } from '../../../common/drawing/drawn.ts'
 import { stylesIn }          from '../../../common/harness/markup.ts'
 import { Sheet }             from '../../../common/sheet/sheet.ts'
 import { WRITTEN }           from '../../../common/sheet/written.ts'
 
 /**
- * Every frame standing on the surface a widget lays, by the class its rule
- * names, beside the opaque ground it takes wherever the surface is unset.
- */
-const FRAMES = {
-  'tm-soundings-address' : ['--tr-ground'],
-  'tm-soundings-browser' : ['--tr-ground'],
-  'tm-soundings-window'  : ['--tr-ground']
-} as const
-/**
  * Every surface the front page lays over the water, by the class its rule
  * names, beside the opaque ground it takes wherever the surface is unset.
  */
-const WIDGETS = {
-  'tm-bubble'      : ['--tm-raised'],
-  'tm-strip-plate' : ['--vp-c-bg']
-} as const
+const WIDGETS = { 'tm-bubble': ['--tm-raised'] } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
 const SHEETS  = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 const laid = SHEETS.readersOf('--tm-sheer')
-
-/**
- * The opacity each rule naming every one of `names` dims a mark to wherever a
- * mark carries the attribute the rule matches on, whatever its value.
- */
-const dimmedBy = (sheet: Sheet, ...names: string[]): (number | undefined)[] => sheet.rules
-  .filter(rule => rule.names(...names) && rule.attributes.length > 0
-    && rule.attributes.every(({ value }) => value === undefined))
-  .map(opacityOf)
-
-const opacityOf = (rule: Sheet['rules'][number]): number | undefined =>
-  rule.declared.find(one => one.name === 'opacity')?.amount
-
-/**
- * Every rule naming every one of `names` that sets a mark whole again.
- */
-const wholeBy = (sheet: Sheet, ...names: string[]): Sheet['rules'] =>
-  sheet.rules.filter(rule => rule.names(...names) && opacityOf(rule) === 1)
 
 /**
  * Whether a class belongs to the drawings' own namespace.
@@ -90,16 +60,11 @@ describe('the stylesheets the theme serves', () => {
   })
 
   it('lifts the chart key clear of the rail the plate draws at its foot, at every width', () => {
-    const { bottom } = SHEETS.declaredFor('tm-chart-key')
-    expect(bottom?.percent).toBeGreaterThan(100 * CHART.inset / CHART.height)
+    expect(Number(values.properties['chart-key'].replace(/%$/u, ''))).toBeGreaterThan(100 * CHART.inset / CHART.height)
   })
 
   it('grows a gauge under the very mark the map puts on the one whose card is open', () => {
-    expect(SHEETS.attributes.filter(one => one.name === OPEN)).not.toStrictEqual([])
-  })
-
-  it('sets a card’s coordinates on the card surface rather than on the name band', () => {
-    expect(SHEETS.declaredFor('tm-station-coords').background?.reads).toContain('--vp-c-bg-elv')
+    expect(THEMED.attributes.filter(one => one.name === OPEN)).not.toStrictEqual([])
   })
 })
 
@@ -144,13 +109,6 @@ describe('the swatch a hex the palette holds opens on', () => {
   })
 })
 
-describe('a length’s letter a component sets', () => {
-  it.each(['tm-key-letter', 'tm-terms-letter'])('leaves the face of %s to the letter’s own mark', name => {
-    const set = Object.keys(SHEETS.declaredFor(name))
-    expect(set.filter(one => ['font', 'font-family', 'font-style'].includes(one))).toStrictEqual([])
-  })
-})
-
 describe('the sheer surface', () => {
   const grounds = SHEETS.fallbacksOf('--tm-sheer')
 
@@ -176,98 +134,30 @@ describe('the sheer surface', () => {
     })
   })
 
-  it('reads the default theme’s faintest gray only off the front page, in the cadence and graph', () => {
-    expect(SHEETS.readersOf('--vp-c-text-3')).toStrictEqual(new Set([
-      'tm-cadence-label', 'tm-caps', 'tm-dag-line-ghost', 'tm-dag-line-prompt', 'tm-dag', 'tm-dag-box',
-      'tm-dag-waterline', 'vp-doc'
-    ]))
-  })
-
   it.each([
-    { names: ['tm-input-title', 'a'],      reads: '--vp-c-brand-2',     sets: 'an input title’s link'      },
-    { names: ['tm-stamp'],                 reads: '--tm-cashmere-text', sets: 'a stamp’s words'            },
-    { names: ['tm-sum-op'],                reads: '--vp-c-text-2',      sets: 'a sum’s operators'          }
+    { names: ['tm-stamp'], reads: '--tm-cashmere-text', sets: 'a stamp’s words' }
   ])('sets $sets on the sheer surface in $reads', ({ names, reads }) => {
     expect(SHEETS.declaredFor(...names).color?.reads).toStrictEqual([reads])
   })
 })
 
 describe('the frames standing on the sheer surface', () => {
-  const standing = SHEETS.fallbacksOf('--tm-on-sheer')
-  const stood    = SHEETS.readersOf('--tm-on-sheer')
-
-  it.each(Object.keys(FRAMES))(
-    'lays no second surface under %s, which stands on the one beneath it',
-    frame => {
-      expect(laid).not.toContain(frame)
-      expect(stood).toContain(frame)
-    }
-  )
-
-  it.each(Object.entries(FRAMES))(
-    'falls back under %s on its own opaque ground',
-    (frame, ground) => {
-      // A later rule naming the frame replaces an earlier one, as the terminal's own rule does.
-      expect(Object.fromEntries(standing)[frame]).toStrictEqual(ground)
-    }
-  )
-
   it('lays nothing beneath a frame wherever the surface is set, so the surface is laid once', () => {
     expect(SHEETS.unqueried.declaredFor()['--tm-on-sheer']?.values).toStrictEqual(['transparent'])
   })
 })
 
-describe('where the sheer surface begins and ends', () => {
-  it.each([
-    'tm-input', 'tm-key-tile', 'tm-key-tiles', 'tm-soundings', 'tm-soundings-held', 'tm-soundings-panel',
-    'tm-soundings-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-partners'
-  ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
-    expect(laid).not.toContain(widget)
-  })
-
-  it('sets the opening words on the page’s own ground rather than on the surface', () => {
-    expect(laid).not.toContain('tm-opening')
-    expect(SHEETS.declaredFor('tm-opening-strip', 'tm-opening')['border-image-source']?.reads)
-      .toStrictEqual(['--vp-c-bg'])
-  })
-
-  it('eases the page’s own ground out past the opening words’ last line', () => {
-    const laying = SHEETS.declaredFor('tm-opening-strip', 'tm-opening')
-    const [stop] = laying['border-image-source']!.values
-    // The outset's top is a bare `0`, which holds no length, so its values read its right, bottom, and left.
-    expect(laying['border-image-outset']!.values).toStrictEqual(['100vw', stop, '100vw'])
-    expect(laying['border-image-source']!.values).toStrictEqual([stop, 'transparent'])
-  })
-
-  it('eases the surface out below the strip’s drawing as it eases in above', () => {
-    const laying           = SHEETS.declaredFor('tm-strip-plate')
-    const [above, , below] = laying['border-image-outset']!.values
-    expect(below).toBe(above)
-    expect(laying['border-image-source']!.values).toStrictEqual(['transparent', above, above, 'transparent'])
-  })
-
-  it.each([{ names: ['tm-opening-strip', 'tm-opening'] }, { names: ['tm-strip-plate'] }])(
-    'fills the ground laid under $names rather than framing only its edge',
-    ({ names }) => {
-      expect(SHEETS.declaredFor(...names)['border-image-slice']?.values).toStrictEqual(['fill'])
-    }
-  )
-
-  it('starts the key’s tiles where the surface beneath the drawing has eased out', () => {
-    const [eased] = SHEETS.declaredFor('tm-strip-plate')['border-image-outset']!.values
-    expect(new Set(SHEETS.declaredFor('tm-strip').gap?.values)).toStrictEqual(new Set([eased]))
+describe('the marks on a turned coin', () => {
+  it('takes the pointer over the still circle about each mark', () => {
+    expect(THEMED.declaredFor('tr-disk-reach')['pointer-events']?.values).toStrictEqual(['all'])
   })
 })
 
-describe('lighting an entry of the strip’s key', () => {
-  it('dims every mark the key names by as much as the error frames’ focus dims', () => {
-    expect(dimmedBy(SHEETS, 'tm-strip', 'tm-strip-plate')).toStrictEqual(dimmedBy(THEMED, 'tr-focus'))
-  })
-
-  it('keeps every mark of the entry a reader points at whole, for each entry the key sets out', () => {
-    const whole = wholeBy(SHEETS, 'tm-strip', 'tm-strip-plate')
-    expect(whole.flatMap(rule => rule.attributes)).toStrictEqual(ENTRIES.flatMap(entry =>
-      [{ name: 'data-lit', value: entry }, { name: 'data-entry', value: entry }]))
+describe('where the sheer surface begins and ends', () => {
+  it.each([
+    'tm-key-tile', 'tm-key-tiles'
+  ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
+    expect(laid).not.toContain(widget)
   })
 })
 

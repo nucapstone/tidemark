@@ -33,7 +33,7 @@ const textOf = (node: ReturnType<typeof markup.partsOf>[number]): string =>
  * Where each pass's number stands down the ruler, by the pass's number.
  */
 const numbered = (ruler: Ruler): Map<string, number> => new Map(
-  markup.partsOf(markup.elementsIn(ruler.marks({})), 'tm-cycle-number')
+  markup.partsOf(markup.elementsIn(ruler.marks({})), 'tr-cycle-number')
     .map(node => [textOf(node), Number(markup.attributeOf(node, 'y'))]))
 
 describe('the ruler’s days', () => {
@@ -45,8 +45,8 @@ describe('the ruler’s days', () => {
 
   it('ticks every day and names the first day of each week and the cycle’s last', () => {
     const held = markup.elementsIn(RULER.marks({}))
-    expect(markup.partsOf(held, 'tm-cycle-notch')).toHaveLength(NETWORK.days + 1)
-    expect(markup.partsOf(held, 'tm-cycle-day').map(node => [markup.attributeOf(node, 'text-anchor'), textOf(node)]))
+    expect(markup.partsOf(held, 'tr-cycle-notch')).toHaveLength(NETWORK.days + 1)
+    expect(markup.partsOf(held, 'tr-cycle-day').map(node => [markup.attributeOf(node, 'text-anchor'), textOf(node)]))
       .toStrictEqual([['start', 'Day 1'], ['middle', 'Day 8'], ['middle', 'Day 15'], ['end', 'Day 21']])
   })
 
@@ -77,7 +77,7 @@ describe('the ruler at each moment', () => {
   it('lights every pin alike while nothing moves, with no cursor', () => {
     const drawn = RULER.marks({})
     expect(new Set([...pins(drawn).values()].map(pin => pin.lit))).toStrictEqual(new Set([SPEC.lit.rest]))
-    expect(drawn).not.toContain('tm-cycle-cursor')
+    expect(drawn).not.toContain('tr-cycle-cursor')
   })
 
   it('lights the passes covering the place pointed at, and sets every other back', () => {
@@ -91,14 +91,14 @@ describe('the ruler at each moment', () => {
     const cycle = new Cycle(NETWORK, FIRST.day + SPEC.burst.days + 0.1)
     const held  = markup.elementsIn(RULER.marks({ cycle }))
     const lit   = pins(RULER.marks({ cycle }))
-    const [cursor] = markup.partsOf(held, 'tm-cycle-cursor')
+    const [cursor] = markup.partsOf(held, 'tr-cycle-cursor')
     expect(markup.attributeOf(cursor!, 'd')).toContain(`M${RULER.x(cycle.time).toFixed(1)}`)
-    expect(markup.partsOf(held, 'tm-cycle-burst')).toHaveLength(1)
+    expect(markup.partsOf(held, 'tr-cycle-burst')).toHaveLength(1)
     expect(lit.get(String(SECOND.number))!.lit).toBeGreaterThan(lit.get(String(FIRST.number))!.lit)
     expect(lit.get(String(NETWORK.flights.at(-1)!.number))!.lit).toBe(SPEC.lit.waiting)
   })
 
   it('bursts no ring on the opening lap, whose passes flew before the page drew them', () => {
-    expect(RULER.marks({ cycle: Cycle.closing(NETWORK) })).not.toContain('tm-cycle-burst')
+    expect(RULER.marks({ cycle: Cycle.closing(NETWORK) })).not.toContain('tr-cycle-burst')
   })
 })

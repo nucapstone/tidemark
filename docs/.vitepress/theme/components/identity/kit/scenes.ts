@@ -1,10 +1,10 @@
 import type { EntryKey } from '@tidemark/kit/pieces'
 
-import { CHROME }      from './chrome.ts'
-import { CONTROLS }    from './controls.ts'
-import { DRAWING }     from './drawing.ts'
-import { MOTION }      from './motion.ts'
-import type { Scened } from './parts.ts'
+import { CHROME }      from './chrome.tsx'
+import { CONTROLS }    from './controls.tsx'
+import { DRAWING }     from './drawing.tsx'
+import { MOTION }      from './motion.tsx'
+import type { Scened } from './parts.tsx'
 
 /**
  * What each entry of the kit sets out, its scene and its examples, under the

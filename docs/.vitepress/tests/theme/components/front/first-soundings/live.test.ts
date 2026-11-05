@@ -4,7 +4,7 @@ import { describe, expect, vi } from 'vitest'
 import { defineComponent }      from 'vue'
 
 import { SOUNDED, type SectionPage, type SoundedSlug } from '../../../../../lib/shared/front/plate/schemas.ts'
-import { type Held, LIVE }                             from '../../../../../theme/components/front/first-soundings/live.ts'
+import { type Held, LIVE }                             from '../../../../../theme/components/front/first-soundings/live.tsx'
 import { test }                                        from '../../../../common/harness/mounting.ts'
 import { markdownOf }                                  from '../../../../common/site/pages.ts'
 
@@ -84,7 +84,7 @@ describe('where a reader’s use of each feature leads', () => {
 
   test.each(SOUNDED)('captions the %s feature in one plain line', async slug => {
     const { live } = await used(slug)
-    expect(live.findAll('.tm-soundings-caption, .tm-establish-caption .tm-stack-now').length).toBeLessThanOrEqual(1)
+    expect(live.findAll(':scope > p, [data-at] ~ :last-child > .tm-stack-now').length).toBeLessThanOrEqual(1)
   })
 })
 

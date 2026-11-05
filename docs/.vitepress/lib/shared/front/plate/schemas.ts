@@ -1,3 +1,5 @@
+import values from '@tidemark/kit/manifest.json' with { type: 'json' }
+
 import type { Plate }             from '../../drawing/schemas.ts'
 import { SECTIONS, type Section } from '../../site/registries.ts'
 
@@ -115,6 +117,11 @@ export const RUNGS: Rungs = {
     { every: 2, mark: 'tick-mid', reach: 7 }
   ]
 }
+/**
+ * The width query under which First Soundings sets its window beneath the
+ * staff rather than beside it.
+ */
+export const STACKED = values.below[60]
 /**
  * The sections a new reader takes first, which First Soundings stands on its
  * staff.

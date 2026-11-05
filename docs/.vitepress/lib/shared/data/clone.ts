@@ -1,6 +1,7 @@
 import { capitalize } from 'vue'
 
-import { listed } from '../common/listed.ts'
+import { listed }                         from '../common/listed.ts'
+import { type PaletteName, hued, swatch } from '../identity/palette.ts'
 import { HOLDINGS, type Holding, PUBLISHERS, type Publisher } from './holdings.ts'
 
 /**
@@ -17,6 +18,16 @@ export interface Chain {
 }
 
 /**
+ * What a part standing on one side of the comparison hands the parts it holds:
+ * the side, and the custom properties holding that side's hue as a mark shows
+ * it, as the palette declares it, and as words take it.
+ */
+export interface Sided {
+  'data-side' : string
+  'style'     : Readonly<Record<string, string>>
+}
+
+/**
  * One step a reader takes to fill a fresh clone, meaning its name, the
  * commands it runs, what it fills, and every kind of data a fetch writes that
  * the clone holds once the step is taken.
@@ -30,9 +41,10 @@ export interface Step {
 
 /**
  * The words the figure of a fresh clone sets beside the facts it reads: the
- * instrument each side of the comparison reads and where its data starts, the
- * name of each step a fetch takes, the stamp on a place a clone ships and on
- * one a fetch fills, and what an empty place says.
+ * instrument each side of the comparison reads, where its data starts, and the
+ * palette color it is drawn in, the name of each step a fetch takes, the stamp
+ * on a place a clone ships and on one a fetch fills, and what an empty place
+ * says.
  */
 export const CLONE = {
   blank   : 'Empty until it is fetched',
@@ -40,9 +52,9 @@ export const CLONE = {
   steps   : { passes: 'Fetch the passes', series: 'Fetch the gauges' } as Readonly<Record<string, string>>,
 
   sides: {
-    gauge     : { measured: 'Maine’s tide gauges', title: 'From the pier' },
-    satellite : { measured: 'The SWOT satellite', title: 'From orbit' }
-  } as Readonly<Record<string, { measured: string, title: string }>>
+    gauge     : { hue: 'celadon', measured: 'Maine’s tide gauges', title: 'From the pier' },
+    satellite : { hue: 'apricot', measured: 'The SWOT satellite', title: 'From orbit' }
+  } as Readonly<Record<string, { hue: PaletteName, measured: string, title: string }>>
 } as const
 /**
  * Every kind of data a fetch writes into a fresh clone, in the order a reader
@@ -70,6 +82,14 @@ export const CHAINS: readonly Chain[] = Object.entries(CLONE.sides).map(([side, 
     title      : title
   }
 })
+/**
+ * What a part standing on each side of the comparison hands the parts it
+ * holds, under the side.
+ */
+export const SIDED: Readonly<Record<string, Sided>> = Object.fromEntries(Object.entries(CLONE.sides).map(([side, { hue }]) => [side, {
+  'data-side' : side,
+  'style'     : { ...hued(hue), '--tm-hue-base': swatch(hue) }
+}]))
 
 /**
  * The names of those of `holdings` the package ships, or of those a fetch

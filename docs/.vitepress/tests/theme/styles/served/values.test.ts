@@ -32,6 +32,12 @@ describe('the declared values a sheet reads', () => {
       .toStrictEqual(['--tm-mine: 3px', '--tw-x: 3rem', 'margin-top: 2px', 'stroke-width: 1.5px', 'transition: 200ms'])
   })
 
+  it('reads each opacity a sheet writes out, a bare utility’s among them, but no zero and no declared value', () => {
+    expect(Sheet.read('.a { opacity: 15%; fill-opacity: 0.4; stroke-opacity: 1 } .b { opacity: var(--tm-opacity-30); '
+                    + 'fill-opacity: var(--tm-opacity-100); stroke-opacity: 0 }').literals.toSorted())
+      .toStrictEqual(['fill-opacity: 0.4', 'opacity: 0.15', 'stroke-opacity: 1'])
+  })
+
   it('reads a length in every unit the parser reads one in', () => {
     expect(Sheet.read('.a { padding-top: 2dvh; margin-left: 3pt; top: 1cqmin }').literals.toSorted())
       .toStrictEqual(['margin-left: 3pt', 'padding-top: 2dvh', 'top: 1cqmin'])
@@ -84,7 +90,10 @@ describe('a value a hand-written sheet writes out', () => {
     { css: 'box-shadow: 0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.5)', rule: 'function-disallowed-list' },
     { css: 'outline: thin solid var(--tm-link)', rule: 'scale-unlimited/declaration-strict-value' },
     { css: 'border: var(--tm-stroke-1) solid var(--tm-rule); width: 4.6cqi', rule: 'unit-disallowed-list' },
-    { css: 'padding: 2dvh var(--tm-space-2)', rule: 'unit-disallowed-list' }
+    { css: 'padding: 2dvh var(--tm-space-2)', rule: 'unit-disallowed-list' },
+    { css: 'opacity: 0.4', rule: 'scale-unlimited/declaration-strict-value' },
+    { css: 'fill-opacity: 1', rule: 'scale-unlimited/declaration-strict-value' },
+    { css: 'stroke-opacity: 40%', rule: 'scale-unlimited/declaration-strict-value' }
   ])('refuses $css through $rule', async ({ css, rule }) => {
     expect(await refusing(css)).toContain(rule)
   })
@@ -109,9 +118,9 @@ describe('the styles a page sets on its elements', () => {
       .toStrictEqual(['color: #00747aff', '--x: #ff0000ff', 'box-shadow: #ff0000ff', 'fill: #1b689dff'])
   })
 
-  it('leaves a length that places or sizes a box to the widget working it out', () => {
-    const read = declaredIn('width: 14ch; transform: translateY(-28px); stroke-width: 2.4px; --tm-x: 3px')
-    expect(read.filter(one => !one.places).flatMap(one => one.written))
+  it('leaves a length that places or sizes a box, and an opacity, to the widget working it out', () => {
+    const read = declaredIn('width: 14ch; transform: translateY(-28px); opacity: 0.235; stroke-width: 2.4px; --tm-x: 3px')
+    expect(read.filter(one => !one.worked).flatMap(one => one.written))
       .toStrictEqual(['stroke-width: 2.4px', '--tm-x: 3px'])
   })
 })

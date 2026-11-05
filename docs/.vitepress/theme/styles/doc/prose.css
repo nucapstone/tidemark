@@ -1,0 +1,175 @@
+@reference '../../tailwind/site.css';
+
+/* The color a hex's swatch takes, which the markdown renderer sets on its code span, and the slots
+   a drawing's frame reads, which the drawings' sheet declares, each registered so a rule reads it as
+   a declared property. */
+@property --tm-swatch {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tr-faint {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tr-ground {
+  syntax   : '*';
+  inherits : true;
+}
+
+.vp-doc :is(h1, h2, h3, h4, h5, h6) {
+  font-family : var(--tm-font-display);
+  font-weight : var(--tm-weight-400);
+}
+
+/* The default theme's code label, its copied notice, and the list of sources take the small capitals
+   the kit declares for every caption and label. */
+.vp-doc [class*='language-'] > span.lang,
+.vp-doc [class*='language-'] > button.copy.copied::before,
+.vp-doc [class*='language-'] > button.copy:hover.copied::before,
+.vp-doc .footnotes::before { @apply caps; }
+
+/* The front page's hero stacks its parts in one centered column, the wordmark over the words
+   beneath it. The wordmark is the hero's heading, so the default theme's own heading, empty
+   without a name or a text in the front page's hero, stays out of the page. */
+.VPHero {
+  .container {
+    flex-direction : column;
+    align-items    : center;
+    text-align     : center;
+  }
+
+  .main {
+    max-width : var(--tm-space-704);
+    order     : 0;
+    width     : 100%;
+  }
+
+  .heading:empty { display: none; }
+
+  .text {
+    font-family : var(--vp-font-family-base);
+    font-size   : var(--tm-hero-text);
+    font-weight : var(--tm-weight-400);
+    line-height : var(--tm-leading-1\.35);
+    max-width   : var(--tm-hero-words);
+    margin      : 0 auto;
+    color       : var(--vp-c-text-1);
+  }
+
+  /* One line right under the wordmark, in the sand's own ink, the hue the drawings give their
+     land, breaking only on a screen too narrow to hold it. */
+  .tagline {
+    font-family : var(--vp-font-family-base);
+    font-style  : italic;
+    font-size   : var(--tm-hero-said);
+    line-height : var(--tm-leading-1\.25);
+    max-width   : none;
+    margin      : var(--tm-space-1\.6) auto 0;
+    color       : var(--tm-cashmere-shown);
+    text-wrap   : balance;
+  }
+
+  .actions { justify-content: center; }
+}
+
+/* The hero restates the front page's opening, so the site hides what precedes the first section. */
+.VPHomeContent :has(> h1) > :not(h2, h2 ~ *) { display: none; }
+
+/* The name keeps the project's own blue on the light ground and takes the lifted step on the dark
+   one, which reads on it as words, wherever a page writes it out in its own prose. */
+.tm-name {
+  font-weight : var(--tm-weight-600);
+  color       : var(--tm-toronto);
+}
+
+.dark .tm-name { color: var(--tm-toronto-mid); }
+
+/* A run that reads as one word, such as a measurement and its unit, never breaks across lines. */
+.tm-whole { white-space: nowrap; }
+
+/* A drawing's title holds the words its tooltip shows and is never drawn, so it lays out as
+   nothing, and the words a control in a drawing shows are its own alone. */
+svg title { display: none; }
+
+.vp-doc {
+  /* A source a pennant names stands whole on one line, so the prose's wrapping leaves it be. */
+  :is(p, li, td):where(:not(.tm-pennant)) { text-wrap: pretty; }
+
+  /* A table spans the measure rather than shrinking to its longest cell, since the default
+     theme leaves it a block whose columns still size to their content, so two tables on a
+     page line up with each other and with the prose around them. The narrow width puts the
+     default's own block and horizontal scroll back, because a table wider than the screen
+     scrolls inside itself there rather than carrying the whole page sideways. */
+  table {
+    display : table;
+    width   : 100%;
+
+    @media (width < 40rem) {
+      display    : block;
+      overflow-x : auto;
+
+      :is(th, td) { padding-inline: var(--tm-space-9\.6); }
+    }
+  }
+
+  /* A record's table follows its name and the sentence under it, and every one of them sets its
+     first two columns at one width, so the tables line up with each other down the page. */
+  h3:has(> code) + p + table :is(th, td) {
+    @media (width >= 40rem) {
+      &:nth-child(1) { width: var(--tm-space-144); }
+      &:nth-child(2) { width: var(--tm-space-152); }
+    }
+  }
+
+  /* A hex the palette holds opens on a swatch of its color, ringed in the rule's gray so that
+     a swatch of either ground still stands apart from the ground it sits on, and the swatch
+     stays on the line its digits sit on however narrow the column. */
+  code.tm-swatch { white-space: nowrap; }
+
+  code.tm-swatch::before {
+    content        : '';
+    display        : inline-block;
+    width          : var(--tm-em-0\.75);
+    height         : var(--tm-em-0\.75);
+    margin-right   : var(--tm-em-0\.4);
+    border         : var(--tm-stroke-1) solid var(--tm-rule);
+    border-radius  : var(--tm-radius-2);
+    background     : var(--tm-swatch);
+    vertical-align : calc(-1 * var(--tm-em-0\.05));
+  }
+
+  /* The default theme sets the label beneath the copy button it fades out for, so it moves to
+     the far corner, where it reads as a caption. */
+  [class*='language-'] > span.lang {
+    top    : auto;
+    bottom : var(--tm-space-8);
+    right  : var(--tm-space-12);
+  }
+
+  /* The frame is drawn by the page at one width and one radius whatever the crop, so the
+     paper the drawing carries loses its own stroke and its clip loses its corners. */
+  .tr-plate {
+    display       : block;
+    box-sizing    : border-box;
+    margin        : var(--tm-space-24) auto;
+    width         : 100%;
+    border        : var(--tm-stroke-1) solid var(--tr-faint);
+    border-radius : var(--tm-radius-6);
+    background    : var(--tr-ground);
+    overflow      : hidden;
+
+    > .tr-paper { stroke: none; }
+
+    > clipPath > rect { rx: 0; }
+  }
+
+  /* A number grows about its own center on a phone, where the plate shrinks it past reading. */
+  .tm-pip-face {
+    transform-box    : fill-box;
+    transform-origin : center;
+
+    @media (width < 40rem) { scale: var(--tm-scale-180); }
+  }
+}

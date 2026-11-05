@@ -1,7 +1,7 @@
 import { h } from 'vue'
 
 import { type SectionPage, SOUNDED } from '../../../lib/shared/front/plate/schemas.ts'
-import type { Held }                 from '../../../theme/components/front/first-soundings/live.ts'
+import type { Held }                 from '../../../theme/components/front/first-soundings/live.tsx'
 
 /**
  * Each section's feature as First Soundings' suites stand it in, a button

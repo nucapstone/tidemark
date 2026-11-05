@@ -60,6 +60,12 @@ describe('the sheer surface over the water', () => {
   })
 })
 
+describe('the hue a widget hands a part', () => {
+  it('hands a palette color’s shown step as the hue and its step for words as the hue’s words', () => {
+    expect(palette.hued('celadon')).toStrictEqual({ '--tm-hue': 'var(--tm-celadon-shown)', '--tm-hue-text': 'var(--tm-celadon-text)' })
+  })
+})
+
 describe('the custom property a declared value takes', () => {
   it.each([
     { name: 'stroke-1.3', read: String.raw`var(--tm-stroke-1\.3)` },

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "proof"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, a curve, or a color no declared value supplies"
+#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, an opacity, a curve, or a color no declared value supplies"
 #MISE dir         = "docs"
 
 node --input-type=module <<'NODE'
@@ -22,7 +22,7 @@ const sheet   = Sheet.read(under(".css").join(""))
 const pages   = under(".html")
 const blocks  = pages.flatMap(stylesIn).map((css) => Sheet.read(css))
 const written = [sheet.outside("legacy").outside("properties"), ...blocks].flatMap((read) => read.literals)
-const styled  = pages.flatMap((page) => styledIn(page)).flatMap(declaredIn).filter((declared) => !declared.places)
+const styled  = pages.flatMap((page) => styledIn(page)).flatMap(declaredIn).filter((declared) => !declared.worked)
   .flatMap((declared) => declared.written)
 const tinted  = pages.flatMap((page) => styledIn(page, [HIGHLIGHTED])).flatMap(declaredIn)
   .flatMap((declared) => declared.tints)
@@ -68,5 +68,5 @@ if (faults.length > 0) {
   process.exit(1)
 }
 
-console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, and every length, time, curve, and color read from a declared value.")
+console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, and every length, time, opacity, curve, and color read from a declared value.")
 NODE

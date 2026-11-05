@@ -1,4 +1,4 @@
-import { onClickOutside, useClipboard, useElementSize } from '@vueuse/core'
+import { onClickOutside, useClipboard, useElementSize }      from '@vueuse/core'
 import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 
 import * as blanks    from '../../../../lib/shared/command/blanks.ts'
@@ -28,10 +28,10 @@ export const NAMED   = new Map(commands.SUBCOMMANDS.map(subcommand => [subcomman
 function ribbonOf(box: DOMRect, blank: DOMRect, block: DOMRect, words: readonly DOMRect[]): string {
   const from   = words.length > 0 ? Math.min(...words.map(word => word.left)) : blank.left
   const to     = words.length > 0 ? Math.max(...words.map(word => word.right)) : blank.right
-  const centre = (from + to) / 2 - box.left
+  const center = (from + to) / 2 - box.left
   const half   = Math.max(24, (to - from) / 2 + 10)
-  const start  = Math.max(8, centre - half)
-  const end    = Math.min(box.width - 8, centre + half)
+  const start  = Math.max(8, center - half)
+  const end    = Math.min(box.width - 8, center + half)
   const left   = blank.left - box.left
   const right  = blank.right - box.left
   const top    = blank.bottom - box.top - 1
@@ -170,13 +170,13 @@ export class Panel {
     const box   = this.root.value
     const name  = this.opened.value
     const blank = name ? box?.querySelector<HTMLElement>(`[data-option="${CSS.escape(name)}"]`) : null
-    const block = box?.querySelector<HTMLElement>('.tm-command-block')
+    const block = box?.querySelector<HTMLElement>('.language-bash')
     if (!box || !blank || !block || !this.folded.value) {
       this.ribbon.value = ''
       return
     }
     const words = [
-      ...box.querySelectorAll<HTMLElement>(`.tm-command-token[data-option="${CSS.escape(name!)}"]`)
+      ...box.querySelectorAll<HTMLElement>(`pre [data-option="${CSS.escape(name!)}"]`)
     ]
     this.ribbon.value = ribbonOf(
       box.getBoundingClientRect(),

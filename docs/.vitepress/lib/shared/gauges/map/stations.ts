@@ -1,5 +1,7 @@
 import stations from '../../../rendered/stations.json' with { type: 'json' }
 
+import { type PaletteName, hued } from '../../identity/palette.ts'
+
 export type Mark = (typeof KEY)[number]['mark']
 
 type Standing = 'anchor' | 'target'
@@ -71,6 +73,18 @@ export const standingOf = (station: Pick<Station, 'anchor'>): Standing => statio
  * station it reads one for is an anchor.
  */
 export const toneOf = (mark: Mark): Standing => mark === 'target' ? 'target' : 'anchor'
+
+/**
+ * The palette color a gauge of each standing takes, on its mark, on its row
+ * in a key, on its card, and on a schedule widget's chips and rows alike.
+ */
+const HUES: Readonly<Record<Standing, PaletteName>> = { anchor: 'celadon', target: 'apricot' }
+
+/**
+ * The custom properties a part a gauge of `standing` tints takes, the hue of
+ * its standing and the step of it words take.
+ */
+export const huedOf = (standing: Standing): ReturnType<typeof hued> => hued(HUES[standing])
 
 /**
  * What the key calls a mark.

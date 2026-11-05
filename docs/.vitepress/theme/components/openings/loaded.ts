@@ -5,22 +5,22 @@ import { defineAsyncComponent } from 'vue'
  * carries dagre.
  */
 export const AnalysisGraph = defineAsyncComponent(async () =>
-  (await import('../analysis/graph.ts')).AnalysisGraph)
+  (await import('../analysis/graph.tsx')).AnalysisGraph)
 /**
  * Two Ways to Establish z, loaded apart from the page holding it, since it
  * draws and rigs the measurement chain.
  */
 export const EstablishZ = defineAsyncComponent(async () =>
-  (await import('../network/establish.ts')).EstablishZ)
+  (await import('../network/establish.tsx')).EstablishZ)
 /**
  * First Soundings, loaded apart from the front page's own sections, since its
  * window holds the features of four other pages.
  */
 export const FirstSoundings = defineAsyncComponent(async () =>
-  (await import('../front/first-soundings/first-soundings.ts')).FirstSoundings)
+  (await import('../front/first-soundings/first-soundings.tsx')).FirstSoundings)
 /**
  * The install's terminal, loaded apart from the page holding it, since it
  * carries every line the install prints.
  */
 export const InstallTerminal = defineAsyncComponent(async () =>
-  (await import('../install/terminal.ts')).InstallTerminal)
+  (await import('../install/terminal.tsx')).InstallTerminal)
