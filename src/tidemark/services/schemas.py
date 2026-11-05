@@ -78,6 +78,7 @@ class Fetched(Retrieved):
         url      : str,
         *,
         read     : Callable[[Response], T] = lambda response: response,
+        stream   : bool = False,
         **params : str
     ) -> T:
         """
@@ -88,7 +89,9 @@ class Fetched(Retrieved):
         read raises an error `refused` reads as a refusal.
 
         The request carries a timeout, because a request without one can
-        hang a rebuild indefinitely.
+        hang a rebuild indefinitely. Under `stream`, the body is read only
+        as `read` reads it, so a large body passes through without being
+        held in memory whole.
 
         Returns:
             What `read` reads from the response the service answered with,
@@ -111,7 +114,10 @@ class Fetched(Retrieved):
             wait  = lambda state: pace.waiting
         ):
             with attempt, pace.sending(cls.refused):
-                response = cls.connection().get(url, params=params, timeout=60)
+                response = (
+                    cls.connection()
+                       .get(url, params=params, stream=stream, timeout=60)
+                )
                 response.raise_for_status()
                 answer = read(response)
 

@@ -7,7 +7,7 @@ corner, and around an island, its agreement with a distance read off densely
 spaced points of every line, and the pieces a long segment is split into.
 """
 
-from common.coast    import SHORE, WEST, archived, coasted
+from common.coast    import SHORE, WEST, archived
 from common.services import Answered, Answering
 from datetime        import date
 from io              import BytesIO
@@ -48,15 +48,16 @@ def cornered(*points: tuple[float, float]) -> Segments:
     )
 
 
-def test_a_long_segment_splits_into_pieces_no_longer_than_the_longest():
+def test_a_cut_of_another_box_is_not_taken(shore: Coastline):
     """
-    Asserts that a segment about 1.1 km long splits into 12 pieces, so no
-    point of a piece lies more than half of 100 m from its midpoint.
+    Asserts that a directory holding a cut of the same address and box is
+    taken whatever day its data were taken on, and one cut to another box,
+    as a wider reach draws, is not.
     """
-    segments = cornered((WEST, 44.4), (WEST, 44.41))
+    wider = Coastline.over(config=PipelineConfig(unsmoothed_reach_m=60_000))
 
-    assert len(segments.starts) == 12
-    assert segments.half * Reach.RADIUS <= Segments.LONGEST / 2
+    assert Coastline.over().takes(shore.directory)
+    assert not wider.takes(shore.directory)
 
 
 @mark.usefixtures("data")
@@ -114,18 +115,62 @@ def test_a_refused_fetch_writes_no_cut(answering: Answering):
     assert not coastline.directory.exists()
 
 
-@mark.usefixtures("data")
-def test_a_cut_of_another_box_is_not_taken():
+def test_a_long_segment_splits_into_pieces_no_longer_than_the_longest():
     """
-    Asserts that a directory holding a cut of the same address and box is
-    taken whatever day its data were taken on, and one cut to another box,
-    as a wider reach draws, is not.
+    Asserts that a segment about 1.1 km long splits into 12 pieces, so no
+    point of a piece lies more than half of 100 m from its midpoint.
     """
-    held  = coasted()
-    wider = Coastline.over(config=PipelineConfig(unsmoothed_reach_m=60_000))
+    segments = cornered((WEST, 44.4), (WEST, 44.41))
 
-    assert Coastline.over().takes(held.directory)
-    assert not wider.takes(held.directory)
+    assert len(segments.starts) == 12
+    assert segments.half * Reach.RADIUS <= Segments.LONGEST / 2
+
+
+def test_a_position_past_the_end_of_a_line_measures_to_its_end(shore: Coastline):
+    """
+    Asserts that a position north of where the shore ends measures its
+    distance to that end rather than to the meridian beyond it.
+    """
+    (distance,) = shore.segments.distances(array([45.01]), array([WEST]))
+
+    assert abs(distance) == approx(
+        Reach.RADIUS * Position(45.01, WEST).separation(Position(45.0, WEST))
+    )
+
+
+@mark.usefixtures("data")
+def test_reading_a_missing_cut_names_the_task_that_fetches_it():
+    """
+    Asserts that reading the cut where `data/coast/` holds none raises
+    `FileNotFoundError` naming `mise run data:fetch:coast`.
+    """
+    with raises(FileNotFoundError, match="mise run data:fetch:coast"):
+        Coastline.over().read()
+
+
+@mark.parametrize(
+    ("east", "sign"),
+    [param(0.02, 1, id="at sea"), param(-0.02, -1, id="on land")]
+)
+def test_a_position_beside_a_straight_shore_measures_its_cross_track_distance(
+    east  : float,
+    shore : Coastline,
+    sign  : int
+):
+    """
+    Asserts that a position beside the straight shore `coasted` draws, at
+    a latitude the shore spans, measures the distance to the great circle
+    of that meridian, `R arcsin(cos φ sin Δλ)`, positive at sea to the east
+    and negative on land to the west, and that `measured` adds it as the
+    `coastline_distance` column.
+    """
+    latitude = 44.5
+    expected = Reach.RADIUS * arcsin(cos(radians(latitude)) * sin(radians(abs(east))))
+    samples  = shore.measured(
+        DataFrame({"latitude": [latitude], "longitude": [WEST + east]})
+    )
+
+    assert samples["coastline_distance"].item() == approx(sign * expected, abs=1e-3)
 
 
 def test_an_island_drawn_clockwise_holds_land_inside_it():
@@ -148,54 +193,6 @@ def test_an_island_drawn_clockwise_holds_land_inside_it():
     )
 
     assert inside < 0 < outside
-
-
-@mark.usefixtures("data")
-def test_reading_a_missing_cut_names_the_task_that_fetches_it():
-    """
-    Asserts that reading the cut where `data/coast/` holds none raises
-    `FileNotFoundError` naming `mise run data:fetch:coast`.
-    """
-    with raises(FileNotFoundError, match="mise run data:fetch:coast"):
-        Coastline.over().read()
-
-
-@mark.parametrize(
-    ("east", "sign"),
-    [param(0.02, 1, id="at sea"), param(-0.02, -1, id="on land")]
-)
-@mark.usefixtures("data")
-def test_a_position_beside_a_straight_shore_measures_its_cross_track_distance(
-    east : float,
-    sign : int
-):
-    """
-    Asserts that a position beside the straight shore `coasted` draws, at
-    a latitude the shore spans, measures the distance to the great circle
-    of that meridian, `R arcsin(cos φ sin Δλ)`, positive at sea to the east
-    and negative on land to the west, and that `measured` adds it as the
-    `coastline_distance` column.
-    """
-    latitude = 44.5
-    expected = Reach.RADIUS * arcsin(cos(radians(latitude)) * sin(radians(abs(east))))
-    samples  = coasted().measured(
-        DataFrame({"latitude": [latitude], "longitude": [WEST + east]})
-    )
-
-    assert samples["coastline_distance"].item() == approx(sign * expected, abs=1e-3)
-
-
-@mark.usefixtures("data")
-def test_a_position_past_the_end_of_a_line_measures_to_its_end():
-    """
-    Asserts that a position north of where the shore ends measures its
-    distance to that end rather than to the meridian beyond it.
-    """
-    (distance,) = coasted().segments.distances(array([45.01]), array([WEST]))
-
-    assert abs(distance) == approx(
-        Reach.RADIUS * Position(45.01, WEST).separation(Position(45.0, WEST))
-    )
 
 
 @mark.parametrize(

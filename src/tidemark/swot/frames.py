@@ -753,8 +753,9 @@ class CoastSchema(TableSchema):
     )
     difference_p90: float = Field(
         description = (
-            "The 90th percentile in meters of the distance to the OpenStreetMap "
-            "coastline less the Level 2 file's distance to the coast"
+            "The 90th percentile in meters of the absolute difference between "
+            "the distance to the OpenStreetMap coastline and the Level 2 file's "
+            "distance to the coast"
         )
     )
     samples: int = Field(

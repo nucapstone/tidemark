@@ -21,7 +21,7 @@ from hashlib            import sha256
 from pathlib            import Path
 from polars             import DataFrame, read_parquet
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, fixture, mark, param
+from pytest             import MonkeyPatch, fixture, mark, param, raises
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -583,6 +583,7 @@ def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
     ]
 
 
+@mark.usefixtures("shore")
 def test_fetching_refuses_when_earthdata_lists_no_pass(
     data    : Store,
     listing : Searching
@@ -601,6 +602,19 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
         "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
         for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
     )
+    assert not (data.root / "swot").exists()
+
+
+@mark.usefixtures("listing")
+def test_fetching_without_a_coastline_stops_before_listing_any_pass(data: Store):
+    """
+    Asserts that a fetch where `data/coast/` holds no coastline raises the
+    error naming the task that fetches it before it lists or writes any
+    pass.
+    """
+    with raises(FileNotFoundError, match="mise run data:fetch:coast"):
+        invoke("fetch", "swot")
+
     assert not (data.root / "swot").exists()
 
 
@@ -712,7 +726,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     assert search(fetches(seeded=()).removeprefix("^"), result.unwrapped)
 
 
-@mark.usefixtures("listing", "terminal", "typed")
+@mark.usefixtures("listing", "shore", "terminal", "typed")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive      : Archive,
     authenticate : MagicMock
@@ -845,7 +859,7 @@ def test_fetching_one_variant_fetches_that_file_alone(data: Store, variant: Vari
     assert sorted(path.name for path in swot.iterdir()) == [variant.lower()]
 
 
-@mark.usefixtures("listing")
+@mark.usefixtures("listing", "shore")
 def test_fetching_refuses_a_login_earthdata_rejects(authenticate: MagicMock):
     """
     Asserts that a saved login Earthdata rejects ends the fetch with one
@@ -861,7 +875,7 @@ def test_fetching_refuses_a_login_earthdata_rejects(authenticate: MagicMock):
     )
 
 
-@mark.usefixtures("listing", "threaded")
+@mark.usefixtures("listing", "shore", "threaded")
 def test_fetching_refuses_when_every_download_fails(
     archive  : Archive,
     data     : Store,
@@ -889,7 +903,7 @@ def test_fetching_refuses_when_every_download_fails(
 
 
 @mark.parametrize("terminal", [False], ids=["detached"], indirect=True)
-@mark.usefixtures("listing", "terminal")
+@mark.usefixtures("listing", "shore", "terminal")
 def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     authenticate: MagicMock
 ):
@@ -1325,7 +1339,7 @@ def unreleased(pack: Pack) -> str:
     )
 
 
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
     data  : Store,
     large : MagicMock
@@ -1374,7 +1388,7 @@ def test_a_large_fetch_names_only_the_files_missing_a_pass(
     )
 
 
-@mark.usefixtures("archive", "large", "listing", "threaded")
+@mark.usefixtures("archive", "large", "listing", "shore", "threaded")
 def test_a_large_fetch_declined_leaves_what_another_fetch_kept(data: Store):
     """
     Asserts that an answer of no leaves in place a directory whose manifest
@@ -1409,7 +1423,7 @@ def test_a_large_fetch_goes_on_once_the_answer_is_yes(large: MagicMock):
     [param(False, False, id="detached"), param(True, True, id="unanswered")],
     indirect = ["terminal"]
 )
-@mark.usefixtures("archive", "listing", "threaded")
+@mark.usefixtures("archive", "listing", "shore", "threaded")
 def test_a_large_fetch_without_an_answer_needs_yes(asked: bool, large: MagicMock):
     """
     Asserts that a large fetch with no terminal to ask at, or whose prompt
@@ -1462,7 +1476,7 @@ def test_a_fetch_into_a_synced_folder_is_refused(
     assert not (data.root / "swot").exists()
 
 
-@mark.usefixtures("data", "saved")
+@mark.usefixtures("saved", "shore")
 def test_a_level_3_fetch_lists_under_its_own_screen(
     catalogued  : MagicMock,
     monkeypatch : MonkeyPatch,

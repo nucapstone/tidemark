@@ -49,7 +49,10 @@ the answer. It then requests the passes every file lacks at once, under one bar
 counting them all, and brings the samples table up to date once they land. A    
 fetch of every file from nothing downloads about 9 GB, most of it the Level 3   
 passes. It refuses outright where a file provider such as iCloud Drive syncs    
-data/, which would upload every pass.                                           
+data/, which would upload every pass, and stops before listing any pass where   
+data/coast/ holds no coastline, which the samples table measures every sample's 
+distance to the coast from, on an error naming the task that fetches it, which  
+data:fetch:swot runs first.                                                     
 
 Closes each file it fetched on the folder it fetched into beside the time the   
 command has taken, over a ledger counting the passes it listed, fetched new,    

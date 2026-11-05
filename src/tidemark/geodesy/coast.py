@@ -9,9 +9,8 @@ newest release carrying it or downloads and cuts it into `data/coast/`, and
 from that coastline as the table is written.
 """
 
-from datetime      import date, datetime
+from datetime      import datetime
 from functools     import cached_property
-from io            import BytesIO
 from itertools     import chain
 from numpy         import add, arange, arcsin, ceil, column_stack, cross, fromiter, maximum, minimum, ndarray, repeat
 from numpy         import vecdot, where
@@ -20,8 +19,10 @@ from pathlib       import Path, PurePosixPath
 from polars        import Array, DataFrame, Float64, List, col, read_parquet
 from pydantic      import BaseModel, InstanceOf
 from re            import search
+from requests      import Response
 from scipy.spatial import KDTree
 from shapefile     import Reader
+from tempfile      import TemporaryFile
 from typing        import ClassVar, Self
 from urllib.parse  import urlsplit
 from zipfile       import ZipFile
@@ -190,7 +191,12 @@ class Segments(BaseModel, extra="forbid", frozen=True):
             normals   = unit(cross(starts, ends)),
             plane     = plane,
             starts    = starts,
-            tree      = KDTree(midpoints @ plane)
+            # Unbalanced and uncompacted, the tree measured 1.7 times faster.
+            tree = KDTree(
+                midpoints @ plane,
+                balanced_tree = False,
+                compact_nodes = False
+            )
         )
 
 
@@ -258,12 +264,6 @@ class Coastline(Dated):
     address: str = "https://osmdata.openstreetmap.de/download/coastlines-split-4326.zip"
     """
     Where osmdata serves the coastline in WGS 84, split into lines.
-    """
-
-    published: date | None = None
-    """
-    The day of the OpenStreetMap data the coastline this directory holds was
-    derived from, as the README osmdata packs beside it states it.
     """
 
     @property
@@ -335,7 +335,8 @@ class Coastline(Dated):
         Downloads the coastline and writes its cut into `data/coast/` where
         that directory does not hold one yet for the same address and box,
         as `kept` reads it, or under `refresh` in any case, keeping nothing
-        of the archive but the cut.
+        of the archive but the cut. The archive is streamed into a temporary
+        file, which the cut reads from and which is removed once it is read.
 
         Args:
             refresh: Whether to download the coastline again, replacing the
@@ -352,8 +353,21 @@ class Coastline(Dated):
         if not refresh and self.kept:
             return False
 
-        with ZipFile(BytesIO(Fetched.answered(self.address).content)) as archive:
-            held, lines = self.cut(archive)
+        with TemporaryFile() as download:
+
+            def written(response: Response):
+                """
+                Writes the body of `response` into `download` in pieces of a
+                mebibyte, over whatever an attempt before it wrote.
+                """
+                download.seek(0)
+                download.truncate()
+                download.writelines(response.iter_content(1 << 20))
+
+            Fetched.answered(self.address, read=written, stream=True)
+
+            with ZipFile(download) as archive:
+                held, lines = self.cut(archive)
 
         held.save(lines)
 
@@ -363,12 +377,20 @@ class Coastline(Dated):
         """
         Gives each of `samples` its `coastline_distance`, as
         `Segments.distances` measures it from the sample's `latitude` and
-        `longitude`.
+        `longitude`, one slice of `samples` at a time, as `iter_slices` cuts
+        them, so the arrays each measure holds stay the size of one slice.
         """
         return samples.with_columns(
-            coastline_distance = self.segments.distances(
-                samples["latitude"].to_numpy(),
-                samples["longitude"].to_numpy()
+            coastline_distance = fromiter(
+                chain.from_iterable(
+                    self.segments.distances(
+                        rows["latitude"].to_numpy(),
+                        rows["longitude"].to_numpy()
+                    )
+                    for rows in samples.iter_slices()
+                ),
+                float,
+                samples.height
             )
         )
 

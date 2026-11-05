@@ -196,7 +196,13 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
     """
     passes: dict[str, DatasetType] = {}
 
-    def get(url: str, *, params: dict[str, str], timeout: int) -> Answered:
+    def get(
+        url     : str,
+        *,
+        params  : dict[str, str],
+        stream  : bool,
+        timeout : int
+    ) -> Answered:
         """
         Answers a `.dds` or a `.das` request with the pass's description,
         and a `.dods` request for the pass under its address with each
@@ -767,7 +773,7 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
     assert sorted(path.name for path in subset.directory.iterdir()) == [passes[0].name]
 
 
-@mark.usefixtures("data", "release")
+@mark.usefixtures("release", "shore")
 def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
     catalogued: MagicMock
 ):
@@ -981,7 +987,7 @@ def test_the_listing_reads_every_catalog_of_a_level_at_once(
     assert pools.call_args_list == [call(2), call(len(cycles))]
 
 
-@mark.usefixtures("catalogued", "data")
+@mark.usefixtures("catalogued", "shore")
 def test_the_fetch_refuses_where_the_catalog_lists_no_pass():
     """
     Asserts that `tidemark fetch swot l3` exits 1 on a failure line naming
@@ -998,7 +1004,7 @@ def test_the_fetch_refuses_where_the_catalog_lists_no_pass():
     assert not AvisoSubset.over().directory.exists()
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_fetch_names_a_catalog_that_does_not_answer(catalogued: MagicMock):
     """
     Asserts that `tidemark fetch swot l3` exits 1 on a failure line naming
@@ -1076,7 +1082,7 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
     assert 313 not in started
 
 
-@mark.usefixtures("data", "release", "saved")
+@mark.usefixtures("release", "saved", "shore")
 def test_the_fetch_requests_as_many_passes_at_once_as_threads_names(
     catalogued  : MagicMock,
     monkeypatch : MonkeyPatch,

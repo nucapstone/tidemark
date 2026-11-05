@@ -289,7 +289,7 @@ def coasts(
         .group_by(KEY)
         .agg(
             difference_median = difference.median(),
-            difference_p90    = difference.quantile(0.9),
+            difference_p90    = difference.abs().quantile(0.9),
             samples           = col("time").len().cast(Int64),
             sides_differ      = (
                 (col("coastline_distance") < 0) != (col("distance_to_coast") < 0)

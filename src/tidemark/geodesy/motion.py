@@ -7,7 +7,6 @@ fetch gnss`, which the `data:fetch:gnss` task runs, seeds the table from the
 newest release carrying it or downloads it into `data/gnss/`.
 """
 
-from datetime    import date
 from email.utils import parsedate_to_datetime
 from polars      import DataFrame, Float64, col, read_lines, when
 from typing      import ClassVar
@@ -76,12 +75,6 @@ class MidasTable(Dated):
     address: str = "https://geodesy.unr.edu/gps_timeseries/IGS20/midas/midas.IGS.txt"
     """
     Where NGL serves the table, which it rewrites every week.
-    """
-
-    published: date | None = None
-    """
-    The day NGL last wrote the table this directory holds, read from the
-    `Last-Modified` header its server sends.
     """
 
     def chosen(self, config: PipelineConfig, positions: DataFrame) -> DataFrame:

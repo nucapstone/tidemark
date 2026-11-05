@@ -189,7 +189,8 @@ class Service:
         self,
         url     : str,
         params  : dict[str, str] | None = None,
-        timeout : int | None            = None
+        stream  : bool       = False,
+        timeout : int | None = None
     ) -> Answered:
         """
         Answers the request for `url`, whose last part names the pass's stem
