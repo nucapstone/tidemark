@@ -3,6 +3,8 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { type VNode, defineComponent, h, nextTick } from 'vue'
 
+import type { Provenance } from '../../../../lib/shared/sandbox/schemas.ts'
+
 const site = vi.hoisted(() => ({ provenance: undefined as unknown }))
 
 // VitePress hands a component where the build stands only inside a running site.
@@ -17,7 +19,7 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   const Drawn          = defineComponent({
     props : { name: { required: true, type: String }, words: { default: undefined, type: Function } },
     setup : props => () => h('div', { class: 'tm-drawn' },
-      [['catalog', 'ring'].includes(props.name) ? everyValue(props.words as () => VNode[]) : null])
+      [(site.provenance as Provenance).visuals.find(each => each.key === props.name)?.valued ? everyValue(props.words as () => VNode[]) : null])
   })
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
