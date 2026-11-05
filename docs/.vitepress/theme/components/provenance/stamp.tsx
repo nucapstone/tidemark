@@ -122,6 +122,17 @@ const lineOf = (root: HTMLElement | null): HTMLElement | null =>
   root?.parentElement?.querySelector('summary') ?? null
 
 /**
+ * The elements whose size moves the fields of the stamp `root` against the
+ * words of its line, meaning the line a table folds shut on, which a face
+ * arriving late widens, and the holder of that line and the stamp, whose width
+ * follows the window, or nothing for a stamp on a line of its own.
+ */
+function movedBy(root: HTMLElement | null): HTMLElement[] {
+  const line = lineOf(root)
+  return line ? [line, root!.parentElement!] : []
+}
+
+/**
  * Whether the fields `row` sets out, open, would reach the words of the line
  * a table folds shut on that the stamp `root` stands at the end of, which
  * then make way while it stands open.
@@ -171,7 +182,7 @@ const Stamp = defineComponent({
     const trades    = shallowRef(false)
     const measure   = (): void => { trades.value = reaches(root.value, row.value) }
 
-    useResizeObserver(() => lineOf(root.value), measure)
+    useResizeObserver(() => movedBy(root.value), measure)
 
     return () => {
       const on    = intent.on.value

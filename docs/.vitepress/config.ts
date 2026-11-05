@@ -5,7 +5,7 @@ import { buildNav, buildSidebar }           from './lib/config/navigation.ts'
 import { components, layered, stylesheets } from './lib/config/plugins.ts'
 import { liftedData }                       from './lib/config/sandbox.ts'
 import { type Themed, provenance }          from './lib/config/visuals.ts'
-import { markdownRules }                    from './lib/markdown/rules.ts'
+import { SITE_MARKDOWN }                    from './lib/markdown/options.ts'
 import { PAGES_DIR, SITE_TITLE }            from './lib/shared/site/constants.ts'
 import { projectFacts }                     from './lib/shared/site/manifest.ts'
 import * as paths                           from './lib/shared/site/paths.ts'
@@ -24,7 +24,7 @@ export default defineConfig<Themed>({
   cleanUrls         : true,
   description       : description,
   head              : head.siteHead(base),
-  markdown          : { config: markdownRules },
+  markdown          : SITE_MARKDOWN,
   sitemap           : { hostname: homepage },
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,

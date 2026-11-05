@@ -9,9 +9,10 @@ is written to and read back from.
 from importlib.metadata import version
 from pathlib            import Path
 from pytest             import mark, param
+from typing             import get_args
 
 from tidemark.storage.store import Store
-from tidemark.swot.origins  import Origins
+from tidemark.swot.origins  import Command, Origins
 from tidemark.swot.schemas  import Subset
 
 
@@ -120,28 +121,33 @@ def test_a_package_shipping_no_record_reads_as_one_naming_no_part():
         )
     ]
 )
+@mark.parametrize("command", get_args(Command.__value__))
 @mark.usefixtures("data", "recorded")
 def test_a_record_names_each_part_the_store_lacks_or_holds_in_other_bytes(
     changed : object,
+    command : Command,
     problem : str | None
 ):
     """
     Asserts that a record compared with the store names nothing where the
     store holds every part as recorded, and otherwise names the part gone
     from the store or holding other bytes, in a failure line naming the
-    fetch that seeds it again.
+    fetch that seeds it again, then the command rerun, which records a part
+    its source revised.
     """
     subset, paths = parts(("a.nc", "b.nc"))
-    kept          = Origins().kept("schedule", {subset: paths})
+    kept          = Origins().kept(command, {subset: paths})
 
     if changed is not None:
         changed(paths[1])
 
-    failures = kept.failures("schedule")
+    failures = kept.failures(command)
 
-    assert kept.lacking("schedule") == ({} if problem is None else {paths[1]: problem})
+    assert kept.lacking(command) == ({} if problem is None else {paths[1]: problem})
     assert [(failure.problem, failure.remedy) for failure in failures] == (
-        [] if problem is None else [(problem, "mise run data:fetch:swot")]
+        []
+        if problem is None else
+        [(problem, f"mise run data:fetch:swot, then mise run data:{command}")]
     )
 
 

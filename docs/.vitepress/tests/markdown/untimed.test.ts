@@ -1,0 +1,40 @@
+import type { MarkdownOptions }    from 'vitepress'
+import { describe, expect, it, vi } from 'vitest'
+
+import config        from '../../config.ts'
+import { rendering } from '../../lib/config/rendering.ts'
+import { untimed }   from '../../lib/markdown/untimed.ts'
+import { pagesDir }  from '../../lib/shared/site/paths.ts'
+
+/**
+ * The block `rendering` highlights, in a language whose grammar splits the line
+ * into tokens.
+ */
+const highlighted = (options?: MarkdownOptions): Promise<string> =>
+  rendering(pagesDir(import.meta.url), md => md.renderAsync('```bash\nmise run site:build -- --help\n```\n'), options)
+
+/**
+ * Runs the clock past any limit on a line each time something reads it.
+ */
+function jumping(): void {
+  let now = 0
+  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000))
+}
+
+describe('a code block’s highlighting', () => {
+  it('runs with no limit on a line in the site’s own renderer', () => {
+    expect(config.markdown?.codeTransformers).toContain(untimed)
+  })
+
+  it('reads the same under a clock running past Shiki’s limit on every line', async () => {
+    const settled = await highlighted()
+    jumping()
+    expect(await highlighted()).toBe(settled)
+  })
+
+  it('stops partway through the line under that clock where the limit stands', async () => {
+    const settled = await highlighted()
+    jumping()
+    expect(await highlighted({ codeTransformers: [] })).not.toBe(settled)
+  })
+})

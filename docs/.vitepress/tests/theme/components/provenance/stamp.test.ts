@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount }            from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
-import { type VNode, defineComponent, h } from 'vue'
+import { type VNode, defineComponent, h, nextTick } from 'vue'
 
 const site = vi.hoisted(() => ({ provenance: undefined as unknown }))
 
@@ -72,6 +72,21 @@ describe('a visual’s stamp', () => {
     await button.trigger('click')
     expect([rest, button.attributes('aria-expanded'), page.find('[data-stamp]').attributes('data-on')])
       .toStrictEqual([[built.commit.slice(0, 7), 'false'], 'true', ''])
+  })
+})
+
+describe('a visual’s stamp against the words of its line', () => {
+  test.each([
+    { key: 'identity', watched: [] },
+    { key: 'ring',     watched: ['DIV', 'SUMMARY'] }
+  ])('measures $key again as each element moving its fields against its words resizes: $watched', async ({ key, watched }) => {
+    const observe = vi.fn<(element: Element) => void>()
+    vi.stubGlobal('ResizeObserver', vi.fn(function observer() {
+      return { disconnect: vi.fn<() => void>(), observe, unobserve: vi.fn<() => void>() }
+    }))
+    figured(key, table)
+    await nextTick()
+    expect(observe.mock.calls.map(([element]) => element.tagName).toSorted()).toStrictEqual(watched)
   })
 
   test.each([

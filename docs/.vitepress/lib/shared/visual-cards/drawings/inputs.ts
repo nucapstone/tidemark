@@ -1,21 +1,20 @@
-import { SCENES }               from '../../data/drawings.ts'
-import { HOLDINGS, servicesOf } from '../../data/holdings.ts'
-import * as svg                 from '@tidemark/kit/drawing'
-import { type Drawing, rooted } from '../frame/kit.ts'
-import type { Lettering }       from '../frame/lettering.ts'
+import { SCENES }                       from '../../data/drawings.ts'
+import { ADDS, ADDS_FIRST, servicesOf } from '../../data/holdings.ts'
+import * as svg                         from '@tidemark/kit/drawing'
+import { type Drawing, rooted }         from '../frame/kit.ts'
+import type { Lettering }               from '../frame/lettering.ts'
 
 /**
- * The length each of the two inputs that add one adds, and the scene of the
- * instrument behind it, as the section draws it.
+ * The scene of the instrument behind each of the two inputs that add a length,
+ * as the section draws it.
  */
-const ADDS: Readonly<Record<string, 'd' | 'h'>> = { passes: 'h', series: 'd' }
-const SCENE: Readonly<Record<string, string>>   = { passes: 'satellite', series: 'gauge' }
+const SCENE: Readonly<Record<string, string>> = { passes: 'satellite', series: 'gauge' }
 /**
  * The five things the comparison reads, in the order the section sets them,
  * the two lengths first, each with how it arrives.
  */
 const INPUTS = [
-  ...HOLDINGS.toSorted((one, other) => Number(Boolean(ADDS[other.key])) - Number(Boolean(ADDS[one.key]))).map(holding => ({
+  ...ADDS_FIRST.map(holding => ({
     adds   : ADDS[holding.key],
     key    : holding.key,
     stamps : holding.ships ? ['Shipped'] : [...new Set(servicesOf(holding).map(({ stamp }) => stamp))],

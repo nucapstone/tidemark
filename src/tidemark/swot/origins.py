@@ -61,17 +61,18 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def failures(self, *commands: Command) -> list[Failure]:
         """
-        Writes a failure line for each part a command of `commands`, or any
-        command where it names none, recorded that the store lacks or holds
-        under another SHA-256, as `lacking` finds them, each naming the
-        fetch that seeds or fetches the part again.
+        Writes a failure line for each part a command of `commands`, or
+        any command where it names none, recorded that the store lacks or
+        holds under another SHA-256, as `lacking` finds them, each naming
+        the fetch that seeds or fetches a lost part again, then the command
+        rerun without `--check`, which records a part its source revised.
         """
         return [
             Failure(
                 item    = relative(path),
                 link    = documented("reproduce/commands#tidemark-fetch-swot"),
                 problem = problem,
-                remedy  = "mise run data:fetch:swot"
+                remedy  = f"mise run data:fetch:swot, then mise run data:{command}"
             )
             for command in commands or get_args(Command.__value__)
             for path, problem in self.lacking(command).items()

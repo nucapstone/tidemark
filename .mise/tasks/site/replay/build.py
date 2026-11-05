@@ -10,6 +10,7 @@
 # MISE     "repo/docs/assets/**/*",
 # MISE     "repo/docs/bun.lock",
 # MISE     "repo/docs/bunfig.toml",
+# MISE     "repo/docs/classroom/presentations/**/*",
 # MISE     "repo/docs/kit/**/*",
 # MISE     "repo/docs/package.json",
 # MISE     "repo/docs/pages/**/*",
