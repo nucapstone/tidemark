@@ -25,7 +25,7 @@ jobs:
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : &runner ubuntu-26.04
-    timeout-minutes : &timeout 20
+    timeout-minutes : &timeout 15
 
     strategy:
       fail-fast: false
