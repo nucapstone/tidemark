@@ -300,6 +300,12 @@ def test_a_record_fails_on_a_published_release_its_parts_cannot_reach(
             id = "major-past-the-released"
         ),
         param(
+            (f"{LINE.major + 1}.0", SUCCESSOR),
+            f"mise run bump, then mise run data:schedule, so release {FOLLOWING} "
+            "carries them",
+            id = "lowest-later"
+        ),
+        param(
             (CURRENT,),
             UNNAMED,
             id = "none-later"

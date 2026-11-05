@@ -24,7 +24,7 @@ from pytest_subprocess.fake_popen import FakePopen
 from shutil import copyfile
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.storage.releases  import Credit, Pack
+from tidemark.storage.releases  import Credit, Pack, Release
 from tidemark.storage.store     import Store
 
 CREDIT = Credit(
@@ -88,8 +88,9 @@ class Releasing:
         as the one given of its name and listed under the digest `digest`
         names or its own, or the listing as one `gh` refuses with the line
         `refused` names, each answering once for every tar a command can
-        seed from, and the open milestones as titled in `opened`, or their
-        listing as one `gh` refuses where `opened` is `None`.
+        seed from, and the open milestones as titled in `opened`, a page
+        apiece, or their listing as one `gh` refuses where `opened` is
+        `None`.
         """
         process = self.stack.enter_context(self.fp.context())
         process.allow_unregistered(True)
@@ -119,7 +120,11 @@ class Releasing:
                 )
             )
         process.register(
-            ["gh", "api", self.fp.any()],
+            [
+                "gh", "api",
+                f"repos/{Release.repository()}/milestones",
+                "--paginate", "--slurp"
+            ],
             occurrences = len(Pack),
             returncode  = int(opened is None),
             stderr = "error connecting to api.github.com" if opened is None else "",
@@ -132,8 +137,8 @@ class Releasing:
                             "number"      : number,
                             "title"       : title
                         }
-                        for number, title in enumerate(opened or ())
                     ]
+                    for number, title in enumerate(opened or ())
                 ]
             )
         )
