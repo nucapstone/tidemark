@@ -30,9 +30,7 @@ import * as paint                     from '../../../../lib/shared/drawing/paint
 import { opening }                    from '../../../../theme/components/openings/openings.tsx'
 import { THEMED }                     from '../../../common/drawing/drawn.ts'
 import { type Site, built, overview } from '../../../common/front/front.ts'
-import { reloading, test }            from '../../../common/harness/mounting.ts'
-
-reloading()
+import { test }                       from '../../../common/harness/mounting.ts'
 
 Object.assign(site, await built())
 // The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.

@@ -3,13 +3,13 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, h }            from 'vue'
 
-import { FIGURE }            from '../../lib/config/placements.ts'
-import { GLOSSARY_TERM }     from '../../lib/glossary/entries.ts'
-import { HOME }              from '../../lib/shared/site/constants.ts'
-import { Layout }            from '../../theme/components/layout/layout.tsx'
-import { identity }          from '../../theme/components/network/ways.tsx'
-import theme                 from '../../theme/index.ts'
-import { reloading, scoped } from '../common/harness/mounting.ts'
+import { FIGURE }        from '../../lib/config/placements.ts'
+import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
+import { HOME }          from '../../lib/shared/site/constants.ts'
+import { Layout }        from '../../theme/components/layout/layout.tsx'
+import { identity }      from '../../theme/components/network/ways.tsx'
+import theme             from '../../theme/index.ts'
+import { scoped }        from '../common/harness/mounting.ts'
 
 /**
  * The stand-ins for what the theme runs on every page, marking the page's root
@@ -30,8 +30,6 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   withBase: (path: string) => `/under${path}`
 }))
-
-reloading()
 
 type Setup = (props: { name: string }, context: { slots: { default?: () => VNode[] } }) => () => VNode | null
 
