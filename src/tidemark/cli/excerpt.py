@@ -36,13 +36,24 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     `manifest.json` of the directory holding it, and the version of the
     package as the release whose tars carry those parts.
 
+    Where the repository has already published the release of that version,
+    a copy prints a failure line naming that release and the one `mise run
+    bump` moves the package to, and exits 1 before copying anything, since
+    the tars of a published release carry no part read after it. Where `gh`
+    cannot list the releases, it prints a notice saying so and goes on.
+
     Args:
         check: Copies the pass without writing it, prints a line where
                the copy differs from the one the package ships, and exits
                1 where it does. Where the store lacks a part `parts.json`
                records for the pass or holds it under another SHA-256,
-               it prints a failure line naming each such part and exits 1
-               before copying anything.
+               it prints a failure line naming each such part and exits
+               1 before copying anything. Where the release `parts.json`
+               records for the pass has published and the record its tag
+               holds names other parts, it prints a failure line naming that
+               release and exits 1 before copying anything, so the check
+               `mise run gha:attach` runs fails before the release rolls
+               rather than after it.
 
     Examples:
         Copy the pass once a fetch of the Level 2 Unsmoothed file has kept
@@ -62,8 +73,7 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
-    if check and (lacking := recorded.failures("excerpt")):
-        shown.errors.print(*lacking)
+    if recorded.stopped("excerpt", shown, check=check):
         return 1
 
     with shown.waiting("Staging"), pool() as cores:

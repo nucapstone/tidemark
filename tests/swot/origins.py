@@ -2,18 +2,28 @@
 Pins `Origins`, the record of the SWOT parts each shipped table was built
 from, covering what a command records reading, the release it records those
 parts were rebuilt for, the parts it names back, the part the store lacks or
-holds in other bytes, the failure line naming each, and the file the record
-is written to and read back from.
+holds in other bytes, the failure line naming each, the published release a
+rebuild declines to record or a check finds lacking the parts, the record a
+tag holds, and the file the record is written to and read back from.
 """
 
+from common.releases    import Releasing
 from importlib.metadata import version
+from packaging.version  import Version
 from pathlib            import Path
-from pytest             import mark, param
+from pytest             import MonkeyPatch, mark, param
+from pytest_subprocess  import FakeProcess
 from typing             import get_args
 
-from tidemark.storage.store import Store
-from tidemark.swot.origins  import Command, Origins
-from tidemark.swot.schemas  import Subset
+from tidemark.identity.terminal import Failure, Notice
+from tidemark.storage.store     import Store
+from tidemark.swot.origins      import Command, Origins
+from tidemark.swot.schemas      import Subset
+
+CURRENT = version("tidemark")
+"""
+The version the package carries, which a rebuild records as its release.
+"""
 
 
 def parts(names: tuple[str, ...]) -> tuple[Subset, list[Path]]:
@@ -169,3 +179,132 @@ def test_a_record_names_what_every_command_lacks_where_none_is_named():
         "is missing", "is missing"
     ]
     assert len(kept.failures("excerpt")) == 1
+
+
+FOLLOWING = f"{Version(CURRENT).major}.{Version(CURRENT).minor + 1}.0"
+"""
+The version `mise run bump` moves the package to from `CURRENT`.
+"""
+
+
+@mark.parametrize(
+    "check, published, named, carried, said",
+    [
+        param(False, (), None, False, None, id="rebuild-unpublished"),
+        param(
+            False,
+            (CURRENT,),
+            None,
+            False,
+            (
+                f"would record release {CURRENT}, published",
+                f"mise run bump, then mise run data:{{}}, so release {FOLLOWING} "
+                "carries them"
+            ),
+            id = "rebuild-published"
+        ),
+        param(True, ("0.0.1",), CURRENT, False, None, id="check-unpublished"),
+        param(True, ("0.0.1",), "0.0.1", True, None, id="check-carried"),
+        param(
+            True,
+            ("0.0.1",),
+            "0.0.1",
+            False,
+            (
+                "records release 0.0.1, published",
+                f"mise run data:{{}}, so release {CURRENT} carries them"
+            ),
+            id = "check-uncarried"
+        ),
+        param(True, (), None, False, None, id="check-unrecorded")
+    ]
+)
+@mark.parametrize("command", get_args(Command.__value__))
+@mark.usefixtures("data", "recorded")
+def test_a_record_fails_on_a_published_release_its_parts_cannot_reach(
+    carried     : bool,
+    check       : bool,
+    command     : Command,
+    monkeypatch : MonkeyPatch,
+    named       : str | None,
+    published   : tuple[str, ...],
+    released    : Releasing,
+    said        : tuple[str, str] | None
+):
+    """
+    Asserts that a rebuild fails where the release of the version the
+    package carries has published, naming the release `mise run bump` moves
+    it to, and that a check fails where the release `command` recorded has
+    published and its tag records other parts, naming the version to record
+    in its place, and that neither fails otherwise.
+    """
+    subset, paths = parts(("a.nc",))
+    kept          = Origins().kept(command, {subset: paths}).model_copy(
+        update = {"releases": frozendict({command: named} if named else {})}
+    )
+    monkeypatch.setattr(
+        Origins,
+        "tagged",
+        classmethod(lambda cls, tag: kept if carried else cls())
+    )
+    released(skipped=published)
+    line = kept.released(command, check=check)
+
+    assert (
+        None
+        if line is None else
+        (type(line), line.problem.startswith(said[0]), line.remedy)
+    ) == (None if said is None else (Failure, True, said[1].format(command)))
+
+
+@mark.parametrize("check", [False, True], ids=["rebuild", "check"])
+@mark.usefixtures("recorded")
+def test_a_record_notes_a_release_listing_gh_cannot_read(
+    check    : bool,
+    released : Releasing
+):
+    """
+    Asserts that a rebuild and a check alike go on past a release listing
+    `gh` refuses, with a notice naming the release and what `gh` answered.
+    """
+    released(refused="HTTP 401: Bad credentials")
+    kept = Origins(releases=frozendict({"schedule": CURRENT}))
+
+    assert kept.released("schedule", check=check) == Notice(
+        item   = f"release {CURRENT}",
+        reason = "is taken as unpublished, since gh answered HTTP 401: Bad credentials"
+    )
+
+
+HELD = Origins(releases=frozendict({"schedule": "0.0.1"}))
+"""
+The record a tag holds where git reads one there.
+"""
+
+
+@mark.parametrize(
+    "returncode, stdout, held",
+    [
+        param(0, HELD.model_dump_json(), HELD, id="held"),
+        param(128, "", Origins(), id="unread"),
+        param(0, '{"gone": {}}', Origins(), id="reshaped")
+    ]
+)
+def test_a_tag_reads_as_the_record_its_commit_holds(
+    fp         : FakeProcess,
+    held       : Origins,
+    returncode : int,
+    stdout     : str
+):
+    """
+    Asserts that the record a tag names is read from the commit through `git
+    show`, and reads as an empty one where git reads none there or reads one
+    in another shape.
+    """
+    fp.register(
+        ["git", "show", "0.0.1:src/tidemark/swot/parts.json"],
+        returncode = returncode,
+        stdout     = stdout
+    )
+
+    assert Origins.tagged("0.0.1") == held

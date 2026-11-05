@@ -38,6 +38,12 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     `manifest.json` of the directory holding them, and the version of the
     package as the release whose tars carry those parts.
 
+    Where the repository has already published the release of that version,
+    a rebuild prints a failure line naming that release and the one `mise
+    run bump` moves the package to, and exits 1 before computing anything,
+    since the tars of a published release carry no part read after it. Where
+    `gh` cannot list the releases, it prints a notice saying so and goes on.
+
     Args:
         check: Computes the schedule from exactly the parts `parts.json`
                records without writing it, prints one line for each table
@@ -45,7 +51,12 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
                and exits 1 where anything differs. Where the store lacks a
                recorded part or holds it under another SHA-256, it prints
                a failure line naming each such part and exits 1 before
-               computing anything.
+               computing anything. Where the release `parts.json` records
+               for the schedule has published and the record its tag holds
+               names other parts, it prints a failure line naming that
+               release and exits 1 before computing anything, so the check
+               `mise run gha:attach` runs fails before the release rolls
+               rather than after it.
 
     Examples:
         Rebuild the schedule once a fetch has added passes:
@@ -63,8 +74,7 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
-    if check and (lacking := recorded.failures("schedule")):
-        shown.errors.print(*lacking)
+    if recorded.stopped("schedule", shown, check=check):
         return 1
 
     with shown.computing() as progress:

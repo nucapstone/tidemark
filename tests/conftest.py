@@ -648,12 +648,14 @@ def stale(tmp_path: Path) -> StaleRegion:
 
 
 @fixture
-def recorded(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Path:
     """
     Points every read and write of `parts.json` at a file inside `tmp_path`,
     which holds no record until a test writes one, and returns its path,
     so a rebuild records the parts it read without touching the record the
-    package ships.
+    package ships, against a repository that has published no release, as
+    `release` answers it, which a case answering otherwise stacks its own
+    releases over.
     """
     path = tmp_path / "parts.json"
     monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))

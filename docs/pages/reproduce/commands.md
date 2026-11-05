@@ -139,13 +139,15 @@ A copy closes on the folder it wrote beside the time the command took, over a le
 
 A copy also records in the `parts.json` beside the tables the part of the pass it copied and the Expert part its samples take their corrections from, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry those parts.
 
+Where the repository has already published the release of that version, a copy prints a failure line naming that release and the one `mise run bump` moves the package to, and exits 1 before copying anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+
 ```console
 tidemark excerpt [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the pass or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything* |
+| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the pass or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the pass has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Copy the pass once a fetch of the Level 2 Unsmoothed file has kept it:
@@ -588,13 +590,15 @@ A table is read back from the analysis graph's cache wherever its code, the data
 
 A rebuild also writes `parts.json` beside the tables, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
 
+Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one `mise run bump` moves the package to, and exits 1 before computing anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+
 ```console
 tidemark schedule [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything* |
+| `--check` | No value | Off | *Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything. Where the release `parts.json` records for the schedule has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the schedule once a fetch has added passes:
