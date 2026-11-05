@@ -26,10 +26,8 @@ import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-sc
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
 import { sounding }              from '../../../../../theme/components/front/first-soundings/rising.ts'
 import { type Site, built }      from '../../../../common/front/front.ts'
-import { reloading, test }       from '../../../../common/harness/mounting.ts'
+import { test }                  from '../../../../common/harness/mounting.ts'
 import { staffed }               from '../../../../common/front/staff.ts'
-
-reloading()
 
 Object.assign(site, built())
 

@@ -3,13 +3,13 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import type { Component }           from 'vue'
 
-import { FIGURE, STAMP }     from '../../lib/config/placements.ts'
-import { GLOSSARY_TERM }     from '../../lib/glossary/entries.ts'
-import { HOME }              from '../../lib/shared/site/constants.ts'
-import { Layout }            from '../../theme/components/layout/layout.tsx'
-import { Figure }            from '../../theme/components/provenance/stamp.tsx'
-import theme                 from '../../theme/index.ts'
-import { reloading, scoped } from '../common/harness/mounting.ts'
+import { FIGURE, STAMP } from '../../lib/config/placements.ts'
+import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
+import { HOME }          from '../../lib/shared/site/constants.ts'
+import { Layout }        from '../../theme/components/layout/layout.tsx'
+import { Figure }        from '../../theme/components/provenance/stamp.tsx'
+import theme             from '../../theme/index.ts'
+import { scoped }        from '../common/harness/mounting.ts'
 
 /**
  * The stand-ins for what the theme runs on every page, marking the page's root
@@ -25,7 +25,6 @@ vi.mock('vitepress/theme-without-fonts', () => ({
 }))
 vi.mock('../../theme/components/layout/season.ts', () => ({ useOctober: hooks.useOctober }))
 vi.mock('../../theme/components/citing/citations.ts', () => ({ useCitations: hooks.useCitations }))
-reloading()
 
 /**
  * Hands the theme `app` as VitePress does, in a scope stopped once the test

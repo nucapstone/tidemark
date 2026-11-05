@@ -24,7 +24,7 @@ export default defineConfig({
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : ['.vitepress/tests/common/harness/matchers.ts'],
+    setupFiles          : ['.vitepress/tests/common/harness/fresh.ts', '.vitepress/tests/common/harness/matchers.ts'],
     testTimeout         : 30_000,
     unstubEnvs          : true,
     unstubGlobals       : true,
