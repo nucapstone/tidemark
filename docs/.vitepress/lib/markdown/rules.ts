@@ -19,14 +19,16 @@ import { wholeMark }                       from './whole.ts'
  * registered after markdown-it's inline rules lands directly behind it, so the
  * name rule reads the text first, the length rule second, and the glossary
  * last. The swatch rule reads only code spans, which no other rule rewrites.
- * The embedding rule's walk, the rule keeping a run whole, the rule marking each
+ * The rule setting the parts of each definition in the list of sources, the
+ * embedding rule's walk, the rule keeping a run whole, the rule marking each
  * shared key's row, the rule setting a drawing's caption, the rule holding each
  * run of citations together, the rule opening each entry in the list of sources
  * on its number, and the rule placing a drawing each join the end of the walk in
- * that order, so each reads the page after every word is marked, a caption's sources
- * are marked before the runs are held, the list of sources holds its entries
- * once the footnote plugin has gathered them, and a caption is set before it
- * moves with its drawing.
+ * that order, so each reads the page after every word is marked, a definition is
+ * parted before a run is kept whole across its names and its year, a caption's
+ * sources are marked before the runs are held, the list of sources holds its
+ * entries once the footnote plugin has gathered them, and a caption is set before
+ * it moves with its drawing.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.

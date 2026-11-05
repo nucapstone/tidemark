@@ -47,7 +47,10 @@ function divide(
   return pieces
 }
 
-const text = (content: string, level: number, mint: Core['Token']): Piece =>
+/**
+ * A run of plain text at `level`, as a rule mints one beside the tokens it sets.
+ */
+export const text = (content: string, level: number, mint: Core['Token']): Piece =>
   Object.assign(new mint('text', '', 0), { content, level })
 
 /**

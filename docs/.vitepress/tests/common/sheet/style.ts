@@ -157,6 +157,13 @@ export class StyleRule {
   }
 
   /**
+   * Each declaration of the rule under the name the parser files it under.
+   */
+  get setting(): Record<string, Declared> {
+    return Object.fromEntries(this.declared.map(one => [one.name, one]))
+  }
+
+  /**
    * Every custom property the rule's declarations read.
    */
   get reads(): string[] {
