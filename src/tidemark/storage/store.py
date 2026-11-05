@@ -607,6 +607,16 @@ class Store(BaseModel, extra="forbid"):
 
         return None
 
+    @classmethod
+    def cache(cls, tool: str) -> Path:
+        """
+        Locates the folder `tool` keeps what it caches in, under the
+        repository's `.cache/`, which `.gitignore` leaves out, resolved
+        through the installed package so it reads the same from any working
+        directory.
+        """
+        return cls.repository() / ".cache" / tool
+
     def clean(self):
         """
         Removes every entry under `data/` except `data/provided/`, which

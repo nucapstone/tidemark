@@ -43,15 +43,23 @@
   line-height : 0;
 }
 
-/* The pennant opening an entry in the list of sources, an inline flex box, which takes its baseline
-   from the cloth's figure and its height from the cloth, so the cloth stands level with the words
-   and the staff spans it, standing in the room ahead of the entry's words on the column's own edge,
-   whose width a negative margin cancels. Its figure stands centered on a panel of the width every
-   entry's takes. */
+/* The pennant opening an entry in the list of sources, an inline flex box at the caption's height,
+   which takes its height from the cloth and flies from the one staff the list stands on, its own
+   put out, standing in the room ahead of the entry's words on the list's own edge, whose width a
+   negative margin cancels. Its figure stands centered on a panel of the width every entry's
+   takes. */
 .tm-pennant-listed {
-  display     : inline-flex;
-  height      : auto;
-  margin-left : calc(-1 * var(--tm-pennant-room));
+  --tm-pennant-hoist : var(--tm-pennant-caption);
+  --tm-pennant-inset : var(--tm-pennant-caption-inset);
+  --tm-pennant-size  : var(--tm-text-11\.2);
+
+  display        : inline-flex;
+  height         : auto;
+  margin-left    : calc(-1 * var(--tm-pennant-room));
+  padding-left   : 0;
+  vertical-align : top;
+
+  &::before { display: none; }
 
   .tm-pennant-figure {
     inline-size : var(--tm-pennant-panel);

@@ -147,11 +147,16 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, an opacity, a curve, or a color no declared value supplies* |
+| `mise run site:replay` | `site:replay` | *Replay a release's data and site, or the working tree's* |
+| `mise run site:replay:build` | `site:replay:build` | *Build a replay's site inside its clone* |
+| `mise run site:replay:check` | `site:replay:check` | *Run a replay's checks inside its clone* |
+| `mise run site:replay:compare` | `site:replay:compare` | *Compare a replay's rebuild with its release's site file by file* |
+| `mise run site:replay:seed` | `site:replay:seed` | *Seed a replay's clone from its release's tars alone* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
 | `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
-| `mise weigh` | `site:weigh` | *Weigh the built site's JavaScript and CSS against the budget they are held to* |
+| `mise weigh` | `site:weigh` | *Weigh the built site's JavaScript, CSS, and each visual's data against their budgets* |
 
 <!-- /tidemark-tasks-site -->
 

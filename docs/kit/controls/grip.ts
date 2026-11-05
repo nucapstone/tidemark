@@ -84,8 +84,8 @@ export class Grip {
     const { label, max, min, valueText } = this.#gripping
     return {
       'aria-label'     : label,
-      'aria-valuemax'  : max,
-      'aria-valuemin'  : min,
+      'aria-valuemax'  : Math.round(max),
+      'aria-valuemin'  : Math.round(min),
       'aria-valuenow'  : Math.round(this.#value.value),
       'aria-valuetext' : valueText?.(this.#value.value),
       onKeydown        : this.#keyed,

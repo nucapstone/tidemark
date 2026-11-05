@@ -1,0 +1,22 @@
+#!/usr/bin/env -S uv run --exact --locked
+# MISE description = "Compare a replay's rebuild with its release's site file by file"
+# MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
+# MISE outputs     = ["repo/docs/.vitepress/dist/replay.json"]
+# MISE sources     = [
+# MISE     "checks.json",
+# MISE     "repo/docs/.vitepress/dist/index.html"
+# MISE ]
+"""
+Compares a replay's rebuild with its release's site, as the
+`site:replay:compare` step, through `Replay.compare`, printing a line for
+each file that differs beside the visuals it feeds and writing `replay.json`
+beside the rebuild.
+"""
+
+from tidemark.repo.replays import Replay
+
+compared = Replay.from_environment().compare()
+
+for differing in [] if compared is None else compared.differ:
+    fed = ", ".join(differing.visuals) or "no visual"
+    print(f"{differing.file} differs, feeding {fed}")

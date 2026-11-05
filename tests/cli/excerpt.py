@@ -7,13 +7,16 @@ from common.cli         import invoke
 from common.granules    import kin, listed, whole
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
+from importlib.metadata import version
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark
 from unittest.mock      import MagicMock
 
 from tidemark.identity.terminal import relative
 from tidemark.pipeline.config   import Variant
+from tidemark.storage.store     import Fingerprint
 from tidemark.swot.example      import Example
+from tidemark.swot.origins      import Origins
 from tidemark.swot.samples      import Samples
 
 
@@ -107,7 +110,8 @@ def test_the_excerpt_command_stages_each_part_before_it_copies(
 @mark.usefixtures("shore")
 def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     excerpted   : Path,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    recorded    : Path
 ):
     """
     Asserts that a copy writes the samples it holds and closes on a ledger
@@ -125,3 +129,44 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
         f"{Example.CYCLE} Read tidemark.fyi/methods/heights"
     ) in invoke("excerpt").unwrapped
     assert Example.shipped().samples.equals(samples)
+    assert Origins.shipped().excerpt.keys() == {"l2/expert", "l2/unsmoothed"}
+    assert Origins.shipped().releases == {"excerpt": version("tidemark")}
+
+
+@mark.usefixtures("excerpted", "shore")
+def test_the_excerpt_check_passes_at_a_later_version_than_the_record_names(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark excerpt --check` exits zero over a record naming
+    a release older than the version the package carries.
+    """
+    copying(Example.shipped(), monkeypatch)
+    Origins(releases=frozendict({"excerpt": "0.0.1"})).write()
+
+    assert invoke("excerpt", "--check").code == 0
+
+
+@mark.usefixtures("data", "excerpted")
+def test_the_excerpt_check_names_each_recorded_part_the_store_lacks_before_copying(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark excerpt --check` exits 1 naming each part
+    `parts.json` records for the pass that the store lacks, before it copies
+    anything.
+    """
+    Origins(
+        excerpt = frozendict(
+            {
+                "l2/unsmoothed": Fingerprint(
+                    digests  = frozendict({"absent.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+    monkeypatch.setattr(Example, "computed", None)
+    result = invoke("excerpt", "--check")
+
+    assert (result.code, "absent.nc" in result.reported) == (1, True)

@@ -1,7 +1,8 @@
 import type { DefaultTheme } from 'vitepress'
 
-import type { SectionSlug } from './registries.ts'
-import { requireString }    from './require-string.ts'
+import { FRONT_PAGE }                 from './constants.ts'
+import { SECTIONS, type SectionSlug } from './registries.ts'
+import { requireString }              from './require-string.ts'
 
 /**
  * A section's group as the sidebar keys it, under the route every link in it
@@ -73,6 +74,18 @@ export function pagesOf(sidebar: DefaultTheme.SidebarMulti, section: SectionSlug
   const pages = listed.filter(({ link }) => link !== base)
   return pages.length > 0 ? pages : listed
 }
+
+/**
+ * Every page the site builds in the order its bar and its sidebars list them,
+ * the front page first, then each section's overview ahead of its pages.
+ *
+ * Args:
+ *   sidebar: The sidebar the configuration builds from each page's heading.
+ */
+export const readingOrder = (sidebar: DefaultTheme.SidebarMulti): string[] => [...new Set([
+  FRONT_PAGE,
+  ...SECTIONS.flatMap(({ slug }) => [fileOf(sectionRoute(slug))].concat(pagesOf(sidebar, slug).map(page => fileOf(page.link))))
+])]
 
 export const sectionPage = (section: SectionSlug, page: string): string =>
   `${section}/${page}.md`

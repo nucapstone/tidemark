@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import * as routes from '../../../lib/shared/site/routes.ts'
+import { SIDEBAR } from '../../common/site/sidebar.ts'
 
 it('closes a section route on a slash, which VitePress keys a sidebar by', () => {
   expect(routes.sectionRoute('data')).toBe('/data/')
@@ -82,4 +83,10 @@ it('lists the overview alone where a section’s sidebar lists no other page', (
 
 it('stops where a section’s sidebar lists a page with no title', () => {
   expect(() => routes.pagesOf(sidebarOf('unnamed'), 'data')).toThrow('a page with no link or no title')
+})
+
+it('reads every page in the order the bar and the sidebars list them, the front page first', () => {
+  const order = routes.readingOrder(SIDEBAR)
+  expect([order[0], order[1], order.includes('reproduce/sandbox/index.md'), new Set(order).size])
+    .toStrictEqual(['index.md', 'background/index.md', true, order.length])
 })

@@ -29,7 +29,7 @@ interface Pointing {
 const PARTS = tv({
   slots: {
     drawing : 'block size-full min-h-0 flex-auto overflow-hidden',
-    map     : 'relative flex min-h-0 self-stretch max-60:aspect-drawn',
+    map     : 'relative flex min-h-0 self-stretch @max-784:col-span-full @max-784:aspect-drawn',
     target  : 'pointer-events-none fill-none focus-visible:outline-none'
   }
 })
@@ -68,7 +68,7 @@ function nearest(
 const targets = (frame: Frame, target: string, spec: Ring = SCHEDULE.ring): VNode => (
   <g>
     {frame.network.eastward.map(place => {
-      const [cx, cy] = frame.network.plate.at(place)
+      const [cx, cy] = frame.network.plate.written(place)
       return (
         <circle
           aria-label={place.name}

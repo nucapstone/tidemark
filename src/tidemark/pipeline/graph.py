@@ -96,7 +96,7 @@ class Graph(BaseModel, extra="forbid"):
         """
         Starts a Hamilton `Builder`, which assembles the object that runs
         the steps, over the steps the `modules` define. `driver` adds the
-        cache to it, whereas `variables` builds from it with no cache.
+        cache to it, whereas `uncached` builds from it with no cache.
 
         Each read returns a builder of its own, because Hamilton's builder
         returns itself from every call that configures it, so two readers
@@ -350,12 +350,20 @@ class Graph(BaseModel, extra="forbid"):
         return [step.name for step in self.shape if step.kind == "table"]
 
     @cached_property
+    def uncached(self) -> Driver:
+        """
+        Builds a driver over the steps the `modules` define with no cache,
+        once, which answers what the graph declares and how its steps
+        connect, since opening the metadata store writes a database.
+        """
+        return self.builder.build()
+
+    @cached_property
     def variables(self) -> list[Variable]:
         """
-        Lists every node the graph declares, read once from a driver built
-        without a cache, since opening the metadata store writes a database.
+        Lists every node the graph declares, read once from `uncached`.
         """
-        return self.builder.build().list_available_variables()
+        return self.uncached.list_available_variables()
 
     def check(self) -> list[str]:
         """
@@ -391,7 +399,11 @@ class Graph(BaseModel, extra="forbid"):
             not in (None, checking.get_data_version(run, step))
         ]
 
-    def compute(self, *wanted: str) -> dict[str, object]:
+    def compute(
+        self,
+        *wanted   : str,
+        overrides : Mapping[str, object] | None = None
+    ) -> dict[str, object]:
         """
         Computes the steps `wanted` names, or every step the graph declares
         when it names none, and returns each result under the name of the
@@ -399,12 +411,18 @@ class Graph(BaseModel, extra="forbid"):
         into the run's directory.
 
         Args:
-            wanted: The names of the steps to compute.
+            wanted    : The names of the steps to compute.
+            overrides : A result under the name of each step whose result
+                        it stands in for, which Hamilton hands every step
+                        reading that step in place of computing it.
         """
-        steps  = list(wanted) or self.declared
-        saving = [self.saved[step].id for step in steps if step in self.saved]
+        steps = list(wanted) or self.declared
         logger.debug("Computing {}", ", ".join(steps) or "no step")
-        results = self.driver.execute([*steps, *saving], inputs={"config": self.config})
+        results = self.driver.execute(
+            [*steps, *(self.saved[step].id for step in steps if step in self.saved)],
+            inputs    = {"config": self.config},
+            overrides = dict(overrides or {})
+        )
 
         return {step: results[step] for step in steps}
 
@@ -412,10 +430,10 @@ class Graph(BaseModel, extra="forbid"):
     def destination(cls) -> Path:
         """
         Locates `.cache/hamilton/`, the directory beside the repository's
-        `data/` where Hamilton keeps its results, resolved through the
-        installed package so it reads the same from any working directory.
+        `data/` where Hamilton keeps its results, as `Store.cache` resolves
+        it.
         """
-        return Store.repository() / ".cache" / "hamilton"
+        return Store.cache("hamilton")
 
     def followed(self, name: str) -> Iterator[str]:
         """

@@ -26,9 +26,9 @@ const RULED   = `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
  */
 const PARTS = tv({
   slots: {
-    cycle : 'tr tm-bubble relative mt-24 grid grid-cols-cycle gap-28 max-60:grid-cols-1',
+    cycle : 'tr tm-bubble @container relative mt-24 grid grid-cols-cycle gap-28',
     fans  : 'pointer-events-none absolute inset-0 size-full overflow-visible',
-    foot  : 'col-span-full max-60:order-2',
+    foot  : 'col-span-full @max-784:order-2',
     ruler : 'block w-full overflow-visible'
   }
 })

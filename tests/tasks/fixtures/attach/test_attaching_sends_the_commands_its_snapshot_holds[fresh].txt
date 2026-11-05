@@ -11,8 +11,13 @@ mise run data:fetch:gnss --refresh
 mise run data:fetch:swot --yes
 mise run data:fetch:swot l3 --yes
 mise run data:pack
+mise run data:schedule -- --check
+mise run data:excerpt -- --check
 gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
+gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
+gh run download 41 --dir landing --name github-pages
+gh release upload 0.4.0 landing/site.tar
 gh release upload 0.4.0 data/packs/coast.tar.zst
 gh release upload 0.4.0 data/packs/coops.tar.zst
 gh release upload 0.4.0 data/packs/erddap.tar.zst
@@ -22,6 +27,7 @@ gh release upload 0.4.0 data/packs/swot-expert.tar.zst
 gh release upload 0.4.0 data/packs/swot-l3-unsmoothed.tar.zst
 gh release upload 0.4.0 data/packs/swot-unsmoothed.tar.zst.1 data/packs/swot-unsmoothed.tar.zst.2
 gh release upload 0.4.0 data/packs/usgs.tar.zst
+attached site.tar to 0.4.0
 attached coast.tar.zst to 0.4.0
 attached coops.tar.zst to 0.4.0
 attached erddap.tar.zst to 0.4.0

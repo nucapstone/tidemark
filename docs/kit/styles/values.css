@@ -353,6 +353,7 @@
   --tm-space-170: 170px;
   --tm-space-176: 176px;
   --tm-space-204: 204px;
+  --tm-space-240: 240px;
   --tm-space-304: 304px;
   --tm-space-368: 368px;
   --tm-space-480: 480px;
@@ -518,40 +519,45 @@
   --tm-tint-land: 38%;
   --tm-tint-track: 28%;
   --tm-formula: 1.21em;
-  --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
   --tm-grown: 1.32;
   --tm-half: 0.2;
   --tm-key-mark: 18px;
   --tm-lifted: 1.05;
   --tm-opened: 0.96;
+  --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --tm-sine: cubic-bezier(0.37, 0, 0.63, 1);
   --tm-pennant-caption: 23px;
   --tm-pennant-cut: 5px;
   --tm-pennant-gap: 3px;
   --tm-pennant-height: 16px;
   --tm-pennant-hoist: 13px;
   --tm-pennant-pad: 5px;
+  --tm-pennant-panel: 32px;
+  --tm-pennant-room: 12px;
   --tm-pennant-size: 8px;
   --tm-pennant-staff: 2px;
-  --tm-pennant-panel: 25px;
-  --tm-pennant-room: 30px;
   --tm-pennant-caption-inset: calc((23px - 1cap) / 2);
   --tm-pennant-inset: calc((13px - 1cap) / 2);
   --tm-pennant-pieced: polygon(5px 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 5px 100%, 0 50%);
   --tm-pennant-swallowtail: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%);
   --tm-pennant-whole: calc-size(max-content, round(up, size, 1px));
+  --tm-time-arrive: 380ms;
   --tm-time-compute: 720ms;
   --tm-time-enter: 300ms;
   --tm-time-fade: 200ms;
   --tm-time-fill: 700ms;
   --tm-time-hover: 150ms;
   --tm-time-lag: 60ms;
+  --tm-time-lead: 220ms;
   --tm-time-miss: 1300ms;
   --tm-time-move: 180ms;
   --tm-time-pulse: 1100ms;
   --tm-time-rise: 450ms;
   --tm-time-settle: 480ms;
   --tm-time-shake: 320ms;
+  --tm-time-stagger: 120ms;
   --tm-time-travel: 900ms;
+  --tm-time-turn: 620ms;
   --tm-time-type: 28ms;
   --tm-time-zoom: 680ms;
   --tm-pause-aim: 450ms;
@@ -559,6 +565,7 @@
   --tm-pause-deal: 70ms;
   --tm-pause-fold: 700ms;
   --tm-pause-glossary: 250ms;
+  --tm-pause-grace: 240ms;
   --tm-pause-hold: 200ms;
   --tm-pause-key: 150ms;
   --tm-pause-land: 460ms;
@@ -574,19 +581,23 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --tm-time-arrive: 1ms;
     --tm-time-compute: 1ms;
     --tm-time-enter: 1ms;
     --tm-time-fade: 1ms;
     --tm-time-fill: 1ms;
     --tm-time-hover: 1ms;
     --tm-time-lag: 1ms;
+    --tm-time-lead: 1ms;
     --tm-time-miss: 1ms;
     --tm-time-move: 1ms;
     --tm-time-pulse: 1ms;
     --tm-time-rise: 1ms;
     --tm-time-settle: 1ms;
     --tm-time-shake: 1ms;
+    --tm-time-stagger: 1ms;
     --tm-time-travel: 1ms;
+    --tm-time-turn: 1ms;
     --tm-time-type: 1ms;
     --tm-time-zoom: 1ms;
   }

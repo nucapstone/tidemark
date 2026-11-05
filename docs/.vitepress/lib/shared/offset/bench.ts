@@ -20,16 +20,18 @@ export const cut = (from: number, to: number, y: number): string => svg.el('path
 })
 
 /**
+ * The path of the cross a bench mark's disk of `radius` at `at` is struck with.
+ */
+export const cross = (at: svg.Point, radius: number): string => [0, 90, 180, 270]
+  .map(turn => svg.trail([svg.polar(at, radius * 0.35, turn), svg.polar(at, radius * 0.8, turn)]))
+  .join(' ')
+
+/**
  * The bench mark as a disk struck with its cross, at `at`.
  */
 export const disk = (at: svg.Point): string[] => [
   svg.circle(at, RADIUS, { class: `tr-disc ${HUES.mark.stroke}` }),
-  svg.el('path', {
-    class : `fill-none stroke-1.5 ${HUES.mark.stroke}`,
-    d     : [0, 90, 180, 270]
-      .map(turn => svg.trail([svg.polar(at, RADIUS * 0.35, turn), svg.polar(at, RADIUS * 0.8, turn)]))
-      .join(' ')
-  }),
+  svg.el('path', { class: `fill-none stroke-1.5 ${HUES.mark.stroke}`, d: cross(at, RADIUS) }),
   svg.circle(at, RADIUS * 0.16, { class: HUES.mark.fill })
 ]
 

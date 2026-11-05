@@ -2,10 +2,10 @@ import { defineConfig } from 'vitepress'
 
 import * as head                            from './lib/config/head.ts'
 import { buildNav, buildSidebar }           from './lib/config/navigation.ts'
-import { pageData }                         from './lib/config/page-data.ts'
-import { buildPlates }                      from './lib/config/plates.ts'
 import { components, layered, stylesheets } from './lib/config/plugins.ts'
-import { markdownRules }                    from './lib/markdown/rules.ts'
+import { liftedData }                       from './lib/config/sandbox.ts'
+import { type Themed, provenance }          from './lib/config/visuals.ts'
+import { SITE_MARKDOWN }                    from './lib/markdown/options.ts'
 import { PAGES_DIR, SITE_TITLE }            from './lib/shared/site/constants.ts'
 import { projectFacts }                     from './lib/shared/site/manifest.ts'
 import * as paths                           from './lib/shared/site/paths.ts'
@@ -13,33 +13,35 @@ import * as paths                           from './lib/shared/site/paths.ts'
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
-const plates                          = await buildPlates(sidebar, pages)
-const previews                        = head.Previews.under(import.meta.url)
+const { built, weighed }              = await provenance(import.meta.url, sidebar)
+const previews                        = head.Previews.under(import.meta.url, built, sidebar)
+const { placed, transform }           = await liftedData(import.meta.url, pages, sidebar, built.visuals)
 
-export default defineConfig({
+export default defineConfig<Themed>({
   base              : base,
   buildEnd          : ({ outDir }) => previews.write(outDir),
   cacheDir          : paths.cacheDir(import.meta.url, 'vitepress'),
   cleanUrls         : true,
   description       : description,
   head              : head.siteHead(base),
-  markdown          : { config: markdownRules },
+  markdown          : SITE_MARKDOWN,
   sitemap           : { hostname: homepage },
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
-  transformPageData : await pageData(import.meta.url, sidebar, plates),
+  transformPageData : transform,
 
   themeConfig: {
-    nav       : buildNav(),
-    outline   : { label: 'On This Page', level: [2, 3] },
-    search    : { provider: 'local' },
-    sidebar   : sidebar,
-    siteTitle : false
+    nav        : buildNav(),
+    outline    : { label: 'On This Page', level: [2, 3] },
+    provenance : built,
+    search     : { provider: 'local' },
+    sidebar    : sidebar,
+    siteTitle  : false
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets(), components()],
+    plugins   : [...layered(), stylesheets(), components(), placed, weighed],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

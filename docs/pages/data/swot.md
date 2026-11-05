@@ -62,6 +62,7 @@ Each weekly release carries one tar of each file's directory, the two Level 2 fi
 - Where a file's directory holds nothing yet or records the same fetch and lacks a pass that began before the newest release carrying that file's tar was published, the fetch first moves in the part that file's tar holds of it, so a fresh clone requests only the passes the release lacks.
 - The seed downloads the tar, or each of its pieces once the one before is read, checks each against the SHA-256 digest GitHub lists for it, and names how many passes it seeded from which release.
 - The seed reads the parts from whichever directory of the tar holds its `manifest.json`, so a tar whose directory carries the collection's name, such as `SWOT_L2_LR_SSH_D/Expert`, seeds `l2/expert` all the same.
+- Under `--release`, the fetch seeds from the one release a tag or a day names, lists and fetches nothing, and then fails on any part `parts.json` records that the store still lacks or holds under another SHA-256, which is how [a replay](../reproduce/sandbox/index.md#replaying-a-release) seeds a clone of its tag. A release `gh` cannot read, or a name matching no published release, fails once, naming it, before any part is read.
 - The Level 3 seed reads the release alone and needs no AVISO+ login, so a clone holding none still takes every Level 3 pass the release carries, whereas a pass the release lacks takes the login [Fetching Level 3 Passes](#fetching-level-3-passes) names.
 
 ### Fetching Level 3 Passes

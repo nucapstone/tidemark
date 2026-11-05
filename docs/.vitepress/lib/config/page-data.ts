@@ -2,14 +2,15 @@ import type { DefaultTheme, PageData } from 'vitepress'
 
 import type { Plates }          from '../shared/front/plate/schemas.ts'
 import type { Cloned, Readers } from '../shared/site/content-schemas.ts'
-import { docsDir, pagesDir }    from '../shared/site/paths.ts'
+import { docsDir }              from '../shared/site/paths.ts'
 import { clonedOf, withClone }  from './clone.ts'
 import { withFrontPage }        from './front-page.ts'
 import { readersOf, withKit }   from './kit.ts'
 import { withClosing }          from './openings.ts'
+import { buildPlates }          from './plates.ts'
 import { sectionDescriptions }  from './reading.ts'
 
-type Page = Pick<PageData, 'frontmatter' | 'relativePath'>
+export type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relativePath'>
 
 /**
  * Everything the configuration adds to one page as VitePress renders it, so a
@@ -42,22 +43,23 @@ export function withPageData(
 }
 
 /**
- * The transform the configuration hands VitePress, with the commands the
- * figure of a fresh clone shows rendered once, as the site renders a code
- * block, and the modules reading each piece of the kit and the description of
- * every page in a section each read once.
+ * What the configuration adds to any one page, with each section's plate,
+ * which the front page shows, read once, the commands the figure of a fresh
+ * clone shows rendered once, as the site renders a code block, and the modules
+ * reading each piece of the kit and the description of every page in a section
+ * each read once.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
+ *   srcDir  : The folder the site's pages sit in.
  *   sidebar : The sidebar the configuration builds from each page's heading.
- *   plates  : Each section's plate, which the front page shows.
  */
 export async function pageData(
   metaUrl : string,
-  sidebar : DefaultTheme.SidebarMulti,
-  plates  : Plates
+  srcDir  : string,
+  sidebar : DefaultTheme.SidebarMulti
 ): Promise<(page: Page) => Partial<PageData> | undefined> {
-  const srcDir       = pagesDir(metaUrl)
+  const plates       = await buildPlates(sidebar, srcDir)
   const cloned       = await clonedOf(metaUrl, srcDir)
   const readers      = await readersOf(docsDir(metaUrl))
   const descriptions = await sectionDescriptions(sidebar, srcDir)
