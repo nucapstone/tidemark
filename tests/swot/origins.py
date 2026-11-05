@@ -265,7 +265,8 @@ def test_a_record_notes_a_release_listing_gh_cannot_read(
 ):
     """
     Asserts that a rebuild and a check alike go on past a release listing
-    `gh` refuses, with a notice naming the release and what `gh` answered.
+    `gh` refuses, with a notice naming the release and what `gh` answered,
+    and that a check of a record naming no release reads no listing.
     """
     released(refused="HTTP 401: Bad credentials")
     kept = Origins(releases=frozendict({"schedule": CURRENT}))
@@ -274,6 +275,7 @@ def test_a_record_notes_a_release_listing_gh_cannot_read(
         item   = f"release {CURRENT}",
         reason = "is taken as unpublished, since gh answered HTTP 401: Bad credentials"
     )
+    assert Origins().released("schedule", check=True) is None
 
 
 HELD = Origins(releases=frozendict({"schedule": "0.0.1"}))
@@ -302,7 +304,11 @@ def test_a_tag_reads_as_the_record_its_commit_holds(
     in another shape.
     """
     fp.register(
-        ["git", "show", "0.0.1:src/tidemark/swot/parts.json"],
+        [
+            "git", "-C",
+            Store.repository().as_posix(),
+            "show", "0.0.1:src/tidemark/swot/parts.json"
+        ],
         returncode = returncode,
         stdout     = stdout
     )

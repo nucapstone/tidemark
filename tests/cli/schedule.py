@@ -261,3 +261,23 @@ def test_the_schedule_check_fails_on_a_published_release_lacking_the_parts(
     result = invoke("schedule", "--check")
 
     assert (result.code, "records release 0.0.1" in result.reported) == (1, True)
+
+
+@mark.usefixtures("data", "handed")
+def test_the_schedule_command_rebuilds_past_a_recorded_part_the_store_lacks():
+    """
+    Asserts that a rebuild writing the schedule goes on where `parts.json`
+    records a part the store lacks, which only `--check` fails on.
+    """
+    Origins(
+        schedule = frozendict(
+            {
+                "l2/expert": Fingerprint(
+                    digests  = frozendict({"absent.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+
+    assert invoke("schedule").code == 0

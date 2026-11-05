@@ -250,11 +250,12 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             return cls.model_validate_json(
                 run(
                     [
-                        "git", "show",
+                        "git", "-C",
+                        repository.as_posix(),
+                        "show",
                         f"{tag}:{cls.destination().relative_to(repository).as_posix()}"
                     ],
-                    capture_output = True,
-                    cwd            = repository
+                    capture_output = True
                 ).stdout
             )
         except ValidationError:

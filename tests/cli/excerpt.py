@@ -176,13 +176,15 @@ def test_the_excerpt_check_names_each_recorded_part_the_store_lacks_before_copyi
 
 @mark.usefixtures("data", "excerpted")
 def test_the_excerpt_command_declines_to_record_a_published_release(
-    recorded : Path,
-    released : Releasing
+    monkeypatch : MonkeyPatch,
+    recorded    : Path,
+    released    : Releasing
 ):
     """
     Asserts that a copy exits 1 before copying anything where the release of
     the version the package carries has published, naming that release.
     """
+    monkeypatch.setattr(Example, "computed", None)
     released(skipped=(version("tidemark"),))
     result = invoke("excerpt")
 
