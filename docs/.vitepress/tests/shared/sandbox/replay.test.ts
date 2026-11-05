@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { type Replayed, dataFound, findingsOf, pageFound } from '../../../lib/shared/sandbox/replay.ts'
-import { built }                               from '../../common/sandbox/built.ts'
+import { built, listed }                                   from '../../common/sandbox/built.ts'
 
-const visual = (key: string) => built.visuals.find(each => each.key === key)!
+const visual = (key: string) => listed.find(each => each.key === key)!
 
 /**
  * A replay whose schedule rebuilt differently and whose example matched, and
@@ -40,7 +40,6 @@ describe('what a replay found for a visual’s data', () => {
     { key: 'pass',     mark: 'matched', replayed: REPLAYED, word: 'Matches'      },
     { key: 'ring',     mark: 'differs', replayed: REPLAYED, word: 'Differs'      },
     { key: 'catalog',  mark: 'catalog', replayed: REPLAYED, word: 'As shipped'   },
-    { key: 'palette',  mark: 'code',    replayed: REPLAYED, word: 'Code'         },
     { key: 'ring',     mark: 'none',    replayed: null,     word: 'Not replayed' }
   ])('reads $word for $key', ({ key, mark, replayed, word }) => {
     expect(dataFound(visual(key), replayed)).toMatchObject({ mark, word })
@@ -55,7 +54,7 @@ describe('what a replay found for the files a visual feeds', () => {
   it.each([
     { found: 'differs', key: 'ring',    replayed: REPLAYED },
     { found: 'differs', key: 'pass',    replayed: REPLAYED },
-    { found: 'matched', key: 'palette', replayed: REPLAYED },
+    { found: 'matched', key: 'catalog', replayed: REPLAYED },
     { found: 'none',    key: 'pass',    replayed: null     },
     { found: 'none',    key: 'pass',    replayed: WORKING  }
   ])('reads $found for $key', ({ found, key, replayed }) => {

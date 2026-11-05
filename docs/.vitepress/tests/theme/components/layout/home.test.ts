@@ -60,7 +60,7 @@ describe('the front page', () => {
     expect((page().parts[1]!.children as Slots)['home-hero-image']).toBeUndefined()
   })
 
-  it('opens on the question itself beside its stamp, then carries the strip beneath it', () => {
+  it('opens on the question itself, then carries the strip beneath it', () => {
     const [figure, strip] = page().parts[2]!.children as VNode[]
     expect([figure!.type, figure!.props!.name, strip!.type]).toStrictEqual([Figure, 'two-ways', Marquee])
   })

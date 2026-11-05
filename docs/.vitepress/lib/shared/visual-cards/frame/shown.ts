@@ -1,10 +1,10 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { nameOf, placeOf, titlesOf }                 from '../../sandbox/cabinet.ts'
-import { type Provenance, type Visual, readingData } from '../../sandbox/schemas.ts'
-import { DRAWN }                                     from '../drawings/drawn.ts'
-import { VisualCard }                                from './card.ts'
-import type { Drawing }                              from './kit.ts'
+import { nameOf, placeOf, titlesOf }                  from '../../sandbox/cabinet.ts'
+import { type Provenance, type Stamped, readingData } from '../../sandbox/schemas.ts'
+import { DRAWN }                                      from '../drawings/drawn.ts'
+import { VisualCard }                                 from './card.ts'
+import type { Drawing }                               from './kit.ts'
 
 /**
  * What a visual's card says of it: where it stands among the visuals the
@@ -18,7 +18,7 @@ export interface Shown {
   name   : string
   of     : number
   part   : string
-  visual : Visual
+  visual : Stamped
   page?  : string
 }
 

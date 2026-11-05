@@ -1,5 +1,5 @@
-import { fedBy, partsOf }                from './fields.ts'
-import { DATA, type Datum, type Visual } from './schemas.ts'
+import { fedBy, partsOf }                              from './fields.ts'
+import { DATA, type Datum, type Stamped, type Visual } from './schemas.ts'
 
 /**
  * One check a replay ran inside the clone, by the command it ran, whether it
@@ -41,7 +41,7 @@ export interface Replayed {
  * beside it, the word its chip reads, and a sentence saying it.
  */
 export interface Found {
-  mark : 'catalog' | 'code' | 'differs' | 'matched' | 'none'
+  mark : 'catalog' | 'differs' | 'matched' | 'none'
   says : string
   word : string
 }
@@ -63,11 +63,8 @@ const number = (value: number): string => value.toLocaleString('en-US')
  *   visual   : The visual.
  *   replayed : What the replay found, or nothing where no replay ran.
  */
-export function dataFound(visual: Visual, replayed: Replayed | null): Found {
+export function dataFound(visual: Stamped, replayed: Replayed | null): Found {
   const fed = fedBy(visual)
-  if (fed === undefined) {
-    return { mark: 'code', says: 'The code at this commit draws it, reading no file written from a table the package ships.', word: 'Code' }
-  }
   const { command, parts } = DATA[fed]
   if (Object.keys(parts).length === 0) {
     return {
@@ -150,7 +147,7 @@ export function pageFound(visual: Visual, replayed: Replayed | null): Found {
  *   visual   : The visual.
  *   replayed : What the replay found, or nothing where no replay ran.
  */
-export function findingsOf(visual: Visual, replayed: Replayed | null): (readonly [string, Found])[] {
+export function findingsOf(visual: Stamped, replayed: Replayed | null): (readonly [string, Found])[] {
   const data = dataFound(visual, replayed)
   return data.mark === 'none' ? [['Replay', data]] : [['Rebuild', data], ['Files', pageFound(visual, replayed)]]
 }

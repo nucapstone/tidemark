@@ -3,7 +3,7 @@ import type { DefaultTheme } from 'vitepress'
 import { FRONT_PAGE }                     from '../site/constants.ts'
 import { SECTIONS }                       from '../site/registries.ts'
 import { addressOf, fileOf, sectionPage } from '../site/routes.ts'
-import type { Visual }                    from './schemas.ts'
+import type { Stamped, Visual }           from './schemas.ts'
 
 /**
  * One drawer of the sandbox's cabinet, holding the visuals that read data on
@@ -12,7 +12,7 @@ import type { Visual }                    from './schemas.ts'
 export interface Drawer {
   key     : string
   name    : string
-  visuals : readonly Visual[]
+  visuals : readonly Stamped[]
 }
 
 /**
@@ -46,7 +46,7 @@ const partOf = (page: string): string => page === FRONT_PAGE ? FRONT.slug : page
  * Args:
  *   visuals: The visuals that read data, in the order a reader meets them.
  */
-export const drawersOf = (visuals: readonly Visual[]): Drawer[] => [FRONT, ...SECTIONS]
+export const drawersOf = (visuals: readonly Stamped[]): Drawer[] => [FRONT, ...SECTIONS]
   .map(({ label, slug }) => ({ key: slug, name: label, visuals: visuals.filter(each => partOf(each.page) === slug) }))
   .filter(drawer => drawer.visuals.length > 0)
 

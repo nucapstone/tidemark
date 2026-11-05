@@ -4,7 +4,7 @@ import type { ShallowRef, VNode } from 'vue'
 
 import * as cabinet        from '../../../lib/shared/sandbox/cabinet.ts'
 import { dataFound }       from '../../../lib/shared/sandbox/replay.ts'
-import type { Visual }     from '../../../lib/shared/sandbox/schemas.ts'
+import type { Stamped }    from '../../../lib/shared/sandbox/schemas.ts'
 import { mark, pictureOf } from './pieces.tsx'
 import type { Reading }    from './readout.tsx'
 
@@ -70,8 +70,8 @@ const PARTS = tv({
  * lifts a visual onto the glass.
  */
 export interface Held {
-  lift    : (visual: Visual, from?: HTMLElement) => void
-  lifted  : ShallowRef<Visual>
+  lift    : (visual: Stamped, from?: HTMLElement) => void
+  lifted  : ShallowRef<Stamped>
   open    : ShallowRef<string | null>
   reading : () => Reading
 }
@@ -122,7 +122,7 @@ export function rise(from: HTMLElement, stage: HTMLElement, box: HTMLElement): v
  * last replay found for its data, the place it leaves marked while it stands
  * on the glass.
  */
-const piece = (held: Held, out: boolean) => (visual: Visual, at: number): VNode => {
+const piece = (held: Held, out: boolean) => (visual: Stamped, at: number): VNode => {
   const lifted = held.lifted.value === visual
   const parts  = PARTS({ lifted, out })
   return (

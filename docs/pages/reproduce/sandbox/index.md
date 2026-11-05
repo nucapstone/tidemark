@@ -10,7 +10,7 @@ Each visual on the glass has an address of its own beneath this page's, which op
 
 ## Beneath Each Visual
 
-Every visual on the site carries a benchmark disk on the line beneath it, beside the short commit its build read. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking to GitHub, where it opens for a login that reads the private repository. `parts.json` names that release at each rebuild as the version the package carries then, so its link opens once that release publishes. A visual drawn from the station catalog names its commit and its data file, and a visual reading no file written from a table the package ships names its commit alone.
+Every visual on the site that reads data carries a benchmark disk on the line beneath it, beside the short commit its build read, whereas a visual reading none, such as the palette or the analysis graph, stands without one. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking to GitHub, where it opens for a login that reads the private repository. `parts.json` names that release at each rebuild as the version the package carries then, so its link opens once that release publishes. A visual drawn from the station catalog names its commit and its data file alone, since no release's parts rebuild that file.
 
 ## Replaying a Release
 

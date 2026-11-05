@@ -1,7 +1,7 @@
 import type { DefaultTheme, PageData } from 'vitepress'
 
 import { LIFTED, SANDBOX_PAGE, nameOf, titlesOf } from '../shared/sandbox/cabinet.ts'
-import { type Visual, readingData }               from '../shared/sandbox/schemas.ts'
+import { type Visual, readingData, stampedOf }    from '../shared/sandbox/schemas.ts'
 import { type Page, pageData }                    from './page-data.ts'
 import { virtualModules }                         from './virtual.ts'
 
@@ -36,7 +36,7 @@ function withLifted(
   visuals : readonly Visual[],
   sidebar : DefaultTheme.SidebarMulti
 ): Partial<PageData> | undefined {
-  const lifted = readingData(visuals).find(visual => visual.key === page.params?.[LIFTED])
+  const lifted = stampedOf(visuals, page.params?.[LIFTED])
   return lifted
     ? { ...adding({ ...page, relativePath: SANDBOX_PAGE }), title: nameOf(lifted, titlesOf(sidebar)) }
     : adding(page)

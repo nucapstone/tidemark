@@ -6,10 +6,10 @@ import {
   type VNode, cloneVNode, defineComponent, provide, shallowRef, useTemplateRef
 } from 'vue'
 
-import { of }                      from '../../../lib/shared/drawing/paint.ts'
-import { type Field, fieldsOf }    from '../../../lib/shared/sandbox/fields.ts'
-import type { Provenance, Visual } from '../../../lib/shared/sandbox/schemas.ts'
-import { opening }                 from '../openings/openings.tsx'
+import { of }                         from '../../../lib/shared/drawing/paint.ts'
+import { type Field, fieldsOf }       from '../../../lib/shared/sandbox/fields.ts'
+import { type Provenance, stampedOf } from '../../../lib/shared/sandbox/schemas.ts'
+import { opening }                    from '../openings/openings.tsx'
 
 /**
  * How far from the words of the line a table folds shut on an open stamp's
@@ -147,14 +147,6 @@ function reaches(root: HTMLElement | null, row: HTMLElement | null): boolean {
 }
 
 /**
- * The visual a stamp stands beneath, read from what the build records of every
- * visual the site places, or nothing for a drawing the build records as no
- * visual, which the sandbox's cabinet is.
- */
-const visualOf = (built: Provenance, key: string): Visual | undefined =>
-  built.visuals.find(each => each.key === key)
-
-/**
  * The stamp beneath a visual: the commit the build read beside the benchmark
  * disk, at rest on the line beneath the visual, which turns over once a mouse
  * has rested on it for the pause `PAUSES.hold` names, or once it is pressed
@@ -174,7 +166,7 @@ const Stamp = defineComponent({
   setup(props) {
     const { theme } = useData<{ provenance: Provenance }>()
     const built     = theme.value.provenance
-    const fields    = fieldsOf(built, visualOf(built, props.name)!)
+    const fields    = fieldsOf(built, stampedOf(built.visuals, props.name)!)
     const short     = built.commit.slice(0, 7)
     const root      = useTemplateRef<HTMLElement>('root')
     const row       = useTemplateRef<HTMLElement>('row')
@@ -216,25 +208,26 @@ const Stamp = defineComponent({
 })
 
 /**
- * The stamp on a line of its own beneath a visual that sets no values line, or
- * nothing beneath a drawing the build records as no visual, under the name
- * `STAMP` registers, which the renderer sets after each drawing a page embeds.
+ * The stamp on a line of its own beneath a visual reading data that sets no
+ * values line, or nothing beneath a visual reading none and a drawing the
+ * build records as no visual, under the name `STAMP` registers, which the
+ * renderer sets after each drawing a page embeds.
  */
 export const StampLine = defineComponent({
   props : { name: { required: true, type: String } },
   setup : props => {
     const { theme } = useData<{ provenance: Provenance }>()
-    const recorded  = visualOf(theme.value.provenance, props.name) !== undefined
-    return () => recorded ? <span class={PARTS().line()} data-stamp-line=''><Stamp lined name={props.name} /></span> : null
+    const stamps    = stampedOf(theme.value.provenance.visuals, props.name) !== undefined
+    return () => stamps ? <span class={PARTS().line()} data-stamp-line=''><Stamp lined name={props.name} /></span> : null
   }
 })
 
 /**
- * A drawing the site places, marked with its key, beside its stamp, which
- * stands at the end of the values line the drawing sets, or on a line of its
- * own beneath it where it sets none. A section's drawing takes the section's
- * words in, the drawing a page closes on takes the page it closes, and the
- * drawing itself takes whatever else is set on the figure.
+ * A drawing the site places, marked with its key, beside its stamp where it
+ * reads data, which stands at the end of the values line the drawing sets, or
+ * on a line of its own beneath it where it sets none. A section's drawing
+ * takes the section's words in, the drawing a page closes on takes the page it
+ * closes, and the drawing itself takes whatever else is set on the figure.
  */
 export const Figure = defineComponent({
   inheritAttrs : false,
@@ -246,11 +239,11 @@ export const Figure = defineComponent({
   slots : WORDS,
   setup : (props, { attrs, slots }) => {
     const { theme } = useData<{ provenance: Provenance }>()
-    const visual    = visualOf(theme.value.provenance, props.name)
+    const visual    = stampedOf(theme.value.provenance.visuals, props.name)
     if (visual) provide(STAMPED, () => <Stamp name={props.name} />)
     return () => {
       const drawn = opening(props.name, { at: props.at, of: props.of, words: slots.default })
-      return [drawn && cloneVNode(drawn, { ...attrs, 'data-visual': props.name }), visual?.valued ? null : <StampLine name={props.name} />]
+      return [drawn && cloneVNode(drawn, { ...attrs, 'data-visual': props.name }), visual && !visual.valued ? <StampLine name={props.name} /> : null]
     }
   }
 })

@@ -48,15 +48,17 @@
   /* The list's staff stands in place of the rule the footnote plugin writes ahead of the list. */
   .footnotes-sep { display: none; }
 
-  /* One staff of the citation's hue runs down the whole list on the page's ground, from a bead at its
-     head, and the list's label flies from the staff as a flag in the hue. */
+  /* One staff of the citation's hue runs down the whole list, from a bead at its head, and the list's
+     label flies from the staff as a flag in the hue. Over the front page's water the list stands on
+     the sheer surface the widgets there lay, so the water shows beneath it. */
   .footnotes {
     position    : relative;
     margin-top  : var(--tm-space-64);
     border-left : var(--tm-pennant-staff) solid var(--tm-cite);
     font-size   : var(--tm-text-14\.5);
     color       : var(--tm-ink);
-    background  : var(--tm-page);
+
+    .VPHome & { background: var(--tm-sheer, var(--tm-page)); }
 
     &::before {
       content     : 'Sources cited';

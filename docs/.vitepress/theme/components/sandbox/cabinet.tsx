@@ -5,7 +5,7 @@ import { defineComponent, onMounted, shallowRef, useTemplateRef, watch } from 'v
 
 import * as cabinet                        from '../../../lib/shared/sandbox/cabinet.ts'
 import type { Replayed }                   from '../../../lib/shared/sandbox/replay.ts'
-import type { Provenance, Visual }         from '../../../lib/shared/sandbox/schemas.ts'
+import type { Provenance, Stamped }        from '../../../lib/shared/sandbox/schemas.ts'
 import { type Held, drawerOf, fill, rise } from './drawer.tsx'
 import { glass }                           from './glass.tsx'
 import { type Reading, readingOf }         from './readout.tsx'
@@ -39,7 +39,7 @@ export const Cabinet = defineComponent({
     const replayed          = shallowRef<Replayed | null>(null)
     const reading           = (): Reading => readingOf(theme.value, replayed.value)
     const drawers           = cabinet.drawersOf(reading().visuals)
-    const holding           = (visual: Visual): string => drawers.find(each => each.visuals.includes(visual))!.key
+    const holding           = (visual: Stamped): string => drawers.find(each => each.visuals.includes(visual))!.key
     const named             = reading().visuals.find(visual => visual.key === params.value?.[cabinet.LIFTED])
     const first             = named ?? reading().visuals[0]!
     const box               = useTemplateRef<HTMLElement>('box')

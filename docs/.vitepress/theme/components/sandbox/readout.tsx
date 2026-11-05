@@ -3,12 +3,12 @@ import { tv }                          from 'tailwind-variants/lite'
 import { type DefaultTheme, withBase } from 'vitepress'
 import type { VNode }                  from 'vue'
 
-import { figures }                                   from '../../../lib/shared/common/listed.ts'
-import * as cabinet                                  from '../../../lib/shared/sandbox/cabinet.ts'
-import { blobOf, fieldsOf, markOf }                  from '../../../lib/shared/sandbox/fields.ts'
-import { type Replayed, findingsOf }                 from '../../../lib/shared/sandbox/replay.ts'
-import { type Provenance, type Visual, readingData } from '../../../lib/shared/sandbox/schemas.ts'
-import { chip, mark, sourced }                       from './pieces.tsx'
+import { figures }                                    from '../../../lib/shared/common/listed.ts'
+import * as cabinet                                   from '../../../lib/shared/sandbox/cabinet.ts'
+import { blobOf, fieldsOf, markOf }                   from '../../../lib/shared/sandbox/fields.ts'
+import { type Replayed, findingsOf }                  from '../../../lib/shared/sandbox/replay.ts'
+import { type Provenance, type Stamped, readingData } from '../../../lib/shared/sandbox/schemas.ts'
+import { chip, mark, sourced }                        from './pieces.tsx'
 
 /**
  * The glass's words: its rows sharing the cabinet's grid, so every word and
@@ -49,7 +49,7 @@ export interface Reading {
   built    : Provenance
   replayed : Replayed | null
   titles   : ReadonlyMap<string, string>
-  visuals  : readonly Visual[]
+  visuals  : readonly Stamped[]
 }
 
 /**
@@ -66,9 +66,9 @@ const row = (word: string, ...values: VNode[]): VNode => (
 /**
  * The commit the build read, then every data file the visual reads, each a
  * chip carrying its source's mark, then the release whose tars feed that
- * file, each where the visual has one.
+ * file, where the file records one.
  */
-const facts = (visual: Visual, built: Provenance): VNode[] => fieldsOf(built, visual).map(each => {
+const facts = (visual: Stamped, built: Provenance): VNode[] => fieldsOf(built, visual).map(each => {
   if (each.word === 'Commit') {
     return row(each.word, <a class={PARTS.commit()} href={each.href} title={each.title}>{each.label}</a>)
   }
@@ -86,7 +86,7 @@ const facts = (visual: Visual, built: Provenance): VNode[] => fieldsOf(built, vi
  *   visual  : The visual on the glass.
  *   reading : What the glass reads.
  */
-export const readout = (visual: Visual, { built, replayed, titles, visuals }: Reading): VNode[] => [
+export const readout = (visual: Stamped, { built, replayed, titles, visuals }: Reading): VNode[] => [
   <p class={PARTS.place()}>
     <span class={PARTS.at()} data-at=''>{`${figures(visuals.indexOf(visual) + 1)} of ${visuals.length}`}</span>
     <span class={PARTS.where()}>{cabinet.placeOf(visual, titles)}</span>

@@ -14,8 +14,8 @@ export type Datum = keyof typeof lineage
 export type Lineal = (typeof lineage)[Datum]
 
 /**
- * Where the site's build stands, which every visual's stamp names: the commit
- * its code was read at and the repository it lives in.
+ * Where the site's build stands, which the stamp of every visual reading data
+ * names: the commit its code was read at and the repository it lives in.
  */
 export interface Provenance {
   commit     : string
@@ -90,11 +90,33 @@ export function pointsOf(value: unknown): number {
 }
 
 /**
+ * A visual reading at least one file of `DATA`, which a stamp stands beneath
+ * and the sandbox lists.
+ */
+export type Stamped = Visual & { data: readonly [Datum, ...Datum[]] }
+
+/**
+ * Whether `visual` reads at least one file of `DATA`.
+ */
+export const stamped = (visual: Visual): visual is Stamped => visual.data.length > 0
+
+/**
  * The visuals that read data, in the order a reader meets them on the site,
- * which is the sandbox's view of every visual the build places.
+ * which is the sandbox's view of every visual the build places and the ones
+ * a stamp stands beneath.
  *
  * Args:
  *   visuals: Every visual the build places.
  */
-export const readingData = (visuals: readonly Visual[]): Visual[] =>
-  visuals.filter(visual => visual.data.length > 0)
+export const readingData = (visuals: readonly Visual[]): Stamped[] => visuals.filter(stamped)
+
+/**
+ * The visual reading data that `visuals` holds under `key`, or nothing for a
+ * visual reading none and for a key no visual takes.
+ *
+ * Args:
+ *   visuals : Every visual the build places.
+ *   key     : The opening's or the drawing's name.
+ */
+export const stampedOf = (visuals: readonly Visual[], key: string | undefined): Stamped | undefined =>
+  readingData(visuals).find(visual => visual.key === key)

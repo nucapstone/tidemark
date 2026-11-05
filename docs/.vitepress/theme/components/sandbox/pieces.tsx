@@ -34,9 +34,8 @@ const CHIP = tv({
 
 /**
  * The mark each finding takes, its hue the finding's own: the gauge's celadon
- * for the station catalog, the datum's sand for the code, the reading's
- * seacaller for a match, the ink for a difference, and a dashed ring where no
- * replay ran.
+ * for the station catalog, the reading's seacaller for a match, the ink for a
+ * difference, and a dashed ring where no replay ran.
  */
 const MARK = tv({
   base: 'size-15 flex-none stroke-1.5',
@@ -44,7 +43,6 @@ const MARK = tv({
   variants: {
     mark: {
       catalog : 'veil-celadon-shown/24 stroke-celadon-shown',
-      code    : 'veil-cashmere-shown/16 stroke-cashmere-shown',
       differs : 'pen-ink',
       matched : 'veil-seacaller-shown/24 stroke-seacaller-shown',
       none    : 'pen-muted-shown'
@@ -54,13 +52,11 @@ const MARK = tv({
 
 /**
  * The drawing of each finding's mark: a ring for a match, a struck ring for a
- * difference, a diamond for the station catalog, a square for a visual reading
- * no file written from a table the package ships, and a dashed ring where no
+ * difference, a diamond for the station catalog, and a dashed ring where no
  * replay ran.
  */
 const MARKS: Readonly<Record<Found['mark'], () => VNode>> = {
   catalog : () => <path d='M8 1.8 14.2 8 8 14.2 1.8 8Z' />,
-  code    : () => <path d='M2.5 2.5h11v11h-11Z' />,
   differs : () => <g><circle cx={8} cy={8} r={6.2} /><path d='M4.2 11.8 11.8 4.2' /></g>,
   matched : () => <circle cx={8} cy={8} r={6.2} />,
   none    : () => <circle class='dash-gap' cx={8} cy={8} r={6.2} />

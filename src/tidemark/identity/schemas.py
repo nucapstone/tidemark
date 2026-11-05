@@ -689,8 +689,9 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     sheer: Mix
     """
-    The surface each widget on the front page lays over the water, which
-    lets the water show through beneath its words and marks.
+    The surface each widget and the list of sources on the front page lay
+    over the water, which lets the water show through beneath their words
+    and marks.
     """
 
     shown: frozendict[str, Mark]
