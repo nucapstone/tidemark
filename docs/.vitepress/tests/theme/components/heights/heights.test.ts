@@ -55,7 +55,8 @@ describe('the pass heights widget', () => {
     expect(widget.findAll('[data-dropped]')).toHaveLength(0)
     await pick(optionsIn(widget)[1]!)
     await reducing()
-    expect(widget.findAll('[data-dropped]').length).toBeGreaterThan(0)
+    expect(widget.findAll('svg[aria-label]').map(drawing => drawing.find('[data-dropped]').exists()))
+      .toStrictEqual([true, true])
     expect(widget.find('.veil-toronto-shown\\/16').exists()).toBe(true)
   })
 

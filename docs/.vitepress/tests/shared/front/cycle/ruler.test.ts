@@ -82,8 +82,11 @@ describe('the ruler’s days', () => {
 })
 
 describe('the ruler at each moment', () => {
-  it('rests its stems, pins, and numbers on declared opacities', () => {
-    const written = markup.elementsIn(RULER.marks({})).flatMap(({ node }) =>
+  it.each([
+    { moment: {},                            standing: 'at rest' },
+    { moment: { pointed: NETWORK.most[0]! }, standing: 'with a place pointed at' }
+  ])('stands its stems, pins, and numbers on declared opacities $standing', ({ moment }) => {
+    const written = markup.elementsIn(RULER.marks(moment)).flatMap(({ node }) =>
       node.props.filter(prop => prop.name.endsWith('opacity')).map(prop => markup.attributeOf(node, prop.name)!))
     expect(written.length).toBeGreaterThan(0)
     expect(written.filter(one => !one.startsWith('var(--tm-opacity-'))).toStrictEqual([])

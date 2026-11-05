@@ -27,7 +27,7 @@ const OPACITY = /opacity$/u
  * A property that sets how large a box stands about its center or where it
  * stacks, each a step of a declared scale.
  */
-const STEPPED = /^(?:--tw-scale-[xyz]|scale|z-index)$/u
+const STEPPED = /^(?:--tm-closed|--tm-spread|--tw-scale-[xyz]|scale|z-index)$/u
 /**
  * A length or a time of nothing, which needs no declared value.
  */

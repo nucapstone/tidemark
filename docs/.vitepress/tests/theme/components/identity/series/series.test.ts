@@ -112,6 +112,15 @@ describe('the nib partway along a line', () => {
   })
 })
 
+describe('the nib partway along a line', () => {
+  test('writes no coordinate past the places a drawing rounds to while the pen is partway', async () => {
+    const widget = mount(Series)
+    await widget.find('[role=switch]').trigger('click')
+    await framed(WIDGETS.series.lift / 2)
+    expect(overfineOn(widget)).toStrictEqual([])
+  })
+})
+
 describe('drawing every line again', () => {
   test('draws every line shown again one after another, in the series order', async () => {
     const widget = mount(Series)

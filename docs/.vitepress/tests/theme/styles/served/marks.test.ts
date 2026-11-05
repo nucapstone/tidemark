@@ -10,7 +10,11 @@ describe('the opacities a page sets on its marks', () => {
       + '<path opacity="0.4"></path></g>', refused: ['0.4', '0.4', '0.4'] },
     { given: 'a run stepping through two values', markup: '<g><path opacity="0.4"></path><path opacity="0.5"></path>'
       + '<path opacity="0.4"></path></g>', refused: ['0.4', '0.5', '0.4'] },
-    { given: 'a literal in a style attribute', markup: '<p style="opacity: 0.4"></p>', refused: ['0.4'] }
+    { given: 'a literal in a style attribute', markup: '<p style="opacity: 0.4"></p>', refused: ['0.4'] },
+    { given: 'three tags at one value each', markup: '<g><path opacity="0.2"></path><rect opacity="0.3"></rect>'
+      + '<circle opacity="0.4"></circle></g>', refused: ['0.2', '0.3', '0.4'] },
+    { given: 'three nested parents at one value each', markup: '<g><path opacity="0.2"></path><g>'
+      + '<path opacity="0.3"></path><g><path opacity="0.4"></path></g></g></g>', refused: ['0.2', '0.3', '0.4'] }
   ])('refuses $given', ({ markup, refused }) => {
     expect(flatOpacitiesIn(markup)).toStrictEqual(refused)
   })

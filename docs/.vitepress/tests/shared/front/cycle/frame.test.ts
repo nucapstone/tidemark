@@ -1,7 +1,6 @@
 import { fixed, smoothstep, xy } from '@tidemark/kit/drawing'
 import { describe, expect, it }  from 'vitest'
 
-import { opacityOf } from '../../../../lib/shared/drawing/paint.ts'
 import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
 import { Frame }    from '../../../../lib/shared/front/cycle/frame.ts'
 import { Layout }   from '../../../../lib/shared/front/cycle/layout.ts'
@@ -113,7 +112,7 @@ describe('the frame for a place pointed at', () => {
     expect(ink(frame.dots).filter(([, opacity]) => opacity === undefined))
       .toStrictEqual([[POINTED.station, undefined]])
     expect(new Set(ink(frame.rings).filter(([station]) => station !== POINTED.station).map(([, opacity]) => opacity)))
-      .toStrictEqual(new Set([opacityOf(SETTLING.marks.dim)]))
+      .toStrictEqual(new Set(['var(--tm-opacity-22)']))
   })
 
   it('draws every ring settled, holding the cycle it was running, and says what the card says of the place', () => {

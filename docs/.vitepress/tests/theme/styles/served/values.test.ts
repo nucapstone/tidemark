@@ -81,6 +81,12 @@ describe('the scales and stacking orders a sheet reads', () => {
       .toStrictEqual(['--tw-scale-x: 33%', 'scale: 1', 'scale: 1.5', 'scale: 1.5', 'z-index: -1', 'z-index: 7', 'z-index: 7'])
   })
 
+  it('reads the step a mark hands its keyframes, but no declared one', () => {
+    expect(Sheet.read('.a { --tm-closed: 0.56; --tm-spread: 2.41 } '
+                    + '.b { --tm-closed: var(--tm-scale-55); --tm-spread: var(--tm-scale-240) }').literals.toSorted())
+      .toStrictEqual(['--tm-closed: 0.56', '--tm-spread: 2.41'])
+  })
+
   it('reads a scale a keyframe writes out, but no declared one and no other length a keyframe carries', () => {
     const framed = '@keyframes a { from { scale: var(--tm-scale-100); stroke-dashoffset: 1px } to { scale: 1.2 } }'
     expect(new Set(Sheet.read(framed).literals)).toStrictEqual(new Set(['scale: 1', 'scale: 1.2']))

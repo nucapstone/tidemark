@@ -127,9 +127,9 @@ describe('the strip in motion', () => {
 })
 
 describe('the strip at rest', () => {
-  it('draws its chain on a declared opacity', () => {
-    const [chain] = markup.partsOf(DRAWN, strip.hook('chain'))
-    expect(markup.attributeOf(chain!, 'opacity')).toBe('var(--tm-opacity-90)')
+  it.each(['beam', 'chain', 'lit'] as const)('draws its %s on a declared opacity', name => {
+    const [part] = markup.partsOf(DRAWN, strip.hook(name))
+    expect(markup.attributeOf(part!, 'opacity')).toMatch(/^var\(--tm-opacity-\d+\)$/u)
   })
 
   it('reaches the same frame by advancing the readings alone as by drawing every moment', () => {
