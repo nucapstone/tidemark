@@ -12,6 +12,13 @@ authors:
 cff-version     : 1.2.0
 license         : MIT
 message         : If you use this work, cite it as below.
+references:
+  - authors:
+      - name : OpenStreetMap contributors
+    license : ODbL-1.0
+    title   : Coastlines
+    type    : database
+    url     : https://osmdata.openstreetmap.de/data/coastlines.html
 repository-code : https://github.com/nucapstone/tidemark
 title           : Tidemark
 type            : software

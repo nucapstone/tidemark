@@ -88,10 +88,13 @@ class ParityCheck(Check):
     citation's order.
 
     The manifest's license is an expression naming the MIT license the code
-    is under ahead of the SIL Open Font License the shipped faces are under,
-    so the citation file's license is compared with that first term, and the
-    title of `LICENSE.md` with the same term followed by `License`, which is
-    SPDX's full name for the MIT license.
+    is under ahead of the SIL Open Font License the shipped faces are under
+    and the Open Database License the example pass's distances to the coast
+    are under, so the citation file's license is compared with that first
+    term, and the title of `LICENSE.md` with the same term followed by
+    `License`, which is SPDX's full name for the MIT license. Each pattern
+    the manifest's `license-files` names is compared with the files it
+    matches in the checkout.
 
     The manifest's `requires-python` is compared with three values:
 
@@ -202,6 +205,23 @@ class ParityCheck(Check):
         Reads the README the manifest names, which every badge sits in.
         """
         return self.tree.read(self.readme)
+
+    @property
+    def licenses(self) -> list[Parity]:
+        """
+        Pairs each pattern the manifest's `license-files` names with the
+        same pattern where it matches a file in the checkout, the wheel
+        shipping each file it matches as a license text.
+        """
+        return [
+            Parity(
+                label   = f"pyproject.toml license-files {pattern} ↔ the checkout",
+                left    = pattern,
+                right   = pattern if any(Path().glob(pattern)) else "no such file",
+                subject = "license file"
+            )
+            for pattern in self.tree.pyproject["project"]["license-files"]
+        ]
 
     @property
     def pairs(self) -> list[Parity]:
@@ -356,6 +376,7 @@ class ParityCheck(Check):
             *self.actions,
             *self.badges,
             *self.faces,
+            *self.licenses,
             *self.runners
         ]
 
