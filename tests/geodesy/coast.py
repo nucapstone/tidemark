@@ -12,7 +12,7 @@ from common.coast    import SHORE, WEST, archived, ranged
 from common.services import Answered, Answering
 from datetime        import date
 from io              import BytesIO
-from numpy           import arcsin, array, concatenate, cos, radians, sin, zeros
+from numpy           import arcsin, array, concatenate, cos, full_like, linspace, radians, sin, zeros
 from numpy.random    import default_rng
 from polars          import DataFrame
 from pyproj          import Geod
@@ -236,6 +236,25 @@ def test_an_island_drawn_clockwise_holds_land_inside_it():
     )
 
     assert inside < 0 < outside
+
+
+def test_each_distance_is_rounded_to_the_millimeter(shore: Coastline):
+    """
+    Asserts that `measured` gives each position beside the straight shore
+    its distance rounded to `DECIMALS` places of a meter, a whole number
+    of millimeters within half a millimeter of the distance `Segments`
+    measures.
+    """
+    longitude = WEST + linspace(-0.05, 0.05, 41)
+    latitude  = full_like(longitude, 44.5)
+    measured  = shore.measured(
+        DataFrame({"latitude": latitude, "longitude": longitude})
+    )["coastline_distance"].to_numpy()
+    unrounded = shore.segments.distances(latitude, longitude)
+
+    assert (measured == measured.round(Coastline.DECIMALS)).all()
+    assert measured == approx(unrounded, abs=0.5 * 10**-Coastline.DECIMALS)
+    assert (measured != unrounded).any()
 
 
 @mark.parametrize(
