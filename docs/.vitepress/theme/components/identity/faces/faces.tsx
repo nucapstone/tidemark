@@ -20,7 +20,7 @@ const PARTS = tv({
     facts   : 'border-t border-t-rule pt-10',
     lead    : 'tm-card grid gap-10 px-16 pt-14 pb-12',
     letters : 'text-24/1.05',
-    name    : 'flex-1 truncate text-16 leading-1.25',
+    name    : 'flex-1 truncate text-16/1.25',
     said    : 'flex flex-wrap items-center justify-between gap-x-10 gap-y-6 text-quiet',
     sample  : 'text-fit-sample text-ink',
     tiles   : 'grid auto-cols-fr grid-flow-col gap-8 @max-460:grid-flow-row',
