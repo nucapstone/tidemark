@@ -149,6 +149,30 @@
             "task": {"forwards": true, "name": "data:excerpt"}
         },
         {
+            "name": "tidemark fetch coast",
+
+            "summary":
+                "Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.",
+
+            "usage": "tidemark fetch coast [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Download the newest coastline again, replacing the cut held, or keep the cut when osmdata's data has not changed since.",
+                "left"       : "Off",
+                "name"       : "--refresh",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:fetch:coast"}
+        },
+        {
             "name": "tidemark fetch gauges",
 
             "summary":
@@ -574,7 +598,7 @@
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
-                        "A distance in meters from the nearest coast, zero by default.",
+                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast.",
                     "left"       : "Default `0`",
                     "name"       : "--min-coast-distance-m",
                     "positional" : false,

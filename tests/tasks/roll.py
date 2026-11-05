@@ -718,7 +718,7 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
         ),
         param(
             {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
-            "0.4.0 and data/packs/ differ in coops.tar.zst",
+            "0.4.0 and data/packs/ differ in coast.tar.zst",
             id = "a tar missing"
         ),
         param(

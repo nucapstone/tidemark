@@ -147,6 +147,19 @@ def carried(**given: Any) -> Any:
     return sourced(Held.EXPERT, Level.L2, nullable=True, **given)
 
 
+def coastal() -> Any:
+    """
+    Declares the column holding a sample's distance to the OpenStreetMap
+    coastline, which `Coastline.measured` gives it.
+    """
+    return Field(
+        description = (
+            "The distance in meters to the nearest point of the OpenStreetMap "
+            "coastline, negative on the land side"
+        )
+    )
+
+
 def cycled() -> Any:
     """
     Declares the column naming the cycle a row belongs to, which a granule
@@ -338,7 +351,8 @@ class SampleSchema(PartSchema):
             "applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes"
         )
     )
-    crid: str = sourced(
+    coastline_distance : float = coastal()
+    crid               : str   = sourced(
         Held.ATTRIBUTE,
         Level.L2,
         description = (
@@ -364,7 +378,11 @@ class SampleSchema(PartSchema):
         nullable = True
     )
     distance_to_coast: float = carried(
-        description = "The distance in meters along the surface to the nearest coast"
+        description = (
+            "The distance in meters along the surface to the nearest coast, which the "
+            "files sign negative on the land side, although JPL D-56407 describes it "
+            "as zero over land (§4.1.5)"
+        )
     )
     file: str = Field(
         description = (
@@ -500,21 +518,23 @@ class SampleSchema(PartSchema):
         the quality, coast, and surface conditions `config` sets, each in
         the column the heights table reads it from.
 
+        Both levels read the coast from `coastline_distance`, which
+        `Coastline.measured` gives every sample from the one OpenStreetMap
+        coastline, negative on the land side of it, the side holding any
+        river upstream of where the coastline crosses its mouth. A coast
+        distance of zero therefore keeps every sample, and one above zero
+        keeps the samples at least that far out to sea.
+
         On Level 2, the height is the one `config` names, with the
         crossover correction added and the solid Earth tide, the pole tide,
         and the load tide taken out. JPL D-56407 computes the crossover
         correction without applying it to any height, and leaves the
         three tides in `ssh_karin` and `ssh_karin_2`, taking them out
-        only from the anomaly, and over land keeping only the load tide
-        in `ocean_tide_fes` (§4.1.3). Each tide moves the ground a gauge
-        stands on, so the gauge records none of them. No Level 3 file
-        carries the solid Earth tide or the pole tide to add back, so the
-        height holds the terms the Level 3 height holds. The file signs
-        `distance_to_coast`, negative on the land side of the coast, where
-        river and estuary water sits, and positive at sea, whereas JPL
-        D-56407 describes it as zero over land (§4.1.5). A coast distance
-        of zero therefore keeps every sample, and one above zero keeps the
-        samples at least that far out to sea.
+        only from the anomaly, and over land keeping only the load tide in
+        `ocean_tide_fes` (§4.1.3). Each tide moves the ground a gauge stands
+        on, so the gauge records none of them. No Level 3 file carries the
+        solid Earth tide or the pole tide to add back, so the height holds
+        the terms the Level 3 height holds.
 
         On Level 3, the height adds back to `ssha_unfiltered` the mean sea
         surface, the ocean tide, the dynamic atmospheric correction, and
@@ -532,9 +552,9 @@ class SampleSchema(PartSchema):
         CNES_CLS_2025, which AVISO publishes above WGS 84. A sample counts
         as good at a `quality_flag` of `good` or `eclipse`, the values 0
         and 3 the handbook recommends keeping (§2.5), whatever band `config`
-        names. The product carries no random error, distance to the coast,
-        or surface type, so those columns stay empty, and the editing that
-        set `quality_flag` already read the last two (§2.5).
+        names. The product carries no random error or surface type, so those
+        columns stay empty, and the editing that set `quality_flag` already
+        read the surface type (§2.5).
         """
         match level:
             case Level.L2:
@@ -550,11 +570,6 @@ class SampleSchema(PartSchema):
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
                         "quality"
                     ),
-                    (
-                        col("distance_to_coast") >= config.min_coast_distance_m
-                        if config.min_coast_distance_m
-                        else lit(True)
-                    ).alias("coast"),
                     (
                         col("ancillary_surface_classification_flag")
                         .is_in(config.surfaces)
@@ -573,11 +588,18 @@ class SampleSchema(PartSchema):
                     ).alias("height_ellipsoid"),
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(["good", "eclipse"]).alias("quality"),
-                    lit(None, Boolean).alias("coast"),
                     lit(None, Boolean).alias("surface")
                 ]
 
-        return [lit(level).alias("product"), *measures]
+        return [
+            lit(level).alias("product"),
+            *measures,
+            (
+                col("coastline_distance") >= config.min_coast_distance_m
+                if config.min_coast_distance_m
+                else lit(True)
+            ).alias("coast")
+        ]
 
 
 class TrackSchema(PartSchema):
@@ -715,6 +737,48 @@ class DistanceSchema(TableSchema):
         unique = [KEY, "pass_number"]
 
 
+class CoastSchema(TableSchema):
+    """
+    The coasts table, one row for each gauge holding a Level 2 Unsmoothed
+    sample within the search radius of it, comparing each sample's distance
+    to the OpenStreetMap coastline with the `distance_to_coast` the Level 2
+    file gives it.
+    """
+
+    difference_median: float = Field(
+        description = (
+            "The median in meters of the distance to the OpenStreetMap coastline "
+            "less the Level 2 file's distance to the coast"
+        )
+    )
+    difference_p90: float = Field(
+        description = (
+            "The 90th percentile in meters of the absolute difference between "
+            "the distance to the OpenStreetMap coastline and the Level 2 file's "
+            "distance to the coast"
+        )
+    )
+    samples: int = Field(
+        description = "The Level 2 Unsmoothed samples within the search radius",
+        ge          = 1
+    )
+    sides_differ: float = Field(
+        description = (
+            "The share of the samples one distance places on land and the other "
+            "at sea"
+        ),
+        in_range = (0, 1)
+    )
+    station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
+
+
 class CountSchema(TableSchema):
     """
     The counts table, one row for each gauge the station catalog holds,
@@ -822,7 +886,8 @@ class ExampleSchema(TableSchema):
         isin     = list(Surface),
         nullable = True
     )
-    cross_track_distance: float = Field(
+    coastline_distance   : float = coastal()
+    cross_track_distance : float = Field(
         description = (
             "The distance in meters from the satellite's nadir track, negative on "
             "its left side"
@@ -831,13 +896,6 @@ class ExampleSchema(TableSchema):
     distance: float = Field(
         description = "The distance in meters of the sample from the gauge",
         ge          = 0
-    )
-    distance_to_coast: float = Field(
-        description = (
-            "The distance in meters to the coast the Expert file gives the 2 km pixel "
-            "holding the sample, negative on the land side"
-        ),
-        nullable = True
     )
     height_ellipsoid: float = Field(
         description = (
@@ -1074,6 +1132,7 @@ class SelectionSchema(TableSchema):
         unique = [KEY, "product"]
 
 
+CoastFrame       = DataFrame[CoastSchema]
 CountFrame       = DataFrame[CountSchema]
 CrossingFrame    = DataFrame[CrossingSchema]
 CycleFrame       = DataFrame[CycleSchema]

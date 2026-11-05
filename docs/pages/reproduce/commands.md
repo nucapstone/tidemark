@@ -162,6 +162,36 @@ Compare a copy with the one the package ships without writing anything:
 mise run data:excerpt -- --check
 ```
 
+### `tidemark fetch coast`
+
+Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.
+
+The box holds every point within twice the reach a SWOT fetch keeps samples within, so the nearest point of the coastline to any sample it keeps lies inside it.
+
+osmdata rebuilds the coastline every day, so a fetch keeps the cut `data/coast/` holds and records the day of the OpenStreetMap data it was derived from, downloading the newest only under `--refresh`. A refresh keeps the cut when osmdata's data has not changed since. Where the directory holds no cut and `--refresh` is not set, it first seeds the cut from the newest release the repository has published that carries it, as `tidemark fetch geoid` seeds the grid, and downloads it only where the seed takes none. The download, which osmdata's mirror at www.osmdata.org serves, is the whole world's coastline, about a gigabyte, of which nothing but the cut is kept.
+
+Closes on `Fetched` or `Kept` beside the folder holding the cut, over a ledger naming the cut's file, its points, and the day of the data it was derived from, and exits 1 when osmdata's mirror refuses the request.
+
+```console
+tidemark fetch coast [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--refresh` | No value | Off | *Download the newest coastline again, replacing the cut held, or keep the cut when osmdata's data has not changed since* |
+
+Fetch the coastline where none is held:
+
+```bash
+mise run data:fetch:coast
+```
+
+Pass `--refresh` after `--` to replace the cut with osmdata's newest:
+
+```bash
+mise run data:fetch:coast -- --refresh
+```
+
 ### `tidemark fetch gauges`
 
 Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
@@ -282,7 +312,7 @@ For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track w
 
 Each pass kept in place of a part its source revised, a Level 2 file of another CRID or product counter or a Level 3 file the catalog lists under `reproc` where the part reads `forward`, is recorded in the `revisions.json` beside the file's `manifest.json`, beside the instant of the fetch and what showed the revision.
 
-It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. It then requests the passes every file lacks at once, under one bar counting them all, and brings the samples table up to date once they land. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
+It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. It then requests the passes every file lacks at once, under one bar counting them all, and brings the samples table up to date once they land. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass, and stops before listing any pass where `data/coast/` holds no coastline, which the samples table measures every sample's distance to the coast from, on an error naming the task that fetches it, which `data:fetch:swot` runs first.
 
 Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched new, replaced as revised, fetched again where any were, kept, and found empty, and the samples the table holds of the file. The fetch then closes on the page that explains the passes and, for `l2`, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
 
@@ -474,6 +504,7 @@ tidemark login usgs --check
 
 Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
+- `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
 - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS ERDDAP serves
 - `usgs.tar.zst`, every USGS gauge's manifest and ranges
@@ -556,7 +587,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--gnss-radius-m` | A whole number | Default `25000` | *The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it. NGL's long-running stations along the Maine coast agree on one vertical rate within their uncertainties, so the most certain station near a gauge stands for the land beneath it as well as the nearest does* |
 | `--gnss-span-years` | A number | Default `3.0` | *The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased* |
 | `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
-| `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
+| `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast* |
 | `--min-samples` | A whole number | Default `5` | *The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height* |
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |

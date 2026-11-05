@@ -8,6 +8,7 @@ check run over the edited copy.
 from pathlib  import Path
 from pydantic import BaseModel
 from re       import subn
+from tomllib  import loads
 from typing   import ClassVar, Self
 
 from tidemark.repo.checks import Check
@@ -82,7 +83,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/references.bib", "pyproject.toml"
     )
     """
-    The files and directories the checks read, relative to the checkout.
+    The files and directories the checks read beside the license texts,
+    relative to the checkout.
     """
 
     root: Path
@@ -106,10 +108,19 @@ class Copy(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def made(cls, checkout: Path, root: Path) -> Self:
         """
-        Copies each of `files` from `checkout` into `root`, keeping the mode
-        of each so a task file stays executable.
+        Copies each of `files` from `checkout` into `root`, beside each
+        license text the manifest's `license-files` matches there, keeping
+        the mode of each so a task file stays executable.
         """
-        for name in cls.files:
+        licensed = loads(
+            (checkout / "pyproject.toml").read_text(encoding="utf-8")
+        )["project"]["license-files"]
+        texts = [
+            path.relative_to(checkout)
+            for pattern in licensed
+            for path in checkout.glob(pattern)
+        ]
+        for name in [*cls.files, *texts]:
             (root / name).parent.mkdir(exist_ok=True, parents=True)
             (checkout / name).copy(root / name, preserve_metadata=True)
         return cls(root=root)

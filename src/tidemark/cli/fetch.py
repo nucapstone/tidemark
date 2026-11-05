@@ -1,6 +1,7 @@
 """
-Fetches each source's files into its directory under `data/`, one noun
-per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, the
+Fetches each source's files into its directory under `data/`, one
+noun per source. The `data:fetch:coast` task runs `tidemark fetch
+coast`, the `data:fetch:gauges` task runs `tidemark fetch gauges`, the
 `data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
 task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 `tidemark fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed
@@ -32,6 +33,7 @@ from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
 from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
+from tidemark.geodesy.coast      import Coastline
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -93,6 +95,58 @@ def awaited[T](
         return None
 
 
+def coast(*, refresh: bool = False) -> int:
+    """
+    Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`,
+    cut to the box around every gauge, which each SWOT sample's distance to
+    the coast is measured from.
+
+    The box holds every point within twice the reach a SWOT fetch keeps
+    samples within, so the nearest point of the coastline to any sample it
+    keeps lies inside it.
+
+    osmdata rebuilds the coastline every day, so a fetch keeps the cut
+    `data/coast/` holds and records the day of the OpenStreetMap data it
+    was derived from, downloading the newest only under `--refresh`. A
+    refresh keeps the cut when osmdata's data has not changed since. Where
+    the directory holds no cut and `--refresh` is not set, it first seeds
+    the cut from the newest release the repository has published that
+    carries it, as `tidemark fetch geoid` seeds the grid, and downloads it
+    only where the seed takes none. The download, which osmdata's mirror
+    at www.osmdata.org serves, is the whole world's coastline, about a
+    gigabyte, of which nothing but the cut is kept.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the cut, over a
+    ledger naming the cut's file, its points, and the day of the data it was
+    derived from, and exits 1 when osmdata's mirror refuses the request.
+
+    Args:
+        refresh: Download the newest coastline again, replacing the cut
+                 held, or keep the cut when osmdata's data has not changed
+                 since.
+
+    Examples:
+        Fetch the coastline where none is held:
+
+        ```bash
+        mise run data:fetch:coast
+        ```
+
+        Pass `--refresh` after `--` to replace the cut with osmdata's newest:
+
+        ```bash
+        mise run data:fetch:coast -- --refresh
+        ```
+    """
+    coastline = Coastline.over()
+
+    return downloaded(
+        fetch   = lambda: coastline.fetch(refresh=refresh),
+        refresh = refresh,
+        request = coastline
+    )
+
+
 def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
     """
     Asks at the terminal whether to fetch what `planned` lacks, below a
@@ -142,7 +196,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
 def downloaded(
     *,
     fetch   : Callable[[], bool],
-    request : GeoidGrid | MidasTable,
+    request : Coastline | GeoidGrid | MidasTable,
     refresh : bool = False
 ) -> int:
     """
@@ -902,8 +956,11 @@ def swot(
     every file lacks at once, under one bar counting them all, and brings
     the samples table up to date once they land. A fetch of every file from
     nothing downloads about 9 GB, most of it the Level 3 passes. It refuses
-    outright where a file provider such as iCloud Drive syncs `data/`, which
-    would upload every pass.
+    outright where a file provider such as iCloud Drive syncs `data/`,
+    which would upload every pass, and stops before listing any pass where
+    `data/coast/` holds no coastline, which the samples table measures every
+    sample's distance to the coast from, on an error naming the task that
+    fetches it, which `data:fetch:swot` runs first.
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
@@ -1007,6 +1064,9 @@ def swot(
             variant = variant
         )
 
+    table = Samples.over()
+    table.coastline.held()
+
     listings         = {Level.L2: partial(level2, variant=variant), Level.L3: level3}
     refused, planned = map(
         list,
@@ -1025,8 +1085,6 @@ def swot(
 
     if (code := declined(planned, shown, yes)) is not None:
         return code
-
-    table = Samples.over()
 
     with pool() as cores:
         failed = Planned.fetched(cores, planned, shown, table)
