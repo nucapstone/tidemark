@@ -112,10 +112,9 @@ function sourced(inline: Piece, mint: Core['Token']): void {
 
 /**
  * Sets the caption `docs:render` writes beneath a drawing drawn from data as
- * the line of its sources, which the sheet lays out under the rule the list
- * of sources at the foot of the page opens on: the label in small capitals,
- * then each source in the list beneath it, its number ahead of its name, each
- * number its footnote's own link.
+ * the line of its sources, which the sheet lays out under a short rule in the
+ * citation's hue: the label in small capitals, then each source in the list
+ * beneath it, its number ahead of its name, each number its footnote's own link.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.

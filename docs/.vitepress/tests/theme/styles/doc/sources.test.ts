@@ -42,11 +42,18 @@ const declarationsOf = (named: string): Declared[] => SHEET.rules
   .flatMap(rule => rule.declared)
 
 /**
- * The rule setting the list, and the rule setting the wash behind an entry
- * beside the rule setting the entry, each in the order the sheet sets them.
+ * The rules setting each back arrow and an entry's names at rest.
  */
-const LIST     = SHEET.rules.find(rule => rule.names('footnotes'))
-const [, WASH] = SHEET.rules.filter(rule => rule.names('footnote-item'))
+const ARROW  = SHEET.rules.find(rule => rule.names('footnote-backref'))
+const RIBBON = SHEET.rules.find(rule => rule.names('tm-source-who') && rule.states.length === 0)
+
+/**
+ * The rule setting the list beside the rule setting its label, and the rule
+ * setting an entry beside the rule setting the wash behind it, each in the order
+ * the sheet sets them.
+ */
+const [LIST, LABEL] = SHEET.rules.filter(rule => rule.names('footnotes'))
+const [ITEM, WASH]  = SHEET.rules.filter(rule => rule.names('footnote-item'))
 
 /**
  * The rules setting what shows on an entry a reader jumps to.
@@ -104,10 +111,6 @@ describe('the list of sources', () => {
     expect(values.spaces).toContain(24)
   })
 
-  it.each(['tm-source-quote', 'tm-source-stop'])('keeps each %s out of view, taking no room', name => {
-    expect(SHEET.declaredFor(name).display?.values).toStrictEqual(['none'])
-  })
-
   it('stands the title on a line of its own', () => {
     expect(SHEET.declaredFor('tm-source-title').display?.types).toStrictEqual(['block', 'flow'])
   })
@@ -139,6 +142,31 @@ describe('the back arrow to the citation a reader followed', () => {
       .filter(rule => rule.attributes.some(one => one.name === 'aria-current'))
     expect(marked.flatMap(rule => rule.declared.map(one => [one.name, one.reads])))
       .toStrictEqual([['color', ['--tm-page']], ['background', ['--tm-cite']]])
+  })
+})
+
+describe('what holds each rule of the list', () => {
+  it('isolates each entry, so the wash beneath its words stands above the list’s ground', () => {
+    expect(ITEM!.setting.isolation?.values).toStrictEqual(['isolate'])
+  })
+
+  it('makes each back arrow a box, so its room applies', () => {
+    expect(ARROW!.setting.display?.types).toStrictEqual(['inline', 'flow-root'])
+  })
+
+  it('sets the words in ink and the arrows in the hue, the roles the contrast is held to', () => {
+    expect([LIST!.setting.color?.reads, ARROW!.setting.color?.reads])
+      .toStrictEqual([['--tm-ink'], ['--tm-cite']])
+  })
+
+  it('flies the names as a box on the wash, cut to the pieced swallowtail', () => {
+    const { background, display, 'clip-path': cut } = RIBBON!.setting
+    expect([display?.types, background?.reads, cut?.reads])
+      .toStrictEqual([['inline', 'flow-root'], ['--tm-cite-wash'], ['--tm-pennant-pieced']])
+  })
+
+  it('sizes the label by no value a browser may lack, so it stays shrunk to its words', () => {
+    expect(LABEL!.setting['inline-size']?.reads).toStrictEqual([])
   })
 })
 

@@ -4,14 +4,14 @@ import { type Core, type Piece, enclosed, spanned, text } from './tokens.ts'
 
 /**
  * The classes of the parts of an entry in the list of sources, meaning the
- * names and the year, the title between its marks, the venue with its volume
- * and pages, the address, each stop that closes one of them, and the arrows back
- * to the entry's citations, which the sheet sets in slots of their own.
+ * names and the year, the title, the venue with its volume and pages, the
+ * address, and the arrows back to the entry's citations, which the sheet sets in
+ * slots of their own, and the quotation marks and stops between them, which stay
+ * in the text a reader copies and out of view.
  */
 const SOURCE_ISSUE = 'tm-source-issue'
 const SOURCE_LINK  = 'tm-source-link'
-const SOURCE_QUOTE = 'tm-source-quote'
-const SOURCE_STOP  = 'tm-source-stop'
+const SOURCE_MARK  = 'visually-hidden'
 const SOURCE_TITLE = 'tm-source-title'
 const SOURCE_VENUE = 'tm-source-venue'
 const SOURCE_WAYS  = 'tm-source-ways'
@@ -21,19 +21,25 @@ const SOURCE_WHO   = 'caps tm-source-who'
  * The stop closing the names and the year a definition opens on, which
  * `tidemark.citations` writes ahead of the rest of its words.
  */
-const YEAR_STOP = /(?<=\s\d{4}[a-z]?)\.\s/u
+const YEAR_STOP = /(?<=\s\d{4})\.\s/u
 
 /**
  * The end of a quoted title, its closing mark, which `tidemark.citations` writes
- * after a period unless the title closes on a mark of its own, and the space or
- * the end of the text after it.
+ * after a period unless the title closes on a mark of its own, and the space
+ * after it.
  */
-const TITLE_END = /(?:\.|(?<=[?!]))"(?:\s+|$)/u
+const TITLE_END = /(?:\.|(?<=[?!]))"\s+/u
 
 /**
  * Whether `token` is one of the arrows back to an entry's citations.
  */
 const isArrow = (token?: Piece): boolean => token?.type === 'footnote_anchor'
+
+/**
+ * Whether `pieces` past an address hold nothing but the stop the form closes on.
+ */
+const isClosing = (pieces: Piece[]): boolean =>
+  ['', '.'].includes(pieces.map(piece => piece.content).join(''))
 
 /**
  * Pieces cut around a mark in their text, which may already be parted by the
@@ -98,26 +104,26 @@ function venued(pieces: Piece[], level: number, mint: Core['Token']): Piece[] {
  * any other form than the one `tidemark.citations` writes as it stands.
  */
 function parted(children: Piece[], mint: Core['Token']): Piece[] {
-  const who   = cutAt(children, YEAR_STOP, mint)
-  const title = who?.after[0]?.content.startsWith('"') ? cutAt(who.after, TITLE_END, mint) : undefined
-  const opens = title?.after.findIndex(child => child.type === 'link_open') ?? -1
-  if (!who || !title || opens === -1) return children
+  const who    = cutAt(children, YEAR_STOP, mint)
+  const title  = who?.after[0]?.content.startsWith('"') ? cutAt(who.after, TITLE_END, mint) : undefined
+  const opens  = title?.after.findIndex(child => child.type === 'link_open') ?? -1
+  const closes = title?.after.findLastIndex(child => child.type === 'link_close') ?? -1
+  const stop   = title?.after.slice(closes + 1) ?? []
+  if (!who || !title || opens === -1 || !isClosing(stop)) return children
   const { level } = children[0]!
   const span      = (name: string, pieces: Piece[]): Piece[] => enclosed(name, pieces, level, mint)
-  const mark      = (name: string, content: string): Piece[] => spanned(name, content, level, mint)
+  const mark      = (content: string): Piece[] => spanned(SOURCE_MARK, content, level, mint)
   const space     = (): Piece => text(' ', level, mint)
-  const closes    = title.after.findLastIndex(child => child.type === 'link_close')
-  const stop      = title.after.slice(closes + 1)
   const quoted    = title.ahead[0]!
   quoted.content  = quoted.content.slice(1)
   return [
-    ...span(SOURCE_WHO, [...who.ahead, ...mark(SOURCE_STOP, who.mark)]),
+    ...span(SOURCE_WHO, [...who.ahead, ...mark(who.mark)]),
     space(),
-    ...span(SOURCE_TITLE, [...mark(SOURCE_QUOTE, '"'), ...title.ahead, ...mark(SOURCE_QUOTE, title.mark)]),
+    ...span(SOURCE_TITLE, [...mark('"'), ...title.ahead, ...mark(title.mark)]),
     space(),
     ...venued(title.after.slice(0, opens), level, mint),
     ...span(SOURCE_LINK, title.after.slice(opens, closes + 1)),
-    ...stop.length > 0 ? span(SOURCE_STOP, stop) : []
+    ...stop.length > 0 ? span(SOURCE_MARK, stop) : []
   ]
 }
 

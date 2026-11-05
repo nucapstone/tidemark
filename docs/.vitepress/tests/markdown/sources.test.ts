@@ -14,6 +14,12 @@ const site = await renderer(markdownRules)
 const part = (name: string): string => `<span class="tm-source-${name}">`
 
 /**
+ * The opening of the span holding a quotation mark or a stop, which stays in
+ * the text a reader copies and out of view.
+ */
+const HIDDEN = '<span class="visually-hidden">'
+
+/**
  * The opening of the span holding an entry's names and year, set in small
  * capitals.
  */
@@ -22,7 +28,7 @@ const WHO = '<span class="caps tm-source-who">'
 /**
  * The title `T` between its marks, each mark a span of its own.
  */
-const TITLE = `${part('title')}${part('quote')}&quot;</span>T${part('quote')}.&quot;</span></span>`
+const TITLE = `${part('title')}${HIDDEN}&quot;</span>T${HIDDEN}.&quot;</span></span>`
 
 /**
  * The address `https://a.org` in the span holding it.
@@ -59,37 +65,37 @@ const VENUES = [
     'a publisher',
     'A 2025. "T." *P*. <https://a.org>.',
     `<em>P</em>${part('issue')}.</span>`,
-    `${part('stop')}.</span>`
+    `${HIDDEN}.</span>`
   ],
   [
     'a version ahead of a publisher',
     'A 2025. "T." Version 3. *P*. <https://a.org>.',
     `Version 3. <em>P</em>${part('issue')}.</span>`,
-    `${part('stop')}.</span>`
+    `${HIDDEN}.</span>`
   ],
   [
     'a version alone',
     'A 2025. "T." Version 3.6.0. <https://a.org>.',
     `${part('issue')}Version 3.6.0.</span>`,
-    `${part('stop')}.</span>`
+    `${HIDDEN}.</span>`
   ]
 ]
 
 describe('the parts of a definition', () => {
   it.each(VENUES)('sets the names and the year, the title, %s, and the address', (_, definition, venue, stop) => {
     expect(entry(definition)).toBe(
-      `${WHO}A 2025${part('stop')}.</span></span> ${TITLE} ${part('venue')}${venue}</span> ${ADDRESS}${stop}`
+      `${WHO}A 2025${HIDDEN}.</span></span> ${TITLE} ${part('venue')}${venue}</span> ${ADDRESS}${stop}`
     )
   })
 
   it('sets a product with neither a version nor a publisher with no venue', () => {
     expect(entry('A 2025. "T." <https://a.org>.'))
-      .toBe(`${WHO}A 2025${part('stop')}.</span></span> ${TITLE} ${ADDRESS}${part('stop')}.</span>`)
+      .toBe(`${WHO}A 2025${HIDDEN}.</span></span> ${TITLE} ${ADDRESS}${HIDDEN}.</span>`)
   })
 
   it.each(['?', '!'])('keeps the %s a title closes on as one of the title’s words', mark => {
     expect(entry(`A 2025. "Is T${mark}" <https://a.org>.`))
-      .toContain(`${part('quote')}&quot;</span>Is T${mark}${part('quote')}&quot;</span></span>`)
+      .toContain(`${HIDDEN}&quot;</span>Is T${mark}${HIDDEN}&quot;</span></span>`)
   })
 
   it.each([
@@ -97,9 +103,15 @@ describe('the parts of a definition', () => {
     ['no quoted title', 'A 2025. T. <https://a.org>'],
     ['a title never closed', 'A 2025. "T. <https://a.org>'],
     ['no address', 'A 2025. "T." *J* 1.'],
-    ['nothing past its title', 'A 2025. "T."']
+    ['nothing past its title', 'A 2025. "T."'],
+    ['words past its address', 'A 2025. "T." <https://a.org>. Accessed 2024.'],
+    ['a line broken ahead of its address', 'A 2025. "T."\n    <https://a.org>.']
   ])('leaves a definition with %s as the page wrote it', (_, definition) => {
     expect(entry(definition)).not.toContain('tm-source')
+  })
+
+  it('leaves a paragraph outside the list of sources as the page wrote it', () => {
+    expect(md.render('A 2025. "T." <https://a.org>.\n')).not.toContain('tm-source')
   })
 })
 

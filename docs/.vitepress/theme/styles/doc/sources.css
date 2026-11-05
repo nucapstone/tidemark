@@ -61,7 +61,7 @@
     &::before {
       content     : 'Sources cited';
       display     : block;
-      inline-size : var(--tm-pennant-whole);
+      inline-size : fit-content;
       height      : var(--tm-pennant-caption);
       padding     : var(--tm-pennant-caption-inset) calc(var(--tm-space-8) + var(--tm-pennant-cut)) 0 var(--tm-space-8);
       box-sizing  : border-box;
@@ -147,14 +147,11 @@
     transition      : background-color var(--tm-time-hover) var(--tm-glide);
   }
 
-  /* The title stands on a line of its own, its quotation marks and each part's closing stop kept in
-     the page's markup and out of view, and the volume and the pages keep to one line. */
+  /* The title stands on a line of its own, and the volume and the pages keep to one line. */
   .tm-source-title {
     display    : block;
     margin-top : var(--tm-space-6);
   }
-
-  :is(.tm-source-quote, .tm-source-stop) { display: none; }
 
   .tm-source-issue {
     font-variant-numeric : tabular-nums;
