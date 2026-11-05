@@ -206,11 +206,12 @@ class Coastline(Dated):
     the day of the OpenStreetMap data the coastline was derived from, which
     `Store.prepare` records as the `manifest.json` of `data/coast/`.
 
-    osmdata.openstreetmap.de serves at
-    https://osmdata.openstreetmap.de/data/coastlines.html every way
-    tagged `natural=coastline` as lines in WGS 84 of no more than
-    100 points each, repaired where osmcoastline can repair them
-    and rebuilt every day. OpenStreetMap's wiki defines the tag at
+    osmdata.openstreetmap.de builds, as
+    https://osmdata.openstreetmap.de/data/coastlines.html describes,
+    every way tagged `natural=coastline` as lines in WGS 84 of no more
+    than 100 points each, repaired where osmcoastline can repair them and
+    rebuilt every day, and its mirror at www.osmdata.org serves the same
+    file, which a fetch downloads. OpenStreetMap's wiki defines the tag at
     https://wiki.openstreetmap.org/wiki/Tag:natural%3Dcoastline as the line
     between the sea and the land at mean high water springs. AVISO builds
     the Level 3 land-sea mask from OpenStreetMap polygons (DUACS Level
@@ -261,9 +262,10 @@ class Coastline(Dated):
     The box a line has to cross for the fetch to keep it.
     """
 
-    address: str = "https://osmdata.openstreetmap.de/download/coastlines-split-4326.zip"
+    address: str = "https://www.osmdata.org/download/coastlines-split-4326.zip"
     """
-    Where osmdata serves the coastline in WGS 84, split into lines.
+    Where osmdata's mirror at www.osmdata.org serves the coastline in WGS
+    84, split into lines, as osmdata.openstreetmap.de builds it.
     """
 
     @property
@@ -347,7 +349,7 @@ class Coastline(Dated):
             the cut the directory held.
 
         Raises:
-            HTTPError: When osmdata refuses the request, as
+            HTTPError: When osmdata's mirror refuses the request, as
                        `Fetched.answered` sets out.
         """
         if not refresh and self.kept:

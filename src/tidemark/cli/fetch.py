@@ -88,17 +88,18 @@ def coast(*, refresh: bool = False) -> int:
     keeps lies inside it.
 
     osmdata rebuilds the coastline every day, so a fetch keeps the cut
-    `data/coast/` holds and records the day of the OpenStreetMap data it was
-    derived from, downloading the newest only under `--refresh`. Where the
-    directory holds no cut and `--refresh` is not set, it first seeds the
-    cut from the newest release the repository has published that carries
-    it, as `tidemark fetch geoid` seeds the grid, and downloads it only
-    where the seed takes none. The download is the whole world's coastline,
-    about a gigabyte, of which nothing but the cut is kept.
+    `data/coast/` holds and records the day of the OpenStreetMap data it
+    was derived from, downloading the newest only under `--refresh`. Where
+    the directory holds no cut and `--refresh` is not set, it first seeds
+    the cut from the newest release the repository has published that
+    carries it, as `tidemark fetch geoid` seeds the grid, and downloads it
+    only where the seed takes none. The download, which osmdata's mirror
+    at www.osmdata.org serves, is the whole world's coastline, about a
+    gigabyte, of which nothing but the cut is kept.
 
     Closes on `Fetched` or `Kept` beside the folder holding the cut, over a
     ledger naming the cut's file, its points, and the day of the data it was
-    derived from, and exits 1 when osmdata's server refuses the request.
+    derived from, and exits 1 when osmdata's mirror refuses the request.
 
     Args:
         refresh: Download the newest coastline again, replacing the cut
