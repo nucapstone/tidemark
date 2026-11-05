@@ -7,7 +7,7 @@ import { CATALOG }                        from '../../../../lib/shared/catalog/s
 import { sites }                          from '../../../../lib/shared/gauges/map/stations.ts'
 import { ColumnChart }                    from '../../../../theme/components/catalog/chart.tsx'
 import { MACHIAS, chipOf, dotOf, placed } from '../../../common/catalog/catalog.ts'
-import { browser, test }                  from '../../../common/harness/mounting.ts'
+import { browser, overfineOn, test }      from '../../../common/harness/mounting.ts'
 
 /**
  * The reading the card's foot shows, of every reading its stack holds.
@@ -223,5 +223,9 @@ describe('the room the foot keeps', () => {
   test('keeps each reading the room of two lines, and of three under 40rem, where a long value wraps onto a third', () => {
     const lines = placed().findAll('[data-foot] p')
     expect(lines.map(line => [line.classes('min-h-two-lines'), line.classes('max-40:min-h-three-lines')])).toStrictEqual(lines.map(() => [true, true]))
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(placed())).toStrictEqual([])
   })
 })

@@ -2,9 +2,9 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import title      from '../../../../../lib/rendered/title.json' with { type: 'json' }
-import { Guides } from '../../../../../theme/components/identity/title/guides.tsx'
-import { test }   from '../../../../common/harness/mounting.ts'
+import title                from '../../../../../lib/rendered/title.json' with { type: 'json' }
+import { Guides }           from '../../../../../theme/components/identity/title/guides.tsx'
+import { overfineOn, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The class the file gives each part of the title, the monogram's halves
@@ -63,5 +63,9 @@ describe('the guides on the title', () => {
     const ghost = ghostOf(guiding(5))
     expect(ghost.findAll('path')).toHaveLength(title.parts.filter(part => part === 'after').length)
     expect(ghost.attributes('transform')).toBe(`translate(${title.shift} 0)`)
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(guiding(5))).toStrictEqual([])
   })
 })

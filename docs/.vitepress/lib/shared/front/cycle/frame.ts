@@ -1,7 +1,7 @@
 import * as svg                from '@tidemark/kit/drawing'
 import { easeOut, smoothstep } from '@tidemark/kit/drawing'
 
-import { of }                         from '../../drawing/paint.ts'
+import { of, opacityOf }              from '../../drawing/paint.ts'
 import type { Place }                 from '../../schedule/schedule.ts'
 import { Cycle, type Ring }           from './cycle.ts'
 import type { Layout }                from './layout.ts'
@@ -149,6 +149,15 @@ export class Frame {
   }
 
   /**
+   * Writes the round target over `place`, reaching `reach` units around it, as
+   * the attributes a `circle` carries.
+   */
+  target(place: Place, reach: number): Record<string, string> {
+    const [cx, cy] = this.network.plate.at(place)
+    return { cx: svg.fmt(cx), cy: svg.fmt(cy), r: svg.fmt(reach * this.layout.unit) }
+  }
+
+  /**
    * The place nearest `at` on the plate, within `reach` pixels of it on the
    * screen, or nothing where no place stands that near.
    */
@@ -185,6 +194,6 @@ export class Frame {
    */
   #marked(place: Place): svg.Attributes {
     const dimmed = this.#pointed && this.#pointed !== place
-    return { 'data-station': place.station, ...dimmed ? { opacity: svg.fixed(this.#spec.marks.dim, 2) } : {} }
+    return { 'data-station': place.station, ...dimmed ? { opacity: opacityOf(this.#spec.marks.dim) } : {} }
   }
 }

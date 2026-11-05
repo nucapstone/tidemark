@@ -17,12 +17,12 @@ vi.mock('vitepress', async original => ({
 
 import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
 
-import { GLOSSARY }                        from '../../../../lib/glossary/entries.ts'
-import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/data/holdings.ts'
-import * as clone                          from '../../../../lib/shared/data/clone.ts'
-import { FreshClone }                      from '../../../../theme/components/data/clone.tsx'
-import { cloned, overview }                from '../../../common/front/front.ts'
-import { after, reloading, test }          from '../../../common/harness/mounting.ts'
+import { GLOSSARY }                           from '../../../../lib/glossary/entries.ts'
+import { HOLDINGS, PUBLISHERS, holdingOf }    from '../../../../lib/shared/data/holdings.ts'
+import * as clone                             from '../../../../lib/shared/data/clone.ts'
+import { FreshClone }                         from '../../../../theme/components/data/clone.tsx'
+import { cloned, overview }                   from '../../../common/front/front.ts'
+import { after, overfineOn, reloading, test } from '../../../common/harness/mounting.ts'
 
 reloading()
 
@@ -213,5 +213,9 @@ describe('filling the clone', () => {
 
   test('folds the section’s own words beneath the figure', () => {
     expect(placed().get('details').text()).toContain('The table.')
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(placed())).toStrictEqual([])
   })
 })

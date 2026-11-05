@@ -3,10 +3,10 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 import { h, nextTick, ref }                        from 'vue'
 
-import * as palette               from '../../../../../lib/shared/identity/palette.ts'
-import { WIDGETS }                from '../../../../../lib/shared/identity/schemas.ts'
-import { ContrastCurve }          from '../../../../../theme/components/identity/palette/curve.tsx'
-import { asking, resizing, test } from '../../../../common/harness/mounting.ts'
+import * as palette                           from '../../../../../lib/shared/identity/palette.ts'
+import { WIDGETS }                            from '../../../../../lib/shared/identity/schemas.ts'
+import { ContrastCurve }                      from '../../../../../theme/components/identity/palette/curve.tsx'
+import { asking, overfineOn, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The curve of `color`'s ramp steps with `step` picked, on a page that lays it
@@ -148,5 +148,9 @@ describe('the contrast curve between two colors', () => {
     const moved     = curve.get('[data-key]').attributes('transform')!
     const keyed     = /translate\((?<x>\S+)/u.exec(moved)!.groups!
     expect(Number(keyed.x) > last).toBe(roomy)
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', async () => {
+    expect(overfineOn((await curved('toronto')).curve)).toStrictEqual([])
   })
 })

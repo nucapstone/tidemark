@@ -13,6 +13,18 @@ const SEEN_UNDER = palette.SCHEMES.flatMap(scheme => SEEN.map(slot => ({ scheme,
 const painted = (slot: paint.Slot, scheme: palette.Scheme): string =>
   palette.shadeOf(paint.PAINTS[scheme][slot], scheme)
 
+describe('an opacity a mark writes', () => {
+  it.each([
+    { given: 'a share on a step',                shown: 0.4,   places: undefined, written: 'var(--tm-opacity-40)' },
+    { given: 'a share rounding onto a step',     shown: 0.932, places: 1,         written: 'var(--tm-opacity-90)' },
+    { given: 'a share between steps',            shown: 0.93,  places: undefined, written: '0.93' },
+    { given: 'nothing',                          shown: 0,     places: undefined, written: 'var(--tm-opacity-0)' },
+    { given: 'all of it',                        shown: 1,     places: undefined, written: 'var(--tm-opacity-100)' }
+  ])('writes $written for $given', ({ shown, places, written }) => {
+    expect(paint.opacityOf(shown, places)).toBe(written)
+  })
+})
+
 describe('the slots', () => {
   it('paints every slot from a color the palette declares', () => {
     for (const scheme of palette.SCHEMES) {

@@ -12,13 +12,21 @@ const SPEC    = SETTLING.ruler
 const [FIRST, SECOND] = NETWORK.flights as [Network['flights'][number], Network['flights'][number]]
 
 /**
+ * The share an opacity attribute reads, on a declared step or written out.
+ */
+const shareOf = (written: string): number => {
+  const [, step] = /--tm-opacity-(\d+)/u.exec(written) ?? []
+  return step === undefined ? Number(written) : Number(step) / 100
+}
+
+/**
  * Each pass's pin as the ruler draws it at a moment, by the pass's number.
  */
 const pins = (drawn: string): Map<string, { lit: number, y: number }> => new Map(
   markup.elementsIn(drawn).filter(({ node }) => markup.attributeOf(node, 'data-pass')).map(({ node }) => {
     const pin = node.children.find(child => 'tag' in child && child.tag === 'circle')! as typeof node
     return [markup.attributeOf(node, 'data-pass')!, {
-      lit : Number(markup.attributeOf(pin, 'fill-opacity')),
+      lit : shareOf(markup.attributeOf(pin, 'fill-opacity')!),
       y   : Number(markup.attributeOf(pin, 'cy'))
     }]
   }))
@@ -74,6 +82,13 @@ describe('the ruler’s days', () => {
 })
 
 describe('the ruler at each moment', () => {
+  it('rests its stems, pins, and numbers on declared opacities', () => {
+    const written = markup.elementsIn(RULER.marks({})).flatMap(({ node }) =>
+      node.props.filter(prop => prop.name.endsWith('opacity')).map(prop => markup.attributeOf(node, prop.name)!))
+    expect(written.length).toBeGreaterThan(0)
+    expect(written.filter(one => !one.startsWith('var(--tm-opacity-'))).toStrictEqual([])
+  })
+
   it('lights every pin alike while nothing moves, with no cursor', () => {
     const drawn = RULER.marks({})
     expect(new Set([...pins(drawn).values()].map(pin => pin.lit))).toStrictEqual(new Set([SPEC.lit.rest]))

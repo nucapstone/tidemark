@@ -15,13 +15,13 @@ vi.mock('vitepress', async original => ({
   useData: () => ({ frontmatter: { value: FRONT } })
 }))
 
-import { NAMED }                 from '../../../../../lib/shared/front/team/schemas.ts'
-import { SIDES, Stage }          from '../../../../../lib/shared/front/team/stage.ts'
-import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
-import * as parties              from '../../../../../theme/components/front/team/parties.ts'
-import { Team }                  from '../../../../../theme/components/front/team/team.tsx'
-import { built }                 from '../../../../common/front/front.ts'
-import { reloading, test }       from '../../../../common/harness/mounting.ts'
+import { NAMED }                       from '../../../../../lib/shared/front/team/schemas.ts'
+import { SIDES, Stage }                from '../../../../../lib/shared/front/team/stage.ts'
+import { FRONT_KEY, type Front }       from '../../../../../lib/shared/site/content-schemas.ts'
+import * as parties                    from '../../../../../theme/components/front/team/parties.ts'
+import { Team }                        from '../../../../../theme/components/front/team/team.tsx'
+import { built }                       from '../../../../common/front/front.ts'
+import { overfineOn, reloading, test } from '../../../../common/harness/mounting.ts'
 
 reloading()
 
@@ -176,5 +176,9 @@ describe('a side dealt out after a swap', () => {
     expect(dealt('partners')).not.toContain('var(--tm-pause-swap)')
     await team.get("button[aria-label^='The authors:']").trigger('click')
     expect(dealt('authors')).toContain('var(--tm-pause-swap)')
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(mounted())).toStrictEqual([])
   })
 })

@@ -115,8 +115,23 @@ function chipped([x, y]: svg.Point, figure: string, scale: number, spec: Spec): 
   const tall = spec.chip.height * scale
   return (
     <g>
-      <rect class={PARTS().chip()} height={tall} rx={spec.chip.round * scale} width={wide} x={x - wide / 2} y={y - tall / 2} />
-      <text class={PARTS().figure()} {...FIGURED} font-size={spec.chip.size * scale} x={x} y={y}>{figure}</text>
+      <rect
+        class={PARTS().chip()}
+        height={svg.fmt(tall)}
+        rx={svg.fmt(spec.chip.round * scale)}
+        width={svg.fmt(wide)}
+        x={svg.fmt(x - wide / 2)}
+        y={svg.fmt(y - tall / 2)}
+      />
+      <text
+        class={PARTS().figure()}
+        {...FIGURED}
+        font-size={svg.fmt(spec.chip.size * scale)}
+        x={svg.fmt(x)}
+        y={svg.fmt(y)}
+      >
+        {figure}
+      </text>
     </g>
   )
 }
@@ -155,7 +170,13 @@ function framed(): VNode[] {
   const { ink } = title
   return [
     <rect class={PARTS({ inked: false }).frame()} height={HEIGHT} width={WIDTH} />,
-    <rect class={PARTS({ inked: true }).frame()} height={ink.tall} width={ink.wide} x={ink.x0} y={ink.y0} />
+    <rect
+      class={PARTS({ inked: true }).frame()}
+      height={svg.fmt(ink.tall)}
+      width={svg.fmt(ink.wide)}
+      x={svg.fmt(ink.x0)}
+      y={svg.fmt(ink.y0)}
+    />
   ]
 }
 
@@ -179,7 +200,15 @@ function guided(reading: Reading, on: boolean, scale: number, spec: Spec): VNode
   return (
     <g class={PARTS({ on }).guide()} data-key={reading.key}>
       {guide.framed ? framed() : null}
-      {guide.banded ? <rect class={PARTS().band()} height={monogram.tall} width={end - start} x={start} y={monogram.y0} /> : null}
+      {guide.banded
+        ? <rect
+            class={PARTS().band()}
+            height={svg.fmt(monogram.tall)}
+            width={svg.fmt(end - start)}
+            x={svg.fmt(start)}
+            y={svg.fmt(monogram.y0)}
+          />
+        : null}
       {guide.side === 'beside'
         ? beside(reading, scale, spec)
         : across(reading, levelOf(guide.side, scale, spec), scale, spec)}

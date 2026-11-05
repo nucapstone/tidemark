@@ -3,8 +3,8 @@ import { mount }                   from '@vue/test-utils'
 import { describe, expect }        from 'vitest'
 import { type VNode, h, nextTick } from 'vue'
 
-import { FetchLanes }                        from '../../../../../theme/components/gauges/lanes/lanes.tsx'
-import { measuring, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
+import { FetchLanes }                                    from '../../../../../theme/components/gauges/lanes/lanes.tsx'
+import { measuring, overfineOn, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The section's own words, a line before its table, the table, and a line
@@ -76,5 +76,9 @@ describe('the dot on the fetch’s lanes', () => {
     const resting = widget.find('[data-play]').text()
     await seen(true)
     expect([resting, widget.find('[data-play]').text()]).toStrictEqual(['Replay', 'Pause'])
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(shown().widget)).toStrictEqual([])
   })
 })

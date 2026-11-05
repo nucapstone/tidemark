@@ -1,5 +1,5 @@
-import { flag } from '@tidemark/kit/drawing'
-import { tv }   from 'tailwind-variants/lite'
+import { flag, fmt } from '@tidemark/kit/drawing'
+import { tv }        from 'tailwind-variants/lite'
 import { type PropType, type VNode, computed, defineComponent, onMounted, ref, watch } from 'vue'
 
 import { Course }         from '../../../../lib/shared/gauges/lanes/course.ts'
@@ -56,7 +56,14 @@ function lead(link: Link): VNode {
   const [[x1, y1], [x2, y2]] = link.lead
   const stop                 = link.tone === 'yes' ? 'stop-link' : 'stop-apricot-shown'
   return (
-    <linearGradient gradientUnits='userSpaceOnUse' id={leadOf(link)} x1={x1} x2={x2} y1={y1} y2={y2}>
+    <linearGradient
+      gradientUnits='userSpaceOnUse'
+      id={leadOf(link)}
+      x1={fmt(x1)}
+      x2={fmt(x2)}
+      y1={fmt(y1)}
+      y2={fmt(y2)}
+    >
       <stop class='raised-stop-ink/72' offset={0} />
       <stop class={stop} offset={0.5} />
       <stop class={stop} offset={1} />

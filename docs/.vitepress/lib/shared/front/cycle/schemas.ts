@@ -149,7 +149,7 @@ export interface Settling {
 export const SETTLING: Settling = {
   card  : { anchor: 1.8, cell: 12, gap: 7, settled: 0.6, settling: 2.4, strip: 300, ticks: 300 },
   clock : { hurry: 3.2, quiet: 1.8, speed: 1.6 },
-  fan   : { bend: 0.35, fade: 0.45, lead: 0.55, opacity: 0.44, spread: 1.4, width: 0.6 },
+  fan   : { bend: 0.35, fade: 0.45, lead: 0.55, opacity: 0.45, spread: 1.4, width: 0.6 },
   plate : { height: 400, pad: 26, reach: 60, tall: 340, thin: 0.9, width: 640 },
   rings : { arrive: 1.4, carry: 1.3, drift: 2.4, ink: 1.8, leave: 1.1, waver: 0.06 },
 
@@ -175,7 +175,7 @@ export const SETTLING: Settling = {
     height : 106,
     inset  : 18,
     least  : 260,
-    lit    : { fades: 1.2, flown: 0.55, rest: 0.7, waiting: 0.06 },
+    lit    : { fades: 1.2, flown: 0.55, rest: 0.7, waiting: 0.07 },
     named  : { cap: 7, far: 21, near: 11 },
     north  : 26,
     nudge  : 4,

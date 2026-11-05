@@ -4,9 +4,10 @@ import { renderToString }                                                       
 
 import lint from '../../../config/.stylelintrc.json' with { type: 'json' }
 
-import { CLEAR, colorsIn }                      from './colors.ts'
-import { curvesIn }                             from './curves.ts'
-import { nameOf, picked, thousandth, tokensOf } from './parsed.ts'
+import { PLACING }                                 from '../harness/markup.ts'
+import { CLEAR, colorsIn }                         from './colors.ts'
+import { curvesIn }                                from './curves.ts'
+import { nameOf, picked, thousandth, tokensOf }    from './parsed.ts'
 
 /**
  * Each unit that measures a distance, meaning every unit `site:lint` refuses
@@ -23,13 +24,14 @@ const LENGTH = new RegExp(String.raw`^-?[\d.]+(?:${DISTANCES.join('|')})$`, 'u')
  */
 const OPACITY = /opacity$/u
 /**
- * A property that places or sizes a box.
+ * A property that sets how large a box stands about its center or where it
+ * stacks, each a step of a declared scale.
  */
-const PLACING = /^(?:(?:max-|min-)?(?:block-size|height|inline-size|width)|bottom|left|right|top|transform(?:-origin)?|translate)$/u
+const STEPPED = /^(?:--tw-scale-[xyz]|scale|z-index)$/u
 /**
  * A length or a time of nothing, which needs no declared value.
  */
-const ZERO = /^-?[0.]+[a-z]*$/u
+export const ZERO = /^-?[0.]+[a-z]*$/u
 
 /**
  * The bare number a declaration sets, such as an opacity, a whole number the
@@ -108,6 +110,15 @@ const numbersIn = (value: unknown): number[] => picked(value, ({ type, value: he
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
 
 /**
+ * Every whole number, bare number, and percentage a parsed value holds at any
+ * depth, each to the thousandth.
+ */
+const stepsIn = (value: unknown): string[] => picked(value, ({ type, value: held }) => {
+  if (type === 'percentage' && typeof held === 'number') return `${thousandth(held * 100)}%`
+  return (type === 'integer' || type === 'number') && typeof held === 'number' ? String(thousandth(held)) : undefined
+})
+
+/**
  * Every `var()` a token run reads, those inside another's fallback included.
  */
 const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
@@ -136,7 +147,7 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * colors, its timing functions, the grow a `flex` shorthand sets, the display
  * types a `display` sets, the bare numbers it holds at any depth, a percentage it sets, the bare number it sets,
  * whether it runs an animation for good, and every length, stroke width, time,
- * opacity, curve, and color it writes out rather than reads.
+ * opacity, curve, color, and step of a scale it writes out rather than reads.
  */
 export class Declared {
   readonly amount  : number | undefined
@@ -149,6 +160,7 @@ export class Declared {
   readonly numbers : number[]
   readonly percent : number | undefined
   readonly reads   : string[]
+  readonly steps   : string[]
   readonly times   : string[]
   readonly types   : string[]
   readonly unset   : boolean
@@ -169,6 +181,7 @@ export class Declared {
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined
     this.vars    = varsIn(tokensOf(setting))
     this.reads   = this.vars.map(read => read.name.ident)
+    this.steps   = STEPPED.test(this.name) && this.reads.length === 0 ? stepsIn(setting.value) : []
     this.times   = literalTimes(setting.value)
     this.types   = typesOf(setting)
     this.unset   = leftUnset(setting)
@@ -176,14 +189,15 @@ export class Declared {
   }
 
   /**
-   * Every length, stroke width, time, opacity, curve, and color the declaration
-   * writes out rather than reads from a custom property, apart from a zero and
-   * a color painting nothing, which need no declared value.
+   * Every length, stroke width, time, opacity, curve, color, and step of a
+   * scale the declaration writes out rather than reads from a custom property,
+   * apart from a zero of a length, a time, or an opacity, and a color painting
+   * nothing, which need no declared value.
    */
   get literals(): string[] {
     return [...this.values.filter(value => LENGTH.test(value)), ...this.times, ...this.opacities]
       .filter(value => !ZERO.test(value))
-      .concat(this.curves, this.paints)
+      .concat(this.curves, this.paints, this.steps)
   }
 
   /**
@@ -204,8 +218,8 @@ export class Declared {
   /**
    * Whether a widget works the declaration's value out rather than reading it
    * from a declared scale, meaning a length that places or sizes a box from
-   * what it lays out, what it measures, or what a reader sets, and an opacity
-   * it steps along a run of marks.
+   * what it lays out, what it measures, or what a reader sets, and an opacity,
+   * which `flatOpacitiesIn` reads apart.
    */
   get worked(): boolean {
     return PLACING.test(this.name) || OPACITY.test(this.name)

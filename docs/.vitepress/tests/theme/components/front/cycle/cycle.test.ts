@@ -3,12 +3,12 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
-import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
-import { SCHEDULE }            from '../../../../../lib/shared/schedule/schemas.ts'
-import { NetworkCycle }        from '../../../../../theme/components/front/cycle/cycle.tsx'
-import { asking, clicked, focusing, holding, resizing, test } from '../../../../common/harness/mounting.ts'
+import { CYCLE_SAID, Network }                                            from '../../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }                                                       from '../../../../../lib/shared/front/cycle/schemas.ts'
+import * as schedule                                                      from '../../../../../lib/shared/schedule/schedule.ts'
+import { SCHEDULE }                                                       from '../../../../../lib/shared/schedule/schemas.ts'
+import { NetworkCycle }                                                   from '../../../../../theme/components/front/cycle/cycle.tsx'
+import { asking, clicked, focusing, holding, overfineOn, resizing, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const BAR     = schedule.placeOf('NWLON_8413320')
@@ -257,5 +257,9 @@ describe('laying the widget out', () => {
     ruler.getBoundingClientRect = () => DOMRect.fromRect({ height: SETTLING.ruler.height, width: across })
     await lay(across)
     expect(widget.get(AT.ruler).attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(cycled().widget)).toStrictEqual([])
   })
 })

@@ -3,10 +3,10 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import * as palette     from '../../../../../lib/shared/identity/palette.ts'
-import { WIDGETS }      from '../../../../../lib/shared/identity/schemas.ts'
-import { Series }       from '../../../../../theme/components/identity/series/series.tsx'
-import { asking, test } from '../../../../common/harness/mounting.ts'
+import * as palette                 from '../../../../../lib/shared/identity/palette.ts'
+import { WIDGETS }                  from '../../../../../lib/shared/identity/schemas.ts'
+import { Series }                   from '../../../../../theme/components/identity/series/series.tsx'
+import { asking, overfineOn, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * How much of the first series' line the full chart shows, from the dash
@@ -123,5 +123,9 @@ describe('drawing every line again', () => {
     await vi.advanceTimersByTimeAsync(WIDGETS.series.again)
     expect(widget.findAll('circle').map(nib => nib.classes('opacity-100')))
       .toStrictEqual([true, false, true, false, false, false, false])
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(mount(Series))).toStrictEqual([])
   })
 })

@@ -1,6 +1,6 @@
-import { flag }       from '@tidemark/kit/drawing'
-import { tv }         from 'tailwind-variants/lite'
-import type { VNode } from 'vue'
+import { flag, fmt, xy } from '@tidemark/kit/drawing'
+import { tv }            from 'tailwind-variants/lite'
+import type { VNode }    from 'vue'
 
 import { LANED }        from '../../../../lib/shared/gauges/lanes/icons.ts'
 import type { Link }    from '../../../../lib/shared/gauges/lanes/link.ts'
@@ -62,7 +62,7 @@ export function bands(): VNode[] {
       height={PLAN.height - band.inset * 2}
       rx={box.round}
       width={band.half * 2}
-      x={across[where] - band.half}
+      x={fmt(across[where] - band.half)}
       y={band.inset}
     />
   ))
@@ -101,9 +101,9 @@ export function heads(): VNode[] {
           d={LANED[where]}
           stroke-linecap='round'
           stroke-linejoin='round'
-          transform={`translate(${left + head.icon} ${-head.lift}) scale(${head.scale})`}
+          transform={`translate(${xy([left + head.icon, -head.lift])}) scale(${head.scale})`}
         />
-        <text class={parts.name()} data-name='' x={left + head.gap}>{steps.NAMED[where]}</text>
+        <text class={parts.name()} data-name='' x={fmt(left + head.gap)}>{steps.NAMED[where]}</text>
       </g>
     )
   })

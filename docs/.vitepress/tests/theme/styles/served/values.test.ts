@@ -3,14 +3,14 @@ import { fileURLToPath } from 'node:url'
 import stylelint                from 'stylelint'
 import { describe, expect, it } from 'vitest'
 
-import lint from '../../../../config/.stylelintrc.json' with { type: 'json' }
+import lint                            from '../../../../config/.stylelintrc.json' with { type: 'json' }
 
-import { SHEETS }                          from '../../../../lib/config/plugins.ts'
-import { COMMITTED }                       from '../../../common/drawing/drawn.ts'
+import { SHEETS }                      from '../../../../lib/config/plugins.ts'
+import { COMMITTED }                   from '../../../common/drawing/drawn.ts'
 import { HIGHLIGHTED, styledIn, stylesIn } from '../../../common/harness/markup.ts'
-import { CURVED, EASINGS }                 from '../../../common/sheet/curves.ts'
-import { declaredIn }                      from '../../../common/sheet/declared.ts'
-import { Sheet }                           from '../../../common/sheet/sheet.ts'
+import { CURVED, EASINGS }             from '../../../common/sheet/curves.ts'
+import { declaredIn }                  from '../../../common/sheet/declared.ts'
+import { Sheet }                       from '../../../common/sheet/sheet.ts'
 
 /**
  * The rule of each problem Stylelint finds in a sheet of the theme holding one
@@ -69,6 +69,21 @@ describe('the declared values a sheet reads', () => {
 
   it.each(Object.entries(COMMITTED))('draws %s from the declared lengths it carries alone', (_, { file }) => {
     expect(stylesIn(file).flatMap(css => Sheet.read(css).literals)).toStrictEqual([])
+  })
+})
+
+describe('the scales and stacking orders a sheet reads', () => {
+  it('reads each scale and stacking order a sheet writes out, a bare utility’s among them, but no declared one', () => {
+    expect(Sheet.read('.a { --tw-scale-x: 33%; scale: 1.5; z-index: 7 } .b { z-index: calc(7 * -1) } '
+                    + '.c { --tw-scale-x: var(--tm-scale-40); scale: var(--tw-scale-x) var(--tw-scale-y); '
+                    + 'z-index: var(--tm-stack-1) } .d { z-index: calc(var(--tm-stack-1) * -1) } '
+                    + '.e { z-index: auto; scale: none }').literals.toSorted())
+      .toStrictEqual(['--tw-scale-x: 33%', 'scale: 1', 'scale: 1.5', 'scale: 1.5', 'z-index: -1', 'z-index: 7', 'z-index: 7'])
+  })
+
+  it('reads a scale a keyframe writes out, but no declared one and no other length a keyframe carries', () => {
+    const framed = '@keyframes a { from { scale: var(--tm-scale-100); stroke-dashoffset: 1px } to { scale: 1.2 } }'
+    expect(new Set(Sheet.read(framed).literals)).toStrictEqual(new Set(['scale: 1', 'scale: 1.2']))
   })
 })
 

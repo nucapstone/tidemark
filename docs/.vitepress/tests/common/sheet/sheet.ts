@@ -3,7 +3,7 @@ import { Features, type Rule, transform } from 'lightningcss'
 
 import { SLOTS, slotted }          from '../../../lib/shared/drawing/paint.ts'
 import { ContainerRule }           from './container.ts'
-import type { Declared }           from './declared.ts'
+import { Declared }                from './declared.ts'
 import { MediaRule }               from './media.ts'
 import { type Matched, StyleRule } from './style.ts'
 
@@ -45,6 +45,7 @@ const layered = (rule: Rule, name: string): rule is Extract<Rule, { type: 'layer
  */
 export class Sheet {
   readonly containers : ContainerRule[]
+  readonly framed     : Declared[]
   readonly media      : MediaRule[]
   readonly rules      : StyleRule[]
 
@@ -53,6 +54,9 @@ export class Sheet {
   constructor(written: readonly Rule[]) {
     const every     = everyRule(written)
     this.containers = every.flatMap(rule => rule.type === 'container' ? [new ContainerRule(rule.value)] : [])
+    this.framed     = every.flatMap(rule => rule.type === 'keyframes' ? rule.value.keyframes : [])
+      .flatMap(frame => frame.declarations.declarations ?? [])
+      .map(setting => new Declared(setting))
     this.media      = every.flatMap(rule => rule.type === 'media' ? [new MediaRule(rule.value)] : [])
     this.rules      = StyleRule.allIn(every)
     this.written    = written
@@ -86,15 +90,17 @@ export class Sheet {
   }
 
   /**
-   * Every length, stroke width, time, curve, and color a declaration writes
-   * out rather than reads, beside the property writing it, leaving out the
-   * custom property of each value the site declares and of each slot a
-   * drawing paints from.
+   * Every length, stroke width, time, curve, color, and step of a scale a
+   * declaration writes out rather than reads, and every step of a scale a
+   * keyframe does, beside the property writing it, leaving out the custom
+   * property of each value the site declares and of each slot a drawing paints
+   * from.
    */
   get literals(): string[] {
     return this.rules.flatMap(rule => rule.declared)
       .filter(declared => !OWN.has(declared.name))
       .flatMap(declared => declared.written)
+      .concat(this.framed.flatMap(declared => declared.steps.map(step => `${declared.name}: ${step}`)))
   }
 
   /**

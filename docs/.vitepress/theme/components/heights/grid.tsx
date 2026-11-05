@@ -41,10 +41,12 @@ function at([east, north]: svg.Point, radius: number): svg.Point {
  * outlined in the ink and left unfilled where the reduction drops it.
  */
 function sampled(sample: pass.Sample, keep: boolean, reduced: pass.Reduced, radius: number): VNode {
-  const fill     = keep ? { style: { fill: shaded(sample.height, reduced) } } : { class: PARTS.dropped() }
+  const fill     = keep
+    ? { style: { fill: shaded(sample.height, reduced) } }
+    : { 'class': PARTS.dropped(), 'data-dropped': '' }
   const [cx, cy] = at([sample.east, sample.north], radius)
   return Math.abs(sample.cross) > pass.PASS.edge
-    ? <circle cx={cx} cy={cy} r={HEIGHTS.grid.dot} {...fill} />
+    ? <circle cx={svg.fmt(cx)} cy={svg.fmt(cy)} r={HEIGHTS.grid.dot} {...fill} />
     : <path d={svg.polygon(pass.cell(sample).map(corner => at(corner, radius)))} {...fill} />
 }
 
@@ -69,7 +71,7 @@ function key(reduced: pass.Reduced): VNode[] {
     <text class={PARTS.label()} x={x} y={margin + 6}>the ellipsoid, m</text>,
     <rect class={PARTS.key()} fill='url(#tm-heights-ramp)' height={tall} width={14} x={x} y={margin + 20} />,
     ...[[0, reduced.height - reach], [0.5, reduced.height], [1, reduced.height + reach]].map(([share, height]) => (
-        <text class={PARTS.label()} x={x + 22} y={margin + 24 + tall * (1 - share!)}>
+        <text class={PARTS.label()} x={x + 22} y={svg.fmt(margin + 24 + tall * (1 - share!))}>
           {height!.toFixed(share === 0.5 ? 3 : 2)}
         </text>
       ))

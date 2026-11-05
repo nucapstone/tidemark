@@ -14,7 +14,7 @@ const called = (length: paint.Length): string =>
   svg.el('g', { class: paint.tone(length) }, dimension({ from: 31, line: 'dotted', to: 1, x: 15 }))
 
 const scaledAbout = ([x, y]: svg.Point, share: number): string =>
-  `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})`
+  `translate(${svg.xy([x, y])}) scale(${svg.fixed(share, 4)}) translate(${svg.xy([-x, -y])})`
 
 /**
  * A gradient running down `span`, each step an offset along it beside how much

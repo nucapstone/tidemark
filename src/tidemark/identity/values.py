@@ -1040,11 +1040,12 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the swatch a hex opens on, which grows and shrinks with its words.
     """
 
-    enlargements: Annotated[Scale, Scaled("scale", "%")]
+    enlargements: Annotated[Spacing, Scaled("scale", "%")]
     """
-    The sizes in percent a mark takes about its own center, such as a grip a
-    pointer reaches, a number a phone's plate would shrink past reading, or
-    the half size an icon grows from.
+    The sizes in percent a mark takes about its own center, the first of them
+    none at all, such as a grip a pointer reaches, a number a phone's plate
+    would shrink past reading, the half size an icon grows from, or the size
+    a ring closes to or spreads to as it fades.
     """
 
     leadings: Annotated[Scale, Scaled("leading", "")]
@@ -1078,6 +1079,12 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The spacing steps in pixels that set a gap, a padding, a margin, an
     offset, or a box's size, the first of them none at all.
+    """
+
+    stacks: Annotated[Spacing, Scaled("stack", "")]
+    """
+    The stacking orders a box takes among the boxes it overlaps, the first of
+    them the order a box opens a stacking context at.
     """
 
     strokes: Annotated[Scale, Scaled("stroke", "px")]
@@ -1478,7 +1485,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "text-decoration-thickness": "stroke",
         "text-em"               : "em",
         "text-underline-offset" : "space",
-        "tracking"              : "tracking"
+        "tracking"              : "tracking",
+        "z-index"               : "stack"
     }
     """
     The scale each of Tailwind's theme namespaces reads its steps from.
@@ -1687,7 +1695,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
                 0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
             ],
-            enlargements = [15, 40, 50, 100, 108, 110, 125, 130, 170, 180],
+            enlargements = [0, 15, 40, 50, 55, 100, 108, 110, 125, 130, 170, 180, 240],
             leadings     = [
                 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35,
                 1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75
@@ -1733,6 +1741,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 160, 168, 170, 176, 204, 304, 368,
                 480, 544, 688, 704, 736, 912, 1280
             ],
+            stacks  = [0, 1, 2, 3, 4, 5, 10],
             strokes = [
                 0.75, 0.9, 1, 1.1, 1.15, 1.2, 1.25, 1.3,
                 1.4, 1.5, 1.6, 1.7, 1.75, 1.8, 2, 2.2,

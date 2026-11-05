@@ -1,7 +1,7 @@
 import * as svg    from '@tidemark/kit/drawing'
 import { easeOut } from '@tidemark/kit/drawing'
 
-import { of }                    from '../../drawing/paint.ts'
+import { of, opacityOf }         from '../../drawing/paint.ts'
 import type { Cycle }            from './cycle.ts'
 import type { Flight }           from './flight.ts'
 import type { Moment }           from './frame.ts'
@@ -105,15 +105,15 @@ export class Ruler {
         svg.el('path', {
           class   : of('cycle-stem'),
           d       : svg.plumb(at, from, to),
-          opacity : svg.fixed(0.35 + 0.65 * shown, 3)
+          opacity : opacityOf((1 + 2 * shown) / 3)
         }),
         svg.circle([at, y], pin.radius + pin.grow * shown, {
           'class'        : of('cycle-pin'),
-          'fill-opacity' : svg.fixed(shown, 3)
+          'fill-opacity' : opacityOf(shown)
         }),
         svg.words(String(flight.number), {
           'class'       : of('cycle-number'),
-          'opacity'     : svg.fixed(0.5 + 0.5 * shown, 3),
+          'opacity'     : opacityOf(0.5 + 0.5 * shown),
           'text-anchor' : 'middle',
           'x'           : svg.fmt(at),
           'y'           : svg.fmt(flight.north ? north - out : south + out + named.cap)

@@ -71,18 +71,6 @@ const PARTS = tv({
 })
 
 /**
- * The arc one gauge takes on the ring, the `index`th clockwise from the top,
- * with a gap either side of it.
- */
-function arc(index: number): string {
-  const { gap, r, size } = CATALOG.ring
-  const step             = 360 / catalog.GAUGES
-  const middle           = size / 2
-  const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2].map(degrees => (degrees - 90) * Math.PI / 180) as [number, number]
-  return `M${middle + r * Math.cos(from)} ${middle + r * Math.sin(from)}A${r} ${r} 0 0 1 ${middle + r * Math.cos(to)} ${middle + r * Math.sin(to)}`
-}
-
-/**
  * The card's band: the column's name and each place filling it, every
  * column's in one stack so the band keeps one height, beside the ring.
  */
@@ -151,7 +139,7 @@ function ring(name: string): VNode {
         <svg class={PARTS().rings()} viewBox={`0 0 ${CATALOG.ring.size} ${CATALOG.ring.size}`}>
           {catalog.ALONG.map((station, index) => {
             const one = values[catalog.indexAt(station, name)]!
-            return <path class={PARTS({ hollow: one.value === null }).arc()} d={arc(index)} style={{ '--tm-hue': one.hue }} />
+            return <path class={PARTS({ hollow: one.value === null }).arc()} d={catalog.arcOf(index)} style={{ '--tm-hue': one.hue }} />
           })}
         </svg>
         <b class={PARTS().number()}>{String(held)}</b>

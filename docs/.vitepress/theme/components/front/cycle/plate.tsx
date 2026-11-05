@@ -67,22 +67,17 @@ function nearest(
  */
 const targets = (frame: Frame, target: string, spec: Ring = SCHEDULE.ring): VNode => (
   <g>
-    {frame.network.eastward.map(place => {
-      const [cx, cy] = frame.network.plate.at(place)
-      return (
-        <circle
-          aria-label={place.name}
-          class={target}
-          cx={cx}
-          cy={cy}
-          data-station={place.station}
-          key={place.station}
-          r={spec.reach * frame.layout.unit}
-          role='button'
-          tabindex={0}
-        />
-      )
-    })}
+    {frame.network.eastward.map(place => (
+      <circle
+        aria-label={place.name}
+        class={target}
+        data-station={place.station}
+        key={place.station}
+        role='button'
+        tabindex={0}
+        {...frame.target(place, spec.reach)}
+      />
+    ))}
   </g>
 )
 

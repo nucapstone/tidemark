@@ -1,4 +1,5 @@
 import { Choice, Grip, Stack }                                    from '@tidemark/kit/controls'
+import * as svg                                                   from '@tidemark/kit/drawing'
 import { tv }                                                     from 'tailwind-variants/lite'
 import { type Ref, type VNode, defineComponent, onMounted, ref, useId, watch } from 'vue'
 
@@ -94,8 +95,8 @@ const PLACED = {
  * datum, each a share of the drawing's height.
  */
 const SPAN = {
-  bottom : `${(1 - network.ORBITED.datum / network.ORBITED.height) * 100}%`,
-  top    : `${water.FACE / network.ORBITED.height * 100}%`
+  bottom : svg.percent(1 - network.ORBITED.datum / network.ORBITED.height),
+  top    : svg.percent(water.FACE / network.ORBITED.height)
 }
 /**
  * The ground each bar of the upright gauge lays inside its edge, its length's

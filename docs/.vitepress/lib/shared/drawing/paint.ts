@@ -1,6 +1,7 @@
 import * as svg from '@tidemark/kit/drawing'
+import values   from '@tidemark/kit/manifest.json' with { type: 'json' }
 
-import { type Pair, type PaletteName, ROLES, SHOWN, type Scheme } from '../identity/palette.ts'
+import { type Pair, type PaletteName, ROLES, SHOWN, type Scheme, declared } from '../identity/palette.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
@@ -121,6 +122,17 @@ export const embedded = (drawing: Drawing, label: string): string =>
 export const filled = (gradient: keyof typeof GRADIENTS): string => `url(#${GRADIENTS[gradient]})`
 
 export const of = (mark: Mark): string => `tr-${mark}`
+
+/**
+ * Writes `shown` of a mark to `places` decimal places, as the declared step
+ * holding that share where the scale has one and as the number where it has
+ * none.
+ */
+export function opacityOf(shown: number, places = 2): string {
+  const written = svg.fixed(shown, places)
+  const step    = Math.round(Number(written) * 100)
+  return values.opacities.includes(step) ? declared(`opacity-${step}`) : written
+}
 
 /**
  * A drawing laid on its own paper and trimmed to it, under the one root its box

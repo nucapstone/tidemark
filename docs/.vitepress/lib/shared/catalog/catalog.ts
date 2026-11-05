@@ -1,3 +1,5 @@
+import { polar, xy } from '@tidemark/kit/drawing'
+
 import { type Column, PUBLISHERS, holdingOf } from '../data/holdings.ts'
 import * as gauges                            from '../gauges/map/stations.ts'
 import { inWords }                            from '../common/listed.ts'
@@ -146,6 +148,19 @@ function tallied(name: string): Values {
  */
 const valuesAt = (station: string, name: string): (string | null)[] =>
   [...new Set(siteOf(station).map(one => valueAt(one, name)))]
+
+/**
+ * The arc one gauge takes on the ring, the `index`th clockwise from the top,
+ * with a gap either side of it.
+ */
+export function arcOf(index: number): string {
+  const { gap, r, size } = CATALOG.ring
+  const step             = 360 / GAUGES
+  const middle           = size / 2
+  const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2]
+    .map(degrees => xy(polar([middle, middle], r, degrees - 90)))
+  return `M${from}A${r} ${r} 0 0 1 ${to}`
+}
 
 /**
  * Whether no gauge holds a value in the column `name`, which its chip draws

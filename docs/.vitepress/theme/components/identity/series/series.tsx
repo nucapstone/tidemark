@@ -160,7 +160,7 @@ function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
         style={{ fill: INKED.quiet }}
         text-anchor='end'
         x={inset.left - spec.gutter}
-        y={at(meters)}
+        y={svg.fmt(at(meters))}
       >
         {FIGURE.format(meters)}
       </text>
@@ -238,8 +238,8 @@ const Chart = defineComponent({
           return (
             <circle
               class={PARTS({ moving: props.pens[at]!.moving.value }).nib()}
-              cx={cx}
-              cy={cy}
+              cx={svg.fmt(cx)}
+              cy={svg.fmt(cy)}
               r={WIDGETS.series.nib}
               style={{ fill: palette.swatch(palette.SERIES[at]!), stroke: INKED.ink }}
             />

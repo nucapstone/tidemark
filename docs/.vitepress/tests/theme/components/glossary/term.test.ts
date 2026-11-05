@@ -52,6 +52,11 @@ describe('a word the glossary explains', () => {
 })
 
 describe('reaching for the entry', () => {
+  test('holds the card inside the window the page declares', async () => {
+    await opened('datum')
+    expect(document.body.innerHTML).toContain('calc(var(--tm-window) - var(--tm-space-24))')
+  })
+
   test.each(['pointerenter', 'focus'])('opens the panel on %s', async sent => {
     await term('datum').trigger(sent)
     expect(panel()?.getAttribute('role')).toBe('tooltip')

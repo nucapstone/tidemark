@@ -3,13 +3,13 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { h, nextTick }          from 'vue'
 
-import * as calendar                   from '../../../../../lib/shared/schedule/calendar.ts'
-import * as dates                      from '../../../../../lib/shared/common/dates.ts'
-import * as schedule                   from '../../../../../lib/shared/schedule/schedule.ts'
-import { Calendar }                    from '../../../../../theme/components/schedule/calendar/calendar.tsx'
-import { SpanStrip }                   from '../../../../../theme/components/schedule/calendar/strip.tsx'
-import { stepOn }                      from '../../../../common/harness/controls.ts'
-import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
+import * as calendar                               from '../../../../../lib/shared/schedule/calendar.ts'
+import * as dates                                  from '../../../../../lib/shared/common/dates.ts'
+import * as schedule                               from '../../../../../lib/shared/schedule/schedule.ts'
+import { Calendar }                                from '../../../../../theme/components/schedule/calendar/calendar.tsx'
+import { SpanStrip }                               from '../../../../../theme/components/schedule/calendar/strip.tsx'
+import { stepOn }                                  from '../../../../common/harness/controls.ts'
+import { after, asking, frames, overfineOn, test } from '../../../../common/harness/mounting.ts'
 
 const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
 
@@ -198,5 +198,9 @@ describe('the window gliding', () => {
     const { count } = calendar.windowAt(0)
     expect([widget.find('[data-sliding]').exists(), widget.findAll('[data-day]').length])
       .toStrictEqual([false, count * 7])
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(shown().widget)).toStrictEqual([])
   })
 })

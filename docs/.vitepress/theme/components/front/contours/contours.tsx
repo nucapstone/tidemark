@@ -2,6 +2,7 @@ import { useDriven }                        from '@tidemark/kit/motion'
 import { tv }                               from 'tailwind-variants/lite'
 import { type VNode, defineComponent, ref } from 'vue'
 
+import { opacityOf } from '../../../../lib/shared/drawing/paint.ts'
 import * as contours from '../../../../lib/shared/front/contours/contours.ts'
 import { DEPTHS }    from '../../../../lib/shared/front/contours/schemas.ts'
 import { swatch }    from '../../../../lib/shared/identity/palette.ts'
@@ -41,7 +42,7 @@ const line = (d: string, index: number): VNode => {
     <path
       d={d}
       fill='none'
-      opacity={ink.opacity.toFixed(3)}
+      opacity={opacityOf(ink.opacity)}
       stroke={swatch(ink.stroke)}
       stroke-linecap='round'
       stroke-width={ink.width}

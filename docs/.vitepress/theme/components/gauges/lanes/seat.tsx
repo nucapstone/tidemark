@@ -1,7 +1,7 @@
-import { coded }      from '@tidemark/kit/chrome'
-import { flag }       from '@tidemark/kit/drawing'
-import { tv }         from 'tailwind-variants/lite'
-import type { VNode } from 'vue'
+import { coded }         from '@tidemark/kit/chrome'
+import { flag, fmt, xy } from '@tidemark/kit/drawing'
+import { tv }            from 'tailwind-variants/lite'
+import type { VNode }    from 'vue'
 
 import { ICONED, LIGHTS } from '../../../../lib/shared/gauges/lanes/icons.ts'
 import { PLAN }           from '../../../../lib/shared/gauges/lanes/plan.ts'
@@ -134,7 +134,7 @@ function capped(seat: Seat, cap: Cap, reading: Reading): VNode {
     >
       <title>{said}</title>
       <path class={parts.replied()} d={cap.d} />
-      <text class={parts.word()} text-anchor='middle' x={cap.x} y={cap.y}>{cap.word}</text>
+      <text class={parts.word()} text-anchor='middle' x={fmt(cap.x)} y={fmt(cap.y)}>{cap.word}</text>
     </g>
   )
 }
@@ -170,7 +170,7 @@ export function seated(seat: Seat, reading: Reading): VNode {
       data-kind={step.kind}
       data-seat={seat.key}
       key={seat.key}
-      transform={`translate(${seat.x} ${seat.y})`}
+      transform={`translate(${xy([seat.x, seat.y])})`}
     >
       <g class={parts.part()} data-tone={tone}>
         <rect class={parts.fill()} {...shape} />
@@ -198,9 +198,9 @@ export function seated(seat: Seat, reading: Reading): VNode {
 function worded(seat: Seat, words: string, code: string): VNode {
   const [x, y] = seat.words
   return (
-    <text class={words} x={x} y={y}>
+    <text class={words} x={fmt(x)} y={fmt(y)}>
       {steps.STEPS[seat.step].lines.map((line, index) => (
-        <tspan dy={index > 0 ? PLAN.lanes.words.leading : 0} x={x}>
+        <tspan dy={index > 0 ? PLAN.lanes.words.leading : 0} x={fmt(x)}>
           {coded(line).map(piece => <tspan class={piece.code ? code : undefined} data-code={flag(piece.code)}>{piece.text}</tspan>)}
         </tspan>
       ))}
