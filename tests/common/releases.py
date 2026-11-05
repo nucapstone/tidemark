@@ -96,7 +96,12 @@ class Releasing:
             occurrences = len(Pack),
             returncode  = int(refused is not None),
             stderr      = refused or "",
-            stdout      = "".join(f"{tag}\n" for tag in tags)
+            stdout      = dumps(
+                [
+                    {"publishedAt": "2026-10-20T00:00:00Z", "tagName": tag}
+                    for tag in tags
+                ]
+            )
         )
         for tag in tags:
             process.register(

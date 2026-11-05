@@ -36,6 +36,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     reader who prefers reduced motion takes as one millisecond each.
     """
 
+    arrive: PositiveInt = 380
+    """
+    How long each field a visual's stamp opens on takes to fade and rise
+    into place.
+    """
+
     compute: PositiveInt = 720
     """
     How long each step a run of the analysis graph reaches computes, while
@@ -75,6 +81,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     starts to fade out, so the old words clear before the new ones settle.
     """
 
+    lead: PositiveInt = 220
+    """
+    How long the benchmark disk on a visual's stamp turns before the first
+    field the stamp opens on starts to arrive.
+    """
+
     miss: PositiveInt = 1300
     """
     How long the miss on the orbit a missing address shows takes to draw in
@@ -112,10 +124,23 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     command line.
     """
 
+    stagger: PositiveInt = 120
+    """
+    How much later each field a visual's stamp opens on starts to arrive
+    than the one before it, and each specimen a sandbox drawer holds than
+    the one beside it.
+    """
+
     travel: PositiveInt = 900
     """
     How long the dashes along a lit path of the analysis graph take to
     travel the path once, over and over.
+    """
+
+    turn: PositiveInt = 620
+    """
+    How long the benchmark disk on a visual's stamp takes to turn over, and
+    a drawer of the sandbox takes to draw out or slide shut.
     """
 
     type: PositiveInt = 28
@@ -323,12 +348,18 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     pointer crossing the gap onto the card keeps it open.
     """
 
+    grace: PositiveInt = 240
+    """
+    How long a visual's stamp stays open once the pointer leaves it, so a
+    pointer slipping off its edge and back keeps it open.
+    """
+
     hold: PositiveInt = 200
     """
     How long the pointer rests on a party's coin on the front page's team
-    before the coin is held, or on a mark of a turned coin before the mark
-    glides to the coin's middle, so a pointer crossing the coins turns and
-    moves nothing.
+    before the coin is held, on a mark of a turned coin before the mark
+    glides to the coin's middle, or on a visual's stamp before it opens, so
+    a pointer crossing any of them turns, moves, and opens nothing.
     """
 
     key: PositiveInt = 150
@@ -1151,6 +1182,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     grids: frozendict[str, str] = frozendict(
         banded   = "auto 1fr",
         bar      = "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
+        cabinet  = "max-content minmax(0, 1fr) max-content",
         cards    = "repeat(auto-fit, minmax(var(--tm-space-176), 1fr))",
         compact  = "minmax(0, 1.45fr) minmax(0, 1fr)",
         counted  = "repeat(var(--tm-count), minmax(0, 1fr))",
@@ -1176,12 +1208,15 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         question = "var(--tm-space-16) minmax(0, 1fr) var(--tm-space-54\\.4)",
         ring     = "var(--tm-schedule-side) minmax(0, 1fr)",
         settings = "repeat(auto-fit, minmax(calc(8 * var(--tm-space-24)), 1fr))",
+        shut     = "0fr",
         sampled  = "var(--tm-space-40) var(--tm-space-48) minmax(0, 1fr) auto",
         shelf    =
             "repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr))",
         step     = "var(--tm-space-16) minmax(0, 1fr)",
+        struck   = "1fr",
         swatched = "var(--tm-space-30) 1fr",
         tile     = "minmax(0, 1fr) auto",
+        tray     = "repeat(auto-fill, minmax(min(100%, var(--tm-space-168)), 1fr))",
         week     = "var(--tm-space-36) repeat(7, minmax(0, 1fr))",
         weekly   = "var(--tm-space-24) repeat(7, minmax(0, 1fr))",
         titled   = "var(--tm-space-24) var(--tm-space-16) 1fr",
@@ -1221,8 +1256,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     value, the calendar's year and the year a week opens in beside its seven
     days, the same calendar narrowed, the ring map's list beside its coast,
     a pass's row setting its number beside its bar and its distance, a count
-    of pass numbers beside the places it covers, and a tile setting its well
-    beside its words on a phone.
+    of pass numbers beside the places it covers, a tile setting its well
+    beside its words on a phone, the sandbox's cabinet setting each word and
+    label beside its values and a drawer's pull, a drawer's tray shut to no
+    height and drawn out to what it holds, and that tray's pictures as many
+    abreast as stand at the 168-pixel spacing step.
     """
 
     grows: frozendict[str, str] = frozendict(
@@ -1323,6 +1361,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The parameters of the shape language.
     """
 
+    sine: tuple[float, float, float, float] = (0.37, 0, 0.63, 1)
+    """
+    The half cosine a calm reveal eases along, as the four points of the
+    cubic Bézier closest to the `easeSinInOut` curve `d3-ease` draws with,
+    which a visual's stamp and the sandbox's drawers follow.
+    """
+
     surfaces: Surfaces = Field(default_factory=Surfaces)
     """
     The edges and the shadows a surface is drawn with.
@@ -1363,6 +1408,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "aspect-wide"           : "--tm-wide-aspect",
         "background-image-band" : "--tm-band",
         "color-accent"          : "--tr-accent",
+        "color-cite-band"       : "--tm-cite-band",
+        "color-cite-wash"       : "--tm-cite-wash",
+        "color-disk-face"       : "--tr-disk-face",
+        "color-disk-inner"      : "--tr-disk-inner",
+        "color-disk-stamp"      : "--tr-disk-stamp",
         "color-hue"             : "--tm-hue",
         "color-hue-base"        : "--tm-hue-base",
         "color-hue-ink"         : "--tm-hue-ink",
@@ -1393,17 +1443,19 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     of its own, under the theme variable of Tailwind's each maps onto,
     meaning the shape a drawing holds where its box takes its own height,
     the band of hues a group of entries runs through, the accent a drawing
-    paints its marks in, which the words beside it take, the hue an entry of
-    a widget is drawn in, beside the palette color that hue is shown from
-    and that color's step for words where the entry takes all three, the ink
-    and the pocket a widget mixes from that hue for its words and for a
-    folder it opens, how many columns of a grid a group spans, the row a
-    part is placed in, the share of a bar a part fills or stands past, how
-    far along a bar a part stands, such as a tick on the palette's bar, and,
-    for a widget that places each of its parts itself once in a wide column
-    and once in a narrow one, the shape its box takes, where each part rests
-    inside it and how wide and high it stands there, and how far each part
-    moves across and down from there and the scale it stands at.
+    paints its marks in, which the words beside it take, the two washes the
+    citation's hue lays beneath a name, the three inks of a benchmark disk,
+    the hue an entry of a widget is drawn in, beside the palette color that
+    hue is shown from and that color's step for words where the entry takes
+    all three, the ink and the pocket a widget mixes from that hue for its
+    words and for a folder it opens, how many columns of a grid a group
+    spans, the row a part is placed in, the share of a bar a part fills or
+    stands past, how far along a bar a part stands, such as a tick on the
+    palette's bar, and, for a widget that places each of its parts itself
+    once in a wide column and once in a narrow one, the shape its box takes,
+    where each part rests inside it and how wide and high it stands there,
+    and how far each part moves across and down from there and the scale it
+    stands at.
     """
 
     keywords: ClassVar[dict[str, str]] = {
@@ -1485,11 +1537,15 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     @property
-    def eased(self) -> str:
+    def eased(self) -> dict[str, str]:
         """
-        Writes the glide as the timing function a stylesheet reads.
+        Writes the glide and the sine as the timing function a stylesheet
+        reads, under each curve's name.
         """
-        return f"cubic-bezier({', '.join(f'{point:g}' for point in self.glide)})"
+        return {
+            name: f"cubic-bezier({', '.join(f'{point:g}' for point in curve)})"
+            for name, curve in (("glide", self.glide), ("sine", self.sine))
+        }
 
     @property
     def families(self) -> list[dict[str, str]]:
@@ -1499,8 +1555,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         role as `Palette.properties` writes it, each scale's steps, each
         surface, each keyword, every parameter of the shape language, each
         type size that shrinks with its box, the size of a formula, the
-        glide, each measure of the pennant a citation flies its number on,
-        and each duration and pause.
+        glide and the sine, each measure of the pennant a citation flies its
+        number on, and each duration and pause.
         """
         shapes = self.shapes
         return [
@@ -1520,13 +1576,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()},
             {
                 "formula"  : f"{self.formula:g}em",
-                "glide"    : self.eased,
                 "grown"    : f"{shapes.grown:g}",
                 "half"     : f"{shapes.half:g}",
                 "key-mark" : f"{shapes.mark}px",
                 "lifted"   : f"{shapes.lifted:g}",
                 "opened"   : f"{shapes.opened:g}"
             },
+            self.eased,
             {f"pennant-{name}": value for name, value in self.pennant.written.items()},
             {f"time-{name}": f"{ms}ms" for name, ms in self.durations},
             {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
@@ -1601,6 +1657,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 ["default-transition-timing-function", "ease-glide"],
                 "glide"
             )
+            | {"ease-sine": "sine"}
             | {
                 f"stroke-width-mark-{mark}": f"stroke-{weight:g}"
                 for mark, weight in self.shapes.weights.items()
@@ -1681,7 +1738,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return cls(
             breakpoints = [40, 48, 60, 80],
-            containers  = [380, 460, 480, 520, 600, 640, 660],
+            containers  = [380, 460, 480, 520, 600, 640, 660, 784, 832],
             ems         = [
                 0.04, 0.05, 0.1, 0.2, 0.22, 0.24, 0.28, 0.3,
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
@@ -1726,11 +1783,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 26, 27, 28, 28.8, 30, 31, 32, 34,
                 35.2, 36, 38, 40, 42, 43, 44, 45,
                 46, 48, 48.6, 49, 50, 52, 53.6, 54,
-                54.4, 56, 57, 58, 62.4, 64, 66,
-                68, 70, 72, 73, 74, 76, 78,
-                80, 84, 88, 92, 92.8, 96, 104,
-                112, 121, 128, 140, 144, 150, 152,
-                160, 168, 170, 176, 204, 304, 368,
+                54.4, 56, 57, 58, 62.4, 64, 66, 68,
+                70, 72, 73, 74, 76, 78, 80,
+                84, 88, 92, 92.8, 96, 104, 112,
+                121, 128, 140, 144, 150, 152, 160,
+                168, 170, 176, 204, 240, 304, 368,
                 480, 544, 688, 704, 736, 912, 1280
             ],
             strokes = [

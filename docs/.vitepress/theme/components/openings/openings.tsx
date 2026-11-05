@@ -102,6 +102,11 @@ const TablePromises = defineAsyncComponent(async () =>
  */
 const PassHeights = defineAsyncComponent(async () => (await import('../heights/heights.tsx')).PassHeights)
 /**
+ * The sandbox's cabinet, loaded only on the sandbox page, since it draws every
+ * visual that reads data on its glass.
+ */
+const Cabinet = defineAsyncComponent(async () => (await import('../sandbox/cabinet.tsx')).Cabinet)
+/**
  * The NAVD 88 Offset's drawing, loaded only on the page that carries it, since
  * it reads the offsets the station catalog measures.
  */
@@ -155,6 +160,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,
+  sandbox         : () => <Cabinet />,
   series          : () => <Series />,
   sources         : ({ at }) => sources(at),
   team            : ({ words }) => <Team>{{ default: words }}</Team>,

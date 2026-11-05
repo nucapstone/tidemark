@@ -86,7 +86,7 @@ describe('the palette’s card', () => {
     const hex    = palette.PALETTE[WIDGETS.palette.start]
     const meters = widget.findAll('[data-card] [role=meter]')
     expect(meters.map(meter => Number(meter.attributes('aria-valuenow'))))
-      .toStrictEqual(palette.SCHEMES.map(scheme => contrast(hex, palette.shadeOf('page', scheme)).ratio))
+      .toStrictEqual(palette.SCHEMES.map(scheme => Number(contrast(hex, palette.shadeOf('page', scheme)).ratio.toFixed(2))))
   })
 
   test('takes the card to a shade picked in the open row, a declared color as declared', async () => {

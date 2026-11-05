@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "weigh"
 #MISE depends     = ["site:build"]
-#MISE description = "Weigh the built site's JavaScript and CSS against the budget they are held to"
+#MISE description = "Weigh the built site's JavaScript, CSS, and each visual's data against their budgets"
 #MISE dir         = "docs"
 
-node_modules/.bin/size-limit --config .vitepress/config/.size-limit.json "$@"
+node_modules/.bin/size-limit --config .vitepress/config/size-limit.ts "$@"

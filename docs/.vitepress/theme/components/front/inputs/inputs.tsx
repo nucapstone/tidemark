@@ -2,11 +2,11 @@ import { tv }         from 'tailwind-variants/lite'
 import { withBase }   from 'vitepress'
 import { type VNode } from 'vue'
 
-import * as coast                             from '../../../../lib/shared/gauges/map/coast.ts'
-import { HOLDINGS, type Holding, servicesOf } from '../../../../lib/shared/data/holdings.ts'
-import * as marks                             from '../../../../lib/shared/drawing/marks.ts'
-import type { Length }                        from '../../../../lib/shared/drawing/paint.ts'
-import { addressOf }                          from '../../../../lib/shared/site/routes.ts'
+import * as coast                                    from '../../../../lib/shared/gauges/map/coast.ts'
+import { ADDS, ADDS_FIRST, type Holding, servicesOf } from '../../../../lib/shared/data/holdings.ts'
+import * as marks                                    from '../../../../lib/shared/drawing/marks.ts'
+import type { Length }                               from '../../../../lib/shared/drawing/paint.ts'
+import { addressOf }                                 from '../../../../lib/shared/site/routes.ts'
 
 /**
  * One input the comparison reads, as the marks it wears, what it provides, and
@@ -60,14 +60,13 @@ const PARTS = tv({
 const DEEPER = { '--vp-c-brand-1': 'var(--tm-deep)' }
 
 /**
- * The marks each kind of data the project keeps wears, under its key, beside
- * the reading the sum adds where it supplies one.
+ * The marks each kind of data the project keeps wears, under its key.
  */
-const WORN: Readonly<Record<string, Pick<Input, 'adds' | 'pinned' | 'shows'>>> = {
+const WORN: Readonly<Record<string, Pick<Input, 'pinned' | 'shows'>>> = {
   catalog  : { pinned: true, shows: [coast.keyMark('anchor'), coast.keyMark('target')] },
-  passes   : { adds: 'h', shows: [marks.key('pass')] },
+  passes   : { shows: [marks.key('pass')] },
   schedule : { shows: [marks.key('pass'), marks.key('place')] },
-  series   : { adds: 'd', shows: [marks.key('d')] }
+  series   : { shows: [marks.key('d')] }
 }
 
 /**
@@ -77,6 +76,7 @@ const WORN: Readonly<Record<string, Pick<Input, 'adds' | 'pinned' | 'shows'>>> =
  */
 const inputOf = (holding: Holding): Input => ({
   ...WORN[holding.key]!,
+  adds   : ADDS[holding.key],
   page   : `/${addressOf(holding.page)}`,
   says   : `${holding.holds}.`,
   title  : holding.name,
@@ -86,16 +86,11 @@ const inputOf = (holding: Holding): Input => ({
 })
 
 /**
- * Whether a kind of data supplies one of the two readings the sum adds.
- */
-const adding = (holding: Holding): number => Number(Boolean(WORN[holding.key]?.adds))
-
-/**
  * Every kind of data the project keeps, the two readings the sum adds first,
  * beside what the stakeholder provides by hand.
  */
 export const INPUTS: readonly Input[] = [
-  ...HOLDINGS.toSorted((one, other) => adding(other) - adding(one)).map(inputOf),
+  ...ADDS_FIRST.map(inputOf),
   {
     says   : 'The surveyed elevation of each sensor that has one, and any series from before a gauge '
            + 'joined the ERDDAP.',

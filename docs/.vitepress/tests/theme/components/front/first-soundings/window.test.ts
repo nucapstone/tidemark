@@ -53,6 +53,11 @@ describe('the frames standing on the sheer surface', () => {
 })
 
 describe('the window beside the staff', () => {
+  test('stands the window under the staff wherever the widget stands narrower than 832 pixels, on the glass as on the front page', () => {
+    const { staff } = staffed()
+    expect([staff.classes('@container'), staff.classes('*:@max-832:col-span-full')]).toStrictEqual([true, true])
+  })
+
   test('mounts every section’s feature at once, showing the first section’s alone', () => {
     const { staff } = staffed()
     expect(staff.findAll('.feature').map(feature => feature.text()))

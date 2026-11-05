@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { GLOSSARY }                    from '../../../lib/glossary/entries.ts'
-import { HOLDINGS, JOINS, PUBLISHERS } from '../../../lib/shared/data/holdings.ts'
-import { PAGES }                       from '../../common/site/pages.ts'
+import { GLOSSARY }                                      from '../../../lib/glossary/entries.ts'
+import { ADDS, ADDS_FIRST, HOLDINGS, JOINS, PUBLISHERS } from '../../../lib/shared/data/holdings.ts'
+import { PAGES }                                         from '../../common/site/pages.ts'
 
 /**
  * Every table the project keeps, in the order the pages explaining the data
@@ -13,6 +13,10 @@ const TABLES = HOLDINGS.flatMap(holding => holding.tables)
 describe('the data the project keeps', () => {
   it('sets the gauge’s side out ahead of the satellite’s', () => {
     expect(HOLDINGS.map(holding => holding.side)).toStrictEqual(HOLDINGS.map(holding => holding.side).toSorted())
+  })
+
+  it('sets the two kinds the sum adds ahead of the rest, each beside the length it supplies', () => {
+    expect(ADDS_FIRST.slice(0, 3).map(holding => ADDS[holding.key])).toStrictEqual(['d', 'h', undefined])
   })
 
   it.each(HOLDINGS.map(holding => [holding.key, holding.page] as const))('explains %s on %s, a page the site builds', (_, page) => {

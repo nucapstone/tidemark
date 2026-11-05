@@ -192,6 +192,28 @@
     annote   = {Lichtman and colleagues compared SWOT with the water level gauges around the Bristol Channel and Severn Estuary, where the tide rises and falls by as much as 14 m. Some of those gauges are low-cost ones that read the water level from satellite navigation signals reflected off it, and those showed more scatter than the conventional gauges. They read AVISO's Level 3 Expert product at 2 km (version 2.0.1), which AVISO builds from SWOT's Level 2 heights, over the daily passes SWOT made during its first months in orbit. A processing problem left gaps in that version's data over the study area on 78 of the 97 passes, cutting the points at Newport and Avonmouth by about 75 percent against the earlier version 0.3. For each pass, they took the median of the SWOT measurements within 6 km of each gauge and compared it with the gauge record interpolated to the time of the pass. They set the radius that wide to reach the track of CryoSat-2, an older satellite they compared with the gauges as well. This is the closest match to Tidemark, which also compares SWOT with a network of gauges in estuaries with large tides, one pass at a time. The authors noted that some of the gauges' surveys were of unknown quality and expected the satellite data, from CryoSat-2 as well as SWOT, to help identify the problem gauges, which is close to Tidemark's own aim, although in the end they found the gauges consistent over the area. It gives the most direction for pairing SWOT measurements with gauge readings. Beyond taking the median within 6 km, they kept only the matches made on one phase of the tide, judged from each gauge's own record, which here was the rising tide, and they left the product's quality flags off because applying them removes most measurements near the coast. They also plotted the difference against the water level, which revealed a part that grows with the tide, and they traced it to the distance between each gauge and the SWOT measurements over the shallow seabed. Using only the matches on a rising tide at the gauges kept in the comparison, with outliers removed, and after correcting each gauge for the part of the difference that grew with the water level, the regressions at the individual gauges had root mean square differences between 6 and 15 cm. They expected each gauge's survey to be uncertain by about 10 cm, an error that shows up as a fixed offset between that gauge and SWOT, the quantity Tidemark estimates, although the offset they removed at each gauge also took up any bias in the satellite's orbit.}
 }
 
+@dataset{naturalearth2022,
+    author    = {{Natural Earth}},
+    title     = {Natural Earth 1:10m Physical Vectors: Land, Minor Islands, and Lakes},
+    version   = {5.1.1},
+    year      = {2022},
+    url       = {https://www.naturalearthdata.com/downloads/10m-physical-vectors/},
+    shorthand = {Natural Earth},
+    addendum  = {Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain.},
+    annote    = {The card a link to each visual the sandbox lists unfurls as draws the land beyond the Gulf of Maine from this release's land, minor islands, and lakes: New England, New Brunswick, Nova Scotia, the Gaspé, and the Quebec shore of the St. Lawrence, cut to the part of the Earth a card shows, from 77 to 60 degrees west and 25 to 58 north, and simplified in the plane the card lays it on. Inside the box the site's coastline is cut to, the card draws the site's own coastline instead.}
+}
+
+@dataset{ngdc2009,
+    author    = {{NOAA National Geophysical Data Center}},
+    title     = {ETOPO1 1 Arc-Minute Global Relief Model},
+    publisher = {NOAA National Centers for Environmental Information},
+    year      = {2009},
+    doi       = {10.7289/V5C8276M},
+    shorthand = {NOAA ETOPO1},
+    addendum  = {Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M.},
+    annote    = {The card a link to the Two Filters map unfurls as engraves the Gulf of Maine's depths at 50, 100, 150, and 200 meters from this model's ice surface at every arc-minute from 72.6 to 65.2 degrees west and 41.8 to 46.3 north, each contour traced between the grid's points and simplified, as a work of the United States government in the public domain.}
+}
+
 @dataset{ngs2019,
     author    = {{National Geodetic Survey}},
     title     = {GEOID18},

@@ -5,6 +5,7 @@ import { renderToString }           from 'vue/server-renderer'
 
 import { Layout }   from '../../../../theme/components/layout/layout.tsx'
 import { NotFound } from '../../../../theme/components/orbit/not-found.tsx'
+import { Figure }   from '../../../../theme/components/provenance/stamp.tsx'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -51,11 +52,14 @@ describe('the layout', () => {
 })
 
 describe('what a page closes on', () => {
-  it('closes a page that takes one error source on a rail of the other three, a landmark of its own', () => {
+  it('closes a page that takes one error source on a rail of the other three, a landmark holding its stamp too', () => {
     open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'studies/gauge.md'
-    const rail        = slots()['doc-after']!()
-    expect([rail.type, rail.props?.['aria-label']]).toStrictEqual(['nav', 'Error sources'])
+    const landmark    = slots()['doc-after']!()
+    const [rail]      = landmark.children as VNode[]
+    expect([landmark.type, landmark.props, rail!.type, rail!.props]).toStrictEqual([
+      'section', { 'aria-label': 'Where this page leads' }, Figure, { at: 'studies/gauge.md', name: 'sources' }
+    ])
   })
 
   it('closes an ordinary page on nothing', () => {

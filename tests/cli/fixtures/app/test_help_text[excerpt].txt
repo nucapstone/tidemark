@@ -8,12 +8,20 @@ tidemark fetch swot kept, on every processor core at once.
 A copy closes on the folder it wrote beside the time the command took, over a   
 ledger naming the file and how many samples it holds. Where the fetch kept no   
 sample of that pass, it prints a failure line saying so and exits 1 without     
-writing anything.
+writing anything.                                                               
+
+A copy also records in the parts.json beside the tables the part of the pass it 
+copied and the Expert part its samples take their corrections from, each by name
+beside its SHA-256 and the manifest.json of the directory holding it, and the   
+version of the package as the release whose tars carry those parts.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check    Copies the pass without writing it, prints a line where the copy  │
 │            differs from the one the package ships, and exits 1 where it      │
-│            does. [default: False]                                            │
+│            does. Where the store lacks a part parts.json records for the     │
+│            pass or holds it under another SHA-256, it prints a failure line  │
+│            naming each such part and exits 1 before copying anything.        │
+│            [default: False]                                                  │
 │ --verbose  Print the log lines the analysis steps write to standard error.   │
 │            [default: False]                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯

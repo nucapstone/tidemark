@@ -37,6 +37,6 @@ describe('naming a page’s card', () => {
 
   it.each(SECTIONS.map(({ slug }, index) => ({ place: index + 1, slug })))(
     'counts $slug as section $place, in the order the site registers the sections', ({ place, slug }) => {
-      expect(namedAt(`${slug}/a-page.md`).preview.section).toMatchObject({ place, total: SECTIONS.length })
+      expect((namedAt(`${slug}/a-page.md`).preview as Previewed).section).toMatchObject({ place, total: SECTIONS.length })
     })
 })

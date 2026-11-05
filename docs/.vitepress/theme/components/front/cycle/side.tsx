@@ -18,11 +18,11 @@ import type { Counted, Said } from '../../../../lib/shared/front/cycle/said.ts'
  */
 const PARTS = tv({
   slots: {
-    band     : '-mx-18 my-0 wash-accent/15 px-18 pt-10 pb-14 caps text-ink scallop max-60:tracking-0.05',
-    caps     : 'caps max-60:tracking-0.05',
+    band     : '-mx-18 my-0 wash-accent/15 px-18 pt-10 pb-14 caps text-ink scallop @max-784:tracking-0.05',
+    caps     : 'caps @max-784:tracking-0.05',
     card     : 'grid min-w-0 grid-cols-1 gap-11 overflow-hidden rounded-12 wash-accent/6 px-18 pt-0 pb-16 ringed-accent/18',
     count    : 'grid gap-2 text-quiet',
-    cut      : 'block truncate caps max-60:tracking-0.05',
+    cut      : 'block truncate caps @max-784:tracking-0.05',
     drawn    : 'wide-children *:max-w-full *:overflow-visible',
     figures  : 'font-numerals whitespace-pre tabular-nums',
     glyph    : '*:block *:size-28 *:max-w-full *:overflow-visible',
@@ -33,7 +33,7 @@ const PARTS = tv({
     numeral  : 'block h-50 font-title text-46 leading-50 font-400 whitespace-nowrap text-ink tabular-nums',
     pair     : 'flex-none whitespace-pre',
     readout  : 'h-88 overflow-hidden',
-    side     : 'relative z-1 grid min-w-0 content-start gap-14 max-60:order-3',
+    side     : 'relative z-1 grid min-w-0 content-start gap-14 @max-784:order-3 @max-784:col-span-full',
     slot     : 'mr-8 size-12 flex-none *:block *:size-12 *:max-w-full',
     stack    : 'grid gap-2',
     swapping : 'motion-safe:transition-opacity motion-safe:duration-hover',
@@ -44,7 +44,7 @@ const PARTS = tv({
     words    : 'grid min-w-0 gap-2 text-quiet',
 
     line: [
-      'm-0 flex items-center gap-8 overflow-hidden caps leading-20 text-quiet max-60:tracking-0.05',
+      'm-0 flex items-center gap-8 overflow-hidden caps leading-20 text-quiet @max-784:tracking-0.05',
       '*:first:block *:first:min-w-0 *:first:flex-auto *:first:truncate'
     ]
   },

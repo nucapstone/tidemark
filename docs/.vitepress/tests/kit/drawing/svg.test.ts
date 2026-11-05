@@ -190,3 +190,8 @@ describe('the live elements a moving drawing is made of', () => {
     expect(parent.children).toHaveLength(2)
   })
 })
+
+it('rounds every value of an element’s attributes to a tenth, leaving words as they stand', () => {
+  expect(svg.formatted({ cx: 71.26759999999999, d: 'M0 0', r: 1.6, y: -0.04 }))
+    .toStrictEqual({ cx: '71.3', d: 'M0 0', r: '1.6', y: '0' })
+})

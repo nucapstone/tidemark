@@ -7,8 +7,9 @@ a copy.
 from common.granules import STARTED
 from common.samples  import kept, sample
 from pathlib         import Path
-from polars          import col, int_range, when
+from polars          import LazyFrame, col, int_range, when
 from pytest          import approx, mark
+from unittest.mock   import patch
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import Level, PipelineConfig
@@ -70,14 +71,14 @@ def test_a_copy_of_a_fetch_that_kept_nothing_holds_no_sample():
     assert Example.computed().samples.is_empty()
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "excerpted")
 def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog):
     """
-    Asserts that the document keeps each sample carrying a height in a band
-    the default settings admit and over no land, places it east and north
-    of the gauge, numbers its line from the first among every line the band
-    admits, land's included, fits the grid to those places, and carries the
-    default of each setting.
+    Asserts that the document of the example as `drawn` reads it keeps each
+    sample carrying a height in a band the default settings admit and over
+    no land, places it east and north of the gauge, numbers its line from
+    the first among every line the band admits, land's included, fits the
+    grid to those places, and carries the default of each setting.
     """
     kept(
         Level.L2,
@@ -99,7 +100,8 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
         ]
         + [fetched(quality="bad", seconds=9.0), fetched(seconds=1.5, surface="land")]
     )
-    document = Example.computed().document(catalog)
+    Example.computed().write()
+    document = Example.drawn().document(catalog)
     samples  = document["samples"]
 
     assert samples["line"] == [0, 1, 3, 4]
@@ -120,6 +122,36 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
             STARTED.date()
                    .isoformat()
         )
+    )
+
+
+def test_the_drawn_example_scans_only_the_samples_the_widget_places():
+    """
+    Asserts that the example the page draws holds each shipped sample
+    carrying a height in a band the default settings admit and no other,
+    read through a scan of the shipped file whose plan filters each row as
+    it reads.
+    """
+    with patch.object(
+        LazyFrame,
+        "collect",
+        autospec    = True,
+        side_effect = LazyFrame.collect
+    ) as collected:
+        drawn = Example.drawn().samples
+
+    shipped = Example.shipped().samples
+
+    assert drawn.equals(
+        shipped.filter(
+            col("height_ellipsoid").is_not_null(),
+            col("quality").is_in(PipelineConfig().quality_flag.admitted)
+        )
+    )
+    assert drawn.height < shipped.height
+    assert any(
+        "Parquet SCAN" in plan and "SELECTION" in plan
+        for plan in (call.args[0].explain() for call in collected.call_args_list)
     )
 
 

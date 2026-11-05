@@ -28,6 +28,10 @@
 
 <<< @/../kit/chrome/values.tsx
 
+`docs/kit/chrome/intent.ts` holds **Intent**.
+
+<<< @/../kit/chrome/intent.ts
+
 `docs/kit/chrome/coded.ts` holds **Inline Code**.
 
 <<< @/../kit/chrome/coded.ts

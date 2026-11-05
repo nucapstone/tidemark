@@ -1,11 +1,14 @@
-import type { HeadConfig, TransformContext } from 'vitepress'
+import type { DefaultTheme, HeadConfig, TransformContext } from 'vitepress'
 
 import { preloaded }         from '../shared/identity/faces.ts'
 import { PALETTE }           from '../shared/identity/palette.ts'
-import { Cards, TOUCH_ICON } from '../shared/preview/cards.ts'
+import { type Card, Cards, TOUCH_ICON } from '../shared/preview/cards.ts'
 import { type Named, named } from '../shared/preview/naming.ts'
 import { PREVIEW }           from '../shared/preview/schemas.ts'
+import { LIFTED }            from '../shared/sandbox/cabinet.ts'
+import type { Provenance }   from '../shared/sandbox/schemas.ts'
 import { FRONT_PAGE }        from '../shared/site/constants.ts'
+import { cardsOf }           from '../shared/visual-cards/frame/shown.ts'
 
 /**
  * A page other than the front page as schema.org's `Article`, under its title,
@@ -64,21 +67,27 @@ function metaTags(attribute: 'name' | 'property', contents: Readonly<Record<stri
  * pages named into the built site once they are all rendered.
  */
 export class Previews {
-  readonly #cards : Cards
-  readonly #named = new Map<string, Named>()
+  readonly #cards   : Cards
+  readonly #named   = new Map<string, Named>()
+  readonly #visuals : ReadonlyMap<string, Card>
 
-  constructor(cards: Cards) {
-    this.#cards = cards
+  constructor(cards: Cards, visuals: ReadonlyMap<string, Card> = new Map()) {
+    this.#cards   = cards
+    this.#visuals = visuals
   }
 
   /**
-   * The previews whose cards are drawn from the kit the repository holds.
+   * The previews whose cards are drawn from the kit the repository holds, each
+   * page the sandbox builds for one visual it lists naming that visual's own
+   * card.
    *
    * Args:
-   *   metaUrl: Where the configuration sits.
+   *   metaUrl : Where the configuration sits.
+   *   built   : Where the build stands, and every visual it places.
+   *   sidebar : The sidebar the configuration builds, which names each page.
    */
-  static under(metaUrl: string): Previews {
-    return new Previews(Cards.under(metaUrl))
+  static under(metaUrl: string, built: Provenance, sidebar: DefaultTheme.SidebarMulti): Previews {
+    return new Previews(Cards.under(metaUrl), cardsOf(built, sidebar))
   }
 
   /**
@@ -88,14 +97,16 @@ export class Previews {
    * description. A page served at its own address also carries a canonical link
    * to that address and its structured data, typed as the site itself on the
    * front page and as an article of the site on every other page, whereas the
-   * page met at a missing address carries neither.
+   * page met at a missing address carries neither. A page the sandbox builds
+   * for one visual names that visual's own card.
    *
    * Args:
    *   context: The page as VitePress hands it to the head's transform.
    */
   head({ description, pageData, siteData }: Rendered): HeadConfig[] {
     const { homepage } = this.#cards.kit.facts
-    const page         = named(pageData)
+    const lifted       = this.#visuals.get(pageData.params?.[LIFTED] as string)
+    const page         = lifted ? { ...named(pageData), preview: lifted } : named(pageData)
     const image        = new URL(page.card, homepage).href
     const alt          = page.preview.described(this.#cards.kit)
     const url          = page.address === undefined ? undefined : new URL(page.address, homepage).href

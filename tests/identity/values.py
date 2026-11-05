@@ -51,6 +51,8 @@ def theme() -> str:
         param("tint-band", "24%", id="tint"),
         param("key-mark", "18px", id="shape"),
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
+        param("sine", "cubic-bezier(0.37, 0, 0.63, 1)", id="sine"),
+        param("time-turn", "620ms", id="turn"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
         param("formula", "1.21em", id="formula"),
         param("pennant-gap", "3px", id="pennant-length"),
@@ -198,6 +200,7 @@ def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
             id = "bare-duration"
         ),
         param("ease-glide", "var(--tm-glide)", id="glide"),
+        param("ease-sine", "var(--tm-sine)", id="sine"),
         param(
             "default-transition-timing-function",
             "var(--tm-glide)",

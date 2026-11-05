@@ -44,7 +44,7 @@ function sampled(sample: pass.Sample, keep: boolean, reduced: pass.Reduced, radi
   const fill     = keep ? { style: { fill: shaded(sample.height, reduced) } } : { class: PARTS.dropped() }
   const [cx, cy] = at([sample.east, sample.north], radius)
   return Math.abs(sample.cross) > pass.PASS.edge
-    ? <circle cx={cx} cy={cy} r={HEIGHTS.grid.dot} {...fill} />
+    ? <circle cx={svg.fmt(cx)} cy={svg.fmt(cy)} r={HEIGHTS.grid.dot} {...fill} />
     : <path d={svg.polygon(pass.cell(sample).map(corner => at(corner, radius)))} {...fill} />
 }
 
@@ -69,7 +69,7 @@ function key(reduced: pass.Reduced): VNode[] {
     <text class={PARTS.label()} x={x} y={margin + 6}>the ellipsoid, m</text>,
     <rect class={PARTS.key()} fill='url(#tm-heights-ramp)' height={tall} width={14} x={x} y={margin + 20} />,
     ...[[0, reduced.height - reach], [0.5, reduced.height], [1, reduced.height + reach]].map(([share, height]) => (
-        <text class={PARTS.label()} x={x + 22} y={margin + 24 + tall * (1 - share!)}>
+        <text class={PARTS.label()} x={x + 22} y={svg.fmt(margin + 24 + tall * (1 - share!))}>
           {height!.toFixed(share === 0.5 ? 3 : 2)}
         </text>
       ))
@@ -104,7 +104,7 @@ export function pixelGrid(selected: pass.Selected, reduced: pass.Reduced | null,
       <path class={PARTS.edge()} clip-path='url(#tm-heights-circle)' d={svg.trail([from!, to!])} />
       <circle class={PARTS.gauge()} cx={center} cy={center} r={gauge} />
       <path class={PARTS.bar()} d={svg.level(size - 8, margin, margin + ring * bar / radius)} />
-      <text class={PARTS.label()} text-anchor='middle' x={margin + ring * bar / radius / 2} y={size - 14}>
+      <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(margin + ring * bar / radius / 2)} y={size - 14}>
         1 km
       </text>
       <text class={PARTS.label()} text-anchor='middle' x={center} y={12}>N</text>

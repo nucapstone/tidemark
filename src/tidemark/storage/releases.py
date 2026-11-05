@@ -14,13 +14,14 @@ from them.
 from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from compression.zstd import CompressionParameter, ZstdError, ZstdFile, zstd_version_info
 from contextlib       import contextmanager
-from datetime         import UTC, datetime
+from datetime         import UTC, date, datetime, time
 from enum             import StrEnum, auto
 from io               import BytesIO, RawIOBase
 from itertools        import count, takewhile
 from more_itertools   import partition
+from operator         import attrgetter
 from pathlib          import Path
-from pydantic         import AwareDatetime, BaseModel, Field, ValidationError
+from pydantic         import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 from re               import escape, fullmatch
 from rich.table       import Table
 from rich.text        import Text
@@ -50,6 +51,23 @@ class Asset(BaseModel, extra="ignore", frozen=True):
     name   : str
     state  : str
 
+    @property
+    def hexdigest(self) -> str | None:
+        """
+        Reads the hexadecimal SHA-256 out of the digest GitHub lists, the
+        name the download cache files the asset under, or `None` where
+        GitHub lists none.
+        """
+        return self.digest.removeprefix("sha256:") if self.digest else None
+
+    @property
+    def whole(self) -> bool:
+        """
+        Reads whether GitHub holds the whole asset, its `state` reading
+        `uploaded`.
+        """
+        return self.state == "uploaded"
+
     def check(self, path: Path):
         """
         Compares the SHA-256 digest of the file at `path` with the one
@@ -66,10 +84,10 @@ class Asset(BaseModel, extra="ignore", frozen=True):
 
     def holds(self, digest: str) -> bool:
         """
-        Reads whether GitHub holds the whole asset, its `state` reading
-        `uploaded`, and lists `digest` for it, as `lists` reads it.
+        Reads whether GitHub holds the whole asset, as `whole` reads it, and
+        lists `digest` for it, as `lists` reads it.
         """
-        return self.state == "uploaded" and self.lists(digest)
+        return self.whole and self.lists(digest)
 
     def lists(self, digest: str) -> bool:
         """
@@ -387,20 +405,25 @@ class Pack(StrEnum):
         self,
         *,
         lagging : Callable[[datetime], Sequence[T]],
-        take    : Callable[[Sequence[T], Path], int]
+        take    : Callable[[Sequence[T], Path], int],
+        release : Release | None = None
     ) -> Seeded | None:
         """
         Seeds what a store lacks from the tar of this pack the newest
-        release carrying it holds, as `Release.carrying` reads it,
-        downloading the tar only where `lagging` names any record given the
-        instant the release was published, and handing `take` those records
-        beside the directory the tar is unpacked in under `data/`.
+        release carrying it holds, as `Release.carrying` reads it, or the
+        tar `release` carries, downloading the tar only where `lagging`
+        names any record given the instant the release was published,
+        and handing `take` those records beside the directory the tar is
+        unpacked in under `data/`.
 
         Args:
             lagging : Names the records lacking what a release published at
                       the instant given could hold.
             take    : Moves what each of those records lacks out of the
                       unpacked tar, returning how many files it moved.
+            release : The release to seed from, as `Release.chosen` reads
+                      it, or nothing for the newest release carrying the
+                      tar.
 
         Returns:
             How many files it seeded beside the release, or, where `Unseeded`
@@ -408,7 +431,10 @@ class Pack(StrEnum):
             names no record.
         """
         try:
-            release = Release.carrying(self)
+            if release is None:
+                release = Release.carrying(self)
+            elif not release.carries(self):
+                raise Unseeded(f"release {release.tag} carries no {self.asset}")
 
             if not (wanted := lagging(release.published)):
                 return None
@@ -552,13 +578,19 @@ class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 class Release(BaseModel, extra="ignore", frozen=True):
     """
     One release the project's repository has published, as `gh release view`
-    reads it.
+    reads it, or as `gh release list` lists it, carrying none of its files.
     """
 
     # GitHub takes a release file under 2 GiB.
     largest: ClassVar[int] = 2**31 - 1
 
-    assets    : list[Asset]
+    site: ClassVar[str] = "site.tar"
+    """
+    The file a release carries the site in, as the `🌊 Pages` workflow
+    built it from the commit the release's tag is written at.
+    """
+
+    assets    : list[Asset]   = []
     published : AwareDatetime = Field(alias="publishedAt")
     tag       : str           = Field(alias="tagName")
 
@@ -580,68 +612,110 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         return f"release {self.tag}, published {ago}"
 
+    @staticmethod
+    def cache() -> Path:
+        """
+        Locates `.cache/releases/`, where each file a seed downloads is kept
+        under its SHA-256, as `Store.cache` resolves it.
+        """
+        return Store.cache("releases")
+
+    def carries(self, pack: Pack) -> bool:
+        """
+        Tells whether the release carries the tar of `pack`, whole or in
+        pieces.
+        """
+        return bool(pack.pieces(self.carried))
+
     @classmethod
     def carrying(cls, pack: Pack) -> Self:
         """
         Reads the newest release the repository has published that carries
         the tar of `pack`, whole or in pieces, through `gh release view` on
-        each tag `gh release list` names, newest first, leaving out drafts
-        and prereleases, so a release published without the tar is passed
-        over.
+        each release `listed` names, so a release published without the tar
+        is passed over.
 
         Raises:
             Unseeded: When `gh` cannot read a release, as `gh` sets out,
                       or no release the repository has published carries
                       the tar.
         """
-        listed = cls.gh(
-            "release",
-            "list",
-            "--exclude-drafts",
-            "--exclude-pre-releases",
-            "--json",
-            "tagName",
-            "--jq",
-            ".[].tagName"
-        )
+        for listed in cls.listed():
+            release = cls.tagged(listed.tag)
 
-        for tag in listed.split():
-            release = cls.model_validate_json(
-                cls.gh("release", "view", tag, "--json", "assets,publishedAt,tagName")
-            )
-
-            if pack.pieces(release.carried):
+            if release.carries(pack):
                 return release
 
         raise Unseeded(f"no release the repository has published carries {pack.asset}")
 
-    def downloaded(self, directory: Path, names: Iterable[str]) -> Iterator[Path]:
+    @classmethod
+    def chosen(cls, named: str) -> Self:
         """
-        Downloads each file of `names` the release carries through `gh
-        release download` into `directory`, one at a time, so a file is
-        downloaded only once the reader has taken the one before, and checks
-        each against the digest GitHub lists.
+        Reads the release `named` names, by its tag, or by a day written
+        as `2026-10-29` for the newest release the repository has published
+        by the end of that day in UTC, through `gh`, leaving out drafts
+        and prereleases.
+
+        Raises:
+            Unseeded: When `gh` cannot read the release, no release was
+                      published by the end of the day named, or the release
+                      is unpublished.
+        """
+        try:
+            day = date.fromisoformat(named)
+        except ValueError:
+            tag = named
+        else:
+            ending = datetime.combine(day, time.max, UTC)
+            if not (
+                published := [each for each in cls.listed() if each.published <= ending]
+            ):
+                raise Unseeded(f"no release was published by the end of {day}")
+
+            tag = max(published, key=attrgetter("published")).tag
+
+        return cls.tagged(tag)
+
+    def downloaded(self, names: Iterable[str]) -> Iterator[Path]:
+        """
+        Takes each file of `names` the release carries from `cache`, where
+        it is kept under the SHA-256 GitHub lists for it and still reads as
+        that digest, and downloads it there through `gh release download`
+        otherwise, one at a time, so a file is downloaded only once the
+        reader has taken the one before. A download lands under a temporary
+        name in `cache` and takes its digest's name once it reads as the
+        digest GitHub lists.
 
         Yields:
             Each file, once it reads as its listed digest.
 
         Raises:
             Unseeded: When `gh` fails to download a file, as `gh` sets out,
-                      or a file differs from its listed digest.
+                      or a file differs from its listed digest or GitHub
+                      lists none for it.
         """
-        for name in names:
-            self.gh(
-                "release",
-                "download",
-                self.tag,
-                "--dir",
-                str(directory),
-                "--pattern",
-                name
-            )
-            self.carried[name].check(directory / name)
+        cache = self.cache()
+        cache.mkdir(exist_ok=True, parents=True)
 
-            yield directory / name
+        for name in names:
+            asset = self.carried[name]
+            kept  = cache / (asset.hexdigest or name)
+
+            if not (kept.is_file() and Fingerprint.digest(kept) == asset.hexdigest):
+                with TemporaryDirectory(dir=cache, prefix=".download-") as landing:
+                    self.gh(
+                        "release",
+                        "download",
+                        self.tag,
+                        "--dir",
+                        landing,
+                        "--pattern",
+                        name
+                    )
+                    asset.check(Path(landing, name))
+                    Path(landing, name).replace(kept)
+
+            yield kept
 
     @classmethod
     def gh(cls, *arguments: str) -> str:
@@ -673,6 +747,27 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         return ran.stdout
 
+    @classmethod
+    def listed(cls) -> list[Self]:
+        """
+        Lists every release the repository has published through `gh release
+        list`, newest first, leaving out drafts and prereleases, each
+        carrying none of its files.
+
+        Raises:
+            Unseeded: When `gh` cannot list the releases, as `gh` sets out.
+        """
+        return TypeAdapter(list[cls]).validate_json(
+            cls.gh(
+                "release",
+                "list",
+                "--exclude-drafts",
+                "--exclude-pre-releases",
+                "--json",
+                "publishedAt,tagName"
+            )
+        )
+
     @staticmethod
     def repository() -> str:
         """
@@ -681,16 +776,34 @@ class Release(BaseModel, extra="ignore", frozen=True):
         """
         return urlparse(Fetched.addresses()["Repository"]).path.strip("/")
 
+    @classmethod
+    def tagged(cls, tag: str) -> Self:
+        """
+        Reads the release `tag` names through `gh release view`, beside
+        every file it carries.
+
+        Raises:
+            Unseeded: When `gh` cannot read the release, as `gh` sets out,
+                      or the release is unpublished.
+        """
+        try:
+            return cls.model_validate_json(
+                cls.gh("release", "view", tag, "--json", "assets,publishedAt,tagName")
+            )
+        except ValidationError as error:
+            raise Unseeded(f"release {tag} is not published") from error
+
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
         Unpacks the release's tar of `pack` into a staging directory under
         `root`, reading the tar, or each of its pieces in order, as one
-        stream, where each file is downloaded and checked as `downloaded`
-        sets out and removed once it is read, so the directory holds at
-        most one of them beside what the tar unpacks. It reads the tar's
-        zstd frame to the end and removes the directory once the block ends,
-        however it ends.
+        stream through one zstd reader and tar's streaming `r|` reader,
+        never joined on disk, where each file is taken from the download
+        cache or downloaded into it and checked as `downloaded` sets out,
+        and each file the tar holds is unpacked through tar's `data` filter.
+        It reads the tar's zstd frame to the end and removes the directory
+        once the block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tar under its
@@ -710,9 +823,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
             try:
                 with (
-                    Joined(
-                        self.downloaded(staged, pack.pieces(self.carried))
-                    ) as stream,
+                    Joined(self.downloaded(pack.pieces(self.carried))) as stream,
                     ZstdFile(stream) as whole
                 ):
                     with opened(fileobj=whole, mode="r|") as tar:
@@ -730,8 +841,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
 class Joined(RawIOBase):
     """
     A stream reading each file `paths` yields in turn as one, such as a tar
-    and each piece `Pieces` wrote it across, removing each file once it is
-    read to its end.
+    and each piece `Pieces` wrote it across, leaving each file in place.
     """
 
     def __init__(self, paths: Iterator[Path]):
@@ -761,8 +871,7 @@ class Joined(RawIOBase):
     def readinto(self, buffer: Buffer) -> int:
         """
         Reads into `buffer` from the file being read, moving on to the next
-        file `paths` yields, and removing the one before, wherever that file
-        is read to its end.
+        file `paths` yields wherever that file is read to its end.
 
         Returns:
             How many bytes it read, which is none once `paths` yields no
@@ -779,7 +888,6 @@ class Joined(RawIOBase):
                 return read
 
             self.piece.close()
-            Path(self.piece.name).unlink()
             self.piece = None
 
 
