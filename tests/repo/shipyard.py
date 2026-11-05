@@ -33,14 +33,16 @@ from pathlib           import Path
 from pydantic          import ValidationError
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
+from pytest_subprocess.fake_popen         import FakePopen
 from pytest_subprocess.process_dispatcher import ProcessDispatcher
-from re         import fullmatch
-from signal     import SIGHUP, SIGINT, SIGTERM, SIGUSR1, Signals
-from subprocess import CalledProcessError, DEVNULL, STDOUT, check_call
-from task_io    import GhCall
-from tenacity   import AsyncRetrying
-from threading  import Event as ThreadEvent, Thread
-from tomllib    import loads as from_toml
+from re            import fullmatch
+from signal        import SIGHUP, SIGINT, SIGTERM, SIGUSR1, Signals
+from subprocess    import CalledProcessError, DEVNULL, STDOUT, TimeoutExpired, check_call
+from task_io       import GhCall
+from tenacity      import AsyncRetrying
+from threading     import Event as ThreadEvent, Thread
+from tomllib       import loads as from_toml
+from unittest.mock import Mock
 
 from tidemark.repo            import shipyard
 from tidemark.repo.exceptions import Taken, Unready
@@ -87,6 +89,7 @@ RUNNING = WorkflowJob(
 )
 LEFTOVER = RUNNING.model_copy(update={"runner_name": f"{PREFIX}7"})
 STOP     = ["podman", "stop", "--ignore", RUNNER.name]
+HALT     = ["podman", "machine", "stop", PodmanMachine.name]
 UNPOD    = ["podman", "pod", "rm", "--force", PodmanPod.name]
 VARIABLE = ["gh", "variable", "list", "--json", "name,value"]
 VISIBLE  = ["gh", "repo", "view", "--json", "visibility"]
@@ -2980,19 +2983,12 @@ def test_the_login_service_is_found_where_an_earlier_install_wrote_it(
     assert kind(label="fyi.tidemark.shipyard").path == homed / path
 
 
-def yard(host: Host = Host.LINUX, **fields) -> Shipyard:
+def timed_out(process: FakePopen):
     """
-    Poses the shipyard of `host` serving the pinned image at `CAPACITY`
-    under `TAG`, each of `fields` taking the place of its own.
+    Raises what `subprocess.run` raises for a start still running at its
+    timeout.
     """
-    return Shipyard(
-        **{
-            "capacity" : CAPACITY,
-            "host"     : host,
-            "image"    : IMAGE,
-            "tag"      : TAG
-        } | fields
-    )
+    raise TimeoutExpired(process.args, PodmanMachine.limit.total_seconds())
 
 
 @mark.usefixtures("found")
@@ -3032,13 +3028,7 @@ def test_the_machine_is_created_reshaped_or_reused_then_stopped_once_the_block_e
     where Podman is pointed at them.
     """
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "shipyard.json").write_text(dumps({"Mounts": []}), encoding="utf-8")
-    fp.register(
-        INSPECT,
-        **{"returncode": 125} if state is None else {
-            "stdout": dumps([{"ConfigDir": {"Path": str(tmp_path)}, "State": state}])
-        }
-    )
+    unmounted(fp, tmp_path, state)
     fp.register(
         ["podman", "--connection", PodmanMachine.name, "ps", "--quiet"],
         stdout = containers
@@ -3056,9 +3046,7 @@ def test_the_machine_is_created_reshaped_or_reused_then_stopped_once_the_block_e
     with machine.running():
         assert (tmp_path / machine.settings).is_file()
 
-    assert [
-        call[2:-1] for call in fp.calls if call[1] == "machine" and call[2] != "inspect"
-    ] == steps
+    assert traced(fp) == steps
     assert pointed == [str(PodmanMachine.settings.absolute())] * len(steps)
 
 
@@ -3100,6 +3088,47 @@ def test_only_the_serve_the_hook_starts_waits_for_the_lock(
     assert held == [waited]
 
 
+def traced(fp: FakeProcess) -> list[list[str]]:
+    """
+    Lists each `podman machine` call but the inspects, in order and without
+    the machine's name.
+    """
+    return [
+        call[2:-1] for call in fp.calls if call[1] == "machine" and call[2] != "inspect"
+    ]
+
+
+def unmounted(fp: FakeProcess, path: Path, state: str | None, occurrences: int = 1):
+    """
+    Answers `podman machine inspect` `occurrences` times with a machine in
+    `state` that mounts nothing, its file under `path`, or as missing where
+    `state` is `None`.
+    """
+    (path / "shipyard.json").write_text(dumps({"Mounts": []}), encoding="utf-8")
+    fp.register(
+        INSPECT,
+        occurrences = occurrences,
+        **{"returncode": 125} if state is None else {
+            "stdout": dumps([{"ConfigDir": {"Path": str(path)}, "State": state}])
+        }
+    )
+
+
+def yard(host: Host = Host.LINUX, **fields) -> Shipyard:
+    """
+    Poses the shipyard of `host` serving the pinned image at `CAPACITY`
+    under `TAG`, each of `fields` taking the place of its own.
+    """
+    return Shipyard(
+        **{
+            "capacity" : CAPACITY,
+            "host"     : host,
+            "image"    : IMAGE,
+            "tag"      : TAG
+        } | fields
+    )
+
+
 def test_a_poll_where_git_reads_no_checkout_refuses_before_reading_the_repository(
     checked : Checked,
     fp      : FakeProcess
@@ -3114,3 +3143,105 @@ def test_a_poll_where_git_reads_no_checkout_refuses_before_reading_the_repositor
     with raises(Unready, match="Git reads no checkout"):
         Survey.read()
     assert list(fp.calls) == [checked.command]
+
+
+@mark.usefixtures("found")
+@mark.parametrize(
+    "state, steps, opening",
+    [
+        param(None, [["init"]], PodmanMachine.running, id="a machine created"),
+        param(
+            "stopped",
+            [["stop"], ["set", *RESHAPE]],
+            PodmanMachine.running,
+            id = "a machine reshaped"
+        ),
+        param("stopped", [], PodmanMachine.revive, id="a machine revived")
+    ]
+)
+def test_a_start_past_the_limit_stops_the_machine_and_raises(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    opening     : Callable[[PodmanMachine], object],
+    state       : str | None,
+    steps       : list[list[str]],
+    tmp_path    : Path
+):
+    """
+    Asserts that each route to starting the machine runs the start alone
+    under the limit, and that a start still running at the limit stops the
+    machine, leaving the next try a stopped machine, and raises naming the
+    limit in minutes.
+    """
+    monkeypatch.chdir(tmp_path)
+    unmounted(fp, tmp_path, state)
+    for step in steps:
+        fp.register(["podman", "machine", *step, PodmanMachine.name])
+    fp.register(START, callback=timed_out)
+    fp.register(HALT)
+    spawn = Mock(wraps=shipyard.run)
+    monkeypatch.setattr(shipyard, "run", spawn)
+
+    with (
+        raises(TimeoutError, match="did not start within 10 minutes"),
+        opening(PodmanMachine(capacity=CAPACITY))
+    ):
+        pass
+
+    assert [
+        (call.args[0], call.kwargs["timeout"])
+        for call in spawn.call_args_list
+        if call.kwargs.get("timeout")
+    ] == [(START, PodmanMachine.limit.total_seconds())]
+    assert traced(fp) == [*steps, ["start"], ["stop"]]
+
+
+@mark.usefixtures("found")
+def test_a_poll_whose_start_runs_past_the_limit_opens_the_machine_on_the_next_try(
+    capsys      : CaptureFixture,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a poll whose machine does not start within the limit prints
+    why and tries again in place of ending the serve, and that the next try
+    stops, sets, and starts the machine and serves on.
+    """
+    monkeypatch.chdir(tmp_path)
+    unmounted(
+        fp          = fp,
+        occurrences = 2,
+        path        = tmp_path,
+        state       = "stopped"
+    )
+    monkeypatch.setattr(Shipyard, "build", lambda self: None)
+    monkeypatch.setattr(Shipyard, "interval", timedelta(0))
+    monkeypatch.setattr(shipyard, "to_thread", inline)
+    reads = iter([surveyed(1), surveyed(1), surveyed(0)])
+    monkeypatch.setattr(Survey, "read", classmethod(lambda cls: next(reads)))
+    fp.register(Host.MACOS.waking, occurrences=2)
+    fp.register(
+        ["podman", "machine", "set", *RESHAPE, PodmanMachine.name],
+        occurrences = 2
+    )
+    fp.register(HALT, occurrences=4)
+    fp.register(START, callback=timed_out)
+    fp.register(START)
+    serving = Fleet(shipyard=yard(Host.MACOS))
+
+    async def polled() -> bool:
+        """
+        Polls once past the failure.
+        """
+        async with TaskGroup() as group:
+            return await serving.poll(group)
+
+    assert run(polled()) is True
+    serving.close()
+    assert traced(fp) == [["stop"], ["set", *RESHAPE], ["start"], ["stop"]] * 2
+    assert (
+        "did not start within 10 minutes, so the shipyard stopped it. "
+        "The shipyard polls again in 0 s."
+    ) in capsys.readouterr().out
+
