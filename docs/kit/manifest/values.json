@@ -170,11 +170,12 @@
     "pennant": {
         "caption" : 23,
         "cut"     : 5,
-        "figures" : 2,
         "gap"     : 3,
         "height"  : 16,
         "hoist"   : 13,
         "pad"     : 5,
+        "panel"   : 32,
+        "room"    : 12,
         "size"    : 8,
         "staff"   : 2
     },
@@ -413,12 +414,12 @@
         "pennant-hoist"         : "13px",
         "pennant-inset"         : "calc((13px - 1cap) / 2)",
         "pennant-pad"           : "5px",
-        "pennant-panel"         : "25px",
+        "pennant-panel"         : "32px",
 
         "pennant-pieced":
             "polygon(5px 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 5px 100%, 0 50%)",
 
-        "pennant-room"  : "30px",
+        "pennant-room"  : "12px",
         "pennant-size"  : "8px",
         "pennant-staff" : "2px",
 

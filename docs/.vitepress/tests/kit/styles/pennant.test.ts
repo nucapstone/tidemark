@@ -34,6 +34,12 @@ const TARGETED = SHEET.rules.filter(rule => rule.selectors.some(selector => sele
 const FLOWN = SHEET.declaredFor('tm-pennant-flown')
 
 /**
+ * The rule setting the pennant opening an entry in the list of sources, and the
+ * rule putting out the staff it would fly from, in the order the sheet sets them.
+ */
+const [LISTED, STAFFLESS] = SHEET.rules.filter(rule => rule.names('tm-pennant-listed') && !rule.names('tm-pennant-figure'))
+
+/**
  * Each declaration of every rule naming one of `classes`.
  */
 const declarationsOf = (...classes: string[]): Declared[] => SHEET.rules
@@ -51,8 +57,8 @@ describe('the pennant a citation flies its number on', () => {
   })
 
   it('flies each figure of a run on a panel of its own, every panel cut to a swallowtail', () => {
-    const panel = Object.fromEntries(PANEL!.declared.map(one => [one.name, one.reads]))
-    expect([panel['clip-path'], panel.padding, panel.background]).toStrictEqual([
+    const panel = PANEL!.setting
+    expect([panel['clip-path']?.reads, panel.padding?.reads, panel.background?.reads]).toStrictEqual([
       ['--tm-pennant-swallowtail'], ['--tm-pennant-inset', '--tm-pennant-pad', '--tm-pennant-cut', '--tm-pennant-pad'],
       ['--tm-cite-cloth']
     ])
@@ -82,9 +88,16 @@ describe('the pennant opening each entry in the list of sources', () => {
     expect(SHEET.declaredFor('tm-pennant-listed')['margin-left']?.reads).toStrictEqual(['--tm-pennant-room'])
   })
 
-  it('stands its figure on the first line’s baseline, its box an inline flex box taking its height from the cloth', () => {
-    const listed = SHEET.declaredFor('tm-pennant-listed')
-    expect([listed.display?.types, listed.height?.keyword]).toStrictEqual([['inline', 'flex'], 'auto'])
+  it('stands at the top of the entry’s first line, its box an inline flex box taking its height from the cloth', () => {
+    const set = LISTED!.setting
+    expect([set.display?.types, set.height?.keyword, set['vertical-align']?.values])
+      .toStrictEqual([['inline', 'flex'], 'auto', ['top']])
+  })
+
+  it('flies from the one staff the list stands on, at the height a named source beneath a drawing flies at', () => {
+    const { '--tm-pennant-hoist': hoist, '--tm-pennant-inset': inset, '--tm-pennant-size': size } = LISTED!.setting
+    expect([hoist?.reads, inset?.reads, size?.reads, STAFFLESS!.setting.display?.values])
+      .toStrictEqual([['--tm-pennant-caption'], ['--tm-pennant-caption-inset'], ['--tm-text-11.2'], ['none']])
   })
 
   it('stands every figure on one panel, centered, whether it has one digit or two', () => {

@@ -532,10 +532,10 @@
   --tm-pennant-height: 16px;
   --tm-pennant-hoist: 13px;
   --tm-pennant-pad: 5px;
+  --tm-pennant-panel: 32px;
+  --tm-pennant-room: 12px;
   --tm-pennant-size: 8px;
   --tm-pennant-staff: 2px;
-  --tm-pennant-panel: 25px;
-  --tm-pennant-room: 30px;
   --tm-pennant-caption-inset: calc((23px - 1cap) / 2);
   --tm-pennant-inset: calc((13px - 1cap) / 2);
   --tm-pennant-pieced: polygon(5px 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 5px 100%, 0 50%);

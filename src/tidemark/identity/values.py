@@ -11,10 +11,8 @@ shipped under `fonts/` beside its SIL Open Font License.
 """
 
 from collections.abc     import Mapping
-from fontTools.ttLib     import TTFont
-from functools           import cached_property, reduce
+from functools           import reduce
 from importlib.resources import files
-from math                import ceil
 from operator            import or_
 from pathlib             import Path
 from pydantic            import (
@@ -216,35 +214,11 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
 
     @property
-    def cap(self) -> float:
-        """
-        Measures how tall the face's capitals stand above the baseline, as a
-        share of its em, the cap height the face declares.
-        """
-        outlines = self.outlines
-        return outlines["OS/2"].sCapHeight / outlines["head"].unitsPerEm
-
-    @property
-    def figure(self) -> float:
-        """
-        Measures how far each figure advances, as a share of the face's em,
-        the advance of its zero, which every tabular figure shares.
-        """
-        return self.advance("0")
-
-    @property
     def file(self) -> Path:
         """
         Finds the file `font` names under the package's `fonts/`.
         """
         return files("tidemark.identity") / "fonts" / self.font
-
-    @cached_property
-    def outlines(self) -> TTFont:
-        """
-        Opens `file` as fontTools reads a face, its metrics and its glyphs.
-        """
-        return TTFont(self.file)
 
     @property
     def variable(self) -> bool:
@@ -253,14 +227,6 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         each package under `@fontsource-variable` does.
         """
         return self.package.startswith("@fontsource-variable/")
-
-    def advance(self, character: str) -> float:
-        """
-        Measures how far `character` advances, as a share of the face's em.
-        """
-        outlines = self.outlines
-        glyph    = outlines.getBestCmap()[ord(character)]
-        return outlines["hmtx"][glyph][0] / outlines["head"].unitsPerEm
 
     @computed_field
     @property
@@ -425,6 +391,113 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     leaves it, so a pointer crossing the gap onto the next tile never
     lights the whole drawing between them.
     """
+
+
+class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The measures of the pennant the numbers of a run of citations, the
+    number of each entry in the list of sources, and each source beneath a
+    drawing fly on, a staff of the citation's hue standing beside the words
+    and a cloth at its head holding each number on a panel of its own, every
+    panel cut to a swallowtail, with each entry's cloth flying from the one
+    staff its list stands on. Each measure is a whole number of pixels, one
+    size wherever a pennant stands, so the pennant's outline lands on whole
+    pixels once its corner does, while a panel in a sentence takes the width
+    of its own figures, which the face sets by a part of a pixel at `size`.
+    """
+
+    caption: PositiveInt = 23
+    """
+    How tall the pennant each source beneath a drawing flies stands, its
+    number and its name set on its cloth, which its staff spans.
+    """
+
+    cut: PositiveInt = 5
+    """
+    How deep the swallowtail is cut into the fly of each panel.
+    """
+
+    gap: PositiveInt = 3
+    """
+    The room between the pennant and the word or the mark on either side of
+    it.
+    """
+
+    height: PositiveInt = 16
+    """
+    How tall the staff of a run in a sentence stands, from its foot on the
+    words' baseline to its head at the cloth's top.
+    """
+
+    hoist: PositiveInt = 13
+    """
+    How tall the cloth hangs from the staff's head, its number set in its
+    middle by the face's cap height.
+    """
+
+    pad: PositiveInt = 5
+    """
+    The room on either side of a number on its panel.
+    """
+
+    panel: PositiveInt = 32
+    """
+    How wide the panel of an entry's pennant in the list of sources stands,
+    so a number of one figure and one of two share one width.
+    """
+
+    room: PositiveInt = 12
+    """
+    The room an entry's words in the list of sources hang in from the list's
+    staff, which the entry's pennant stands in.
+    """
+
+    size: PositiveInt = 8
+    """
+    The size a number on a pennant's cloth is set at in a sentence, which
+    an entry in the list of sources raises to the caption's.
+    """
+
+    staff: PositiveInt = 2
+    """
+    How wide the staff stands.
+    """
+
+    @property
+    def written(self) -> dict[str, str]:
+        """
+        Writes each measure as a stylesheet reads it under its name, every
+        length in pixels, then how far below the top of a panel the cap
+        line of its number sits, at the cloth's height and at a caption's,
+        which a stylesheet works out from the face's own cap height in the
+        number's place, and the width a source's number and name beneath
+        a drawing take, their own rounded up to a whole pixel, beside the
+        swallowtail each panel is cut to and the outline of each panel after
+        the first in a run, its hoist pointed to sit in the notch of the
+        panel before it.
+        """
+        cut = f"{self.cut}px"
+        fly = f"100% 0, calc(100% - {cut}) 50%, 100% 100%"
+        return {name: f"{value}px" for name, value in self.model_dump().items()} | {
+            "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
+            "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
+            "pieced"        : f"polygon({cut} 0, {fly}, {cut} 100%, 0 50%)",
+            "swallowtail"   : f"polygon(0 0, {fly}, 0 100%)",
+            "whole"         : "calc-size(max-content, round(up, size, 1px))"
+        }
+
+    @model_validator(mode="after")
+    def flies_above_baseline(self) -> Self:
+        """
+        Raises where the cloth of a run in a sentence would hang to the
+        words' baseline or below it, since the staff stands from that
+        baseline to the cloth's top.
+        """
+        if self.hoist >= self.height:
+            raise ValueError(
+                f"a {self.hoist} px cloth outgrows a {self.height} px staff"
+            )
+        return self
 
 
 class Scaled(NamedTuple):
@@ -867,184 +940,6 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         which keeps this order where the file sorts a dictionary's keys.
         """
         return ["title", "text", "numerals"]
-
-
-class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The measures of the pennant the numbers of a run of citations, the
-    number of each entry in the list of sources, and each source beneath a
-    drawing fly on, a staff of the citation's hue standing beside the words
-    and a cloth at its head holding each number on a panel of its own, every
-    panel cut to a swallowtail. Each measure is a whole number of pixels,
-    one size wherever a pennant stands, so the pennant's outline lands on
-    whole pixels once its corner does, while a panel in a sentence takes
-    the width of its own figures, which the face sets by a part of a pixel
-    at `size`.
-    """
-
-    caption: PositiveInt = 23
-    """
-    How tall the pennant each source beneath a drawing flies stands, its
-    number and its name set on its cloth, which its staff spans.
-    """
-
-    cut: PositiveInt = 5
-    """
-    How deep the swallowtail is cut into the fly of each panel.
-    """
-
-    figures: PositiveInt = 2
-    """
-    How many figures wide the number on each entry's pennant in the list of
-    sources stands, so a number of one figure and one of two share one width.
-    """
-
-    gap: PositiveInt = 3
-    """
-    The room between the pennant and the word or the mark on either side of
-    it.
-    """
-
-    height: PositiveInt = 16
-    """
-    How tall the staff of a run in a sentence stands, from its foot on the
-    words' baseline to its head at the cloth's top.
-    """
-
-    hoist: PositiveInt = 13
-    """
-    How tall the cloth hangs from the staff's head, its number set in its
-    middle by the face's cap height.
-    """
-
-    pad: PositiveInt = 5
-    """
-    The room on either side of a number on its panel.
-    """
-
-    size: PositiveInt = 8
-    """
-    The size a number on a pennant is set at.
-    """
-
-    staff: PositiveInt = 2
-    """
-    How wide the staff stands.
-    """
-
-    @property
-    def advance(self) -> float:
-        """
-        Measures how far each figure advances at `size`, in pixels.
-        """
-        return self.face.figure * self.size
-
-    @property
-    def cap(self) -> float:
-        """
-        Measures how tall the face's capitals stand at `size`, in pixels,
-        the height its figures rise to from the baseline.
-        """
-        return self.face.cap * self.size
-
-    @cached_property
-    def face(self) -> Face:
-        """
-        Names the face the numbers are set in, read once for the pennant.
-        """
-        return Faces().numerals
-
-    @property
-    def hang(self) -> float:
-        """
-        Measures how far the cloth of an entry's pennant in the list of
-        sources hangs below the entry's baseline, in pixels, where its
-        number stands on that baseline, half what the cloth's hoist leaves
-        beyond the `cap` of its figures.
-        """
-        return (self.hoist - self.cap) / 2
-
-    @property
-    def lengths(self) -> dict[str, float]:
-        """
-        Gathers every length the pennant is drawn at, in pixels, under its
-        name, beside the panel and the room of an entry's pennant.
-        """
-        return self.model_dump(exclude={"figures"}) | {
-            "panel" : self.panel,
-            "room"  : self.room
-        }
-
-    @property
-    def panel(self) -> float:
-        """
-        Measures how wide the panel of an entry's pennant in the list of
-        sources stands, `figures` of the face's figures at `size` between
-        its pads, then its swallowtail, rounded up to a whole pixel so every
-        entry's words start on one.
-        """
-        return ceil(2 * self.pad + self.figures * self.advance + self.cut)
-
-    @property
-    def room(self) -> float:
-        """
-        Measures the room an entry's pennant in the list of sources takes
-        ahead of the entry's words, from its staff through its panel to the
-        gap after it.
-        """
-        return self.staff + self.panel + self.gap
-
-    @property
-    def written(self) -> dict[str, str]:
-        """
-        Writes each measure as a stylesheet reads it under its name,
-        every length in pixels beside the panel and the room of an entry's
-        pennant, then how far below the top of a panel the cap line of
-        its number sits, at the cloth's height and at a caption's, which a
-        stylesheet works out from the face's own cap height in the number's
-        place, and the width a source's number and name beneath a drawing
-        take, their own rounded up to a whole pixel, beside the swallowtail
-        each panel is cut to and the outline of each panel after the first
-        in a run, its hoist pointed to sit in the notch of the panel before
-        it.
-        """
-        cut = f"{self.cut}px"
-        fly = f"100% 0, calc(100% - {cut}) 50%, 100% 100%"
-        return {name: f"{value:g}px" for name, value in self.lengths.items()} | {
-            "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
-            "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
-            "pieced"        : f"polygon({cut} 0, {fly}, {cut} 100%, 0 50%)",
-            "swallowtail"   : f"polygon(0 0, {fly}, 0 100%)",
-            "whole"         : "calc-size(max-content, round(up, size, 1px))"
-        }
-
-    @model_validator(mode="after")
-    def flies_above_baseline(self) -> Self:
-        """
-        Raises where the cloth of a run in a sentence would hang to the
-        words' baseline or below it, since the staff stands from that
-        baseline to the cloth's top.
-        """
-        if self.hoist >= self.height:
-            raise ValueError(
-                f"a {self.hoist} px cloth outgrows a {self.height} px staff"
-            )
-        return self
-
-    @model_validator(mode="after")
-    def hangs_below_baseline(self) -> Self:
-        """
-        Raises where the cloth of an entry's pennant in the list of sources
-        would stand no taller than the cap height of its figures, which
-        would leave its foot on or above the entry's baseline, so the staff
-        spanning the cloth would stop short of that baseline.
-        """
-        if self.hang <= 0:
-            raise ValueError(
-                f"a {self.hoist} px cloth stands no taller than the "
-                f"{self.cap:g} px cap of its figures"
-            )
-        return self
 
 
 class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
