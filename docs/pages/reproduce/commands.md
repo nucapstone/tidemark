@@ -139,7 +139,7 @@ A copy closes on the folder it wrote beside the time the command took, over a le
 
 A copy also records in the `parts.json` beside the tables the part of the pass it copied and the Expert part its samples take their corrections from, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry those parts.
 
-Where the repository has already published the release of that version, a copy prints a failure line naming that release and the one `mise run bump` moves the package to, and exits 1 before copying anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+Where the repository has already published the release of that version, a copy prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before copying anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
 
 ```console
 tidemark excerpt [OPTIONS]
@@ -590,7 +590,7 @@ A table is read back from the analysis graph's cache wherever its code, the data
 
 A rebuild also writes `parts.json` beside the tables, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
 
-Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one `mise run bump` moves the package to, and exits 1 before computing anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
 
 ```console
 tidemark schedule [OPTIONS]

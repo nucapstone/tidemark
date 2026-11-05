@@ -11,7 +11,6 @@ from collections.abc     import Iterable, Mapping
 from importlib.metadata  import version
 from importlib.resources import files
 from json                import dumps
-from packaging.version   import Version
 from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
 from subprocess          import run
@@ -20,7 +19,7 @@ from typing              import Literal, Self, get_args
 from tidemark.docs.outputs       import Document
 from tidemark.identity.terminal  import Failure, Notice, Screen, documented, relative
 from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Release
+from tidemark.storage.releases   import Milestone, Release
 from tidemark.storage.store      import Fingerprint, Source, Store
 from tidemark.swot.schemas       import Parts
 
@@ -159,10 +158,13 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Returns:
             A failure line where a rebuild would record a published release,
-            naming the release `mise run bump` moves the package to, or
-            where `command` recorded a published release whose tag records
-            other parts for it, as `tagged` reads that tag, a notice where
-            `gh` cannot list the releases, and `None` otherwise.
+            naming the release the next open milestone ships, as
+            `Milestone.upcoming` reads it, beside the `mise run bump` moving
+            the package to it, or naming that milestone alone where `gh`
+            cannot list the milestones or none open ships a later release,
+            or where `command` recorded a published release whose tag
+            records other parts for it, as `tagged` reads that tag, a notice
+            where `gh` cannot list the releases, and `None` otherwise.
         """
         current  = version("tidemark")
         named    = self.releases.get(command) if check else current
@@ -184,7 +186,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ):
             return None
 
-        parsed          = Version(current)
         problem, remedy = (
             (
                 f"records {release.named}, whose tars lack the parts recorded",
@@ -193,8 +194,11 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if check
             else (
                 f"would record {release.named}, whose tars lack the parts read now",
-                f"mise run bump, then mise run data:{command}, so release "
-                f"{parsed.major}.{parsed.minor + 1}.0 carries them"
+                f"{upcoming.bump(current)}, then mise run data:{command}, so release "
+                f"{upcoming.version} carries them"
+                if (upcoming := Milestone.upcoming(current))
+                else f"mise run bump, then mise run data:{command}, so the release "
+                "the next open milestone names carries them"
             )
         )
 

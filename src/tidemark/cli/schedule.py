@@ -39,10 +39,13 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     package as the release whose tars carry those parts.
 
     Where the repository has already published the release of that version,
-    a rebuild prints a failure line naming that release and the one `mise
-    run bump` moves the package to, and exits 1 before computing anything,
-    since the tars of a published release carry no part read after it. Where
-    `gh` cannot list the releases, it prints a notice saying so and goes on.
+    a rebuild prints a failure line naming that release and the one the
+    next open milestone ships, beside the `mise run bump` moving the package
+    to it, and exits 1 before computing anything, since the tars of a
+    published release carry no part read after it. Where `gh` cannot list
+    the milestones or none open ships a later release, the line names the
+    next open milestone in place of its release. Where `gh` cannot list the
+    releases, it prints a notice saying so and goes on.
 
     Args:
         check: Computes the schedule from exactly the parts `parts.json`

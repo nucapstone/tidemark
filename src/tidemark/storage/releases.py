@@ -1,35 +1,36 @@
 """
 Reads a release the project's repository has published through `gh`, as
-`Release`, beside `Asset`, one file it carries, and `Pack`, the Zstandard
-tar one source's files or one SWOT file's travel in, which seeds a store
-from the newest release carrying it, printing what it seeded as `Seeded`,
-carries the `Credit` of its source, travels in `Pieces` wherever it is
-too large for one release file, is written again only where `Packed` reads
-otherwise, and is sent to a draft only where `Compared` reads otherwise.
-`tidemark pack`, which the `data:pack` task runs, writes the tars
-`gha:attach` puts on each weekly draft release, and `tidemark fetch` seeds
-from them.
+`Release`, beside `Asset`, one file it carries, `Milestone`, one milestone
+whose title names the release it ships, and `Pack`, the Zstandard tar one
+source's files or one SWOT file's travel in, which seeds a store from the
+newest release carrying it, printing what it seeded as `Seeded`, carries
+the `Credit` of its source, travels in `Pieces` wherever it is too large for
+one release file, is written again only where `Packed` reads otherwise, and
+is sent to a draft only where `Compared` reads otherwise. `tidemark pack`,
+which the `data:pack` task runs, writes the tars `gha:attach` puts on each
+weekly draft release, and `tidemark fetch` seeds from them.
 """
 
-from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from compression.zstd import CompressionParameter, ZstdError, ZstdFile, zstd_version_info
-from contextlib       import contextmanager
-from datetime         import UTC, date, datetime, time
-from enum             import StrEnum, auto
-from io               import BytesIO, RawIOBase
-from itertools        import count, takewhile
-from more_itertools   import partition
-from operator         import attrgetter
-from pathlib          import Path
-from pydantic         import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
-from re               import escape, fullmatch
-from rich.table       import Table
-from rich.text        import Text
-from subprocess       import run
-from tarfile          import ReadError, TarInfo, open as opened
-from tempfile         import TemporaryDirectory
-from typing           import BinaryIO, ClassVar, Self
-from urllib.parse     import urlparse
+from collections.abc   import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from compression.zstd  import CompressionParameter, ZstdError, ZstdFile, zstd_version_info
+from contextlib        import contextmanager
+from datetime          import UTC, date, datetime, time, timedelta
+from enum              import StrEnum, auto
+from io                import BytesIO, RawIOBase
+from itertools         import chain, count, takewhile
+from more_itertools    import partition
+from operator          import attrgetter
+from packaging.version import Version
+from pathlib           import Path
+from pydantic          import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
+from re                import escape, fullmatch
+from rich.table        import Table
+from rich.text         import Text
+from subprocess        import run
+from tarfile           import ReadError, TarInfo, open as opened
+from tempfile          import TemporaryDirectory
+from typing            import BinaryIO, ClassVar, Self
+from urllib.parse      import urlparse
 
 from tidemark.citations.schemas  import Bibliography
 from tidemark.identity.terminal  import Status, Unit, indented
@@ -206,6 +207,107 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 *(f"> {passage}" for passage in self.quoted)
             ]
         ) + "\n"
+
+
+class Milestone(BaseModel, extra="ignore", frozen=True):
+    """
+    One milestone of the project's repository as GitHub's REST API describes
+    it, whose title names the release it ships, and of which the open one
+    of the lowest version ships next, as `gha:roll` reads it and `tidemark
+    schedule` and `tidemark excerpt` name it.
+    """
+
+    description : str | None
+    due_on      : datetime | None
+    number      : int
+    title       : str
+
+    @property
+    def due(self) -> date | None:
+        """
+        Reads the calendar date of `due_on`, the one part of it GitHub
+        keeps.
+        """
+        return self.due_on and self.due_on.date()
+
+    @property
+    def following(self) -> date | None:
+        """
+        Dates the day a week after the milestone's due date, where it has
+        one.
+        """
+        return self.due and self.due + timedelta(weeks=1)
+
+    @property
+    def line(self) -> Version:
+        """
+        Reads the version the title names, which orders the milestones, so
+        `0.10` follows `0.9` and `1.0.1` follows `1.0`.
+        """
+        return Version(self.title)
+
+    @property
+    def successor(self) -> str:
+        """
+        Names the next minor release's milestone, such as `0.5` after `0.4`.
+        """
+        return f"{self.line.major}.{self.line.minor + 1}"
+
+    @property
+    def version(self) -> str:
+        """
+        Names the release the milestone ships by padding its title to three
+        parts, such as `0.4.0` for `0.4` and `1.0.1` for `1.0.1`.
+        """
+        return f"{self.line.major}.{self.line.minor}.{self.line.micro}"
+
+    def bump(self, current: str) -> str:
+        """
+        Writes the `mise run bump` moving the version `current` to the one
+        the milestone ships, with the `--major` or `--patch` its task takes
+        where the milestone moves the major or the patch part.
+        """
+        now  = Version(current)
+        part = (
+            " -- --major" if self.line.major > now.major
+            else "" if self.line.minor > now.minor
+            else " -- --patch"
+        )
+
+        return f"mise run bump{part}"
+
+    @staticmethod
+    def earliest[M: Milestone](milestones: Iterable[M]) -> M | None:
+        """
+        Picks the milestone of the lowest version among `milestones`, the
+        one whose release ships next, or `None` where they hold none.
+        """
+        return min(milestones, key=attrgetter("line"), default=None)
+
+    @classmethod
+    def upcoming(cls, current: str) -> Self | None:
+        """
+        Reads the open milestone shipping the earliest release after the
+        version `current`, through `gh api`, or `None` where `gh` cannot
+        list the milestones or none open ships a later release.
+        """
+        try:
+            opened = TypeAdapter(list[list[cls]]).validate_json(
+                Release.answered(
+                    "api",
+                    f"repos/{Release.repository()}/milestones",
+                    "--paginate",
+                    "--slurp"
+                )
+            )
+        except Unseeded:
+            return None
+
+        released = Version(current)
+
+        return cls.earliest(
+            each for each in chain.from_iterable(opened) if each.line > released
+        )
 
 
 class Pack(StrEnum):
@@ -613,6 +715,31 @@ class Release(BaseModel, extra="ignore", frozen=True):
         return f"release {self.tag}, published {ago}"
 
     @staticmethod
+    def answered(*arguments: str) -> str:
+        """
+        Runs `gh` with `arguments`, with whichever login `gh` holds.
+
+        Returns:
+            What `gh` printed.
+
+        Raises:
+            Unseeded: When `gh` cannot run, or answers with an error, such
+                      as a login that cannot read the private repository
+                      or a repository with no published release, naming the
+                      first line of what it answered.
+        """
+        try:
+            ran = run(["gh", *arguments], capture_output=True, encoding="utf-8")
+        except OSError as error:
+            raise Unseeded(f"gh could not run ({error})") from error
+
+        if ran.returncode:
+            said = ran.stderr.strip() or f"exit status {ran.returncode}"
+            raise Unseeded(f"gh answered {said.splitlines()[0]}")
+
+        return ran.stdout
+
+    @staticmethod
     def cache() -> Path:
         """
         Locates `.cache/releases/`, where each file a seed downloads is kept
@@ -721,31 +848,13 @@ class Release(BaseModel, extra="ignore", frozen=True):
     def gh(cls, *arguments: str) -> str:
         """
         Runs `gh` with `arguments` on the repository `[project.urls]` names,
-        with whichever login `gh` holds.
-
-        Returns:
-            What `gh` printed.
+        through its `--repo`, as `answered` runs it.
 
         Raises:
-            Unseeded: When `gh` cannot run, or answers with an error, such
-                      as a login that cannot read the private repository
-                      or a repository with no published release, naming the
-                      first line of what it answered.
+            Unseeded: When `gh` cannot run or answers with an error, as
+                      `answered` sets out.
         """
-        try:
-            ran = run(
-                ["gh", *arguments, "--repo", cls.repository()],
-                capture_output = True,
-                encoding       = "utf-8"
-            )
-        except OSError as error:
-            raise Unseeded(f"gh could not run ({error})") from error
-
-        if ran.returncode:
-            answered = ran.stderr.strip() or f"exit status {ran.returncode}"
-            raise Unseeded(f"gh answered {answered.splitlines()[0]}")
-
-        return ran.stdout
+        return cls.answered(*arguments, "--repo", cls.repository())
 
     @classmethod
     def listed(cls) -> list[Self]:

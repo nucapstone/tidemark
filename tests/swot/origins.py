@@ -181,9 +181,30 @@ def test_a_record_names_what_every_command_lacks_where_none_is_named():
     assert len(kept.failures("excerpt")) == 1
 
 
-FOLLOWING = f"{Version(CURRENT).major}.{Version(CURRENT).minor + 1}.0"
+LINE = Version(CURRENT)
 """
-The version `mise run bump` moves the package to from `CURRENT`.
+The version the package carries, read into its parts.
+"""
+
+SUCCESSOR = f"{LINE.major}.{LINE.minor + 1}"
+"""
+The title of the milestone of the next minor version after `CURRENT`.
+"""
+
+FOLLOWING = f"{SUCCESSOR}.0"
+"""
+The release the milestone `SUCCESSOR` titles ships, which `mise run bump`
+moves the package to from `CURRENT`.
+"""
+
+
+UNNAMED = (
+    "mise run bump, then mise run data:schedule, so the release the next open "
+    "milestone names carries them"
+)
+"""
+The remedy a rebuild names where no open milestone it can read ships a
+release after `CURRENT`.
 """
 
 
@@ -247,7 +268,7 @@ def test_a_record_fails_on_a_published_release_its_parts_cannot_reach(
         "tagged",
         classmethod(lambda cls, tag: kept if carried else cls())
     )
-    released(skipped=published)
+    released(opened=(SUCCESSOR,), skipped=published)
     line = kept.released(command, check=check)
 
     assert (
@@ -255,6 +276,58 @@ def test_a_record_fails_on_a_published_release_its_parts_cannot_reach(
         if line is None else
         (type(line), line.problem.startswith(said[0]), line.remedy)
     ) == (None if said is None else (Failure, True, said[1].format(command)))
+
+
+@mark.parametrize(
+    "opened, remedy",
+    [
+        param(
+            (SUCCESSOR,),
+            f"mise run bump, then mise run data:schedule, so release {FOLLOWING} "
+            "carries them",
+            id = "minor"
+        ),
+        param(
+            (f"{LINE.major}.{LINE.minor}.{LINE.micro + 1}",),
+            "mise run bump -- --patch, then mise run data:schedule, so release "
+            f"{LINE.major}.{LINE.minor}.{LINE.micro + 1} carries them",
+            id = "patch"
+        ),
+        param(
+            (f"{LINE.major + 1}.0", CURRENT),
+            f"mise run bump -- --major, then mise run data:schedule, so release "
+            f"{LINE.major + 1}.0.0 carries them",
+            id = "major-past-the-released"
+        ),
+        param(
+            (CURRENT,),
+            UNNAMED,
+            id = "none-later"
+        ),
+        param(
+            None,
+            UNNAMED,
+            id = "unlisted"
+        )
+    ]
+)
+@mark.usefixtures("recorded")
+def test_a_rebuild_names_the_release_the_next_open_milestone_ships(
+    opened   : tuple[str, ...] | None,
+    released : Releasing,
+    remedy   : str
+):
+    """
+    Asserts that a rebuild declining a published release names the release
+    the open milestone of the lowest version after the package's ships,
+    beside the `mise run bump` moving the package to it, and names that
+    milestone alone where none open ships a later release or `gh` cannot
+    list them.
+    """
+    released(opened=opened, skipped=(CURRENT,))
+    line = Origins().released("schedule", check=False)
+
+    assert (type(line), line and line.remedy) == (Failure, remedy)
 
 
 @mark.parametrize("check", [False, True], ids=["rebuild", "check"])
