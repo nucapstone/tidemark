@@ -34,7 +34,7 @@ from pydantic_core   import from_json
 from secrets         import token_hex
 from shutil          import which
 from signal          import SIGHUP, SIGINT, SIGTERM, SIGUSR1
-from subprocess      import CalledProcessError, DEVNULL, PIPE, Popen, STDOUT, run
+from subprocess      import CalledProcessError, DEVNULL, PIPE, Popen, STDOUT, TimeoutExpired, run
 from sys             import platform
 from task_io         import GhCall
 from tenacity        import AsyncRetrying, RetryCallState, Retrying, retry_if_exception_type
@@ -560,10 +560,11 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
     macOS, on Apple's hypervisor through `vfkit` with `gvproxy` carrying
     its network, holding the CPUs and the memory `capacity` sizes, which the
     file at `settings` sets for a new machine as the containers.conf Podman
-    loads last.
+    loads last, each start given the time `limit` sets.
     """
 
     helpers  : ClassVar[tuple[str, ...]] = ("gvproxy", "vfkit")
+    limit    : ClassVar[timedelta]       = timedelta(minutes=10)
     name     : ClassVar[str]             = "shipyard"
     settings : ClassVar[Path]            = Path(".cache/shipyard/containers.conf")
 
@@ -614,12 +615,18 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
         )
         return None if ran.returncode else from_json(ran.stdout)[0]
 
-    def machine(self, *arguments: str):
+    def machine(self, *arguments: str, timeout: float | None = None):
         """
         Runs `podman machine` with `arguments` under the machine's settings,
-        raising on a nonzero status.
+        raising on a nonzero status or once it has run for `timeout`
+        seconds.
         """
-        run(["podman", "machine", *arguments], check=True, env=self.environment)
+        run(
+            ["podman", "machine", *arguments],
+            check   = True,
+            env     = self.environment,
+            timeout = timeout
+        )
 
     def occupied(self, inspected: Mapping) -> bool:
         """
@@ -642,7 +649,7 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
         slept through it or someone stopped it by hand.
         """
         if (self.inspected() or {}).get("State") != "running":
-            self.machine("start", self.name)
+            self.start()
 
     @contextmanager
     def running(self) -> Iterator[None]:
@@ -661,7 +668,7 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
         self.settings.write_text(self.configuration, encoding="utf-8")
         if (found := self.inspected()) is None:
             self.machine("init", self.name)
-            self.machine("start", self.name)
+            self.start()
         elif self.shares(found):
             raise Unready(
                 f"The podman machine {self.name} shares a folder of the Mac's, so "
@@ -675,7 +682,7 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
                 f"--memory={self.capacity.memory}",
                 self.name
             )
-            self.machine("start", self.name)
+            self.start()
 
         try:
             yield
@@ -693,6 +700,26 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
                 Path(inspected["ConfigDir"]["Path"], f"{self.name}.json").read_bytes()
             )["Mounts"]
         )
+
+    def start(self):
+        """
+        Starts the machine and stops it where the start runs past `limit`,
+        as happens when the guest drops into emergency mode. A start ended
+        at the limit leaves the machine reading as running with `vfkit` and
+        `gvproxy` up, which `revive` takes for a running machine, whereas a
+        stopped machine starts on the next try.
+
+        Raises:
+            TimeoutError: Where the start runs past `limit`.
+        """
+        try:
+            self.machine("start", self.name, timeout=self.limit.total_seconds())
+        except TimeoutExpired:
+            self.machine("stop", self.name)
+            raise TimeoutError(
+                f"The podman machine {self.name} did not start within "
+                f"{self.limit.seconds // 60} minutes, so the shipyard stopped it."
+            ) from None
 
 
 class PodmanPod(BaseModel, extra="forbid", frozen=True):
