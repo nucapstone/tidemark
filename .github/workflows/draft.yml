@@ -16,7 +16,7 @@ jobs:
   cut:
     name            : 🌊 Draft
     permissions     : { contents: write }
-    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
+    runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
     outputs:

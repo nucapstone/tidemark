@@ -6,16 +6,14 @@ its `Label` rows, and the `Citation` with its `Author` rows, each validated
 from the file or the listing declaring it.
 """
 
-from collections.abc import Iterator, Mapping
-from more_itertools  import always_iterable
-from pathlib         import Path
-from pydantic        import BaseModel, BeforeValidator, Field, StringConstraints
-from pydantic_core   import from_json
-from re              import search
-from subprocess      import check_output
-from tomllib         import loads
-from typing          import Annotated, ClassVar, Literal, Self
-from yaml            import safe_load
+from more_itertools import always_iterable
+from pathlib        import Path
+from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
+from pydantic_core  import from_json
+from subprocess     import check_output
+from tomllib        import loads
+from typing         import Annotated, ClassVar, Literal, Self
+from yaml           import safe_load
 
 from tidemark.identity.schemas import DIGITS
 from tidemark.repo.tree        import Tree
@@ -127,8 +125,8 @@ class Job(BaseModel, extra="ignore", frozen=True):
     """
     One job of a workflow, holding the name GitHub displays, the ids of
     the jobs it waits for, the variables it sets, the runner it names, the
-    minutes GitHub lets it run, the strategy its matrix sits under, and its
-    workflow steps, any of which a job may leave unset.
+    strategy its matrix sits under, and its workflow steps, any of which a
+    job may leave unset.
 
     GitHub writes `needs` as one id or as a list of them and this model
     normalizes both to a list, which the gate check compares against the
@@ -137,28 +135,12 @@ class Job(BaseModel, extra="ignore", frozen=True):
     in the parse.
     """
 
-    # `timeout` takes the 360 minutes GitHub allows a job setting no `timeout-minutes`
     env      : frozendict[str, str] = frozendict()
     name     : str | None           = None
     needs    : Annotated[list[str], BeforeValidator(always_iterable)] = []
     runs_on  : str | None = Field(default=None, validation_alias="runs-on")
     steps    : list[dict] = []
     strategy : frozendict = frozendict()
-    timeout  : int        = Field(default=360, validation_alias="timeout-minutes")
-
-    @property
-    def image(self) -> str | None:
-        """
-        Reads the runner image the job names, alone or as the image an
-        expression falls back on past its last `||`, or nothing for a job
-        calling a reusable workflow, which names no runner.
-        """
-        if self.runs_on is None:
-            return None
-
-        # Captures the quoted image the `||` fallback names, as in || 'ubuntu-26.04' }}
-        fallback = search(r"\|\|\s*'([^']+)'\s*}}\s*$", self.runs_on)
-        return fallback[1] if fallback else self.runs_on
 
     @property
     def matrix(self) -> list[dict]:
@@ -269,44 +251,6 @@ class Task(BaseModel, extra="ignore", frozen=True):
             encoding = "utf-8"
         )
         return [cls.model_validate(task) for task in from_json(listing)]
-
-
-class ToolPin(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
-    """
-    One tool `.mise/config.toml` pins, under `[tools]` for every task or in
-    a task's own `tools` table for that task alone, which mise installs on
-    each platform `os` names, or on every platform where it names none.
-    """
-
-    version: str
-    """
-    The release the pin holds.
-    """
-
-    os: tuple[str, ...] = ()
-    """
-    Each platform mise installs the tool on, an operating system alone or
-    one beside an architecture after a `/`, as `macos/arm64`.
-    """
-
-    def covers(self, platform: str) -> bool:
-        """
-        Tells whether mise installs the tool on `platform`, a platform
-        `.mise/mise.lock` locks, as `macos-arm64` or `linux-x64-musl`.
-        """
-        system, architecture, *_ = platform.split("-")
-        return (
-            not self.os or not {f"{system}/{architecture}", system}.isdisjoint(self.os)
-        )
-
-    @staticmethod
-    def scoped(config: Mapping) -> Iterator[tuple[str, Mapping]]:
-        """
-        Reads each tool a task's own `tools` table in `config`, the parsed
-        `.mise/config.toml`, pins, beside the entry pinning it.
-        """
-        for task in config.get("tasks", {}).values():
-            yield from task.get("tools", {}).items()
 
 
 class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):

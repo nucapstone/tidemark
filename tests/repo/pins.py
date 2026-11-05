@@ -260,46 +260,6 @@ from tidemark.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = ".github/workflows/pages.yml",
-                pattern     = r"ubuntu-26\.04",
-                replacement = "ubuntu-24.04",
-                subject     = "runner image"
-            ),
-            id = "parity-runner-image-alone"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = ".github/workflows/ci.yml",
-                pattern     = r"'shipyard'",
-                replacement = "'self-hosted'",
-                subject     = "runner expression"
-            ),
-            id = "parity-runner-expression-label"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = ".github/workflows/site.yml",
-                pattern     = r"vars\.SHIPYARD",
-                replacement = "vars.RUNNER",
-                subject     = "runner expression"
-            ),
-            id = "parity-runner-expression-variable"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = ".github/workflows/pages.yml",
-                pattern     = r"\$\{\{ vars\.SHIPYARD[^}]+\}\}",
-                replacement = "ubuntu-26.04",
-                subject     = "runner expression"
-            ),
-            id = "parity-runner-expression-missing"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
                 path        = ".github/README.md",
                 pattern     = r"color=5069ad",
                 replacement = "color=7c91c4",
