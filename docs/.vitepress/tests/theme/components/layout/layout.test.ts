@@ -1,6 +1,6 @@
 import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
-import { type VNode, isVNode }      from 'vue'
+import { type VNode, h, isVNode }   from 'vue'
 import { renderToString }           from 'vue/server-renderer'
 
 import { Layout }   from '../../../../theme/components/layout/layout.tsx'
@@ -46,8 +46,9 @@ describe('the layout', () => {
     expect(await renderToString(slots()['nav-bar-content-after']!())).toContain('aria-label="Moving drawings"')
   })
 
-  it('fills the page a missing address reaches with the site’s own, in place of the default theme’s', () => {
-    expect(slots()['not-found']!().type).toBe(NotFound)
+  it('fills the page a missing address reaches with the site’s own, in place of the default theme’s, loaded as a chunk '
+   + 'of its own the server still renders', async () => {
+    expect(await renderToString(slots()['not-found']!())).toBe(await renderToString(h(NotFound)))
   })
 })
 

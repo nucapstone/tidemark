@@ -1,12 +1,13 @@
 import { Window }               from 'happy-dom'
 import { describe, expect, it } from 'vitest'
 
-import { FIGURES }   from '../../../../lib/config/figures.ts'
-import * as paint    from '../../../../lib/shared/drawing/paint.ts'
-import { themedCss } from '../../../../lib/shared/drawing/sheet.ts'
-import * as coast    from '../../../../lib/shared/gauges/map/coast.ts'
-import { KEY }       from '../../../../lib/shared/gauges/map/stations.ts'
-import { flattened } from '../../../common/sheet/sheet.ts'
+import { FIGURES }         from '../../../../lib/config/figures.ts'
+import * as paint          from '../../../../lib/shared/drawing/paint.ts'
+import { themedCss }       from '../../../../lib/shared/drawing/sheet.ts'
+import * as coast          from '../../../../lib/shared/gauges/map/coast.ts'
+import { keyMark, markAt } from '../../../../lib/shared/gauges/map/pins.ts'
+import { KEY }             from '../../../../lib/shared/gauges/map/stations.ts'
+import { flattened }       from '../../../common/sheet/sheet.ts'
 
 import { WRITTEN, foldedIn } from '../../../common/sheet/written.ts'
 
@@ -23,8 +24,8 @@ const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)]
 const SET = {
   chart   : `<div>${coast.coastChart()}</div>`,
   figures : Object.values(FIGURES).map(({ draw }) => paint.embedded(draw(), '')).join(''),
-  keys    : KEY.map(({ mark }) => coast.keyMark(mark)).join(''),
-  plate   : `<svg>${KEY.map(({ mark }) => coast.markAt(mark, [0, 0])).join('')}</svg>`
+  keys    : KEY.map(({ mark }) => keyMark(mark)).join(''),
+  plate   : `<svg>${KEY.map(({ mark }) => markAt(mark, [0, 0])).join('')}</svg>`
 }
 
 describe('the moves the sheets set', () => {

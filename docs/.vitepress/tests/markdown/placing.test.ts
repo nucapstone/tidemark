@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURE, IDENTITY, PLACED } from '../../lib/config/placements.ts'
+import { IDENTITY, PLACED } from '../../lib/config/placements.ts'
+import { FIGURE }           from '../../lib/shared/site/constants.ts'
 import { placeFigures }             from '../../lib/markdown/placing.ts'
 import { markdownRules }            from '../../lib/markdown/rules.ts'
 import type { Piece }               from '../../lib/markdown/tokens.ts'

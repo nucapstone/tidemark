@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { MarkdownRenderer } from 'vitepress'
 
 import { FIGURES }                     from '../config/figures.ts'
-import { STAMP }                       from '../config/placements.ts'
+import { STAMP }                       from '../shared/site/constants.ts'
 import { embedded }                    from '../shared/drawing/paint.ts'
 import { SANDBOX_PAGE, SANDBOX_ROUTE } from '../shared/sandbox/cabinet.ts'
 import { type Piece, htmlBlock }       from './tokens.ts'

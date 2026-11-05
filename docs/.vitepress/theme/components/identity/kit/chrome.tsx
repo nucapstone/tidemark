@@ -3,7 +3,7 @@ import { PAUSES } from '@tidemark/kit/drawing'
 import { type VNode, defineComponent, inject, ref, useTemplateRef, withDirectives } from 'vue'
 
 import { CATALOG }    from '../../../../lib/shared/catalog/schemas.ts'
-import * as coast     from '../../../../lib/shared/gauges/map/coast.ts'
+import * as pins      from '../../../../lib/shared/gauges/map/pins.ts'
 import * as gauges    from '../../../../lib/shared/gauges/map/stations.ts'
 import * as palette   from '../../../../lib/shared/identity/palette.ts'
 import { gaugeMarks } from '../../../shared/gauges.ts'
@@ -36,7 +36,7 @@ const READINGS = [
 const standings = (lit?: string): VNode => (
   <figure class='m-0'>
     {keyTiles(STANDINGS.map(standing => ({
-      drawn : coast.keyMark(standing),
+      drawn : pins.keyMark(standing),
       entry : standing,
       hue   : hueOf(standing),
       name  : <span>{gauges.nameOf(standing)}</span>,
@@ -61,7 +61,7 @@ const folded = (): VNode | null => everyValue(() => [
       {gauges.KEY.map(one => (
         <tr>
           <td>{one.name}</td>
-          <td>{gauges.STATIONS.filter(station => coast.kindOf([station]) === one.mark).length}</td>
+          <td>{gauges.STATIONS.filter(station => pins.kindOf([station]) === one.mark).length}</td>
         </tr>
       ))}
     </tbody>
@@ -180,7 +180,7 @@ const Chrome = defineComponent({
             {reach.shown.value.site[0]!.name}
           </p>)}
           {part('inline', <p class='m-0 text-14'>
-            {inline('Each pin is drawn by `coast.markAt` in the class `gaugeMarks` names.')}
+            {inline('Each pin is drawn by `pins.markAt` in the class `gaugeMarks` names.')}
           </p>, PARTS.full())}
           {part('intent', <Stamp />)}
           {part('key-tiles', standings(lighting.lit.value), PARTS.full())}

@@ -42,16 +42,24 @@ Object.assign(site.frontmatter, { [KIT_KEY]: {} })
 
 const drawn = (named: string): VueWrapper => mount({ render: () => opening(named, { of: TABLES[0]!.anchor }) })
 
+/**
+ * Draws the opening `named` once the chunk holding it and every chunk it loads
+ * have settled, since each drawing but the source rail loads apart from the
+ * theme.
+ */
+const settled = async (named: string): Promise<VueWrapper> => {
+  const opened = drawn(named)
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  return opened
+}
+
 // The sandbox's cabinet reads the replay's results and each visual's page, which no server here serves.
 beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 }))) })
 
 describe('a page that opens on a drawing', () => {
-  // The graph loads its own chunk, so the page it opens is drawn once that import settles.
   test.each(OPENINGS)('draws %s', async named => {
-    const opened = drawn(named)
-    await vi.dynamicImportSettled()
-    await flushPromises()
-    expect(opened.element.childElementCount).toBeGreaterThan(0)
+    expect((await settled(named)).element.childElementCount).toBeGreaterThan(0)
   })
 
   it.each([undefined, '', 'a drawing nothing defines', 7])('draws nothing for %s', named => {
@@ -59,8 +67,8 @@ describe('a page that opens on a drawing', () => {
   })
 })
 
-describe('the two ways', () => {
-  const ways = drawn('two-ways')
+describe('the two ways', async () => {
+  const ways = await settled('two-ways')
 
   it('leads on the line the splash turns on, stated rather than asked', () => {
     expect(ways.text()).toContain('Two ways to establish an elevation.')
@@ -98,8 +106,8 @@ describe('the source rail', () => {
   })
 })
 
-describe('the identity', () => {
-  const sum = drawn('identity')
+describe('the identity', async () => {
+  const sum = await settled('identity')
 
   it('reads as one sum for anyone who cannot see it', () => {
     expect(sum.get('[role="img"]').attributes('aria-label')).toBe('z equals h plus d')

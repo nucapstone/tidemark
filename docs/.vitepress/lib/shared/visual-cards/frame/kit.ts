@@ -1,5 +1,5 @@
 import * as svg                 from '@tidemark/kit/drawing'
-import { markAt }               from '../../gauges/map/coast.ts'
+import { markAt }               from '../../gauges/map/pins.ts'
 import type * as gauges         from '../../gauges/map/stations.ts'
 import { PALETTE }              from '../../identity/palette.ts'
 import { mix }                  from '../../preview/elements.ts'

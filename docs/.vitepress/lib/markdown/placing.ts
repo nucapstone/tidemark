@@ -1,6 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { FIGURE, PLACED }               from '../config/placements.ts'
+import { PLACED }                       from '../config/placements.ts'
+import { FIGURE }                       from '../shared/site/constants.ts'
 import type { Placement }               from '../shared/site/content-schemas.ts'
 import { CAPTION }                      from './citing.ts'
 import { drawingOf }                    from './embedding.ts'

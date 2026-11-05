@@ -1,6 +1,6 @@
 import { DEGREE, type Point } from '@tidemark/kit/drawing'
 
-import { kindOf }  from '../gauges/map/coast.ts'
+import { kindOf }  from '../gauges/map/pins.ts'
 import shipped     from '../../rendered/schedule.json' with { type: 'json' }
 import * as gauges from '../gauges/map/stations.ts'
 

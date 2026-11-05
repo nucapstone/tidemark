@@ -2,12 +2,13 @@ import * as svg from '@tidemark/kit/drawing'
 import { tv }   from 'tailwind-variants/lite'
 import { type Component, type InjectionKey, type VNode, inject } from 'vue'
 
-import { of }        from '../../../../lib/shared/drawing/paint.ts'
-import { CHART }     from '../../../../lib/shared/drawing/schemas.ts'
-import * as coast    from '../../../../lib/shared/gauges/map/coast.ts'
-import * as gauges   from '../../../../lib/shared/gauges/map/stations.ts'
-import * as palette  from '../../../../lib/shared/identity/palette.ts'
-import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
+import { of }             from '../../../../lib/shared/drawing/paint.ts'
+import { CHART }          from '../../../../lib/shared/drawing/schemas.ts'
+import * as coast         from '../../../../lib/shared/gauges/map/coast.ts'
+import { kindOf, markAt } from '../../../../lib/shared/gauges/map/pins.ts'
+import * as gauges        from '../../../../lib/shared/gauges/map/stations.ts'
+import * as palette       from '../../../../lib/shared/identity/palette.ts'
+import * as schedule      from '../../../../lib/shared/schedule/schedule.ts'
 
 /**
  * What one entry of the kit sets out: the scene the walk stands on while it
@@ -82,8 +83,8 @@ const PLATE         = { height: 232, margin: 14, width: 340 }
 const MAPPED        = coast.mapping(gauges.STATIONS, PLATE)
 const SMALL         = { ...CHART, pin: { ...CHART.pin, mark: 3, reach: 9, seat: 5 } }
 export const PLACED = gauges.sites().map((site) => {
-  const kind = coast.kindOf(site)
-  return { kind, mark: coast.markAt(kind, MAPPED.place(site[0]!), SMALL), site }
+  const kind = kindOf(site)
+  return { kind, mark: markAt(kind, MAPPED.place(site[0]!), SMALL), site }
 })
 
 export type Placed = (typeof PLACED)[number]

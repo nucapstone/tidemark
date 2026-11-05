@@ -1,6 +1,7 @@
 import * as paint     from '../../drawing/paint.ts'
 import * as svg       from '@tidemark/kit/drawing'
 import * as coast     from '../../gauges/map/coast.ts'
+import { kindOf }     from '../../gauges/map/pins.ts'
 import * as gauges    from '../../gauges/map/stations.ts'
 import { blur, stop } from '../../preview/elements.ts'
 import * as gulf      from './gulf.ts'
@@ -43,7 +44,7 @@ export function network({ context, place }: gulf.Surface): gulf.Part {
   const { id } = context
   const sites  = gauges.sites().flatMap(site => {
     const at = place(coast.lonLat(site[0]!))
-    return at ? [{ at, kind: coast.kindOf(site) }] : []
+    return at ? [{ at, kind: kindOf(site) }] : []
   })
   return {
     defs  : [blur(id('lit'), 2.6)],

@@ -1,7 +1,7 @@
 import { type Named, drawn } from '@tidemark/kit/chrome'
 
 import { of }      from '../../lib/shared/drawing/paint.ts'
-import * as coast  from '../../lib/shared/gauges/map/coast.ts'
+import { keyMark } from '../../lib/shared/gauges/map/pins.ts'
 import * as gauges from '../../lib/shared/gauges/map/stations.ts'
 
 /**
@@ -10,5 +10,5 @@ import * as gauges from '../../lib/shared/gauges/map/stations.ts'
  */
 export const gaugeMarks = (): Named[] => gauges.KEY.map(one => {
   const hued = gauges.huedOf(gauges.toneOf(one.mark))
-  return { hue: of(gauges.toneOf(one.mark)), ink: hued['--tm-hue'], mark: drawn(coast.keyMark(one.mark)), name: one.name, word: hued['--tm-hue-text'] }
+  return { hue: of(gauges.toneOf(one.mark)), ink: hued['--tm-hue'], mark: drawn(keyMark(one.mark)), name: one.name, word: hued['--tm-hue-text'] }
 })

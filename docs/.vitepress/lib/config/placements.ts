@@ -6,12 +6,6 @@ import { FRONT_PAGE }              from '../shared/site/constants.ts'
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
 import { sectionPage }             from '../shared/site/routes.ts'
 
-export const FIGURE   = 'TidemarkFigure'
-/**
- * The name a drawing's stamp is registered under, which the renderer sets
- * after each drawing a page embeds.
- */
-export const STAMP    = 'TidemarkStamp'
 /**
  * The widgets the identity page sets, each over the region `docs:render`
  * writes under its name, so a region's tables and its widget share one name.
