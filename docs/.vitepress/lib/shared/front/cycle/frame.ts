@@ -86,6 +86,13 @@ export class Frame {
   }
 
   /**
+   * The mark painting the plate's ground, which a drawing of the plate carries.
+   */
+  get paint(): string {
+    return this.#spec.ruler.playhead.terrain.paint
+  }
+
+  /**
    * Every ring landed, each drifting in from wide as it lands and carried off
    * as the cycle closes.
    */
@@ -115,10 +122,9 @@ export class Frame {
    * its layers in a group taking `attributes`.
    */
   drawn(names: Named, held: readonly string[], attributes: svg.Attributes = {}): string[] {
-    const { paint } = this.#spec.ruler.playhead.terrain
     return [
       svg.el('defs', {}, [this.network.plate.defined(names, this.layout.shown), ...held]),
-      svg.el('g', { class: paint, ...attributes }, this.layers(names))
+      svg.el('g', { class: this.paint, ...attributes }, this.layers(names))
     ]
   }
 

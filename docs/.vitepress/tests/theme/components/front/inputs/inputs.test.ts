@@ -13,19 +13,24 @@ vi.mock('vitepress', async original => ({
 }))
 
 import { HOLDINGS }        from '../../../../../lib/shared/data/holdings.ts'
-import { INPUTS, inputs }  from '../../../../../theme/components/front/inputs/inputs.ts'
+import { INPUTS, inputs }  from '../../../../../theme/components/front/inputs/inputs.tsx'
 import { reloading, test } from '../../../../common/harness/mounting.ts'
 
 reloading()
+
+/**
+ * Where a card sets its title, the last part of its head.
+ */
+const TITLE = 'li > p:first-child > span:last-child'
 
 describe('the inputs', () => {
   const words = [h('p', { class: 'said' }, 'The section’s own words.')]
   const cards = mount({ render: () => inputs(() => words) })
 
   test('sets one card per input in the order the comparison takes them, each with its stamps', () => {
-    expect(cards.findAll('.tm-input-title').map(title => title.text()))
+    expect(cards.findAll(TITLE).map(title => title.text()))
       .toStrictEqual(INPUTS.map(input => input.title))
-    expect(cards.findAll('.tm-input').map(card => card.findAll('.tm-stamp').map(stamp => stamp.text())))
+    expect(cards.findAll('li').map(card => card.findAll('.tm-stamp').map(stamp => stamp.text())))
       .toStrictEqual(INPUTS.map(input => input.stamps))
   })
 
@@ -35,17 +40,17 @@ describe('the inputs', () => {
   })
 
   test('stands every card on a bubble of its own', () => {
-    expect(cards.findAll('.tm-input').every(card => card.classes('tm-bubble'))).toBe(true)
+    expect(cards.findAll('li').every(card => card.classes('tm-bubble'))).toBe(true)
   })
 
   test('sets the two readings the sum adds wider than the rest, ahead of them', () => {
-    expect(cards.findAll('.tm-input-adds .tm-input-title').map(title => title.text()))
+    expect(cards.findAll(TITLE.replace('li', 'li.col-span-3')).map(title => title.text()))
       .toStrictEqual(["Each gauge's series", 'The SWOT passes'])
     expect(INPUTS.slice(0, 2).every(input => input.adds)).toBe(true)
   })
 
   test('links each kind of data to the page that explains it', () => {
-    expect(cards.findAll('.tm-input-title a').map(link => [link.text(), link.attributes('href')]))
+    expect(cards.findAll(`${TITLE} > a`).map(link => [link.text(), link.attributes('href')]))
       .toStrictEqual([
         ["Each gauge's series", '/under/data/series'],
         ['The SWOT passes',     '/under/data/swot'],

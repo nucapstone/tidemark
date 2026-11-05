@@ -240,6 +240,16 @@ export const shadeOf = (name: ColorName, scheme: Scheme): string =>
 export const swatch = (name: ColorName | TranslucentName): string => declared(name)
 
 /**
+ * The custom properties a part takes to be tinted in the palette color
+ * `name`, its step shown as a mark and its step for words, which a widget
+ * hands the parts it draws in that hue.
+ */
+export const hued = (name: PaletteName): Readonly<Record<'--tm-hue' | '--tm-hue-text', string>> => ({
+  '--tm-hue'      : swatch(`${name}-shown` as PaletteName),
+  '--tm-hue-text' : swatch(`${name}-text` as PaletteName)
+})
+
+/**
  * A palette color, or a role holding one color per scheme, as the custom
  * property of the palette color it takes under `scheme`.
  */

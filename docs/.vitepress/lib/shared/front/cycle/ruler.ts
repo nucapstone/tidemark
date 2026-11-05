@@ -118,7 +118,7 @@ export class Ruler {
           'fill-opacity' : svg.fixed(shown, 3)
         }),
         svg.words(String(flight.number), {
-          'class'       : 'tm-cycle-number',
+          'class'       : of('cycle-number'),
           'opacity'     : svg.fixed(0.5 + 0.5 * shown, 3),
           'text-anchor' : 'middle',
           'x'           : svg.fmt(at),
@@ -144,7 +144,7 @@ export class Ruler {
       if (!tall) return mark
       const [anchor, shift] = day === 0 ? ['start', -nudge] : day === days ? ['end', nudge] : ['middle', 0]
       return mark + svg.words(`Day ${Math.min(day + 1, days)}`, {
-        'class'       : 'tm-cycle-day',
+        'class'       : of('cycle-day'),
         'text-anchor' : anchor,
         'x'           : svg.fmt(at + shift),
         'y'           : dated

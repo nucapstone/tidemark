@@ -5,7 +5,7 @@ import { describe, expect }       from 'vitest'
 import { nextTick }               from 'vue'
 
 import * as replay                     from '../../../../lib/shared/install/replay.ts'
-import { InstallTerminal }             from '../../../../theme/components/install/terminal.ts'
+import { InstallTerminal }             from '../../../../theme/components/install/terminal.tsx'
 import { after, asking, seeing, test } from '../../../common/harness/mounting.ts'
 
 /**
@@ -34,14 +34,14 @@ const played = (): Promise<void> => after(replay.laid(0, '').beats.reduce((sum, 
 /**
  * The words of every line a window holds, by window.
  */
-const screens = (terminal: VueWrapper): string[][] => terminal.findAll('.tm-install-screen')
-  .map(screen => screen.findAll('.tm-install-line').map(line => line.text()))
+const screens = (terminal: VueWrapper): string[][] => terminal.findAll('[aria-label^="Terminal"]')
+  .map(screen => [...screen.element.children].map(line => line.textContent!.trim()))
 
 /**
  * Every command line the terminal shows, by the words typed at its prompt,
  * which stand between the prompt and the line's margin.
  */
-const commands = (terminal: VueWrapper): string[] => terminal.findAll('.tm-install-command')
+const commands = (terminal: VueWrapper): string[] => terminal.findAll('.group\\/line')
   .map(line => line.element.childNodes[1]!.textContent!)
 
 describe('the install’s terminal', () => {
@@ -56,7 +56,7 @@ describe('the install’s terminal', () => {
     await after(replay.PACE.start + replay.COMMANDS[0]!.command.length * DURATIONS.type + replay.PACE.enters + replay.PACE.note + replay.PACE.least + replay.PACE.opens + 100)
     const [first] = screens(terminal)
     expect(first!.at(-1)).toContain('a new terminal opens next')
-    expect(terminal.findAll('.tm-install-window').map(window => window.classes('tm-install-back')))
+    expect(terminal.findAll('[aria-label^="Terminal"]').map(screen => screen.classes('opacity-55')))
       .toStrictEqual([true, false])
   })
 
@@ -67,9 +67,9 @@ describe('the install’s terminal', () => {
     expect(commands(terminal)).toStrictEqual(replay.COMMANDS.map(one => one.command))
     expect(second!.at(-1)).toBe(`you@Mac ${replay.CLONE} %`)
     expect(first!).toHaveLength(3)
-    expect(terminal.findAll('.tm-install-time').map(time => time.text())).toStrictEqual(
+    expect(terminal.findAll('.group\\/line > span:last-child > span').map(time => time.text())).toStrictEqual(
       replay.COMMANDS.map(one => one.seconds).filter(seconds => seconds !== null).map(replay.timed))
-    expect(terminal.findAll('.tm-install-boxed').length).toBeGreaterThan(10)
+    expect(terminal.findAll('.whitespace-pre').length).toBeGreaterThan(10)
   })
 
   test('rests on the settled screen rather than playing again, even once it comes back on the screen', async () => {
@@ -88,8 +88,8 @@ describe('playing the install again', () => {
   test('plays again from its first command on the control in the title bar, and says it has been used', async () => {
     const terminal = await shown(1)
     await played()
-    expect(terminal.get('.tm-install-again').attributes('aria-label')).toBe('Play the install again')
-    await terminal.get('.tm-install-again').trigger('click')
+    expect(terminal.get('button[title]').attributes('aria-label')).toBe('Play the install again')
+    await terminal.get('button[title]').trigger('click')
     await after(replay.PACE.start + DURATIONS.type)
     expect([terminal.emitted('used'), commands(terminal), screens(terminal)[0]!.at(-1)])
       .toStrictEqual([[[]], [], 'you@Mac ~ % g'])
@@ -98,16 +98,16 @@ describe('playing the install again', () => {
   test('sets the control that plays it again in the title bar of the window in use alone', async () => {
     const terminal = await shown()
     await played()
-    expect(terminal.findAll('.tm-install-window').map(window => window.find('.tm-install-again').exists()))
+    expect(terminal.findAll('.shadow-pane').map(window => window.find('button[title]').exists()))
       .toStrictEqual([false, true])
   })
 
   test('names the program running in the window’s title, and the shell once it ends', async () => {
     const terminal = await shown(1)
     await after(replay.PACE.start + replay.COMMANDS[1]!.command.length * DURATIONS.type + replay.PACE.enters + 10)
-    const running = terminal.get('.tm-install-title').text()
+    const running = terminal.get('.truncate').text()
     await played()
-    expect([running, terminal.get('.tm-install-title').text()]).toStrictEqual(['you — git — 80×24', 'tidemark — -zsh — 80×24'])
+    expect([running, terminal.get('.truncate').text()]).toStrictEqual(['you — git — 80×24', 'tidemark — -zsh — 80×24'])
   })
 
   test('keeps the shell in the window’s title while `cd` runs, as a shell’s own command does', async () => {
@@ -116,7 +116,7 @@ describe('playing the install again', () => {
     const entering = replay.COMMANDS.findIndex(one => one.command === `cd ${replay.CLONE}`)
     const running  = beats.indexOf(beats.filter(beat => beat.moment.typing === entering).find(beat => beat.moment.running)!)
     await after(beats.slice(0, running + 1).reduce((sum, beat) => sum + beat.wait, 0) + 10)
-    expect(terminal.get('.tm-install-title').text()).toBe('you — -zsh — 80×24')
+    expect(terminal.get('.truncate').text()).toBe('you — -zsh — 80×24')
   })
 })
 
@@ -124,9 +124,9 @@ describe('the replay on the page setting out the install', () => {
   test('opens in one window on the clone, the installer counted as run', async () => {
     const terminal = await shown(1)
     await played()
-    expect(terminal.findAll('.tm-install-window')).toHaveLength(1)
+    expect(terminal.findAll('.shadow-pane')).toHaveLength(1)
     expect(commands(terminal)[0]).toBe(replay.COMMANDS[1]!.command)
-    expect(terminal.get('.tm-install-login').text()).toMatch(/^Last login: \w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d on ttys000$/u)
+    expect(terminal.get('[aria-label^="Terminal"] > div').text()).toMatch(/^Last login: \w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d on ttys000$/u)
   })
 })
 
@@ -163,12 +163,20 @@ describe('the replay as a reader meets it', () => {
   test('copies a command line it holds, and says so for a moment', async () => {
     const terminal = await shown(1)
     await played()
-    const copy = terminal.get('.tm-install-copy')
+    const copy = terminal.get('button.tm-button')
     await copy.trigger('click')
     await after(0)
     const copied = copy.text()
     await after(1400)
     expect([copy.attributes('aria-label'), copied, copy.text()])
       .toStrictEqual([`Copy ${replay.COMMANDS[1]!.command}`, 'Copied', 'Copy'])
+  })
+
+  test('keeps Copy rendered while it is clear, so the keyboard’s focus still reaches it and shows it', async () => {
+    const terminal = await shown(1)
+    await played()
+    const copy = terminal.get('button.tm-button').classes()
+    expect([copy.some(name => /(?:^|:)hidden$/u.test(name)), copy.filter(name => name.endsWith(':opacity-0'))])
+      .toStrictEqual([false, ['hovers:not-group-hover/line:not-group-focus-within/line:opacity-0']])
   })
 })

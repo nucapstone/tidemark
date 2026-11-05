@@ -16,11 +16,12 @@
                     "One path through the same corners drawn sharp and eased, over ticks, every value rounded to a tenth."
             }],
             "exports"  : [
-                "Attributes", "Box", "DEGREE", "Drawn", "Live", "Point", "TAU",
-                "assign", "between", "circle", "clamp", "distance", "drawnIn", "eased",
-                "el", "escape", "fixed", "fmt", "inserted", "lerp", "level",
-                "node", "pairsOf", "percent", "plumb", "polar", "polygon", "range",
-                "root", "sampled", "scoped", "ticks", "trail", "words", "xy"
+                "Attributes", "Box", "DEGREE", "Drawn", "Live", "Point",
+                "TAU", "assign", "between", "circle", "clamp", "distance",
+                "drawnIn", "eased", "el", "escape", "fixed", "flag",
+                "fmt", "inserted", "lerp", "level", "node", "pairsOf",
+                "percent", "plumb", "polar", "polygon", "range", "root",
+                "sampled", "scoped", "ticks", "trail", "words", "xy"
             ],
             "sources"  : ["svg.ts"]
         },

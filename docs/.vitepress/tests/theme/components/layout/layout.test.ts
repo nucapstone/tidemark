@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 import { renderToString }           from 'vue/server-renderer'
 
-import { Layout }    from '../../../../theme/components/layout/layout.ts'
-import { NotFound }  from '../../../../theme/components/orbit/not-found.ts'
+import { Layout }    from '../../../../theme/components/layout/layout.tsx'
+import { NotFound }  from '../../../../theme/components/orbit/not-found.tsx'
 import { reloading } from '../../../common/harness/mounting.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
@@ -22,7 +22,6 @@ vi.mock('vitepress', () => ({
 
 reloading()
 
-const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
 
 const slots = (): Record<string, () => VNode> =>
   (Layout() as VNode & { children: Record<string, () => VNode> }).children
@@ -60,7 +59,7 @@ describe('what a page closes on', () => {
     open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'studies/gauge.md'
     const rail        = slots()['doc-after']!()
-    expect([rail.type, classOf(rail), rail.props?.['aria-label']]).toStrictEqual(['nav', 'tm-sources', 'Error sources'])
+    expect([rail.type, rail.props?.['aria-label']]).toStrictEqual(['nav', 'Error sources'])
   })
 
   it('closes an ordinary page on nothing', () => {

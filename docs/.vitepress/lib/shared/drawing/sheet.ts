@@ -53,6 +53,7 @@ const CLASSES  = [
  * its custom property take.
  */
 const STACKS: Readonly<Record<string, string>> = { ...faces.FONTS, math: faces.MATH }
+const NUMERALS = `"${faces.FACES.numerals.family}", ${faces.FONTS.mono}`
 /**
  * Each font stack as resvg reads it, led by the face the site sets the words
  * or the numerals in, since resvg finds a face it loads by its family's name
@@ -60,8 +61,9 @@ const STACKS: Readonly<Record<string, string>> = { ...faces.FONTS, math: faces.M
  */
 const FACED: Readonly<Record<string, string>> = {
   ...STACKS,
-  mono  : `"${faces.FACES.numerals.family}", ${faces.FONTS.mono}`,
-  serif : `"${faces.FACES.text.family}", ${faces.FONTS.serif}`
+  mono     : NUMERALS,
+  numerals : NUMERALS,
+  serif    : `"${faces.FACES.text.family}", ${faces.FONTS.serif}`
 }
 /**
  * A drawing read as a committed file, where each slot takes its color's hex or
@@ -219,7 +221,11 @@ export async function rasterSheet(
   scheme   : palette.Scheme,
   sheets   : readonly string[] = []
 ): Promise<string> {
-  const reading = { ...STANDING, schemes: { [scheme]: '' }, theme: themeOf(FACED) }
+  const reading = {
+    ...STANDING,
+    schemes : { [scheme]: '' },
+    theme   : `${themeOf(FACED)} @theme inline { --font-numerals: ${palette.declared('font-numerals')}; }`
+  }
   const classes = new Set(drawings.flatMap(({ marks }) => marks.flatMap(classesIn)))
   return lowered(inlined(await sheetOf(['tr', ...classes], reading, sheets)))
 }

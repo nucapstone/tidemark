@@ -5,7 +5,7 @@ import { GRAPH }     from '../../../lib/shared/analysis/schemas.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import * as graphs   from '../../common/analysis/graphs.ts'
 import * as markup   from '../../common/harness/markup.ts'
-import { sheetAt }   from '../../common/sheet/written.ts'
+import { THEMED }    from '../../common/drawing/drawn.ts'
 
 const marked = (drawn: string, mark: string): markup.Held[] =>
   markup.marked(markup.elementsIn(drawn), mark)
@@ -19,17 +19,17 @@ const read = (held: readonly markup.Held[], named: string): (string | undefined)
 describe('the drawing itself', () => {
   it('draws a box and a reachable area for every step the package declares', () => {
     const drawn = plate.analysisGraph()
-    expect(marked(drawn, 'tm-dag-box')).toHaveLength(analysis.STEPS.length)
-    expect(marked(drawn, 'tm-dag-reach')).toHaveLength(analysis.STEPS.length)
+    expect(marked(drawn, 'tr-dag-box')).toHaveLength(analysis.STEPS.length)
+    expect(marked(drawn, 'tr-dag-reach')).toHaveLength(analysis.STEPS.length)
   })
 
   it('lays a bar on the border each edge leaves from and the one it lands on', () => {
-    expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tm-dag-sill'))
+    expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tr-dag-sill'))
       .toHaveLength(analysis.edges(graphs.CHAIN).length * 2)
   })
 
   it('draws no edge for a read the graph holds no step for, rather than failing', () => {
-    expect(marked(plate.analysisGraph(analysis.laid(graphs.DANGLING)), 'tm-dag-edge')).toHaveLength(1)
+    expect(marked(plate.analysisGraph(analysis.laid(graphs.DANGLING)), 'tr-dag-edge')).toHaveLength(1)
   })
 })
 
@@ -45,18 +45,17 @@ describe('the color an edge is drawn in', () => {
   })
 
   it('never lets an edge render as a filled shape, which a stroke-only path must not', () => {
-    expect(read(marked(plate.analysisGraph(), 'tm-dag-edge'), 'fill').filter(Boolean)).toEqual([])
+    expect(read(marked(plate.analysisGraph(), 'tr-dag-edge'), 'fill').filter(Boolean)).toEqual([])
   })
 
   it('carries the two groups the lighting writes into', () => {
     const drawn = plate.analysisGraph()
-    expect(marked(drawn, plate.WASH)).toHaveLength(1)
-    expect(marked(drawn, plate.OVER)).toHaveLength(1)
+    expect(read(markup.elementsIn(drawn), 'data-tide').filter(Boolean)).toStrictEqual([plate.WASH, plate.OVER])
   })
 
   it('stands on the same plate every other drawing stands on', () => {
     const [root] = markup.elementsIn(plate.analysisGraph())
-    expect(markup.classesOf(root!.node)).toEqual(['tr', 'tm-dag'])
+    expect(markup.classesOf(root!.node)).toEqual(['tr', 'tr-dag'])
   })
 
   it('draws a graph declaring no step without a length it could not measure', () => {
@@ -71,29 +70,29 @@ describe('the color an edge is drawn in', () => {
 describe('what each step carries', () => {
   it('names each step by its name alone, leaving its sentence to the card it opens', () => {
     const drawn = plate.analysisGraph(analysis.laid(graphs.CHAIN))
-    expect(read(marked(drawn, 'tm-dag-step'), 'aria-label').toSorted())
+    expect(read(marked(drawn, 'tr-dag-step'), 'aria-label').toSorted())
       .toStrictEqual(graphs.CHAIN.map(step => step.name).toSorted())
     expect(drawn).not.toContain('<title>')
   })
 
   it('sets each step’s own hue on it and lays a ring round its box for a run to draw', () => {
     const drawn = plate.analysisGraph(analysis.laid(graphs.CHAIN))
-    expect(read(marked(drawn, 'tm-dag-step'), 'style')).toContain(`--tm-dag-ink: ${analysis.ink('entry')}`)
-    expect(marked(drawn, 'tm-dag-ring')).toHaveLength(graphs.CHAIN.length)
+    expect(read(marked(drawn, 'tr-dag-step'), 'style')).toContain(`--tm-hue: ${analysis.ink('entry')}`)
+    expect(marked(drawn, 'tr-dag-ring')).toHaveLength(graphs.CHAIN.length)
   })
 
   it('lays each step’s ring its own width clear of the box, its corners rounded that much wider', () => {
     const drawn            = plate.analysisGraph(analysis.laid(graphs.CHAIN))
-    const rings            = marked(drawn, 'tm-dag-ring')
+    const rings            = marked(drawn, 'tr-dag-ring')
     const { radius, ring } = GRAPH.box
     const cleared          = ([x, y, width, height]: number[]): number[] =>
       [x! - ring, y! - ring, width! + ring * 2, height! + ring * 2]
-    expect(rings.map(outline)).toStrictEqual(marked(drawn, 'tm-dag-box').map(outline).map(cleared))
+    expect(rings.map(outline)).toStrictEqual(marked(drawn, 'tr-dag-box').map(outline).map(cleared))
     expect(read(rings, 'rx')).toStrictEqual(rings.map(() => `${radius + ring}`))
   })
 
   it('leaves every step reachable by keyboard, so a reader can hold one without a pointer', () => {
-    expect(read(marked(plate.analysisGraph(), 'tm-dag-step'), 'tabindex'))
+    expect(read(marked(plate.analysisGraph(), 'tr-dag-step'), 'tabindex'))
       .toEqual(analysis.STEPS.map(() => '0'))
   })
 })
@@ -101,7 +100,7 @@ describe('what each step carries', () => {
 describe('the order a keyboard reaches the steps in', () => {
   it('reaches them a layer at a time, left to right within each', () => {
     const plan = analysis.laid()
-    expect(read(marked(plate.analysisGraph(plan), 'tm-dag-step'), 'data-step'))
+    expect(read(marked(plate.analysisGraph(plan), 'tr-dag-step'), 'data-step'))
       .toStrictEqual(plan.bands.flat().map(step => step.name))
   })
 })
@@ -114,14 +113,13 @@ describe('the tide a held step raises', () => {
   })
 
   it('fills each side in the hue its ring takes in the key, the warm one mixed again in the dark', () => {
-    const sheet = sheetAt('analysis/graph.css')
-    expect(sheet.rules.filter(rule => rule.names('tm-dag-tint')).filter(rule => rule.attributes.length > 0)
-      .map(rule => [rule.classes.includes('dark'), rule.attributes.map(one => one.value).join(), `var(${rule.reads[0]})`]))
-      .toStrictEqual([
-        [false, 'from', analysis.ink('from')],
-        [false, 'into', analysis.ink('into')],
-        [true,  'from', analysis.ink('from')]
-      ])
+    const fills = THEMED.rules.filter(rule => rule.names('tr-dag-tint')).filter(rule => rule.attributes.length > 0)
+      .map(rule => JSON.stringify([rule.classes.includes('dark'), rule.attributes.map(one => one.value).join(), `var(${rule.reads[0]})`]))
+    expect(new Set(fills)).toStrictEqual(new Set([
+      [false, 'from', analysis.ink('from')],
+      [true,  'from', analysis.ink('from')],
+      [false, 'into', analysis.ink('into')]
+    ].map(fill => JSON.stringify(fill))))
   })
 
   it('washes one step at a time, so a step beside an ancestor is never tinted with it', () => {
@@ -136,7 +134,7 @@ describe('the tide a held step raises', () => {
   it('runs the waterline in the margins rather than across the row it marks', () => {
     const { plan } = graphs.seats()
     const { over } = plate.tide('joined', plan)
-    expect(marked(over, 'tm-dag-waterline')).toHaveLength(1)
+    expect(marked(over, 'tr-dag-waterline')).toHaveLength(1)
     expect(over).not.toContain(`H${plan.at.get('joined')!.x}`)
   })
 

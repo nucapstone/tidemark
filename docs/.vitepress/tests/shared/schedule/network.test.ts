@@ -1,13 +1,13 @@
 import * as svg                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import { of }        from '../../../lib/shared/drawing/paint.ts'
-import { HALF }      from '../../../lib/shared/drawing/schemas.ts'
-import { markAt }    from '../../../lib/shared/gauges/map/coast.ts'
-import * as network  from '../../../lib/shared/schedule/network.ts'
-import { PLATE }     from '../../../lib/shared/schedule/ring.ts'
-import * as schedule from '../../../lib/shared/schedule/schedule.ts'
-import * as markup   from '../../common/harness/markup.ts'
+import { of }          from '../../../lib/shared/drawing/paint.ts'
+import { CHART, HALF } from '../../../lib/shared/drawing/schemas.ts'
+import { markAt }      from '../../../lib/shared/gauges/map/coast.ts'
+import * as network    from '../../../lib/shared/schedule/network.ts'
+import { PLATE }       from '../../../lib/shared/schedule/ring.ts'
+import * as schedule   from '../../../lib/shared/schedule/schedule.ts'
+import * as markup     from '../../common/harness/markup.ts'
 
 const RESTING = network.networkAtRest()
 /**
@@ -58,9 +58,9 @@ describe('the whole network at rest', () => {
       .toMatch(new RegExp(`^M${svg.xy(PLATE.place({ latitude, longitude }))} L`, 'u'))
   })
 
-  it('marks every place as the gauge map marks it, where it stands', () => {
+  it('marks every place as the gauge map marks it in a file, where it stands', () => {
     expect(RESTING.marks.slice(LAND + 1))
-      .toStrictEqual(schedule.PLACES.map(place => markAt(place.kind, PLATE.place(place))))
+      .toStrictEqual(schedule.PLACES.map(place => markAt(place.kind, PLATE.place(place), CHART, true)))
   })
 })
 
@@ -90,12 +90,12 @@ describe('the network beside the places', () => {
 
   it('keys a half swath with two diamonds side by side, the first washed, each edged', () => {
     const marks = markup.elementsIn(network.pairMark())
-    expect([markup.partsOf(marks, 'tm-pair-cell'), markup.partsOf(marks, 'tm-pair-edge')].map(parts => parts.length))
+    expect([markup.partsOf(marks, of('pair-cell')), markup.partsOf(marks, of('pair-edge'))].map(parts => parts.length))
       .toStrictEqual([1, 2])
   })
 
   it('stands each diamond taller than it is wide, the two meeting at the glyph’s middle', () => {
-    const [left, right] = markup.partsOf(markup.elementsIn(network.pairMark()), 'tm-pair-edge')
+    const [left, right] = markup.partsOf(markup.elementsIn(network.pairMark()), of('pair-edge'))
       .map(part => markup.numbersOf(markup.attributeOf(part, 'd')))
     const [x, top, , , , bottom, side] = left!
     expect([bottom! - top! > 3 * (x! - side!), left![2], right![6]]).toStrictEqual([true, 7, 7])
@@ -104,7 +104,7 @@ describe('the network beside the places', () => {
   it('shows one step for each count of half swaths, each laid over its own water', () => {
     const marks  = markup.elementsIn(network.stepsMark())
     const halves = markup.partsOf(marks, of('half')).map(part => markup.attributeOf(part, 'x'))
-    expect([markup.partsOf(marks, 'tm-coast-sea').length, markup.partsOf(marks, 'tm-steps-seam').length])
+    expect([markup.partsOf(marks, of('coast-sea')).length, markup.partsOf(marks, of('steps-seam')).length])
       .toStrictEqual([4, 3])
     expect(halves).toStrictEqual(['0', '17', '17', '34', '34', '34', '51', '51', '51', '51'])
   })

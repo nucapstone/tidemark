@@ -1,10 +1,11 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { type Drawing, of }      from '../drawing/paint.ts'
-import { HALF }                  from '../drawing/schemas.ts'
-import { markAt }                from '../gauges/map/coast.ts'
-import { PLATE, type RingPlate } from './ring.ts'
-import * as schedule             from './schedule.ts'
+import { type Drawing, LENGTHS, PAINTED, of } from '../drawing/paint.ts'
+import { CHART, HALF }                        from '../drawing/schemas.ts'
+import { markAt }                             from '../gauges/map/coast.ts'
+import { hued }                               from '../identity/palette.ts'
+import { PLATE, type RingPlate }              from './ring.ts'
+import * as schedule                          from './schedule.ts'
 
 /**
  * The key the ring map's menu offers the whole network under, which no gauge's
@@ -12,17 +13,24 @@ import * as schedule             from './schedule.ts'
  */
 export const NETWORK      = 'network'
 /**
+ * The custom properties a part of the ring map standing for a pass takes,
+ * in the hue the satellite's height takes, which the whole network's chip and
+ * every pass mark share.
+ */
+export const PASSES_HUED = hued(PAINTED[LENGTHS.h])
+/**
  * What the network view shows, which a reader hears in place of it.
  */
 export const NETWORK_SAID = 'Every gauge the catalog carries on the Maine coast, beneath the half swaths of '
                           + 'each pass that covers one'
 
 /**
- * Every place's mark as the gauge map draws it, an anchor's cross or a target's
- * ring on its seat, where the place stands on the plate.
+ * Every place's mark as the gauge map draws it in a file `mise draw` writes,
+ * an anchor's cross or a target's ring on its seat, where the place stands on
+ * the plate.
  */
 const placeMarks = (plate: RingPlate): string[] =>
-  schedule.PLACES.map(place => markAt(place.kind, plate.place(place)))
+  schedule.PLACES.map(place => markAt(place.kind, plate.place(place), CHART, true))
 
 /**
  * A band for each of `outlines`, every half swath of every pass that covers a
@@ -98,15 +106,16 @@ export const halves = (plate: RingPlate = PLATE, bands = swathBands(plate)): str
  * The glyph a key and a menu show for a half swath, two neighboring diamonds of
  * the lattice the half swaths cut on the plate, each as much narrower than it
  * is tall as the passes' tracks lean, the one where a northbound and a
- * southbound half swath overlap washed and the water beside it left open.
+ * southbound half swath overlap washed and the water beside it left open,
+ * sized by the classes `sized` the widget setting it gives its root.
  */
-export function pairMark(): string {
+export function pairMark(sized = ''): string {
   const wide    = 9.6 * LEAN
   const diamond = (x: number): svg.Point[] => [[x, 1.4], [x + wide, 11], [x, 20.6], [x - wide, 11]]
   const pair    = [diamond(7 - wide), diamond(7 + wide)]
-  return svg.root([0, 0, 14, 22], { 'aria-hidden': 'true', 'class': 'tr tm-pair-mark' }, [
-    svg.el('path', { class: 'tm-pair-cell', d: svg.polygon(pair[0]!) }),
-    ...pair.map(points => svg.el('path', { class: 'tm-pair-edge', d: svg.polygon(points) }))
+  return svg.root([0, 0, 14, 22], { 'aria-hidden': 'true', 'class': `tr ${sized}`.trim() }, [
+    svg.el('path', { class: of('pair-cell'), d: svg.polygon(pair[0]!) }),
+    ...pair.map(points => svg.el('path', { class: of('pair-edge'), d: svg.polygon(points) }))
   ])
 }
 
@@ -119,14 +128,15 @@ const segment = (count: number, mark: string): string =>
 /**
  * The water under one to four half swaths in four steps side by side, drawn
  * through the steps filter as the map draws it, which the key shows in place
- * of the half swath's name.
+ * of the half swath's name, its root dressed in the classes `dressed` the
+ * widget setting it gives.
  */
-export function stepsMark(): string {
+export function stepsMark(dressed = ''): string {
   const laid = COUNTS.flatMap(count => COUNTS.slice(0, count).map(() => segment(count, of('half'))))
-  return svg.root([0, 0, 68, 12], { 'aria-hidden': 'true', 'class': 'tr tm-steps-mark' }, [
-    ...COUNTS.map(count => segment(count, 'tm-coast-sea')),
+  return svg.root([0, 0, 68, 12], { 'aria-hidden': 'true', 'class': `tr ${dressed}`.trim() }, [
+    ...COUNTS.map(count => segment(count, of('coast-sea'))),
     svg.el('g', { filter: `url(#${FILTER})` }, laid),
-    ...COUNTS.slice(1).map(count => svg.el('path', { class: 'tm-steps-seam', d: svg.plumb((count - 1) * 17, 0, 12) }))
+    ...COUNTS.slice(1).map(count => svg.el('path', { class: of('steps-seam'), d: svg.plumb((count - 1) * 17, 0, 12) }))
   ])
 }
 

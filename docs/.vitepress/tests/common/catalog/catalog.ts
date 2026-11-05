@@ -1,7 +1,6 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 
-import { ALONG }          from '../../../lib/shared/catalog/catalog.ts'
-import { StationCatalog } from '../../../theme/components/catalog/catalog.ts'
+import { StationCatalog } from '../../../theme/components/catalog/catalog.tsx'
 
 /**
  * The two sensors on one pier at Machias, which one pin and two dots stand for.
@@ -11,12 +10,12 @@ export const MACHIAS = ['Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultras
 /**
  * The chip of the column `name` on the Station Catalog's ledger.
  */
-export const chipOf = (figure: VueWrapper, name: string) => figure.get(`.tm-catalog-chip[aria-label^="${name},"]`)
+export const chipOf = (figure: VueWrapper, name: string) => figure.get(`[data-column="${name}"]`)
 
 /**
  * The dot the card's row beneath the chart sets for `station`.
  */
-export const dotOf = (figure: VueWrapper, station: string) => figure.findAll('.tm-catalog-gauge')[ALONG.indexOf(station)]!
+export const dotOf = (figure: VueWrapper, station: string) => figure.get(`[data-gauge="${station}"]`)
 
 /**
  * The Station Catalog's figure on the page itself, so the keyboard's focus

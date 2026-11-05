@@ -22,7 +22,7 @@ const FILE     = SUM.file
  */
 const RASTERED = {
   ...SUM.drawing,
-  marks: [...SUM.drawing.marks, words('1', { class: 'tm-cycle-day' })]
+  marks: [...SUM.drawing.marks, words('1', { class: 'tr-cycle-day' })]
 }
 const RASTER   = await rasterSheet([RASTERED], 'dark', [SHEET])
 
@@ -140,7 +140,7 @@ describe('a sheet a rasterizer reads', () => {
 
   it('paints every class the drawing carries, and the further utilities named', () => {
     const { classes } = Sheet.read(sheet)
-    const named       = [paint.of('sea'), paint.of('serif'), 'tm-cycle-day']
+    const named       = [paint.of('sea'), paint.of('serif'), 'tr-cycle-day']
     expect(named.filter(name => !classes.has(name))).toStrictEqual([])
   })
 

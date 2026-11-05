@@ -10,23 +10,23 @@ import { FRAME, after, test as base } from '../harness/mounting.ts'
  */
 export const test = base.extend({ frame: 'clocked' })
 
-const GROUPS: readonly Offering[] = [
+export const GROUPS: readonly Offering[] = [
   {
     label   : 'Covered by 2 passes',
     options : [
-      { detail: 'St. George', key: 'clyde', label: 'Port Clyde, St. George', mark: '<svg></svg>', title: 'Port Clyde', tone: 'tm-gauge-target' },
-      { key: 'portland', label: 'Portland', mark: '<svg></svg>', tone: 'tm-gauge-anchor' }
+      { detail: 'St. George', hue: 'var(--tm-apricot-shown)', key: 'clyde', label: 'Port Clyde, St. George', mark: '<svg></svg>', title: 'Port Clyde' },
+      { hue: 'var(--tm-celadon-shown)', key: 'portland', label: 'Portland', mark: '<svg></svg>' }
     ]
   },
-  { label: 'Covered by no pass', options: [{ key: 'bath', label: 'Bath', mark: '<svg></svg>', tone: 'tm-gauge-target' }] }
+  { label: 'Covered by no pass', options: [{ hue: 'var(--tm-apricot-shown)', key: 'bath', label: 'Bath', mark: '<svg></svg>' }] }
 ]
 
 export const UNPICKED: Offered = {
+  hue    : 'var(--tm-toronto-shown)',
   key    : 'none',
   label  : 'Every gauge',
   mark   : '<svg></svg>',
-  prompt : 'Pick a gauge',
-  tone   : 'tm-ring-whole'
+  prompt : 'Pick a gauge'
 }
 
 /**

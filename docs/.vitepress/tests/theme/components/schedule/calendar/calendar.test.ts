@@ -6,8 +6,8 @@ import { h, nextTick }          from 'vue'
 import * as calendar                   from '../../../../../lib/shared/schedule/calendar.ts'
 import * as dates                      from '../../../../../lib/shared/common/dates.ts'
 import * as schedule                   from '../../../../../lib/shared/schedule/schedule.ts'
-import { Calendar }                    from '../../../../../theme/components/schedule/calendar/calendar.ts'
-import { SpanStrip }                   from '../../../../../theme/components/schedule/calendar/strip.ts'
+import { Calendar }                    from '../../../../../theme/components/schedule/calendar/calendar.tsx'
+import { SpanStrip }                   from '../../../../../theme/components/schedule/calendar/strip.tsx'
 import { stepOn }                      from '../../../../common/harness/controls.ts'
 import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
 
@@ -33,9 +33,9 @@ function shown() {
     slots    : { default: () => [h('table', 'every look')] }
   })
   return {
-    chip  : (pass: number) => widget.find(`.tm-spots-spot .tm-spots-chip[aria-label^="Pass ${pass},"]`),
-    looks : () => widget.findAll('.tm-calendar-look'),
-    well  : () => widget.find('.tm-calendar-well').text(),
+    chip  : (pass: number) => widget.find(`button[aria-label^="Pass ${pass},"]`),
+    looks : () => widget.findAll('button[data-pass]'),
+    well  : () => widget.find('[data-well]').text(),
     widget
   }
 }
@@ -44,7 +44,7 @@ describe('the calendar at rest', () => {
   test('opens on the place the tuning names, counting its pass numbers', () => {
     const { widget } = shown()
     expect(widget.find('.tm-menu-title').text()).toBe(calendar.START.title)
-    expect(widget.find('.tm-calendar-stat').text())
+    expect(widget.find('[data-stat]').text())
       .toBe(`${calendar.START.numbers.length} looks every 21 days`)
   })
 
@@ -54,9 +54,9 @@ describe('the calendar at rest', () => {
     const drawn             = calendar.weeksFrom(opening).flatMap(week => week.days)
     const days              = new Set(drawn.map(day => day.key))
     const inside            = calendar.START.looks.filter(look => days.has(schedule.dayOf(look.time)))
-    expect(widget.findAll('.tm-calendar-day')).toHaveLength(drawn.length)
+    expect(widget.findAll('[data-day]')).toHaveLength(drawn.length)
     expect(looks()).toHaveLength(inside.length)
-    expect(widget.findAll('.tm-calendar-missed').length).toBeGreaterThan(0)
+    expect(widget.findAll('[data-missed]').length).toBeGreaterThan(0)
   })
 
   test('says in its well how many looks the fetched passes hold, and folds the region’s table beneath it', () => {
@@ -75,8 +75,8 @@ describe('reaching for a look', () => {
     const look                    = looks()[0]!
     await look.trigger(on)
     expect(well()).toBe(look.attributes('aria-label'))
-    expect(look.classes()).toContain('tm-calendar-hot')
-    expect(widget.find('.tm-calendar-grid').classes()).toContain('tm-calendar-focus')
+    expect(look.attributes('data-hot')).toBe('')
+    expect(widget.find('[data-weeks]').attributes('data-focus')).toBe('')
     await look.trigger(off)
     expect(well()).toBe(calendar.resting(calendar.START))
   })
@@ -131,25 +131,25 @@ describe('moving through the span', () => {
 
   test('takes the calendar to a look a ring on the strip stands for, and marks it', async () => {
     const { well, widget } = shown()
-    const ring             = widget.findAll('.tm-span-ring')[0]!
+    const ring             = widget.findAll('[data-ring]')[0]!
     await ring.trigger('pointerdown')
     await ring.trigger('click')
     await glided(1000)
-    expect(widget.find('.tm-calendar-arrived').exists()).toBe(true)
-    expect(well()).toBe(widget.find('.tm-calendar-arrived').attributes('aria-label'))
+    expect(widget.find('[data-arrived]').exists()).toBe(true)
+    expect(well()).toBe(widget.find('[data-arrived]').attributes('aria-label'))
   })
 
   test('names a ring holding more than one look by the count it shows, then by each look', () => {
-    const rings = shown().widget.findAll('.tm-span-ring').filter(ring => ring.find('.tm-span-count').exists())
+    const rings = shown().widget.findAll('[data-ring]').filter(ring => ring.find('span').exists())
     const named = rings.map(ring => ring.attributes('aria-label')!.replace(/ Pass \d+ was due .+(?= Show)/u, ' …'))
     expect(named).toStrictEqual(rings.map(ring =>
-      `${ring.get('.tm-span-count').text()} looks the fetched passes lack. … Show the first in the calendar.`))
+      `${ring.get('span').text()} looks the fetched passes lack. … Show the first in the calendar.`))
     expect(rings.length).toBeGreaterThan(0)
   })
 
   test('steps the window a week at a time with the keys, and names the dates it spans', async () => {
     const { widget } = shown()
-    const window     = widget.find('.tm-span-window')
+    const window     = widget.find('[role="slider"]')
     const from       = widget.findComponent(SpanStrip).props('from')
     await stepOn(window, 'ArrowRight')
     expect(widget.findComponent(SpanStrip).props('from')).toBeCloseTo(from + 7 * dates.DAY)
@@ -158,13 +158,13 @@ describe('moving through the span', () => {
 
   test('sets the window around a press on the strip, and fades the days past the span at its end', async () => {
     const { widget } = shown()
-    const track      = widget.find<HTMLElement>('.tm-span-track')
+    const track      = widget.find<HTMLElement>('[data-track]')
     track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
     track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
     await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })
     await glided(1000)
-    expect(widget.find<HTMLElement>('.tm-calendar-note').element.style.visibility).toBe('visible')
-    expect(widget.findAll('.tm-calendar-out').length).toBeGreaterThan(0)
+    expect(widget.find<HTMLElement>('[data-note]').element.style.visibility).toBe('visible')
+    expect(widget.findAll('[data-out]').length).toBeGreaterThan(0)
   })
 })
 
@@ -174,7 +174,7 @@ describe('moving through the span', () => {
  */
 async function pressed() {
   const { widget } = shown()
-  const track      = widget.find<HTMLElement>('.tm-span-track')
+  const track      = widget.find<HTMLElement>('[data-track]')
   track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
   track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
   await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })
@@ -186,9 +186,9 @@ describe('the window gliding', () => {
     const widget    = await pressed()
     const { count } = calendar.windowAt(0)
     await glided(100)
-    expect(widget.findAll('.tm-calendar-sliding .tm-calendar-day')).toHaveLength((count + 1) * 7)
+    expect(widget.findAll('[data-sliding] [data-day]')).toHaveLength((count + 1) * 7)
     await glided(1000)
-    expect([widget.find('.tm-calendar-sliding').exists(), widget.findAll('.tm-calendar-day').length])
+    expect([widget.find('[data-sliding]').exists(), widget.findAll('[data-day]').length])
       .toStrictEqual([false, count * 7])
   })
 
@@ -196,7 +196,7 @@ describe('the window gliding', () => {
     await asking('reduce')
     const widget    = await pressed()
     const { count } = calendar.windowAt(0)
-    expect([widget.find('.tm-calendar-sliding').exists(), widget.findAll('.tm-calendar-day').length])
+    expect([widget.find('[data-sliding]').exists(), widget.findAll('[data-day]').length])
       .toStrictEqual([false, count * 7])
   })
 })

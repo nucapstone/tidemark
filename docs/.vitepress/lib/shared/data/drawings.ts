@@ -17,17 +17,17 @@ const sea = (x: number): number => 70 + 2.2 * Math.sin(x / 32) + Math.sin(x / 12
  * A scene drawn in the site's own marks, its gradients scoped to it.
  */
 const scene = (named: string, children: readonly string[]): string =>
-  svg.scoped(svg.root(SCENE, { 'aria-hidden': 'true', 'class': 'tr tm-clone-scene' }, children), named)
+  svg.scoped(svg.root(SCENE, { 'aria-hidden': 'true', 'class': 'tr' }, children), named)
 
 /**
  * A table of `rows` rules at `x` and `y`, `w` wide and `high` tall, under a
  * band across its head.
  */
 const table = (x: number, y: number, w: number, high: number, rows: number): string => [
-  svg.el('rect', { class: 'tm-clone-sheet', height: high, rx: 2, width: w, x, y }),
-  svg.el('rect', { class: 'tm-clone-band', height: Math.min(5, high / 4), rx: 2, width: w, x, y }),
+  svg.el('rect', { class: 'tr-clone-sheet', height: high, rx: 2, width: w, x, y }),
+  svg.el('rect', { class: 'tr-clone-band', height: Math.min(5, high / 4), rx: 2, width: w, x, y }),
   ...Array.from({ length: rows }, (_, row) => svg.el('path', {
-    class : 'tm-clone-rule',
+    class : 'tr-clone-rule',
     d     : svg.level(y + 8 + row * (high - 10) / rows, x + 3, x + w - 3)
   }))
 ].join('')
@@ -36,16 +36,16 @@ const table = (x: number, y: number, w: number, high: number, rows: number): str
  * A folder with a sheet showing above it, at `x` and `y`.
  */
 const folder = (x: number, y: number): string => [
-  svg.el('path', { class: 'tm-clone-paper', d: `M${x + 4} ${y + 2} h12 v-3 h8 v3 h4 v14 h-24 z` }),
-  svg.el('path', { class: 'tm-clone-sheet', d: `M${x} ${y + 5} h9 l3 3 h16 v18 h-28 z` })
+  svg.el('path', { class: 'tr-clone-paper', d: `M${x + 4} ${y + 2} h12 v-3 h8 v3 h4 v14 h-24 z` }),
+  svg.el('path', { class: 'tr-clone-sheet', d: `M${x} ${y + 5} h9 l3 3 h16 v18 h-28 z` })
 ].join('')
 
 /**
  * A file with its corner folded over, at `x` and `y`.
  */
 const file = (x: number, y: number): string => [
-  svg.el('path', { class: 'tm-clone-sheet', d: `M${x} ${y} h12 l5 5 v19 h-17 z` }),
-  svg.el('path', { class: 'tm-clone-fold', d: `M${x + 12} ${y} v5 h5` })
+  svg.el('path', { class: 'tr-clone-sheet', d: `M${x} ${y} h12 l5 5 v19 h-17 z` }),
+  svg.el('path', { class: 'tr-clone-fold', d: `M${x + 12} ${y} v5 h5` })
 ].join('')
 
 /**

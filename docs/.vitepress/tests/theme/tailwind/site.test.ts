@@ -3,12 +3,13 @@ import { matchesGlob, relative }  from 'node:path'
 import { fileURLToPath }          from 'node:url'
 
 import { compile, optimize } from '@tailwindcss/node'
-import { expect, it }        from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import lint from '../../../config/.oxlintrc.json' with { type: 'json' }
 
 const DOCS   = fileURLToPath(new URL('../../../../', import.meta.url))
 const KIT    = new URL('../../../../kit/styles/kit.css', import.meta.url)
+const PROSE  = new URL('../../../theme/styles/doc/prose.css', import.meta.url)
 const SHEET  = new URL('../../../theme/tailwind/site.css', import.meta.url)
 const THEMED = fileURLToPath(new URL('../../../', import.meta.url))
 /**
@@ -21,6 +22,12 @@ const MODULES = [
   ...globSync('kit/**/*.{ts,tsx}', { cwd: DOCS, exclude: ['**/node_modules/**'] })
 ]
 const SITE = readFileSync(SHEET, 'utf8')
+
+/**
+ * The Tailwind build of `sheet`, resolving what it imports from its own folder.
+ */
+const compiled = (sheet: URL): ReturnType<typeof compile> =>
+  compile(readFileSync(sheet, 'utf8'), { base: fileURLToPath(new URL('.', sheet)), onDependency: () => {} })
 
 /**
  * Every module one of `patterns` matches, in sorted order.
@@ -58,8 +65,26 @@ it('holds every module Tailwind reads, the site’s and the kit’s, and no othe
   expect(matched(linted)).toStrictEqual(matched([...sourcedBy(SHEET, THEMED), ...sourcedBy(KIT, DOCS)]))
 })
 
+describe('the small capitals', () => {
+  const CAPS = /font-family: var\(--vp-font-family-mono\);\s*font-size: var\(--tm-text-11\\\.2\);\s*letter-spacing: var\(--tm-tracking-0\\\.1\);\s*text-transform: uppercase;/u
+
+  it('sets a widget’s label on the declared values through the one utility', async () => {
+    expect((await compiled(SHEET)).build(['caps'])).toMatch(CAPS)
+  })
+
+  it.each([
+    ".vp-doc [class*='language-'] > span.lang",
+    ".vp-doc [class*='language-'] > button.copy.copied::before",
+    ".vp-doc [class*='language-'] > button.copy:hover.copied::before",
+    '.vp-doc .footnotes::before'
+  ])('sets the default theme’s %s through the same utility', async selector => {
+    const sheet = (await compiled(PROSE)).build([])
+    const rule  = sheet.slice(sheet.indexOf(selector))
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(CAPS)
+  })
+})
+
 it('builds the bat’s October rule, so the bat shows while the page’s root carries the season', async () => {
-  const built = await compile(SITE, { base: fileURLToPath(new URL('.', SHEET)), onDependency: () => {} })
-  expect(optimize(built.build(['october:block'])).code)
+  expect(optimize((await compiled(SHEET)).build(['october:block'])).code)
     .toMatch(/\.october\\:block:where\(\[data-october\], \[data-october\] \*\) \{\s*display: block;/u)
 })

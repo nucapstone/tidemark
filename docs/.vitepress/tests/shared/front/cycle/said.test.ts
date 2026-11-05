@@ -135,7 +135,7 @@ describe('the card as the cycle runs', () => {
     expect([said.words.label, said.words.number, said.words.way])
       .toStrictEqual(['Pass', String(SECOND.number), `${SECOND.way[0]!.toUpperCase()}${SECOND.way.slice(1)}bound`])
     expect(said.words.day).toBe(`Day ${padded(SECOND.dated, NETWORK.days)} of 21`)
-    expect(said.arrow).toContain('tm-cycle-arrow')
+    expect(said.arrow).toContain('tr-cycle-arrow')
   })
 
   it('says the pass is settling as it flies, settled after, and the cycle closing at its end', () => {
@@ -156,7 +156,7 @@ describe('the card as the cycle runs', () => {
   })
 
   it('draws the ring that has just landed heavier beside the place last reached', () => {
-    expect(Said.moving(new Cycle(NETWORK, FIRST.day)).glyph).toContain('tm-cycle-fresh')
+    expect(Said.moving(new Cycle(NETWORK, FIRST.day)).glyph).toContain('tr-cycle-fresh')
   })
 })
 

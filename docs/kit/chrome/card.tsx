@@ -17,6 +17,7 @@ import {
   watch
 } from 'vue'
 
+import { flag }                                      from '../drawing/svg.ts'
 import { type Seat, type Standing, seated, seating } from './seating.ts'
 
 type Mark = HTMLElement | SVGElement
@@ -110,7 +111,7 @@ export class Card<T> {
     const { above, left, top } = this.seat.value
     return {
       class        : 'tm-card tm-card-seated',
-      'data-above' : above ? '' : undefined,
+      'data-above' : flag(above),
       id           : this.id,
       ref          : this.panel,
       role         : 'tooltip',

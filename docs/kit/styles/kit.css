@@ -1,13 +1,14 @@
 /* The kit's sheet, which a site's own Tailwind entry imports after Tailwind's theme: every declared
    value as a custom property on the root and the theme Tailwind builds its utilities from, the kit's
    modules named as sources of the utilities they set, the state each machine marks a part with, the
-   ring the keyboard's focus draws, the utilities a part takes the hue a widget hands it through, a
-   stack's fades, and the surfaces a widget sets around what it draws, laid in the legacy layer
-   beneath every utility. */
+   ring the keyboard's focus draws, the small capitals, the utilities a part takes the hue a widget
+   hands it through, a stack's fades, the surfaces a widget sets around what it draws, and the pennant
+   a citation flies its number on, laid in the legacy layer beneath every utility. */
 @import './values.css' layer(theme);
 @import './theme.css';
 @import './surfaces.css' layer(legacy);
 @import './legacy.css' layer(legacy);
+@import './pennant.css' layer(legacy);
 
 @source '../controls/*.tsx';
 @source '../chrome/*.tsx';
@@ -19,6 +20,15 @@
 @utility focus-ring {
   outline        : var(--tm-stroke-2) solid var(--tm-link);
   outline-offset : var(--tm-space-2);
+}
+
+/* The small capitals every caption, label, and key name is set in, whose face, size, and spacing a
+   class set beside them refines. */
+@utility caps {
+  font-family    : var(--vp-font-family-mono);
+  font-size      : var(--tm-text-11\.2);
+  letter-spacing : var(--tm-tracking-0\.1);
+  text-transform : uppercase;
 }
 
 /* A switch's thumb, and its track as a wash of the same hue over the sunken ground, take the hue the

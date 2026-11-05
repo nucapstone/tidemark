@@ -1,17 +1,19 @@
 """
 Pins what the design values guarantee, meaning that each scale's custom
-properties carry the step they are named for in its unit, that a scale
-out of order is refused, that a type size shrinking with its box and a
-mark's weight each read a declared step, that every measure of the pennant
-is a whole number of pixels, sets each figure in the middle of its panel,
-and hangs an entry's cloth below the baseline its number stands on, that
-the site's stylesheet declares every value and takes each duration to
-a millisecond for a reader who prefers reduced motion, that the theme
-Tailwind builds from clears every default and reads only the properties the
-stylesheet declares, and that each face names the family its package serves
-and the file it ships.
+properties carry the step they are named for in its unit, that a scale out
+of order is refused, that a type size shrinking with its box and a mark's
+weight each read a declared step, that every measure of the pennant is
+a whole number of pixels, that no family of the root's properties writes
+over another's name, sets each figure in the middle of its panel, and hangs
+an entry's cloth below the baseline its number stands on, that the site's
+stylesheet declares every value and takes each duration to a millisecond
+for a reader who prefers reduced motion, that the theme Tailwind builds from
+clears every default and reads only the properties the stylesheet declares,
+and that each face names the family its package serves and the file it
+ships.
 """
 
+from collections     import Counter
 from fontTools.ttLib import TTFont
 from pydantic        import ValidationError
 from pytest          import approx, fixture, mark, param, raises
@@ -21,7 +23,8 @@ from tidemark.identity.values import (
     Durations, Faces, Fit, Pauses, Pennant, Values, ruled
 )
 
-SHIPPED = Values.shipped()
+SHIPPED  = Values.shipped()
+DECLARED = SHIPPED.model_dump(exclude={"below", "properties"})
 
 PENNANT = SHIPPED.pennant
 
@@ -95,7 +98,7 @@ def test_a_scale_out_of_ascending_order_is_refused(steps: list[int]):
     refused, since two steps holding one value would take one name.
     """
     with raises(ValidationError, match=r"spaces\n.*do not ascend once each"):
-        Values(**SHIPPED.model_dump(exclude={"properties"}) | {"spaces": steps})
+        Values(**DECLARED | {"spaces": steps})
 
 
 @mark.parametrize(
@@ -115,10 +118,10 @@ def test_a_fitted_size_no_size_declares_is_refused():
     Asserts a type size that shrinks with its box at a size `sizes` does not
     declare is refused, since its custom property would read nothing.
     """
-    with raises(ValidationError, match=r"no declared type size holds \[26\]"):
+    with raises(ValidationError, match=r"no declared type size holds \[28\]"):
         Values(
-            **SHIPPED.model_dump(exclude={"properties"})
-            | {"fits": {"sample": Fit(share=4.6, size=26)}}
+            **DECLARED
+            | {"fits": {"sample": Fit(share=4.6, size=28)}}
         )
 
 
@@ -127,10 +130,10 @@ def test_a_mark_weighed_at_no_declared_stroke_is_refused():
     Asserts a mark whose weight is a stroke `strokes` does not declare is
     refused, since its utility would read nothing.
     """
-    shapes = SHIPPED.shapes.model_copy(update={"weights": {"trace": 2.6}})
+    shapes = SHIPPED.shapes.model_copy(update={"weights": {"trace": 2.7}})
 
-    with raises(ValidationError, match=r"no declared stroke holds \[2\.6\]"):
-        Values(**SHIPPED.model_dump(exclude={"properties"}) | {"shapes": shapes})
+    with raises(ValidationError, match=r"no declared stroke holds \[2\.7\]"):
+        Values(**DECLARED | {"shapes": shapes})
 
 
 @mark.parametrize("model", [Durations, Pauses])
@@ -160,7 +163,23 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     Asserts the shadows the theme maps are the surfaces drawn as a shadow,
     leaving out the hairline, which a border draws.
     """
-    assert SHIPPED.surfaces.shadows.keys() == {"lift", "rise", "well"}
+    assert SHIPPED.surfaces.shadows.keys() == {
+        "frame", "grasp", "groove", "handle", "handled", "highlighted", "knob",
+        "knobbed", "knotted", "lift", "looked", "marked", "miniature", "pane",
+        "parted", "picked", "railed", "refused", "rim", "rise",
+        "ruled", "seam", "sighted", "spotlight", "stone", "stuck",
+        "tagged", "tread", "trough", "turn", "turned", "well"
+    }
+
+
+def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
+    """
+    Asserts an entry's pennant in the list of sources, its number standing
+    on the entry's baseline, centers its cloth on the middle of its figures'
+    cap height, so the cloth's foot hangs below that baseline and the staff
+    spanning the cloth reaches past it.
+    """
+    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((3.58, 9.42))
 
 
 @mark.parametrize(
@@ -186,8 +205,34 @@ def test_a_shadow_is_every_surface_but_the_hairline():
         ),
         param("text-fit-sample", "var(--tm-fit-sample)", id="fitted-size"),
         param("shadow-rise", "var(--tm-rise)", id="shadow"),
+        param("shadow-picked", SHIPPED.surfaces.picked, id="shadow-as-its-value"),
+        param(
+            "grid-template-columns-counted",
+            SHIPPED.grids["counted"],
+            id = "grid-as-its-columns"
+        ),
         param("color-ink", "var(--tm-ink)", id="role"),
-        param("container-460", "460px", id="container-as-its-width")
+        param("container-460", "460px", id="container-as-its-width"),
+        param("breakpoint-40", "40rem", id="breakpoint-as-its-width"),
+        param("color-hue", "var(--tm-hue)", id="handed"),
+        param("color-vp-code", "var(--vp-code-block-bg)", id="default-theme"),
+        param("radius-icon", "var(--tm-radius-icon)", id="keyword"),
+        param(
+            "max-width-wide",
+            "calc(var(--tm-wide-widest) * var(--tm-space-1))",
+            id = "count-of-pixels"
+        ),
+        param("font-text", "var(--vp-font-family-base)", id="face"),
+        param("spacing-orbit", "var(--tm-orbit)", id="measure"),
+        param("text-ask", "var(--tm-ask)", id="grown-size"),
+        param("content-away", "var(--tm-content-away)", id="content"),
+        param("share-50", "var(--tm-share-50)", id="share"),
+        param("opacity-16", "var(--tm-opacity-16)", id="opacity"),
+        param("scale-125", "var(--tm-scale-125)", id="scale"),
+        param("tracking-0\\.05", "var(--tm-tracking-0\\.05)", id="tracking"),
+        param("font-weight-500", "var(--tm-weight-500)", id="weight"),
+        param("spacing-em-0\\.1", "var(--tm-em-0\\.1)", id="em-spacing"),
+        param("text-underline-offset-2", "var(--tm-space-2)", id="underline-offset")
     ]
 )
 def test_the_theme_maps_each_namespace_onto_its_declared_value(
@@ -197,20 +242,13 @@ def test_the_theme_maps_each_namespace_onto_its_declared_value(
 ):
     """
     Asserts each of Tailwind's theme variables reads the custom property
-    holding its value, apart from a container width, which a container query
-    reads as written.
+    holding its value, apart from a container width and a breakpoint, which
+    a query reads as written, a count of pixels a widget hands, which the
+    theme reads as that many of the one-pixel step, and a grid's columns
+    and a shadow reading a value a widget hands, which the theme writes as
+    their value.
     """
     assert f"  --{key}: {read};\n" in theme
-
-
-def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
-    """
-    Asserts an entry's pennant in the list of sources, its number standing
-    on the entry's baseline, centers its cloth on the middle of its figures'
-    cap height, so the cloth's foot hangs below that baseline and the staff
-    spanning the cloth reaches past it.
-    """
-    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((3.58, 9.42))
 
 
 def test_an_entry_takes_its_pennant_staff_panel_and_gap_ahead_of_its_words():
@@ -274,6 +312,26 @@ def test_the_faces_run_from_the_titles_down_to_the_numerals():
     assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
 
 
+def test_the_manifest_writes_the_query_held_beneath_each_breakpoint():
+    """
+    Asserts `below` writes the width query a widget's script reads, under
+    each breakpoint's width in rems, and no breakpoint goes without one.
+    """
+    assert SHIPPED.model_dump()["below"] == SHIPPED.below
+    assert SHIPPED.below["40"] == "(width < 40rem)"
+    assert SHIPPED.below["60"] == "(width < 60rem)"
+    assert len(SHIPPED.below) == len(SHIPPED.breakpoints)
+
+
+def test_the_root_takes_each_name_from_one_family():
+    """
+    Asserts no two of the root's families write one name, whose custom
+    property would read only the later family's value.
+    """
+    names = Counter(name for family in SHIPPED.families for name in family)
+    assert {name for name, count in names.items() if count > 1} == set()
+
+
 @mark.parametrize(
     "kind, css",
     [
@@ -324,11 +382,20 @@ def test_the_theme_clears_every_default_before_it_maps_a_value(theme: str):
 def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     """
     Asserts every custom property the theme reads is one the stylesheet
-    declares, so no utility reads a value nothing sets.
+    declares, one a widget hands the parts it draws, the count of columns
+    or rows a widget hands its grid, the share of a row a widget's rows have
+    still to slide, or the display face the faces' sheet sets, so no utility
+    reads a value nothing sets.
     """
+    set_elsewhere = [
+        *Values.handed.values(),
+        *Values.counted.values(),
+        "--tm-count", "--tm-slid",
+        *(face.property for _, face in SHIPPED.faces)
+    ]
     assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
         name.replace(".", "\\.") for name in SHIPPED.properties
-    } == set()
+    } - {name.removeprefix("--tm-") for name in set_elsewhere} == set()
 
 
 @mark.parametrize("figure", "0123456789")

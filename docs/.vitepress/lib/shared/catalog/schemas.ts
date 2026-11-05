@@ -1,16 +1,20 @@
+import values from '@tidemark/kit/manifest.json' with { type: 'json' }
+
 import type { Icon } from '../gauges/lanes/steps.ts'
+import { huedOf }    from '../gauges/map/stations.ts'
 import { swatch }    from '../identity/palette.ts'
 
 /**
  * The chart the Station Catalog's card draws, `narrow` tall on a phone's
- * column, `wide` tall on a desktop's, and `compact` tall on a compact card,
- * its pins scaled down in proportion on a plate narrower than `full`, so the
- * gauges around Portland stay apart.
+ * column, which the width query `below` holds, `wide` tall on a desktop's, and
+ * `compact` tall on a compact card, its pins scaled down in proportion on a
+ * plate narrower than `full`, so the gauges around Portland stay apart.
  * A gauge in focus is named `away` times as far off its pin as a town is,
  * since the site grows the gauge in focus by about that much.
  */
 export interface Chart {
   away    : number
+  below   : string
   compact : number
   full    : number
   narrow  : number
@@ -74,12 +78,12 @@ export const CATALOG: {
   ring   : Ring
   towns  : readonly Town[]
 } = {
-  chart : { away: 1.4, compact: 206, full: 430, narrow: 300, wide: 440 },
+  chart : { away: 1.4, below: values.below[40], compact: 206, full: 430, narrow: 300, wide: 440 },
   ring  : { gap: 3.2, r: 19, size: 48 },
 
   hues: {
     empty    : swatch('muted'),
-    standing : { false: swatch('apricot-shown'), true: swatch('celadon-shown') },
+    standing : { false: huedOf('target')['--tm-hue'], true: huedOf('anchor')['--tm-hue'] },
     values   : [swatch('toronto-shown'), swatch('seacaller-shown'), swatch('ube-shown'), swatch('cashmere-shown')]
   },
 

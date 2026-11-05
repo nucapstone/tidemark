@@ -4,6 +4,9 @@
 :root, :host {
   --tm-dash-datum: 8 5;
   --tm-dash-unknown: 5 4;
+  --tm-opacity-50: 50%;
+  --tm-opacity-60: 60%;
+  --tm-opacity-8: 8%;
   --tm-stroke-0\.75: .75px;
   --tm-stroke-1: 1px;
   --tm-stroke-1\.25: 1.25px;
@@ -49,7 +52,7 @@
   fill: none;
   stroke: var(--tr-accent);
   stroke-width: var(--tm-stroke-4);
-  stroke-opacity: .5;
+  stroke-opacity: var(--tm-opacity-50);
 }
 
 .tr-paper {
@@ -70,7 +73,7 @@
   fill: none;
   stroke: var(--tr-deep);
   stroke-width: var(--tm-stroke-0\.75);
-  stroke-opacity: .6;
+  stroke-opacity: var(--tm-opacity-60);
 }
 
 .tr-known {
@@ -136,7 +139,7 @@
 .tr-sea {
   fill: var(--tr-trace);
   stroke: none;
-  fill-opacity: .08;
+  fill-opacity: var(--tm-opacity-8);
 }
 
 .tr-arrow {

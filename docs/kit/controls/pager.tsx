@@ -70,7 +70,7 @@ export const Pager = defineComponent({
     return (): VNode => (
       <div {...api.value.getRootProps()} class={PARTS.base()} role='group'>
         <div class={PARTS.head()}>
-          <span class='tm-caps'>
+          <span class='caps'>
             {`${api.value.page} of ${api.value.totalPages} · ${props.named(props.shown)}`}
           </span>
           <span class={PARTS.turns()}>

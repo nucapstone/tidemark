@@ -4,11 +4,12 @@ import stamp from '../../../rendered/stamp.svg?raw'
 
 import measured from '../../../rendered/title.json' with { type: 'json' }
 
-import { Blank, spanned } from './blank.ts'
+import { Blank, ruling, spanned } from './blank.ts'
 import type { Party }     from './disk.ts'
 import * as schemas       from './schemas.ts'
 import type { Side }      from './stage.ts'
 import { listed }         from '../../common/listed.ts'
+import { of }             from '../../drawing/paint.ts'
 
 /**
  * One name a column of the badge calls, where its baseline stands, the rule
@@ -17,7 +18,7 @@ import { listed }         from '../../common/listed.ts'
 interface Call {
   name : string
   row  : svg.Box
-  rule : string
+  rule : svg.Attributes
   x    : number
   y    : number
 }
@@ -64,9 +65,9 @@ const WORDMARK = svg.drawnIn(stamp)
 function reading(blank: Blank, say: string, words: readonly [over: string, under: string]): string {
   const [over, under]         = words
   const shown: svg.Attributes = say === 'rest' ? { 'data-shown': '' } : {}
-  return svg.el('g', { class: 'tm-disk-reading', 'data-say': say, ...shown }, [
-    blank.stamped('names', [[over], 'tm-disk-said']),
-    blank.stamped('foot', [[under], 'tm-disk-said'])
+  return svg.el('g', { class: of('disk-reading'), 'data-say': say, ...shown }, [
+    blank.stamped('names', [[over], 'disk-said']),
+    blank.stamped('foot', [[under], 'disk-said'])
   ])
 }
 
@@ -99,7 +100,7 @@ export function badge(stamping: Stamping, spec: schemas.Disk = schemas.DISK): st
     ...blank.struck(readings),
     svg.el('svg', {
       'aria-hidden' : 'true',
-      class         : 'tm-disk-mark',
+      class         : of('disk-mark'),
       height        : WORDMARK.down * scale,
       viewBox       : WORDMARK.viewBox,
       width         : WORDMARK.across * scale,
@@ -108,14 +109,14 @@ export function badge(stamping: Stamping, spec: schemas.Disk = schemas.DISK): st
     }, [WORDMARK.inked]),
     svg.words(stamping.address.toUpperCase(), {
       'aria-hidden'    : 'true',
-      class            : 'tm-disk-address',
+      class            : of('disk-address'),
       'font-size'      : spec.address.size,
       'letter-spacing' : `${spec.address.spacing}em`,
       x                : spec.address.x,
       y                : spec.address.y
     }),
-    svg.el('path', { class: 'tm-disk-plumb', d: svg.plumb(middle, plumb.from, plumb.to) }),
-    svg.circle([middle, plumb.y], plumb.bob, { class: 'tm-disk-bob' })
+    svg.el('path', { class: of('disk-plumb'), d: svg.plumb(middle, plumb.from, plumb.to) }),
+    svg.circle([middle, plumb.y], plumb.bob, { class: of('disk-bob') })
   ])
 }
 
@@ -162,7 +163,7 @@ export function column(
       return {
         name : name,
         row  : [0, at * row, across, row],
-        rule : svg.level(y + size * rule, from, from + wide),
+        rule : ruling(svg.level(y + size * rule, from, from + wide)),
         x    : x,
         y    : y
       }

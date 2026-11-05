@@ -58,7 +58,7 @@ const textOf = (node: ReturnType<typeof markup.partsOf>[number]): string =>
  * Where each pass's number stands down the ruler, by the pass's number.
  */
 const numbered = (ruler: Ruler): Map<string, number> => new Map(
-  markup.partsOf(markup.elementsIn(ruler.marks({})), 'tm-cycle-number')
+  markup.partsOf(markup.elementsIn(ruler.marks({})), 'tr-cycle-number')
     .map(node => [textOf(node), Number(markup.attributeOf(node, 'y'))]))
 
 describe('the ruler’s days', () => {
@@ -72,7 +72,7 @@ describe('the ruler’s days', () => {
   it('ticks every day and names the first day of each week and the cycle’s last', () => {
     const held = markup.elementsIn(RULER.marks({}))
     expect(markup.partsOf(held, 'tr-cycle-notch')).toHaveLength(NETWORK.days + 1)
-    expect(markup.partsOf(held, 'tm-cycle-day').map(node => [markup.attributeOf(node, 'text-anchor'), textOf(node)]))
+    expect(markup.partsOf(held, 'tr-cycle-day').map(node => [markup.attributeOf(node, 'text-anchor'), textOf(node)]))
       .toStrictEqual([['start', 'Day 1'], ['middle', 'Day 8'], ['middle', 'Day 15'], ['end', 'Day 21']])
   })
 

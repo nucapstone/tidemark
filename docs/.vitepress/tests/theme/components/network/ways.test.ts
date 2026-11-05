@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 
 import { lettered } from '../../../../lib/shared/drawing/letters.ts'
 import { CADENCE }  from '../../../../lib/shared/network/schemas.ts'
-import * as ways    from '../../../../theme/components/network/ways.ts'
+import * as ways    from '../../../../theme/components/network/ways.tsx'
 import { test }     from '../../../common/harness/mounting.ts'
 
 describe('the identity', () => {
@@ -18,40 +18,46 @@ describe('the identity', () => {
 })
 
 describe('the cadence under the survey', () => {
-  const cadence = mount({ render: ways.cadence })
+  const cadence        = mount({ render: ways.cadence })
+  const lanes          = cadence.findAll('[role="img"] > div')
+  const [survey, kept] = lanes
 
   test('starts both lanes together at the day the gauge is installed', () => {
-    expect(cadence.get('.tm-cadence-installed').text()).toBe('Gauge installed')
-    expect(cadence.findAll('.tm-cadence-lane')).toHaveLength(2)
+    expect(cadence.get('[role="img"] > p:first-child').text()).toBe('Gauge installed')
+    expect(lanes).toHaveLength(2)
   })
 
   test('labels each lane in the page’s own words, so the words reflow rather than shrink', () => {
-    expect(cadence.findAll('.tm-cadence-label').map(label => label.text()))
+    expect(cadence.findAll('[role="img"] > p + p, [role="img"] > div + p').map(label => label.text()))
       .toStrictEqual(['A surveyuntil a crew can come', 'The satelliteon a fixed repeat'])
   })
 
   test('draws the survey’s wait with no end and no pass along it', () => {
-    const survey = cadence.get('.tm-cadence-survey')
-    expect(survey.findAll('.tm-cadence-wait')).toHaveLength(1)
-    expect(survey.findAll('.tm-cadence-pass')).toHaveLength(0)
+    expect([survey!.element.children.length, survey!.html()]).toStrictEqual([1, expect.not.stringContaining('svg')])
   })
 
   test('lays the strip key’s own pass at each repeat, and keeps the first few on a phone', () => {
-    const passes = cadence.findAll('.tm-cadence-passes .tm-cadence-pass')
+    const passes = kept!.findAll(':scope > span:has(> svg)')
     expect(passes).toHaveLength(CADENCE.passes)
-    expect(passes.filter(pass => !pass.classes('tm-cadence-late'))).toHaveLength(CADENCE.kept)
+    expect(passes.filter(pass => !pass.classes('max-40:hidden'))).toHaveLength(CADENCE.kept)
     expect(passes[0]!.html()).toContain('tr-track')
   })
 
   test('measures one repeat once, between the first two passes, in the words the two ways use', () => {
-    const [said] = cadence.findAll('.tm-cadence-said')
-    const lane   = [...cadence.get('.tm-cadence-passes').element.children]
-    expect(cadence.findAll('.tm-cadence-said')).toHaveLength(1)
-    expect(lane.indexOf(said!.element.parentElement!)).toBe(1)
-    expect(mount({ render: ways.twoWays }).text()).toContain(`every ${said!.text()}`)
+    const said = kept!.findAll('span > span').filter(one => one.text())
+    expect(said).toHaveLength(1)
+    expect([...kept!.element.children].indexOf(said[0]!.element.parentElement!)).toBe(1)
+    expect(mount({ render: ways.twoWays }).text()).toContain(`every ${said[0]!.text()}`)
   })
 
   test('carries no caption restating what the lanes show', () => {
-    expect(cadence.findAll('figcaption, .tm-cadence > p:last-child')).toHaveLength(0)
+    expect(cadence.findAll('figcaption, [role="img"] > p:last-child')).toHaveLength(0)
+  })
+})
+
+describe('the letters the identity sets', () => {
+  test('leaves the face of each term’s letter to the letter’s own mark', () => {
+    const letters = mount({ render: ways.identity }).findAll('[role="img"] + div var')
+    expect(letters.flatMap(one => one.classes().filter(name => /^(font-|italic)/u.test(name)))).toStrictEqual([])
   })
 })

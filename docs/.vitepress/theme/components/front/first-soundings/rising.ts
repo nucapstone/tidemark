@@ -31,6 +31,12 @@ interface Rising {
 const SLACK = 0.01
 
 /**
+ * The selector naming the part of the staff `name` marks, as the staff's
+ * layout reads it.
+ */
+export const sounding = (name: string): string => `[data-sounding="${name}"]`
+
+/**
  * Where `part` stands below the top of the staff, to a fraction of a pixel,
  * since an element's `offsetTop` rounds to a whole one.
  */
@@ -55,14 +61,14 @@ function lined(rows: readonly HTMLElement[], line: number, least: number): void 
  * measured from the top of the staff itself.
  */
 function laidOut(staff: HTMLElement, least: number): tide.Laid {
-  const rows  = [...staff.querySelectorAll<HTMLElement>('.tm-soundings-row')]
-  const line  = Number(getComputedStyle(staff.querySelector('.tm-soundings-asks')!).lineHeight.replace('px', ''))
-  const datum = staff.querySelector('.tm-soundings-datum')!
+  const rows  = [...staff.querySelectorAll<HTMLElement>(sounding('row'))]
+  const line  = Number(getComputedStyle(staff.querySelector(sounding('asks'))!).lineHeight.replace('px', ''))
+  const datum = staff.querySelector(sounding('datum'))!
   lined(rows, line, least - datum.getBoundingClientRect().height)
   return {
     floor : below(staff, datum),
     line  : line,
-    reach : staff.querySelector('.tm-soundings-number')!.getBoundingClientRect().right
+    reach : staff.querySelector(sounding('number'))!.getBoundingClientRect().right
       - staff.getBoundingClientRect().left,
     tops  : rows.map(row => below(staff, row)),
     width : staff.clientWidth
