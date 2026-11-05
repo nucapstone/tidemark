@@ -3,9 +3,10 @@ import * as svg              from '@tidemark/kit/drawing'
 import values                from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { type Declaration, Features, type Selector, type TokenOrValue, transform } from 'lightningcss'
 
-import * as faces   from '../identity/faces.ts'
-import * as palette from '../identity/palette.ts'
-import * as paint   from './paint.ts'
+import { blended, faded } from '../identity/color.ts'
+import * as faces         from '../identity/faces.ts'
+import * as palette       from '../identity/palette.ts'
+import * as paint         from './paint.ts'
 
 /**
  * Where a drawing's sheet is read: on a page of the site, where the default
@@ -18,6 +19,7 @@ import * as paint   from './paint.ts'
  */
 interface Reading {
   color   : (name: palette.PaletteName) => string
+  mix     : (mixed: paint.Mixed) => string
   schemes : Readonly<Partial<Record<palette.Scheme, string>>>
   theme   : string
 }
@@ -25,9 +27,15 @@ interface Reading {
 const HERE     = import.meta.dirname
 /**
  * A drawing read on a page of the site, where each slot takes the custom
- * property the site declares for its color.
+ * property the site declares for its color, or a mix of those.
  */
-const ON_PAGE: Reading = { color: palette.swatch, schemes: { dark: 'dark', light: '' }, theme: '' }
+const ON_PAGE: Reading = {
+  color   : palette.swatch,
+  mix     : ({ color, into, share }) =>
+    `color-mix(in oklab, ${palette.swatch(color)} ${share}%, ${into ? palette.swatch(into) : 'transparent'})`,
+  schemes : { dark: 'dark', light: '' },
+  theme   : ''
+}
 /**
  * Every class the drawings' marks, tones, numerals, and lighting are painted
  * through, which the site's sheet carries whole.
@@ -56,11 +64,14 @@ const FACED: Readonly<Record<string, string>> = {
   serif : `"${faces.FACES.text.family}", ${faces.FONTS.serif}`
 }
 /**
- * A drawing read as a committed file, where each slot takes its color's hex
- * and the theme declares every value.
+ * A drawing read as a committed file, where each slot takes its color's hex or
+ * the hex its mix comes to, and the theme declares every value.
  */
 const STANDING: Reading = {
   color   : name => palette.PALETTE[name],
+  mix     : ({ color, into, share }) => into
+    ? blended(palette.PALETTE[color], palette.PALETTE[into], share)
+    : faded(palette.PALETTE[color], share / 100),
   schemes : { dark: 'system-dark', light: '' },
   theme   : themeOf(STACKS)
 }
@@ -139,14 +150,17 @@ async function sheetOf(
   reading : Reading,
   sheets  : readonly string[] = []
 ): Promise<string> {
-  const slots    = (scheme: palette.Scheme): string =>
-    paint.SLOTS.map(slot => `${paint.slotted(slot)}: ${reading.color(paint.PAINTS[scheme][slot])};`).join(' ')
+  const mixes    = Object.keys(paint.MIXES) as paint.Mix[]
+  const slots    = (scheme: palette.Scheme): string => [
+    ...paint.SLOTS.map(slot => `${paint.slotted(slot)}: ${reading.color(paint.PAINTS[scheme][slot])};`),
+    ...mixes.map(name => `${paint.slotted(name)}: ${reading.mix(paint.MIXES[name][scheme])};`)
+  ].join(' ')
   const schemed  = palette.SCHEMES.filter(scheme => scheme in reading.schemes).map(scheme => {
     const variant = reading.schemes[scheme]
     return variant ? `@variant ${variant} { ${slots(scheme)} }` : slots(scheme)
   })
   const themed   = [
-    ...paint.SLOTS.map(slot => `--color-${slot}: ${paint.token(slot)};`),
+    ...[...paint.SLOTS, ...mixes].map(slot => `--color-${slot}: ${paint.token(slot)};`),
     ...Object.entries(paint.LENGTHS).map(([length, slot]) => `--tone-${length}: ${paint.token(slot)};`),
     ...Object.keys(STACKS).map(name => `--font-${name}: ${palette.declared(`font-${name}`)};`)
   ]
@@ -205,7 +219,7 @@ export async function rasterSheet(
   scheme   : palette.Scheme,
   sheets   : readonly string[] = []
 ): Promise<string> {
-  const reading = { color: STANDING.color, schemes: { [scheme]: '' }, theme: themeOf(FACED) }
+  const reading = { ...STANDING, schemes: { [scheme]: '' }, theme: themeOf(FACED) }
   const classes = new Set(drawings.flatMap(({ marks }) => marks.flatMap(classesIn)))
   return lowered(inlined(await sheetOf(['tr', ...classes], reading, sheets)))
 }

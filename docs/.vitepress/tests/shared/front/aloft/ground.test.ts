@@ -53,7 +53,7 @@ describe('a pass’s ground on the plate', () => {
 
   it('finds a place’s foot where the line of the swath crossing it meets the track', () => {
     const place = NETWORK.place(NETWORK.widest.covers[0]!)
-    expect(WIDEST.foot(plate.at(place))).toBe(plate.along(schedule.PASSES.get(NETWORK.widest.number)!)(place))
+    expect(WIDEST.foot(place)).toBe(plate.along(schedule.PASSES.get(NETWORK.widest.number)!)(place))
   })
 })
 

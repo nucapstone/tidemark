@@ -2,8 +2,9 @@ import * as svg            from '@tidemark/kit/drawing'
 import { randomLcg }       from 'd3-random'
 import type { JSXElement } from 'satori/jsx'
 
+import { faded }                     from '../identity/color.ts'
 import { PALETTE }                   from '../identity/palette.ts'
-import { at, box, faded, mix, mono } from './elements.ts'
+import { at, box, mix, mono }        from './elements.ts'
 import { type Halo, PREVIEW, TONES } from './schemas.ts'
 import type { Typeface }             from './type.ts'
 

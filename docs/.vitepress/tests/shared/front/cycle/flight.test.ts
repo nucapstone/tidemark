@@ -27,18 +27,3 @@ describe('a pass as the cycle flies it', () => {
       expect(along).toStrictEqual(along.toSorted((one, other) => one - other))
     })
 })
-
-describe('when a pass’s rings land', () => {
-  const flight = NETWORK.widest
-
-  it('lands the first ring on the day the pass flies and the rest evenly over the spread', () => {
-    const landings = flight.covers.map(station => flight.landing(station, 1.4))
-    expect(landings[0]).toBe(flight.day)
-    expect(landings.at(-1)).toBeCloseTo(flight.day + 1.4 * (flight.covers.length - 1) / flight.covers.length)
-    expect(landings).toStrictEqual(landings.toSorted((one, other) => one - other))
-  })
-
-  it('lands every ring at once where the pass spreads them over no time', () => {
-    expect(new Set(flight.covers.map(station => flight.landing(station, 0)))).toStrictEqual(new Set([flight.day]))
-  })
-})

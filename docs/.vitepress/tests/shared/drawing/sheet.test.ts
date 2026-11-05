@@ -16,20 +16,27 @@ import { Sheet }                             from '../../common/sheet/sheet.ts'
 const SUM      = COMMITTED.measurement_sum!
 const FILE     = SUM.file
 /**
- * The measurement chain as a reel rasterizes it with a sign of the reel's own
+ * The measurement chain as a reel rasterizes it with a day of the reel's own
  * set beside it, beside the sheet written for it in the dark scheme with the
  * reel's own utilities.
  */
-const RASTERED = { ...SUM.drawing, marks: [...SUM.drawing.marks, words('+', { class: 'tm-reel-sign' })] }
+const RASTERED = {
+  ...SUM.drawing,
+  marks: [...SUM.drawing.marks, words('1', { class: 'tm-cycle-day' })]
+}
 const RASTER   = await rasterSheet([RASTERED], 'dark', [SHEET])
 
 describe('the rules the site serves', () => {
   it('reads custom properties it defines for both schemes', () => {
     const tokens = THEMED.declaredFor('dark', 'tr')
-    for (const slot of paint.SLOTS) {
+    for (const slot of [...paint.SLOTS, 'land', 'sea', 'sink'] as const) {
       expect(tokens[paint.slotted(slot)]).toBeDefined()
       expect(THEMED.reads).toContain(paint.slotted(slot))
     }
+  })
+
+  it('mixes the terrain’s slots in the browser, in oklab', async () => {
+    expect(await themedCss()).toMatch(/--tr-land:\s*color-mix\(in oklab/u)
   })
 
   it.each(Object.entries(paint.LENGTHS))('paints %s’s heads and letter in its line’s %s', (length, slot) => {
@@ -123,7 +130,7 @@ describe('a sheet a rasterizer reads', () => {
   })
 
   it('leads each font stack with the face the site sets it in, which resvg finds by its family alone', () => {
-    expect(sheet).toContain(`font-family: ${FACES.text.family},`)
+    expect(sheet).toContain(`font-family: ${FACES.numerals.family},`)
   })
 
   it('paints the root’s slots in the dark scheme’s colors alone', () => {
@@ -133,7 +140,7 @@ describe('a sheet a rasterizer reads', () => {
 
   it('paints every class the drawing carries, and the further utilities named', () => {
     const { classes } = Sheet.read(sheet)
-    const named       = [paint.of('sea'), paint.of('serif'), 'tm-reel-sign']
+    const named       = [paint.of('sea'), paint.of('serif'), 'tm-cycle-day']
     expect(named.filter(name => !classes.has(name))).toStrictEqual([])
   })
 

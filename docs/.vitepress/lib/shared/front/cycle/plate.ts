@@ -83,6 +83,18 @@ function thinning(gap: number): GeoStreamWrapper {
 }
 
 /**
+ * The ids a drawing holding the terrain's levels itself gives its plate, each
+ * under `prefix`.
+ */
+export const namedUnder = (prefix: string): Required<Named> => ({
+  clip    : `${prefix}-clip`,
+  edge    : `${prefix}-edge`,
+  fade    : `${prefix}-fade`,
+  shore   : `${prefix}-shore`,
+  terrain : `${prefix}-level-`
+})
+
+/**
  * The plate the network's cycle is drawn on, a Mercator projection fitted to
  * every place the catalog names, with the coast drawn on past the plate's edges
  * as far as the coastline reaches. A drawing taller or wider than the plate
@@ -114,6 +126,15 @@ export class Plate {
     this.height = height
     this.shore  = this.traced(SHORE, spec.thin)
     this.width  = width
+  }
+
+  /**
+   * The box of everything the plate draws, past its own edges as far as the
+   * fitting reaches.
+   */
+  get extent(): svg.Attributes {
+    const { reach, tall } = this.#spec
+    return { height: this.height + 2 * tall, width: this.width + 2 * reach, x: -reach, y: -tall }
   }
 
   /**
@@ -152,21 +173,14 @@ export class Plate {
    * is kept inside.
    */
   defined(names: Named, shown: Shown): string {
-    const { reach, tall }            = this.#spec
     const [left, high, across, down] = this.#kept
-    const wide                       = {
-      height : this.height + 2 * tall,
-      width  : this.width + 2 * reach,
-      x      : -reach,
-      y      : -tall
-    }
     return [
       svg.el('path', { d: this.shore, id: names.shore }),
       svg.el('radialGradient', { id: names.edge }, [
         svg.el('stop', { 'offset': '58%', 'stop-color': '#fff' }),
         svg.el('stop', { 'offset': '100%', 'stop-color': '#000' })
       ]),
-      svg.el('mask', { ...wide, id: names.fade, maskUnits: 'userSpaceOnUse' }, [
+      svg.el('mask', { ...this.extent, id: names.fade, maskUnits: 'userSpaceOnUse' }, [
         svg.el('rect', { fill: `url(#${names.edge})`, ...this.part(shown) })
       ]),
       svg.el('clipPath', { id: names.clip }, [

@@ -20,7 +20,7 @@ describe('the craft the ruler flies', () => {
     const held   = markup.elementsIn(satellite([0, 0], 0.5, BEAMED))
     const prints = markup.partsOf(held, 'tr-footprint')
       .map(part => markup.numbersOf(markup.attributeOf(part, 'd')))
-    expect([markup.partsOf(held, 'tm-cycle-wash').length, markup.partsOf(held, 'tm-cycle-edge').length])
+    expect([markup.partsOf(held, 'tr-cycle-wash').length, markup.partsOf(held, 'tr-cycle-edge').length])
       .toStrictEqual([2, 2])
     expect(prints.map(print => [print[0]! < 0, new Set(print.filter((_, index) => index % 2 === 1))]))
       .toStrictEqual([[true, new Set([120])], [false, new Set([120])]])

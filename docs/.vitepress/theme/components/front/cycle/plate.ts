@@ -1,6 +1,7 @@
 import { drawn, markKey, reaching, touching } from '@tidemark/kit/chrome'
 import { type Ref, type VNode, h }            from 'vue'
 
+import { of }                  from '../../../../lib/shared/drawing/paint.ts'
 import type { Frame }          from '../../../../lib/shared/front/cycle/frame.ts'
 import { KEY }                 from '../../../../lib/shared/front/cycle/marks.ts'
 import { CYCLE_SAID }          from '../../../../lib/shared/front/cycle/network.ts'
@@ -95,7 +96,7 @@ export function plate(
   return h('div', { class: 'tm-cycle-map', style: shape }, [
     h('svg', {
       'aria-label'     : CYCLE_SAID,
-      'class'          : ['tm-cycle-plate', frame.scope],
+      'class'          : ['tm-cycle-plate', of('terrain')],
       'onClick'        : (event: MouseEvent)   => { if (touching(event)) at(event) },
       'onFocusin'      : enter,
       'onPointerleave' : (event: PointerEvent) => { if (!touching(event)) pointing.point() },
@@ -105,13 +106,7 @@ export function plate(
       'viewBox'        : `0 0 ${map.width} ${map.height}`
     }, [
       h('defs', { innerHTML: map.defined(names, frame.layout.shown) }),
-      h('g', { innerHTML: frame.ground(names) }),
-      h('g', { innerHTML: frame.swaths(names) }),
-      h('g', { innerHTML: map.coast(names) }),
-      h('g', { innerHTML: frame.gaps }),
-      h('g', { innerHTML: frame.rings }),
-      h('g', { innerHTML: frame.dots }),
-      h('g', { innerHTML: frame.tallies }),
+      ...frame.layers(names).map(layer => h('g', { innerHTML: layer })),
       targets(frame)
     ]),
     key()

@@ -8,18 +8,21 @@ import { STRIP }             from '../../../lib/shared/front/strip/schemas.ts'
 import { READINGS }          from '../../../theme/shared/readings.ts'
 import { COMMITTED, THEMED } from '../../common/drawing/drawn.ts'
 import * as markup           from '../../common/harness/markup.ts'
+import { FRAMES }            from '../../common/reel/frames.ts'
 
 /**
  * Every mark anything on the site actually draws, which is each committed
  * figure on its own paper, the strip beneath the splash, the chart of the
- * network, each swatch the strip's key sets beside its words, and the swatches
- * of the survey's band, its benchmark, and the gauge the cadence starts from,
- * which the panels, the inputs, and the cadence set beside theirs.
+ * network, each frame of the cycle in flight, each swatch the strip's key sets
+ * beside its words, and the swatches of the survey's band, its benchmark, and
+ * the gauge the cadence starts from, which the panels, the inputs, and the
+ * cadence set beside theirs.
  */
 const CARRIED = new Set([
   ...Object.values(COMMITTED).map(({ file }) => file),
   heroStrip(),
   coastChart(),
+  ...FRAMES.flatMap(frame => frame.marks),
   ...READINGS.map(reading => marks.key(reading.mark)),
   ...(['band', 'bench', 'gauge'] as const).map(marks.key)
 ].flatMap(drawn => Array.from(markup.marksIn(drawn))).filter(name => name.startsWith('tr-')))

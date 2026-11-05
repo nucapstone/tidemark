@@ -1,7 +1,7 @@
 /* Every mark's paint, each a utility the drawings' sheet is built from, named for the mark as
    `MARKS` in `paint.ts` names it and painted in the slots that sheet maps onto colors, beside the
-   tone each length of `z = h + d` is painted in, the numerals on a numbered disc, and the
-   lighting of one source in an error's frame. */
+   tone each length of `z = h + d` is painted in, the numerals on a numbered disc, the lighting of
+   one source in an error's frame, and the ground a terrain lays beneath the passes' light. */
 @utility tr-anchor {
   @apply pen-stand stroke-1.75;
   stroke-linecap: round;
@@ -42,6 +42,39 @@
 @utility tr-craft {
   @apply stroke-ink stroke-1.25 fill-ground;
   stroke-linejoin: round;
+}
+
+@utility tr-cycle-axis { @apply pen-sand stroke-1; }
+
+@utility tr-cycle-burst { @apply pen-accent stroke-1.2; }
+
+@utility tr-cycle-craft {
+  & * { vector-effect: non-scaling-stroke; }
+
+  & .tr-footprint { stroke: currentColor; }
+}
+
+@utility tr-cycle-edge {
+  @apply stroke-0.75;
+  fill           : none;
+  stroke         : currentColor;
+  stroke-opacity : 0.55;
+  vector-effect  : non-scaling-stroke;
+}
+
+@utility tr-cycle-glow { opacity: calc(var(--tm-half) * 1.5); }
+
+@utility tr-cycle-notch { @apply pen-sand stroke-1; }
+
+@utility tr-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
+
+@utility tr-cycle-stem { @apply pen-accent stroke-1; }
+
+@utility tr-cycle-swath { color: --theme(--color-accent); }
+
+@utility tr-cycle-wash {
+  fill         : currentColor;
+  fill-opacity : calc(var(--tm-half) * 1.5);
 }
 
 @utility tr-datum { @apply pen-sand stroke-1.25 dash-datum; }
@@ -181,6 +214,31 @@
 @utility tr-swath { stroke: none; }
 
 @utility tr-target { @apply stroke-accent stroke-1.75 fill-ground; }
+
+@utility tr-terrain {
+  & .tr-coast {
+    @apply pen-deep stroke-1.15;
+    stroke-opacity: 1;
+  }
+
+  & .tr-land-wash { display: none; }
+}
+
+@utility tr-terrain-land { @apply solid-land; }
+
+@utility tr-terrain-land-step {
+  @apply stroke-deep stroke-0.75 fill-deep;
+  fill-opacity   : 0.075;
+  stroke-opacity : 0.16;
+}
+
+@utility tr-terrain-sea { @apply solid-sea; }
+
+@utility tr-terrain-sea-step {
+  @apply stroke-0.75 fill-sink;
+  stroke         : var(--tm-toronto-mid);
+  stroke-opacity : 0.22;
+}
 
 @utility tr-tick { @apply pen-sand stroke-mark-tick; }
 

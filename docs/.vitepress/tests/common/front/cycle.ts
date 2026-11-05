@@ -1,6 +1,5 @@
 import { maxIndex, mean, pairs } from 'd3-array'
 
-import type { Aloft }           from '../../../lib/shared/front/aloft/aloft.ts'
 import { Cycle }                from '../../../lib/shared/front/cycle/cycle.ts'
 import type { Flight }          from '../../../lib/shared/front/cycle/flight.ts'
 import { Frame, type Lighting } from '../../../lib/shared/front/cycle/frame.ts'
@@ -21,6 +20,10 @@ export const NETWORK = new Network()
  */
 export const LAYOUT = new Layout(NETWORK.plate)
 /**
+ * The light each pass lays on the plate.
+ */
+export const LIGHT = schemas.SETTLING.ruler.playhead.light
+/**
  * The ids a test's drawing of the plate gives its parts.
  */
 export const NAMES: Named = { clip: 'a-clip', edge: 'a-edge', fade: 'a-fade', shore: 'a-shore' }
@@ -39,30 +42,29 @@ export const QUIET = mean(NETWORK.flights.slice(...[0, 2].map(end => end + maxIn
   (one, other) => other.day - one.day)))), flight => flight.day)!
 
 /**
- * A frame drawn `time` days into lap `lap` of the cycle, where the ruler marks
- * the day by `playhead`, or by its bar where none is given.
+ * A frame drawn `time` days into lap `lap` of the cycle.
  */
-export const flownAt = (time: number, playhead?: schemas.Ruling['playhead'], lap = 1): Frame =>
-  new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time, lap) }, schemas.headed(playhead))
+export const flownAt = (time: number, lap = 1): Frame =>
+  new Frame(NETWORK, LAYOUT, { cycle: new Cycle(NETWORK, time, lap) })
 
 /**
- * What a playhead reads `time` days into lap `lap` of the cycle, with the ruler
- * marking the day by `playhead`, which also settles the rings.
+ * What the playhead reads `time` days into lap `lap` of the cycle.
  */
-export function lightingAt(time: number, playhead: schemas.Ruling['playhead'], lap = 1): Lighting {
-  const spec = schemas.headed(playhead)
-  return { cycle: new Cycle(NETWORK, time, lap, spec), layout: LAYOUT, network: NETWORK, spec }
-}
+export const lightingAt = (time: number, lap = 1): Lighting => ({
+  cycle   : new Cycle(NETWORK, time, lap),
+  layout  : LAYOUT,
+  network : NETWORK,
+  spec    : schemas.SETTLING
+})
 
 /**
- * What `take` lays on the plate `time` days into lap `lap` of the cycle.
+ * What the playhead lays on the plate `time` days into lap `lap` of the cycle.
  */
-export const swathsAt = (take: Aloft, time: number, lap = 1): string =>
-  take.swaths(lightingAt(time, take, lap), NAMES)
+export const swathsAt = (time: number, lap = 1): string => LIGHT.swaths(lightingAt(time, lap), NAMES)
 
 /**
- * Every element a take of the craft lays on the plate for `flight`, inside the
- * group its number names, or none where the take lays nothing for it.
+ * Every element the playhead lays on the plate for `flight`, inside the group
+ * its number names, or none where it lays nothing for it.
  */
 export function passOf(drawn: string, flight: Flight): markup.Held[] {
   const held  = markup.elementsIn(drawn)

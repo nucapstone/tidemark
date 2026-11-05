@@ -18,6 +18,19 @@ export type Length = keyof typeof LENGTHS
 
 export type Mark = (typeof MARKS)[number]
 
+export type Mix = keyof typeof MIXES
+
+/**
+ * A slot's color under one scheme where no one palette color holds it, `share`
+ * percent of `color` mixed in oklab into `into`, or left translucent over what
+ * lies beneath it where it names nothing to mix into.
+ */
+export interface Mixed {
+  color : PaletteName
+  into? : PaletteName
+  share : number
+}
+
 export type Slot = (typeof SLOTS)[number]
 
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
@@ -37,13 +50,34 @@ export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfie
  */
 export const MARKS = [
   'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',
-  'coast', 'cone', 'cone-stop', 'craft', 'datum', 'depth', 'disc', 'dotted', 'edge', 'footprint', 'gap',
-  'gauge-anchor', 'gauge-retired', 'gauge-target', 'glow', 'ground', 'half', 'halo', 'key', 'known',
-  'land', 'land-wash', 'lantern', 'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge',
-  'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail', 'reach', 'ring', 'sea', 'sensor', 'serif',
-  'shade', 'swath', 'target', 'tick', 'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown',
-  'wash-stop', 'witness'
+  'coast', 'cone', 'cone-stop', 'craft', 'cycle-axis', 'cycle-burst', 'cycle-craft', 'cycle-edge',
+  'cycle-glow', 'cycle-notch', 'cycle-pin', 'cycle-stem', 'cycle-swath', 'cycle-wash', 'datum', 'depth',
+  'disc', 'dotted', 'edge', 'footprint', 'gap', 'gauge-anchor', 'gauge-retired', 'gauge-target', 'glow',
+  'ground', 'half', 'halo', 'key', 'known', 'land', 'land-wash', 'lantern', 'lantern-face',
+  'lantern-stem', 'lanterns', 'lead', 'lead-edge', 'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail',
+  'reach', 'ring', 'sea', 'sensor', 'serif', 'shade', 'swath', 'target', 'terrain', 'terrain-land',
+  'terrain-land-step', 'terrain-sea', 'terrain-sea-step', 'tick', 'tick-mid', 'tick-top', 'trace',
+  'track', 'turned', 'unknown', 'wash-stop', 'witness'
 ] as const
+/**
+ * Each slot no one palette color holds, under each scheme: the sea and the land
+ * of a terrain in close tints of one hue, and the translucent tint each step of
+ * its depth lays over the sea.
+ */
+export const MIXES = {
+  land : {
+    dark  : { color: 'toronto-night', into: 'toronto-deep', share: 60 },
+    light : { color: 'toronto-pale', into: 'ground-lift', share: 14 }
+  },
+  sea : {
+    dark  : { color: 'toronto-night', into: 'dark-sink', share: 72 },
+    light : { color: 'toronto-pale', into: 'ground', share: 55 }
+  },
+  sink : {
+    dark  : { color: 'dark-sink', share: 20 },
+    light : { color: 'toronto-deep', share: 8 }
+  }
+} as const satisfies Record<string, Record<Scheme, Mixed>>
 /**
  * What each slot is painted in. A slot naming a palette color takes that
  * color's shown ramp step, which reads as a mark on each scheme's ground, and
@@ -143,9 +177,9 @@ export function papered(
 /**
  * The custom property a drawing reads the color of `slot` from.
  */
-export const slotted = (slot: Slot): string => `--tr-${slot}`
+export const slotted = (slot: Mix | Slot): string => `--tr-${slot}`
 
-export function token(slot: Slot): string {
+export function token(slot: Mix | Slot): string {
   return `var(${slotted(slot)})`
 }
 

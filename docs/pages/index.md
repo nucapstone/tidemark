@@ -12,7 +12,7 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## The Network
 
-Each gauge the [station catalog](data/stations.md) carries on the Maine coast takes a ring for every pass whose swath covers it, as the passes come over one at a time through the 21-day cycle. That holds for every [anchor and target](data/stations.md#anchors-and-targets), and for Wells, which NOAA has [retired](data/stations.md#the-noaa-stations). A gauge that sits in the gap of every pass takes a dashed halo instead. [`mise draw`](reproduce/tasks.md#site) redraws the map from the pass schedule, and [the schedule's map](methods/schedule.md#the-coverage-map) zooms in on any one gauge.
+Each gauge the [station catalog](data/stations.md) carries on the Maine coast takes a ring for every pass whose swath covers it, as the passes come over one at a time through the 21-day cycle. That holds for every [anchor and target](data/stations.md#anchors-and-targets), and for Wells, which NOAA has [retired](data/stations.md#the-noaa-stations). A gauge that sits in the gap of every pass takes a dashed halo instead. Beneath them, the water and the land take close tints of one blue, stepping down with depth and up with height. [`mise draw`](reproduce/tasks.md#site) redraws the map from the pass schedule, and [the schedule's map](methods/schedule.md#the-coverage-map) zooms in on any one gauge.
 
 ![Every gauge on the Maine coast, ringed once for each pass whose swath covers it](figures/network_cycle.svg)
 
@@ -26,6 +26,7 @@ Data from
 - [^usgs1994] USGS
 - [^coops2026] NOAA CO-OPS
 - [^swot2025] SWOT, PO.DAAC
+- [^ryan2009] GMRT
 
 <!-- /tidemark-caption-network_cycle -->
 
@@ -52,3 +53,5 @@ Advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
 
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
+
+[^ryan2009]: Ryan et al. 2009. "Global Multi-Resolution Topography Synthesis." <https://doi.org/10.1029/2008GC002332>.

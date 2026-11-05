@@ -97,13 +97,13 @@
   },
   "docs/.vitepress/theme/styles/front/cycle.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 27
+      "count": 23
     },
     "color-no-hex": {
       "count": 2
     },
     "no-unknown-custom-properties": {
-      "count": 16
+      "count": 13
     },
     "unit-disallowed-list": {
       "count": 56

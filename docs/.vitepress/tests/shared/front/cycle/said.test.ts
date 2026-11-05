@@ -141,18 +141,18 @@ describe('the card as the cycle runs', () => {
   it('says the pass is settling as it flies, settled after, and the cycle closing at its end', () => {
     const band  = (time: number) => Said.moving(new Cycle(NETWORK, time)).words.band
     const third = NETWORK.flights[2]!
-    expect(third.day - SECOND.day).toBeGreaterThan(SETTLING.card.settling + SETTLING.fan.lead)
-    expect([band(FIRST.day), band(third.day - SETTLING.fan.lead - 0.01), band(NETWORK.length - 0.1)])
+    expect(third.day - SECOND.day).toBeGreaterThan(SETTLING.card.settling + SETTLING.front.lead)
+    expect([band(FIRST.day), band(third.day - SETTLING.front.lead - 0.01), band(NETWORK.length - 0.1)])
       .toStrictEqual(['Now settling', 'Last settled', 'The cycle closes'])
     expect(Said.moving(Cycle.closing(NETWORK)).words.band).toBe('The cycle closes')
   })
 
   it('names the place last reached by its ring, and none before the first lands', () => {
-    const before = Said.moving(new Cycle(NETWORK, FIRST.day - 0.01)).words
-    const after  = Said.moving(new Cycle(NETWORK, FIRST.day)).words
+    const [ring] = new Cycle(NETWORK, 0).rings.toSorted((one, other) => one.landing - other.landing)
+    const before = Said.moving(new Cycle(NETWORK, ring!.landing - 0.01)).words
+    const after  = Said.moving(new Cycle(NETWORK, ring!.landing)).words
     expect([before.last, before.lastAs]).toStrictEqual(['None yet this cycle', 'Last reached'])
-    expect([after.last, after.lastAs])
-      .toStrictEqual([NETWORK.place(FIRST.covers[0]!).title, 'Last reached · 1st ring'])
+    expect([after.last, after.lastAs]).toStrictEqual([ring!.place.title, 'Last reached · 1st ring'])
   })
 
   it('draws the ring that has just landed heavier beside the place last reached', () => {
@@ -175,10 +175,11 @@ describe('what the card counts as the cycle runs', () => {
   })
 
   it('lights a ring’s tick fully as it lands, settles it over a day, and leaves the rest dark', () => {
-    const { lit } = Said.moving(new Cycle(NETWORK, FIRST.day + 2)).words
+    const { landing } = new Cycle(NETWORK, 0).rings[0]!
+    const { lit }     = Said.moving(new Cycle(NETWORK, landing + 2)).words
     expect(lit[0]).toBeCloseTo(SETTLING.card.settled)
     expect(lit.at(-1)).toBe(0)
-    expect(Said.moving(new Cycle(NETWORK, FIRST.day)).words.lit[0]).toBe(1)
+    expect(Said.moving(new Cycle(NETWORK, landing)).words.lit[0]).toBe(1)
   })
 
   it('dims a settled ring’s tick to half its light halfway through the close', () => {

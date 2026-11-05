@@ -50,13 +50,6 @@ describe('the counts the card sets', () => {
   })
 })
 
-describe('the side column', () => {
-  it('stands over the fan beneath its words, positioned on a layer of its own', () => {
-    const side = CYCLE.declaredFor('tm-cycle-side')
-    expect([side.position?.keyword, side['z-index']?.amount]).toStrictEqual(['relative', 1])
-  })
-})
-
 describe('the gauge the keyboard’s focus holds', () => {
   it('stands it on the gauge map’s seat in the gauges’ celadon, grown as a reached pin is', () => {
     const held = SHEETS.declaredFor('tm-cycle-held')

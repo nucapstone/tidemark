@@ -34,14 +34,15 @@ const foot = (frame: Frame, ruler: Ruler, ruled: Ref<SVGSVGElement | undefined>)
 
 /**
  * Every gauge on the Maine coast ringed once for each pass whose swath covers
- * it, which the page draws settled and then plays one cycle at a time: a ring
- * drifts in and settles on each place as its pass comes over, a pen line fans
- * from the pass's pin on the ruler beneath to each place it reaches, and the
- * card beside the plate says what the cycle is doing. Pointing at a place,
- * tapping it, or stepping onto it with the keyboard holds the cycle on what the
- * card says of that place, the focus letting the place go once it leaves the
- * plate, and the cycle holds wherever the site's drawings hold, as they do from
- * the start for a reader who prefers reduced motion.
+ * it, which the page draws settled and then plays one cycle at a time: the
+ * satellite flies along the ruler beneath, unrolling each pass's two half
+ * swaths as light over the water of a ground of tinted depths and heights, a
+ * ring drifts in and settles on each place as its pass covers it, and the card
+ * beside the plate says what the cycle is doing. Pointing at a place, tapping
+ * it, or stepping onto it with the keyboard holds the cycle on what the card
+ * says of that place, the focus letting the place go once it leaves the plate,
+ * and the cycle holds wherever the site's drawings hold, as they do from the
+ * start for a reader who prefers reduced motion.
  */
 export const NetworkCycle = defineComponent({
   name: 'NetworkCycle',
@@ -59,11 +60,7 @@ export const NetworkCycle = defineComponent({
     whenever(() => !focused.value, () => { playing.focus() })
     useResizeObserver(box, () => {
       ruler.value  = new Ruler(NETWORK, ruled.value!.getBoundingClientRect().width)
-      layout.value = Layout.measured(NETWORK.plate, ruler.value, {
-        box     : box.value!,
-        drawing : drawing.value!,
-        ruled   : ruled.value!
-      })
+      layout.value = Layout.measured(NETWORK.plate, drawing.value!)
     })
 
     return (): VNode => {
@@ -71,13 +68,7 @@ export const NetworkCycle = defineComponent({
       return h('div', { class: 'tr tm-bubble tm-cycle', ref: box }, [
         plate(frame, names, drawing, playing),
         side(frame.said),
-        foot(frame, ruler.value, ruled),
-        h('svg', {
-          'aria-hidden' : 'true',
-          'class'       : 'tm-cycle-fans',
-          'innerHTML'   : frame.fan(ruler.value),
-          'viewBox'     : `0 0 ${layout.value.box.join(' ')}`
-        })
+        foot(frame, ruler.value, ruled)
       ])
     }
   }

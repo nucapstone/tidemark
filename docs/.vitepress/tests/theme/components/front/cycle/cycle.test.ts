@@ -3,7 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { Frame }               from '../../../../../lib/shared/front/cycle/frame.ts'
+import { Cycle }               from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
 import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
@@ -53,13 +53,11 @@ async function pointing(
 const band = (widget: VueWrapper): string => widget.get('.tm-cycle-band').text()
 
 describe('the widget as the page draws it', () => {
-  test('lays a take’s ground first on the plate, beneath its light, under the scope that paints it', () => {
-    vi.spyOn(Frame.prototype, 'ground').mockReturnValue('<rect class="held-ground"/>')
-    vi.spyOn(Frame.prototype, 'scope', 'get').mockReturnValue('held-scope')
+  test('lays the ground first on the plate, beneath its light, under the mark that paints it', () => {
     const plate     = mount(NetworkCycle).get('.tm-cycle-plate')
     const [, first] = plate.element.children
-    expect([plate.classes('held-scope'), first!.firstElementChild!.getAttribute('class')])
-      .toStrictEqual([true, 'held-ground'])
+    expect([plate.classes('tr-terrain'), first!.firstElementChild!.getAttribute('class')])
+      .toStrictEqual([true, 'tr-terrain-sea'])
   })
 
   test('rests on every ring settled, the card counting the whole cycle', () => {
@@ -106,18 +104,17 @@ describe('the cycle playing', () => {
     const { run, widget } = cycled()
     await run(0.2)
     expect(band(widget)).toBe('The cycle closes')
-    await run(SETTLING.rings.leave / SETTLING.clock.speed)
+    await run((SETTLING.rings.leave + SETTLING.rings.stagger) / SETTLING.clock.speed)
     expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights[0]!.number))
-    expect([widget.find('.tm-cycle-arrow-slot svg').exists(), widget.findAll('.tm-cycle-fans .tm-cycle-fan').length > 0])
-      .toStrictEqual([true, true])
+    expect([widget.find('.tm-cycle-arrow-slot svg'), widget.find('.tm-cycle-ruler .tr-cycle-craft')]
+      .map(found => found.exists())).toStrictEqual([true, true])
   })
 
-  test('counts each ring beside its place on the plate as it lands', async () => {
+  test('unrolls the first pass’s light over the water as the next cycle opens', async () => {
     const { run, widget } = cycled()
-    const tally           = `.tm-cycle-plate .tm-cycle-tally[data-station="${NETWORK.flights[0]!.covers[0]}"]`
     await run(0.2)
-    await run(SETTLING.rings.leave / SETTLING.clock.speed + 0.1)
-    expect(widget.get(tally).text()).toBe('1')
+    await run((SETTLING.rings.leave + SETTLING.rings.stagger) / SETTLING.clock.speed + 0.1)
+    expect(widget.findAll('.tm-cycle-plate .tr-cycle-glow [data-pass]').length).toBeGreaterThan(0)
   })
 
   test('holds the settled frame for a reader who prefers reduced motion', async () => {
@@ -138,7 +135,7 @@ describe('pointing at a place', () => {
     await run(1)
     expect(band(widget)).toBe('Pointed at')
     await pointing(widget, 'pointerleave', [0, 0])
-    expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights.at(-1)!.number))
+    expect(widget.get('.tm-cycle-numeral').text()).toBe(String(Cycle.closing(NETWORK).flying.number))
     await run(0.2)
     expect(band(widget)).toBe('The cycle closes')
   })
@@ -252,6 +249,7 @@ describe('laying the widget out', () => {
     const ruler      = widget.get('.tm-cycle-ruler').element
     ruler.getBoundingClientRect = () => DOMRect.fromRect({ height: SETTLING.ruler.height, width: across })
     await lay(across)
-    expect(widget.get('.tm-cycle-ruler').attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
+    expect(widget.get('.tm-cycle-ruler').attributes('viewBox'))
+      .toBe(`0 0 ${drawn} ${SETTLING.ruler.height + SETTLING.ruler.playhead.craft.lane}`)
   })
 })

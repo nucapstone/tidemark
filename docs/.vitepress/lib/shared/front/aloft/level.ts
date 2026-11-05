@@ -1,23 +1,17 @@
 import * as svg from '@tidemark/kit/drawing'
 
-/**
- * Whether a contour at `height` stands out among the others, as the talk marks
- * its index lines, each 500 m of height and the shelf's own depths.
- */
-const indexed = (height: number): boolean => height % 500 === 0 || height === -100 || height === -200
+import { of } from '../../drawing/paint.ts'
 
 /**
- * One level of the terrain the plate's ground can show, read off the depth and
- * height grid: a step tinting all the water deeper than `height` or all the
- * land higher than it, or a contour line along it.
+ * One step of the terrain the plate's ground shows, read off the depth and
+ * height grid, tinting all the water deeper than `height` or all the land
+ * higher than it.
  */
 export class Level {
-  readonly height : number
-  readonly kind   : 'contour' | 'step'
+  readonly height: number
 
-  constructor(kind: Level['kind'], height: number) {
+  constructor(height: number) {
     this.height = height
-    this.kind   = kind
   }
 
   /**
@@ -25,7 +19,7 @@ export class Level {
    * serves for it.
    */
   get name(): string {
-    return `${this.kind}${this.height}`
+    return `step${this.height}`
   }
 
   /**
@@ -36,19 +30,10 @@ export class Level {
   }
 
   /**
-   * The classes the level's paint goes by, by its kind and its side.
-   */
-  get classes(): string {
-    if (this.kind === 'step') return `tm-terrain-step tm-terrain-${this.side}-step`
-    const line = indexed(this.height) ? 'tm-terrain-line tm-terrain-index' : 'tm-terrain-line'
-    return `${line} tm-terrain-${this.side}-line`
-  }
-
-  /**
    * The level as the plate's ground draws it, its path named after `place`, the
    * address its name follows.
    */
   used(place: string): string {
-    return svg.el('use', { class: this.classes, href: `${place}${this.name}` })
+    return svg.el('use', { class: of(`terrain-${this.side}-step`), href: `${place}${this.name}` })
   }
 }
