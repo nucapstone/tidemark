@@ -701,7 +701,8 @@ def published(named: str, shown: Screen) -> Release | None:
     """
     Reads the release `named` names, by its tag or by a day, as
     `Release.chosen` reads it, printing one failure line on `shown` that
-    names it beside why it matches no release where it matches none.
+    names it and says why, where `gh` cannot read the release or the name
+    matches none.
 
     Returns:
         The release, or `None` once the failure line is printed.
@@ -730,15 +731,16 @@ def restored(
     Seeds each file of the levels `levels` names, the Level 2 files
     `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
     tar of it the release `named` names holds, as `Parts.restored` sets
-    out, printing each seed's line, then checks the store holds every
-    part `parts.json` records, which `swot` runs under `--release`. A name
-    matching no published release is refused once, as `published` refuses
-    it, before any part is read.
+    out, printing each seed's line, then checks the store holds every part
+    `parts.json` records, which `swot` runs under `--release`. A release
+    `gh` cannot read, or a name matching none the repository published, is
+    refused once, as `published` refuses it, before any part is read.
 
     Returns:
-        The exit status, 1 where `named` matches no release or a
-        recorded part is missing or differs, after a failure line naming
-        the release or each such part, and 0 otherwise.
+        The exit status, 1 where `gh` cannot read the release `named` names,
+        `named` matches none, or a recorded part is missing or differs,
+        after a failure line naming the release or each such part, and 0
+        otherwise.
     """
     if (release := published(named, shown)) is None:
         return 1

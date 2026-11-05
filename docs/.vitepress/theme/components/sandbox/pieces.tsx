@@ -54,8 +54,9 @@ const MARK = tv({
 
 /**
  * The drawing of each finding's mark: a ring for a match, a struck ring for a
- * difference, a diamond for the station catalog, a square for the code alone,
- * and a dashed ring where no replay ran.
+ * difference, a diamond for the station catalog, a square for a visual reading
+ * no file written from a table the package ships, and a dashed ring where no
+ * replay ran.
  */
 const MARKS: Readonly<Record<Found['mark'], () => VNode>> = {
   catalog : () => <path d='M8 1.8 14.2 8 8 14.2 1.8 8Z' />,

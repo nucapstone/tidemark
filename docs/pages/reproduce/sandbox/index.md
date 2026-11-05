@@ -1,6 +1,6 @@
 # The Sandbox
 
-A release of ***Tidemark*** carries the data its visuals were drawn from and the site its build deployed, so a reader can take one release, rebuild its site from its own code and data, and compare the two file by file. This page holds every visual on the site that reads data, beside the file it reads, the commit the site's build read, the release whose data feeds that file, and what the last replay found for it.
+A release of ***Tidemark*** carries the data its visuals were drawn from and the site its build deployed, so a reader can take one release, rebuild its site from its own code and data, and compare the two file by file. This page holds every visual on the site that reads data, beside the file it reads, the commit the site's build read, and the release whose data feeds that file. Only a replay's own rebuild of this page adds what the replay found for each.
 
 ## The Cabinet
 
@@ -10,7 +10,7 @@ Each visual on the glass has an address of its own beneath this page's, which op
 
 ## Beneath Each Visual
 
-Every visual on the site carries a benchmark disk on the line beneath it, beside the short commit its build read. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking where it can be read on GitHub. `parts.json` names that release at each rebuild as the version the package carries then, so its link opens once that release publishes. A visual drawn from the station catalog names its commit and its data file, and a visual reading no file written from a table the package ships names its commit alone.
+Every visual on the site carries a benchmark disk on the line beneath it, beside the short commit its build read. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking to GitHub, where it opens for a login that reads the private repository. `parts.json` names that release at each rebuild as the version the package carries then, so its link opens once that release publishes. A visual drawn from the station catalog names its commit and its data file, and a visual reading no file written from a table the package ships names its commit alone.
 
 ## Replaying a Release
 

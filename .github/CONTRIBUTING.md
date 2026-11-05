@@ -256,7 +256,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the Thursday its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying one Zstandard tar for each gauge source and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from, beside the site its build deployed as `site.tar` |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from, beside the site its build deployed as `site.tar` |
 
 ---
 

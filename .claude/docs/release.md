@@ -70,7 +70,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `The checkout is at X rather than main's head Y` | `gha:attach` | *Run `git pull --ff-only` in a checkout of `main`* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the data on the next release day* |
 | `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
-| `mise run data:schedule -- --check failed` or `mise run data:excerpt -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again. The failure line names `mise run data:fetch:swot`, which brings back a part the store lost but not one its source revised, since the listing no longer names that file* |
+| `mise run data:schedule -- --check failed` or `mise run data:excerpt -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
@@ -164,7 +164,7 @@ Where a fetch lacks something a release could hold, and except under `--refresh`
 - The GEOID18 grid and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records the same grid or a table from the same address
 - Under `--release`, a fetch of the SWOT files or the NOAA stations seeds from the one release a tag or a day names and fetches nothing, which is how a replay seeds a clone of its tag, whereas the ERDDAP and USGS gauges stay out of that seed for the reason **[`tidemark fetch gauges`](https://tidemark.fyi/reproduce/commands#tidemark-fetch-gauges)** gives
 - The seed takes the tar, or each of its pieces once the one before is read, from `.cache/releases/`, downloading there what that folder lacks and checking each against the SHA-256 digest GitHub lists for it, reads them as one stream into a staging directory under `data/`, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
-- A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole
+- A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole, whereas a fetch under `--release` prints one failure line naming the release and exits 1
 
 ### Revisions Between Releases
 
