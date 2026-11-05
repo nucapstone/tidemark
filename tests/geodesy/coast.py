@@ -1,13 +1,14 @@
 """
 Pins `Coastline` and `Segments`, covering the lines a fetch keeps of the
 archive osmdata serves, the day it records beside them, the request it
-writes and the download it skips once the cut is held, beside the distance
-each position measures to the cut, its sign on either side of a line, at a
-corner, and around an island, its agreement with a distance read off densely
-spaced points of every line, and the pieces a long segment is split into.
+writes and the download it skips once the cut is held or a refresh reads
+the same day off the archive's README, beside the distance each position
+measures to the cut, its sign on either side of a line, at a corner, and
+around an island, its agreement with a distance read off densely spaced
+points of every line, and the pieces a long segment is split into.
 """
 
-from common.coast    import SHORE, WEST, archived
+from common.coast    import SHORE, WEST, archived, ranged
 from common.services import Answered, Answering
 from datetime        import date
 from io              import BytesIO
@@ -26,8 +27,10 @@ from tidemark.services.schemas import Fetched
 from tidemark.swot.schemas     import Reach
 
 # `CORNER` and `SIDE` place a corner west of Bar Harbor and the length in
-# degrees of each line meeting there.
+# degrees of each line meeting there, and `NEWER` is the archive of `SHORE` a
+# day after the one `archived` states by default.
 CORNER = (WEST, 44.4)
+NEWER  = archived(SHORE, stated="2026-11-01T00:00:00Z")
 SIDE   = 0.05
 
 
@@ -80,24 +83,64 @@ def test_a_fetch_writes_the_cut_beside_the_request_that_filled_it(answering: Ans
 
 
 @mark.usefixtures("data")
-def test_fetching_again_keeps_the_cut_unless_refreshed(answering: Answering):
+def test_fetching_again_keeps_the_cut_without_a_request(answering: Answering):
     """
     Asserts that a second fetch of the same request keeps the cut the first
-    wrote without a request, whatever day its data were taken on, and that
-    one under `refresh` downloads the archive again and records the newer
-    day.
+    wrote without a request, whatever day its data were taken on.
     """
     coastline = Coastline.over()
-    answering(
-        Fetched,
-        Answered(content=archived(SHORE)),
-        Answered(content=archived(SHORE, stated="2026-11-01T00:00:00Z"))
-    )
+    answering(Fetched, Answered(content=archived(SHORE)))
     coastline.fetch()
 
     assert not coastline.fetch()
-    assert coastline.fetch(refresh=True)
-    assert Coastline.recorded(coastline.directory).published == date(2026, 11, 1)
+    assert len(answering.calls(Fetched)) == 1
+
+
+@mark.parametrize(
+    ("answers", "downloaded", "published"),
+    [
+        param([ranged(archived(SHORE))], False, date(2026, 10, 31), id="unchanged"),
+        param(
+            [ranged(NEWER), Answered(content=NEWER)],
+            True,
+            date(2026, 11, 1),
+            id = "newer"
+        ),
+        param(
+            [ranged(NEWER, len(NEWER) // 2), ranged(NEWER), Answered(content=NEWER)],
+            True,
+            date(2026, 11, 1),
+            id = "readme before the end"
+        ),
+        param(
+            [Answered(content=NEWER), Answered(content=NEWER)],
+            True,
+            date(2026, 11, 1),
+            id = "ranges ignored"
+        )
+    ]
+)
+@mark.usefixtures("data")
+def test_a_refresh_downloads_only_where_the_readme_states_another_day(
+    answering  : Answering,
+    answers    : list[Answered],
+    downloaded : bool,
+    published  : date
+):
+    """
+    Asserts that a fetch under `refresh` reads the day the archive's README
+    states through range requests, a second one where the README lies before
+    the end the first reads, and keeps the cut where that day matches the
+    day the cut records, downloading the archive where the day is newer or
+    where the server answers with the whole archive rather than the range.
+    """
+    coastline = Coastline.over()
+    answering(Fetched, Answered(content=archived(SHORE)), *answers)
+    coastline.fetch()
+
+    assert coastline.fetch(refresh=True) is downloaded
+    assert len(answering.calls(Fetched)) == 1 + len(answers)
+    assert Coastline.recorded(coastline.directory).published == published
 
 
 @mark.usefixtures("data")

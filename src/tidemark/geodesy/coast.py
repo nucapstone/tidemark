@@ -9,23 +9,26 @@ newest release carrying it or downloads and cuts it into `data/coast/`, and
 from that coastline as the table is written.
 """
 
-from datetime      import datetime
-from functools     import cached_property
-from itertools     import chain
-from numpy         import add, arange, arcsin, ceil, column_stack, cross, fromiter, maximum, minimum, ndarray, repeat
-from numpy         import vecdot, where
-from numpy.linalg  import norm
-from pathlib       import Path, PurePosixPath
-from polars        import Array, DataFrame, Float64, List, col, read_parquet
-from pydantic      import BaseModel, InstanceOf
-from re            import search
-from requests      import Response
-from scipy.spatial import KDTree
-from shapefile     import Reader
-from tempfile      import TemporaryFile
-from typing        import ClassVar, Self
-from urllib.parse  import urlsplit
-from zipfile       import ZipFile
+from collections.abc import Buffer
+from datetime        import datetime
+from functools       import cached_property
+from http            import HTTPStatus
+from io              import RawIOBase, SEEK_SET, UnsupportedOperation
+from itertools       import chain
+from numpy           import add, arange, arcsin, ceil, column_stack, cross, fromiter, maximum, minimum, ndarray, repeat
+from numpy           import vecdot, where
+from numpy.linalg    import norm
+from pathlib         import Path, PurePosixPath
+from polars          import Array, DataFrame, Float64, List, col, read_parquet
+from pydantic        import BaseModel, InstanceOf
+from re              import search
+from requests        import Response
+from scipy.spatial   import KDTree
+from shapefile       import Reader
+from tempfile        import TemporaryFile
+from typing          import ClassVar, Self
+from urllib.parse    import urlsplit
+from zipfile         import BadZipFile, ZipFile
 
 from tidemark.gauges.catalog   import Catalog
 from tidemark.geodesy.sphere   import Position
@@ -34,6 +37,103 @@ from tidemark.services.schemas import Fetched
 from tidemark.storage.releases import Credit, Pack
 from tidemark.storage.store    import Dated, Source, Store
 from tidemark.swot.schemas     import Reach
+
+
+class Ranged(RawIOBase):
+    """
+    A view of the file at `address` that a `ZipFile` seeks through, reading
+    each span it reaches with one range request of at least `SPAN` bytes and
+    holding the span read last, the first being the end of the file, whose
+    `Content-Range` gives the file's size.
+    """
+
+    SPAN: ClassVar[int] = 1 << 16
+
+    def __init__(self, address: str):
+        """
+        Opens the view, reading the last `SPAN` bytes of the file.
+
+        Raises:
+            UnsupportedOperation: When the server answers with the whole
+                                  file rather than the range.
+        """
+        super().__init__()
+        self.address  = address
+        self.position = 0
+        self.start, self.span, self.size = self.ranged(f"-{self.SPAN}")
+
+    def ranged(self, spanned: str) -> tuple[int, bytes, int]:
+        """
+        Requests the bytes `spanned` names of the file, as a `Range` header
+        writes them, through `Fetched.answered`, streaming the answer so a
+        server answering with the whole file sends no more than its headers
+        before the view stops.
+
+        Returns:
+            Where the bytes start in the file, the bytes, and the file's size.
+
+        Raises:
+            UnsupportedOperation: When the server answers with the whole
+                                  file rather than the range.
+        """
+
+        def partial(response: Response) -> tuple[int, bytes, int]:
+            """
+            Reads the range `response` answers with.
+            """
+            if response.status_code != HTTPStatus.PARTIAL_CONTENT:
+                raise UnsupportedOperation(f"{self.address} answers no range")
+
+            stated = search(r"(\d+)-\d+/(\d+)", response.headers["Content-Range"])
+
+            return int(stated[1]), response.content, int(stated[2])
+
+        return Fetched.answered(
+            self.address,
+            headers = {"Range": f"bytes={spanned}"},
+            read    = partial,
+            stream  = True
+        )
+
+    def readinto(self, buffer: Buffer) -> int:
+        """
+        Reads into `buffer` from the span held, first reading the span from
+        `position` where the one held does not cover the read.
+
+        Returns:
+            How many bytes it read, which is none at the end of the file.
+        """
+        wanted = max(0, min(len(buffer), self.size - self.position))
+        held   = range(self.start, self.start + len(self.span) + 1)
+
+        if self.position not in held or self.position + wanted not in held:
+            self.start, self.span, _ = self.ranged(
+                f"{self.position}-{self.position + max(wanted, self.SPAN) - 1}"
+            )
+
+        offset          = self.position - self.start
+        buffer[:wanted] = self.span[offset:offset + wanted]
+        self.position  += wanted
+
+        return wanted
+
+    def seek(self, offset: int, whence: int = SEEK_SET) -> int:
+        """
+        Moves the view to `offset` from the start, the current position, or
+        the end, as `whence` names them.
+
+        Returns:
+            The position moved to.
+        """
+        self.position = (0, self.position, self.size)[whence] + offset
+
+        return self.position
+
+    def seekable(self) -> bool:
+        """
+        Reads whether the view takes seeks, which it always does.
+        """
+        return True
 
 
 class Segments(BaseModel, extra="forbid", frozen=True):
@@ -269,6 +369,14 @@ class Coastline(Dated):
     """
 
     @property
+    def folder(self) -> str:
+        """
+        Names the folder the archive holds its files under, after the last
+        part of `address`.
+        """
+        return PurePosixPath(urlsplit(self.address).path).stem
+
+    @property
     def path(self) -> Path:
         """
         Names the file the cut is written to.
@@ -291,6 +399,21 @@ class Coastline(Dated):
         """
         return Segments.from_lines(self.box, self.read())
 
+    @property
+    def unchanged(self) -> bool:
+        """
+        Reads whether the README of the archive at `address`, read through
+        `Ranged` without downloading the archive, states the day the
+        `manifest.json` of `data/coast/` records for this request, which it
+        does not where the server answers with the whole archive rather than
+        a range or the archive holds no README the cut reads.
+        """
+        try:
+            with Ranged(self.address) as view, ZipFile(view) as archive:
+                return Store.matches(self.directory, self.dated(archive))
+        except (BadZipFile, KeyError, UnsupportedOperation):
+            return False
+
     def cut(self, archive: ZipFile) -> tuple[Self, DataFrame]:
         """
         Reads every line of the coastline in `archive` crossing `box`, as
@@ -303,15 +426,9 @@ class Coastline(Dated):
             the archive holds them, and its `latitude` and `longitude` in
             degrees.
         """
-        folder = PurePosixPath(urlsplit(self.address).path).stem
-        stated = search(
-            r"Date of the data used is (\S+)",
-            archive.read(f"{folder}/README.txt").decode()
-        )
-
         with (
-            archive.open(f"{folder}/lines.shp") as shapes,
-            archive.open(f"{folder}/lines.shx") as offsets
+            archive.open(f"{self.folder}/lines.shp") as shapes,
+            archive.open(f"{self.folder}/lines.shx") as offsets
         ):
             points = [
                 shape.points
@@ -328,21 +445,39 @@ class Coastline(Dated):
                 longitude = col("point").arr.get(0)
             )
         )
+        return self.dated(archive), lines
+
+    def dated(self, archive: ZipFile) -> Self:
+        """
+        Reads the day of the OpenStreetMap data the README of `archive`
+        states.
+
+        Returns:
+            This request recording that day.
+        """
+        stated = search(
+            r"Date of the data used is (\S+)",
+            archive.read(f"{self.folder}/README.txt").decode()
+        )
+
         return self.model_copy(
             update = {"published": datetime.fromisoformat(stated[1]).date()}
-        ), lines
+        )
 
     def fetch(self, *, refresh: bool = False) -> bool:
         """
         Downloads the coastline and writes its cut into `data/coast/` where
         that directory does not hold one yet for the same address and box,
-        as `kept` reads it, or under `refresh` in any case, keeping nothing
-        of the archive but the cut. The archive is streamed into a temporary
-        file, which the cut reads from and which is removed once it is read.
+        as `kept` reads it, or under `refresh` where the day the archive's
+        README states, as `unchanged` reads it, differs from the day the cut
+        records, keeping nothing of the archive but the cut. The archive is
+        streamed into a temporary file, which the cut reads from and which
+        is removed once it is read.
 
         Args:
             refresh: Whether to download the coastline again, replacing the
-                     cut the directory holds.
+                     cut the directory holds, unless osmdata's data has not
+                     changed since.
 
         Returns:
             Whether this fetch downloaded the coastline, rather than keeping
@@ -352,7 +487,7 @@ class Coastline(Dated):
             HTTPError: When osmdata's mirror refuses the request, as
                        `Fetched.answered` sets out.
         """
-        if not refresh and self.kept:
+        if self.kept and (not refresh or self.unchanged):
             return False
 
         with TemporaryFile() as download:

@@ -157,12 +157,13 @@
             "usage": "tidemark fetch coast [OPTIONS]",
 
             "options": [{
-                "accepts" : "No value",
-                "default" : null,
-                "flag"    : true,
-                "help" : "Download the newest coastline again, replacing the cut held.",
-                "left" : "Off",
-                "name" : "--refresh",
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Download the newest coastline again, replacing the cut held, or keep the cut when osmdata's data has not changed since.",
+                "left"       : "Off",
+                "name"       : "--refresh",
                 "positional" : false,
                 "required"   : false,
                 "choices"    : [],

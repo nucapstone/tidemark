@@ -9,7 +9,7 @@ and the closing each of the two prints once it fetches or keeps.
 
 from collections.abc    import Callable, Iterable, Sequence
 from common.cli         import CliRun, Step, invoke
-from common.coast       import SHORE, archived, coasted
+from common.coast       import SHORE, archived, coasted, ranged
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, kin, ledger, listed, result
 from common.midas       import line
@@ -1057,6 +1057,50 @@ def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
         "Seeded 1 OpenStreetMap coastline from release 0.4.0, published 2 days ago Kept"
     )
     assert Coastline.recorded(data.directory(Source.COAST)) == held
+
+
+@mark.parametrize(
+    ("answers", "closed"),
+    [
+        param([ranged(archived(SHORE))], "Kept", id="unchanged"),
+        param(
+            [
+                ranged(archived(SHORE, stated="2026-11-01T00:00:00Z")),
+                Answered(content=archived(SHORE, stated="2026-11-01T00:00:00Z"))
+            ],
+            "Fetched",
+            id = "newer"
+        ),
+        param(
+            [Answered(content=archived(SHORE)), Answered(content=archived(SHORE))],
+            "Fetched",
+            id = "ranges-ignored"
+        )
+    ]
+)
+@mark.usefixtures("data")
+def test_a_coast_refresh_downloads_only_where_osmdata_states_another_day(
+    answering : Answering,
+    answers   : list[Answered],
+    closed    : str,
+    release   : Releasing
+):
+    """
+    Asserts that `tidemark fetch coast --refresh` over a held cut closes
+    on `Kept` where the README the range request reads states the day the
+    cut records, and on `Fetched` once it downloads the archive, where the
+    day is newer or the server answers with the whole archive, reading no
+    release either way.
+    """
+    coasted()
+    answering(Fetched, *answers)
+
+    result = invoke("fetch", "coast", "--refresh")
+
+    assert (result.code, result.output.split()[0], list(release.calls)) == (
+        0, closed,
+        []
+    )
 
 
 @mark.usefixtures("data")

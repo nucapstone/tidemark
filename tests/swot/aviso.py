@@ -199,6 +199,7 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
     def get(
         url     : str,
         *,
+        headers : dict[str, str] | None,
         params  : dict[str, str],
         stream  : bool,
         timeout : int

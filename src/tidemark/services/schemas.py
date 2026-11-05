@@ -9,7 +9,7 @@ every request at once. Each source's records in `tidemark.gauges.schemas`,
 `tidemark.storage.releases` derive from them.
 """
 
-from collections.abc    import Callable, Iterable, Iterator, Sequence
+from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools          import cache
 from importlib.metadata import metadata
@@ -77,16 +77,18 @@ class Fetched(Retrieved):
         cls,
         url      : str,
         *,
-        read     : Callable[[Response], T] = lambda response: response,
+        headers  : Mapping[str, str] | None = None,
+        read     : Callable[[Response], T]  = lambda response: response,
         stream   : bool = False,
         **params : str
     ) -> T:
         """
         Requests `url` through the session the calling thread holds, with
-        `params` as the query, at the pace the host's refusals set, and
-        reads the response through `read` in the same attempt, sending the
-        request again as `patience` sets out wherever the request or the
-        read raises an error `refused` reads as a refusal.
+        `params` as the query and `headers` beside the session's own, at the
+        pace the host's refusals set, and reads the response through `read`
+        in the same attempt, sending the request again as `patience` sets
+        out wherever the request or the read raises an error `refused` reads
+        as a refusal.
 
         The request carries a timeout, because a request without one can
         hang a rebuild indefinitely. Under `stream`, the body is read only
@@ -116,7 +118,13 @@ class Fetched(Retrieved):
             with attempt, pace.sending(cls.refused):
                 response = (
                     cls.connection()
-                       .get(url, params=params, stream=stream, timeout=60)
+                       .get(
+                           url,
+                           headers = headers,
+                           params  = params,
+                           stream  = stream,
+                           timeout = 60
+                       )
                 )
                 response.raise_for_status()
                 answer = read(response)

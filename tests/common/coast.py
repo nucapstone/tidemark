@@ -7,6 +7,8 @@ up, so no value of OpenStreetMap's coastline enters the repository.
 
 from collections.abc import Sequence
 from common.granules import BAR_HARBOR
+from common.services import Answered
+from http            import HTTPStatus
 from io              import BytesIO
 from shapefile       import POLYLINE, Writer
 from zipfile         import ZipFile
@@ -79,3 +81,16 @@ def coasted(*lines: Line) -> Coastline:
     held.save(cut)
 
     return held
+
+
+def ranged(packed: bytes, start: int = 0) -> Answered:
+    """
+    Answers a range request the way osmdata's mirror does, with the bytes of
+    `packed` from `start` to its end, the whole of an archive smaller than
+    the range asked for unless a case names a later `start`.
+    """
+    return Answered(
+        content = packed[start:],
+        headers = {"Content-Range": f"bytes {start}-{len(packed) - 1}/{len(packed)}"},
+        status_code = HTTPStatus.PARTIAL_CONTENT
+    )

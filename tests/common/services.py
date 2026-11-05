@@ -141,6 +141,7 @@ class Recorded:
     def get(
         self,
         url     : str,
+        headers : dict[str, str] | None = None,
         params  : dict[str, str] | None = None,
         stream  : bool       = False,
         timeout : int | None = None
