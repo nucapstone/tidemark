@@ -241,9 +241,8 @@ def test_an_island_drawn_clockwise_holds_land_inside_it():
 def test_each_distance_is_rounded_to_the_millimeter(shore: Coastline):
     """
     Asserts that `measured` gives each position beside the straight shore
-    its distance rounded to `DECIMALS` places of a meter, a whole number
-    of millimeters within half a millimeter of the distance `Segments`
-    measures.
+    its distance rounded to a whole number of millimeters, within half a
+    millimeter of the distance `Segments` measures.
     """
     longitude = WEST + linspace(-0.05, 0.05, 41)
     latitude  = full_like(longitude, 44.5)
@@ -252,8 +251,8 @@ def test_each_distance_is_rounded_to_the_millimeter(shore: Coastline):
     )["coastline_distance"].to_numpy()
     unrounded = shore.segments.distances(latitude, longitude)
 
-    assert (measured == measured.round(Coastline.DECIMALS)).all()
-    assert measured == approx(unrounded, abs=0.5 * 10**-Coastline.DECIMALS)
+    assert (measured == measured.round(3)).all()
+    assert measured == approx(unrounded, abs=5e-4)
     assert (measured != unrounded).any()
 
 
