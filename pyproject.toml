@@ -29,6 +29,7 @@ dependencies    = [
     "pydap",
     "pyjwt",
     "pyproj",
+    "pyshp",
     "pyyaml",
     "requests",
     "rich",

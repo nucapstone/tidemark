@@ -266,6 +266,17 @@
     annote   = {Oelsmann and colleagues looked at how to choose which satellite measurements to compare with a tide gauge. Instead of averaging everything within a fixed distance, they kept the 20 percent of points along the satellite tracks within 300 km whose records, with the tides and the long-term trend removed from both, differed least from the gauge's. They then fit the difference series with a noise model combining white noise and power-law noise, which lets the errors stay correlated over long periods. They settled on 20 percent because it gave the most accurate and least uncertain trends across all their gauges when checked against GNSS land-motion rates, although the best share at single gauges ranged from every point down to the best 2.5 percent. Against averaging everything within 250 km, the selection cut the stated uncertainty of the trends by 35 percent but improved their accuracy by only 15 percent. The study uses older satellite altimeters, reprocessed for the coast, and estimates how fast the land at each gauge is rising or sinking rather than a datum, so its goal differs from Tidemark's even though its steps are similar. It gives direction on two choices, picking the satellite measurements that match the gauge's record most closely while keeping enough of them to fill the series, and modeling correlated errors so the stated uncertainty does not come out too small.}
 }
 
+@dataset{osm2026,
+    author    = {{OpenStreetMap contributors}},
+    title     = {Coastlines},
+    publisher = {osmdata.openstreetmap.de},
+    year      = {2026},
+    url       = {https://osmdata.openstreetmap.de/data/coastlines.html},
+    shorthand = {OpenStreetMap},
+    addendum  = {© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The cut of the coastline each release carries and the distance to the coast each sample of the example pass holds, which the package and the site ship, are derived from it, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline, such as the samples table or the coasts table, takes the same terms wherever it is shared.},
+    annote    = {Tidemark measures each SWOT sample's distance to the coast from the lines osmdata derives every day from the ways OpenStreetMap's contributors tag `natural=coastline`, the line between the sea and the land at mean high water springs, cut to the box around every gauge within twice the reach a SWOT fetch keeps samples within. AVISO builds the Level 3 land-sea mask from OpenStreetMap polygons (DUACS Level 3 handbook, §4.6.1.3), so both levels read their distance from the source that mask is built from, whereas the Level 2 file gives each sample the distance the Expert file measures for the 2 km pixel holding it.}
+}
+
 @article{padmanabhan2008,
     author   = {Padmanabhan, Nikhil and Schlegel, David J. and Finkbeiner, Douglas P. and Barentine, J. C. and Blanton, Michael R. and Brewington, Howard J. and Gunn, James E. and Harvanek, Michael and Hogg, David W. and Ivezić, Željko and Johnston, David and Kent, Stephen M. and Kleinman, S. J. and Knapp, Gillian R. and Krzesinski, Jurek and Long, Dan and Neilsen, Jr., Eric H. and Nitta, Atsuko and Loomis, Craig and Lupton, Robert H. and Roweis, Sam and Snedden, Stephanie A. and Strauss, Michael A. and Tucker, Douglas L.},
     title    = {An Improved Photometric Calibration of the Sloan Digital Sky Survey Imaging Data},

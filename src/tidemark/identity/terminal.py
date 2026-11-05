@@ -431,15 +431,16 @@ class Unit(Enum):
     the singular naming a count of one.
     """
 
-    ENTRY   = ("entry", "entries")
-    GAUGE   = ("gauge", "gauges")
-    GRID    = ("grid", "grids")
-    MONTH   = ("month", "months")
-    NODE    = ("node", "nodes")
-    PASS    = ("pass", "passes")
-    RANGE   = ("range", "ranges")
-    STATION = ("station", "stations")
-    TABLE   = ("table", "tables")
+    COASTLINE = ("coastline", "coastlines")
+    ENTRY     = ("entry", "entries")
+    GAUGE     = ("gauge", "gauges")
+    GRID      = ("grid", "grids")
+    MONTH     = ("month", "months")
+    NODE      = ("node", "nodes")
+    PASS      = ("pass", "passes")
+    RANGE     = ("range", "ranges")
+    STATION   = ("station", "stations")
+    TABLE     = ("table", "tables")
 
     def __init__(self, *forms: str):
         """

@@ -226,6 +226,7 @@ class Pack(StrEnum):
     credited as §3.1 asks.
     """
 
+    COAST              = auto()
     COOPS              = auto()
     ERDDAP             = auto()
     GEOID              = auto()
@@ -258,6 +259,7 @@ class Pack(StrEnum):
         it counts in, such as `NOAA` beside `Unit.MONTH`.
         """
         return {
+            Pack.COAST              : ("OpenStreetMap", Unit.COASTLINE),
             Pack.COOPS              : ("NOAA", Unit.MONTH),
             Pack.ERDDAP             : ("ERDDAP", Unit.RANGE),
             Pack.GEOID              : ("GEOID18", Unit.GRID),
@@ -317,6 +319,7 @@ class Pack(StrEnum):
         `refresh` asking every other source for every file again.
         """
         task = {
+            Pack.COAST              : "data:fetch:coast",
             Pack.COOPS              : "data:fetch:gauges",
             Pack.ERDDAP             : "data:fetch:gauges",
             Pack.GEOID              : "data:fetch:geoid",

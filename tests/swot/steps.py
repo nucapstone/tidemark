@@ -670,7 +670,7 @@ def test_the_tracks_read_only_the_parts_their_snapshot_lists():
     assert steps.tracks(snapshot)["pass_number"].unique().to_list() == [214]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_samples_step_stages_every_fetched_part_on_one_pool(
     monkeypatch: MonkeyPatch
 ):
@@ -700,6 +700,45 @@ def test_the_samples_step_stages_every_fetched_part_on_one_pool(
     assert not snapshot.record.unsmoothed.directory.exists()
 
 
+@mark.usefixtures("data")
+def test_the_coasts_compare_each_level_2_samples_two_distances_within_the_radius():
+    """
+    Asserts that the coasts table compares, at each gauge, the distance to
+    the OpenStreetMap coastline with the Level 2 file's own over the Level 2
+    Unsmoothed samples within the search radius alone, giving the median of
+    their difference, the 90th percentile of its absolute value, which reads
+    a difference of either sign alike, and the share of samples the two
+    place on different sides of the coast, and leaves out a Level 3 sample,
+    a sample beyond the radius, and one the file gives no distance.
+    """
+    paired = [(1_500.0, 1_000.0), (800.0, 1_000.0), (-100.0, 0.0), (-1_000.0, 300.0)]
+    kept(
+        Level.L2,
+        [
+            *(
+                sample(-27.0, Level.L2, coast=ours, meters=500.0 * (k + 1))
+                | {"distance_to_coast": theirs}
+                for k, (ours, theirs) in enumerate(paired)
+            ),
+            sample(-27.0, Level.L2, coast=9_000.0, meters=6_000.0)
+            | {"distance_to_coast": 0.0},
+            sample(-27.0, Level.L2, coast=9_000.0) | {"distance_to_coast": None}
+        ]
+    )
+    surrounding(3, Level.L3, coast=9_000.0)
+    config = PipelineConfig()
+
+    (row,) = steps.coasts(config, taken(config), Catalog.shipped().stations).to_dicts()
+
+    assert row == {
+        "difference_median" : approx(-150.0),
+        "difference_p90"    : approx(1_300.0),
+        "samples"           : 4,
+        "sides_differ"      : approx(0.5),
+        KEY                 : GAUGE
+    }
+
+
 def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
     """
     Asserts that the crossing takes the instant of the line nearest the
@@ -717,11 +756,13 @@ def test_the_module_declares_the_schedule_and_the_heights_at_each_gauge():
     """
     Asserts that the module declares the snapshot of the parts, the nadir
     tracks read from them, the crossings read from those, a step for each
-    table the pass schedule holds, the samples table brought up to date, and
-    the snapshots of the geoid grid and the GNSS table beside the heights
-    and the selection read from them.
+    table the pass schedule holds, the samples table brought up to date, the
+    comparison of its two distances to the coast, and the snapshots of the
+    geoid grid and the GNSS table beside the heights and the selection read
+    from them.
     """
     assert set(built(steps.__name__).declared) == {
+        "coasts",
         "crossings",
         "geoid",
         "gnss",
@@ -1005,7 +1046,7 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     Asserts that the report counts the passes and samples of each level near
     a gauge, the share each condition removes, the passes left with enough
     usable samples, and the passes whose height that level gave, leaving the
-    coast and the surface empty for Level 3.
+    surface empty for Level 3, which the coast reads as it reads Level 2.
     """
     surrounding(4, Level.L3)
     kept(
@@ -1038,7 +1079,7 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     }
     assert level3["chosen_passes"] == 0
     assert level3["usable_passes"] == 0
-    assert level3["coast_removed"] is None
+    assert level3["coast_removed"] == 0.0
     assert level3["surface_removed"] is None
 
 
