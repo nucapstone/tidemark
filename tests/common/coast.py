@@ -54,12 +54,12 @@ def archived(*lines: Line, stated: str = "2026-10-31T00:00:00Z") -> bytes:
             written.record(number)
 
     with ZipFile(packed, "w") as archive:
-        archive.writestr(
-            "coastlines-split-4326/README.txt",
-            f"Date of the data used is {stated}\n"
-        )
-        archive.writestr("coastlines-split-4326/lines.shp", shapes.getvalue())
-        archive.writestr("coastlines-split-4326/lines.shx", offsets.getvalue())
+        for name, body in {
+            "README.txt" : f"Date of the data used is {stated}\n".encode(),
+            "lines.shp"  : shapes.getvalue(),
+            "lines.shx"  : offsets.getvalue()
+        }.items():
+            archive.writestr(f"coastlines-split-4326/{name}", body)
 
     return packed.getvalue()
 
