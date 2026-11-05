@@ -1,6 +1,6 @@
-import { Card, Lighting, Reach, everyValue, inline, keyTiles, markKey, usePinned, vFit } from '@tidemark/kit/chrome'
+import { Card, Intent, Lighting, Reach, everyValue, inline, keyTiles, markKey, usePinned, vFit } from '@tidemark/kit/chrome'
 import { PAUSES } from '@tidemark/kit/drawing'
-import { type VNode, defineComponent, inject, ref, withDirectives } from 'vue'
+import { type VNode, defineComponent, inject, ref, useTemplateRef, withDirectives } from 'vue'
 
 import { CATALOG }    from '../../../../lib/shared/catalog/schemas.ts'
 import * as coast     from '../../../../lib/shared/gauges/map/coast.ts'
@@ -135,12 +135,29 @@ const Strip = defineComponent({
 })
 
 /**
+ * A stamp shut until a mouse rests on it, a press lands on it, or the
+ * keyboard's focus reaches it, over the words it opens on.
+ */
+const Stamp = defineComponent({
+  setup() {
+    const intent = new Intent(useTemplateRef<HTMLElement>('root'))
+    return () => (
+      <div {...intent.handlers} class={PARTS.well()} ref='root'>
+        <button aria-expanded={intent.on.value} class={PARTS.turn()} onClick={intent.press} type='button'>The stamp</button>
+        <p class={PARTS.said()} hidden={!intent.on.value}>Drawn from the commit the page was built at</p>
+      </div>
+    )
+  }
+})
+
+/**
  * What every piece of chrome dresses one plate in: a strip pinned under the
  * site's bars, a card opening on each gauge a reader reaches for, a key naming
  * the marks in the plate's corner, a foot set to the longest wording that
  * fits, the gauge reached ahead of the one picked, a line whose backticks mark
- * code, a key in tiles lighting the gauges of the standing a reader points at,
- * and the table it all stands over folded shut beneath.
+ * code, a stamp opening once a reader rests on it, a key in tiles lighting the
+ * gauges of the standing a reader points at, and the table it all stands over
+ * folded shut beneath.
  */
 const Chrome = defineComponent({
   setup() {
@@ -165,6 +182,7 @@ const Chrome = defineComponent({
           {part('inline', <p class='m-0 text-14'>
             {inline('Each pin is drawn by `coast.markAt` in the class `gaugeMarks` names.')}
           </p>, PARTS.full())}
+          {part('intent', <Stamp />)}
           {part('key-tiles', standings(lighting.lit.value), PARTS.full())}
           {part('every-value', folded(), PARTS.full())}
           {carded(card)}
@@ -203,6 +221,7 @@ export const CHROME: Scened = {
       })
     },
     'inline'    : { 'A Step\'s Line': defineComponent({ setup: () => () => <p class={PARTS.said()}>{inline('Reads `config.radius` and writes `matches.parquet`.')}</p> }) },
+    'intent'    : { 'A Visual\'s Stamp': Stamp },
     'key-tiles' : {
       'The Data Key': defineComponent({
         setup() {

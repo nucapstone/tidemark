@@ -1,0 +1,35 @@
+{
+    "example.json": {
+        "command" : "excerpt",
+        "release" : "1.2.0",
+        "parts"   : {"l2/expert": 1, "l2/unsmoothed": 1},
+        "steps"   : [],
+        "tables"  : ["src/tidemark/swot/example.parquet"]
+    },
+
+    "schedule.json": {
+        "command" : "schedule",
+        "release" : "1.2.0",
+        "parts"   : {"l2/expert": 889},
+
+        "steps": [
+            "catalog", "counts", "crossings", "cycles", "distances",
+            "ground_tracks", "looks", "parts", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/swot/counts.parquet", "src/tidemark/swot/cycles.parquet",
+            "src/tidemark/swot/distances.parquet",
+            "src/tidemark/swot/ground_tracks.parquet",
+            "src/tidemark/swot/looks.parquet"
+        ]
+    },
+
+    "stations.json": {
+        "command" : "catalog",
+        "release" : null,
+        "parts"   : {},
+        "steps"   : [],
+        "tables"  : ["src/tidemark/gauges/stations.parquet"]
+    }
+}

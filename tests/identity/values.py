@@ -49,6 +49,8 @@ def theme() -> str:
         param("tint-band", "24%", id="tint"),
         param("key-mark", "18px", id="shape"),
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
+        param("sine", "cubic-bezier(0.37, 0, 0.63, 1)", id="sine"),
+        param("time-turn", "620ms", id="turn"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
         param("formula", "1.21em", id="formula"),
         param("pennant-gap", "3px", id="pennant-length"),
@@ -180,6 +182,7 @@ def test_a_rule_nests_its_declarations_one_level_beneath_its_selector():
             id = "bare-duration"
         ),
         param("ease-glide", "var(--tm-glide)", id="glide"),
+        param("ease-sine", "var(--tm-sine)", id="sine"),
         param(
             "default-transition-timing-function",
             "var(--tm-glide)",

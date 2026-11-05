@@ -1,7 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { sourceMark }                                                   from './sources.ts'
-import { type Core, type Piece, enclosed, marker, onInlines, spanned } from './tokens.ts'
+import { sourceMark }                                                             from './sources.ts'
+import { type Core, type Piece, enclosed, htmlBlock, marker, onInlines, spanned } from './tokens.ts'
 
 /**
  * The classes of the inline holding each run of citations a sentence writes
@@ -121,7 +121,6 @@ function sourced(inline: Piece, mint: Core['Token']): void {
  */
 export function captionMark(md: MarkdownRenderer): void {
   md.core.ruler.push('tidemark-caption', state => {
-    const tag    = (content: string): Piece => Object.assign(new state.Token('html_block', '', 0), { content })
     const opened = state.tokens.flatMap((token, index) => captioning(token) ? [index] : [])
     for (const opens of opened.toReversed()) {
       const closes = state.tokens.findIndex((token, index) => index > opens && captioning(token, true))
@@ -131,8 +130,8 @@ export function captionMark(md: MarkdownRenderer): void {
         if (token.type === 'list_item_open') token.attrSet('class', CITE_NAMED)
         if (token.type === 'inline' && state.tokens[opens + index - 1]!.hidden) sourced(token, state.Token)
       }
-      state.tokens.splice(closes, 0, tag('</div>\n'))
-      state.tokens.splice(opens + 1, 0, tag('<div class="tm-caption">\n'))
+      state.tokens.splice(closes, 0, htmlBlock(state, '</div>\n'))
+      state.tokens.splice(opens + 1, 0, htmlBlock(state, '<div class="tm-caption">\n'))
     }
     return true
   })

@@ -26,10 +26,8 @@ import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-sc
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
 import { sounding }              from '../../../../../theme/components/front/first-soundings/rising.ts'
 import { type Site, built }      from '../../../../common/front/front.ts'
-import { reloading, test }       from '../../../../common/harness/mounting.ts'
+import { test }                  from '../../../../common/harness/mounting.ts'
 import { staffed }               from '../../../../common/front/staff.ts'
-
-reloading()
 
 Object.assign(site, built())
 
@@ -55,6 +53,11 @@ describe('the frames standing on the sheer surface', () => {
 })
 
 describe('the window beside the staff', () => {
+  test('stands the window under the staff wherever the widget stands narrower than 832 pixels, on the glass as on the front page', () => {
+    const { staff } = staffed()
+    expect([staff.classes('@container'), staff.classes('*:@max-832:col-span-full')]).toStrictEqual([true, true])
+  })
+
   test('mounts every section’s feature at once, showing the first section’s alone', () => {
     const { staff } = staffed()
     expect(staff.findAll('.feature').map(feature => feature.text()))

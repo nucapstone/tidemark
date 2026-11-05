@@ -1,12 +1,13 @@
-import { Content }                                from 'vitepress'
-import { VPHomeContent, VPHomeHero }              from 'vitepress/theme-without-fonts'
-import { tv }                                     from 'tailwind-variants/lite'
-import { type VNode, cloneVNode, defineComponent } from 'vue'
+import { Content }                     from 'vitepress'
+import { VPHomeContent, VPHomeHero }   from 'vitepress/theme-without-fonts'
+import { tv }                          from 'tailwind-variants/lite'
+import { type VNode, defineComponent } from 'vue'
 
 import { HOME }     from '../../../lib/shared/site/constants.ts'
+import { HERO }     from '../../../lib/shared/site/content-schemas.ts'
 import { Contours } from '../front/contours/contours.tsx'
 import { Marquee }  from '../front/strip/marquee.tsx'
-import { opening }  from '../openings/openings.tsx'
+import { Figure }   from '../provenance/stamp.tsx'
 import { Wordmark } from '../../shared/marks.tsx'
 
 /**
@@ -56,7 +57,7 @@ export const Home = defineComponent({
         <Contours />
         <VPHomeHero>{{ 'home-hero-info-before': () => <h1><Wordmark /></h1> }}</VPHomeHero>
         <div class={STRIP.base()}>
-          {cloneVNode(opening('two-ways')!, { class: STRIP.asked(), style: GROUND })}
+          <Figure class={STRIP.asked()} name={HERO} style={GROUND} />
           <Marquee />
         </div>
         <VPHomeContent>{{ default: () => <Content /> }}</VPHomeContent>

@@ -21,12 +21,12 @@ from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Pack, Release
 from tidemark.storage.store    import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
-ATTACHED      = tuple(pack.asset for pack in Pack)
+ATTACHED      = (*(pack.asset for pack in Pack), Release.site)
 ITEMS         = [99, 64]
 NEXT          = {
     "description" : "The release that opens.\n",
@@ -701,7 +701,7 @@ def test_each_finding_a_description_fails_on_is_printed(
         param({}, id="whole"),
         param(
             {
-                "attached" : frozendict.fromkeys(PIECED, {}),
+                "attached" : frozendict.fromkeys((*PIECED, Release.site), {}),
                 "holding"  : PIECED
             },
             id = "in pieces"
@@ -755,6 +755,20 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
             },
             "0.4.0 and data/packs/ differ in coops.tar.zst, gnss.tar.zst",
             id = "an upload cut short"
+        ),
+        param(
+            {"attached": frozendict.fromkeys(ATTACHED[:-1], {})},
+            f"0.4.0 and data/packs/ differ in {Release.site}",
+            id = "the site missing"
+        ),
+        param(
+            {
+                "attached": frozendict.fromkeys(ATTACHED, {}) | {
+                    Release.site: {"state": "starter"}
+                }
+            },
+            f"0.4.0 and data/packs/ differ in {Release.site}",
+            id = "the site cut short"
         ),
         param(
             {

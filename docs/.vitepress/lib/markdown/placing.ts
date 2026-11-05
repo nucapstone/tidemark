@@ -1,10 +1,10 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { FIGURE, PLACED }    from '../config/placements.ts'
-import type { Placement }    from '../shared/site/content-schemas.ts'
-import { CAPTION }           from './citing.ts'
-import { drawingOf }         from './embedding.ts'
-import { type Core, marker } from './tokens.ts'
+import { FIGURE, PLACED }               from '../config/placements.ts'
+import type { Placement }               from '../shared/site/content-schemas.ts'
+import { CAPTION }                      from './citing.ts'
+import { drawingOf }                    from './embedding.ts'
+import { type Core, htmlBlock, marker } from './tokens.ts'
 
 type Tokens = Core['tokens']
 
@@ -35,8 +35,7 @@ function fenced(tokens: Tokens, opens: number, ends: number, fence: string): num
 }
 
 function place(state: Core, placement: Placement): void {
-  const tag = (content: string): Tokens[number] =>
-    Object.assign(new state.Token('html_block', '', 0), { content })
+  const tag     = (content: string): Tokens[number] => htmlBlock(state, content)
   const resting = placement.rests === undefined ? -1 : restingAt(state.tokens, placement.rests)
   if (resting !== -1) state.tokens.splice(resting, 3)
   const caption = resting === -1 ? [] : captionOf(state.tokens, placement.rests!)

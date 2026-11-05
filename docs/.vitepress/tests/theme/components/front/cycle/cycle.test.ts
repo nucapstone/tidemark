@@ -259,3 +259,12 @@ describe('laying the widget out', () => {
     expect(widget.get(AT.ruler).attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
   })
 })
+
+describe('the layout the cycle takes from its own width', () => {
+  test('stacks the plate over the ruler over the card wherever its box stands narrower than 784 pixels, on the glass as on the front page', () => {
+    const widget        = mount(NetworkCycle)
+    const [plate, side] = widget.element.children
+    expect([widget.classes('@container'), plate!.classList.contains('@max-784:col-span-full'), side!.classList.contains('@max-784:col-span-full')])
+      .toStrictEqual([true, true, true])
+  })
+})

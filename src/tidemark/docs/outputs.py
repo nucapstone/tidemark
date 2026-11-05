@@ -392,21 +392,53 @@ class Region(Output):
 class Document(Region):
     """
     One file the task writes whole, which carries no markers because its
-    format has no comment to hold them.
+    format has no comment to hold them, beside the tables the package ships
+    that it is written from, where it is written from any, and the command
+    writing those tables.
+    """
+
+    command: str | None = None
+    """
+    The `tidemark` subcommand writing the tables the document is written
+    from, such as `schedule`, or none for a document written from the
+    repository's declarations alone.
+    """
+
+    steps: tuple[str, ...] = ()
+    """
+    The analysis steps computing those tables, none for tables a command
+    writes without the analysis graph.
+    """
+
+    tables: tuple[Path, ...] = ()
+    """
+    Each table the package ships that the document is written from.
     """
 
     @classmethod
-    def json(cls, name: str, page: Path, value: Callable[[], object]) -> Self:
+    def json(
+        cls,
+        name    : str,
+        page    : Path,
+        value   : Callable[[], object],
+        command : str | None       = None,
+        steps   : tuple[str, ...]  = (),
+        tables  : tuple[Path, ...] = ()
+    ) -> Self:
         """
         Builds a document holding `value` as JSON written on one line and
         then laid out by `laid`, so every line break in the file is one
         Prose places and the file reads the same however the declaration it
-        came from is ordered.
+        came from is ordered, written from `tables` where `command` writes
+        any, which `steps` compute where the analysis graph computes them.
         """
         return cls(
+            command  = command,
             name     = name,
             page     = page,
-            rendered = lambda: cls.laid(f"{dumps(value(), ensure_ascii=False)}\n")
+            rendered = lambda: cls.laid(f"{dumps(value(), ensure_ascii=False)}\n"),
+            steps    = steps,
+            tables   = tables
         )
 
     @staticmethod

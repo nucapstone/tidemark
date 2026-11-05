@@ -13,6 +13,7 @@ from tidemark.identity.logs     import pool
 from tidemark.identity.terminal import Failure, Guide, documented, relative
 from tidemark.storage.store     import Source, Store
 from tidemark.swot.example      import Example
+from tidemark.swot.origins      import Origins
 from tidemark.swot.samples      import Samples
 
 
@@ -29,10 +30,19 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     fetch kept no sample of that pass, it prints a failure line saying so
     and exits 1 without writing anything.
 
+    A copy also records in the `parts.json` beside the tables the
+    part of the pass it copied and the Expert part its samples take
+    their corrections from, each by name beside its SHA-256 and the
+    `manifest.json` of the directory holding it, and the version of the
+    package as the release whose tars carry those parts.
+
     Args:
-        check: Copies the pass without writing it, prints a line where the
-               copy differs from the one the package ships, and exits 1
-               where it does.
+        check: Copies the pass without writing it, prints a line where
+               the copy differs from the one the package ships, and exits
+               1 where it does. Where the store lacks a part `parts.json`
+               records for the pass or holds it under another SHA-256,
+               it prints a failure line naming each such part and exits 1
+               before copying anything.
 
     Examples:
         Copy the pass once a fetch of the Level 2 Unsmoothed file has kept
@@ -49,7 +59,12 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
         mise run data:excerpt -- --check
         ```
     """
-    shown = screen(verbose)
+    shown    = screen(verbose)
+    recorded = Origins.shipped()
+
+    if check and (lacking := recorded.failures("excerpt")):
+        shown.errors.print(*lacking)
+        return 1
 
     with shown.waiting("Staging"), pool() as cores:
         Samples.over().update(cores)
@@ -69,6 +84,7 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
 
     if not check:
         live.write()
+        recorded.kept("excerpt", Example.parts()).write()
         shown.closed(
             guide = Guide(read="methods/heights"),
             sheet = live.ledger,

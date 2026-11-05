@@ -12,11 +12,9 @@ vi.mock('vitepress', async original => ({
   withBase: (path: string) => `/under${path}`
 }))
 
-import { HOLDINGS }        from '../../../../../lib/shared/data/holdings.ts'
-import { INPUTS, inputs }  from '../../../../../theme/components/front/inputs/inputs.tsx'
-import { reloading, test } from '../../../../common/harness/mounting.ts'
-
-reloading()
+import { HOLDINGS }       from '../../../../../lib/shared/data/holdings.ts'
+import { INPUTS, inputs } from '../../../../../theme/components/front/inputs/inputs.tsx'
+import { test }           from '../../../../common/harness/mounting.ts'
 
 /**
  * Where a card sets its title, the last part of its head.

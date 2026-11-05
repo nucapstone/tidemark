@@ -1,11 +1,15 @@
+import path from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
-import { embedDrawings } from '../../lib/markdown/embedding.ts'
-import { PLATE_MARK }    from '../../lib/shared/drawing/paint.ts'
-import * as markup       from '../common/harness/markup.ts'
-import { renderer }      from '../common/site/renderer.ts'
+import { embedDrawings, embedSandbox }         from '../../lib/markdown/embedding.ts'
+import { PLATE_MARK }                            from '../../lib/shared/drawing/paint.ts'
+import { SANDBOX_PAGE, SANDBOX_ROUTE, liftedOn } from '../../lib/shared/sandbox/cabinet.ts'
+import { pagesDir }                              from '../../lib/shared/site/paths.ts'
+import * as markup                               from '../common/harness/markup.ts'
+import { renderer }                              from '../common/site/renderer.ts'
 
-const md = await renderer(embedDrawings)
+const md = await renderer(embedDrawings, embedSandbox)
 
 const imaged = (src: string, alt: string): (string | undefined)[] => {
   const image = root(src, alt)
@@ -59,5 +63,31 @@ describe('drawing each figure into the page that embeds it', () => {
 
   it('leaves an image carrying no source at all to the rule it wrapped', () => {
     expect(imaged('', '')).toStrictEqual(['img', '', ''])
+  })
+})
+
+/**
+ * The markup the renderer writes for a page carrying a heading and a
+ * paragraph, read as the page `relativePath` names, built from the file
+ * `built` names, beside each script it sets apart for the page's component.
+ */
+function rendered(relativePath: string, built = relativePath): { html: string, scripts: string[] } {
+  const env  = { realPath: path.join(pagesDir(import.meta.url), built), relativePath } as Record<string, unknown>
+  const html = md.render('# The Sandbox\n\nIts words.\n', env)
+  return { html, scripts: (env.sfcBlocks as { scripts: { content: string }[] }).scripts.map(script => script.content) }
+}
+
+describe('embedding the sandbox’s own page in each page its route builds', () => {
+  it('renders the sandbox’s own page, imported as the component its file compiles to', () => {
+    expect(rendered(liftedOn({ key: 'ring' }), SANDBOX_ROUTE)).toStrictEqual({
+      html    : '<Sandbox />\n',
+      scripts : [`<script setup>\nimport Sandbox from './${path.basename(SANDBOX_PAGE)}'\n</script>`]
+    })
+  })
+
+  it.each([SANDBOX_PAGE, 'reproduce/clone.md'])('leaves %s as its words read', page => {
+    const { html, scripts } = rendered(page)
+    expect([html.startsWith('<h1 id="the-sandbox"'), html.endsWith('<p>Its words.</p>\n'), scripts])
+      .toStrictEqual([true, true, []])
   })
 })

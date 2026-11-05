@@ -25,7 +25,8 @@ describe('the directories resolved from the root', () => {
     { expected: ['.cache', 'coverage/site'], resolve: (url: string) => paths.cacheDir(url, 'coverage/site') },
     { expected: ['docs'],                    resolve: paths.docsDir                                         },
     { expected: ['docs', 'pages'],           resolve: paths.pagesDir                                        },
-    { expected: ['docs', 'public'],          resolve: paths.publicDir                                       }
+    { expected: ['docs', 'public'],          resolve: paths.publicDir                                       },
+    { expected: ['docs', '.vitepress'],      resolve: paths.siteDir                                         }
   ])('resolves $expected beneath the root', ({ expected, resolve }, { checkout }) => {
     const { metaUrl, root } = checkout()
     expect(resolve(metaUrl)).toBe(path.join(root, ...expected))

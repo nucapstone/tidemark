@@ -11,14 +11,15 @@ milestone, and a `Description` for each milestone it changes. Where the
 draft is unpublished, it records the commit `main` heads, runs `gha:attach`
 to put the week's data on the draft, under `--refresh` where it is given,
 and publishes the draft only once it carries exactly the files of each tar
-`data/packs/` holds and `main` still heads that commit. It then opens the
-next minor release's milestone or the one `--next` names, moves every open
-issue and pull request into it, and closes the released one, skipping each
-step an earlier run already took.
+`data/packs/` holds, beside the site whole, and `main` still heads that
+commit. It then opens the next minor release's milestone or the one `--next`
+names, moves every open issue and pull request into it, and closes the
+released one, skipping each step an earlier run already took.
 """
 
 from cyclopts          import App, Parameter
 from datetime          import date, datetime, timedelta
+from itertools         import chain
 from operator          import attrgetter
 from packaging.version import Version
 from pathlib           import Path
@@ -30,7 +31,7 @@ from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
 from drafts.lint               import Body
-from tidemark.storage.releases import Asset, Compared, Pack
+from tidemark.storage.releases import Asset, Compared, Pack, Release
 from tidemark.storage.store    import Fingerprint, Store
 
 type Refreshing = Annotated[
@@ -41,7 +42,6 @@ type Refreshing = Annotated[
         "reaches the release."
     )
 ]
-
 app = App(
     default_parameter = Parameter(negative=()),
     name              = "gha:roll",
@@ -184,17 +184,12 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
     released   : Milestone
 
     @property
-    def compared(self) -> dict[Pack, Compared]:
+    def carried(self) -> dict[str, Asset]:
         """
-        Compares the files of each tar a `Pack` names that the draft carries
-        with the files `data/packs/` holds for it, as `Pack.compared`
-        reads them. Each file there is hashed on a pool of threads, as
-        `Fingerprint.read` hashes, and a shipment with no draft left carries
-        no file.
+        Reads each file the draft carries under its name, where a shipment
+        with no draft left carries no file.
         """
-        packs   = Store().packs
-        digests = Fingerprint.read(packs, packs.glob("*")).digests
-        carried = {
+        return {
             asset.name: asset
             for asset in map(
                 Asset.model_validate,
@@ -202,15 +197,32 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
             )
         }
 
-        return {pack: pack.compared(carried, digests) for pack in Pack}
+    @property
+    def compared(self) -> dict[Pack, Compared]:
+        """
+        Compares the files of each tar a `Pack` names that the draft carries
+        with the files `data/packs/` holds for it, as `Pack.compared`
+        reads them. Each file there is hashed on a pool of threads, as
+        `Fingerprint.read` hashes.
+        """
+        packs   = Store().packs
+        digests = Fingerprint.read(packs, packs.glob("*")).digests
+
+        return {pack: pack.compared(self.carried, digests) for pack in Pack}
 
     @property
     def differing(self) -> list[str]:
         """
-        Names each file the draft and `data/packs/` hold otherwise, tar by
-        tar, as `Compared.differing` names them.
+        Names each file the draft and `data/packs/` hold otherwise, tar
+        by tar, as `Compared.differing` names them, and the site's file,
+        `Release.site`, where the draft does not carry it whole.
         """
-        return [*compared.differing for compared in self.compared.values()]
+        site = self.carried.get(Release.site)
+
+        return [
+            *chain.from_iterable(each.differing for each in self.compared.values()),
+            *([] if site and site.whole else [Release.site])
+        ]
 
     @staticmethod
     def head() -> str:
@@ -396,10 +408,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         Records the commit `main` heads, runs `gha:attach` to put the week's
         data on the draft from it, under `--refresh` where the rollover sets
         `refresh`, reads the draft again, and publishes it once it carries,
-        for every tar a `Pack` names, exactly the files `data/packs/`
-        holds, each uploaded with the digest of the file there, as
-        `Shipment.differing` reads them, and `main` still heads that commit,
-        which the tag is then written at.
+        for every tar a `Pack` names, exactly the files `data/packs/` holds,
+        each uploaded with the digest of the file there, beside the site
+        whole, as `Shipment.differing` reads them, and `main` still heads
+        that commit, which the tag is then written at.
 
         Raises:
             SystemExit: Where `gha:attach` fails, the release is published

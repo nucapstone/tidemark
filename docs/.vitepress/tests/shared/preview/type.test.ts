@@ -8,6 +8,15 @@ import { SIDEBAR }  from '../../common/site/sidebar.ts'
 import { KIT }      from '../../common/preview/preview.ts'
 
 const { numerals, text, title } = KIT.faces
+/**
+ * The text face's outline of `content` from `at`, 40 pixels tall.
+ */
+const outline = (content: string, at: readonly [number, number] = [0, 0]): string => text.outline(content, at, 40)
+/**
+ * Every x a path's data moves or draws to.
+ */
+const xs      = (d: string): number[] => [...d.matchAll(/[MLQCZ]([^MLQCZ]*)/gu)]
+  .flatMap(([, values]) => values!.trim().split(/\s+/u).filter(Boolean).map(Number).filter((_, k) => k % 2 === 0))
 const FITTING                   = PREVIEW.halo.title
 /**
  * Every title a section card sets, meaning each section's own name and the
@@ -42,6 +51,29 @@ describe('a typeface', () => {
 
   it('stands its capitals at the height the face declares', () => {
     expect(numerals.capitals(100)).toBeCloseTo(73, 0)
+  })
+})
+
+describe('drawing a run of words as outlines', () => {
+  it('draws nothing for no words', () => {
+    expect(outline('')).toBe('')
+  })
+
+  it.each([[0, 0], [120, 300]])('moves every point with where the run starts, from %d across', (x, y) => {
+    expect(xs(outline('Tide', [x, y])).map(one => Math.round((one - x) * 10)))
+      .toStrictEqual(xs(outline('Tide')).map(one => Math.round(one * 10)))
+  })
+
+  it('ends a run within a tenth of its size of where the face measures it to end', () => {
+    expect(Math.abs(Math.max(...xs(outline('Tidemark'))) - text.width('Tidemark', 40))).toBeLessThan(4)
+  })
+
+  it('sets the title face’s lining figures where a feature turns them on, each figure a different glyph', () => {
+    expect(title.outline('2026', [0, 0], 40, 0, ['lnum'])).not.toBe(title.outline('2026', [0, 0], 40))
+  })
+
+  it('spaces the letters apart by the spacing it is given', () => {
+    expect(Math.max(...xs(numerals.outline('ab', [0, 0], 20, 10))) - Math.max(...xs(numerals.outline('ab', [0, 0], 20)))).toBeCloseTo(10, 1)
   })
 })
 

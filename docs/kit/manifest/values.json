@@ -9,7 +9,7 @@
     },
 
     "breakpoints" : [40, 48, 60, 80],
-    "containers"  : [380, 460, 480, 520, 600, 640, 660],
+    "containers"  : [380, 460, 480, 520, 600, 640, 660, 784, 832],
 
     "contents": {
         "aim"    : "'\\203A'",
@@ -22,19 +22,23 @@
     },
 
     "durations": {
+        "arrive"  : 380,
         "compute" : 720,
         "enter"   : 300,
         "fade"    : 200,
         "fill"    : 700,
         "hover"   : 150,
         "lag"     : 60,
+        "lead"    : 220,
         "miss"    : 1300,
         "move"    : 180,
         "pulse"   : 1100,
         "rise"    : 450,
         "settle"  : 480,
         "shake"   : 320,
+        "stagger" : 120,
         "travel"  : 900,
+        "turn"    : 620,
         "type"    : 28,
         "zoom"    : 680
     },
@@ -52,6 +56,7 @@
     "grids": {
         "banded"   : "auto 1fr",
         "bar"      : "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
+        "cabinet"  : "max-content minmax(0, 1fr) max-content",
         "cards"    : "repeat(auto-fit, minmax(var(--tm-space-176), 1fr))",
         "compact"  : "minmax(0, 1.45fr) minmax(0, 1fr)",
         "counted"  : "repeat(var(--tm-count), minmax(0, 1fr))",
@@ -82,10 +87,13 @@
         "shelf":
             "repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr))",
 
+        "shut"     : "0fr",
         "step"     : "var(--tm-space-16) minmax(0, 1fr)",
+        "struck"   : "1fr",
         "swatched" : "var(--tm-space-30) 1fr",
         "tile"     : "minmax(0, 1fr) auto",
         "titled"   : "var(--tm-space-24) var(--tm-space-16) 1fr",
+        "tray"     : "repeat(auto-fill, minmax(min(100%, var(--tm-space-168)), 1fr))",
         "week"     : "var(--tm-space-36) repeat(7, minmax(0, 1fr))",
         "weekly"   : "var(--tm-space-24) repeat(7, minmax(0, 1fr))",
         "welled"   : "var(--tm-space-72) minmax(0, 1fr)"
@@ -145,6 +153,7 @@
         "deal"     : 70,
         "fold"     : 700,
         "glossary" : 250,
+        "grace"    : 240,
         "hold"     : 200,
         "key"      : 150,
         "land"     : 460,
@@ -385,6 +394,7 @@
         "pause-deal"      : "70ms",
         "pause-fold"      : "700ms",
         "pause-glossary"  : "250ms",
+        "pause-grace"     : "240ms",
         "pause-hold"      : "200ms",
         "pause-key"       : "150ms",
         "pause-land"      : "460ms",
@@ -520,6 +530,7 @@
         "sighted":
             "0 0 0 var(--tm-stroke-1\\.5) var(--vp-c-bg), 0 0 0 var(--tm-stroke-3) var(--vp-c-text-1)",
 
+        "sine"         : "cubic-bezier(0.37, 0, 0.63, 1)",
         "space-0"      : "0px",
         "space-0.5"    : "0.5px",
         "space-0.8"    : "0.8px",
@@ -570,6 +581,7 @@
         "space-22"     : "22px",
         "space-22.4"   : "22.4px",
         "space-24"     : "24px",
+        "space-240"    : "240px",
         "space-25"     : "25px",
         "space-25.6"   : "25.6px",
         "space-26"     : "26px",
@@ -745,19 +757,23 @@
         "text-9.8"     : "9.8px",
         "text-9.92"    : "9.92px",
         "three-lines"  : "calc(3lh + var(--tm-space-8))",
+        "time-arrive"  : "380ms",
         "time-compute" : "720ms",
         "time-enter"   : "300ms",
         "time-fade"    : "200ms",
         "time-fill"    : "700ms",
         "time-hover"   : "150ms",
         "time-lag"     : "60ms",
+        "time-lead"    : "220ms",
         "time-miss"    : "1300ms",
         "time-move"    : "180ms",
         "time-pulse"   : "1100ms",
         "time-rise"    : "450ms",
         "time-settle"  : "480ms",
         "time-shake"   : "320ms",
+        "time-stagger" : "120ms",
         "time-travel"  : "900ms",
+        "time-turn"    : "620ms",
         "time-type"    : "28ms",
         "time-zoom"    : "680ms",
 
@@ -874,6 +890,8 @@
         55, 58, 60, 70, 72, 78, 90
     ],
 
+    "sine": [0.37, 0, 0.63, 1],
+
     "sizes": [
         8, 8.32, 8.5, 8.8, 8.96, 9.5, 9.6, 9.8,
         9.92, 10, 10.24, 10.5, 11, 11.2, 11.5, 11.52,
@@ -895,11 +913,11 @@
         26, 27, 28, 28.8, 30, 31, 32, 34,
         35.2, 36, 38, 40, 42, 43, 44, 45,
         46, 48, 48.6, 49, 50, 52, 53.6, 54,
-        54.4, 56, 57, 58, 62.4, 64, 66,
-        68, 70, 72, 73, 74, 76, 78,
-        80, 84, 88, 92, 92.8, 96, 104,
-        112, 121, 128, 140, 144, 150, 152,
-        160, 168, 170, 176, 204, 304, 368,
+        54.4, 56, 57, 58, 62.4, 64, 66, 68,
+        70, 72, 73, 74, 76, 78, 80,
+        84, 88, 92, 92.8, 96, 104, 112,
+        121, 128, 140, 144, 150, 152, 160,
+        168, 170, 176, 204, 240, 304, 368,
         480, 544, 688, 704, 736, 912, 1280
     ],
 

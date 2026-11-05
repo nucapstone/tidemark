@@ -1,4 +1,4 @@
-import type { SlotsType, VNode } from 'vue'
+import { type InjectionKey, type SlotsType, type VNode, inject } from 'vue'
 
 /**
  * A section's own words around the one table a widget stands in for.
@@ -9,6 +9,13 @@ interface Around {
   table? : () => VNode[]
 }
 
+/**
+ * What stands at the end of the line a widget's table folds shut on, beside the
+ * fold rather than inside its summary, since a summary is a control and holds
+ * no control of its own, the stamp of the visual a section's figure draws,
+ * which the figure provides.
+ */
+export const STAMPED: InjectionKey<() => VNode> = Symbol('stamped')
 /**
  * The slot a drawing standing over a section or a region takes its words in,
  * empty where it stands beside none.
@@ -36,19 +43,23 @@ export function aroundTable(words?: () => VNode[]): Around {
  * The table a widget stands over, which the page keeps for GitHub's file view
  * and the site's search, folded shut beneath the widget, so a reader without
  * scripts, or one who wants the grid read out, still reaches every value it
- * holds. A widget drawn with no table beneath it sets nothing.
+ * holds, with the widget's stamp at the end of the line it folds shut on. A
+ * widget drawn with no table beneath it sets nothing.
  *
  * Args:
  *   words: The region's own table, as the widget takes it in.
  */
-export const everyValue = (words?: () => VNode[]): VNode | null => words
-  ? (
+export function everyValue(words?: () => VNode[]): VNode | null {
+  if (!words) return null
+  const fold = (
     <details class='tm-values'>
       <summary class='caps'>{ring()}Every value as a table</summary>
       {words()}
     </details>
   )
-  : null
+  const stamp = inject(STAMPED, null)?.()
+  return stamp ? <div class='tm-values-stamped'>{fold}{stamp}</div> : fold
+}
 
 /**
  * The ring the summary opens on, holding a plus whose upright folds down into

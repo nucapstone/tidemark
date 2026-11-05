@@ -44,7 +44,8 @@ from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.services.schemas  import Fetched
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Evidence, Replacements, Store
+from tidemark.storage.store     import Evidence, Fingerprint, Replacements, Store
+from tidemark.swot.origins      import Origins
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
@@ -279,6 +280,36 @@ def landed(series: Series, *, added: int = 1) -> Fetch:
         revised   = 0,
         station   = series.station
     )
+
+
+def packing(
+    data     : Store,
+    released : Releasing,
+    tmp_path : Path,
+    newer    : tuple[str, ...] = ()
+) -> list[Subset]:
+    """
+    Fetches both Level 2 files, then registers through `released` a release
+    carrying each file's tar of what the fetch kept, beside each newer
+    release `newer` names carrying the same tars.
+
+    Returns:
+        The fetch of each Level 2 file.
+    """
+    invoke("fetch", "swot")
+    subsets = Subset.packed()
+    tars    = {
+        subset.pack: tarred(
+            subset.pack,
+            subset.directory,
+            directory = tmp_path,
+            root      = data.root
+        )
+        for subset in subsets
+    }
+    released(carried=tars, others=tars if newer else {}, skipped=newer)
+
+    return subsets
 
 
 def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
@@ -1631,21 +1662,7 @@ def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     tar holds of it, prints the release, how long ago it was published, and
     how many passes of each file it seeded, and downloads nothing.
     """
-    invoke("fetch", "swot")
-    subsets = Subset.packed()
-    released(
-        carried = {
-            subset.pack: tarred(
-                subset.pack,
-                subset.directory,
-                directory = tmp_path,
-                root      = data.root
-            )
-            for subset in subsets
-        }
-    )
-
-    for subset in subsets:
+    for subset in packing(data, released, tmp_path):
         (subset.directory / kin(granules[1], subset.variant).name).unlink()
 
     archive.asked.clear()
@@ -1776,4 +1793,129 @@ def fetches(
         + "".join(f"{escape(unseeded(variant))} " for variant in seeded)
         + f"{expert} {unsmoothed} "
         + r"Read tidemark\.fyi/data/swot Next mise run data:schedule$"
+    )
+
+
+@mark.parametrize("lacking", [False, True], ids=["whole", "a recorded part lacking"])
+@mark.usefixtures("listing", "recorded", "threaded")
+def test_fetching_under_release_seeds_from_that_release_alone(
+    archive  : Archive,
+    data     : Store,
+    granules : list[Granule],
+    lacking  : bool,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a fetch under `--release` seeds each pass of either Level
+    2 file the release's tars hold that the store lacks, asks no service for
+    anything, and exits 0, and that a part `parts.json` records which the
+    store still lacks once seeded fails the fetch, naming the part.
+    """
+    subsets = packing(
+        data     = data,
+        newer    = ("1.1.0",),
+        released = released,
+        tmp_path = tmp_path
+    )
+    expert           = subsets[0].directory / kin(granules[0], subsets[0].variant).name
+    recorded_digests = {"absent.nc": "0" * 64} if lacking else {
+        expert.name: Fingerprint.digest(expert)
+    }
+    Origins(
+        schedule = frozendict(
+            {
+                Origins.folder(subsets[0]): Fingerprint(
+                    digests  = frozendict(recorded_digests),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+
+    for subset in subsets:
+        (subset.directory / kin(granules[1], subset.variant).name).unlink()
+
+    archive.asked.clear()
+    result = invoke("fetch", "swot", "--release", "0.4.0")
+
+    assert result.unwrapped.startswith(
+        "Seeded 1 Level 2 Expert pass from release 0.4.0, published 2 days ago "
+        "Seeded 1 Level 2 Unsmoothed pass from release 0.4.0, published 2 days ago"
+    )
+    assert (result.code, archive.asked, "absent.nc" in result.reported) == (
+        int(lacking),
+        [],
+        lacking
+    )
+
+
+@mark.parametrize(
+    "command",
+    [param(("swot",), id="swot"), param(("gauges", "NWLON_8418150"), id="gauges")]
+)
+@mark.usefixtures("clone", "data", "fetching")
+def test_fetching_under_a_release_matching_no_release_refuses_once(
+    command : tuple[str, ...],
+    fp      : FakeProcess
+):
+    """
+    Asserts that a fetch under `--release` naming a tag that matches no
+    published release prints one failure line naming the tag and why, and
+    exits 1 having asked `gh` for that release alone and read no part.
+    """
+    fp.register(
+        ["gh", "release", "view", "9.9.9", fp.any()],
+        returncode = 1,
+        stderr     = "release not found"
+    )
+    result = invoke("fetch", command[0], "--release", "9.9.9", *command[1:])
+
+    assert (
+        result.code, result.unwrapped,
+        result.reported.count("Failed")
+    ) == (1, "", 1)
+    assert (
+        "9.9.9 names no release to seed from, since gh answered release not found "
+        "· gh release list"
+    ) in result.reported
+    assert fp.call_count(["gh", fp.any()]) == 1
+
+
+@mark.parametrize("carried", [True, False], ids=["carried", "not carried"])
+@mark.usefixtures("clone", "fetching")
+def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing(
+    answering : Answering,
+    carried   : bool,
+    catalog   : Catalog,
+    data      : Store,
+    released  : Releasing,
+    tmp_path  : Path
+):
+    """
+    Asserts that a fetch of gauges under `--release` seeds each month the
+    release holds for a NOAA station lacking it and asks NOAA for nothing,
+    exiting 0, and exits 1 where that release carries no tar of the NOAA
+    stations.
+    """
+    station = catalog.series("NWLON_8418150")[0]
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        station,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
+    pack = Pack.COOPS if carried else Pack.ERDDAP
+    tar  = tarred(pack, station.directory, directory=tmp_path, root=data.root)
+    rmtree(station.directory)
+    released(carried={pack: tar}, others={pack: tar}, skipped=("1.1.0",))
+    result = invoke("fetch", "gauges", "--release", "0.4.0", "NWLON_8418150")
+
+    assert (
+        result.code,
+        station.ranges.held == [whole_month(2025, 4)],
+        "from release 0.4.0" in result.unwrapped
+    ) == (
+        int(not carried),
+        carried, carried
     )

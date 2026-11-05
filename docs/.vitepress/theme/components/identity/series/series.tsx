@@ -159,8 +159,8 @@ function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
         dominant-baseline='central'
         style={{ fill: INKED.quiet }}
         text-anchor='end'
-        x={inset.left - spec.gutter}
-        y={at(meters)}
+        x={svg.fmt(inset.left - spec.gutter)}
+        y={svg.fmt(at(meters))}
       >
         {FIGURE.format(meters)}
       </text>
@@ -226,7 +226,7 @@ const Chart = defineComponent({
             d={line.path}
             pathLength={1}
             stroke-dasharray='1 1'
-            stroke-dashoffset={1 - props.pens[at]!.drawn.value}
+            stroke-dashoffset={svg.fixed(1 - props.pens[at]!.drawn.value, 4)}
             stroke-linecap='round'
             stroke-linejoin='round'
             style={{ stroke: palette.swatch(palette.SERIES[at]!) }}
@@ -238,8 +238,8 @@ const Chart = defineComponent({
           return (
             <circle
               class={PARTS({ moving: props.pens[at]!.moving.value }).nib()}
-              cx={cx}
-              cy={cy}
+              cx={svg.fmt(cx)}
+              cy={svg.fmt(cy)}
               r={WIDGETS.series.nib}
               style={{ fill: palette.swatch(palette.SERIES[at]!), stroke: INKED.ink }}
             />

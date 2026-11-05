@@ -64,6 +64,14 @@ since, the last two leaving out the day of the newest reading, is recorded in
 the revisions.json beside the gauge's manifest.json once the fetch replaces it, 
 beside the instant of the fetch and what showed the revision.                   
 
+Under --release, it seeds each month every NOAA station lacks from the tar of   
+the NOAA stations that release carries and fetches nothing, printing the seed's 
+line, and exits 1 where the release carries no such tar, or after one failure   
+line naming the release where gh cannot read it, as under a login that cannot,  
+or the name matches no release the repository published. The gauges the NERACOOS
+ERDDAP serves and the USGS gauges stay out of that seed, since the request each 
+is fetched with is read from its service.                                       
+
 Prints a ledger row for each gauge as its series lands, every gauge fetched from
 the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA   
 station, each in the order the gauges were named or the catalog lists them,     
@@ -85,4 +93,13 @@ station catalog does not list, over a line listing the gauges it does, and exits
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --refresh  Fetch each gauge's whole series again, replacing every range it   │
 │            holds. [default: False]                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Seeding ────────────────────────────────────────────────────────────────────╮
+│ Seed from one named release alone, fetching nothing from a source.           │
+│                                                                              │
+│ --release STR  The release to seed from, by its tag, such as 1.1.0, or by a  │
+│                day written as 2026-10-29 for the newest release the          │
+│                repository published by the end of that day in UTC, which     │
+│                seeds what the store lacks from the tars this fetch reads and │
+│                fetches nothing from any source.                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

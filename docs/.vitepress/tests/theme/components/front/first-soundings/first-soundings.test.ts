@@ -25,15 +25,13 @@ vi.mock('../../../../../theme/components/front/first-soundings/live.tsx', () =>
 
 import { PAUSES } from '@tidemark/kit/drawing'
 
-import { RISE, SOUNDINGS }                                     from '../../../../../lib/shared/front/plate/schemas.ts'
-import { openerOf }                                            from '../../../../../lib/shared/site/routes.ts'
-import { FRONT_KEY, type Front }                               from '../../../../../lib/shared/site/content-schemas.ts'
-import { sounding }                                            from '../../../../../theme/components/front/first-soundings/rising.ts'
-import { type Site, built }                                    from '../../../../common/front/front.ts'
-import { asking, browser, holding, reloading, resizing, test } from '../../../../common/harness/mounting.ts'
-import * as staffing                                           from '../../../../common/front/staff.ts'
-
-reloading()
+import { RISE, SOUNDINGS }                          from '../../../../../lib/shared/front/plate/schemas.ts'
+import { openerOf }                                 from '../../../../../lib/shared/site/routes.ts'
+import { FRONT_KEY, type Front }                    from '../../../../../lib/shared/site/content-schemas.ts'
+import { sounding }                                 from '../../../../../theme/components/front/first-soundings/rising.ts'
+import { type Site, built }                         from '../../../../common/front/front.ts'
+import { asking, browser, holding, resizing, test } from '../../../../common/harness/mounting.ts'
+import * as staffing                                from '../../../../common/front/staff.ts'
 
 Object.assign(site, built())
 
