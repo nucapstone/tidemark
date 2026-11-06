@@ -1,7 +1,8 @@
 """
 Pins `Position`, covering the direction toward another position, the angle
-between the two whether they hold arrays or polars columns, and how that
-angle splits along and across a heading.
+between the two whether they hold arrays or polars columns, how that angle
+splits along and across a heading, and where each position lies on the unit
+sphere.
 """
 
 from math   import pi
@@ -143,3 +144,27 @@ def test_the_angle_between_two_columns_stays_within_polars():
     frame   = LazyFrame(schema=dict.fromkeys(columns._fields, Float64))
 
     assert "python_udf" not in frame.select(columns.separation(columns)).explain()
+
+
+@mark.parametrize(
+    ("latitude", "longitude", "vector"),
+    [
+        param(0.0, 0.0, (1.0, 0.0, 0.0), id="the prime meridian"),
+        param(0.0, 90.0, (0.0, 1.0, 0.0), id="90 degrees east"),
+        param(90.0, 0.0, (0.0, 0.0, 1.0), id="the north pole")
+    ]
+)
+def test_each_position_lies_on_the_unit_sphere_along_its_own_axis(
+    latitude  : float,
+    longitude : float,
+    vector    : tuple[float, float, float]
+):
+    """
+    Asserts that a position on the equator at the prime meridian, one at 90
+    degrees east, and the north pole each lie one unit along the axis named
+    for it.
+    """
+    assert Position(latitude, longitude).vectors[0] == approx(
+        vector,
+        abs = 1e-12
+    )

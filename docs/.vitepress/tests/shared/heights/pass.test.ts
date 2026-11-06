@@ -74,7 +74,7 @@ describe('the selection', () => {
     const open  = pass.selected({ ...pass.DEFAULTS, surfaces: pass.SURFACES })
     const coast = pass.selected({ ...pass.DEFAULTS, coast: 1000, surfaces: pass.SURFACES })
     expect(open.usable).toHaveLength(open.within.length)
-    expect(Math.min(...coast.usable.map(sample => Number(sample.coast)))).toBeGreaterThanOrEqual(1000)
+    expect(Math.min(...coast.usable.map(sample => sample.coast))).toBeGreaterThanOrEqual(1000)
     expect(coast.usable.length).toBeLessThan(open.usable.length)
   })
 

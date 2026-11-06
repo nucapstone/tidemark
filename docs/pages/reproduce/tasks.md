@@ -22,6 +22,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
+| `mise run data:fetch:coast` | `data:fetch:coast` | *Seed the OpenStreetMap coastline osmdata derives from the newest release carrying it, or fetch it and cut it to the box around every gauge, into `data/coast/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations and the USGS gauges from the newest release carrying each, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
@@ -112,22 +113,6 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 
 <!-- /tidemark-tasks-repo -->
-
-### Shipyard
-
-The `shipyard:` group serves every workflow's jobs from a developer's machine while the repository variable `SHIPYARD` reads `true`, each job on a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) in a fresh [Podman](https://podman.io/) container of an image built on GitHub's runner image, holding nothing of the machine's. `shipyard:install` turns on the pre-push hook, which starts `shipyard:serve` in the background with each push, and `shipyard:uninstall` turns it off. `shipyard:serve` polls the repository and mints a runner for each job it takes, at once for a run its own user started and after about 2 minutes for any other, inside a podman machine on macOS and a pod on Linux and WSL 2. It removes every runner and container it started however it stops, and it stops on its own once it has had nothing of its own to serve for 30 minutes or once git no longer reads the checkout it serves from. `shipyard:stop` drains the machine's serve, letting its runners finish their jobs, then holds the machine's lock while any command given after it runs, starting the drained serve again where its checkout remains, and `shipyard:retire` turns the hook off, drains the serve, and removes the variable and every runner the shipyard registered before the repository turns public. None takes an alias, since each acts on the repository on GitHub or on the machine.
-
-<!-- tidemark-tasks-shipyard -->
-
-| **Run** | **Task** | **What It Does** |
-|---|---|---|
-| `mise run shipyard:install` | `shipyard:install` | *Start shipyard:serve with each push from this clone* |
-| `mise run shipyard:retire` | `shipyard:retire` | *Stop serving, then delete SHIPYARD and every shipyard runner* |
-| `mise run shipyard:serve` | `shipyard:serve` | *Mint a just-in-time runner for each job queued for the shipyard* |
-| `mise run shipyard:stop` | `shipyard:stop` | *Drain shipyard:serve, holding its lock through any command given* |
-| `mise run shipyard:uninstall` | `shipyard:uninstall` | *Stop starting shipyard:serve with each push from this clone* |
-
-<!-- /tidemark-tasks-shipyard -->
 
 ### Site
 

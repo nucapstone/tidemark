@@ -1,13 +1,15 @@
 """
 Pins the `tidemark schedule` command, covering what it writes, what it
-reports under `--check`, and the status each mode exits with.
+reports under `--check`, the published release it declines to record, and
+the status each mode exits with.
 """
 
 from collections.abc    import Callable
 from common.cli         import invoke
+from common.releases    import Releasing
 from importlib.metadata import version
 from pathlib            import Path
-from pytest             import MonkeyPatch, fixture, mark
+from pytest             import MonkeyPatch, fixture, mark, param
 
 from tidemark.identity.terminal import relative
 from tidemark.pipeline.graph    import Graph
@@ -198,3 +200,84 @@ def test_the_schedule_check_names_each_recorded_part_the_store_lacks_before_comp
     ) == (
         1, True, True
     )
+
+
+@mark.parametrize(
+    "refused, code, said",
+    [
+        param(None, 1, f"would record release {version('tidemark')}", id="published"),
+        param("HTTP 401", 0, "is taken as unpublished", id="unlisted")
+    ]
+)
+@mark.usefixtures("handed")
+def test_the_schedule_command_declines_to_record_a_published_release(
+    code     : int,
+    recorded : Path,
+    refused  : str | None,
+    released : Releasing,
+    said     : str
+):
+    """
+    Asserts that a rebuild exits 1 before writing anything where the release
+    of the version the package carries has published, and goes on past a
+    notice where `gh` cannot list the releases.
+    """
+    released(refused=refused, skipped=(version("tidemark"),))
+    result = invoke("schedule")
+
+    assert (
+        result.code,
+        said in f"{result.reported} {result.unwrapped}",
+        recorded.exists()
+    ) == (
+        code, True, not code
+    )
+
+
+@mark.usefixtures("data", "scheduled")
+def test_the_schedule_check_fails_on_a_published_release_lacking_the_parts(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing
+):
+    """
+    Asserts that `tidemark schedule --check` exits 1 before computing
+    anything where the release `parts.json` records has published and the
+    record its tag holds names other parts, naming that release.
+    """
+    Origins(releases=frozendict({"schedule": "0.0.1"})).write()
+    tagged = Origins(
+        schedule = frozendict(
+            {
+                "l2/expert": Fingerprint(
+                    digests  = frozendict({"a.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    )
+    monkeypatch.setattr(Origins, "tagged", classmethod(lambda cls, tag: tagged))
+    monkeypatch.setattr(Schedule, "computed", None)
+    released(skipped=("0.0.1",))
+    result = invoke("schedule", "--check")
+
+    assert (result.code, "records release 0.0.1" in result.reported) == (1, True)
+
+
+@mark.usefixtures("data", "handed")
+def test_the_schedule_command_rebuilds_past_a_recorded_part_the_store_lacks():
+    """
+    Asserts that a rebuild writing the schedule goes on where `parts.json`
+    records a part the store lacks, which only `--check` fails on.
+    """
+    Origins(
+        schedule = frozendict(
+            {
+                "l2/expert": Fingerprint(
+                    digests  = frozendict({"absent.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+
+    assert invoke("schedule").code == 0

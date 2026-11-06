@@ -46,8 +46,8 @@ It sends the due date at noon UTC, because GitHub keeps only a calendar date for
 
 1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
-3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
-4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
+3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
+4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where the coastline, a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
 5. Runs `mise run data:schedule -- --check` and `mise run data:excerpt -- --check`, which rebuild the shipped schedule and the example pass from exactly the parts `parts.json` records against the store just packed, and stops where either fails
 6. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
 7. Replaces the draft's `site.tar`, where it carries one, with the `github-pages` artifact of the newest successful `🌊 Pages` run on the commit checked out, refusing before the draft changes where no run kept its site
@@ -89,7 +89,7 @@ The data step fetches from every source on the machine running the roll, so that
 | AVISO+ | `mise run data:login:aviso` | *The SWOT Level 3 fetch, for each pass no release carries* |
 | USGS | `mise run data:login:usgs`, optional | *The USGS gauges' fetch, whose key raises the hourly limit a `--refresh` of every whole record would otherwise spend* |
 
-NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
+osmdata, NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
 ### A Midweek Refresh
 
@@ -103,6 +103,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 | **Tar** | **Holds** | **Fetched By** |
 |---|---|---|
+| `coast.tar.zst` | *The cut of the OpenStreetMap coastline beside the `manifest.json` recording the day of the OpenStreetMap data osmdata derived it from* | `mise run data:fetch:coast` |
 | `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, its recorded monthly means, and its `revisions.json`* | `mise run data:fetch:gauges` |
 | `erddap.tar.zst` | *Each gauge's `manifest.json`, ranges, and `revisions.json` the NERACOOS ERDDAP serves* | `mise run data:fetch:gauges` |
 | `geoid.tar.zst` | *The GEOID18 grid beside its `manifest.json`* | `mise run data:fetch:geoid` |
@@ -137,6 +138,7 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|
+| `coast.tar.zst` | *OpenStreetMap's copyright page* | The Open Database License, as © OpenStreetMap contributors, with osmdata as the source |
 | `coops.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution, beside CO-OPS's caution on preliminary readings |
 | `erddap.tar.zst` | *The license each NERACOOS gauge dataset declares* | Free use and redistribution, not for legal use |
 | `geoid.tar.zst` | *PROJ's README for the grids it converted from NOAA's* | Public domain, produced by NGS |
@@ -161,7 +163,7 @@ Where a fetch lacks something a release could hold, and except under `--refresh`
 - A USGS gauge takes each range it lacks wherever it holds none or records another request, once the fetch has read its monitoring location, and a rerun then asks the USGS Water Data API only for the readings modified since the newest modification the release holds, since fetching a whole record sends the API many requests against its hourly limit on requests without a key
 - A SWOT file takes the part of each pass it lacks that began before the release was published, wherever its directory holds nothing yet or records the same fetch, and the Level 3 seed reads the release alone, needing no AVISO+ login
 - A NOAA station, a USGS gauge, and a SWOT file each add to their `revisions.json` every replacement the release's records that theirs lacks, and a SWOT file takes no part the listed file of its pass revises, as a release packed before AVISO reprocessed the pass holds
-- The GEOID18 grid and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records the same grid or a table from the same address
+- The OpenStreetMap coastline, the GEOID18 grid, and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records a cut from the same address to the same box, the same grid, or a table from the same address
 - Under `--release`, a fetch of the SWOT files or the NOAA stations seeds from the one release a tag or a day names and fetches nothing, which is how a replay seeds a clone of its tag, whereas the ERDDAP and USGS gauges stay out of that seed for the reason **[`tidemark fetch gauges`](https://tidemark.fyi/reproduce/commands#tidemark-fetch-gauges)** gives
 - The seed takes the tar, or each of its pieces once the one before is read, from `.cache/releases/`, downloading there what that folder lacks and checking each against the SHA-256 digest GitHub lists for it, reads them as one stream into a staging directory under `data/`, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
 - A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole, whereas a fetch under `--release` prints one failure line naming the release and exits 1
