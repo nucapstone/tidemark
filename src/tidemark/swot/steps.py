@@ -27,8 +27,8 @@ from tidemark.storage.store        import Snapshot
 from tidemark.swot.frames          import CoastFrame, CoastSchema, CountFrame, CountSchema, CrossingFrame
 from tidemark.swot.frames          import CrossingSchema, CycleFrame, CycleSchema, DistanceFrame, DistanceSchema
 from tidemark.swot.frames          import GroundTrackFrame, GroundTrackSchema, Half, LookFrame, LookSchema
-from tidemark.swot.frames          import PassHeightFrame, PassHeightSchema, PassSchema, SelectionFrame, SelectionSchema
-from tidemark.swot.frames          import TrackFrame
+from tidemark.swot.frames          import PassHeightFrame, PassHeightSchema, PassSchema, SampleSchema, SelectionFrame
+from tidemark.swot.frames          import SelectionSchema, TrackFrame
 from tidemark.swot.heights         import Gathered
 from tidemark.swot.samples         import Samples
 from tidemark.swot.schemas         import Reach, Subset
@@ -270,9 +270,9 @@ def coasts(
     km pixel holding it, over the samples within the search radius of the
     gauge, as `Samples.near` reads them.
 
-    Both distances are negative on the land side of their coast, so a
-    sample lies on different sides of the two where exactly one of them
-    is negative.
+    Both distances are negative on the land side of their coast, so a sample
+    lies on different sides of the two where `SampleSchema.landward` matches
+    exactly one of them.
 
     Args:
         config   : The settings naming the search radius.
@@ -292,7 +292,8 @@ def coasts(
             difference_p90    = difference.abs().quantile(0.9),
             samples           = col("time").len().cast(Int64),
             sides_differ      = (
-                (col("coastline_distance") < 0) != (col("distance_to_coast") < 0)
+                SampleSchema.landward("coastline_distance")
+                != SampleSchema.landward("distance_to_coast")
             ).mean()
         )
         .select(CoastSchema.columns())

@@ -525,8 +525,9 @@ class Coastline(Dated):
 
         Each distance is rounded to `DECIMALS` places, half to even as
         `numpy.round` rounds, which drops the digits below a millimeter
-        where one machine's floating-point arithmetic differs from
-        another's.
+        where one machine's floating-point arithmetic differs from another's
+        and keeps the sign, leaving a land-side distance within half a
+        millimeter of the coastline at `-0.0`.
         """
         return samples.with_columns(
             coastline_distance = fromiter(
