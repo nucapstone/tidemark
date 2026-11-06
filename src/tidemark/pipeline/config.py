@@ -504,7 +504,10 @@ class PipelineConfig(
 
     min_coast_distance_m: Meters = 0
     """
-    A distance in meters from the nearest coast, zero by default.
+    A distance in meters out to sea from the OpenStreetMap coastline that a
+    usable sample keeps, zero by default, which keeps every sample and
+    leaves to the Level 3 editing and the surface map the samples nearest
+    the coast.
     """
 
     min_samples: Annotated[int, Field(ge=2)] = 5

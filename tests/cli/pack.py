@@ -10,6 +10,7 @@ and the one tar a change to what it was packed from writes again.
 
 from collections.abc import Callable
 from common.cli      import CliRun, invoke
+from common.coast    import coasted
 from common.releases import CREDIT
 from common.series   import saved, saved_levels, whole_month
 from common.services import Answering, erddap_readings
@@ -39,6 +40,8 @@ from tidemark.swot.schemas      import Subset
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
 # data root, beneath the `CREDITS.md` each opens on.
 PACKED = {
+    "coast.tar.zst": ["coast/coastline.parquet", "coast/manifest.json"],
+
     "coops.tar.zst": [
         "gauges/NWLON_8418150/20250601T000000Z--20250701T000000Z.parquet",
         "gauges/NWLON_8418150/manifest.json"
@@ -80,13 +83,14 @@ def filled(
     monkeypatch : MonkeyPatch
 ) -> Store:
     """
-    Fills the data root with one month of the NOAA station at Portland, one
-    range of the Hohonu gauge at Bath and one of the USGS gauge at Gardiner,
-    the GEOID18 grid, NGL's table, and the manifest and one part of the
-    fetch of each Level 2 file and of the Level 3 file, the files each
-    source's tar packs, beside one file of the samples table, which no tar
-    packs, with the station catalog narrowed to those three gauges and the
-    command run from the folder holding it.
+    Fills the data root with the cut of the OpenStreetMap coastline, one
+    month of the NOAA station at Portland, one range of the Hohonu gauge
+    at Bath and one of the USGS gauge at Gardiner, the GEOID18 grid, NGL's
+    table, and the manifest and one part of the fetch of each Level 2 file
+    and of the Level 3 file, the files each source's tar packs, beside one
+    file of the samples table, which no tar packs, with the station catalog
+    narrowed to those three gauges and the command run from the folder
+    holding it.
 
     Returns:
         The store holding them.
@@ -102,6 +106,7 @@ def filled(
         portland,
         ("2025-06-01 00:00", 1.0, "v")
     )
+    coasted()
     saved(bath, readings=erddap_readings([0.2], [0]))
     saved(gardiner, readings=erddap_readings([0.3], [0]))
     for download in (GeoidGrid(), MidasTable()):

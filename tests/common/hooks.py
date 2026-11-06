@@ -115,14 +115,9 @@ class Command:
     def tasks(cls) -> dict[str, Self]:
         """
         Reads every inline task `.mise/config.toml` declares, keyed by its
-        name, leaving out a block carrying no `run`, which configures the
-        file task of its name rather than declaring one.
+        name.
         """
-        return {
-            name: cls(
-                task["run"]
-            ) for name, task in MISE["tasks"].items() if "run" in task
-        }
+        return {name: cls(task["run"]) for name, task in MISE["tasks"].items()}
 
 
 @dataclass(frozen=True)

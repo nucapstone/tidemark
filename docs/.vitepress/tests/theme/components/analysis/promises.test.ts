@@ -75,8 +75,8 @@ describe('the card an object shows', () => {
     const widget = promises()
     await widget.tick('samples')
     expect(widget.shown()[0]!.find('[data-step] > p').text())
-      .toBe('samples returns an object rather than a table, so the run checks nothing at this step, and heights '
-        + 'and selection are each checked instead.')
+      .toBe('samples returns an object rather than a table, so the run checks nothing at this step, and coasts, '
+        + 'heights, and selection are each checked instead.')
   })
 
   test('says only that the run checks nothing at an object some unchecked step reads', async () => {
