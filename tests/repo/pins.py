@@ -301,6 +301,16 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "pyproject.toml",
+                pattern     = r"swot/ODbL\.txt",
+                replacement = "swot/LICENSE.txt",
+                subject     = "license file"
+            ),
+            id = "parity-license-file-missing"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
                 pattern     = r'readme(\s+)= "[^"]+"',
                 replacement = r'readme\1= "LICENSE.md"',
                 subject     = "Python version"

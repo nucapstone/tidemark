@@ -23,6 +23,7 @@ Most of what a repository states about itself sits in more than one file, and a 
 - The authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`
 - The owners `.github/CODEOWNERS` assigns every path to are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
 - The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
+- Each pattern `license-files` names in `pyproject.toml` is held against the files it matches, so a license text the wheel ships cannot drop out of it unnoticed
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it
 - The runner image one job names is held against every other job's
