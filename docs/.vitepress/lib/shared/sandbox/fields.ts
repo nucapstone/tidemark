@@ -53,8 +53,8 @@ export const partsOf = (datum: Datum): number =>
 /**
  * The fields a visual's stamp opens on, meaning the commit the build read,
  * then the data file it reads at that commit, then the release `lineage.json`
- * records for that file, whose tars carry the parts it is rebuilt from, where
- * the file records one.
+ * records for that file, whose tars carry the parts or the service responses it
+ * is rebuilt from.
  *
  * Args:
  *   built  : Where the site's build stands.
@@ -75,12 +75,14 @@ export function fieldsOf(built: Provenance, visual: Stamped): Field[] {
     title : `${RENDERED}/${fed} as commit ${short} holds it`,
     word  : 'Data'
   } as const
-  const { release } = DATA[fed]
-  return release === null ? [commit, data] : [commit, data, {
+  const { release, responses } = DATA[fed]
+  const carried = responses > 0
+    ? `the ${responses.toLocaleString('en-US')} service responses`
+    : `the ${partsOf(fed).toLocaleString('en-US')} SWOT parts`
+  return [commit, data, {
     href  : `${built.repository}/releases/tag/${release}`,
     label : release,
-    title : `Release ${release}, whose tars carry the ${partsOf(fed).toLocaleString('en-US')} SWOT parts `
-          + `${fed} is rebuilt from`,
+    title : `Release ${release}, whose tars carry ${carried} ${fed} is rebuilt from`,
     word  : 'Release'
   }]
 }

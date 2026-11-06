@@ -1,7 +1,7 @@
 Usage: tidemark catalog [OPTIONS]
 
 Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata 
-API, the Hohonu dashboard, and the USGS Water Data API.                         
+API, and the USGS Water Data API.                                               
 
 A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88 offset from 
 its CO-OPS bench mark sheet, NGS's Data Explorer, and NOAA's VDatum, and a USGS 
@@ -9,14 +9,22 @@ gauge whose gage datum no survey set takes the altitude USGS records for it.
 
 A rebuild prints a notice line for each thing it could not read or settle,      
 naming the gauge, or the column the table lost, beside the reason, such as a    
-sensor type left unread, or a gauge left out of the table because its dataset id
-opens on a prefix no vendor is declared under. It closes on the folder it wrote 
-beside the time the command took, over a ledger naming the table, how many      
-stations it holds, and how many each service supplied.
+datum other than NAVD 88, or a gauge left out of the table because its dataset  
+id opens on a prefix no vendor is declared under. It closes on the folder it    
+wrote beside the time the command took, over a ledger naming the table, how many
+stations it holds, and how many each service supplied.                          
+
+A rebuild records each service's answers under data/gauges/catalog/ and writes  
+the answers it recorded and the release they ship in to parts.json beside the   
+schedule's and the example pass's. It stops first where that release is already 
+published, naming the mise run bump moving past it, as tidemark schedule does.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --check  Reads the same services without writing the table, prints every     │
-│          station the live answer adds, drops, or changes, with each gauge it │
-│          left out of the table among the added, and exits 1 where anything   │
-│          differs. [default: False]                                           │
+│ --check  Rebuilds the table from the answers parts.json records without      │
+│          writing anything, seeding any it lacks from the release parts.json  │
+│          names, asking no service and carrying each sensor type from the     │
+│          shipped table. It prints every station that rebuild adds, drops, or │
+│          changes, with each gauge it left out of the table among the added,  │
+│          and exits 1 where anything differs or an answer is missing.         │
+│          [default: False]                                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

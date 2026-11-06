@@ -25,7 +25,6 @@ from common.services     import (
     coops_throttled,
     erddap_dataset,
     erddap_info,
-    hohonu_page,
     ngs_mark,
     raised,
     usgs_feature,
@@ -66,7 +65,6 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
-    HohonuStation,
     Positioned,
     UsgsFetched,
     UsgsLocation,
@@ -400,10 +398,10 @@ def test_a_refused_request_raises_before_any_field_is_read(
     naming the status, rather than handing an error page to the record to
     read.
     """
-    answering(HohonuStation, Answered(status_code=status, text="<html>error</html>"))
+    answering(CoopsStation, Answered(status_code=status, text="<html>error</html>"))
 
     with raises(HTTPError, match=str(status)):
-        HohonuStation.from_station("hohonu-246")
+        CoopsStation.from_identifier("8419317")
 
 
 def test_a_coops_station_lists_the_pid_of_each_mark_its_sheet_publishes(
@@ -477,11 +475,6 @@ def test_a_coops_station_tied_to_navd_88_measures_no_offset(answering: Answering
             ),
             (-70.24416, 43.658054),
             id = "coops"
-        ),
-        param(
-            HohonuStation.model_validate(HohonuStation.payload(hohonu_page())),
-            (-68.6629, 44.154),
-            id = "hohonu"
         )
     ]
 )
@@ -612,58 +605,6 @@ def test_erddap_dataset_reads_the_one_state_named(
     assert dataset.in_maine == (expected == "ME")
 
 
-@mark.parametrize(
-    "sensors, expected",
-    [
-        param([{"sensor_type": "Ultrasonic"}], "ultrasonic", id="ultrasonic"),
-        param([{"sensor_type": "Radar"}], "radar", id="radar"),
-        param(
-            [{"sensor_type": "Radar"}, {"sensor_type": "Ultrasonic"}],
-            "radar",
-            id = "several"
-        ),
-        param([], None, id="none")
-    ]
-)
-def test_hohonu_station_reads_the_sensor_its_page_lists(
-    answering : Answering,
-    expected  : str | None,
-    sensors   : list[dict[str, str]]
-):
-    """
-    Asserts that a gauge's sensing technology comes out of the page
-    lowercased, that a page listing several sensors reports the first, and
-    that a page listing none reads as none rather than raising.
-    """
-    answering(HohonuStation, hohonu_page(sensors=sensors))
-
-    assert HohonuStation.from_station("hohonu-246").sensed == expected
-
-
-def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
-    """
-    Asserts that the distance between two records is the larger of the two
-    differences in degrees, read record to record rather than off the frame,
-    and that a record sits no distance from itself.
-    """
-    dataset = erddap_dataset(
-        identifier = "Hohonu_tide_X_ME",
-        latitude   = 43.8423,
-        longitude  = -69.64,
-        title      = "X, ME"
-    )
-
-    elsewhere = erddap_dataset(
-        identifier = "Hohonu_tide_X_ME",
-        latitude   = 43.8445,
-        longitude  = -69.6409,
-        title      = "X, ME"
-    )
-
-    assert dataset.apart_from(elsewhere) == approx(0.0022)
-    assert dataset.apart_from(dataset) == 0
-
-
 def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     """
     Asserts that a dataset whose information table names no water level is
@@ -689,7 +630,7 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     [
         param(CoopsLevels, coops_throttled(), id="the coops throttle"),
         param(ErddapRecord, Answered(status_code=429), id="an erddap 429"),
-        param(HohonuStation, Answered(status_code=503), id="a hohonu 503")
+        param(CoopsRoster, Answered(status_code=503), id="a coops 503")
     ]
 )
 def test_a_refused_request_is_sent_again_once_its_host_reopens_ten_times_at_most(
@@ -952,8 +893,7 @@ def test_every_field_a_record_declares_carries_a_description(record: type[BaseMo
         param(ErddapDataset, "longitude", "minLongitude", id="erddap-longitude"),
         param(ErddapDataset, "title", "dataset's title", id="erddap-title"),
         param(ErddapVariables, "columns", "columnNames", id="erddap-columns"),
-        param(ErddapVariables, "rows", "in the order", id="erddap-rows"),
-        param(HohonuStation, "sensors", "installation_sensors", id="hohonu-sensors")
+        param(ErddapVariables, "rows", "in the order", id="erddap-rows")
     ]
 )
 def test_each_description_sits_on_the_field_it_documents(
@@ -1167,17 +1107,6 @@ def test_the_usgs_key_reaches_no_other_host(
 
     assert elsewhere
     assert all(UsgsLogin.header not in sent.headers for sent in elsewhere)
-
-
-def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
-    """
-    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
-    naming the address, rather than failing later on an empty body.
-    """
-    answering(HohonuStation, hohonu_page(embedded=False))
-
-    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
-        HohonuStation.from_station("hohonu-246")
 
 
 def test_a_malformed_netrc_fails_a_usgs_request_naming_the_file(
@@ -1533,11 +1462,9 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
         CoopsRoster, coops_listing(("8418150", "ME"))
     )
     answering(CoopsStation, coops_station())
-    answering(HohonuStation, hohonu_page())
 
     CoopsRoster.from_service()
     CoopsStation.from_identifier("8419317")
-    HohonuStation.from_station("hohonu-246")
 
     assert answering.calls(CoopsRoster) == [{
         "timeout": 60,
@@ -1549,9 +1476,6 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
         "units"  : "metric"
     }
     assert answering.calls(CoopsStation)[0]["url"].endswith("/stations/8419317.json")
-    assert answering.calls(
-        HohonuStation
-    )[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
 @mark.parametrize(
@@ -1630,12 +1554,11 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
 def test_the_session_carries_this_project_in_its_user_agent():
     """
     Asserts that the session every record's requests share on one thread
-    identifies this project, which the Hohonu dashboard needs, since it
-    refuses the `User-Agent` a bare Python client sends, and that every
-    record reads the same session rather than opening one of its own.
+    identifies this project, and that every record reads the same session
+    rather than opening one of its own.
     """
-    assert CoopsRoster.connection() is HohonuStation.connection()
-    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+    assert CoopsRoster.connection() is ErddapRecord.connection()
+    assert "tidemark" in ErddapRecord.connection().headers["User-Agent"]
 
 
 def test_the_session_is_one_per_thread():

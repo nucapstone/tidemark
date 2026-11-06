@@ -156,7 +156,9 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
         "tidemark.fyi/methods/schedule"
     ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)
-    assert Origins.shipped().schedule.keys() == {Origins.folder(Schedule.parts())}
+    assert Origins.shipped().schedule.keys() == {
+        Origins.folder("schedule", Schedule.parts())
+    }
     assert Origins.shipped().releases == {"schedule": version("tidemark")}
 
 
@@ -183,7 +185,7 @@ def test_the_schedule_check_names_each_recorded_part_the_store_lacks_before_comp
     Origins(
         schedule = frozendict(
             {
-                Origins.folder(Schedule.parts()): Fingerprint(
+                Origins.folder("schedule", Schedule.parts()): Fingerprint(
                     digests  = frozendict({"absent.nc": "0" * 64}),
                     manifest = None
                 )

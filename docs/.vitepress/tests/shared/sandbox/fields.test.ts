@@ -17,9 +17,9 @@ const MIDWEEK = { ...built, release: '99.0.0' }
 
 describe('the fields a stamp opens on', () => {
   it.each([
-    { key: 'catalog', words: ['Commit', 'Data']            },
+    { key: 'catalog', words: ['Commit', 'Data', 'Release'] },
     { key: 'ring',    words: ['Commit', 'Data', 'Release'] }
-  ])('names $words for $key, the release only where its file records one', ({ key, words }) => {
+  ])('names $words for $key, the release its file records', ({ key, words }) => {
     expect(fields.fieldsOf(built, visual(key)).map(field => field.word)).toStrictEqual(words)
   })
 
@@ -41,15 +41,19 @@ describe('the fields a stamp opens on', () => {
     expect(fields.fieldsOf(MIDWEEK, visual(key)).at(-1)).toStrictEqual({
       href  : `${built.repository}/releases/tag/${release}`,
       label : release,
-      title : `Release ${release}, whose tars carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts `
-            + `${file} is rebuilt from`,
+      title : `Release ${release}, whose tars carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} is rebuilt from`,
       word  : 'Release'
     })
   })
 
-  it('links no release for a file fed by no parts while the build’s version has moved on', () => {
-    expect([DATA['stations.json'].release, fields.fieldsOf(MIDWEEK, visual('catalog')).map(field => field.word)])
-      .toStrictEqual([null, ['Commit', 'Data']])
+  it('names the service responses a file fed by no parts is rebuilt from', () => {
+    const { release, responses } = DATA['stations.json']
+    expect(fields.fieldsOf(MIDWEEK, visual('catalog')).at(-1)).toStrictEqual({
+      href  : `${built.repository}/releases/tag/${release}`,
+      label : release,
+      title : `Release ${release}, whose tars carry the ${responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
+      word  : 'Release'
+    })
   })
 
   it('names the file a release’s parts rebuild ahead of any other a visual reads', () => {

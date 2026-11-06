@@ -1961,7 +1961,7 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     Origins(
         schedule = frozendict(
             {
-                Origins.folder(subsets[0]): Fingerprint(
+                Origins.folder("schedule", subsets[0]): Fingerprint(
                     digests  = frozendict(recorded_digests),
                     manifest = None
                 )

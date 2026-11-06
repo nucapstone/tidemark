@@ -453,13 +453,6 @@ class StationSchema(TableSchema):
         ),
         metadata = NOAA
     )
-    hohonu: str = optional(
-        description = (
-            "The Hohonu dashboard station the sensor type is read from, which stays "
-            "empty where a gauge has none"
-        ),
-        metadata = SUPPLIED
-    )
     latitude: float = Field(
         description = "Where the gauge sits in degrees north, inside Maine's extent",
         in_range    = LATITUDE,
@@ -522,10 +515,10 @@ class StationSchema(TableSchema):
     sensor: str = optional(
         description = (
             "How the gauge measures the distance to the water, by ultrasound or by "
-            "radar, which stays empty where the Hohonu dashboard names no sensor"
+            "radar, which stays empty where no source states it"
         ),
         isin     = ["radar", "ultrasonic"],
-        metadata = {"source": "The Hohonu dashboard"}
+        metadata = SUPPLIED
     )
     sensor_navd88_m: float = survey(
         holds = "The surveyed elevation of the sensor in meters above NAVD 88"

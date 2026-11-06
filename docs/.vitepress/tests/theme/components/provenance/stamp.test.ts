@@ -71,7 +71,7 @@ describe('a visual’s stamp', () => {
   })
 
   test.each([
-    { fields: 2, key: 'catalog' },
+    { fields: 3, key: 'catalog' },
     { fields: 3, key: 'ring'    }
   ])('opens on $fields fields for $key, each a word over a link where it can be read', ({ fields, key }) => {
     const links = figured(key, table).findAll('[data-stamp] [role=group] a').map(link => link.attributes('href'))

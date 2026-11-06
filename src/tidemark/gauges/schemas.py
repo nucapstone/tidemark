@@ -4,14 +4,13 @@ read, covering the dataset listing the NERACOOS ERDDAP publishes about
 its own holdings and the information table it keeps for each dataset, the
 station listing and the single-station response the NOAA CO-OPS metadata
 API returns, the inventory of each NOAA station's readings and the water
-levels its Data API answers with, and the page the Hohonu dashboard renders
-for a gauge, beside the monitoring locations, the gage height series
-metadata, and the pages of gage heights the USGS Water Data API answers
-with. Each record carries the request that returns it and reads the values
-the catalog stores out of its own fields through a property. `tidemark
-catalog` and the `data:catalog` task make those requests when they rebuild
-`stations.parquet`, reading the monitoring locations among them, and
-`tidemark fetch gauges` reads the information table, the inventory, the
+levels its Data API answers with, beside the monitoring locations, the gage
+height series metadata, and the pages of gage heights the USGS Water Data
+API answers with. Each record carries the request that returns it and reads
+the values the catalog stores out of its own fields through a property.
+`tidemark catalog` and the `data:catalog` task make those requests when they
+rebuild `stations.parquet`, reading the monitoring locations among them,
+and `tidemark fetch gauges` reads the information table, the inventory, the
 water levels, and the gage heights.
 """
 
@@ -21,11 +20,11 @@ from erddapy         import ERDDAP
 from functools       import cache, cached_property, partial
 from http            import HTTPStatus
 from io              import StringIO
+from json            import dumps
 from netrc           import NetrcParseError
 from operator        import call
 from polars          import DataFrame, Float64, List, String, col, concat, datetime_ranges, read_csv
 from pydantic        import AliasPath, AwareDatetime, BeforeValidator, Field, field_validator
-from pydantic_core   import from_json
 from requests        import HTTPError, RequestException, Response, Session
 from tenacity        import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 from turbohtml       import parse
@@ -236,17 +235,6 @@ class ErddapRecord(Fetched):
         return ERDDAP(protocol="tabledap", server=cls.service)
 
 
-class HohonuSensor(Retrieved):
-    """
-    One water level sensor the Hohonu dashboard lists against a gauge.
-    """
-
-    sensor_type: str
-    """
-    How this sensor measures the water, in the dashboard's own wording.
-    """
-
-
 class Positioned(Retrieved):
     """
     A record naming where its gauge sits.
@@ -281,18 +269,6 @@ class Positioned(Retrieved):
             and the order every pair in this package takes.
         """
         return self.longitude, self.latitude
-
-    def apart_from(self, other: Positioned) -> float:
-        """
-        Measures how far `other` sits from this record.
-
-        Returns:
-            The larger of the difference in latitude and the difference in
-            longitude, in degrees.
-        """
-        return max(
-            abs(mine - given) for mine, given in zip(self.position, other.position)
-        )
 
 
 class UsgsFetched(Fetched):
@@ -945,67 +921,30 @@ class ErddapVariables(ErddapRecord):
         """
         return cls.fetched(f"/info/{identifier}/index.json")
 
-
-class HohonuStation(Fetched, Positioned):
-    """
-    One gauge's sensors and position as the Hohonu dashboard holds them,
-    which is the only public source naming whether a gauge measures by
-    ultrasound or by radar.
-    """
-
-    service: ClassVar[str] = "https://dashboard.hohonu.io/station"
-
-    sensors: list[HohonuSensor] = Field(validation_alias="installation_sensors")
-    """
-    Every sensor installed at the gauge, which the page data spells
-    `installation_sensors`.
-    """
-
-    @property
-    def sensed(self) -> str | None:
-        """
-        Reads the sensing technology off the first sensor the page lists.
-
-        Returns:
-            That technology lowercased, or `None` where the page lists no
-            sensor at all.
-        """
-        return self.sensors[0].sensor_type.lower() if self.sensors else None
-
     @classmethod
-    def from_station(cls, station: str) -> Self:
+    def settled(cls, response: Response) -> bytes:
         """
-        Asks the dashboard for one gauge's page, where `station` is named as
-        `hohonu-<number>`.
+        Reads the information table without its `actual_range` rows,
+        which move with each reading past a variable's extremes, or its
+        `ancillary_variables` rows, whose words move between answers.
 
         Returns:
-            The record that page renders.
+            The table as JSON, every other row as the server sent it.
         """
-        return cls.fetched(f"/{station}/x")
+        answer = response.json()
+        table  = answer["table"]
+        named  = table["columnNames"].index("Attribute Name")
 
-    @classmethod
-    def payload(cls, response: Response) -> dict[str, object]:
-        """
-        Reads the `station` block under `props.pageProps` in the page's
-        `__NEXT_DATA__` element, which is where Next.js writes the data
-        behind every page it renders.
-
-        Returns:
-            The values that block carries, in place of the JSON body every
-            other service answers with.
-
-        Raises:
-            ValueError: When the page carries no such element, naming the
-                        address rather than failing later on an empty body.
-        """
-        embedded = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
-
-        if not embedded:
-            raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
-
-        return from_json(
-            embedded.partition("</script>")[0]
-        )["props"]["pageProps"]["station"]
+        return dumps(
+            answer | {
+                "table": table | {
+                    "rows": [row for row in table["rows"] if row[named] not in {
+                        "actual_range", "ancillary_variables"
+                    }]
+                }
+            },
+            indent = 2
+        ).encode()
 
 
 class UsgsLocation(UsgsFetched, Positioned):
@@ -1318,6 +1257,8 @@ class CoopsStation(CoopsRecord, Positioned):
     marks or datums as none.
     """
 
+    moving: ClassVar[frozenset[str]] = frozenset({"self"})
+
     accepted: Accepted = Field(
         validation_alias = AliasPath("stations", 0, "datums", "accepted")
     )
@@ -1600,6 +1541,8 @@ class UsgsLocations(UsgsFetched):
     `monitoring-locations` collection.
     """
 
+    moving: ClassVar[frozenset[str]] = frozenset({"timeStamp"})
+
     locations: list[UsgsLocation] = Field(validation_alias="features")
     """
     Every location the box holds, which the collection lists as `features`.
@@ -1643,3 +1586,4 @@ class UsgsLocations(UsgsFetched):
                 )
             )
         )
+

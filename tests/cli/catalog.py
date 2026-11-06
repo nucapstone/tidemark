@@ -1,23 +1,33 @@
 """
-Pins the `tidemark catalog` command, covering what it writes, what it
-reports under `--check`, and the status each mode exits with.
+Pins the `tidemark catalog` command, covering what it writes and records,
+what it reports under `--check` from the answers it recorded, and the status
+each mode exits with.
 """
 
-from collections.abc import Callable
-from common.cli      import Step, invoke
-from pathlib         import Path
-from polars          import DataFrame, col, read_parquet
-from pytest          import MonkeyPatch, fixture, mark
+from collections.abc    import Callable
+from common.cli         import Step, invoke
+from common.releases    import Releasing, viewed
+from importlib.metadata import version
+from pathlib            import Path
+from polars             import DataFrame, col, read_parquet
+from pytest             import MonkeyPatch, fixture, mark
 
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import COOPS, KEY, StationSchema
-from tidemark.identity.terminal import Notice, Unit, relative
+from tidemark.gauges.catalog      import Catalog
+from tidemark.gauges.frames       import COOPS, KEY, StationSchema
+from tidemark.gauges.responses    import Responses
+from tidemark.identity.terminal   import Notice, Unit, relative
+from tidemark.services.exceptions import Unrecorded
+from tidemark.services.schemas    import Fetched
+from tidemark.services.tapes      import Tape
+from tidemark.storage.releases    import Pack
+from tidemark.storage.store       import Store
+from tidemark.swot.origins        import Origins
 
 type Assembling = Callable[[Catalog], None]
 
 
 @fixture
-def assembling(monkeypatch: MonkeyPatch) -> Assembling:
+def assembling(data: object, monkeypatch: MonkeyPatch, recorded: Path) -> Assembling:
     """
     Hands a test the means to pose what a rebuild would return, without a
     request reaching any service, through one read handed to the bar the
@@ -27,16 +37,17 @@ def assembling(monkeypatch: MonkeyPatch) -> Assembling:
         A function pointing `Catalog.assembled` at the catalog it is
         given.
     """
-    def point(live: Catalog):
+    def point(table: Catalog):
         """
-        Points `Catalog.assembled` at `live`, once `track` has handed over
+        Points `Catalog.assembled` at `table`, once `track` has handed over
         the one read.
         """
         monkeypatch.setattr(
             Catalog,
             "assembled",
             classmethod(
-                lambda cls, shipped=None, track=iter: [*track(["read"]), live][-1]
+                lambda cls, shipped=None, track=iter:
+                    [*track(["read"]), table][-1]
             )
         )
 
@@ -70,6 +81,156 @@ def test_catalog_command_exits_on_whether_the_table_matches(
     assembling(Catalog(stations=stations.slice(dropped)))
 
     assert invoke("catalog", "--check").code == expected
+
+
+@mark.usefixtures("data", "recorded", "shipped")
+def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording_one(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a check rebuilds under a replaying tape, and a rebuild
+    under a recording tape.
+    """
+    seen = []
+
+    def asked(cls: type, shipped: object = None, *, track: object) -> Catalog:
+        """
+        Notes whether the tape open replays, returning the table.
+        """
+        seen.append(Fetched.tape.replaying)
+
+        return shipped
+
+    monkeypatch.setattr(Catalog, "assembled", classmethod(asked))
+    invoke("catalog", "--check")
+    invoke("catalog")
+
+    assert seen == [True, False]
+
+
+@mark.usefixtures("data", "recorded", "shipped")
+def test_a_check_fails_on_a_request_the_answers_hold_nothing_for(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a check whose rebuild asks an address the answers do not
+    hold exits 1 on a line naming the address and the rebuild, as before any
+    rebuild has recorded one.
+    """
+    def asked(cls: type, shipped: object = None, *, track: object):
+        """
+        Raises as a replay holding no answer for the address raises.
+        """
+        raise Unrecorded("https://service.test/asked")
+
+    monkeypatch.setattr(Catalog, "assembled", classmethod(asked))
+
+    result = invoke("catalog", "--check")
+
+    assert result.code == 1
+    assert result.refused.endswith(
+        "holds no answer for https://service.test/asked · mise run data:catalog"
+    )
+
+
+def test_a_check_fails_on_an_answer_the_store_holds_in_other_bytes(
+    assembling : Assembling,
+    shipped    : Path,
+    stations   : DataFrame
+):
+    """
+    Asserts that a check stops before it reads anything where an answer the
+    record names differs from the one the store holds, naming the rebuild.
+    """
+    assembling(Catalog(stations=stations))
+    invoke("catalog")
+    (Responses().directory / Tape.index).write_text("{}", encoding="utf-8")
+
+    result = invoke("catalog", "--check")
+
+    assert (result.code, "mise run data:catalog" in result.refused) == (1, True)
+
+
+def test_a_check_seeds_the_answers_it_lacks_and_reads_them_back(
+    assembling : Assembling,
+    release    : Releasing,
+    shipped    : Path,
+    stations   : DataFrame,
+    tmp_path   : Path
+):
+    """
+    Asserts that a check missing the answers the record names seeds them
+    from the release the record names, then passes, as a clone holding no
+    `data/` does.
+    """
+    assembling(Catalog(stations=stations))
+    responses = Responses()
+    invoke("catalog")
+    tar = Pack.CATALOG.write(
+        responses.files,
+        credits   = "",
+        directory = tmp_path / "tars",
+        root      = Store().root
+    )
+    responses.directory.rename(tmp_path / "moved")
+    named = Origins.shipped().releases["catalog"]
+    release(carried={Pack.CATALOG: tar}, skipped=())
+    release.fp.register(
+        ["gh", "release", "view", named, release.fp.any()],
+        occurrences = 2,
+        stdout      = viewed(
+            carried = {Pack.CATALOG: tar},
+            days    = 2,
+            digest  = None,
+            tag     = named
+        )
+    )
+
+    assert invoke("catalog", "--check").code == 0
+    assert Origins.shipped().lacking("catalog") == {}
+
+
+def test_a_rebuild_declines_a_release_already_published(
+    assembling : Assembling,
+    release    : Releasing,
+    shipped    : Path,
+    stations   : DataFrame
+):
+    """
+    Asserts that a rebuild whose answers would record a published release
+    fails before it reads any service, writing nothing.
+    """
+    release(skipped=(version("tidemark"),))
+    before = shipped.read_bytes()
+    assembling(Catalog(stations=stations.slice(1)))
+
+    result = invoke("catalog")
+
+    assert (result.code, "whose tars lack" in result.refused) == (1, True)
+    assert (shipped.read_bytes(), Origins.shipped()) == (before, Origins())
+
+
+def test_a_rebuild_records_the_answers_and_the_release_they_ship_in(
+    assembling : Assembling,
+    shipped    : Path,
+    stations   : DataFrame
+):
+    """
+    Asserts that a rebuild records the fingerprint of the answers it kept
+    under `catalog`, beside the version of the package, and that a check
+    then finds every answer it recorded in the store.
+    """
+    assembling(Catalog(stations=stations))
+
+    assert invoke("catalog").code == 0
+
+    kept = Origins.shipped()
+
+    assert (kept.catalog["catalog"], kept.releases["catalog"]) == (
+        Responses().fingerprint,
+        version("tidemark")
+    )
+    assert kept.lacking("catalog") == {}
 
 
 def test_catalog_command_checks_a_gauge_it_left_out_as_drift(
@@ -125,7 +286,7 @@ def test_catalog_command_reports_every_notice_above_the_drift(
         Catalog(
             notices = [Notice(
                 item   = "Greenstream_tide_ME_BKS",
-                reason = "no Hohonu station"
+                reason = "names no datum rather than NAVD 88"
             )],
             stations = stations.slice(1)
         )
@@ -134,7 +295,7 @@ def test_catalog_command_reports_every_notice_above_the_drift(
 
     assert result.code == 1
     assert result.output.splitlines() == [
-        "   Notice ▌ Greenstream_tide_ME_BKS no Hohonu station",
+        "   Notice ▌ Greenstream_tide_ME_BKS names no datum rather than NAVD 88",
         f"{stations[KEY][0]} is in the table and absent from the services"
     ]
 

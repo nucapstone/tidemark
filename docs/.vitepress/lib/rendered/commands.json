@@ -42,7 +42,7 @@
             "name": "tidemark catalog",
 
             "summary":
-                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.",
+                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.",
 
             "usage": "tidemark catalog [OPTIONS]",
 
@@ -51,7 +51,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs.",
+                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,

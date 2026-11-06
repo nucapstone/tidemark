@@ -116,11 +116,10 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], the "
-            "Hohonu dashboard[^hohonu2026], and the USGS Water Data API[^usgs1994]",
+            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the "
+            "USGS Water Data API[^usgs1994]",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
-            "with the NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS "
-            "Water Data API",
+            "with the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API",
             id = "shipped"
         ),
         param(
@@ -207,7 +206,6 @@ def test_each_kind_of_data_runs_its_check_or_its_login_and_fetch(
     "key, runs",
     [
         param("ERDDAP", ["mise run data:fetch:gauges"], id="fetched"),
-        param("Hohonu", ["mise run data:catalog -- --check"], id="rebuilt"),
         param(
             "PO.DAAC",
             ["mise run data:login:earthdata", "mise run data:fetch:swot"],
@@ -220,14 +218,13 @@ def test_each_kind_of_data_runs_its_check_or_its_login_and_fetch(
         )
     ]
 )
-def test_each_service_runs_its_login_and_the_fetch_reading_it_or_a_check(
+def test_each_service_runs_its_login_and_the_fetch_reading_it(
     key  : str,
     runs : list[str]
 ):
     """
     Asserts the commands that read a service are its login and the fetch
-    given the word that reads from it, for data a fetch reads from it, or
-    the check of the data the package builds from it where none is fetched.
+    given the word that reads from it.
     """
     [publisher] = [one for one in SHIPPED.publishers if one.key == key]
 
@@ -525,7 +522,7 @@ def test_the_index_names_each_table_by_a_heading_its_page_carries(table: dict):
             ["station", "cycle_number", "pass_number"],
             id = "looks"
         ),
-        param("the-station-table", 30, ["station"], id="station-table"),
+        param("the-station-table", 29, ["station"], id="station-table"),
         param("means-parquet", 2, [], id="means")
     ]
 )
@@ -653,8 +650,8 @@ def test_the_services_table_links_each_record_beside_where_its_service_documents
     rows = Table.read(SHIPPED.services).rows
 
     assert [row[0] for row in rows] == [
-        "The NERACOOS ERDDAP", "NOAA CO-OPS", "The Hohonu dashboard",
-        "The USGS Water Data API", "PO.DAAC", "AVISO"
+        "The NERACOOS ERDDAP", "NOAA CO-OPS", "The USGS Water Data API",
+        "PO.DAAC", "AVISO"
     ]
     assert [row[1] for row in rows] == [
         ", ".join(

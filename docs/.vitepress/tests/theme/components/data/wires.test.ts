@@ -24,7 +24,6 @@ const LAID: Readonly<Record<string, DOMRect>> = {
   '[data-node="AVISO"]'                             : new DOMRect(480, 200, 60, 20),
   '[data-node="CO-OPS"]'                            : new DOMRect(100, 200, 60, 20),
   '[data-node="ERDDAP"]'                            : new DOMRect(20, 200, 60, 20),
-  '[data-node="Hohonu"]'                            : new DOMRect(180, 200, 60, 20),
   '[data-node="PO.DAAC"]'                           : new DOMRect(400, 200, 60, 20),
   '[data-node="USGS"]'                              : new DOMRect(240, 200, 40, 20)
 }
@@ -53,8 +52,7 @@ describe('the wires into a place', () => {
   it('spreads the ports of several services across the tile’s top in the order the services stand', () => {
     expect(fed('catalog', at(), false).map(wire => [wire.from, wire.port])).toStrictEqual([
       ['ERDDAP', [180, 320]],
-      ['CO-OPS', [193.33333333333334, 320]],
-      ['Hohonu', [206.66666666666666, 320]],
+      ['CO-OPS', [200, 320]],
       ['USGS', [220, 320]]
     ])
   })
@@ -72,7 +70,7 @@ describe('the wires into a place', () => {
 
 describe('the wires into a place on a phone', () => {
   it('leaves every wire of a phone’s column from its side’s row of chips to the shelf’s edge, and runs a place’s wire straight down', () => {
-    expect(fed('catalog', at(), true).map(wire => wire.port)).toStrictEqual([[200, 300], [200, 300], [200, 300], [200, 300]])
+    expect(fed('catalog', at(), true).map(wire => wire.port)).toStrictEqual([[200, 300], [200, 300], [200, 300]])
     expect(fed('schedule', at(), true)[0]!.d).toBe('M350 440 L350 320')
   })
 
@@ -103,7 +101,7 @@ describe('the traces from an instrument', () => {
   })
 
   it('runs every trace of a phone’s column to its side’s row of chips', () => {
-    expect(traced(CHAINS[0]!, at(), true).map(wire => wire.d.split(' ').at(-1))).toStrictEqual(['160', '160', '160', '160'])
+    expect(traced(CHAINS[0]!, at(), true).map(wire => wire.d.split(' ').at(-1))).toStrictEqual(['160', '160', '160'])
   })
 
   it('draws no trace from an instrument the stage has not drawn, nor to a service it has not', () => {

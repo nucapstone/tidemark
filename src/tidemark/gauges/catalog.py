@@ -29,7 +29,6 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapVariables,
     Fetched,
-    HohonuStation,
     UsgsLocations
 )
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Series, UsgsSeries
@@ -288,12 +287,6 @@ class Catalog(BaseModel, extra="forbid"):
           then reads as empty
         - A gauge written from the ERDDAP naming a datum other than NAVD 88
           for its water level, or naming none at all
-        - A gauge the shipped table maps to no Hohonu station, so its
-          sensor type stays unread
-        - A gauge whose Hohonu page lists no sensor at all
-        - A gauge the two services place more than a thousandth of a
-          degree apart, which is about 111 meters from north to south and
-          about 80 meters from east to west at these latitudes
         - A USGS gauge that no single USGS monitoring location on a tidal
           stream or an estuary sits within a thousandth of a degree of, so
           its `usgs_id` stays empty
@@ -306,6 +299,11 @@ class Catalog(BaseModel, extra="forbid"):
         the stations NOAA still operates. The two listings are read at once,
         and once both answer, every gauge and every station is read at once,
         each through `Fetched.sent`, each thread through its own session.
+
+        Args:
+            shipped : The table a rebuild replaces, or the one the package
+                      ships where it names none.
+            track   : Hands over each read as it answers.
 
         Returns:
             The table a rebuild would ship, beside the notices it
@@ -422,11 +420,10 @@ class Catalog(BaseModel, extra="forbid"):
         """
         Builds the row `dataset` contributes to the catalog.
 
-        The row carries forward every column no service publishes, read out
-        of this catalog's own table under the gauge's dataset id, takes its
-        sensor type from the Hohonu station that the `hohonu` column names,
-        takes its vertical datum from the attribute the ERDDAP publishes on
-        the dataset's own water level variable, and, for a USGS gauge, takes
+        The row carries forward every column no service publishes, read
+        out of this catalog's own table under the gauge's dataset id, takes
+        its vertical datum from the attribute the ERDDAP publishes on the
+        dataset's own water level variable, and, for a USGS gauge, takes
         its `usgs_id` and its NAVD 88 offset from the monitoring location
         `read_usgs` finds.
 
@@ -447,7 +444,6 @@ class Catalog(BaseModel, extra="forbid"):
         datum     = variables.datum
 
         row["datum"] = Datum.from_listed(datum)
-        mapped       = row["hohonu"]
         notices      = [] if variables.on_navd88 else [
             Notice(
                 item   = dataset.identifier,
@@ -462,36 +458,6 @@ class Catalog(BaseModel, extra="forbid"):
             located, unlocated = self.read_usgs(dataset)
             row               |= located
             notices           += unlocated
-
-        if mapped is None:
-            return row, [
-                *notices,
-                Notice(
-                    item   = dataset.identifier,
-                    reason = "no Hohonu station, sensor unread"
-                )
-            ]
-
-        reading = HohonuStation.from_station(mapped)
-        sensed  = reading.sensed
-
-        row["sensor"] = sensed
-
-        if sensed is None:
-            notices.append(
-                Notice(item=dataset.identifier, reason=f"no sensor type from {mapped}")
-            )
-        if dataset.apart_from(reading) > dataset.tolerance:
-            notices.append(
-                Notice(
-                    item   = dataset.identifier,
-                    reason = (
-                        f"{mapped} places it at {reading.latitude:.4f},"
-                        f"{reading.longitude:.4f}, not {dataset.latitude:.4f},"
-                        f"{dataset.longitude:.4f}"
-                    )
-                )
-            )
 
         return row, notices
 

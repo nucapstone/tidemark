@@ -144,9 +144,10 @@ def test_the_lineage_of_a_file_no_step_computes_names_no_step_and_no_part():
     )
 
     assert lineage.document["stations.json"] == {
-        "command" : "catalog",
-        "release" : None,
-        "parts"   : {},
-        "steps"   : [],
-        "tables"  : ["src/tidemark/gauges/stations.parquet"]
+        "command"   : "catalog",
+        "release"   : None,
+        "responses" : 0,
+        "parts"     : {},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/gauges/stations.parquet"]
     }

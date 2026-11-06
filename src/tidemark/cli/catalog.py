@@ -1,19 +1,25 @@
 """
-Rebuilds the station catalog, or reports how far the live answer has drifted
-from the table the package ships. The `data:catalog` task runs this command.
+Rebuilds the station catalog, recording the answers it reads, or rebuilds
+it again from the answers the last rebuild recorded and reports how far
+that reads from the table the package ships. The `data:catalog` task runs
+this command.
 """
 
 from functools import partial
 
-from tidemark.cli.screen        import screen
-from tidemark.gauges.catalog    import Catalog
-from tidemark.identity.terminal import Guide, Unit
+from tidemark.cli.fetch           import seeding
+from tidemark.cli.screen          import screen
+from tidemark.gauges.catalog      import Catalog
+from tidemark.gauges.responses    import Responses
+from tidemark.identity.terminal   import Guide, Unit
+from tidemark.services.exceptions import Unrecorded
+from tidemark.swot.origins        import Origins
 
 
 def catalog(*, check: bool = False) -> int:
     """
     Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS
-    metadata API, the Hohonu dashboard, and the USGS Water Data API.
+    metadata API, and the USGS Water Data API.
 
     A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88
     offset from its CO-OPS bench mark sheet, NGS's Data Explorer, and
@@ -22,17 +28,26 @@ def catalog(*, check: bool = False) -> int:
 
     A rebuild prints a notice line for each thing it could not read or
     settle, naming the gauge, or the column the table lost, beside the
-    reason, such as a sensor type left unread, or a gauge left out of the
+    reason, such as a datum other than NAVD 88, or a gauge left out of the
     table because its dataset id opens on a prefix no vendor is declared
     under. It closes on the folder it wrote beside the time the command
     took, over a ledger naming the table, how many stations it holds, and
     how many each service supplied.
 
+    A rebuild records each service's answers under `data/gauges/catalog/`
+    and writes the answers it recorded and the release they ship in to
+    `parts.json` beside the schedule's and the example pass's. It stops
+    first where that release is already published, naming the `mise run
+    bump` moving past it, as `tidemark schedule` does.
+
     Args:
-        check: Reads the same services without writing the table, prints
-               every station the live answer adds, drops, or changes, with
-               each gauge it left out of the table among the added, and
-               exits 1 where anything differs.
+        check: Rebuilds the table from the answers `parts.json` records
+               without writing anything, seeding any it lacks from the
+               release `parts.json` names, asking no service and carrying
+               each sensor type from the shipped table. It prints every
+               station that rebuild adds, drops, or changes, with each gauge
+               it left out of the table among the added, and exits 1 where
+               anything differs or an answer is missing.
 
     Examples:
         Rebuild the table the package ships from the services that publish
@@ -42,28 +57,54 @@ def catalog(*, check: bool = False) -> int:
         mise run data:catalog
         ```
 
-        Read those same services without writing anything:
+        Rebuild it from the answers the last rebuild recorded, writing
+        nothing:
 
         ```bash
         mise run data:catalog -- --check
         ```
     """
-    shown   = screen()
-    shipped = Catalog.shipped()
-    live    = Catalog.assembled(
-        shipped,
-        track = partial(shown.track, unit=Unit.STATION, word="Reading")
-    )
+    shown     = screen()
+    recorded  = Origins.shipped()
+    responses = Responses()
+    shipped   = Catalog.shipped()
+
+    if check and recorded.lacking("catalog"):
+        seeding(partial(responses.restored, recorded.releases.get("catalog")), shown)
+
+    if recorded.stopped("catalog", shown, check=check):
+        return 1
+
+    track = partial(shown.track, unit=Unit.STATION, word="Reading")
+
+    if check:
+        try:
+            with responses.replaying():
+                live = Catalog.assembled(shipped, track=track)
+        except Unrecorded as unrecorded:
+            shown.errors.print(
+                Origins.restoring(
+                    "catalog",
+                    responses.directory,
+                    f"holds no answer for {unrecorded}"
+                )
+            )
+            return 1
+
+        shown.noted(live.notices)
+        return shown.drifted(shipped.drift(live))
+
+    with responses.recording():
+        live = Catalog.assembled(shipped, track=track)
+
     shown.noted(live.notices)
+    live.write()
+    recorded.kept("catalog", {responses: responses.files}).write()
+    shown.closed(
+        guide = Guide(read="data/stations"),
+        sheet = live.ledger,
+        where = Catalog.destination().parent,
+        word  = "Wrote"
+    )
 
-    if not check:
-        live.write()
-        shown.closed(
-            guide = Guide(read="data/stations"),
-            sheet = live.ledger,
-            where = Catalog.destination().parent,
-            word  = "Wrote"
-        )
-        return 0
-
-    return shown.drifted(shipped.drift(live))
+    return 0

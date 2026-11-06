@@ -20,7 +20,7 @@ Each subcommand that reaches a service, rebuilds a table the package ships, or c
 | `tidemark catalog --help` | *One subcommand alone, with each option it takes* |
 | `tidemark --version` | *The installed version* |
 
-In the panel below, a reader completes each subcommand as a sentence, and where a blank takes a gauge, each row names it as the station catalog does, from the NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], and the Hohonu dashboard[^hohonu2026].
+In the panel below, a reader completes each subcommand as a sentence, and where a blank takes a gauge, each row names it as the station catalog does, from the NERACOOS ERDDAP[^gmri2026][^usgs1994] and NOAA CO-OPS[^coops2026].
 
 ## Every Subcommand
 
@@ -62,11 +62,13 @@ tidemark cache --check
 
 ### `tidemark catalog`
 
-Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.
+Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.
 
 A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88 offset from its CO-OPS bench mark sheet, NGS's Data Explorer, and NOAA's VDatum, and a USGS gauge whose gage datum no survey set takes the altitude USGS records for it.
 
-A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a sensor type left unread, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
+A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a datum other than NAVD 88, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
+
+A rebuild records each service's answers under `data/gauges/catalog/` and writes the answers it recorded and the release they ship in to `parts.json` beside the schedule's and the example pass's. It stops first where that release is already published, naming the `mise run bump` moving past it, as `tidemark schedule` does.
 
 ```console
 tidemark catalog [OPTIONS]
@@ -74,7 +76,7 @@ tidemark catalog [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs* |
+| `--check` | No value | Off | *Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing* |
 
 Rebuild the table the package ships from the services that publish the gauge metadata:
 
@@ -82,7 +84,7 @@ Rebuild the table the package ships from the services that publish the gauge met
 mise run data:catalog
 ```
 
-Read those same services without writing anything:
+Rebuild it from the answers the last rebuild recorded, writing nothing:
 
 ```bash
 mise run data:catalog -- --check
@@ -504,6 +506,7 @@ tidemark login usgs --check
 
 Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
+- `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS gave the last rebuild of the station catalog, beside their manifest and their index, from which `tidemark catalog --check` rebuilds it
 - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
 - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS ERDDAP serves
@@ -651,5 +654,3 @@ mise run data:schedule -- --check
 [^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
 
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
-
-[^hohonu2026]: Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.
