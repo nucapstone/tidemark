@@ -7,7 +7,7 @@ each level's height and reads the conditions a selection sets.
 
 from common.samples import sample
 from pandera.errors import SchemaError
-from polars         import DataFrame, lit
+from polars         import DataFrame, Float64, lit
 from pytest         import approx, mark, param, raises
 
 from tidemark.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
@@ -129,6 +129,32 @@ def test_a_distance_falls_in_the_half_swath_from_10_to_60_km_on_its_side(
     nearer the track or further from it falls in none.
     """
     assert DataFrame({"x": [distance]}).select(Half.of("x")).item() == half
+
+
+@mark.parametrize(
+    ("distance", "inland"),
+    [
+        (-1_000.0, True),
+        (-0.001, True),
+        (-0.0, True),
+        (0.0, False),
+        (0.001, False),
+        (1_000.0, False),
+        (None, None)
+    ]
+)
+def test_a_distance_lies_landward_where_its_sign_is_negative(
+    distance : float | None,
+    inland   : bool | None
+):
+    """
+    Asserts that a distance to the coast lies on the land side where its
+    sign is negative, `-0.0` among them, and on the sea side from `0.0` out,
+    and that a missing distance lies on neither.
+    """
+    assert DataFrame({"x": [distance]}, schema={"x": Float64}).select(
+        SampleSchema.landward("x")
+    ).item() is inland
 
 
 @mark.parametrize("schema", [SampleSchema, TrackSchema])

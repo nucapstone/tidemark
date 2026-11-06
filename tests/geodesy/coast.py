@@ -12,7 +12,7 @@ from common.coast    import SHORE, WEST, archived, ranged
 from common.services import Answered, Answering
 from datetime        import date
 from io              import BytesIO
-from numpy           import arcsin, array, concatenate, cos, radians, sin, zeros
+from numpy           import arcsin, array, concatenate, cos, full_like, linspace, radians, sin, zeros
 from numpy.random    import default_rng
 from polars          import DataFrame
 from pyproj          import Geod
@@ -24,6 +24,7 @@ from tidemark.geodesy.coast    import Coastline, Segments
 from tidemark.geodesy.sphere   import Position
 from tidemark.pipeline.config  import PipelineConfig
 from tidemark.services.schemas import Fetched
+from tidemark.swot.frames      import SampleSchema
 from tidemark.swot.schemas     import Reach
 
 # `CORNER` and `SIDE` place a corner west of Bar Harbor and the length in
@@ -236,6 +237,47 @@ def test_an_island_drawn_clockwise_holds_land_inside_it():
     )
 
     assert inside < 0 < outside
+
+
+def test_each_distance_is_rounded_to_the_millimeter(shore: Coastline):
+    """
+    Asserts that `measured` gives each position beside the straight shore
+    its distance rounded to a whole number of millimeters, within half a
+    millimeter of the distance `Segments` measures.
+    """
+    longitude = WEST + linspace(-0.05, 0.05, 41)
+    latitude  = full_like(longitude, 44.5)
+    measured  = shore.measured(
+        DataFrame({"latitude": latitude, "longitude": longitude})
+    )["coastline_distance"].to_numpy()
+    unrounded = shore.segments.distances(latitude, longitude)
+
+    assert (measured == measured.round(3)).all()
+    assert measured == approx(unrounded, abs=5e-4)
+    assert (measured != unrounded).any()
+
+
+@mark.parametrize(
+    ("east", "inland"),
+    [param(2.5e-9, False, id="at sea"), param(-2.5e-9, True, id="on land")]
+)
+def test_a_distance_rounded_to_zero_keeps_its_side_of_the_shore(
+    east   : float,
+    inland : bool,
+    shore  : Coastline
+):
+    """
+    Asserts that a position a fifth of a millimeter beside the
+    straight shore measures a distance that rounds to zero, which
+    `SampleSchema.landward` still places on the side of the shore the
+    position lies on.
+    """
+    samples = shore.measured(
+        DataFrame({"latitude": [44.5], "longitude": [WEST + east]})
+    )
+
+    assert samples["coastline_distance"].item() == 0
+    assert samples.select(SampleSchema.landward("coastline_distance")).item() is inland
 
 
 @mark.parametrize(
