@@ -44,7 +44,7 @@ def test_the_task_builds_or_holds_the_built_site_to_the_commit(
     Pins the status, what `vitepress` receives, and what the task reports
     for what `SITE_BUILT` holds and the commit the built site names.
     """
-    placed(f"echo {HEAD}\n", "git")
+    placed(f'[ "$*" = "rev-parse HEAD" ] && echo {HEAD}\n', "git")
 
     (tmp_path / "node_modules").mkdir()
     (tmp_path / "node_modules/.bin").symlink_to(placed('echo "$@"\n', "vitepress"))
@@ -70,10 +70,10 @@ def test_the_task_builds_or_holds_the_built_site_to_the_commit(
 
 def test_every_row_reading_the_built_site_takes_it_from_the_build_row():
     """
-    Pins that each row whose task depends on `site:build` sits in the job
-    that waits on the `🪚 Build` row, fetches the site that row attaches to
-    the folder it attached it from, and sets `SITE_BUILT`, and that no other
-    row does.
+    Pins that the `🪚 Build` row alone runs `site:build`, and that the job
+    waiting on it holds exactly the rows whose task depends on `site:build`,
+    fetches the site that row attaches to the folder it attached it from,
+    and alone sets `SITE_BUILT`.
     """
     tree = Tree()
     jobs = tree.jobs[Path(".github/workflows/site.yml")]
@@ -90,16 +90,18 @@ def test_every_row_reading_the_built_site_takes_it_from_the_build_row():
 
     assert (
         {
-            name
-            for name, job in jobs.items()
+            task
+            for job in jobs.values()
             for task in job.tasks
             if "site:build" in tree.tasks[task].depends
         },
+        [name for name, job in jobs.items() if "site:build" in job.tasks],
         jobs["built"].needs,
         [name for name, job in jobs.items() if "SITE_BUILT" in job.env],
         {key: artifact("built")[key] for key in ("name", "path")}
     ) == (
-        {"built"},
+        set(jobs["built"].tasks),
+        ["build"],
         ["build"],
         ["built"],
         {key: artifact("build")[key] for key in ("name", "path")}

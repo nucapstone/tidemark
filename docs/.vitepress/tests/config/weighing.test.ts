@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import path             from 'node:path'
 
 import { siteDir }              from '../../lib/shared/site/paths.ts'
 import { built, scan, weighed } from '../common/sandbox/built.ts'
@@ -56,7 +57,7 @@ const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<str
 
 describe('the plugin weighing each visual’s chunks', () => {
   it('names the commit the checkout holds beside the client’s build', () => {
-    expect(emitted({}).commit).toBe(`${built.commit}\n`)
+    expect(emitted({}).commit).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }))
   })
 
   it.each([
