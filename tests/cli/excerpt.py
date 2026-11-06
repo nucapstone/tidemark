@@ -1,10 +1,12 @@
 """
 Pins the `tidemark excerpt` command, covering what it writes, what it
-reports under `--check`, and the status each mode exits with.
+reports under `--check`, the published release it declines to record, and
+the status each mode exits with.
 """
 
 from common.cli         import invoke
 from common.granules    import kin, listed, whole
+from common.releases    import Releasing
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
 from importlib.metadata import version
@@ -33,7 +35,7 @@ def copying(live: Example, monkeypatch: MonkeyPatch):
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
-@mark.usefixtures("data", "excerpted")
+@mark.usefixtures("excerpted", "shore")
 def test_the_excerpt_command_exits_on_whether_the_copy_matches(
     dropped     : int,
     monkeypatch : MonkeyPatch
@@ -50,7 +52,7 @@ def test_the_excerpt_command_exits_on_whether_the_copy_matches(
     assert ("in a copy from the fetch" in result.output) == bool(dropped)
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path):
     """
     Asserts that the command exits 1 over a clone that fetched no pass,
@@ -67,7 +69,7 @@ def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path
     assert (excerpted / "example.parquet").read_bytes() == before
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_excerpt_command_closes_on_the_folder_it_wrote(
     excerpted   : Path,
     monkeypatch : MonkeyPatch
@@ -84,7 +86,7 @@ def test_the_excerpt_command_closes_on_the_folder_it_wrote(
     assert result.unwrapped.endswith("Read tidemark.fyi/methods/heights")
 
 
-@mark.usefixtures("data", "excerpted")
+@mark.usefixtures("excerpted", "shore")
 def test_the_excerpt_command_stages_each_part_before_it_copies(
     monkeypatch: MonkeyPatch
 ):
@@ -107,7 +109,7 @@ def test_the_excerpt_command_stages_each_part_before_it_copies(
     assert table.tables == [table.table(part)]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("shore")
 def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     excerpted   : Path,
     monkeypatch : MonkeyPatch,
@@ -133,7 +135,7 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     assert Origins.shipped().releases == {"excerpt": version("tidemark")}
 
 
-@mark.usefixtures("data", "excerpted")
+@mark.usefixtures("excerpted", "shore")
 def test_the_excerpt_check_passes_at_a_later_version_than_the_record_names(
     monkeypatch: MonkeyPatch
 ):
@@ -170,3 +172,50 @@ def test_the_excerpt_check_names_each_recorded_part_the_store_lacks_before_copyi
     result = invoke("excerpt", "--check")
 
     assert (result.code, "absent.nc" in result.reported) == (1, True)
+
+
+@mark.usefixtures("data", "excerpted")
+def test_the_excerpt_command_declines_to_record_a_published_release(
+    monkeypatch : MonkeyPatch,
+    recorded    : Path,
+    released    : Releasing
+):
+    """
+    Asserts that a copy exits 1 before copying anything where the release of
+    the version the package carries has published, naming that release.
+    """
+    monkeypatch.setattr(Example, "computed", None)
+    released(skipped=(version("tidemark"),))
+    result = invoke("excerpt")
+
+    assert (result.code, recorded.exists()) == (1, False)
+    assert f"would record release {version('tidemark')}" in result.reported
+
+
+@mark.usefixtures("data", "excerpted")
+def test_the_excerpt_check_fails_on_a_published_release_lacking_the_parts(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing
+):
+    """
+    Asserts that `tidemark excerpt --check` exits 1 before copying anything
+    where the release `parts.json` records has published and the record its
+    tag holds names a part it does not, naming that release.
+    """
+    Origins(releases=frozendict({"excerpt": "0.0.1"})).write()
+    tagged = Origins(
+        excerpt = frozendict(
+            {
+                "l2/expert": Fingerprint(
+                    digests  = frozendict({"a.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    )
+    monkeypatch.setattr(Origins, "tagged", classmethod(lambda cls, tag: tagged))
+    monkeypatch.setattr(Example, "computed", None)
+    released(skipped=("0.0.1",))
+    result = invoke("excerpt", "--check")
+
+    assert (result.code, "records release 0.0.1" in result.reported) == (1, True)

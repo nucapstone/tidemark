@@ -29,7 +29,7 @@ from tidemark.identity.terminal  import Status
 from tidemark.storage            import releases
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.releases   import (
-    Asset, Compared, Credit, Joined, Pack, Packed, Pieces, Release, Seeded
+    Asset, Compared, Credit, Joined, Milestone, Pack, Packed, Pieces, Release, Seeded
 )
 from tidemark.storage.store      import Fingerprint, Store
 
@@ -126,15 +126,16 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
         param(
             False,
             [
-                "mise run data:fetch:gauges", "mise run data:fetch:geoid",
-                "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
-                "mise run data:fetch:swot l3 --yes"
+                "mise run data:fetch:coast", "mise run data:fetch:gauges",
+                "mise run data:fetch:geoid", "mise run data:fetch:gnss --refresh",
+                "mise run data:fetch:swot --yes", "mise run data:fetch:swot l3 --yes"
             ],
             id = "release day"
         ),
         param(
             True,
             [
+                "mise run data:fetch:coast --refresh",
                 "mise run data:fetch:gauges --refresh",
                 "mise run data:fetch:geoid --refresh",
                 "mise run data:fetch:gnss --refresh",
@@ -1351,3 +1352,32 @@ def test_unpacking_pieces_of_two_tars_moves_nothing(
             raise AssertionError("the block ran")
 
     assert list(root.iterdir()) == []
+
+
+@mark.parametrize(
+    "title, version, successor",
+    [
+        param("0.4", "0.4.0", "0.5", id="minor"),
+        param("0.9", "0.9.0", "0.10", id="two-digit-minor"),
+        param("1.0", "1.0.0", "1.1", id="major"),
+        param("1.0.1", "1.0.1", "1.1", id="patch")
+    ]
+)
+def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
+    successor : str,
+    title     : str,
+    version   : str
+):
+    """
+    Asserts that the release a milestone ships is its title padded to
+    three parts, so a title naming a patch ships that patch, and that the
+    milestone after it is named for the next minor release.
+    """
+    milestone = Milestone(
+        description = None,
+        due_on      = None,
+        number      = 4,
+        title       = title
+    )
+
+    assert (milestone.version, milestone.successor) == (version, successor)

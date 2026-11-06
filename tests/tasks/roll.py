@@ -600,31 +600,6 @@ def test_the_shipment_names_each_file_its_draft_and_the_pack_hold_otherwise(
 
 
 @mark.parametrize(
-    "title, version, successor",
-    [
-        param("0.4", "0.4.0", "0.5", id="minor"),
-        param("0.9", "0.9.0", "0.10", id="two-digit-minor"),
-        param("1.0", "1.0.0", "1.1", id="major"),
-        param("1.0.1", "1.0.1", "1.1", id="patch")
-    ]
-)
-def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
-    roll      : ModuleType,
-    successor : str,
-    title     : str,
-    version   : str
-):
-    """
-    Asserts that the release a milestone ships is its title padded to
-    three parts, so a title naming a patch ships that patch, and that the
-    milestone after it is named for the next minor release.
-    """
-    milestone = roll.Milestone.model_validate(RELEASED | {"title": title})
-
-    assert (milestone.version, milestone.successor) == (version, successor)
-
-
-@mark.parametrize(
     "later, released, version",
     [
         param("0.10", "0.9", "0.9.0", id="minor"),
@@ -743,7 +718,7 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
         ),
         param(
             {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
-            "0.4.0 and data/packs/ differ in coops.tar.zst",
+            "0.4.0 and data/packs/ differ in coast.tar.zst",
             id = "a tar missing"
         ),
         param(

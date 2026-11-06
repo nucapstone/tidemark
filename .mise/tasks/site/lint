@@ -20,6 +20,7 @@ fi
 
 export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 export OXLINT_TSGOLINT_PATH=docs/node_modules/.bin/tsgolint
+export SYNCKIT_TIMEOUT=120000
 
 docs/node_modules/.bin/oxlint \
   --config docs/.vitepress/config/.oxlintrc.json \

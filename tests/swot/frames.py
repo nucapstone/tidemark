@@ -7,7 +7,7 @@ each level's height and reads the conditions a selection sets.
 
 from common.samples import sample
 from pandera.errors import SchemaError
-from polars         import DataFrame, lit
+from polars         import DataFrame, Float64, lit
 from pytest         import approx, mark, param, raises
 
 from tidemark.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
@@ -131,6 +131,32 @@ def test_a_distance_falls_in_the_half_swath_from_10_to_60_km_on_its_side(
     assert DataFrame({"x": [distance]}).select(Half.of("x")).item() == half
 
 
+@mark.parametrize(
+    ("distance", "inland"),
+    [
+        (-1_000.0, True),
+        (-0.001, True),
+        (-0.0, True),
+        (0.0, False),
+        (0.001, False),
+        (1_000.0, False),
+        (None, None)
+    ]
+)
+def test_a_distance_lies_landward_where_its_sign_is_negative(
+    distance : float | None,
+    inland   : bool | None
+):
+    """
+    Asserts that a distance to the coast lies on the land side where its
+    sign is negative, `-0.0` among them, and on the sea side from `0.0` out,
+    and that a missing distance lies on neither.
+    """
+    assert DataFrame({"x": [distance]}, schema={"x": Float64}).select(
+        SampleSchema.landward("x")
+    ).item() is inland
+
+
 @mark.parametrize("schema", [SampleSchema, TrackSchema])
 @mark.parametrize("level", list(Level))
 @mark.parametrize("kind", list(Held))
@@ -163,7 +189,11 @@ def selected(frame: DataFrame, **settings: object) -> dict[str, object]:
 @mark.parametrize(
     ("schema", "named"),
     [
-        param(SampleSchema, ["file", "level"], id=SampleSchema.__name__),
+        param(
+            SampleSchema,
+            ["coastline_distance", "file", "level"],
+            id = SampleSchema.__name__
+        ),
         param(TrackSchema, [], id=TrackSchema.__name__)
     ]
 )
@@ -172,9 +202,10 @@ def test_every_column_names_where_a_granule_of_each_level_holds_it(
     schema : type[PartSchema]
 ):
     """
-    Asserts that a granule of each level holds a column as one kind at most,
-    and that every column a read takes from no granule is one `named` lists,
-    such as the level and the file a read names on every row.
+    Asserts that a granule of each level holds a column as one kind at
+    most, and that every column a read takes from no granule is one `named`
+    lists, such as the level and the file a read names on every row and the
+    distance to the coast staging measures.
     """
     held = {level: [*(*schema.held(kind, level) for kind in Held)] for level in Level}
 
@@ -305,7 +336,7 @@ def test_a_level_3_sample_is_good_at_the_values_the_handbook_keeps(
     """
     Asserts that a Level 3 sample meets the quality condition at a
     `quality_flag` of good or eclipse alone, whatever band the settings
-    name, and carries nothing for the coast or the surface.
+    name, and carries nothing for the surface.
     """
     row = selected(
         frame        = DataFrame([sample(-27.0, Level.L3, quality=flag)]),
@@ -313,7 +344,6 @@ def test_a_level_3_sample_is_good_at_the_values_the_handbook_keeps(
     )
 
     assert row["quality"] is kept
-    assert row["coast"] is None
     assert row["surface"] is None
     assert row["sample_uncertainty"] is None
     assert row["product"] == Level.L3
@@ -329,18 +359,21 @@ def test_a_level_3_sample_is_good_at_the_values_the_handbook_keeps(
         (1_000.0, 1_000, True)
     ]
 )
+@mark.parametrize("level", list(Level))
 @mark.usefixtures("data")
 def test_the_coast_condition_keeps_every_sample_at_zero_and_those_out_at_sea_above(
     coast   : float,
-    setting : int,
-    kept    : bool
+    kept    : bool,
+    level   : Level,
+    setting : int
 ):
     """
-    Asserts that a coast distance of zero keeps a sample on either side of
-    the coast, since the file signs the distance negative on land, and that
-    one above zero keeps only the samples at least that far out to sea.
+    Asserts that a coast distance of zero keeps a sample of either level on
+    either side of the OpenStreetMap coastline, since its distance is signed
+    negative on land, and that one above zero keeps only the samples at
+    least that far out to sea.
     """
-    frame = DataFrame([sample(-27.0, Level.L2, coast=coast)])
+    frame = DataFrame([sample(-27.0, level, coast=coast)])
 
     assert selected(frame, min_coast_distance_m=setting)["coast"] is kept
 

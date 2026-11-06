@@ -36,6 +36,24 @@
     },
     {
         "kind" : "table",
+        "name" : "coasts",
+
+        "says":
+            "Compares, at every gauge, each Level 2 Unsmoothed sample's distance to the OpenStreetMap coastline with the `distance_to_coast` the Level 2 file gives the same sample, which the Expert file measures for the 2 km pixel holding it, over the samples within the search radius of the gauge, as `Samples.near` reads them",
+
+        "promises": {
+            "model"     : "CoastSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`samples` is 1 or more",
+                "`sides_differ` lies between 0 and 1", "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["samples", "stations"]
+    },
+    {
+        "kind" : "table",
         "name" : "counts",
 
         "says":
