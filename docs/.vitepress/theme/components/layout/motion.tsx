@@ -31,7 +31,7 @@ const PARTS = tv({
     ],
 
     thumb: [
-      'top-1 left-1 grid size-18 place-items-center bg-vp-inverse text-quiet shadow-vp-1 dark:text-ink',
+      'top-1 left-1 grid size-18 place-items-center rounded-pill bg-vp-inverse text-quiet shadow-vp-1 dark:text-ink',
       'on:translate-x-18 on:text-link'
     ]
   }

@@ -53,7 +53,7 @@ const PARTS = tv({
     rim   : 'fill-disk-face stroke-disk-stamp stroke-1.4',
     row   : 'absolute top-1/2 right-28 flex -translate-y-1/2 gap-16 max-40:gap-10',
     value : [
-      'font-numerals text-13 leading-1.25 font-500 text-link no-underline underline-offset-3 outline-none',
+      'font-numerals text-13 leading-1.25 font-500 text-link normal-case no-underline underline-offset-3 outline-none',
       'hover:underline focus-visible:underline max-40:text-12'
     ],
     word: 'caps leading-1.25 text-quiet'
