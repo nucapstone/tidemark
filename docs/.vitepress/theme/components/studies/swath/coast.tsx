@@ -83,4 +83,4 @@ export function coastOf(coast: Coast, wide: number, painted: (zoom: number) => V
 /**
  * The line on the drawing's face.
  */
-export const REAL = 'The coast, the tracks, and the gauges are real. The sizes of the shape are illustrative, not measured.'
+export const REAL = 'The coast, tracks, and gauges are real, and the shape’s sizes illustrative, not measured.'

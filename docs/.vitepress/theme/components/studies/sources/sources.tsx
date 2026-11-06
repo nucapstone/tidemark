@@ -3,17 +3,16 @@ import { type Point, percent, trail } from '@tidemark/kit/drawing'
 import { type VNode, defineComponent } from 'vue'
 
 import { FOCUSES, type Focus } from '../../../../lib/shared/drawing/paint.ts'
-import { LOOK, useColumn } from '../../../shared/drawn.tsx'
+import { LOOK, MATH, useColumn } from '../../../shared/drawn.tsx'
 import { PLATE, SKETCHED } from '../common/plate.tsx'
 import { Mixer } from './mixer.ts'
 import { PASSES, SAMPLES, SHAPES, TONES, wedge } from './shapes.ts'
 import { type Row, useTable } from './table.ts'
-import { Equation, MOVES, TERM } from './terms.tsx'
+import { DIFFERENCE, Equation, MOVES, TERM, formulaSpans, quantity, quantitySpans } from './terms.tsx'
 
 const CHART = 200
 const LABEL = 30
 const KNOB  = 18
-const MATH  = { fontFamily: 'var(--tm-font-math)' }
 const SAID  = 'm-0 font-text text-16/1.6 text-pretty text-ink [&_a]:text-link'
 
 /** A fader's tab, its edge lit in the source's hue while the source is held. */
@@ -51,7 +50,7 @@ const pathOf = (value: (at: number) => number, plot: number): string =>
   trail(Array.from({ length: SAMPLES }, (_, at): Point => [at / (SAMPLES - 1) * plot, yAt(value(at))]))
 
 /**
- * The chart of h − L across `across`: the flat line where the two agree, the
+ * The chart of h_S − h_g across `across`: the flat line where the two agree, the
  * passes dashed, each raised source's share in its hue with its term at the
  * end, and their sum in ink.
  */
@@ -67,19 +66,19 @@ const chartOf = ({ levels }: Mixer, across: number): VNode => {
         <g key={focus}>
           <path class={[TONES[focus].pen, 'stroke-1.5 opacity-70']} d={pathOf(share(focus), plot)} />
           {TERM[focus]
-            ? <text class={[TONES[focus].fill, 'italic text-16']} dy='0.35em' style={MATH} x={plot + 8} y={yAt(share(focus)(SAMPLES - 1))}>{TERM[focus]}</text>
+            ? <text class={[TONES[focus].fill, 'text-16']} dy='0.35em' style={MATH} x={plot + 8} y={yAt(share(focus)(SAMPLES - 1))}>{quantitySpans(TERM[focus], 16)}</text>
             : null}
         </g>
       ))}
       <path class='pen-ink stroke-2.5' d={total} style={{ strokeLinejoin: 'round' }} />
-      <text class='fill-ink italic text-18' style={MATH} x={12} y={24}>h − L</text>
+      <text class='fill-ink text-18' style={MATH} x={12} y={24}>{formulaSpans(DIFFERENCE, 18)}</text>
       <text class={PLATE.name()} text-anchor='end' x={plot - 4} y={CHART - 10}>Pass by pass</text>
     </svg>
   )
 }
 
 /**
- * The knob on a fader, the letter of the term its source enters, or a dot for
+ * The knob on a fader, the quantity its source enters, or a dot for
  * the source that enters none.
  */
 const knobOf = ({ grips, levels }: Mixer, focus: Focus): VNode => (
@@ -89,7 +88,7 @@ const knobOf = ({ grips, levels }: Mixer, focus: Focus): VNode => (
     style={{ left: leftAt(levels[focus]) }}
   >
     {TERM[focus]
-      ? <span class={[TONES[focus].text, 'text-18/1 italic']} style={MATH}>{TERM[focus]}</span>
+      ? <span class={[TONES[focus].text, 'text-18/1']} style={MATH}>{quantity(TERM[focus])}</span>
       : <svg aria-hidden='true' class='size-10' viewBox='0 0 10 10'><circle class={TONES[focus].fill} cx={5} cy={5} r={4} /></svg>}
   </span>
 )
@@ -128,9 +127,9 @@ const faderOf = (mixer: Mixer, focus: Focus, name: string, across: number): VNod
 }
 
 /**
- * The four error sources as faders on one line, the difference h − L between
+ * The four error sources as faders on one line, the difference h_S − h_g between
  * the satellite and the gauge, flat where they agree. Each fader's tab names
- * its source, its knob is the letter of the term the source enters, and its
+ * its source, its knob is the quantity the source enters, and its
  * track is drawn in the shape it adds, each raised source's share drawn
  * beneath the line in its hue. The card beneath sets the page's table for the
  * source held, layered so the card stays as tall as its longest.

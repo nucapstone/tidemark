@@ -28,7 +28,7 @@ const bytes = (found: boolean): VNode => (
   <div class={PARTS.bytes()}>
     <div class={PARTS.reading()}>
       <span>{found ? `About ${SEARCH.read.found} MB read` : 'Still reading'}</span>
-      <span class={PARTS.quiet()}>{`of about ${SEARCH.read.whole} MB across the whole pass`}</span>
+      <span class={PARTS.quiet()}>{`of about ${SEARCH.read.whole} MB, the whole pass`}</span>
     </div>
     <div class={PARTS.bar()}>
       <span class={PARTS.barFill()} style={{ opacity: found ? 1 : 0, width: percent(SEARCH.read.found / SEARCH.read.whole) }} />
@@ -130,7 +130,7 @@ export const WindowSearch = defineComponent({
           {trackOf(grip, across.value, swept.value, phases.now)}
           {keyOf(pointed, phases.now)}
           {bytes(phases.third >= 1)}
-          <p class={PARTS.note()}>{`Pass ${SEARCH.moved.pass} on the real coast, its gauges at their real places, every length to one scale.`}</p>
+          <p class={PARTS.note()}>{`Pass ${SEARCH.moved.pass} on the real coast and gauges, every length to one scale.`}</p>
         </figure>
       )
     }

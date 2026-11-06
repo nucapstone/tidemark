@@ -4,64 +4,115 @@ import { LETTER_TAG, lettered } from '../../../../lib/shared/drawing/letters.ts'
 import { type Focus, type Length } from '../../../../lib/shared/drawing/paint.ts'
 
 /**
- * The term of h − L = (h + d) − z each source enters through, in the site's
- * meanings, where the satellite reads the water's height h, the gauge reads the
- * distance d down to it, and a survey fixes the sensor's elevation z, so the
- * gauge's level is L = z − d. Water moving between the readings enters no one
- * term, since it is the two readings standing for different water.
+ * The quantities of h_S − h_g = (h_S + d) − z: the satellite's height of the
+ * water h_S in h's hue, the gauge's height of it h_g = z − d in d's hue, the
+ * gauge's distance d down to the water, and the sensor's elevation z a survey
+ * fixes.
  */
-export const TERM: Record<Focus, Length | null> = {
+const QUANTITIES: Readonly<Record<'d' | 'hg' | 'hS' | 'z', { length: Length, letter: string, sub?: string }>> = {
+  d  : { length: 'd', letter: 'd' },
+  hg : { length: 'd', letter: 'h', sub: 'g' },
+  hS : { length: 'h', letter: 'h', sub: 'S' },
+  z  : { length: 'z', letter: 'z' }
+}
+
+export type Term = keyof typeof QUANTITIES
+
+/**
+ * The difference the chart draws and the equation it equals, each part a
+ * quantity or an operator.
+ */
+export const DIFFERENCE: readonly string[] = ['hS', '−', 'hg']
+const EQUATION: readonly string[] = [...DIFFERENCE, '=', '(', 'hS', '+', 'd', ')', '−', 'z']
+
+const isTerm = (part: string): part is Term => Object.hasOwn(QUANTITIES, part)
+
+/**
+ * The share of the letter's size a subscript is set at and how far it drops,
+ * in a drawing as numbers and among words as the declared steps nearest them,
+ * the drop a share of the subscript's own size.
+ */
+const SUB = { drop: 0.3, size: 0.62 } as const
+const SUB_CLASS = 'relative top-em-0.5 align-baseline text-em-0.62'
+
+/**
+ * The term each source enters through. Water moving between the readings
+ * enters no one term, since it is the two readings standing for different
+ * water.
+ */
+export const TERM: Record<Focus, Term | null> = {
   gauge     : 'd',
   height    : 'z',
-  satellite : 'h',
+  satellite : 'hS',
   water     : null
 }
 
 /**
- * The faces the equation sets its operators in, KaTeX's own, as the page's
- * sums are set.
+ * The terms each source moves: its own, and h_g wherever the gauge's height
+ * carries it, as h_g = z − d.
  */
-const OP = { fontFamily: 'KaTeX_Main' }
-const ITALIC = { fontFamily: 'var(--tm-font-math)', fontStyle: 'italic' }
+export const MOVES: Record<Focus, readonly Term[]> = {
+  gauge     : ['d', 'hg'],
+  height    : ['z', 'hg'],
+  satellite : ['hS'],
+  water     : ['hS', 'hg']
+}
 
 /**
- * One length's letter, set as the site sets it among words, in its own hue.
+ * A quantity's letter and its subscript among words, the subscript dropped and
+ * shrunk by those shares.
  */
-const Letter = ({ length, quiet = false }: { length: Length, quiet?: boolean }): VNode => {
+export const quantity = (term: Term): (VNode | string)[] => {
+  const { letter, sub } = QUANTITIES[term]
+  return sub
+    ? [letter, <sub class={SUB_CLASS}>{sub}</sub>]
+    : [letter]
+}
+
+/**
+ * The same quantity as the tspans of a drawing's text set at `size`, the
+ * subscript dropped and the baseline restored after it.
+ */
+export const quantitySpans = (term: Term, size: number): VNode[] => {
+  const { letter, sub } = QUANTITIES[term]
+  return sub
+    ? [<tspan>{letter}</tspan>, <tspan dy={size * SUB.drop} font-size={size * SUB.size}>{sub}</tspan>, <tspan dy={-size * SUB.drop} />]
+    : [<tspan>{letter}</tspan>]
+}
+
+/**
+ * An operator, a parenthesis, or a sign, upright in the body face and quiet.
+ */
+const UPRIGHT = 'font-text not-italic'
+
+/**
+ * The parts of `parts` as a drawing's tspans at `size`, each quantity in the
+ * math italic and each operator upright between spaces.
+ */
+export const formulaSpans = (parts: readonly string[], size: number): VNode[] =>
+  parts.flatMap(part => isTerm(part) ? quantitySpans(part, size) : [<tspan class={[UPRIGHT, 'fill-quiet']}>{` ${part} `}</tspan>])
+
+/**
+ * One quantity set as the site sets a length's letter among words, in its own
+ * hue.
+ */
+const Letter = ({ quiet, term }: { quiet: boolean, term: Term }): VNode => {
   const Tag = LETTER_TAG
-  return <Tag class={[lettered(length), 'duration-settle motion-safe:transition-opacity', quiet ? 'opacity-45' : '']}>{length}</Tag>
-}
-
-/**
- * The gauge's level, which the site draws no hue for, in the math italic.
- */
-const Level = ({ quiet = false }: { quiet?: boolean }): VNode => (
-  <var class={['text-ink not-italic duration-settle motion-safe:transition-opacity', quiet ? 'opacity-45' : '']} style={{ ...ITALIC, fontSize: 'var(--tm-formula)' }}>L</var>
-)
-
-const op = (sign: string): VNode => <span class='px-em-0.2 text-ink' style={{ ...OP, fontSize: 'var(--tm-formula)' }}>{sign}</span>
-
-/**
- * The letters of h − L = (h + d) − z each source moves: its own term, and L
- * wherever the gauge's level carries it, as L = z − d.
- */
-export const MOVES: Record<Focus, readonly string[]> = {
-  gauge     : ['d', 'L'],
-  height    : ['z', 'L'],
-  satellite : ['h'],
-  water     : ['h', 'L']
-}
-
-/**
- * h − L = (h + d) − z, every letter outside `lit` set back while one is given,
- * centered, or from the left edge of its column with `start`.
- */
-export const Equation = ({ lit, start = false }: { lit?: readonly string[], start?: boolean }): VNode => {
-  const dim = (letter: string): boolean => lit !== undefined && !lit.includes(letter)
   return (
-    <p aria-label='h minus L equals h plus d, minus z' class={['m-0 flex flex-wrap items-baseline', start ? 'justify-start' : 'justify-center']} role='img'>
-      <Letter length='h' quiet={dim('h')} />{op('\u2212')}<Level quiet={dim('L')} />
-      {op('=')}{op('(')}<Letter length='h' quiet={dim('h')} />{op('+')}<Letter length='d' quiet={dim('d')} />{op(')')}{op('\u2212')}<Letter length='z' quiet={dim('z')} />
-    </p>
+    <Tag class={[lettered(QUANTITIES[term].length), 'duration-settle motion-safe:transition-opacity', quiet ? 'opacity-45' : '']}>
+      {quantity(term)}
+    </Tag>
   )
 }
+
+const op = (sign: string): VNode => <span class={[UPRIGHT, 'px-em-0.2 text-formula text-quiet']}>{sign}</span>
+
+/**
+ * h_S − h_g = (h_S + d) − z, every quantity outside `lit` set back while one is
+ * given, centered, or from the left edge of its column with `start`.
+ */
+export const Equation = ({ lit, start = false }: { lit?: readonly Term[], start?: boolean }): VNode => (
+  <p aria-label='h sub S minus h sub g equals h sub S plus d, minus z' class={['m-0 flex flex-wrap items-baseline', start ? 'justify-start' : 'justify-center']} role='img'>
+    {EQUATION.map(part => isTerm(part) ? <Letter quiet={lit !== undefined && !lit.includes(part)} term={part} /> : op(part))}
+  </p>
+)

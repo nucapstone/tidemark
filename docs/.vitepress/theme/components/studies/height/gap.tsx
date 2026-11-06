@@ -23,7 +23,7 @@ export const PER_MM = 0.5
 /**
  * The line on the drawing's face.
  */
-export const LIFE = 'The tide and the passes are illustrative, not measured, and the gap is drawn far larger against the tide than it is in life. It starts at the 43 mm of Rodrigues and runs over the 12 to 104 mm the method found at ten gauges in one altimetry product.'
+export const LIFE = 'The tide and passes are illustrative, not measured, the gap drawn far larger against the tide than in life. It starts at Rodrigues’s 43 mm and runs over the 12 to 104 mm the method found at ten gauges in one altimetry product.'
 
 export interface Frame {
   left   : number

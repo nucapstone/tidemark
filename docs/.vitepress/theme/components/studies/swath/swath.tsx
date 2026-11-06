@@ -44,7 +44,7 @@ export const SwathShape = defineComponent({
           {moves.readout()}
           {lanesOf(coast, moves, across.value, 168)}
         </div>
-        <p class={LOOK.sketch()}>{`One lane per gauge on the pass, from the left edge of the swath down to the right: the dot is the error there now, and the bar runs from where it stood before the last move. ${REAL}`}</p>
+        <p class={LOOK.sketch()}>{`One lane per gauge on the pass, from the swath’s left edge to its right, the dot its error now and the bar its change on the last move. ${REAL}`}</p>
       </figure>
     )
   }

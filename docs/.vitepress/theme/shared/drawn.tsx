@@ -33,6 +33,12 @@ export const LOOK = tv({
 })()
 
 /**
+ * The face a quantity's letter is set in wherever a drawing or its words set
+ * one, the math italic the site's formulas take.
+ */
+export const MATH = { fontFamily: 'var(--tm-font-math)', fontStyle: 'italic' } as const
+
+/**
  * The width a drawing lays each of its two layouts out at, in pixels, as the
  * docs column runs 688 pixels wide on a wide window and about 342 on a phone.
  * A drawing takes the wide width until its column has been measured.

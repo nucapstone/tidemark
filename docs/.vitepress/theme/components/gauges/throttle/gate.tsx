@@ -99,7 +99,7 @@ const drawPlate = ({ flow, laid: l, painter, peak, places }: Drawn, host: (laid:
           ))}
         </div>
       </div>
-      <p class={PARTS.note()}>A toy: the rules are the fetch's own, while the sizes are not, since CO-OPS names no rate. Long waits run fast here.</p>
+      <p class={PARTS.note()}>The rules are the fetch’s own, the sizes illustrative, not measured, since CO-OPS names no rate. Long waits run fast.</p>
     </>
   )
 }

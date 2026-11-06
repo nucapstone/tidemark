@@ -42,15 +42,15 @@ export const LIMITS = { grow: [-0.5, 0.6], lag: [-0.7, 0.7] } as const
 const SHAPES = {
   line: {
     name : 'Vertical line',
-    says : 'Two series reading the same water at the same place: no difference at any level.'
+    says : 'The same water at the same place, no difference at any level.'
   },
   loop: {
     name : 'Loop',
-    says : 'The rising and the falling tide disagree, since one series runs behind the other.'
+    says : 'The rising and falling tide disagree, one series running behind the other.'
   },
   slope: {
     name : 'Slope',
-    says : 'A difference growing with the tide, a scaling error, since the tide’s range grows up the estuary.'
+    says : 'A scaling error, the difference growing with the tide as its range grows up the estuary.'
   }
 } as const
 
@@ -198,4 +198,4 @@ export const shaped = (shape: Shape): VNode => (
 /**
  * The line on the drawing's face, since the tide it draws is made up.
  */
-export const SKETCH = 'The tide and the distances are illustrative, sized to show the shape, not measured.'
+export const SKETCH = 'The tide and distances are illustrative, not measured, sized to show the shape.'

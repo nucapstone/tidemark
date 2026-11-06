@@ -17,4 +17,4 @@ export const PLATE = tv({
 /**
  * The line on a drawing's face saying its sizes are a sketch.
  */
-export const SKETCHED = 'The sizes here are illustrative, not measured.'
+export const SKETCHED = 'Illustrative, not measured.'

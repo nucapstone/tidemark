@@ -58,7 +58,7 @@ interface Placed {
   next     : number
 }
 
-const SKETCH = 'Each step that computes is drawn one block long, which is illustrative, not measured. The five steps no key covers compute on every run and are left out. The steps that read a setting are named by hand.'
+const SKETCH = 'One block per computing step, illustrative, not measured. The five steps no key covers compute on every run and are left out, and the steps reading a setting are named by hand.'
 
 const TWEEN = 'duration-settle ease-glide motion-safe:transition-[y,height,transform,opacity,d]'
 const NAMED = 'fill-ink font-numerals text-11 uppercase tracking-0.1'

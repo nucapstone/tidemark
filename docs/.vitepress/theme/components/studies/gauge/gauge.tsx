@@ -2,7 +2,7 @@ import { Grip }                 from '@tidemark/kit/controls'
 import * as svg                 from '@tidemark/kit/drawing'
 import { type VNode, defineComponent, mergeProps, ref } from 'vue'
 
-import { COLUMNS, LOOK, inDrawing, snapped, useColumn, useLayout } from '../../../shared/drawn.tsx'
+import { COLUMNS, LOOK, MATH, inDrawing, snapped, useColumn, useLayout } from '../../../shared/drawn.tsx'
 import { SKETCH, centimeters } from './air.ts'
 import { UPDOWN, airHue, placed, reads } from './chips.tsx'
 import { COLD, FACE, type Stage, WARM, loupe, scene, useFronts } from './deck.tsx'
@@ -113,7 +113,7 @@ export const SoundAir = defineComponent({
             </svg>
             {chipsOf(layout.value, air.value, grip, narrow.value, line)}
           </div>
-          <p class={FACES.sketch}>{SKETCH}</p>
+          <p class={FACES.sketch}>{SKETCH[0]}<var style={MATH}>T</var>{SKETCH[1]}</p>
         </figure>
       )
     }

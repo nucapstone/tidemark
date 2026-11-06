@@ -1,16 +1,16 @@
 /**
- * What the drawing assumes about sound in air: its speed in meters a second at
- * 0 °C and what each degree adds, the common linear form of the relation, which
- * `studies/gauge` does not cite. The page's sources state that the speed
- * depends on the air's temperature, not this form.
+ * Sound's speed in air in meters a second, 331.85 at 0 °C and growing with the
+ * root of one plus 0.00183 for each degree, the relation Theodoro and
+ * colleagues correct their ultrasonic water-level sensors with (*their
+ * Equation 4*), cited on `studies/gauge` as `theodoro2023`.
  */
-const SOUND = { at0: 331.3, perDegree: 0.606 } as const
+const SOUND = { at0: 331.85, perDegree: 0.00183 } as const
 /**
  * The length of air the drawing draws, in meters, a size no source gives.
  */
 const PATH = 3
 
-export const speed = (celsius: number): number => SOUND.at0 + SOUND.perDegree * celsius
+export const speed = (celsius: number): number => SOUND.at0 * Math.sqrt(1 + SOUND.perDegree * celsius)
 
 /**
  * The sensor's error in meters, with the speed taken from what it assumes and
@@ -26,6 +26,7 @@ const error = (assumed: number, crossed: number, path: number = PATH): number =>
 export const centimeters = (assumed: number, crossed: number): number => error(assumed, crossed) * 100
 
 /**
- * The line on the drawing's face.
+ * The line on the drawing's face, either side of the air's temperature T,
+ * which the drawing sets in the math italic.
  */
-export const SKETCH = 'The sizes are illustrative, not measured, on a 3 m path with sound at 331.3 + 0.606 T m/s, a relation the drawing assumes.'
+export const SKETCH = [`Illustrative, not measured, on a ${PATH} m path with sound at ${SOUND.at0}√(1 + ${SOUND.perDegree} `, ') m/s, after Theodoro et al. 2023.'] as const
