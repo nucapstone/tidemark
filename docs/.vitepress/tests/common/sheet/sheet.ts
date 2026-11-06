@@ -1,7 +1,7 @@
 import values                             from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { Features, type Rule, transform } from 'lightningcss'
 
-import { SLOTS, slotted }          from '../../../lib/shared/drawing/paint.ts'
+import * as paint                  from '../../../lib/shared/drawing/paint.ts'
 import { ContainerRule }           from './container.ts'
 import type { Declared }           from './declared.ts'
 import { MediaRule }               from './media.ts'
@@ -13,7 +13,7 @@ import { type Matched, StyleRule } from './style.ts'
  */
 const OWN = new Set([
   ...Object.keys(values.properties).map(name => `--tm-${name}`),
-  ...SLOTS.map(slotted)
+  ...[...paint.SLOTS, ...(Object.keys(paint.MIXES) as paint.Mix[])].map(paint.slotted)
 ])
 
 /**

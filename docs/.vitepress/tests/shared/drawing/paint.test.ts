@@ -1,8 +1,11 @@
+import { el }                   from '@tidemark/kit/drawing'
 import { wcagContrast }         from 'culori'
 import { describe, expect, it } from 'vitest'
 
 import * as drawings               from '../../../lib/shared/drawing/drawings.ts'
 import * as paint                  from '../../../lib/shared/drawing/paint.ts'
+import { rasterSheet }             from '../../../lib/shared/drawing/sheet.ts'
+import { blended }                 from '../../../lib/shared/identity/color.ts'
 import * as palette                from '../../../lib/shared/identity/palette.ts'
 import { leastOnSheer }            from '../../common/front/sheer.ts'
 import { attributeOf, elementsIn } from '../../common/harness/markup.ts'
@@ -35,6 +38,20 @@ describe('the slots', () => {
       expect(leastOnSheer(painted(slot, scheme), scheme)).toBeGreaterThanOrEqual(palette.CONTRASTS.mark)
     }
   )
+})
+
+describe('the mixes', () => {
+  const land: paint.Drawing = {
+    box   : [0, 0, 1, 1],
+    label : '',
+    marks : [el('rect', { class: paint.of('terrain-land') })]
+  }
+
+  it('writes each mix as the hex it comes to, since resvg reads no mixed color', async () => {
+    const { color, into, share } = paint.MIXES.land.dark
+    const { PALETTE }            = palette
+    expect(await rasterSheet([land], 'dark')).toContain(blended(PALETTE[color], PALETTE[into], share))
+  })
 })
 
 describe('embedded', () => {
