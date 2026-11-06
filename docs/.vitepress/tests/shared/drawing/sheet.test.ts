@@ -1,4 +1,3 @@
-import { fmt }                  from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
@@ -83,13 +82,5 @@ describe('standalone', () => {
 
   it('ends on a newline, so the committed file reads as text', () => {
     expect(FILE.endsWith('\n')).toBe(true)
-  })
-
-  it.each(paint.FOCUSES)('lays the %s frame’s paper at the corner that frame starts from', focus => {
-    const { drawing, file } = COMMITTED[`error_${focus}`]!
-    const [left, top]       = drawing.box
-    const paper             = carrying(elementsIn(file), 'class', 'tr-paper').node
-    expect([attributeOf(paper, 'x'), attributeOf(paper, 'y')])
-      .toStrictEqual([fmt(left + 0.5), fmt(top + 0.5)])
   })
 })

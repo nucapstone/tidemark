@@ -8,10 +8,6 @@ The shift the conditions around the sensor add matters more than the scatter fro
 
 The low-cost gauges in a study of the Severn Estuary in the United Kingdom instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over. Their scatter came from the patch of water each one reads moving as the navigation satellites pass overhead, from wind and waves roughening the surface, and from the delay in the troposphere, reflections off other surfaces, and the time each reading aggregates, and it grew at the gauge mounted higher, since it samples a wider area[^lichtman2025].
 
-This schematic draws no result, and [The Four Error Sources](errors.md) sets out how it is made.
-
-![The gauge and the cone it reads down through at full strength, with the rest of the coast faded.](../figures/error_gauge.svg)
-
 ## Its Measured Size
 
 Every approach in the studies needs a second series of the same water. In Bass Strait, Australia, pairs of GNSS buoys (*floats that fix the sea surface's height from navigation satellites*) moored less than 400 m apart differed by a standard deviation of **6.5 mm**[^hay2025]. Along the coast of East Asia, triple collocation, which solves for the random error of each of three independent series without taking any as the truth, gave hourly tide gauges an error variance of 0.005 m² beside 0.010 m² for SWOT[^zhu2025].

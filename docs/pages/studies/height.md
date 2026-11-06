@@ -12,10 +12,6 @@ Other constant errors look the same, as 12 NOAA gauges along the US East Coast s
 
 Land moving under a gauge shifts its sensor in the same way, although slowly. Around the Severn, [the same budget](errors.md#one-study-s-budget) lists its trend, and the GNSS stations at Newport and Swansea recorded ranges of about 20 mm and 25 mm over the years each ran. The team left it uncorrected, since it was small over three months of data and the nearest GNSS station, at Newport, had closed in 2009, whereas GNSS stations near each gauge could correct it over a longer comparison[^lichtman2025].
 
-This schematic draws no result, and [The Four Error Sources](errors.md) sets out how it is made.
-
-![The dashed height the sensor was installed at, at full strength, with the rest of the coast faded.](../figures/error_height.svg)
-
 ## Its Measured Size
 
 The Rodrigues step came from a method applied at ten gauges, which forms the satellite-minus-gauge series, removes the seasonal rise and fall of sea level, and fits the step and a linear trend together by least squares. The steps ran from 12 to 104 mm in one altimetry product and from 5 to 103 mm in the other. Altimetry alone cannot tell a lost reference level from sudden land movement, so each step was checked against nearby geodetic stations, which record land motion, and against maintenance logs. A step of 1 to 2 cm is also detectable only where the satellite and the gauge record the same ocean signal, which is likeliest at small islands in the open ocean[^ray2023].

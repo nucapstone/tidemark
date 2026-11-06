@@ -22,7 +22,7 @@ const tint = (_: string, style: string, length: Length): string =>
 /**
  * Sets each formula a page writes between dollar signs with KaTeX, inline or on
  * lines of its own, as GitHub sets the same Markdown, then paints each length
- * of `z = h + d` a formula sets in the color that length's letter takes among
+ * of `h + d = z` a formula sets in the color that length's letter takes among
  * words, adding the length's class to the span KaTeX writes for the letter, so
  * the letter keeps KaTeX's face. Each renderer KaTeX registers for a formula is
  * wrapped rather than replaced.

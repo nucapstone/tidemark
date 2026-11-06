@@ -15,12 +15,12 @@ const rendered = (page: string): markup.Held[] =>
 
 describe('the rules the site adds, against a page the site ships', () => {
   it('sets the drawing inside the page rather than loading it as an image', () => {
-    const page = rendered('studies/gauge.md')
+    const page = rendered('studies/errors.md')
     expect(page.flatMap(one => markup.classesOf(one.node))).toContain(PLATE_MARK)
     expect(page.filter(markup.figured)).toStrictEqual([])
   })
 
-  it.each(['../figures/error_gauge.svg', '/tidemark/assets/error_gauge.B-zK8eyx.svg'])(
+  it.each(['../figures/error_sources.svg', '/tidemark/assets/error_sources.B-zK8eyx.svg'])(
     'detects a drawing loaded as an image from %s',
     source => {
       expect(markup.elementsIn(`<img src="${source}">`).filter(markup.figured)).toHaveLength(1)
@@ -41,7 +41,7 @@ describe('the rules the site adds, against a page the site ships', () => {
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.
   it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {
-    expect(rendered('studies/gauge.md').map(one => one.node.tag)).not.toContain('style')
+    expect(rendered('studies/errors.md').map(one => one.node.tag)).not.toContain('style')
   })
 })
 

@@ -87,17 +87,6 @@ export interface Coast extends Swath {
 }
 
 /**
- * The shape every framed detail takes, and the closest any of them is cut. One
- * shape across the four reads as four details of one drawing, and the limit
- * keeps a source whose marks cover little ground from magnifying the paper.
- */
-export interface Framing {
-  closest : number
-  margin  : number
-  shape   : number
-}
-
-/**
  * The pier and the sensor on it, measured from the sensor. The deck runs
  * `overhang` past it, the sensor hangs `hang` below the deck with its face at
  * `face`, a piling stands `post.at` along the deck down to `post.to`, and the
@@ -167,8 +156,7 @@ export const COAST: Coast = {
     waves : [{ height: 5, lag: 0, length: 140 }, { height: 1.5, lag: 0.8, length: 47 }]
   }
 }
-export const FRAMING: Framing = { closest: 2.4, margin: 26, shape: 16 / 9 }
-export const GAUGE: Gauge     = {
+export const GAUGE: Gauge = {
   cone     : { flare: 12, neck: 5, past: 10 },
   face     : 21,
   hang     : 5,

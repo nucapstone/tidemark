@@ -19,18 +19,18 @@ const root = (src: string, alt: string): markup.Held['node'] =>
 
 describe('drawing each figure into the page that embeds it', () => {
   it('draws the figure itself where a page names one', () => {
-    const drawn = root('../figures/error_gauge.svg', 'The gauge and its cone')
+    const drawn = root('../figures/error_sources.svg', 'All four sources')
     expect(drawn.tag).toBe('svg')
     expect(markup.classesOf(drawn)).toStrictEqual([PLATE_MARK, 'tr'])
   })
 
   it('gives the drawing the words the page wrote for it', () => {
-    const drawn = root('../figures/error_water.svg', 'The water between the readings')
-    expect(markup.attributeOf(drawn, 'aria-label')).toBe('The water between the readings')
+    const drawn = root('../figures/network_map.svg', 'The network on its coast')
+    expect(markup.attributeOf(drawn, 'aria-label')).toBe('The network on its coast')
   })
 
   it('lays the paper the drawing sits on inside the plate, and trims it to that paper', () => {
-    const drawn = render('../figures/error_height.svg', 'The height it was installed at')
+    const drawn = render('../figures/network_cycle.svg', 'One cycle of passes')
     expect(markup.nested(drawn, PLATE_MARK, 'tr-paper')).toBe(true)
     expect(markup.elementsIn(drawn).map(one => markup.attributeOf(one.node, 'clip-path')))
       .toContain('url(#tr-paper)')
@@ -48,7 +48,7 @@ describe('drawing each figure into the page that embeds it', () => {
   })
 
   it('keeps the drawing its own label where the page supplies none', () => {
-    expect(markup.attributeOf(root('../figures/error_gauge.svg', ''), 'aria-label'))
+    expect(markup.attributeOf(root('../figures/error_sources.svg', ''), 'aria-label'))
       .toContain('A satellite images')
   })
 

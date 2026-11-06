@@ -13,9 +13,6 @@ const SWATCH: svg.Box = [0, 0, 30, 32]
 const called = (length: paint.Length): string =>
   svg.el('g', { class: paint.tone(length) }, dimension({ from: 31, line: 'dotted', to: 1, x: 15 }))
 
-const scaledAbout = ([x, y]: svg.Point, share: number): string =>
-  `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})`
-
 /**
  * A gradient running down `span`, each step an offset along it beside how much
  * of the mark's color shows there.
@@ -210,21 +207,14 @@ export function key(mark: Swatch): string {
  *   number : Which source the number stands for.
  *   at     : Where the number sits.
  *   to     : The mark its leader runs to.
- *   share  : How much of the whole plate the drawing shows, which the number
- *     takes as its own scale, so it reads the same size in a detail cut close
- *     as it does in the scene that detail came from. The face inside that
- *     scale is a group of its own, which the page grows about its center where
- *     the plate is drawn too small to read the digit.
  */
-export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): string {
+export function pip(number: number, at: svg.Point, to: svg.Point): string {
   return svg.el('g', { class: 'tr-pip' }, [
     ...(['lead-edge', 'lead'] as const).flatMap(mark => [
       svg.el('line', { class: paint.of(mark), x1: at[0], x2: to[0], y1: at[1], y2: to[1] }),
-      svg.circle(to, 1.25 * share, { class: paint.of(mark) })
+      svg.circle(to, 1.25, { class: paint.of(mark) })
     ]),
-    svg.el('g', { transform: scaledAbout(at, share) }, [
-      svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
-    ])
+    svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
   ])
 }
 

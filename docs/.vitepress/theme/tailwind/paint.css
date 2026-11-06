@@ -1,7 +1,6 @@
 /* Every mark's paint, each a utility the drawings' sheet is built from, named for the mark as
    `MARKS` in `paint.ts` names it and painted in the slots that sheet maps onto colors, beside the
-   tone each length of `z = h + d` is painted in, the numerals on a numbered disc, and the
-   lighting of one source in an error's frame. */
+   tone each length of `h + d = z` is painted in and the numerals on a numbered disc. */
 /* A reading spreads out from a station in the moment's color, and the miss draws in on the mark
    standing for the 404's own address, a run's ring closes round the step computing, and the dashes
    of a lit edge travel along it, each built into a sheet only where a mark runs it. */
@@ -940,28 +939,4 @@
     font        : 600 --theme(--text-11.5) --theme(--font-mono);
     text-anchor : middle;
   }
-}
-
-@utility tr-focus {
-  & [data-role] { opacity: var(--tm-opacity-22); }
-
-  & .tr-land { opacity: var(--tm-opacity-40); }
-
-  & * { vector-effect: non-scaling-stroke; }
-}
-
-@utility tr-focus-gauge {
-  & :is([data-role='gauge'], [data-role='sensor']) { opacity: var(--tm-opacity-100); }
-}
-
-@utility tr-focus-height {
-  & :is([data-role='height'], [data-role='sensor']) { opacity: var(--tm-opacity-100); }
-}
-
-@utility tr-focus-satellite {
-  & [data-role='satellite'] { opacity: var(--tm-opacity-100); }
-}
-
-@utility tr-focus-water {
-  & [data-role='water'] { opacity: var(--tm-opacity-100); }
 }

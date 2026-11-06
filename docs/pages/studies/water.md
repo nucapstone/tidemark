@@ -12,10 +12,6 @@ The water between them does not lie flat. In shallow water near the shore, waves
 
 Waves affect the radar and the gauge in different ways. The troughs of waves bias the radar's measured range, which the **sea state bias** correction removes[^lichtman2025]. SWOT's sampling can also cross a train of waves, alternately landing on crests and troughs, so that a slight offset in timing or position against the LiDAR left bands of difference about 50 m wide and up to ±2 m at single pixels, which averaging the pixels brings down, as [Errors Across the Estuary](#errors-across-the-estuary) sets out[^rong2026]. At a gauge itself, breaking waves can raise the water, as at the atoll of Minamitorishima, where a gauge behind a reef saw wave setup at the meter level and was later moved[^ray2023].
 
-This schematic draws no result, and [The Four Error Sources](errors.md) sets out how it is made.
-
-![The stretch of water between the swath and the pier at full strength, with the rest of the coast faded.](../figures/error_water.svg)
-
 ## Its Measured Size
 
 SWOT's daily images measured those tilts directly. Along the Severn's channel, the slope averaged 0.016 m per km and reached 0.038, whereas across it the slope averaged 0.008 m per km and reached 0.027, both steepest around mid-tide, and the team expected up to 0.08 m of uncertainty over 2 km from the slope across the channel[^lichtman2025].
@@ -24,7 +20,7 @@ The Severn team also plotted the difference between SWOT and each gauge against 
 
 ### Errors Across the Estuary
 
-The second Severn study checked two of SWOT's finer products against the LiDAR, the pixel cloud and the raster, which come from the high rate stream built for inland water rather than the low rate ocean product *Tidemark* reads. The channel's sediment-laden water reflects the LiDAR's pulses where clearer water would absorb them. The error shrank as the pixels were averaged, from a standard deviation of 37 cm in the pixel cloud to 14 cm on the 100 m raster and **9 cm** over areas of 1 km², which meets the mission's requirement of 10 cm at that scale. The authors add that SWOT kept that accuracy within 1 to 2 km of an irregular coastline, where land contaminates a conventional altimeter within 1 to 5 km, although they compared no conventional altimeter themselves[^rong2026].
+The second Severn study checked two of SWOT's finer products against the LiDAR, the pixel cloud and the raster. The error shrank as the pixels were averaged, from a standard deviation of 37 cm in the pixel cloud to **9 cm** over areas of 1 km²[^rong2026].
 
 The same study found the estuary's slopes in how SWOT's errors vary across space. Measured against the LiDAR, the errors in pixels across the estuary lost their correlation within about 20 to 50 m and leveled off near 0.1 m², whereas along the estuary they ran larger, at 0.2 to 0.4 m², and cycled without leveling off. The authors traced the difference to the persistent tidal slope, the currents, and the wave trains along the channel, and to the swath's orientation, since the flights across the estuary ran parallel to the swath[^rong2026].
 
@@ -46,7 +42,7 @@ A physical basis for the moving water has entered these designs through models, 
 
 - Each gauge is read at the instant of the pass, by interpolating a two-hour window of its readings in the Severn, and linearly between the two 6-minute readings on either side along the US East Coast, at the time the nearest pixel was acquired to the millisecond[^lichtman2025][^fan2026].
 - The Severn team dropped spikes beyond three median absolute deviations from that window and then interpolated with a modified Akima method, which follows both the oscillating and the flat stretches of a series, since a gauge in the intertidal zone or on a river records only part of the tide. The median slope of the same window marked each match as rising or falling tide[^lichtman2025].
-- The second Severn team read its gauges with the same Akima method, but took the 10-minute mean just before each pass from its seabed pressure sensors, whose rapid fluctuations ruled out interpolating them. Given the 20 minutes each LiDAR flight took, the team moved each LiDAR height to the instant of the pass with the change in tide predicted by the NEMO-UK500 model at 500 m. Only that change mattered, which let the team use the model even though it ran 0.35 m below SWOT's raster, partly because it models the tide without surge or river flow. Shifting the LiDAR by 10 to 60 seconds made no significant difference[^rong2026].
+- The second Severn team read its gauges with the same Akima method, but took the 10-minute mean just before each pass from its seabed pressure sensors, whose rapid fluctuations ruled out interpolating them, and moved each LiDAR height to the instant of the pass with the change in tide the NEMO-UK500 model predicted[^rong2026].
 
 ### Choosing the Pixels
 

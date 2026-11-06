@@ -5,9 +5,9 @@ import { type Focus, type Length } from '../../../../lib/shared/drawing/paint.ts
 
 /**
  * The quantities of h_S − h_g = (h_S + d) − z: the satellite's height of the
- * water h_S in h's hue, the gauge's height of it h_g = z − d in d's hue, the
- * gauge's distance d down to the water, and the sensor's elevation z a survey
- * fixes.
+ * water h_S in h's hue, the gauge's height of it h_g in d's hue, where
+ * h_g + d = z, the gauge's distance d down to the water, and the sensor's
+ * elevation z a survey fixes.
  */
 const QUANTITIES: Readonly<Record<'d' | 'hg' | 'hS' | 'z', { length: Length, letter: string, sub?: string }>> = {
   d  : { length: 'd', letter: 'd' },
@@ -49,7 +49,7 @@ export const TERM: Record<Focus, Term | null> = {
 
 /**
  * The terms each source moves: its own, and h_g wherever the gauge's height
- * carries it, as h_g = z − d.
+ * carries it, as h_g + d = z.
  */
 export const MOVES: Record<Focus, readonly Term[]> = {
   gauge     : ['d', 'hg'],

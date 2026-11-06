@@ -25,16 +25,14 @@ const HERE     = import.meta.dirname
  */
 const ON_PAGE: Reading = { color: swatch, dark: 'dark', theme: '' }
 /**
- * Every class the drawings' marks, tones, numerals, and lighting are painted
- * through, which the site's sheet carries whole.
+ * Every class the drawings' marks, tones, and numerals are painted through,
+ * which the site's sheet carries whole.
  */
 const CLASSES  = [
   'tr',
   ...paint.MARKS.map(paint.of),
   ...Object.keys(paint.LENGTHS).map(length => paint.tone(length as paint.Length)),
-  'tr-pip',
-  'tr-focus',
-  ...paint.FOCUSES.map(focus => `tr-focus-${focus}`)
+  'tr-pip'
 ]
 /**
  * Each font stack a drawing sets its words in, under the name its theme and

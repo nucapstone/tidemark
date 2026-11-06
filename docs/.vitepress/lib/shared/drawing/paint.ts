@@ -27,7 +27,7 @@ export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
  */
 export const GRADIENTS = { beam: 'tr-beam', cone: 'tr-cone', depth: 'tr-depth' } as const
 /**
- * The slot each length of `z = h + d` is painted in, its line, its heads, and
+ * The slot each length of `h + d = z` is painted in, its line, its heads, and
  * its drawn letter alike.
  */
 export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfies Record<string, Slot>

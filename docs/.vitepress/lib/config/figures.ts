@@ -1,5 +1,5 @@
 import * as drawings             from '../shared/drawing/drawings.ts'
-import { type Drawing, FOCUSES } from '../shared/drawing/paint.ts'
+import { type Drawing }          from '../shared/drawing/paint.ts'
 import { networkCycle }          from '../shared/front/cycle/rest.ts'
 import { networkAtRest }         from '../shared/schedule/network.ts'
 
@@ -28,6 +28,5 @@ export const FIGURES: Readonly<Record<string, Figure>> = {
   error_sources   : { draw: drawings.coastSection },
   measurement_sum : { draw: drawings.measurementChain },
   network_cycle   : { cites: NETWORK, draw: networkCycle },
-  network_map     : { cites: NETWORK, draw: networkAtRest },
-  ...Object.fromEntries(FOCUSES.map(focus => [`error_${focus}`, { draw: () => drawings.errorFrame(focus) }]))
+  network_map     : { cites: NETWORK, draw: networkAtRest }
 }
