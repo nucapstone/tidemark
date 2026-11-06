@@ -11,6 +11,7 @@ from common.services     import (
     Answering,
     CAMP_ELLIS,
     coops_listing,
+    coops_sensors,
     coops_station,
     erddap_dataset,
     erddap_info,
@@ -32,6 +33,7 @@ from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema,
 from tidemark.gauges.ranges  import Range
 from tidemark.gauges.schemas import (
     CoopsRoster,
+    CoopsSensors,
     CoopsStation,
     ErddapCatalog,
     ErddapDataset,
@@ -103,6 +105,15 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
         )
 
     return point
+
+
+@fixture(autouse=True)
+def sensed(answering: Answering):
+    """
+    Answers each NOAA station's sensor listing a rebuild asks for with one
+    acoustic gauge.
+    """
+    answering(CoopsSensors, *(coops_sensors("Acoustic WL") for _ in range(2)))
 
 
 @fixture(scope="module")
@@ -376,6 +387,39 @@ def test_assembled_reconciles_every_service_into_one_table(
         "vdatum_offset_m"
     ).rows() == [(-1.812, Route.VDATUM, -1.812)]
     assert built.notices == []
+    assert cell(built.stations, "NWLON_8418150", "sensor") == "acoustic"
+
+
+@mark.parametrize(
+    "listed, sensor, notices",
+    [
+        param(["Tsunami WL", "Microwave WL"], "microwave", [], id="tsunami-first"),
+        param(
+            [],
+            None,
+            ["NWLON_8419317"],
+            id = "null"
+        )
+    ]
+)
+def test_read_coops_joins_the_listing_to_the_row(
+    answering : Answering,
+    listed    : list[str],
+    notices   : list[str],
+    sensor    : str | None
+):
+    """
+    Asserts that a NOAA station's row takes the instrument its sensor
+    listing names, and that a listing naming none raises a notice and leaves
+    the column empty.
+    """
+    answering(CoopsStation, coops_station())
+    answering(CoopsSensors, coops_sensors(*listed))
+
+    row, raised = Catalog.read_coops("8419317")
+
+    assert row["sensor"] == sensor
+    assert [notice.item for notice in raised] == notices
 
 
 @mark.usefixtures("shipped")

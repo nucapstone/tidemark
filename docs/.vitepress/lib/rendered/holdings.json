@@ -122,9 +122,9 @@
                         "name"   : "retired"
                     },
                     {
-                        "filled" : "The previous table",
+                        "filled" : "The previous table and CO-OPS",
                         "holds"  :
-                            "How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where no source states it",
+                            "The instrument the gauge measures the water with, in the word its source uses, which stays empty where no source states it",
                         "name"   : "sensor"
                     },
                     {

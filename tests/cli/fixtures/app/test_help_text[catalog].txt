@@ -7,6 +7,9 @@ A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88 offset from
 its CO-OPS bench mark sheet, NGS's Data Explorer, and NOAA's VDatum, and a USGS 
 gauge whose gage datum no survey set takes the altitude USGS records for it.    
 
+A rebuild and a check both refuse a shipped table that fails the schema the     
+package declares, printing the fault and exiting 1.                             
+
 A rebuild prints a notice line for each thing it could not read or settle,      
 naming the gauge, or the column the table lost, beside the reason, such as a    
 datum other than NAVD 88, or a gauge left out of the table because its dataset  
@@ -22,9 +25,9 @@ published, naming the mise run bump moving past it, as tidemark schedule does.
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Rebuilds the table from the answers parts.json records without      │
 │          writing anything, seeding any it lacks from the release parts.json  │
-│          names, asking no service and carrying each sensor type from the     │
-│          shipped table. It prints every station that rebuild adds, drops, or │
-│          changes, with each gauge it left out of the table among the added,  │
-│          and exits 1 where anything differs or an answer is missing.         │
-│          [default: False]                                                    │
+│          names, asking no service and carrying each low-cost gauge's sensor  │
+│          type from the shipped table. It prints every station that rebuild   │
+│          adds, drops, or changes, with each gauge it left out of the table   │
+│          among the added, and exits 1 where anything differs or an answer is │
+│          missing. [default: False]                                           │
 ╰──────────────────────────────────────────────────────────────────────────────╯

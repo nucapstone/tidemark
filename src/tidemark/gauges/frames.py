@@ -31,19 +31,24 @@ import_module("pandera.backends.base.builtin_checks")
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
 # brackets every gauge this catalog covers and which a swapped pair falls outside.
-COOPS        = "coops"
-Instant      = Datetime("us", "UTC")
-type Grading = Literal["graded", "missing", "ungraded"]
-KEY          = "station"
-LATITUDE     = (43.0, 47.5)
-LISTED       = {"source": "The ERDDAP and CO-OPS"}
-LONGITUDE    = (-71.1, -66.9)
-NERACOOS     = "neracoos"
-NGS          = {"source": "NGS"}
-NOAA         = {"source": "CO-OPS"}
-OFFSET       = {"source": "CO-OPS, NGS, VDatum, and USGS"}
-SUPPLIED     = {"source": "The previous table", "supplied": True}
-VDATUM       = {"source": "VDatum"}
+# `COOPS_SENSORS` holds the word `sensor` keeps for each water level instrument the
+# CO-OPS sensor listing names, which leaves out `Tsunami WL`, a name stating what the
+# channel serves rather than how it measures.
+COOPS         = "coops"
+COOPS_SENSORS = frozendict({"Acoustic WL": "acoustic", "Microwave WL": "microwave"})
+Instant       = Datetime("us", "UTC")
+type Grading  = Literal["graded", "missing", "ungraded"]
+KEY           = "station"
+LATITUDE      = (43.0, 47.5)
+LISTED        = {"source": "The ERDDAP and CO-OPS"}
+LONGITUDE     = (-71.1, -66.9)
+NERACOOS      = "neracoos"
+NGS           = {"source": "NGS"}
+NOAA          = {"source": "CO-OPS"}
+OFFSET        = {"source": "CO-OPS, NGS, VDatum, and USGS"}
+SENSED        = {"source": "The previous table and CO-OPS", "supplied": True}
+SUPPLIED      = {"source": "The previous table", "supplied": True}
+VDATUM        = {"source": "VDatum"}
 
 
 class QartodFlag(IntEnum):
@@ -514,11 +519,11 @@ class StationSchema(TableSchema):
     )
     sensor: str = optional(
         description = (
-            "How the gauge measures the distance to the water, by ultrasound or by "
-            "radar, which stays empty where no source states it"
+            "The instrument the gauge measures the water with, in the word its "
+            "source uses, which stays empty where no source states it"
         ),
-        isin     = ["radar", "ultrasonic"],
-        metadata = SUPPLIED
+        isin     = [*COOPS_SENSORS.values(), "radar", "ultrasonic"],
+        metadata = SENSED
     )
     sensor_navd88_m: float = survey(
         holds = "The surveyed elevation of the sensor in meters above NAVD 88"

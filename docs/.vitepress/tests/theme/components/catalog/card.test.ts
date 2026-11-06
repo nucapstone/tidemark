@@ -34,6 +34,11 @@ const keying = (one: catalog.Value): string[] => [one.value ?? 'Empty', String(o
  */
 const readOut = (name: string) => (station: string): string => `${catalog.placeOf(station)}, ${catalog.valueAt(station, name) ?? 'empty'}`
 
+/**
+ * Which values of `sensor` dim once the one at `index` lights.
+ */
+const litAt = (index: number): boolean[] => catalog.valuesOf('sensor').values.map((_, at) => at !== index)
+
 describe('the card’s band', () => {
   test('names every column in one stack, showing the picked one beside the places filling it', async () => {
     const figure = placed()
@@ -84,8 +89,8 @@ describe('the card’s key', () => {
     await chipOf(figure, 'sensor').trigger('click')
     const [first] = figure.findAll('[data-row]')
     await first!.trigger(event)
-    expect(figure.findAll('[data-row]').map(row => row.attributes('data-off') !== undefined)).toStrictEqual([false, true, true])
-    expect(figure.findAll('div[aria-hidden="true"] > span').map(run => run.attributes('data-off') !== undefined)).toStrictEqual([false, true, true])
+    expect(figure.findAll('[data-row]').map(row => row.attributes('data-off') !== undefined)).toStrictEqual(litAt(0))
+    expect(figure.findAll('div[aria-hidden="true"] > span').map(run => run.attributes('data-off') !== undefined)).toStrictEqual(litAt(0))
     await first!.trigger(leave)
     expect(figure.findAll('[data-off]')).toStrictEqual([])
   })
@@ -96,7 +101,7 @@ describe('the card’s key', () => {
     const runs = figure.findAll('div[aria-hidden="true"] > span')
     expect(runs.map(run => (run.element as HTMLElement).style.flexGrow)).toStrictEqual(catalog.valuesOf('sensor').values.map(one => String(one.stations.length)))
     await runs[1]!.trigger('pointerenter')
-    expect(figure.findAll('[data-row]').map(row => row.attributes('data-off') !== undefined)).toStrictEqual([true, false, true])
+    expect(figure.findAll('[data-row]').map(row => row.attributes('data-off') !== undefined)).toStrictEqual(litAt(1))
     await runs[1]!.trigger('pointerleave')
     expect(figure.findAll('[data-off]')).toStrictEqual([])
   })

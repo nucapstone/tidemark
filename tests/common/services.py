@@ -456,6 +456,31 @@ def coops_means(*months: tuple[int, int, float]) -> Answered:
     )
 
 
+def coops_sensors(*names: str | tuple[str, int]) -> Answered:
+    """
+    Builds the response the CO-OPS sensor listing gives for a station, one
+    entry per name, enabled unless a pair gives its status, and null where
+    `names` is empty.
+
+    Returns:
+        The response carrying that listing.
+    """
+    return Answered(
+        body = {
+            "sensors" : [
+                dict(
+                    zip(
+                        ("name", "status"),
+                        (name, 1) if isinstance(name, str) else name
+                    )
+                )
+                for name in names
+            ] or None,
+            "units"   : "feet"
+        }
+    )
+
+
 def coops_sheet(*marks: tuple[str, float, float]) -> Answered:
     """
     Builds the page of a station's bench mark sheet CO-OPS publishes that

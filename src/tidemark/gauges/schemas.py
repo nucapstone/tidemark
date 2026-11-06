@@ -2,16 +2,16 @@
 Holds one typed record per response the station catalog and the gauge fetch
 read, covering the dataset listing the NERACOOS ERDDAP publishes about
 its own holdings and the information table it keeps for each dataset, the
-station listing and the single-station response the NOAA CO-OPS metadata
-API returns, the inventory of each NOAA station's readings and the water
-levels its Data API answers with, beside the monitoring locations, the gage
-height series metadata, and the pages of gage heights the USGS Water Data
-API answers with. Each record carries the request that returns it and reads
-the values the catalog stores out of its own fields through a property.
-`tidemark catalog` and the `data:catalog` task make those requests when they
-rebuild `stations.parquet`, reading the monitoring locations among them,
-and `tidemark fetch gauges` reads the information table, the inventory, the
-water levels, and the gage heights.
+station listing, the single-station response, and the sensor listing the
+NOAA CO-OPS metadata API returns, the inventory of each NOAA station's
+readings and the water levels its Data API answers with, beside the
+monitoring locations, the gage height series metadata, and the pages of
+gage heights the USGS Water Data API answers with. Each record carries the
+request that returns it and reads the values the catalog stores out of its
+own fields through a property. `tidemark catalog` and the `data:catalog`
+task make those requests when they rebuild `stations.parquet`, reading
+the monitoring locations among them, and `tidemark fetch gauges` reads the
+information table, the inventory, the water levels, and the gage heights.
 """
 
 from collections.abc import Callable
@@ -34,7 +34,7 @@ from xml.etree.ElementTree import ParseError, fromstring
 from tidemark.credentials.entries import NetrcFile
 from tidemark.credentials.logins  import UsgsLogin
 from tidemark.gauges.exceptions   import Unlisted
-from tidemark.gauges.frames       import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.gauges.frames       import COOPS, COOPS_SENSORS, Instant, KEY, NERACOOS, SeriesSchema
 from tidemark.gauges.vendors      import Vendor
 from tidemark.geodesy.datums      import Datum
 from tidemark.geodesy.offsets     import Offset, Route, Tie
@@ -142,6 +142,23 @@ class CoopsFetched(Fetched):
             and error.response.status_code     == 403
             and error.response.headers.get("x-amzn-ErrorType") == "ForbiddenException"
         )
+
+
+class CoopsSensor(Retrieved):
+    """
+    One sensor the CO-OPS sensor listing names for a station.
+    """
+
+    name: str
+    """
+    The sensor's descriptive name, such as `Microwave WL` or `Wind`.
+    """
+
+    enabled: bool = Field(validation_alias="status")
+    """
+    Whether CO-OPS lists the sensor as enabled, which the listing spells
+    `status` and writes as 1 or 0.
+    """
 
 
 class CoopsStretch(Retrieved):
@@ -1243,6 +1260,46 @@ class CoopsRoster(CoopsRecord):
             The listing of every station NOAA still operates.
         """
         return cls.fetched("/stations.json", type="waterlevels")
+
+
+class CoopsSensors(CoopsRecord):
+    """
+    The sensors the CO-OPS metadata API lists for one station, which it
+    answers as null at a station it lists none for.
+    """
+
+    sensors: list[CoopsSensor] | None
+    """
+    Every sensor the listing names, of any kind, enabled or not.
+    """
+
+    @property
+    def water_level(self) -> str | None:
+        """
+        Picks the word `COOPS_SENSORS` holds for the station's water level
+        instrument, reading only the enabled sensors.
+
+        Returns:
+            That word, or `None` where the listing names no such instrument
+            or more than one.
+        """
+        words = {
+            COOPS_SENSORS[sensor.name]
+            for sensor in self.sensors or []
+            if sensor.enabled and sensor.name in COOPS_SENSORS
+        }
+
+        return words.pop() if len(words) == 1 else None
+
+    @classmethod
+    def from_station(cls, identifier: str) -> Self:
+        """
+        Asks CO-OPS for the sensors of the station `identifier` names.
+
+        Returns:
+            The record holding the station's sensor listing.
+        """
+        return cls.fetched(f"/stations/{identifier}/sensors.json")
 
 
 class CoopsStation(CoopsRecord, Positioned):

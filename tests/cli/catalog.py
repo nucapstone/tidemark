@@ -9,8 +9,8 @@ from common.cli         import Step, invoke
 from common.releases    import Releasing, viewed
 from importlib.metadata import version
 from pathlib            import Path
-from polars             import DataFrame, col, read_parquet
-from pytest             import MonkeyPatch, fixture, mark
+from polars             import DataFrame, col, lit, read_parquet
+from pytest             import MonkeyPatch, fixture, mark, param
 
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.frames       import COOPS, KEY, StationSchema
@@ -81,6 +81,49 @@ def test_catalog_command_exits_on_whether_the_table_matches(
     assembling(Catalog(stations=stations.slice(dropped)))
 
     assert invoke("catalog", "--check").code == expected
+
+
+@mark.parametrize("check", [param(True, id="check"), param(False, id="rebuild")])
+@mark.parametrize(
+    "altered, fault",
+    [
+        param(
+            lambda table: table.with_columns(hohonu=lit("hohonu-69")),
+            "column 'hohonu' not in DataFrameSchema",
+            id = "old-column"
+        ),
+        param(
+            lambda table: table.with_columns(sensor=lit("laser")),
+            "Column 'sensor' failed validator",
+            id = "value"
+        ),
+        param(
+            lambda table: table.with_columns(anchor=lit("yes")),
+            "expected column 'anchor' to have type Boolean",
+            id = "type"
+        )
+    ]
+)
+@mark.usefixtures("data", "recorded")
+def test_a_table_failing_the_schema_is_refused_on_one_readable_line(
+    altered : Callable[[DataFrame], DataFrame],
+    check   : bool,
+    fault   : str,
+    shipped : Path
+):
+    """
+    Asserts that a rebuild and a check both refuse a shipped table the
+    schema fails, naming the table and the fault on one line without the
+    schema's own dump or a traceback.
+    """
+    altered(read_parquet(shipped)).write_parquet(shipped)
+
+    run = invoke("catalog", *["--check"] if check else [])
+
+    assert run.code == 1
+    assert "does not fit the schema this package declares" in run.refused
+    assert fault in run.refused
+    assert "<Schema Column" not in run.refused
 
 
 @mark.usefixtures("data", "recorded", "shipped")

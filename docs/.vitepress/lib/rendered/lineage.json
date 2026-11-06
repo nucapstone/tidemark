@@ -30,7 +30,7 @@
     "stations.json": {
         "command"   : "catalog",
         "release"   : "1.2.0",
-        "responses" : 42,
+        "responses" : 48,
         "parts"     : {},
         "steps"     : [],
         "tables"    : ["src/tidemark/gauges/stations.parquet"]

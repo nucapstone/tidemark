@@ -42,6 +42,8 @@ from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsInventory,
     CoopsRoster,
+    CoopsSensor,
+    CoopsSensors,
     CoopsSheet,
     CoopsStation,
     CoopsStretch,
@@ -927,8 +929,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 key     = "CO-OPS",
                 name    = "NOAA CO-OPS",
                 records = [
-                    CoopsRoster, CoopsEntry, CoopsStation, CoopsBenchmark,
-                    CoopsSheet, CoopsInventory, CoopsStretch
+                    CoopsRoster, CoopsEntry, CoopsStation, CoopsBenchmark, CoopsSensors,
+                    CoopsSensor, CoopsSheet, CoopsInventory, CoopsStretch
                 ],
                 source = COOPS,
                 stamp  = "Public API"

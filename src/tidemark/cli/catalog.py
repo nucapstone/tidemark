@@ -6,6 +6,7 @@ this command.
 """
 
 from functools import partial
+from pydantic  import ValidationError
 
 from tidemark.cli.fetch           import seeding
 from tidemark.cli.screen          import screen
@@ -26,6 +27,9 @@ def catalog(*, check: bool = False) -> int:
     NOAA's VDatum, and a USGS gauge whose gage datum no survey set takes the
     altitude USGS records for it.
 
+    A rebuild and a check both refuse a shipped table that fails the schema
+    the package declares, printing the fault and exiting 1.
+
     A rebuild prints a notice line for each thing it could not read or
     settle, naming the gauge, or the column the table lost, beside the
     reason, such as a datum other than NAVD 88, or a gauge left out of the
@@ -44,10 +48,10 @@ def catalog(*, check: bool = False) -> int:
         check: Rebuilds the table from the answers `parts.json` records
                without writing anything, seeding any it lacks from the
                release `parts.json` names, asking no service and carrying
-               each sensor type from the shipped table. It prints every
-               station that rebuild adds, drops, or changes, with each gauge
-               it left out of the table among the added, and exits 1 where
-               anything differs or an answer is missing.
+               each low-cost gauge's sensor type from the shipped table. It
+               prints every station that rebuild adds, drops, or changes,
+               with each gauge it left out of the table among the added, and
+               exits 1 where anything differs or an answer is missing.
 
     Examples:
         Rebuild the table the package ships from the services that publish
@@ -64,10 +68,16 @@ def catalog(*, check: bool = False) -> int:
         mise run data:catalog -- --check
         ```
     """
-    shown     = screen()
+    shown = screen()
+
+    try:
+        shipped = Catalog.shipped()
+    except ValidationError as refused:
+        shown.errors.print(Catalog.refusal(refused))
+        return 1
+
     recorded  = Origins.shipped()
     responses = Responses()
-    shipped   = Catalog.shipped()
 
     if check and recorded.lacking("catalog"):
         seeding(partial(responses.restored, recorded.releases.get("catalog")), shown)

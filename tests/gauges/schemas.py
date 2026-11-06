@@ -20,6 +20,7 @@ from common.services     import (
     coops_benchmark,
     coops_inventory,
     coops_listing,
+    coops_sensors,
     coops_sheet,
     coops_station,
     coops_throttled,
@@ -58,6 +59,7 @@ from tidemark.gauges.schemas import (
     CoopsInventory,
     CoopsLevels,
     CoopsRoster,
+    CoopsSensors,
     CoopsSheet,
     CoopsStation,
     CoopsStretch,
@@ -84,22 +86,55 @@ from tidemark.swot.exceptions  import Truncated
 from tidemark.swot.schemas     import OpendapPass
 
 
-@mark.parametrize("block", ["benchmarks", "datums", "details"])
-def test_a_coops_station_without_its_expanded_blocks_refuses_to_validate(
+@mark.parametrize(
+    "listed, word",
+    [
+        param(["Acoustic WL", "Tsunami WL"], "acoustic", id="acoustic-beside-tsunami"),
+        param(
+            ["Tsunami WL", "Microwave WL"],
+            "microwave",
+            id = "microwave-after-tsunami"
+        ),
+        param(["Tsunami WL"], None, id="tsunami-alone"),
+        param(["Wind", "Water Temperature"], None, id="no-water-level"),
+        param([], None, id="null"),
+        param([("Microwave WL", 0)], None, id="disabled"),
+        param([("Acoustic WL", 0), "Microwave WL"], "microwave", id="one-enabled"),
+        param(["Acoustic WL", "Microwave WL"], None, id="two"),
+        param(["Pressure WL"], None, id="undeclared")
+    ]
+)
+def test_a_coops_sensor_listing_picks_the_water_level_instrument(
     answering : Answering,
-    block     : str
+    listed    : list[str | tuple[str, int]],
+    word      : str | None
 ):
     """
-    Asserts that a response fetched without
-    `expand=benchmarks,details,datums` raises rather than reading a station
-    NOAA has removed as one it still operates, which would file Wells under
-    a dataset the ERDDAP does not carry, or a station's bench marks or datum
-    table as listing none.
+    Asserts that a listing gives the word for the one enabled water level
+    instrument it names, in any position beside `Tsunami WL`, and no word
+    where none or more than one remains.
     """
-    answering(CoopsStation, coops_station(details=False))
+    answering(CoopsSensors, coops_sensors(*listed))
 
-    with raises(ValidationError, match=f"stations.0.{block}"):
-        CoopsStation.from_identifier("8419317")
+    assert CoopsSensors.from_station("8418150").water_level == word
+    assert answering.calls(CoopsSensors)[0]["url"].endswith(
+        "/stations/8418150/sensors.json"
+    )
+
+
+def test_a_bench_mark_is_named_by_its_stamping_or_else_its_designation():
+    """
+    Asserts that a mark reads under the name the table of its station's
+    sheet gives it, its stamping where it carries one and its designation
+    otherwise.
+    """
+    assert [
+        CoopsBenchmark.model_validate(mark).named
+        for mark in (
+            coops_benchmark(),
+            coops_benchmark("841 3320 SRM", pid=None, stamping=None)
+        )
+    ] == ["K 22 1934", "841 3320 SRM"]
 
 
 @mark.parametrize(
@@ -197,19 +232,19 @@ def test_a_coops_inventory_names_its_newest_verified_reading(
     assert CoopsInventory(stretches=stretches).newest == newest
 
 
-def test_a_bench_mark_is_named_by_its_stamping_or_else_its_designation():
+def test_a_bench_mark_sheet_reads_every_mark_bar_harbor_publishes(answering: Answering):
     """
-    Asserts that a mark reads under the name the table of its station's
-    sheet gives it, its stamping where it carries one and its designation
-    otherwise.
+    Asserts that the table of the sheet CO-OPS publishes for Bar Harbor,
+    8413320, read from the page holding it as CO-OPS serves it, gives each
+    of its eight marks a height above mean lower low water and mean high
+    water, `K 22` at 18.126 m and 14.790 m.
     """
-    assert [
-        CoopsBenchmark.model_validate(mark).named
-        for mark in (
-            coops_benchmark(),
-            coops_benchmark("841 3320 SRM", pid=None, stamping=None)
-        )
-    ] == ["K 22 1934", "841 3320 SRM"]
+    page = Path(__file__).with_name("fixtures") / "bar-harbor-sheet.html"
+    answering(CoopsSheet, Answered(content=page.read_bytes()))
+    sheet = CoopsSheet.from_station("8413320")
+
+    assert len(sheet.heights) == 8
+    assert sheet.heights["K 22 1934"] == {Datum.MHW: 14.79, Datum.MLLW: 18.126}
 
 
 @mark.parametrize(
@@ -254,19 +289,20 @@ def test_a_coops_inventory_lists_each_month_its_six_minute_stretches_reach(
     assert inventory.months(after) == [utc(year, number, 1) for year, number in months]
 
 
-def test_a_bench_mark_sheet_reads_every_mark_bar_harbor_publishes(answering: Answering):
+def test_a_bench_mark_sheet_without_its_table_raises_naming_its_address(
+    answering: Answering
+):
     """
-    Asserts that the table of the sheet CO-OPS publishes for Bar Harbor,
-    8413320, read from the page holding it as CO-OPS serves it, gives each
-    of its eight marks a height above mean lower low water and mean high
-    water, `K 22` at 18.126 m and 14.790 m.
+    Asserts that a page carrying no table of heights raises rather than
+    reading as a sheet listing no mark.
     """
-    page = Path(__file__).with_name("fixtures") / "bar-harbor-sheet.html"
-    answering(CoopsSheet, Answered(content=page.read_bytes()))
-    sheet = CoopsSheet.from_station("8413320")
+    answering(
+        CoopsSheet,
+        Answered(text="<HTML><BODY><PRE>Page  1 of  7</PRE></BODY></HTML>")
+    )
 
-    assert len(sheet.heights) == 8
-    assert sheet.heights["K 22 1934"] == {Datum.MHW: 14.79, Datum.MLLW: 18.126}
+    with raises(HTTPError, match="service.test/asked carries no table of bench mark"):
+        CoopsSheet.from_station("8413320")
 
 
 @mark.parametrize(
@@ -332,22 +368,6 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     assert waited == approx([5.0] * waits)
 
 
-def test_a_bench_mark_sheet_without_its_table_raises_naming_its_address(
-    answering: Answering
-):
-    """
-    Asserts that a page carrying no table of heights raises rather than
-    reading as a sheet listing no mark.
-    """
-    answering(
-        CoopsSheet,
-        Answered(text="<HTML><BODY><PRE>Page  1 of  7</PRE></BODY></HTML>")
-    )
-
-    with raises(HTTPError, match="service.test/asked carries no table of bench mark"):
-        CoopsSheet.from_station("8413320")
-
-
 def test_a_coops_inventory_listing_no_stretch_is_asked_again(
     answering : Answering,
     waited    : list[float]
@@ -388,22 +408,6 @@ def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Ans
     assert (preliminary.six_minute, hourly.six_minute) == (True, False)
 
 
-@mark.parametrize("status", [param(404, id="missing"), param(400, id="malformed")])
-def test_a_refused_request_raises_before_any_field_is_read(
-    answering : Answering,
-    status    : int
-):
-    """
-    Asserts that a service answering with an error status raises there,
-    naming the status, rather than handing an error page to the record to
-    read.
-    """
-    answering(CoopsStation, Answered(status_code=status, text="<html>error</html>"))
-
-    with raises(HTTPError, match=str(status)):
-        CoopsStation.from_identifier("8419317")
-
-
 def test_a_coops_station_lists_the_pid_of_each_mark_its_sheet_publishes(
     answering: Answering
 ):
@@ -431,6 +435,22 @@ def test_a_coops_station_lists_the_pid_of_each_mark_its_sheet_publishes(
     assert CoopsStation.from_identifier("8413320").pids == ["PE0281"]
 
 
+@mark.parametrize("status", [param(404, id="missing"), param(400, id="malformed")])
+def test_a_refused_request_raises_before_any_field_is_read(
+    answering : Answering,
+    status    : int
+):
+    """
+    Asserts that a service answering with an error status raises there,
+    naming the status, rather than handing an error page to the record to
+    read.
+    """
+    answering(CoopsStation, Answered(status_code=status, text="<html>error</html>"))
+
+    with raises(HTTPError, match=str(status)):
+        CoopsStation.from_identifier("8419317")
+
+
 def test_a_coops_station_refuses_heights_in_any_unit_but_meters(answering: Answering):
     """
     Asserts that a datums block giving its heights in feet, which a request
@@ -454,6 +474,24 @@ def test_a_coops_station_tied_to_navd_88_measures_no_offset(answering: Answering
 
     assert CoopsStation.from_identifier("8419317").tie == Tie()
     assert answering.calls(CoopsSheet) == answering.calls(VdatumConversion) == []
+
+
+@mark.parametrize("block", ["benchmarks", "datums", "details"])
+def test_a_coops_station_without_its_expanded_blocks_refuses_to_validate(
+    answering : Answering,
+    block     : str
+):
+    """
+    Asserts that a response fetched without
+    `expand=benchmarks,details,datums` raises rather than reading a station
+    NOAA has removed as one it still operates, which would file Wells under
+    a dataset the ERDDAP does not carry, or a station's bench marks or datum
+    table as listing none.
+    """
+    answering(CoopsStation, coops_station(details=False))
+
+    with raises(ValidationError, match=f"stations.0.{block}"):
+        CoopsStation.from_identifier("8419317")
 
 
 @mark.parametrize(

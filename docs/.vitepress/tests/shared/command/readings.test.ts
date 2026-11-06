@@ -72,7 +72,7 @@ describe('what the foot says of a gauge', () => {
       station: 'USGS_tide_Gardiner_ME'
     },
     {
-      readings : [`Portland, a NOAA CO-OPS gauge. ${gauges.STANDING.anchor}`, 'Portland, a NOAA CO-OPS gauge.', 'Portland.'],
+      readings : [`Portland, a NOAA CO-OPS microwave gauge. ${gauges.STANDING.anchor}`, 'Portland, a NOAA CO-OPS microwave gauge.', 'Portland.'],
       station  : 'NWLON_8418150'
     }
   ])('read $station, an agency’s gauge, with its established reference, naming no one beside '
