@@ -83,8 +83,9 @@ export const breaking = (name: string): (VNode | string)[] =>
 export const said = (column: Held): (VNode | string)[] => inline(column.holds, PARTS().code())
 
 /**
- * A holder's columns as a small grid of the table's 31, a mark for its well:
- * the columns it holds filled, the rest left out, in the table's own order.
+ * A holder's columns as a small grid of the table's 31, which marks its well.
+ * Each column it holds is drawn filled and the rest as small dots, in the
+ * table's own order.
  */
 export const fingerprint = (holder: Holder, fill: string): string => {
   const side = 6
