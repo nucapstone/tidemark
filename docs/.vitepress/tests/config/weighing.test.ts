@@ -72,7 +72,7 @@ describe('the plugin weighing each visual’s chunks', () => {
       card  : card,
       data  : ['assets/chunks/schedule.js'],
       files : ['methods/schedule.html', 'assets/chunks/map.js', 'assets/chunks/schedule.js', 'reproduce/sandbox/ring.html',
-        'reproduce/sandbox/ring.png']
+        'reproduce/sandbox/ring.png', 'reproduce/sandbox/ring.webp']
     }])
   })
 

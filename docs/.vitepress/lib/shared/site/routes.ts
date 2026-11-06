@@ -1,5 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
+import { RENDITIONS, type Rendition } from '../preview/renditions.ts'
 import { FRONT_PAGE }                 from './constants.ts'
 import { SECTIONS, type SectionSlug } from './registries.ts'
 import { requireString }              from './require-string.ts'
@@ -32,6 +33,14 @@ export const OVERVIEW = { link: '/', text: 'Overview' } as const satisfies Defau
  */
 export const addressOf = (relativePath: string): string =>
   relativePath.replace(/(^|\/)index\.md$/u, '$1').replace(/\.md$/u, '')
+
+/**
+ * The card beside the page built from `relativePath`, under the page's own
+ * name, in the form `rendition` names, the card itself unless another is
+ * named.
+ */
+export const cardOf = (relativePath: string, { extension }: Rendition = RENDITIONS.card): string =>
+  relativePath.replace(/\.md$/u, extension)
 
 /**
  * The file a page is built from, relative to the pages folder, from the route

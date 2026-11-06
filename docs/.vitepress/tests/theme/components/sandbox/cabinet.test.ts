@@ -40,7 +40,14 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
 })
 
 import { DURATIONS }           from '@tidemark/kit/drawing'
-import { LIFTED, liftedAt }    from '../../../../lib/shared/sandbox/cabinet.ts'
+import {
+  LIFTED,
+  describedAs,
+  liftedAt,
+  nameOf,
+  partNameOf,
+  titlesOf
+} from '../../../../lib/shared/sandbox/cabinet.ts'
 import type { Replayed }       from '../../../../lib/shared/sandbox/replay.ts'
 import { Cabinet }             from '../../../../theme/components/sandbox/cabinet.tsx'
 import { after, asking, test } from '../../../common/harness/mounting.ts'
@@ -69,16 +76,14 @@ const REPLAYED: Replayed = {
 }
 
 /**
- * The cabinet on a site that serves `replayed` beside the build, or none, and
- * each visual's page as markup holding the visual under its key, on the page
+ * The cabinet on a site that serves `replayed` beside the build, or answers
+ * with a 404 where it is none, or with `reply` where one is given, on the page
  * the sandbox builds for the visual `lifted` names, or on its index.
  */
-async function opened(replayed: Replayed | null = null, lifted?: string) {
+async function opened(replayed: Replayed | null = null, lifted?: string, reply?: Response) {
   site.params = lifted === undefined ? {} : { [LIFTED]: lifted }
   window.history.replaceState(null, '', lifted === undefined ? '/reproduce/sandbox/' : `/reproduce/sandbox/${lifted}`)
-  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('replay.json')
-    ? new Response(replayed && JSON.stringify(replayed), { status: replayed ? 200 : 404 })
-    : new Response(READING.map(visual => `<div data-visual="${visual.key}"><p id="kept">${visual.key}</p></div>`).join(''), { status: 200 }))))
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(reply ?? new Response(replayed && JSON.stringify(replayed), { status: replayed ? 200 : 404 }))))
   const cabinet = mount(Cabinet, { attachTo: document.body })
   await flushPromises()
   return cabinet
@@ -150,10 +155,9 @@ describe('the sandbox’s drawers', () => {
       .toStrictEqual([1, 'true', 0, 0])
   })
 
-  test('sets each visual’s picture in its tray from the markup its page renders, still and without its ids', async () => {
-    const cabinet = await opened()
-    const picture = cabinet.find(`[data-picture="${READING[0]!.key}"] > [data-visual]`)
-    expect([picture.attributes('inert'), picture.find('#kept').exists(), picture.text()]).toStrictEqual(['', false, READING[0]!.key])
+  test('reads a reply to replay.json that is not JSON as no replay, as a server’s HTML fallback would be', async () => {
+    const cabinet = await opened(null, undefined, new Response('<!doctype html>', { headers: { 'content-type': 'text/html' }, status: 200 }))
+    expect(cabinet.find('.tm-stack-now [data-chip=result]').text()).toBe('Not replayed')
   })
 
   test.each([
@@ -169,5 +173,32 @@ describe('the sandbox’s drawers', () => {
     const rows    = cabinet.findAll('.tm-stack-now [data-row]').slice(-words.length)
     expect([rows.map(row => row.find('[data-word]').text()), rows.map(row => row.find('[data-chip=result]').text())])
       .toStrictEqual([words, chips])
+  })
+})
+
+describe('the cards in a drawer’s tray', () => {
+  test('sets each visual’s picture in its tray as the tray copy of its card, at the card’s own width to height, described as the card describes itself', async () => {
+    const cabinet = await opened()
+    const first   = READING[0]!
+    const card    = cabinet.find(`[data-picture="${first.key}"] > img`)
+    const titles  = titlesOf(SIDEBAR)
+    expect([card.attributes('src'), card.attributes('width'), card.attributes('height'), card.attributes('alt')]).toStrictEqual([
+      `/reproduce/sandbox/${first.key}.webp`,
+      '1200',
+      '630',
+      describedAs(nameOf(first, titles), partNameOf(first), first)
+    ])
+  })
+
+  test('loads a drawer’s cards only once it draws out, and keeps them as it slides shut', async () => {
+    const cabinet = await opened()
+    const fronts  = cabinet.findAll('button[aria-controls]')
+    const shown   = () => cabinet.findAll('[data-picture] > img').length
+    const first   = shown()
+    await fronts[1]!.trigger('click')
+    const second  = shown()
+    await fronts[1]!.trigger('click')
+    const drawers = cabinet.findAll('section').map(drawer => drawer.findAll('[data-picture]').length)
+    expect([first, second, shown()]).toStrictEqual([drawers[0], drawers[0]! + drawers[1]!, drawers[0]! + drawers[1]!])
   })
 })

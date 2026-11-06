@@ -27,6 +27,12 @@ describe('a preview card', () => {
     expect(sized(png)).toStrictEqual([1200, 630])
   })
 
+  it('encodes a card drawn 680 pixels wide as a lossy WebP 680 by 357', async () => {
+    const webp = await preview.webp(await preview.rasterized(await SECTION.drawn(KIT), { fitTo: { mode: 'width', value: 680 } }))
+    expect([webp.toString('latin1', 0, 4), webp.toString('latin1', 8, 16), webp.readUInt16LE(26) & 0x3fff, webp.readUInt16LE(28) & 0x3fff])
+      .toStrictEqual(['RIFF', 'WEBPVP8 ', 680, 357])
+  })
+
   it.each([
     { says: [SITE_TITLE, 'wordmark', KIT.facts.host, KIT.facts.version], shown: BASE },
     {

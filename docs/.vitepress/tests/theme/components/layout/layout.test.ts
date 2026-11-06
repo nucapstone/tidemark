@@ -53,7 +53,7 @@ describe('the layout', () => {
 })
 
 describe('what a page closes on', () => {
-  it('closes a page that takes one error source on a rail of the other three, a landmark holding its stamp too', () => {
+  it('closes a page that takes one error source on a rail of the other three, set in a landmark', () => {
     open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'studies/gauge.md'
     const landmark    = slots()['doc-after']!()

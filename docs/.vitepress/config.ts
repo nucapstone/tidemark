@@ -15,7 +15,7 @@ const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
 const { built, weighed }              = await provenance(import.meta.url, sidebar)
 const previews                        = head.Previews.under(import.meta.url, built, sidebar)
-const { placed, transform }           = await liftedData(import.meta.url, pages, sidebar, built.visuals)
+const { placed, served, transform }   = await liftedData(import.meta.url, pages, sidebar, built.visuals, previews)
 
 export default defineConfig<Themed>({
   base              : base,
@@ -41,7 +41,7 @@ export default defineConfig<Themed>({
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets(), components(), KATEX.plugin(), DEFERRED.plugin(), placed, weighed],
+    plugins   : [...layered(), stylesheets(), components(), KATEX.plugin(), DEFERRED.plugin(), placed, weighed, served],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

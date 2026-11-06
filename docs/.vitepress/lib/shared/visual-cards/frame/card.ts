@@ -1,7 +1,7 @@
 import * as svg                    from '@tidemark/kit/drawing'
 import type { Kit }                from '../../preview/kit.ts'
 import { PREVIEW }                 from '../../preview/schemas.ts'
-import { SITE_TITLE }              from '../../site/constants.ts'
+import { describedAs }             from '../../sandbox/cabinet.ts'
 import { columned, titled }        from './column.ts'
 import { type Drawing, contextOf } from './kit.ts'
 import { scene }                   from './scene.ts'
@@ -28,8 +28,7 @@ export class VisualCard {
    */
   described(): string {
     const { name, part, visual } = this.shown
-    return `${name}, a visual of ${SITE_TITLE}'s ${part} drawn from ${visual.data.join(' and ')}, beside the Earth `
-      + 'at dawn over the Gulf of Maine under the satellite, struck with the commit, the data, and the release it is built from'
+    return describedAs(name, part, visual)
   }
 
   /**

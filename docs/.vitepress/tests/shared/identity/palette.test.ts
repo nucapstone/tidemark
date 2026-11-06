@@ -13,8 +13,6 @@ const ROLES   = Object.keys(palette.ROLES) as palette.RoleName[]
 const SERVED  = readFileSync(new URL('../../../../kit/styles/values.css', import.meta.url), 'utf8')
 const GROUNDS = ROLES.filter(role => palette.ROLES[role].kind === 'ground')
 const TEXTS   = ROLES.filter(role => palette.ROLES[role].kind === 'text')
-// A link on the sheer surface takes the deeper link, so the surface holds every other word role.
-const SHEER_TEXTS = TEXTS.filter(role => role !== 'link')
 
 describe('the ramps', () => {
   // A mix outside sRGB would be mapped back by the browser and clipped by the hex, so the two could part.
@@ -45,7 +43,7 @@ describe('the ramps', () => {
 
 describe('the sheer surface over the water', () => {
   // Every word role holds its ratio over whichever of the water's lines runs beneath the surface.
-  it.each(palette.SCHEMES.flatMap(scheme => SHEER_TEXTS.map(text => ({ scheme, text }))))(
+  it.each(palette.SCHEMES.flatMap(scheme => TEXTS.map(text => ({ scheme, text }))))(
     'holds $text at the AA ratio on the sheer surface under the $scheme scheme',
     ({ scheme, text }) => {
       expect(leastOnSheer(palette.shadeOf(text, scheme), scheme))

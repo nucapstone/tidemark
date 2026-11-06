@@ -31,7 +31,7 @@ export const SHEETS: Readonly<Record<string, () => Promise<string> | string>> = 
  * a sheet or a component's own style block, rather than a sheet a module reads
  * as text, as an address, or as a string to inline.
  */
-function styled(id: string): boolean {
+export function styled(id: string): boolean {
   const [file = '', query = ''] = id.split('?', 2)
   const asked = new URLSearchParams(query)
   return query.endsWith('lang.css') || file.endsWith('.css') && !['inline', 'raw', 'url'].some(key => asked.has(key))

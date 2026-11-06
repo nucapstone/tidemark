@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import * as fields from '../../../lib/shared/sandbox/fields.ts'
-import { DATA }    from '../../../lib/shared/sandbox/schemas.ts'
-import { built }   from '../../common/sandbox/built.ts'
+import * as fields       from '../../../lib/shared/sandbox/fields.ts'
+import { DATA }          from '../../../lib/shared/sandbox/schemas.ts'
+import { built, listed } from '../../common/sandbox/built.ts'
 
 /**
- * The visual the build records under `key`.
+ * The visual reading data the build records under `key`.
  */
-const visual = (key: string) => built.visuals.find(each => each.key === key)!
+const visual = (key: string) => listed.find(each => each.key === key)!
 
 /**
  * A build whose version has moved past every release a file records, as
@@ -17,10 +17,9 @@ const MIDWEEK = { ...built, release: '99.0.0' }
 
 describe('the fields a stamp opens on', () => {
   it.each([
-    { key: 'palette', words: ['Commit']                    },
     { key: 'catalog', words: ['Commit', 'Data']            },
     { key: 'ring',    words: ['Commit', 'Data', 'Release'] }
-  ])('names $words for $key, a field only where the visual has one', ({ key, words }) => {
+  ])('names $words for $key, the release only where its file records one', ({ key, words }) => {
     expect(fields.fieldsOf(built, visual(key)).map(field => field.word)).toStrictEqual(words)
   })
 
@@ -54,8 +53,7 @@ describe('the fields a stamp opens on', () => {
   })
 
   it('names the file a release’s parts rebuild ahead of any other a visual reads', () => {
-    expect([fields.fedBy(visual('ring')), fields.fedBy(visual('catalog')), fields.fedBy(visual('palette'))])
-      .toStrictEqual(['schedule.json', 'stations.json', undefined])
+    expect([fields.fedBy(visual('ring')), fields.fedBy(visual('catalog'))]).toStrictEqual(['schedule.json', 'stations.json'])
   })
 })
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { PLACED_MODULE, routesOf } from '../../lib/config/sandbox.ts'
-import * as cabinet                from '../../lib/shared/sandbox/cabinet.ts'
-import { FRONT_PAGE }              from '../../lib/shared/site/constants.ts'
-import { FRONT_KEY }               from '../../lib/shared/site/content-schemas.ts'
-import { built, listed }           from '../common/sandbox/built.ts'
-import { placed, transform }       from '../common/site/added.ts'
-import { SIDEBAR }                 from '../common/site/sidebar.ts'
+import { PLACED_MODULE, routesOf }   from '../../lib/config/sandbox.ts'
+import * as cabinet                  from '../../lib/shared/sandbox/cabinet.ts'
+import { FRONT_PAGE }                from '../../lib/shared/site/constants.ts'
+import { FRONT_KEY }                 from '../../lib/shared/site/content-schemas.ts'
+import { built, listed }             from '../common/sandbox/built.ts'
+import { placed, served, transform } from '../common/site/added.ts'
+import { SIDEBAR }                   from '../common/site/sidebar.ts'
 
 /**
  * The sandbox's own page as the transform reads it.
@@ -31,9 +31,13 @@ describe('the pages the sandbox builds for each visual it lists', () => {
   })
 
   it('serves what the configuration adds to each page holding a visual the sandbox lists as one module, under that page', () => {
-    const served = JSON.parse(String(placed.load(placed.resolveId(PLACED_MODULE)!))) as Record<string, Record<string, unknown>>
+    const held   = JSON.parse(String(placed.load(placed.resolveId(PLACED_MODULE)!))) as Record<string, Record<string, unknown>>
     const front  = transform({ filePath: FRONT_PAGE, frontmatter: {}, relativePath: FRONT_PAGE })?.frontmatter?.[FRONT_KEY]
-    expect([Object.keys(served).toSorted(), served[FRONT_PAGE]![FRONT_KEY]])
+    expect([Object.keys(held).toSorted(), held[FRONT_PAGE]![FRONT_KEY]])
       .toStrictEqual([[...new Set(listed.map(visual => visual.page))].toSorted(), front])
+  })
+
+  it('serves the dev server each card and the replay the cabinet reads, under the dev server alone', () => {
+    expect([served.name, served.apply]).toStrictEqual(['tidemark-serving', 'serve'])
   })
 })

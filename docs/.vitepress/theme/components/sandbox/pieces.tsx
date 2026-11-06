@@ -1,10 +1,9 @@
 import PLACED                                                            from 'virtual:tidemark-placed.json'
 import { tv }                                                            from 'tailwind-variants/lite'
-import { dataSymbol, useData, withBase }                                 from 'vitepress'
+import { dataSymbol, useData }                                           from 'vitepress'
 import { type PropType, type VNode, computed, defineComponent, provide } from 'vue'
 
 import { type Mark, of as painted } from '../../../lib/shared/drawing/paint.ts'
-import { routeOf }                  from '../../../lib/shared/sandbox/cabinet.ts'
 import type { Found }               from '../../../lib/shared/sandbox/replay.ts'
 import type { Visual }              from '../../../lib/shared/sandbox/schemas.ts'
 import { opening }                  from '../openings/openings.tsx'
@@ -34,9 +33,8 @@ const CHIP = tv({
 
 /**
  * The mark each finding takes, its hue the finding's own: the gauge's celadon
- * for the station catalog, the datum's sand for the code, the reading's
- * seacaller for a match, the ink for a difference, and a dashed ring where no
- * replay ran.
+ * for the station catalog, the reading's seacaller for a match, the ink for a
+ * difference, and a dashed ring where no replay ran.
  */
 const MARK = tv({
   base: 'size-15 flex-none stroke-1.5',
@@ -44,7 +42,6 @@ const MARK = tv({
   variants: {
     mark: {
       catalog : 'veil-celadon-shown/24 stroke-celadon-shown',
-      code    : 'veil-cashmere-shown/16 stroke-cashmere-shown',
       differs : 'pen-ink',
       matched : 'veil-seacaller-shown/24 stroke-seacaller-shown',
       none    : 'pen-muted-shown'
@@ -54,38 +51,14 @@ const MARK = tv({
 
 /**
  * The drawing of each finding's mark: a ring for a match, a struck ring for a
- * difference, a diamond for the station catalog, a square for a visual reading
- * no file written from a table the package ships, and a dashed ring where no
+ * difference, a diamond for the station catalog, and a dashed ring where no
  * replay ran.
  */
 const MARKS: Readonly<Record<Found['mark'], () => VNode>> = {
   catalog : () => <path d='M8 1.8 14.2 8 8 14.2 1.8 8Z' />,
-  code    : () => <path d='M2.5 2.5h11v11h-11Z' />,
   differs : () => <g><circle cx={8} cy={8} r={6.2} /><path d='M4.2 11.8 11.8 4.2' /></g>,
   matched : () => <circle cx={8} cy={8} r={6.2} />,
   none    : () => <circle class='dash-gap' cx={8} cy={8} r={6.2} />
-}
-
-/**
- * The markup each page a drawer has read renders for each visual it places,
- * under the page's address and then the visual's key, read once and taken
- * into the site's own document, every id taken out of it, so the page parsed
- * to read it is freed.
- */
-const PAGES = new Map<string, Promise<ReadonlyMap<string, Element>>>()
-
-/**
- * Reads the markup the page at `address` renders for each visual it places,
- * as `PAGES` holds it.
- */
-async function picturesAt(address: string): Promise<ReadonlyMap<string, Element>> {
-  const parsed = new DOMParser().parseFromString(await (await fetch(address)).text(), 'text/html')
-  return new Map([...parsed.querySelectorAll<HTMLElement>('[data-visual]')].map(drawn => {
-    const copy = document.importNode(drawn, true)
-    for (const each of [copy, ...copy.querySelectorAll('[id]')]) each.removeAttribute('id')
-    copy.setAttribute('inert', '')
-    return [drawn.dataset.visual!, copy]
-  }))
 }
 
 /**
@@ -119,21 +92,6 @@ export function chip(words: string, kind: 'file' | 'release' | 'result', href?: 
  */
 export const mark = (found: Found): VNode =>
   <svg aria-hidden='true' class={MARK({ mark: found.mark })} viewBox='0 0 16 16'>{MARKS[found.mark]()}</svg>
-
-/**
- * The picture of a visual a drawer holds: a copy of the markup its own page
- * renders for it, read once from that page as the site serves it and held
- * still, every id taken out of it and nothing in it reaching the focus.
- *
- * Returns:
- *   The markup, or `null` where its page renders none for it.
- */
-export async function pictureOf(visual: Visual): Promise<Element | null> {
-  const address = withBase(routeOf({ ...visual, anchor: undefined }))
-  if (!PAGES.has(address)) PAGES.set(address, picturesAt(address))
-  const drawn = (await PAGES.get(address)!).get(visual.key)
-  return drawn ? drawn.cloneNode(true) as Element : null
-}
 
 /**
  * Draws one visual on the glass under the page data of the page it stands on,

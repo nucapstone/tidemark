@@ -3,6 +3,8 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { type VNode, defineComponent, h, nextTick } from 'vue'
 
+import type { Provenance } from '../../../../lib/shared/sandbox/schemas.ts'
+
 const site = vi.hoisted(() => ({ provenance: undefined as unknown }))
 
 // VitePress hands a component where the build stands only inside a running site.
@@ -17,14 +19,14 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   const Drawn          = defineComponent({
     props : { name: { required: true, type: String }, words: { default: undefined, type: Function } },
     setup : props => () => h('div', { class: 'tm-drawn' },
-      [['catalog', 'ring'].includes(props.name) ? everyValue(props.words as () => VNode[]) : null])
+      [(site.provenance as Provenance).visuals.find(each => each.key === props.name)?.valued ? everyValue(props.words as () => VNode[]) : null])
   })
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
 
-import { Figure }         from '../../../../theme/components/provenance/stamp.tsx'
-import { resizing, test } from '../../../common/harness/mounting.ts'
-import { built }          from '../../../common/sandbox/built.ts'
+import { Figure, StampLine } from '../../../../theme/components/provenance/stamp.tsx'
+import { resizing, test }    from '../../../common/harness/mounting.ts'
+import { built }             from '../../../common/sandbox/built.ts'
 
 site.provenance = built
 
@@ -37,10 +39,15 @@ const figured = (name: string, words?: () => VNode[]) =>
 const table = () => [h('table', [h('tr', [h('td', 'A value')])])]
 
 describe('a visual’s stamp', () => {
-  test('stands on a line of its own beneath a visual that sets no values line, the visual marked with its key', () => {
-    const page = figured('identity')
+  test('stands on a line of its own beneath a visual reading data that sets no values line, the visual marked with its key', () => {
+    const page = figured('anchors')
     expect([page.find('.tm-drawn').attributes('data-visual'), page.findAll('[data-stamp-line] > [data-stamp]').length])
-      .toStrictEqual(['identity', 1])
+      .toStrictEqual(['anchors', 1])
+  })
+
+  test.each(['identity', 'palette', 'error_gauge'])('stands beneath no visual reading no data, such as %s, which keeps its key', key => {
+    const page = figured(key, table)
+    expect([page.find('.tm-drawn').attributes('data-visual'), page.find('[data-stamp]').exists()]).toStrictEqual([key, false])
   })
 
   test('stands beside the fold a valued visual shuts its table in, outside its summary, and on no line of its own', () => {
@@ -52,12 +59,18 @@ describe('a visual’s stamp', () => {
     ]).toStrictEqual([1, false, false])
   })
 
+  test.each([
+    { key: 'coast',       lines: 1 },
+    { key: 'error_water', lines: 0 }
+  ])('sets $lines line of its own for $key under the name the renderer writes after an embedded drawing', ({ key, lines }) => {
+    expect(mount(StampLine, { props: { name: key } }).findAll('[data-stamp-line]').length).toBe(lines)
+  })
+
   test('stands beneath nothing the build records as no visual', () => {
     expect(figured('sandbox').find('[data-stamp]').exists()).toBe(false)
   })
 
   test.each([
-    { fields: 1, key: 'identity' },
     { fields: 2, key: 'catalog' },
     { fields: 3, key: 'ring'    }
   ])('opens on $fields fields for $key, each a word over a link where it can be read', ({ fields, key }) => {
@@ -66,7 +79,7 @@ describe('a visual’s stamp', () => {
   })
 
   test('rests on the commit the build read and opens on a press, saying so to a screen reader', async () => {
-    const page   = figured('identity')
+    const page   = figured('anchors')
     const button = page.find('[data-stamp] button')
     const rest   = [button.text(), button.attributes('aria-expanded')]
     await button.trigger('click')
@@ -77,7 +90,7 @@ describe('a visual’s stamp', () => {
 
 describe('a visual’s stamp against the words of its line', () => {
   test.each([
-    { key: 'identity', watched: [] },
+    { key: 'anchors', watched: [] },
     { key: 'ring',     watched: ['DIV', 'SUMMARY'] }
   ])('measures $key again as each element moving its fields against its words resizes: $watched', async ({ key, watched }) => {
     const observe = vi.fn<(element: Element) => void>()

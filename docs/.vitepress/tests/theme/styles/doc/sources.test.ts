@@ -50,9 +50,10 @@ const RIBBON = SHEET.rules.find(rule => rule.names('tm-source-who') && rule.stat
 /**
  * The rule setting the list beside the rule setting its label, and the rule
  * setting an entry beside the rule setting the wash behind it, each in the order
- * the sheet sets them.
+ * the sheet sets them, and the rule laying the list over the front page’s water.
  */
-const [LIST, LABEL] = SHEET.rules.filter(rule => rule.names('footnotes'))
+const [LIST, LABEL] = SHEET.rules.filter(rule => rule.names('footnotes') && !rule.names('VPHome'))
+const HOME          = SHEET.rules.find(rule => rule.names('VPHome', 'footnotes'))
 const [ITEM, WASH]  = SHEET.rules.filter(rule => rule.names('footnote-item'))
 
 /**
@@ -89,9 +90,13 @@ describe('the number a page cites a source by', () => {
 })
 
 describe('the list of sources', () => {
-  it('runs one staff of the citation’s hue down the whole list, on the page’s ground', () => {
+  it('runs one staff of the citation’s hue down the whole list, laying no ground of its own', () => {
     const { 'border-left': staff, background } = LIST!.setting
-    expect([staff?.reads, background?.reads]).toStrictEqual([['--tm-pennant-staff', '--tm-cite'], ['--tm-page']])
+    expect([staff?.reads, background]).toStrictEqual([['--tm-pennant-staff', '--tm-cite'], undefined])
+  })
+
+  it('lays the list over the front page’s water on the sheer surface, or on the page where a reader turns it off', () => {
+    expect(HOME!.setting.background?.reads).toStrictEqual(['--tm-sheer', '--tm-page'])
   })
 
   it('hides the rule the footnote plugin writes ahead of it', () => {

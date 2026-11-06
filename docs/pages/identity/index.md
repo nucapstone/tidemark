@@ -83,7 +83,7 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 | `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a5a5a5` |
 | `raised` | *A surface set one step off the page, such as a header band or a card's face* | `ground-lift` `#f8f8f6` | `dark-lift` `#232323` |
 | `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
-| `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
+| `sheer` | *The surface each widget and the list of sources on the front page lay over the water, which lets the water show through beneath their words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
 | `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#37497b` at 14% | `link` `#9babd3` at 16% |
 | `apricot-shown` | *A pin, a trace, or another shape set in Apricot* | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |

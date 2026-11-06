@@ -1,5 +1,5 @@
 import type { Mark }                                      from '../drawing/paint.ts'
-import { DATA, type Datum, type Provenance, type Visual } from './schemas.ts'
+import { DATA, type Datum, type Provenance, type Stamped } from './schemas.ts'
 
 /**
  * One short field a visual's stamp opens on, its word over a value that links
@@ -31,9 +31,9 @@ export const blobOf = (built: Provenance, datum: Datum): string =>
 /**
  * The data file a visual's stamp names, the one a release's parts rebuild where
  * it reads one, since a release's data feeds that file alone, and its first
- * otherwise, or nothing for a visual reading none.
+ * otherwise.
  */
-export const fedBy = (visual: Visual): Datum | undefined =>
+export const fedBy = (visual: Stamped): Datum =>
   visual.data.find(name => Object.keys(DATA[name].parts).length > 0) ?? visual.data[0]
 
 /**
@@ -53,15 +53,14 @@ export const partsOf = (datum: Datum): number =>
 /**
  * The fields a visual's stamp opens on, meaning the commit the build read,
  * then the data file it reads at that commit, then the release `lineage.json`
- * records for that file, whose tars carry the parts it is rebuilt from, each
- * where the visual has one, so a visual reading no such file names its commit
- * alone.
+ * records for that file, whose tars carry the parts it is rebuilt from, where
+ * the file records one.
  *
  * Args:
  *   built  : Where the site's build stands.
  *   visual : The visual the stamp stands beneath.
  */
-export function fieldsOf(built: Provenance, visual: Visual): Field[] {
+export function fieldsOf(built: Provenance, visual: Stamped): Field[] {
   const short  = built.commit.slice(0, 7)
   const commit = {
     href  : `${built.repository}/tree/${built.commit}`,
@@ -69,8 +68,7 @@ export function fieldsOf(built: Provenance, visual: Visual): Field[] {
     title : `The repository at commit ${built.commit}`,
     word  : 'Commit'
   } as const
-  const fed = fedBy(visual)
-  if (fed === undefined) return [commit]
+  const fed  = fedBy(visual)
   const data = {
     href  : blobOf(built, fed),
     label : fed,

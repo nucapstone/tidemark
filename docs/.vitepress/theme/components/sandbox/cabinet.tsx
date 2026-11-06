@@ -1,14 +1,14 @@
-import { useEventListener }                                              from '@vueuse/core'
-import { tv }                                                            from 'tailwind-variants/lite'
-import { type DefaultTheme, useData, withBase }                          from 'vitepress'
-import { defineComponent, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { useEventListener }                                                               from '@vueuse/core'
+import { tv }                                                                             from 'tailwind-variants/lite'
+import { type DefaultTheme, useData, withBase }                                           from 'vitepress'
+import { defineComponent, onMounted, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue'
 
-import * as cabinet                        from '../../../lib/shared/sandbox/cabinet.ts'
-import type { Replayed }                   from '../../../lib/shared/sandbox/replay.ts'
-import type { Provenance, Visual }         from '../../../lib/shared/sandbox/schemas.ts'
-import { type Held, drawerOf, fill, rise } from './drawer.tsx'
-import { glass }                           from './glass.tsx'
-import { type Reading, readingOf }         from './readout.tsx'
+import * as cabinet                  from '../../../lib/shared/sandbox/cabinet.ts'
+import { REPLAY, type Replayed }     from '../../../lib/shared/sandbox/replay.ts'
+import type { Provenance, Stamped }  from '../../../lib/shared/sandbox/schemas.ts'
+import { type Held, drawerOf, rise } from './drawer.tsx'
+import { glass }                     from './glass.tsx'
+import { type Reading, readingOf }   from './readout.tsx'
 
 /**
  * The cabinet's parts, the grid every row of the glass and every drawer's front
@@ -27,7 +27,8 @@ const PARTS = tv({
  * found for it, and beneath it a drawer for each part of the site holding such
  * a visual, its front labeled with the part's name and how many it holds.
  * Pressing a front draws its drawer out, the visuals inside arriving one after
- * another, each the picture its page renders over its name, and pressing one
+ * another, each its preview card over its name, each card loaded only as
+ * its drawer first draws out, and pressing one
  * lifts it onto the glass, its picture rising from the tray before the visual
  * draws there, its place in the tray left marked. One drawer stands open at a
  * time, Escape slides it shut, and the address becomes the visual's own, the
@@ -39,11 +40,12 @@ export const Cabinet = defineComponent({
     const replayed          = shallowRef<Replayed | null>(null)
     const reading           = (): Reading => readingOf(theme.value, replayed.value)
     const drawers           = cabinet.drawersOf(reading().visuals)
-    const holding           = (visual: Visual): string => drawers.find(each => each.visuals.includes(visual))!.key
+    const holding           = (visual: Stamped): string => drawers.find(each => each.visuals.includes(visual))!.key
     const named             = reading().visuals.find(visual => visual.key === params.value?.[cabinet.LIFTED])
     const first             = named ?? reading().visuals[0]!
     const box               = useTemplateRef<HTMLElement>('box')
     const stage             = useTemplateRef<HTMLElement>('stage')
+    const opened            = shallowReactive(new Set<string>())
     const held: Held        = {
       lift: (visual, from) => {
         if (from && stage.value && box.value) rise(from, stage.value, box.value)
@@ -53,17 +55,14 @@ export const Cabinet = defineComponent({
       },
       lifted  : shallowRef(first),
       open    : shallowRef(holding(first)),
+      opened  : opened,
       reading : reading
     }
 
-    watch(held.open, key => {
-      const drawer = drawers.find(each => each.key === key)
-      if (drawer && box.value) void fill(box.value, drawer)
-    })
+    watch(held.open, key => { if (key !== null) opened.add(key) }, { immediate: true })
     onMounted(async () => {
-      void fill(box.value!, drawers.find(drawer => drawer.key === held.open.value)!)
-      const reply    = await fetch(withBase('/replay.json')).catch(() => null)
-      replayed.value = reply?.ok ? await reply.json() as Replayed : null
+      const reply    = await fetch(withBase(`/${REPLAY}`)).catch(() => null)
+      replayed.value = reply?.ok ? await (reply.json() as Promise<Replayed>).catch(() => null) : null
     })
     useEventListener('keydown', (event: KeyboardEvent) => {
       if (event.key === 'Escape') held.open.value = null

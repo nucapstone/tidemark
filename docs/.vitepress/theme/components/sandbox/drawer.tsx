@@ -1,22 +1,26 @@
 import { DURATIONS, SINE }        from '@tidemark/kit/drawing'
 import { tv }                     from 'tailwind-variants/lite'
+import { withBase }               from 'vitepress'
 import type { ShallowRef, VNode } from 'vue'
 
-import * as cabinet        from '../../../lib/shared/sandbox/cabinet.ts'
-import { dataFound }       from '../../../lib/shared/sandbox/replay.ts'
-import type { Visual }     from '../../../lib/shared/sandbox/schemas.ts'
-import { mark, pictureOf } from './pieces.tsx'
-import type { Reading }    from './readout.tsx'
+import { CARD, RENDITIONS } from '../../../lib/shared/preview/renditions.ts'
+import * as cabinet            from '../../../lib/shared/sandbox/cabinet.ts'
+import { dataFound }           from '../../../lib/shared/sandbox/replay.ts'
+import type { Stamped }        from '../../../lib/shared/sandbox/schemas.ts'
+import { mark }                from './pieces.tsx'
+import type { Reading }        from './readout.tsx'
 
 /**
  * A drawer's parts: a raised front under a hairline with its name on a label
  * holder framed in the muted ink, its count in the mono face, and a pull at its
  * end, which sinks as the drawer draws out to its tray, the visuals inside
  * arriving one after another, each a picture of the visual over its name, the
- * one on the glass leaving its place marked. A picture is the markup the visual's
- * own page renders, scaled to the tray's width and held still. The fronts share
- * the cabinet's grid, so every label holder stands in one first column and every
- * count in the column beside it.
+ * one on the glass leaving its place marked. A picture is the tray copy of the
+ * preview card the page the sandbox builds for the visual names, at the
+ * card's own width to height across the tray's column, without the margin the
+ * page's prose gives an image. The fronts share the cabinet's grid, so every
+ * label holder stands in one first column and every count in the column
+ * beside it.
  */
 const PARTS = tv({
   slots: {
@@ -24,20 +28,21 @@ const PARTS = tv({
       'absolute top-14 left-1/2 -translate-x-1/2 caps text-quiet',
       'motion-safe:transition-opacity motion-safe:duration-arrive motion-safe:ease-sine'
     ],
+    card   : 'm-0',
     count  : 'font-numerals text-13 font-500 whitespace-nowrap text-quiet tabular-nums',
     drawer : 'col-span-full grid grid-cols-subgrid overflow-hidden rounded-6 border border-rule bg-raised',
     front  : [
       'group/front col-span-full m-0 grid cursor-pointer grid-cols-subgrid items-center px-14 py-10 text-left text-ink',
       'focus-visible:rounded-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link'
     ],
-    ghost : 'pointer-events-none absolute z-8 origin-top-left overflow-hidden rounded-4',
+    ghost : 'pointer-events-none absolute z-8 wide-children origin-top-left overflow-hidden rounded-4',
     label : 'inline-flex items-center rounded-3 border border-muted-shown bg-page px-10 py-6 leading-1.25',
     piece : [
       'relative m-0 grid cursor-pointer content-start gap-8 rounded-4 border border-rule bg-page p-6 text-left text-ink',
       'hover:border-muted-shown focus-visible:focus-ring motion-safe:drawer-piece'
     ],
     picture: [
-      'zoomed-children block aspect-4/3 overflow-hidden rounded-2',
+      'wide-children block overflow-hidden rounded-2',
       'motion-safe:transition-opacity motion-safe:duration-arrive motion-safe:ease-sine'
     ],
     pull: [
@@ -66,30 +71,16 @@ const PARTS = tv({
 
 /**
  * What the cabinet holds as a reader moves through it: the visual on the
- * glass, the drawer drawn out, and what the last replay found, beside what
+ * glass, the drawer drawn out, each drawer drawn out at least once, whose
+ * pictures its tray then holds, and what the last replay found, beside what
  * lifts a visual onto the glass.
  */
 export interface Held {
-  lift    : (visual: Visual, from?: HTMLElement) => void
-  lifted  : ShallowRef<Visual>
+  lift    : (visual: Stamped, from?: HTMLElement) => void
+  lifted  : ShallowRef<Stamped>
   open    : ShallowRef<string | null>
+  opened  : ReadonlySet<string>
   reading : () => Reading
-}
-
-/**
- * Draws the pictures of what a drawer holds into its tray, each scaled from
- * the column's width to its place in the tray, all read at once, wherever a
- * picture has not been drawn yet.
- */
-export async function fill(box: HTMLElement, drawer: cabinet.Drawer): Promise<void> {
-  await Promise.all(drawer.visuals.map(async visual => {
-    const holder = box.querySelector<HTMLElement>(`[data-picture="${visual.key}"]`)
-    if (!holder || holder.childElementCount > 0) return
-    const picture = await pictureOf(visual)
-    if (!picture) return
-    holder.append(picture)
-    holder.style.setProperty('--tm-picture-zoom', String(holder.clientWidth / box.clientWidth))
-  }))
 }
 
 /**
@@ -118,13 +109,25 @@ export function rise(from: HTMLElement, stage: HTMLElement, box: HTMLElement): v
 }
 
 /**
+ * The picture of a visual a drawer holds, the tray copy of its card as the
+ * site serves it, at the card's own width to height, described as the card
+ * describes itself.
+ */
+function pictured(visual: Stamped, name: string): VNode {
+  const described = cabinet.describedAs(name, cabinet.partNameOf(visual), visual)
+  return <img alt={described} class={PARTS().card()} decoding='async' height={CARD.height} src={withBase(`/${cabinet.cardOn(visual, RENDITIONS.tray)}`)} width={CARD.width} />
+}
+
+/**
  * One visual in its drawer's tray, its picture over its name beside what the
  * last replay found for its data, the place it leaves marked while it stands
- * on the glass.
+ * on the glass, its picture loaded only once its drawer has drawn out.
  */
-const piece = (held: Held, out: boolean) => (visual: Visual, at: number): VNode => {
-  const lifted = held.lifted.value === visual
-  const parts  = PARTS({ lifted, out })
+const piece = (held: Held, out: boolean, shown: boolean) => (visual: Stamped, at: number): VNode => {
+  const lifted                = held.lifted.value === visual
+  const { replayed, titles }  = held.reading()
+  const name                  = cabinet.nameOf(visual, titles)
+  const parts                 = PARTS({ lifted, out })
   return (
     <button
       aria-pressed={lifted}
@@ -133,10 +136,10 @@ const piece = (held: Held, out: boolean) => (visual: Visual, at: number): VNode 
       style={{ '--tm-at': at }}
       type='button'
     >
-      <span class={parts.picture()} data-picture={visual.key} />
+      <span class={parts.picture()} data-picture={visual.key}>{shown && pictured(visual, name)}</span>
       <span class={parts.tag()}>
-        {mark(dataFound(visual, held.reading().replayed))}
-        <span>{cabinet.nameOf(visual, held.reading().titles)}</span>
+        {mark(dataFound(visual, replayed))}
+        <span>{name}</span>
       </span>
       <span aria-hidden='true' class={parts.away()}>On the glass</span>
     </button>
@@ -164,7 +167,7 @@ export function drawerOf(held: Held, drawer: cabinet.Drawer): VNode {
         <span aria-hidden='true' class={parts.pull()} />
       </button>
       <div class={parts.tray()} id={`tm-cabinet-${drawer.key}`} inert={!out}>
-        <div class={parts.room()}>{drawer.visuals.map(piece(held, out))}</div>
+        <div class={parts.room()}>{drawer.visuals.map(piece(held, out, held.opened.has(drawer.key)))}</div>
       </div>
     </section>
   )
