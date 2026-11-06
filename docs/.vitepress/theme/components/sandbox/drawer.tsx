@@ -3,23 +3,24 @@ import { tv }                     from 'tailwind-variants/lite'
 import { withBase }               from 'vitepress'
 import type { ShallowRef, VNode } from 'vue'
 
-import { PREVIEW }      from '../../../lib/shared/preview/schemas.ts'
-import * as cabinet     from '../../../lib/shared/sandbox/cabinet.ts'
-import { dataFound }    from '../../../lib/shared/sandbox/replay.ts'
-import type { Stamped } from '../../../lib/shared/sandbox/schemas.ts'
-import { mark }         from './pieces.tsx'
-import type { Reading } from './readout.tsx'
+import { PREVIEW, RENDITIONS } from '../../../lib/shared/preview/schemas.ts'
+import * as cabinet            from '../../../lib/shared/sandbox/cabinet.ts'
+import { dataFound }           from '../../../lib/shared/sandbox/replay.ts'
+import type { Stamped }        from '../../../lib/shared/sandbox/schemas.ts'
+import { mark }                from './pieces.tsx'
+import type { Reading }        from './readout.tsx'
 
 /**
  * A drawer's parts: a raised front under a hairline with its name on a label
  * holder framed in the muted ink, its count in the mono face, and a pull at its
  * end, which sinks as the drawer draws out to its tray, the visuals inside
  * arriving one after another, each a picture of the visual over its name, the
- * one on the glass leaving its place marked. A picture is the preview card the
- * page the sandbox builds for the visual names, at the card's own width to
- * height across the tray's column, without the margin the page's prose gives
- * an image. The fronts share the cabinet's grid, so every label holder stands in
- * one first column and every count in the column beside it.
+ * one on the glass leaving its place marked. A picture is the tray copy of the
+ * preview card the page the sandbox builds for the visual names, at the
+ * card's own width to height across the tray's column, without the margin the
+ * page's prose gives an image. The fronts share the cabinet's grid, so every
+ * label holder stands in one first column and every count in the column
+ * beside it.
  */
 const PARTS = tv({
   slots: {
@@ -108,12 +109,13 @@ export function rise(from: HTMLElement, stage: HTMLElement, box: HTMLElement): v
 }
 
 /**
- * The picture of a visual a drawer holds, its card as the site serves it,
- * described as the card describes itself.
+ * The picture of a visual a drawer holds, the tray copy of its card as the
+ * site serves it, at the card's own width to height, described as the card
+ * describes itself.
  */
 function pictured(visual: Stamped, name: string): VNode {
   const described = cabinet.describedAs(name, cabinet.partNameOf(visual), visual)
-  return <img alt={described} class={PARTS().card()} decoding='async' height={PREVIEW.height} src={withBase(`/${cabinet.cardOn(visual)}`)} width={PREVIEW.width} />
+  return <img alt={described} class={PARTS().card()} decoding='async' height={PREVIEW.height} src={withBase(`/${cabinet.cardOn(visual, RENDITIONS.tray)}`)} width={PREVIEW.width} />
 }
 
 /**

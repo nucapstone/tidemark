@@ -42,12 +42,12 @@ async function servedSheet(server: ViteDevServer, theme: string): Promise<string
 }
 
 /**
- * Answers the two addresses a built site serves from files the build writes,
- * so the dev server serves each the same: the card of each visual the sandbox
- * lists, drawn as the build draws it through `previews` and the cache it
- * keeps, and `replay.json`, the one the newest replay under `.cache/replay/`
- * wrote, or a 404 where no replay wrote one, as a build that ran no replay
- * answers.
+ * Answers the addresses a built site serves from files the build writes, so
+ * the dev server serves each the same: the card of each visual the sandbox
+ * lists and its tray copy, each drawn as the build draws it through `previews`
+ * and the cache it keeps, and `replay.json`, the one the newest replay under
+ * `.cache/replay/` wrote, or a 404 where no replay wrote one, as a build that
+ * ran no replay answers.
  *
  * Args:
  *   previews : The previews the configuration names each page's card through.
@@ -70,9 +70,9 @@ export function serving(previews: Previews, metaUrl: string): Plugin {
           return
         }
         try {
-          const png = file?.endsWith('.png') ? await previews.drawnAt(file, () => servedSheet(server, theme)) : undefined
-          if (png === undefined) next()
-          else send(request, response, png, 'image/png', {})
+          const drawn = file === undefined ? undefined : await previews.drawnAt(file, () => servedSheet(server, theme))
+          if (drawn === undefined) next()
+          else send(request, response, drawn.image, drawn.type, {})
         } catch (error) {
           next(error)
         }

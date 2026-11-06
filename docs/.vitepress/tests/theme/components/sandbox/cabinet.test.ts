@@ -42,7 +42,6 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
 import { DURATIONS }           from '@tidemark/kit/drawing'
 import {
   LIFTED,
-  cardOn,
   describedAs,
   liftedAt,
   nameOf,
@@ -178,13 +177,13 @@ describe('the sandbox’s drawers', () => {
 })
 
 describe('the cards in a drawer’s tray', () => {
-  test('sets each visual’s picture in its tray as its card, at the card’s own size, described as the card describes itself', async () => {
+  test('sets each visual’s picture in its tray as the tray copy of its card, at the card’s own width to height, described as the card describes itself', async () => {
     const cabinet = await opened()
     const first   = READING[0]!
     const card    = cabinet.find(`[data-picture="${first.key}"] > img`)
     const titles  = titlesOf(SIDEBAR)
     expect([card.attributes('src'), card.attributes('width'), card.attributes('height'), card.attributes('alt')]).toStrictEqual([
-      `/${cardOn(first)}`,
+      `/reproduce/sandbox/${first.key}.webp`,
       '1200',
       '630',
       describedAs(nameOf(first, titles), partNameOf(first), first)

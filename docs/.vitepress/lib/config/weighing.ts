@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Plugin, ResolvedConfig } from 'vite'
 import type { SiteConfig }             from 'vitepress'
 
+import { RENDITIONS }                             from '../shared/preview/schemas.ts'
 import { cardOn, liftedOn }                       from '../shared/sandbox/cabinet.ts'
 import { DATA, type Visual }                      from '../shared/sandbox/schemas.ts'
 import { RENDERED, type Scanned, closure, drawn } from './lineage.ts'
@@ -19,12 +20,13 @@ export type Weighed = Readonly<Record<string, { card: readonly string[], data: r
  * Sets each file of `DATA` in a chunk of its own named for it, ahead of every
  * other group the build sets, and writes `visuals.json` beside the site the
  * client's build writes, naming the files each visual stands in, the page the
- * sandbox builds for a visual reading data and the card that page names among
- * them, which a replay reads to name the visual each file that differs feeds,
- * and the weighing reads to hold each visual's data to its budget. Beside them
- * it names the data each card is drawn from, meaning each JSON file the card
- * reaches that VitePress lists among the configuration's dependencies, which
- * the cards are drawn by, under its path in the repository.
+ * sandbox builds for a visual reading data and the card that page names, in
+ * each form it is written in, among them, which a replay reads to name the
+ * visual each file that differs feeds, and the weighing reads to hold each
+ * visual's data to its budget. Beside them it names the data each card is
+ * drawn from, meaning each JSON file the card reaches that VitePress lists
+ * among the configuration's dependencies, which the cards are drawn by, under
+ * its path in the repository.
  *
  * Args:
  *   scan    : The module graph of the registries every visual and its card
@@ -48,7 +50,7 @@ export function weighing(scan: Scanned, visuals: readonly Visual[], root: string
       const weighed: Weighed = Object.fromEntries(visuals.map(visual => {
         const data   = holding([...closure(scan.graph, drawn(scan, visual.key))].filter(id => held.test(id)))
         const own    = chunks.filter(chunk => drawn(scan, visual.key).includes(chunk.facadeModuleId ?? '')).map(chunk => chunk.fileName)
-        const lifted = visual.data.length > 0 ? [liftedOn(visual).replace(/\.md$/u, '.html'), cardOn(visual)] : []
+        const lifted = visual.data.length > 0 ? [liftedOn(visual).replace(/\.md$/u, '.html'), ...Object.values(RENDITIONS).map(rendition => cardOn(visual, rendition))] : []
         const card   = [...closure(scan.graph, scan.carded[visual.key] ?? [])]
           .filter(id => id.endsWith('.json') && configured.has(id)).map(id => path.relative(root, id)).toSorted()
         return [visual.key, { card, data, files: [...new Set([visual.page.replace(/\.md$/u, '.html'), ...own, ...data, ...lifted])] }]

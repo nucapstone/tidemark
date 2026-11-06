@@ -1,5 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
+import type { Rendition }                         from '../preview/schemas.ts'
 import { FRONT_PAGE, SITE_TITLE }                 from '../site/constants.ts'
 import { SECTIONS }                               from '../site/registries.ts'
 import { addressOf, cardOf, fileOf, sectionPage } from '../site/routes.ts'
@@ -40,10 +41,12 @@ const partOf = (page: string): string => page === FRONT_PAGE ? FRONT.slug : page
 
 /**
  * The preview card the page the sandbox builds for one visual names, as its
- * path under the built site, which also stands as the visual's picture in its
- * drawer's tray.
+ * path under the built site in the form `rendition` names, the card itself
+ * unless another is named, whose tray copy stands as the visual's picture in
+ * its drawer's tray.
  */
-export const cardOn = (visual: Pick<Visual, 'key'>): string => cardOf(liftedOn(visual))
+export const cardOn = (visual: Pick<Visual, 'key'>, rendition?: Rendition): string =>
+  cardOf(liftedOn(visual), rendition)
 
 /**
  * Describes what a visual's card shows, for a reader who cannot see it.

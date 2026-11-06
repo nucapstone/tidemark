@@ -1,5 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
+import { RENDITIONS, type Rendition } from '../preview/schemas.ts'
 import { FRONT_PAGE }                 from './constants.ts'
 import { SECTIONS, type SectionSlug } from './registries.ts'
 import { requireString }              from './require-string.ts'
@@ -35,9 +36,11 @@ export const addressOf = (relativePath: string): string =>
 
 /**
  * The card beside the page built from `relativePath`, under the page's own
- * name.
+ * name, in the form `rendition` names, the card itself unless another is
+ * named.
  */
-export const cardOf = (relativePath: string): string => relativePath.replace(/\.md$/u, '.png')
+export const cardOf = (relativePath: string, { extension }: Rendition = RENDITIONS.card): string =>
+  relativePath.replace(/\.md$/u, extension)
 
 /**
  * The file a page is built from, relative to the pages folder, from the route

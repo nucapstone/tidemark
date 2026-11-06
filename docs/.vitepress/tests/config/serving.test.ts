@@ -72,13 +72,16 @@ describe('the replay the dev server serves', () => {
 })
 
 describe('the cards the dev server serves', () => {
-  test('draws a visual’s card at its address, painted by each stylesheet the theme imports', async ({ checkout }) => {
-    const drawnAt = vi.fn<Previews['drawnAt']>(async (_card, built) => Buffer.from(await built()))
-    const { asked, reply, type } = await served(checkout(), '/reproduce/sandbox/ring.png?t=1', { drawnAt })
-    expect([reply, type, drawnAt.mock.calls[0]![0], asked.slice(1)]).toStrictEqual([
+  test.for([
+    { type: 'image/png',  url: '/reproduce/sandbox/ring.png?t=1' },
+    { type: 'image/webp', url: '/reproduce/sandbox/ring.webp'    }
+  ])('draws a visual’s card at $url as $type, painted by each stylesheet the theme imports', async ({ type, url }, { checkout }) => {
+    const drawnAt = vi.fn<Previews['drawnAt']>(async (_card, built) => ({ image: Buffer.from(await built()), type }))
+    const { asked, reply, type: typed } = await served(checkout(), url, { drawnAt })
+    expect([reply, typed, drawnAt.mock.calls[0]![0], asked.slice(1)]).toStrictEqual([
       { body: '/* /theme/site.css?direct */\n/* /@id/__x00__virtual:sheet.css?direct */', status: 200 },
-      'image/png',
-      'reproduce/sandbox/ring.png',
+      type,
+      url.slice(1).replace(/\?.*$/u, ''),
       ['/theme/site.css?direct', '/@id/__x00__virtual:sheet.css?direct']
     ])
   })
