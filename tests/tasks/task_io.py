@@ -10,9 +10,7 @@ Every `gh` command is answered by `pytest-subprocess`, so no test reaches
 GitHub.
 """
 
-
-from ast               import AnnAssign, AsyncFunctionDef, ClassDef, FunctionDef, Import, ImportFrom, Name, arg, parse
-from ast               import stmt, walk
+from ast               import Import, ImportFrom, parse, walk
 from common.tasks      import Lister, ManifestWriter
 from dataclasses       import dataclass
 from enum              import StrEnum
@@ -24,7 +22,7 @@ from pathlib           import Path
 from pytest            import CaptureFixture, Config, MonkeyPatch, mark, param, raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
-from sys               import modules, stdlib_module_names
+from sys               import stdlib_module_names
 from task_io           import (
     Cut, EnvironmentFile, GhCall, ListedRelease, Manifest, Result, Summary, picked
 )
@@ -373,29 +371,6 @@ def test_read_parses_the_answer_as_json(fp: FakeProcess):
     assert GhCall.api("pulls").read() == [{"number": 9}]
 
 
-@mark.parametrize(
-    "script",
-    [
-        param("cut.py", id="cut"),
-        param("prune.py", id="prune"),
-        param("task_io.py", id="task_io")
-    ]
-)
-def test_a_runner_script_reads_no_name_in_an_annotation_before_binding_it(
-    pytestconfig : Config,
-    script       : str
-):
-    """
-    Asserts that each annotation in a script the runner's own `python3`
-    runs reads only a builtin or a name its module binds above it, since the
-    shipyard's image carries Python 3.12, which evaluates an annotation as
-    its definition runs rather than once a line reads it.
-    """
-    source = pytestconfig.rootpath / ".mise/tasks/gha" / script
-
-    assert unbound(parse(source.read_text(encoding="utf-8")).body) == {}
-
-
 def test_the_manifest_reads_the_version_and_the_precision(manifest: ManifestWriter):
     """
     Asserts that the manifest is the `pyproject.toml` in the working
@@ -483,41 +458,3 @@ def test_a_summary_takes_its_workflow_s_template_or_the_base(
     monkeypatch.chdir(pytestconfig.rootpath)
 
     assert Summary(Path(workflow)).template == template
-
-
-def unbound(statements: list[stmt]) -> dict[int, set[str]]:
-    """
-    Names, by line, each name an annotation in `statements` reads before
-    the module binds it, as Python 3.12 evaluates each annotation once its
-    definition runs, a class's own name unbound until its body ends and a
-    type parameter bound for the definition declaring it.
-    """
-    bound, early = set(vars(modules["builtins"])), {}
-    for statement in statements:
-        read = {
-            name.id
-            for node in walk(statement)
-            if isinstance(node, (AnnAssign, AsyncFunctionDef, FunctionDef, arg))
-            for annotation in (
-                getattr(node, "annotation", None),
-                getattr(node, "returns", None)
-            )
-            if annotation is not None
-            for name in walk(annotation)
-            if isinstance(name, Name)
-        }
-        typed = {
-            parameter.name
-            for node in walk(statement)
-            for parameter in getattr(node, "type_params", [])
-        }
-        if late := read - bound - typed:
-            early[statement.lineno] = late
-        bound |= {
-            *(alias.asname or alias.name for alias in getattr(statement, "names", [])),
-            *([statement.name] if isinstance(
-                statement,
-                (ClassDef, FunctionDef)
-            ) else [])
-        }
-    return early

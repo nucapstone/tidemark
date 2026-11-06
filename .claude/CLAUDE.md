@@ -105,7 +105,6 @@ Open the matching reference before doing the work, not after:
 | write a widget, or a piece of the design kit under `docs/kit/` | `.claude/docs/docs-site.md` → The Design Kit, beside `.claude/rules/kit.md`, which Claude Code loads on its own once a session reads a file there |
 | write or edit a task script under `.mise/` | `.claude/docs/bash-style.md` |
 | touch a workflow, the composite action, a ruleset, a registry, or a CI row | `.claude/docs/ci.md` |
-| wait on a pull request's checks queued for a shipyard runner | `.claude/docs/ci.md` → Checks Waiting for a Runner |
 | wire a spec's `depends` frontmatter to GitHub | `.claude/docs/issue-deps.md` |
 | run a release, or change what a release's data carry or how a clone seeds from them | `.claude/docs/release.md` |
 | work with the logo, palette, marks, or tagline | `.claude/docs/visual-identity.md` |

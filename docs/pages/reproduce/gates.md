@@ -14,7 +14,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The [workflows](tasks.md#github-actions) and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/audits/) audits for the security faults a workflow can carry
 - The site, meaning its build and every check on it the [`site:` group](tasks.md#site) runs
 
-Every row runs on GitHub's `ubuntu-26.04` image, or, while the repository variable `SHIPYARD` reads `true`, on a developer's machine, where the [`shipyard:` group](tasks.md#shipyard) runs each job in a fresh container of an image built on GitHub's runner image.
+Every row runs on GitHub's `ubuntu-26.04` image.
 
 ## The Declarations Agree
 
@@ -26,7 +26,7 @@ Most of what a repository states about itself sits in more than one file, and a 
 - Each pattern `license-files` names in `pyproject.toml` is held against the files it matches, so a license text the wheel ships cannot drop out of it unnoticed
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it
-- The runner image each job's routing to the shipyard falls back on is held against every other job's, and each job's routing against the one expression the package writes for it
+- The runner image one job names is held against every other job's
 - The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
 - Every label's color, each hex in every mark, and the color of each README badge are held against the [palette](../identity/index.md#palette-and-shades) the package declares, so a hex copied into one of them cannot drift from it
 - A table on this site that [`docs:render`](tasks.md#docs) writes from one of the package's own declarations is held against that declaration, so a page cannot describe a field the declaration no longer holds
