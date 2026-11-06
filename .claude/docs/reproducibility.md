@@ -24,6 +24,7 @@ tidemark/
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its authors, license, and repository address
 ├── LICENSE.md          The MIT License text
+├── licenses.toml       Each license and each source's terms, and what each covers
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
 ├── data/               Fetched and stakeholder-provided inputs and the record of each

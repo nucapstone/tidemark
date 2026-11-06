@@ -1,0 +1,353 @@
+"""
+Tests `tidemark.citations.licenses`, covering what the declaration writes
+for each asset, the wheel's license expression, each source a release asset
+refuses, and the shipped declaration's facts about each tar and the site.
+"""
+
+from pathlib  import Path
+from pydantic import ValidationError
+from pytest   import Config, fixture, mark, param, raises
+from re       import search
+
+from tidemark.citations.licenses import Family, License, Licensing
+from tidemark.citations.schemas  import Bibliography
+from tidemark.storage.releases   import Pack, Release
+
+TEXT = """[licenses.MIT]
+asks           = "Keep the notice."
+assets         = ["site.tar"]
+files          = ["src/**/*.py", "docs/**"]
+name           = "MIT License"
+redistribution = "Permitted."
+scope          = "the code"
+text           = ["LICENSE.md"]
+
+[licenses.BY]
+address        = "https://example.org/by"
+asks           = "Credit the creator."
+assets         = ["site.tar", "a.tar"]
+files          = ["data/*.svg"]
+name           = "Attribution"
+redistribution = "Permitted."
+scope          = "the drawing"
+
+[sources.usgs1994]
+acknowledgment = "Credit: USGS."
+assets         = ["a.tar"]
+name           = "USGS"
+producer       = "USGS makes them."
+quoted         = ["Public domain."]
+redistribution = "Permitted."
+terms          = "https://example.org/usgs"
+
+[sources.aviso2024]
+acknowledgment = "Credit: AVISO."
+assets         = ["site.tar"]
+name           = "AVISO"
+producer       = "AVISO makes them."
+redistribution = "Permitted."
+terms          = "https://example.org/aviso"
+
+[sources.coops2026]
+assets         = ["site.tar"]
+files          = ["table.parquet"]
+name           = "Unknown"
+producer       = "Someone makes them."
+redistribution = "Not established."
+"""
+
+
+@fixture
+def declared(tmp_path: Path) -> Licensing:
+    """
+    Reads a small declaration from `tmp_path`, beside the license text it
+    names.
+
+    Returns:
+        That declaration.
+    """
+    (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
+    (tmp_path / "licenses.toml").write_text(TEXT)
+
+    return Licensing.read(tmp_path / "licenses.toml")
+
+
+@fixture
+def shipped(references: Bibliography) -> Licensing:
+    """
+    Reads the declaration the repository ships.
+
+    Returns:
+        That declaration.
+    """
+    return Licensing.shipped()
+
+
+def test_a_file_or_an_asset_under_no_established_entry_is_lacking(declared: Licensing):
+    """
+    Asserts that `lacking` names a file and an asset no entry covers, and
+    one only a source with no terms covers, while a covered pair passes.
+    """
+    assert declared.lacking(
+        assets = ["a.tar", "b.tar"],
+        files  = ["src/a.py", "other.bin", "table.parquet"]
+    ) == ["other.bin", "table.parquet", "b.tar"]
+
+
+@mark.parametrize(
+    ("path", "covered"),
+    [
+        param("src/a/b.py", True, id="nested"),
+        param("src/a/b.js", False, id="other-suffix"),
+        param("docs/a/b.svg", True, id="whole-folder"),
+        param("data/a/b.svg", False, id="one-level-pattern")
+    ]
+)
+def test_a_pattern_reaches_the_paths_it_globs(
+    covered  : bool,
+    declared : Licensing,
+    path     : str
+):
+    """
+    Asserts that `covers` matches a path against the whole of each pattern.
+    """
+    assert declared.licenses["MIT"].covers(path) is covered
+
+
+def test_a_font_license_sets_each_family_s_line_above_one_body(tmp_path: Path):
+    """
+    Asserts that a license with families sets each copyright line ahead of
+    one body, its opening copyright line taken off.
+    """
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "OFL.txt").write_text("Copyright A\nBody\n")
+
+    fonts = License(
+        asks     = "Keep it.",
+        families = (
+            Family(copyright="Copyright A", family="A"),
+            Family(copyright="Copyright B", family="B")
+        ),
+        name           = "OFL",
+        redistribution = "",
+        scope          = "fonts",
+        text           = ("*/OFL.txt",)
+    )
+
+    assert fonts.notice(tmp_path) == [
+        "The OFL covers fonts. Keep it.", "Copyright A",
+        "Copyright B", "```text\nBody\n```"
+    ]
+
+
+def test_a_license_holding_neither_a_text_nor_an_address_is_refused():
+    """
+    Asserts that a license naming neither where its text sits nor its
+    address fails to validate.
+    """
+    with raises(ValidationError, match="neither a text nor an address"):
+        License(
+            asks           = "",
+            name           = "None",
+            redistribution = "",
+            scope          = ""
+        )
+
+
+def test_a_license_keeps_its_text_or_its_address(declared: Licensing, tmp_path: Path):
+    """
+    Asserts that a license with no address keeps its full text, whereas one
+    with an address keeps the address alone.
+    """
+    assert declared.licenses["MIT"].notice(tmp_path) == [
+        "The MIT License covers the code. Keep the notice.",
+        "MIT License\n\nThe permission."
+    ]
+    assert declared.licenses["BY"].notice(tmp_path) == [
+        "The Attribution, <https://example.org/by>, covers the drawing. "
+        "Credit the creator."
+    ]
+
+
+@mark.parametrize(
+    ("source", "expected"),
+    [
+        param(
+            "usgs1994",
+            [
+                "USGS makes them.", "The citation.",
+                "Credit: USGS.",
+                "The terms at <https://example.org/usgs> read, in part:",
+                "> Public domain."
+            ],
+            id = "quoted"
+        ),
+        param(
+            "aviso2024",
+            [
+                "AVISO makes them.", "The citation.",
+                "Credit: AVISO.", "The terms are at <https://example.org/aviso>."
+            ],
+            id = "address-alone"
+        ),
+        param(
+            "coops2026",
+            ["Someone makes them.", "The citation."],
+            id = "no-terms"
+        )
+    ]
+)
+def test_a_source_s_notice_keeps_each_paragraph_its_terms_ask(
+    declared : Licensing,
+    expected : list[str],
+    source   : str
+):
+    """
+    Asserts that a notice sets who produced the data and the citation, then
+    the acknowledgment and the terms wherever the source holds them.
+    """
+    assert declared.sources[source].notice("The citation.") == expected
+
+
+def test_an_asset_holding_a_source_with_no_terms_is_refused(declared: Licensing):
+    """
+    Asserts that `refused` names a source with no terms under an asset, and
+    none under an asset holding established sources alone.
+    """
+    assert declared.refused("site.tar") == ["Unknown"]
+    assert declared.refused("a.tar") == []
+
+
+def test_each_page_reading_the_coastline_links_the_command_making_it(
+    pytestconfig : Config,
+    shipped      : Licensing
+):
+    """
+    Asserts that each page citing the coastline or naming the column
+    measured from it sets the sentence linking the command making the cut.
+    """
+    offer = shipped.offered
+
+    assert [
+        path.name
+        for path in (pytestconfig.rootpath / "docs/pages").rglob("*.md")
+        if search(r"\[\^osm2026\]|`coastline_distance`", text := path.read_text())
+        and offer not in text
+    ] == []
+
+
+def test_each_tar_carries_the_notice_of_every_source_it_holds(
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that the site's sections include Statistics Canada's notice, and
+    that the coast tar's carry the Open Database License's address.
+    """
+    site  = "\n".join(shipped.notices(Release.site, references))
+    coast = "\n".join(shipped.notices(Pack.COAST.asset, references))
+
+    assert shipped.sources["statcan2021"].acknowledgment in site
+    assert shipped.licenses["ODbL-1.0"].address in coast
+
+
+def test_the_attribution_lists_each_license_and_each_source(declared: Licensing):
+    """
+    Asserts that the README's list sets each license above where its terms
+    sit and each source above who produced the data, the acknowledgment, and
+    the terms' address where it holds them.
+    """
+    assert declared.attribution.splitlines() == [
+        "- The **MIT License** covers the code, its terms in `LICENSE.md`",
+        "- The **Attribution** covers the drawing, its terms in "
+        "<https://example.org/by>",
+        "- **USGS**: USGS makes them. Credit: USGS. Terms: <https://example.org/usgs>.",
+        "- **AVISO**: AVISO makes them. Credit: AVISO. Terms: "
+        "<https://example.org/aviso>.",
+        "- **Unknown**: Someone makes them."
+    ]
+
+
+def test_the_credits_list_each_acknowledgment_once_in_the_order_of_its_key(
+    declared   : Licensing,
+    references : Bibliography
+):
+    """
+    Asserts that `credits` writes one item for each source holding an
+    acknowledgment, in the order of its key, naming the source by its
+    entry's short name beside the marker citing it, and leaves out one
+    holding none.
+    """
+    assert declared.credits(references) == (
+        f"- **{references.datasets['aviso2024'].shorthand}**[^aviso2024], "
+        "*Credit: AVISO.*\n"
+        f"- **{references.entries['usgs1994'].shorthand}**[^usgs1994], *Credit: USGS.*"
+    )
+
+
+def test_the_expression_names_each_license_covering_a_shipped_file(declared: Licensing):
+    """
+    Asserts that the wheel's expression and license texts follow the files
+    it ships, in the declaration's order, leaving out a license covering
+    none.
+    """
+    assert declared.expression(["src/a.py"]) == "MIT"
+    assert declared.expression(["data/a.svg", "src/a.py"]) == "MIT AND BY"
+    assert declared.texts(["src/a.py"]) == ["LICENSE.md"]
+    assert declared.code == "MIT"
+
+
+def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):
+    """
+    Asserts that `opening` reads the first line of each file a text pattern
+    matches, in sorted order.
+    """
+    for name, line in (("b", "Copyright B"), ("a", "Copyright A")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "OFL.txt").write_text(f"{line}\nBody\n")
+
+    fonts = License(
+        asks           = "",
+        name           = "OFL",
+        redistribution = "",
+        scope          = "",
+        text           = ("*/OFL.txt",)
+    )
+
+    assert fonts.opening(tmp_path) == ["Copyright A", "Copyright B"]
+
+
+def test_the_release_notice_holds_every_established_source_and_every_license(
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that the notice holds a section for each source whose terms are
+    established and each license, each font family's copyright line, and one
+    copy of the font license's body, and leaves Hohonu out.
+    """
+    notice = shipped.notice(references)
+
+    assert all(
+        f"## {source.name}\n" in notice
+        for source in shipped.sources.values()
+        if source.established
+    )
+    assert "## Hohonu dashboard" not in notice
+    assert all(f"## {each.name}\n" in notice for each in shipped.licenses.values())
+    assert all(
+        family.copyright in notice for family in shipped.licenses["OFL-1.1"].families
+    )
+    assert notice.count("PREAMBLE") == 1
+
+
+def test_the_shipped_terms_hold_hohonu_out_of_every_release_asset(shipped: Licensing):
+    """
+    Asserts that the one source with no established terms is Hohonu, and
+    that of the release's assets only the site holds it.
+    """
+    assert [
+        key for key, source in shipped.sources.items() if not source.established
+    ] == ["hohonu2026"]
+    assert not any(shipped.refused(pack.asset) for pack in Pack)
+    assert shipped.refused(Release.site) == ["Hohonu dashboard"]

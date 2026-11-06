@@ -25,17 +25,18 @@ from shutil          import rmtree
 from tarfile         import open as opened
 from unittest.mock   import Mock, call
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.cli.pack          import holders
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY
-from tidemark.geodesy.geoid     import GeoidGrid
-from tidemark.geodesy.motion    import MidasTable
-from tidemark.storage.releases  import Credit, Pack, Packed, Release
-from tidemark.storage.store     import Fingerprint, Store
-from tidemark.swot.aviso        import AvisoSubset
-from tidemark.swot.samples      import Samples
-from tidemark.swot.schemas      import Subset
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.schemas  import Bibliography
+from tidemark.cli.pack           import holders
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
+from tidemark.geodesy.geoid      import GeoidGrid
+from tidemark.geodesy.motion     import MidasTable
+from tidemark.storage.releases   import Credit, Pack, Packed, Release
+from tidemark.storage.store      import Fingerprint, Store
+from tidemark.swot.aviso         import AvisoSubset
+from tidemark.swot.samples       import Samples
+from tidemark.swot.schemas       import Subset
 
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
 # data root, beneath the `CREDITS.md` each opens on.
@@ -199,7 +200,7 @@ def stamps(store: Store) -> dict[str, tuple[int, int]]:
 
 @mark.parametrize(
     "largest",
-    [param(Release.largest, id="whole"), param(64, id="in pieces")]
+    [param(Release.largest, id="whole"), param(63, id="in pieces")]
 )
 def test_a_second_pack_keeps_every_tar_as_it_stands(
     filled      : Store,
@@ -234,7 +235,7 @@ def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_the
 
     assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
         {pack.asset for pack in Pack},
-        sorted([*PACKED, *(pack.packed for pack in Pack)])
+        sorted([*PACKED, *(pack.packed for pack in Pack), Release.notice])
     )
 
 
@@ -259,35 +260,37 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
             tar.extractfile(Credit.path)
                .read()
                .decode()
-        ) == credit.text(references)
+        ) == credit.text(pack.asset, references, Licensing.shipped())
 
 
 @mark.parametrize(
-    ("pack", "cited"),
+    ("pack", "source"),
     [
-        param(Pack.COOPS, ("coops2026",), id="coops"),
-        param(Pack.ERDDAP, ("gmri2026",), id="erddap"),
-        param(Pack.GEOID, ("ngs2019",), id="geoid"),
-        param(Pack.GNSS, ("blewitt2018",), id="gnss"),
-        param(Pack.SWOT_EXPERT, ("swot2025",), id="swot-expert"),
-        param(Pack.SWOT_L3_UNSMOOTHED, ("aviso2024",), id="swot-l3-unsmoothed"),
-        param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed"),
-        param(Pack.USGS, ("usgs1994",), id="usgs")
+        param(Pack.COAST, "osm2026", id="coast"),
+        param(Pack.COOPS, "coops2026", id="coops"),
+        param(Pack.ERDDAP, "gmri2026", id="erddap"),
+        param(Pack.GEOID, "ngs2019", id="geoid"),
+        param(Pack.GNSS, "blewitt2018", id="gnss"),
+        param(Pack.SWOT_EXPERT, "swot2025", id="swot-expert"),
+        param(Pack.SWOT_L3_UNSMOOTHED, "aviso2024", id="swot-l3-unsmoothed"),
+        param(Pack.SWOT_UNSMOOTHED, "swot2025", id="swot-unsmoothed"),
+        param(Pack.USGS, "usgs1994", id="usgs")
     ]
 )
-def test_each_tar_cites_the_entry_of_each_product_it_holds(
+def test_each_tar_credits_the_source_the_declaration_lists_it_under(
     catalog : Catalog,
-    cited   : tuple[str, ...],
-    pack    : Pack
+    pack    : Pack,
+    source  : str
 ):
     """
     Asserts that the credit every record holding a tar's files declares
-    cites the entry in `docs/references.bib` of each product the tar holds,
-    NGL's table through the study NGL asks its data products be cited by.
+    names the source `licenses.toml` lists the tar under, NGL's table
+    through the study NGL asks its data products be cited by.
     """
     (credit,) = {holder.credit for holder in holders(catalog)[pack]}
 
-    assert credit.cited == cited
+    assert credit.source == source
+    assert Licensing.shipped().sources[source].carries(pack.asset)
 
 
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
@@ -338,7 +341,11 @@ def test_each_tar_is_recorded_beside_what_it_was_packed_from(
     invoke("pack")
     assert {each: Packed.recorded(filled.packs, each) for each in Pack} == {
         each: Packed(
-            credits      = records[0].credit.text(references),
+            credits = records[0].credit.text(
+                each.asset,
+                references,
+                Licensing.shipped()
+            ),
             fingerprints = {
                 str(record.directory.relative_to(filled.root)): record.fingerprint
                 for record in records
@@ -361,7 +368,7 @@ def test_pack_clears_every_tar_and_piece_an_earlier_pack_left(filled: Store):
 
     assert invoke("pack").code == 0
     assert sorted(path.name for path in filled.packs.iterdir()) == sorted(
-        [*PACKED, *(pack.packed for pack in Pack)]
+        [*PACKED, *(pack.packed for pack in Pack), Release.notice]
     )
 
 
@@ -392,6 +399,37 @@ def test_pack_refuses_a_station_holding_no_file_beside_one_holding_files(
         "data/gauges/NWLON_8413320 no file under it to pack · mise run "
         "data:fetch:gauges"
     )
+
+
+def test_pack_refuses_a_tar_holding_a_source_with_no_established_terms(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark pack` exits 1 writing no tar where the
+    declaration lists a source with no terms under a tar, naming the tar and
+    the source.
+    """
+    licensing = Licensing.shipped()
+    source    = licensing.sources["hohonu2026"].model_copy(
+        update = {"assets": (Pack.COOPS.asset,)}
+    )
+    monkeypatch.setattr(
+        Licensing,
+        "shipped",
+        classmethod(
+            lambda cls: licensing.model_copy(
+                update = {"sources": {**licensing.sources, "hohonu2026": source}}
+            )
+        )
+    )
+
+    result = invoke("pack")
+
+    assert result.code == 1
+    assert Pack.COOPS.asset in result.errors
+    assert "Hohonu dashboard" in result.errors
+    assert not {*filled.packs.glob("*.zst")}
 
 
 def test_pack_refuses_every_record_holding_no_file_before_writing_any_tar(
@@ -440,6 +478,22 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
     assert f" coops.tar.zst 2 file {held:,} bytes in {len(pieces)} pieces " in (
         result.unwrapped
     )
+
+
+def test_pack_writes_every_source_s_notice_beside_the_tars(
+    filled     : Store,
+    references : Bibliography
+):
+    """
+    Asserts that `tidemark pack` writes `Release.notice` beside the tars
+    from the declaration, and that a second pack keeps it in place.
+    """
+    written = Licensing.shipped().notice(references)
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
 
 
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):

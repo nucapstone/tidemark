@@ -10,29 +10,31 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.citations.reports import Reports
-from tidemark.citations.schemas import Bibliography
-from tidemark.cli               import app
-from tidemark.docs.captions     import Caption
-from tidemark.docs.commands     import Commands
-from tidemark.docs.holdings     import Holdings
-from tidemark.docs.kit          import Kit
-from tidemark.docs.lineage      import Lineage
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.docs.records      import Columns, Identity, Records
-from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
-from tidemark.docs.session      import Session
-from tidemark.docs.talks        import Talk
-from tidemark.gauges.catalog    import Catalog
-from tidemark.identity.marks    import Marks
-from tidemark.identity.schemas  import Report
-from tidemark.identity.values   import Values
-from tidemark.pipeline.graph    import Graph
-from tidemark.repo.schemas      import Citation
-from tidemark.repo.tree         import Tree
-from tidemark.swot.example      import Example
-from tidemark.swot.frames       import ExampleSchema
-from tidemark.swot.schedule     import Schedule
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.reports  import Reports
+from tidemark.citations.schemas  import Bibliography
+from tidemark.cli                import app
+from tidemark.docs.captions      import Caption
+from tidemark.docs.commands      import Commands
+from tidemark.docs.holdings      import Holdings
+from tidemark.docs.kit           import Kit
+from tidemark.docs.lineage       import Lineage
+from tidemark.docs.outputs       import Document, Footnotes, Layout, Noted, Output, Region
+from tidemark.docs.records       import Columns, Identity, Records
+from tidemark.docs.repository    import Doctor, Labels, Pins, Tasks
+from tidemark.docs.session       import Session
+from tidemark.docs.talks         import Talk
+from tidemark.gauges.catalog     import Catalog
+from tidemark.identity.marks     import Marks
+from tidemark.identity.schemas   import Report
+from tidemark.identity.values    import Values
+from tidemark.pipeline.graph     import Graph
+from tidemark.repo.schemas       import Citation
+from tidemark.repo.tree          import Tree
+from tidemark.storage.releases   import Release
+from tidemark.swot.example       import Example
+from tidemark.swot.frames        import ExampleSchema
+from tidemark.swot.schedule      import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
 RENDERED = Path("docs/.vitepress/lib/rendered")
@@ -79,6 +81,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         schedule     = cache(Schedule.shipped)
+        licensing    = cache(Licensing.shipped)
         rendered     = [
             *(
                 Document(
@@ -97,6 +100,14 @@ class Outputs(RootModel[list[Output]]):
                 name     = "stamp",
                 page     = RENDERED / "stamp.svg",
                 rendered = lambda: marks.stamped
+            ),
+            Document(
+                name     = "site-credits",
+                page     = Path("docs/public/CREDITS.md"),
+                rendered = lambda: licensing().written(
+                    title    = "Credits for the Site",
+                    sections = licensing().notices(Release.site, bibliography)
+                )
             ),
             Document(
                 name     = "coverage",
@@ -218,7 +229,23 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name     = "credits",
                 page     = holdings.overview,
-                rendered = lambda: bibliography.credits
+                rendered = lambda: licensing().credits(bibliography)
+            ),
+            *(
+                Region(
+                    name     = "offer",
+                    page     = Path(page),
+                    rendered = lambda: licensing().offered
+                )
+                for page in (
+                    "docs/pages/data/index.md", "docs/pages/data/swot.md",
+                    "docs/pages/methods/heights.md"
+                )
+            ),
+            Region(
+                name     = "licenses",
+                page     = Path(".github/README.md"),
+                rendered = lambda: licensing().attribution
             ),
             *identity.regions(),
             Region(

@@ -80,7 +80,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "LICENSE.md", "docs/.vitepress/lib/shared/drawing/schemas.ts",
         "docs/.vitepress/theme/tailwind/paint.css", "docs/assets",
         "docs/package.json", "docs/public/favicon.svg",
-        "docs/references.bib", "pyproject.toml"
+        "docs/references.bib", "licenses.toml",
+        "pyproject.toml", "src/tidemark/cli/__init__.py"
     )
     """
     The files and directories the checks read beside the license texts,

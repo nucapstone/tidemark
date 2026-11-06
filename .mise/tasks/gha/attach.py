@@ -9,9 +9,11 @@ the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
 `Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`, and
 `mise run data:excerpt -- --check`, and reads the draft again, keeping each
 file of a tar it carries whole with the digest of the file the pack holds
-and replacing every other, beside the site the `🌊 Pages` workflow built
-from that commit as `site.tar`. `gha:roll` runs it before it publishes, and
-a run between releases refreshes the draft's files alone.
+and replacing every other, beside `NOTICE.md` and the site the `🌊 Pages`
+workflow built from that commit as `site.tar`, which it refuses while the
+site holds a source whose terms `licenses.toml` does not list. `gha:roll`
+runs it before it publishes, and a run between releases refreshes the
+draft's files alone.
 """
 
 from cyclopts   import App, Parameter
@@ -24,8 +26,9 @@ from task_io    import GhCall, ListedRelease
 from tempfile   import TemporaryDirectory
 from typing     import Self
 
-from tidemark.storage.releases import Pack, Release
-from tidemark.storage.store    import Store
+from tidemark.citations.licenses import Licensing
+from tidemark.storage.releases   import Pack, Release
+from tidemark.storage.store      import Store
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -54,9 +57,10 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         from exactly the parts `parts.json` records against the store just
         packed, then reads the draft again, replaces its `site.tar` with
         the site the `🌊 Pages` workflow built from `head`, as `site` and
-        `replace` set out, and compares each tar's files on the draft with
-        the files the pack holds, as `Shipment.compared` reads them. For
-        each tar, it then:
+        `replace` set out, replaces its `NOTICE.md` where it carries another
+        than the pack's, and compares each tar's files on the draft with the
+        files the pack holds, as `Shipment.compared` reads them. For each
+        tar, it then:
 
         1. Prints a line for each file it keeps
         2. Deletes every file of the tar the draft carries that it does not
@@ -108,9 +112,12 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             )
 
         with TemporaryDirectory(prefix="tidemark-site.") as landing:
-            self.replace(shipment, self.site(Path(landing)))
+            self.replace(self.site(Path(landing)), shipment)
 
         packs = Store().packs
+
+        if not shipment.noticed:
+            self.replace(packs / Release.notice, shipment)
 
         # Each line is flushed so a pipe holds it in order beside what `gh` prints.
         for compared in shipment.compared.values():
@@ -141,12 +148,20 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         beside `refresh`.
 
         Raises:
-            SystemExit: Where the checkout holds an uncommitted change, its
-                        `HEAD` is another commit than `main`'s head, or the
-                        release of the open milestone of the lowest version
-                        is published or missing, as `Shipment.read` sets
-                        out, before anything is fetched or sent.
+            SystemExit: Where the site holds a source whose terms
+                        `licenses.toml` does not list, the checkout holds
+                        an uncommitted change, its `HEAD` is another
+                        commit than `main`'s head, or the release of the
+                        open milestone of the lowest version is published
+                        or missing, as `Shipment.read` sets out, before
+                        anything is fetched or sent.
         """
+        if refused := Licensing.shipped().refused(Release.site):
+            raise SystemExit(
+                f"{Release.site} holds {', '.join(refused)}, whose terms licenses.toml "
+                "does not list, so mise run gha:attach fetched and sent nothing."
+            )
+
         if check_output(["git", "status", "--porcelain"], text=True):
             raise SystemExit(
                 "The checkout holds uncommitted changes, so mise run gha:attach "
@@ -171,20 +186,20 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         return cls(draft=shipment.draft, head=head, refresh=refresh)
 
-    def replace(self, shipment: Shipment, site: Path):
+    def replace(self, path: Path, shipment: Shipment):
         """
-        Deletes the `site.tar` the draft `shipment` reads carries, where
-        it carries one, and uploads `site` in its place, printing a line
-        for each.
+        Deletes the file named as `path` the draft `shipment` reads carries,
+        where it carries one, and uploads `path` in its place, printing a
+        line for each.
         """
         version = self.draft.tag_name
 
-        if Release.site in shipment.carried:
-            GhCall.of("release", "delete-asset", version, Release.site, "--yes").call()
-            print(f"deleted {Release.site} from {version}", flush=True)
+        if path.name in shipment.carried:
+            GhCall.of("release", "delete-asset", version, path.name, "--yes").call()
+            print(f"deleted {path.name} from {version}", flush=True)
 
-        GhCall.of("release", "upload", version, str(site)).call()
-        print(f"attached {Release.site} to {version}", flush=True)
+        GhCall.of("release", "upload", version, str(path)).call()
+        print(f"attached {path.name} to {version}", flush=True)
 
     def site(self, landing: Path) -> Path:
         """

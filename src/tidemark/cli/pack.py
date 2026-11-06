@@ -5,18 +5,19 @@ tars a release carries for it, in `data/packs/`. The `data:pack` task runs
 week's draft release.
 """
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.cli.screen        import screen
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
-from tidemark.geodesy.coast     import Coastline
-from tidemark.geodesy.geoid     import GeoidGrid
-from tidemark.geodesy.motion    import MidasTable
-from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented, relative
-from tidemark.storage.releases  import Pack, Packed
-from tidemark.storage.store     import Store
-from tidemark.swot.aviso        import AvisoSubset
-from tidemark.swot.schemas      import Subset
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.schemas  import Bibliography
+from tidemark.cli.screen         import screen
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.geodesy.coast      import Coastline
+from tidemark.geodesy.geoid      import GeoidGrid
+from tidemark.geodesy.motion     import MidasTable
+from tidemark.identity.terminal  import Failure, Guide, Item, Sheet, documented, relative
+from tidemark.storage.releases   import Pack, Packed, Release
+from tidemark.storage.store      import Store
+from tidemark.swot.aviso         import AvisoSubset
+from tidemark.swot.schemas       import Subset
 
 # `Holder` is every record whose files one of the tars packs.
 type Holder = (
@@ -77,10 +78,12 @@ def pack() -> int:
     `revisions.json` its fetches wrote, wherever they replaced a range or a
     pass once its source revised it.
 
-    Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy
-    shared onward to carry, which no seed moves into `data/`. A tar reaching
-    the 2 GiB GitHub allows a release file is written across numbered
-    pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
+    Each tar opens on `CREDITS.md`, the notice of every source and license
+    `licenses.toml` names it under, which no seed moves into `data/`, and
+    `NOTICE.md` beside the tars holds the notice of every source whose
+    terms are established and of every license. A tar reaching the 2
+    GiB GitHub allows a release file is written across numbered pieces,
+    `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Beside each tar it writes the record of what the tar was packed from,
     such as `coops.json`, meaning the fingerprint of each record whose files
@@ -92,14 +95,15 @@ def pack() -> int:
     Where any gauge, the grid, the table, or a SWOT file holds no file under
     `data/` beyond its `manifest.json` and `revisions.json`, it prints a
     failure line for each, naming its directory and the fetch that fills
-    it, and exits 1 writing no tar. Otherwise it keeps each tar whose
-    record reads the same beside that record, removes every other file in
-    `data/packs/`, such as a piece past a count that shrank, then draws a
-    bar with no count while each other tar is written, and closes on the
-    folder it packed into beside the time the command took, over a ledger
-    naming each tar, how many files it holds, and its size in bytes, beside
-    how many pieces it takes where it takes more than one and `kept` where
-    it kept the tar.
+    it, and exits 1 writing no tar. A tar holding a source whose terms
+    `licenses.toml` does not list prints a failure line and exits 1 the same
+    way. Otherwise it keeps each tar whose record reads the same beside that
+    record, removes every other file in `data/packs/`, such as a piece past
+    a count that shrank, then draws a bar with no count while each other tar
+    is written, and closes on the folder it packed into beside the time the
+    command took, over a ledger naming each tar, how many files it holds,
+    and its size in bytes, beside how many pieces it takes where it takes
+    more than one and `kept` where it kept the tar.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -131,10 +135,28 @@ def pack() -> int:
         )
         return 1
 
+    licensing = Licensing.shipped()
+
+    if refused := {
+        each: names for each in held if (names := licensing.refused(each.asset))
+    }:
+        shown.errors.print(
+            *(
+                Failure(
+                    item    = each.asset,
+                    link    = documented("reproduce/commands#tidemark-pack"),
+                    problem = f"holds {', '.join(names)}, whose terms are not listed",
+                    remedy  = f"list the terms in {Licensing.file}"
+                )
+                for each, names in refused.items()
+            )
+        )
+        return 1
+
     bibliography = Bibliography.shipped()
     packed       = {
         each: Packed(
-            credits      = records[0].credit.text(bibliography),
+            credits      = records[0].credit.text(each.asset, bibliography, licensing),
             fingerprints = {
                 str(record.directory.relative_to(store.root)): record.fingerprint
                 for record in records
@@ -148,7 +170,10 @@ def pack() -> int:
         if (paths := record.kept(store.packs, each))
     }
 
-    keeping = {*[*paths, store.packs / each.packed] for each, paths in kept.items()}
+    notice  = store.packs / Release.notice
+    keeping = {
+        *[*paths, store.packs / each.packed] for each, paths in kept.items()
+    } | {notice}
     for path in {*store.packs.glob("*")} - keeping:
         path.unlink()
 
@@ -177,6 +202,8 @@ def pack() -> int:
                 rest  = ("file", f"{note}, kept" if each in kept else note)
             )
         )
+
+    notice.write_text(licensing.notice(bibliography), encoding="utf-8")
 
     shown.closed(
         guide = Guide(read="data/#the-weekly-release"),

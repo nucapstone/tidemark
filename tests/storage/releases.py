@@ -23,6 +23,7 @@ from pytest_subprocess import FakeProcess
 from tarfile           import OutsideDestinationError, TarInfo, open as opened
 from unittest.mock     import Mock
 
+from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
 from tidemark.identity.schemas   import Terminal
 from tidemark.identity.terminal  import Status
@@ -683,46 +684,19 @@ def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
     assert tar.stat().st_size < 7_000_000
 
 
-@mark.parametrize(
-    "cited, acknowledged",
-    [
-        param((), (), id="no entry"),
-        param(("aviso2024", "swot2025"), ("aviso2024",), id="acknowledged-then-plain"),
-        param(("blewitt2018",), (), id="study")
-    ]
-)
-def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
-    acknowledged : tuple[str, ...],
-    cited        : tuple[str, ...],
-    references   : Bibliography
-):
+def test_a_tar_no_published_release_carries_is_named(released: Releasing):
     """
-    Asserts that the credits file opens on a heading naming its source,
-    then how the fetch cut the files, who produced them, the citation
-    of each entry it cites as the entry's definition gives it, with the
-    acknowledgment the publisher of each entry in `acknowledged` asks for
-    beneath it, and the terms' address above each passage quoted from them,
-    a paragraph apiece, closing on one newline.
+    Asserts that a tar no release the repository has published carries
+    stops the seed naming it, whether no release is published or each one
+    published carries no tar.
     """
-    citations = [
-        passage
-        for key in cited
-        for passage in [
-            references.entries[key].reference,
-            *([references.datasets[key].addendum] if key in acknowledged else [])
-        ]
-    ]
+    released(skipped=("0.5.0",))
 
-    assert CREDIT.model_copy(update={"cited": cited}).text(references) == "\n\n".join(
-        [
-            "# Credits for a test", "This tar holds what a test packed.",
-            "The data are a test's own.",
-            *citations,
-            "The terms at <https://example.org/terms> read, in part:",
-            "> Use them freely."
-        ]
-    ) + "\n"
-    assert Credit.path == "CREDITS.md"
+    with raises(
+        Unseeded,
+        match = "^no release the repository has published carries geoid"
+    ):
+        Release.carrying(Pack.GEOID)
 
 
 @mark.parametrize(
@@ -766,19 +740,27 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
     )
 
 
-def test_a_tar_no_published_release_carries_is_named(released: Releasing):
+def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
     """
-    Asserts that a tar no release the repository has published carries
-    stops the seed naming it, whether no release is published or each one
-    published carries no tar.
+    Asserts that the largest file written is one byte under the 2 GiB GitHub
+    allows a release file, and that a tar of exactly that size is written
+    whole under its own name.
     """
-    released(skipped=("0.5.0",))
+    assert Release.largest == 2 * 1024**3 - 1
 
-    with raises(
-        Unseeded,
-        match = "^no release the repository has published carries geoid"
-    ):
-        Release.carrying(Pack.GEOID)
+    (written,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", written.stat().st_size)
+
+    assert tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "again",
+        root      = tmp_path / "data"
+    ) == [tmp_path / "again" / "coops.tar.zst"]
 
 
 @mark.parametrize(
@@ -808,27 +790,28 @@ def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
     assert Pack.COOPS.matching(names) == matching
 
 
-def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
+def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
     monkeypatch : MonkeyPatch,
     station     : Path,
     tmp_path    : Path
 ):
     """
-    Asserts that the largest file written is one byte under the 2 GiB GitHub
-    allows a release file, and that a tar of exactly that size is written
-    whole under its own name.
+    Asserts that a tar larger than the largest file GitHub attaches to a
+    release is written across numbered pieces, each no larger than that
+    file, which joined in order hold the bytes the whole tar holds.
     """
-    assert Release.largest == 2 * 1024**3 - 1
+    (whole,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", 64)
+    pieces = tmp_path / "pieces"
 
-    (written,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    monkeypatch.setattr(Release, "largest", written.stat().st_size)
+    written = tarred(Pack.COOPS, station, directory=pieces, root=tmp_path / "data")
 
-    assert tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "again",
-        root      = tmp_path / "data"
-    ) == [tmp_path / "again" / "coops.tar.zst"]
+    assert [path.name for path in written] == [
+        f"coops.tar.zst.{count}" for count in range(1, len(written) + 1)
+    ]
+    assert sorted(pieces.iterdir()) == sorted(written)
+    assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
+    assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
 
 
 @mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
@@ -871,30 +854,6 @@ def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
     assert asked.count("download") == len(written) + spoiled
 
 
-def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across numbered pieces, each no larger than that
-    file, which joined in order hold the bytes the whole tar holds.
-    """
-    (whole,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    monkeypatch.setattr(Release, "largest", 64)
-    pieces = tmp_path / "pieces"
-
-    written = tarred(Pack.COOPS, station, directory=pieces, root=tmp_path / "data")
-
-    assert [path.name for path in written] == [
-        f"coops.tar.zst.{count}" for count in range(1, len(written) + 1)
-    ]
-    assert sorted(pieces.iterdir()) == sorted(written)
-    assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
-    assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
-
-
 def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
     """
     Asserts that a downloaded file whose SHA-256 digest is the one GitHub
@@ -910,6 +869,30 @@ def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
     ).check(
         downloaded
     )
+
+
+def test_the_credits_name_the_source_above_the_cut_and_each_notice(
+    references: Bibliography
+):
+    """
+    Asserts that the credits file opens on a heading naming its source, then
+    how the fetch cut the files, then each section the declaration lists for
+    the tar, a paragraph apiece, closing on one newline.
+    """
+    licensing = Licensing.shipped()
+
+    assert CREDIT.text(
+        Pack.SWOT_EXPERT.asset,
+        references,
+        licensing
+    ) == "\n\n".join(
+        [
+            "# Credits for SWOT Level 2 at PO.DAAC",
+            "This tar holds what a test packed.",
+            *licensing.notices(Pack.SWOT_EXPERT.asset, references)
+        ]
+    ) + "\n"
+    assert Credit.path == "CREDITS.md"
 
 
 def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(

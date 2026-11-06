@@ -1,0 +1,492 @@
+"""
+Holds `Licensing`, every license and every data source `licenses.toml`
+at the repository's root declares, beside `License`, one license's terms
+and what they cover, `Family`, one font family under a license, and
+`DataSource`, one source's terms and where its data ship. `tidemark pack`
+writes each tar's notice and the release's `NOTICE.md` through them,
+`docs:render` writes the data page's credits, the README's list of licenses,
+and the site's `CREDITS.md`, and `repo:audit` holds the checkout to them.
+"""
+
+from collections.abc import Collection, Iterable, Mapping
+from pathlib         import Path, PurePosixPath
+from pydantic        import BaseModel, model_validator
+from tomllib         import loads
+from typing          import ClassVar, Self
+
+from tidemark.citations.schemas import Bibliography
+from tidemark.storage.store     import Store
+
+
+class Covering(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The files and the release assets one entry of the declaration covers,
+    the files as glob patterns over paths below the repository's root and
+    the assets by name.
+    """
+
+    assets: tuple[str, ...] = ()
+    """
+    Each release asset the entry covers.
+    """
+
+    files: tuple[str, ...] = ()
+    """
+    Each file the wheel or the site ships that the entry covers.
+    """
+
+    def carries(self, asset: str) -> bool:
+        """
+        Tells whether `assets` names the release asset `asset`.
+        """
+        return asset in self.assets
+
+    def covers(self, path: str) -> bool:
+        """
+        Tells whether a pattern in `files` matches `path`.
+        """
+        return any(PurePosixPath(path).full_match(pattern) for pattern in self.files)
+
+
+class Family(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One font family under a license, under the name `Faces` gives it.
+    """
+
+    copyright: str
+    """
+    The line each copy of the family keeps, as its license text opens on it.
+    """
+
+    family: str
+    """
+    The family's name.
+    """
+
+    reserved: str | None = None
+    """
+    The Reserved Font Name its copyright line declares, where it declares
+    one.
+    """
+
+
+class DataSource(Covering):
+    """
+    One data source, under the key of the entry in `docs/references.bib`
+    citing it, beside the terms a copy of its data keeps.
+    """
+
+    name: str
+    """
+    The source, as a credits file's heading names it.
+    """
+
+    producer: str
+    """
+    Who produced the data and who distributes them, as the source names them.
+    """
+
+    redistribution: str
+    """
+    Whether the source's terms permit redistribution, and on what condition.
+    """
+
+    acknowledgment: str | None = None
+    """
+    The acknowledgment the terms ask work using the data to carry, as they
+    word it, or worded from what they ask acknowledged where they give no
+    wording.
+    """
+
+    license: str | None = None
+    """
+    The identifier of the license in the declaration the data fall under,
+    where a license covers them.
+    """
+
+    quoted: tuple[str, ...] = ()
+    """
+    Each passage of the terms a copy shared onward keeps, quoted as the terms
+    state it.
+    """
+
+    terms: str | None = None
+    """
+    The address the source publishes its terms at, which stays `None` until
+    those terms are established.
+    """
+
+    @property
+    def attributed(self) -> str:
+        """
+        Writes the source's item in the README's list, naming it above who
+        produced the data, the acknowledgment where the terms ask one, and
+        the terms' address where they have one.
+        """
+        located = [f"Terms: <{self.terms}>."] if self.established else []
+        kept    = [self.producer, *filter(None, [self.acknowledgment]), *located]
+        return f"- **{self.name}**: {' '.join(kept)}"
+
+    @property
+    def established(self) -> bool:
+        """
+        Tells whether the source's terms are known.
+        """
+        return self.terms is not None
+
+    def notice(self, reference: str) -> list[str]:
+        """
+        Lists the paragraphs a copy of the data keeps, meaning who produced
+        them, the citation `reference` holds, the acknowledgment where the
+        terms ask one, and the terms' address above each passage they quote.
+        """
+        located = (
+            f"The terms at <{self.terms}> read, in part:"
+            if self.quoted
+            else f"The terms are at <{self.terms}>."
+        )
+        return [
+            self.producer, reference,
+            *filter(None, [self.acknowledgment]),
+            *([located] if self.established else []),
+            *(f"> {passage}" for passage in self.quoted)
+        ]
+
+
+class License(Covering):
+    """
+    One license, under its SPDX identifier in the declaration, beside what
+    it asks of a copy and what it permits. Its terms sit in `text`, at
+    `address`, or in both.
+    """
+
+    asks: str
+    """
+    What the license asks of a copy.
+    """
+
+    name: str
+    """
+    The license's full name.
+    """
+
+    redistribution: str
+    """
+    Whether the license permits redistribution, and on what condition.
+    """
+
+    scope: str
+    """
+    What the license covers, as a reader names it.
+    """
+
+    address: str | None = None
+    """
+    Where the license is published, where its terms accept an address.
+    """
+
+    families: tuple[Family, ...] = ()
+    """
+    Each font family under the license.
+    """
+
+    offer: str | None = None
+    """
+    The sentence a page drawing from data under the license sets, offering a
+    free copy or the command making it, where the terms ask one.
+    """
+
+    text: tuple[str, ...] = ()
+    """
+    The pattern of each file holding the license's full text.
+    """
+
+    @property
+    def listed(self) -> str:
+        """
+        Writes the license's item in the README's list, naming it above what
+        it covers and where its terms sit.
+        """
+        held = [
+            *(f"`{pattern}`" for pattern in self.text),
+            *([f"<{self.address}>"] if self.address else [])
+        ]
+        located = " and ".join(held)
+
+        return f"- The **{self.name}** covers {self.scope}, its terms in {located}"
+
+    @model_validator(mode="after")
+    def located(self) -> Self:
+        """
+        Holds the license to a text or an address.
+
+        Raises:
+            ValueError: Where it holds neither.
+        """
+        if not (self.text or self.address):
+            raise ValueError(f"{self.name} holds neither a text nor an address")
+
+        return self
+
+    def notice(self, root: Path) -> list[str]:
+        """
+        Lists the paragraphs a copy under the license keeps, meaning what it
+        covers beside what it asks, then its full text where its terms take
+        no address, each font family's copyright line above one body, the
+        license texts of the families differing only in those lines and the
+        address they name.
+        """
+        where = f", <{self.address}>," if self.address else ""
+        kept  = [f"The {self.name}{where} covers {self.scope}. {self.asks}"]
+
+        if self.address:
+            return kept
+
+        text = min(root.glob(self.text[0])).read_text(encoding="utf-8")
+
+        if not self.families:
+            return [*kept, text.strip()]
+
+        _, _, body = text.partition("\n")
+        return [
+            *kept,
+            *(each.copyright for each in self.families),
+            f"```text\n{body.strip()}\n```"
+        ]
+
+    def opening(self, root: Path) -> list[str]:
+        """
+        Reads the line each of the license's texts below `root` opens on, in
+        sorted order.
+        """
+        return sorted(
+            path.read_text(encoding="utf-8").partition("\n")[0]
+            for pattern in self.text
+            for path in root.glob(pattern)
+        )
+
+
+class Licensing(BaseModel, extra="forbid", frozen=True):
+    """
+    Every license and every data source the package, the site, and the
+    releases carry, as `licenses.toml` declares them.
+    """
+
+    bundled: ClassVar[tuple[str, ...]] = (
+        "docs/.vitepress/lib/data", "docs/.vitepress/lib/rendered", "docs/assets",
+        "docs/pages", "docs/public"
+    )
+    """
+    The folders the site's bundle ships a file of the repository's from.
+    """
+
+    file: ClassVar[Path] = Path("licenses.toml")
+
+    licenses : frozendict[str, License]
+    root     : Path
+    sources  : frozendict[str, DataSource]
+
+    @property
+    def attribution(self) -> str:
+        """
+        Writes the README's lists of licenses and of sources, one item for
+        each, in the declaration's order.
+        """
+        return "\n".join(
+            [
+                *(each.listed for each in self.licenses.values()),
+                *(each.attributed for each in self.sources.values())
+            ]
+        )
+
+    @property
+    def code(self) -> str:
+        """
+        Names the license the code is under, the declaration's first.
+        """
+        return next(iter(self.licenses))
+
+    @property
+    def entries(self) -> list[Covering]:
+        """
+        Lists each entry a file or an asset can fall under, meaning every
+        license and every source whose terms are established.
+        """
+        return [
+            *self.licenses.values(),
+            *(source for source in self.sources.values() if source.established)
+        ]
+
+    @property
+    def families(self) -> set[str]:
+        """
+        Names each font family a license lists.
+        """
+        return {
+            each.family
+            for entry in self.licenses.values()
+            for each in entry.families
+        }
+
+    @property
+    def offered(self) -> str:
+        """
+        Writes the sentence a page drawing from data under a license sets,
+        for each license whose terms ask one.
+        """
+        return " ".join(filter(None, (each.offer for each in self.licenses.values())))
+
+    def credits(self, bibliography: Bibliography) -> str:
+        """
+        Writes the data page's list of each source whose terms ask work
+        using its data to carry an acknowledgment, in the order of their
+        keys, each item naming the source by the short name its entry in
+        `bibliography` gives beside the footnote marker citing it, ahead of
+        the acknowledgment.
+        """
+        return "\n".join(
+            f"- **{bibliography.datasets[key].shorthand}**[^{key}], "
+            f"*{source.acknowledgment}*"
+            for key, source in sorted(self.sources.items())
+            if source.acknowledgment
+        )
+
+    def expression(self, shipped: Collection[str]) -> str:
+        """
+        Writes the license expression the wheel declares, joining the
+        identifier of each license covering a file in `shipped`, in the
+        declaration's order.
+        """
+        return " AND ".join(self.wheel(shipped))
+
+    def lacking(self, *, assets: Iterable[str], files: Iterable[str]) -> list[str]:
+        """
+        Names each of `files` and `assets` that falls under no entry.
+
+        Returns:
+            Each file, then each asset, in the order given.
+        """
+        entries = self.entries
+
+        return [
+            *(path for path in files if not any(e.covers(path) for e in entries)),
+            *(name for name in assets if not any(e.carries(name) for e in entries))
+        ]
+
+    def notice(self, bibliography: Bibliography) -> str:
+        """
+        Writes the file a release carries beside its tars, holding the
+        notice of every source whose terms are established and of every
+        license.
+        """
+        return self.written(
+            title    = "Notices for Every Source and License",
+            sections = self.sections(
+                bibliography = bibliography,
+                licenses     = self.licenses.values(),
+                sources      = {
+                    key: source
+                    for key, source in self.sources.items()
+                    if source.established
+                }
+            )
+        )
+
+    def notices(self, asset: str, bibliography: Bibliography) -> list[str]:
+        """
+        Lists the sections a copy of `asset` keeps, one for each source and
+        each license the declaration names it under.
+        """
+        return self.sections(
+            bibliography = bibliography,
+            licenses     = [
+                each for each in self.licenses.values() if each.carries(asset)
+            ],
+            sources = {
+                key: source
+                for key, source in self.sources.items()
+                if source.carries(asset)
+            }
+        )
+
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        """
+        Reads the declaration at `path`, whose license texts sit below its
+        folder.
+        """
+        return cls.model_validate(
+            {**loads(path.read_text(encoding="utf-8")), "root": path.parent}
+        )
+
+    def refused(self, asset: str) -> list[str]:
+        """
+        Names each source `asset` holds whose terms are not established.
+        """
+        return [
+            source.name
+            for source in self.sources.values()
+            if source.carries(asset) and not source.established
+        ]
+
+    def sections(
+        self,
+        *,
+        bibliography : Bibliography,
+        licenses     : Iterable[License],
+        sources      : Mapping[str, DataSource]
+    ) -> list[str]:
+        """
+        Lists a section for each of `sources` and then each of `licenses`,
+        each a heading above its notice, citing each source as its entry in
+        `bibliography` gives it.
+        """
+        entries = bibliography.entries
+        return [
+            *(
+                "\n\n".join(
+                    [f"## {source.name}", *source.notice(entries[key].reference)]
+                )
+                for key, source in sources.items()
+            ),
+            *(
+                "\n\n".join([f"## {each.name}", *each.notice(self.root)])
+                for each in licenses
+            )
+        ]
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Reads the declaration at the repository's root.
+        """
+        return cls.read(Store.repository() / cls.file)
+
+    def texts(self, shipped: Collection[str]) -> list[str]:
+        """
+        Lists the pattern of each license text the wheel ships, for each
+        license covering a file in `shipped`, in the declaration's order.
+        """
+        return [
+            pattern
+            for key in self.wheel(shipped)
+            for pattern in self.licenses[key].text
+        ]
+
+    def wheel(self, shipped: Collection[str]) -> list[str]:
+        """
+        Names each license covering a file in `shipped`, in the
+        declaration's order.
+        """
+        return [
+            key
+            for key, each in self.licenses.items()
+            if any(each.covers(path) for path in shipped)
+        ]
+
+    @staticmethod
+    def written(sections: Iterable[str], title: str) -> str:
+        """
+        Writes a Markdown file holding `sections` under `title`.
+        """
+        return "\n\n".join([f"# {title}", *sections]) + "\n"

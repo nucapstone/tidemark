@@ -39,7 +39,7 @@ A file the stakeholder shares reaches a clone by hand rather than through a fetc
 
 ## The Weekly Release
 
-Each weekly release carries a Zstandard tar of what each fetch keeps, one for the OpenStreetMap coastline, one for the NOAA stations, one for the ERDDAP gauges, one for the USGS gauges, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, Level 2 and Level 3, each opening on a `CREDITS.md` naming its source and quoting its terms. On release day, [`mise run gha:roll`](../reproduce/tasks.md#github-actions) fetches every source, packs the tars through [`mise run data:pack`](../reproduce/tasks.md#data), puts them on the week's draft release, and publishes it once `main` still heads the commit they were packed from. Before anything goes on the draft, [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) and [`mise run data:excerpt -- --check`](../reproduce/tasks.md#data) rebuild the pass schedule and the example pass from exactly the parts `parts.json` records against the store just packed, so the release carries every part the shipped tables were built from, and the draft takes the site the `🌊 Pages` workflow built from that commit as `site.tar`, which [The Sandbox](../reproduce/sandbox/index.md) replays a release against. A tar past the 2 GiB GitHub allows a release file is written in numbered pieces.
+Each weekly release carries a Zstandard tar of what each fetch keeps, one for the OpenStreetMap coastline, one for the NOAA stations, one for the ERDDAP gauges, one for the USGS gauges, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, Level 2 and Level 3, each opening on a `CREDITS.md` naming its source and quoting its terms, beside a `NOTICE.md` holding the notice of every source whose terms are established and of every license. On release day, [`mise run gha:roll`](../reproduce/tasks.md#github-actions) fetches every source, packs the tars through [`mise run data:pack`](../reproduce/tasks.md#data), puts them on the week's draft release, and publishes it once `main` still heads the commit they were packed from. Before anything goes on the draft, [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) and [`mise run data:excerpt -- --check`](../reproduce/tasks.md#data) rebuild the pass schedule and the example pass from exactly the parts `parts.json` records against the store just packed, so the release carries every part the shipped tables were built from, and the draft takes the site the `🌊 Pages` workflow built from that commit as `site.tar`, which [The Sandbox](../reproduce/sandbox/index.md) replays a release against. A tar past the 2 GiB GitHub allows a release file is written in numbered pieces.
 
 A pack writes a tar again only where what it was packed from has changed or the tar is not whole. Beside each tar it records the fingerprint of each directory the tar holds (*the text of its `manifest.json` and the SHA-256 digest of every other file*), the tar's credits, a digest of the packing code, and the Zstandard version, keeping a whole tar whose record reads the same. Since the same files pack into the same bytes, [`mise run gha:attach`](../reproduce/tasks.md#github-actions) then reads the draft again, keeps each file it carries whole under the packed file's digest, deletes the tar's other files, a piece past a shrinking count among them, and uploads only what the draft lacks, so the roll publishes once the draft carries exactly the pack's files beside the site.
 
@@ -59,7 +59,7 @@ A reader comparing two releases therefore tells a revision in the data from a ch
 
 ## Credits
 
-Beside each source's name below stands the acknowledgment its terms ask of work using its data, or the line its publisher gives where the data are in the public domain, which the site sets out here once and the `CREDITS.md` opening a release tar sets beneath the citation of each source whose data the tar holds. [`mise run docs:render`](../reproduce/tasks.md#docs) writes the list from each product's entry in `docs/references.bib`.
+Beside each source's name below stands the acknowledgment its terms ask of work using its data, or the line its publisher gives where the data are in the public domain, written from `licenses.toml` at the repository's root, which also writes each tar's `CREDITS.md`, the `CREDITS.md` at the site's root, and the release's `NOTICE.md`.
 
 <!-- tidemark-credits -->
 
@@ -68,12 +68,18 @@ Beside each source's name below stands the acknowledgment its terms ask of work 
 - **Natural Earth**[^naturalearth2022], *Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain.*
 - **NOAA ETOPO1**[^ngdc2009], *Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M.*
 - **NOAA National Ocean Service**[^noaa2026], *The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS.*
-- **OpenStreetMap**[^osm2026], *© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The cut of the coastline each release carries and the distance to the coast each sample of the example pass holds, which the package and the site ship, are derived from it, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances.*
+- **OpenStreetMap**[^osm2026], *© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The cut of the coastline each release carries and the distance to the coast each sample of the example pass holds, which the package and the site ship, are derived from it, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut.*
 - **GMRT**[^ryan2009], *Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines.*
 - **Statistics Canada**[^statcan2021], *Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.*
-- **USGS**[^usgs1994], *Credit: U.S. Geological Survey*
+- **USGS**[^usgs1994], *Credit: U.S. Geological Survey.*
 
 <!-- /tidemark-credits -->
+
+<!-- tidemark-offer -->
+
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](../reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+
+<!-- /tidemark-offer -->
 
 ## The Pages
 

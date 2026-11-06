@@ -311,6 +311,76 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "pyproject.toml",
+                pattern     = r"MIT AND OFL-1\.1",
+                replacement = "MIT",
+                subject     = "license"
+            ),
+            id = "license-expression"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
+                pattern     = r'"LICENSE\.md"',
+                replacement = '"NOTICE.md"',
+                subject     = "license file"
+            ),
+            id = "license-files-undeclared"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "CITATION.cff",
+                pattern     = r"license : ODbL-1\.0",
+                replacement = "license : CC0-1.0",
+                subject     = "license"
+            ),
+            id = "citation-reference-license"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r"Copyright 2017 The Literata",
+                replacement = "Copyright 2018 The Literata",
+                subject     = "font copyright"
+            ),
+            id = "font-copyright-drift"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "src/tidemark/identity/fonts/literata/OFL.txt",
+                pattern     = r"\(https://github.com/googlefonts/literata\)",
+                replacement = 'with Reserved Font Name "Literata"',
+                subject     = "Reserved Font Name"
+            ),
+            id = "font-reserved-name"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r'family    = "Young Serif"',
+                replacement = 'family    = "Serif"',
+                subject     = "web font license"
+            ),
+            id = "web-font-family-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "docs/package.json",
+                pattern     = r'"@fontsource/young-serif"',
+                replacement = '"@fontsource/inter": "1.0.0", "@fontsource/young-serif"',
+                subject     = "web font license"
+            ),
+            id = "web-font-package-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
                 pattern     = r'readme(\s+)= "[^"]+"',
                 replacement = r'readme\1= "LICENSE.md"',
                 subject     = "Python version"
@@ -325,6 +395,83 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
     the case names differ.
     """
     assert altered.subject in altered.differing(audited)
+
+
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: src/tidemark/cli/__init__.py",
+                path        = "licenses.toml",
+                pattern     = r'"src/tidemark/\*\*/\*\.py"',
+                replacement = '"src/none"'
+            ),
+            id = "wheel-file-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: docs/public/favicon.svg",
+                path        = "licenses.toml",
+                pattern     = r'"docs/public/favicon\.svg"',
+                replacement = '"docs/public/none.svg"'
+            ),
+            id = "site-file-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: coops.tar.zst",
+                path        = "licenses.toml",
+                pattern     = r'assets         = \["coops\.tar\.zst", ',
+                replacement = "assets         = ["
+            ),
+            id = "asset-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no release carries: none.tar.zst",
+                path        = "licenses.toml",
+                pattern     = r'assets         = \["coops\.tar\.zst", ',
+                replacement = 'assets         = ["none.tar.zst", "coops.tar.zst", '
+            ),
+            id = "asset-no-release-carries"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no source declares: ryan2009",
+                path        = "licenses.toml",
+                pattern     = r"\[sources\.ryan2009\]",
+                replacement = "[sources.ryan2010]"
+            ),
+            id = "data-product-undeclared"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no entry cites: ryan2010",
+                path        = "licenses.toml",
+                pattern     = r"\[sources\.ryan2009\]",
+                replacement = "[sources.ryan2010]"
+            ),
+            id = "source-uncited"
+        )
+    ]
+)
+def test_a_file_or_an_asset_the_declaration_leaves_out_is_named(
+    altered : Altered,
+    audited : Copy
+):
+    """
+    Asserts that the check names a file or a release asset under no entry of
+    `licenses.toml`, an asset no release carries, a data product no source
+    declares, and a source no entry cites.
+    """
+    assert altered.message in altered.reported(audited)
 
 
 def test_a_pattern_matching_nothing_reads_as_its_message():

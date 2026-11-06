@@ -33,7 +33,7 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
 2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
 3. Runs `mise run --yes gha:attach`, with `--refresh` where the roll was given it, which puts the week's data on the draft, as The Data Step below sets out
-4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, and `site.tar` whole, as `Shipment.differing` reads them, naming each file that differs
+4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, `NOTICE.md` as the pack wrote it, and `site.tar` whole, as `Shipment.differing` reads them, naming each file that differs
 5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
 6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
 7. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
@@ -134,7 +134,9 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, with the acknowledgment its publisher's terms ask work using it to carry set beneath that citation wherever they ask one, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+`licenses.toml` at the repository's root declares each license and each source's terms, read through `Licensing` in `tidemark.citations.licenses`. Each tar opens on a `CREDITS.md` naming its source and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for every source and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+
+`tidemark pack` writes `NOTICE.md` beside the tars, holding every source whose terms are established and every license, and `gha:attach` puts it on the draft beside them. `docs:render` writes `docs/public/CREDITS.md`, which carries the same notices into `site.tar`. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|

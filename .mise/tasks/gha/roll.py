@@ -163,16 +163,33 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
     @property
     def differing(self) -> list[str]:
         """
-        Names each file the draft and `data/packs/` hold otherwise, tar
-        by tar, as `Compared.differing` names them, and the site's file,
-        `Release.site`, where the draft does not carry it whole.
+        Names each file the draft and `data/packs/` hold otherwise,
+        tar by tar, as `Compared.differing` names them, the notice,
+        `Release.notice`, where the draft carries another, and the site's
+        file, `Release.site`, where the draft does not carry it whole.
         """
         site = self.carried.get(Release.site)
 
         return [
             *chain.from_iterable(each.differing for each in self.compared.values()),
+            *([] if self.noticed else [Release.notice]),
             *([] if site and site.whole else [Release.site])
         ]
+
+    @property
+    def noticed(self) -> bool:
+        """
+        Reads whether the draft carries the notice `data/packs/` holds,
+        whole and under its digest.
+        """
+        carried = self.carried.get(Release.notice)
+        written = Store().packs / Release.notice
+
+        return (
+            carried is not None
+            and written.exists()
+            and carried.holds(Fingerprint.digest(written))
+        )
 
     @staticmethod
     def head() -> str:

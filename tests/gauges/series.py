@@ -33,18 +33,20 @@ from time_machine       import TimeMachineFixture
 from unittest.mock      import Mock, call
 from urllib.parse       import unquote
 
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.exceptions import Unreferenced
-from tidemark.gauges.frames     import KEY, SeriesSchema
-from tidemark.gauges.ranges     import Extent, Range, Ranges, Tally
-from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage, UsgsTimeSeries
-from tidemark.gauges.series     import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month, Series
-from tidemark.gauges.series     import UsgsSeries
-from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Item, Status
-from tidemark.pipeline.config   import Span
-from tidemark.services.schemas  import Fetched
-from tidemark.storage.store     import Evidence, Replacements, Store
+from tidemark.citations.licenses import Licensing
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.exceptions  import Unreferenced
+from tidemark.gauges.frames      import KEY, SeriesSchema
+from tidemark.gauges.ranges      import Extent, Range, Ranges, Tally
+from tidemark.gauges.schemas     import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage
+from tidemark.gauges.schemas     import UsgsTimeSeries
+from tidemark.gauges.series      import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month, Series
+from tidemark.gauges.series      import UsgsSeries
+from tidemark.geodesy.datums     import Datum
+from tidemark.identity.terminal  import Item, Status
+from tidemark.pipeline.config    import Span
+from tidemark.services.schemas   import Fetched
+from tidemark.storage.store      import Evidence, Replacements, Store
 
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
 # of March 2025 and of April 2025, one verified and one preliminary.
@@ -3372,19 +3374,19 @@ def test_a_usgs_rerun_records_each_day_before_the_newest_holding_a_modified_read
 
 def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
     """
-    Asserts that the credits of the USGS tar quote the opening of USGS's
-    provisional data statement in the producer line beside that statement's
-    address, and that none of the passages quoted beneath the address of
-    USGS's copyrights and credits page carries it.
+    Asserts that the declaration quotes the opening of USGS's provisional
+    data statement in the producer line of the source the USGS tar credits,
+    beside that statement's address, and that none of the passages quoted
+    beneath the address of USGS's copyrights and credits page carries it.
     """
-    credit  = UsgsSeries.credit
+    source  = Licensing.shipped().sources[UsgsSeries.credit.source]
     opening = (
         "This information is preliminary or provisional and is subject to revision."
     )
 
-    assert "<https://waterdata.usgs.gov/provisional-data-statement/>" in credit.producer
-    assert opening in credit.producer
-    assert not any(opening in passage for passage in credit.quoted)
+    assert "<https://waterdata.usgs.gov/provisional-data-statement/>" in source.producer
+    assert opening in source.producer
+    assert not any(opening in passage for passage in source.quoted)
 
 
 def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
