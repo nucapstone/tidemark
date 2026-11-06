@@ -18,7 +18,7 @@ from urllib.parse  import urlsplit
 from yaml          import safe_load
 
 from hooks.shell           import Interpreter, argv, captures, stripped
-from tidemark.repo.schemas import Job, Task, ToolPin
+from tidemark.repo.schemas import Job, Task
 
 
 class Tree(BaseModel, extra="forbid", frozen=True):
@@ -120,18 +120,6 @@ class Tree(BaseModel, extra="forbid", frozen=True):
                     self.read(path)
                 )
             )
-        }
-
-    @cached_property
-    def task_tools(self) -> dict[str, ToolPin]:
-        """
-        Reads each tool a task's own `tools` table in `.mise/config.toml`
-        pins, under the name that table gives it, which mise installs for
-        that task alone.
-        """
-        return {
-            name: ToolPin.model_validate(pin)
-            for name, pin in ToolPin.scoped(self.parsed(".mise/config.toml"))
         }
 
     @cached_property

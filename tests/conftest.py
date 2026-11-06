@@ -18,12 +18,11 @@ from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Releasing
 from common.services    import Answering, responded
-from common.tasks       import Lister, ManifestWriter
+from common.tasks       import ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
-from json               import dumps
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -35,7 +34,6 @@ from requests           import PreparedRequest, Response
 from requests.adapters  import HTTPAdapter
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from task_io       import GhCall
 from tempfile      import mkdtemp
 from time          import monotonic
 from types         import SimpleNamespace
@@ -343,37 +341,6 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
 
 
 @fixture
-def listed(fp: FakeProcess) -> Lister:
-    """
-    Answers the read of every page of a GitHub listing through `fp`.
-
-    Returns:
-        A function that registers the listing at a path as answering with
-        the pages it is given, wrapped in one array as `--slurp` wraps them,
-        and exiting with the status it is given, for as many reads as
-        `occurrences` names.
-    """
-
-    def answer(
-        path        : str,
-        *pages      : list[dict],
-        occurrences : int = 1,
-        returncode  : int = 0
-    ):
-        """
-        Registers the answer `gh` gives for the listing at `path`.
-        """
-        fp.register(
-            GhCall.listing(path).argv,
-            occurrences = occurrences,
-            returncode  = returncode,
-            stdout      = dumps(pages)
-        )
-
-    return answer
-
-
-@fixture
 def logged(request: FixtureRequest) -> Iterator[list[str]]:
     """
     Points loguru at a list for the test alone, from its debug level up,
@@ -663,12 +630,14 @@ def stale(tmp_path: Path) -> StaleRegion:
 
 
 @fixture
-def recorded(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Path:
     """
     Points every read and write of `parts.json` at a file inside `tmp_path`,
     which holds no record until a test writes one, and returns its path,
     so a rebuild records the parts it read without touching the record the
-    package ships.
+    package ships, against a repository that has published no release, as
+    `release` answers it, which a case answering otherwise stacks its own
+    releases over.
     """
     path = tmp_path / "parts.json"
     monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))
