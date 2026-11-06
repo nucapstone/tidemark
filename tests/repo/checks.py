@@ -230,27 +230,6 @@ DRIFTS = [
     ),
     param(
         Altered(
-            check   = LockCheck,
-            message = ".mise/mise.lock locks no checksum and url for podman on "
-            "macos-arm64",
-            path        = ".mise/mise.lock",
-            pattern     = r'\[tools\.podman\."platforms\.macos-arm64"\]\n(?:.+\n)+',
-            replacement = ""
-        ),
-        id = "locked-task-tool-platform-dropped"
-    ),
-    param(
-        Altered(
-            check   = LockCheck,
-            message = ".mise/mise.lock locks no podman at 0.0.0",
-            path    = ".mise/config.toml",
-            pattern = r'\npodman(\s+)= \{ os = \["macos/arm64"\], version = "[^"]+"',
-            replacement = r'\npodman\1= { os = ["macos/arm64"], version = "0.0.0"'
-        ),
-        id = "locked-task-tool-unlocked"
-    ),
-    param(
-        Altered(
             check       = ParityCheck,
             message     = "docs/package.json pins no exact version for culori",
             path        = "docs/package.json",

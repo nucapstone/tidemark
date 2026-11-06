@@ -14,12 +14,12 @@ import type { Swath } from '../../drawing/schemas.ts'
 export function satellite(at: svg.Point, scale: number, beam: { down: number, spec: Swath }): string {
   const opened = marks.swaths(0, marks.CROWN, beam.spec, () => beam.down / scale)
   const beams  = opened.flatMap(({ edge, wedge }) => [
-    svg.el('path', { class: 'tm-cycle-wash', d: wedge }),
-    svg.el('path', { class: 'tm-cycle-edge', d: wedge }),
+    svg.el('path', { class: of('cycle-wash'), d: wedge }),
+    svg.el('path', { class: of('cycle-edge'), d: wedge }),
     svg.el('path', { class: of('footprint'), d: svg.trail(edge) })
   ])
   return svg.el('g', {
-    class     : 'tm-cycle-craft',
+    class     : of('cycle-craft'),
     transform : `translate(${svg.xy(at)}) scale(${svg.fixed(scale, 3)})`
   }, [...beams, marks.craft([0, 0])])
 }

@@ -6,7 +6,7 @@ import * as circuit             from '../../../../lib/shared/orbit/circuit.ts'
 import * as orbit               from '../../../../lib/shared/orbit/orbit.ts'
 import { FLIGHT }               from '../../../../lib/shared/orbit/schemas.ts'
 import { SECTIONS }             from '../../../../lib/shared/site/registries.ts'
-import { OrbitPlate }           from '../../../../theme/components/orbit/orbit.ts'
+import { OrbitPlate }           from '../../../../theme/components/orbit/orbit.tsx'
 import * as markup              from '../../../common/harness/markup.ts'
 import { asking, frames, test } from '../../../common/harness/mounting.ts'
 
@@ -20,7 +20,7 @@ const plate = () => {
   const drawn = mount(OrbitPlate, { attachTo: document.body })
   return {
     drawn   : drawn,
-    face    : drawn.get<HTMLElement>('.tm-orbit-face'),
+    face    : drawn.get<HTMLElement>('.w-orbit'),
     reached : (): unknown[] => (drawn.emitted('read') ?? []).map(([reached]) => reached),
     station : (index: number) => drawn.get(`[data-station="${index}"]`)
   }
@@ -74,7 +74,7 @@ describe('the plate on the page', () => {
   test('clears the pins at a lap’s end and draws the miss in on the mark for this address', () => {
     const { face } = plate()
     frames(FLIGHT.lap + 0.5)
-    expect(face.findAll('.tm-read')).toHaveLength(0)
+    expect(face.findAll('[data-read]')).toHaveLength(0)
     expect(ringsOn(face.element)).toContainEqual(ringsIn(orbit.miss())[0])
   })
 })
@@ -85,7 +85,7 @@ describe('choosing a station on the plate', () => {
     const { face, reached, station } = plate()
     await station(3).trigger('click')
     expect(reached()).toStrictEqual([3])
-    expect(station(3).classes()).toContain('tm-read')
+    expect(station(3).attributes()).toHaveProperty('data-read')
     expect(ringsOn(face.element)).toStrictEqual(ringsIn(orbit.pulse(3, COUNT)))
   })
 
@@ -102,14 +102,14 @@ describe('choosing a station on the plate', () => {
     await asking('reduce')
     const { face, station } = plate()
     await station(0).trigger('click')
-    await face.get('.tm-orbit-pulse').trigger('animationend')
+    await face.get('.tr-pulse').trigger('animationend')
     expect(ringsOn(face.element)).toStrictEqual([])
   })
 
   test('reads nothing where a click lands away from every station', async () => {
     await asking('reduce')
     const { drawn, reached } = plate()
-    await drawn.get('.tm-orbit-numeral').trigger('click')
+    await drawn.get('.tr-numeral').trigger('click')
     expect(reached()).toStrictEqual([])
   })
 })

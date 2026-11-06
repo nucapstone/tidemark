@@ -37,6 +37,18 @@ describe('the cards a build writes', () => {
     expect([...SHOWN.keys()].map(card => fs.readFileSync(path.join(root, 'dist', card)))).toStrictEqual(drawn)
   })
 
+  test('writes a card named with .webp as the WebP of its SVG drawn 680 pixels wide', async ({ checkout }) => {
+    const { root } = checkout()
+    const webp     = vi.spyOn(preview, 'webp').mockResolvedValue(Buffer.from('webp'))
+    const shown    = SHOWN.get('index.png')!
+    await new Cards(path.join(root, 'cache'), KIT).write(path.join(root, 'dist'), new Map([['reproduce/sandbox/ring.webp', shown]]))
+    expect([
+      vi.mocked(preview.rasterized).mock.calls[0],
+      webp.mock.calls.length,
+      fs.readFileSync(path.join(root, 'dist', 'reproduce/sandbox/ring.webp'), 'utf8')
+    ]).toStrictEqual([[await shown.drawn(KIT), { fitTo: { mode: 'width', value: 680 } }], 1, 'webp'])
+  })
+
   test('says whether a card stands in the built site', ({ checkout }) => {
     const { root } = checkout({ 'dist/index.png': '' })
     const cards    = new Cards(path.join(root, 'cache'), KIT)
@@ -66,16 +78,16 @@ describe('the cache a build keeps', () => {
     expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size * 2)
   })
 
-  test('keys every card by its SVG beside each renderer at the release the manifest pins',
+  test('keys every card by its SVG beside each renderer at the release the manifest pins and its form',
     async ({ checkout }) => {
       const { root } = checkout()
       const cache    = path.join(root, 'cache')
-      const pinned   = (['satori', '@resvg/resvg-js'] as const)
+      const pinned   = (['satori', '@resvg/resvg-js', 'sharp'] as const)
         .map(name => `${name}@${manifest.devDependencies[name]}`)
         .join(' ')
       await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
       const keys = await Promise.all([...SHOWN.values()].map(async shown =>
-        createHash('sha256').update(await shown.drawn(KIT)).update(pinned).digest('hex')))
+        createHash('sha256').update(await shown.drawn(KIT)).update(pinned).update(JSON.stringify({ extension: '.png', type: 'image/png', width: 1200 })).digest('hex')))
       expect(Object.keys(await ls(cache)).toSorted()).toStrictEqual(keys.toSorted())
     })
 
@@ -85,5 +97,17 @@ describe('the cache a build keeps', () => {
     await put(cache, 'a card no page names', Buffer.from('stale'))
     await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
     expect(Object.keys(await ls(cache))).not.toContain('a card no page names')
+  })
+})
+
+describe('the card the dev server draws', () => {
+  test('draws a card once for the dev server, taking it from the cache the build keeps after', async ({ checkout }) => {
+    const { root } = checkout()
+    const cards    = new Cards(path.join(root, 'cache'), KIT)
+    const card     = SHOWN.get('index.png')!
+    const [first, second] = [await cards.drawn(card, ''), await cards.drawn(card, '')]
+    await cards.write(path.join(root, 'dist'), SHOWN)
+    expect([second, fs.readFileSync(path.join(root, 'dist', 'index.png')).equals(first.image)]).toStrictEqual([first, true])
+    expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size)
   })
 })

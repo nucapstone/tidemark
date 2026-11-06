@@ -1,11 +1,14 @@
-import type { HeadConfig, TransformContext } from 'vitepress'
+import type { DefaultTheme, HeadConfig, TransformContext } from 'vitepress'
 
-import { preloaded }         from '../shared/identity/faces.ts'
-import { PALETTE }           from '../shared/identity/palette.ts'
-import { Cards, TOUCH_ICON } from '../shared/preview/cards.ts'
-import { type Named, named } from '../shared/preview/naming.ts'
-import { PREVIEW }           from '../shared/preview/schemas.ts'
-import { FRONT_PAGE }        from '../shared/site/constants.ts'
+import { preloaded }                        from '../shared/identity/faces.ts'
+import { PALETTE }                          from '../shared/identity/palette.ts'
+import { type Card, Cards, TOUCH_ICON }     from '../shared/preview/cards.ts'
+import { type Named, named }                from '../shared/preview/naming.ts'
+import { CARD, RENDITIONS, renditionAt }    from '../shared/preview/renditions.ts'
+import { LIFTED, cardOn }                   from '../shared/sandbox/cabinet.ts'
+import type { Provenance }                  from '../shared/sandbox/schemas.ts'
+import { FRONT_PAGE }                       from '../shared/site/constants.ts'
+import { cardsOf }                          from '../shared/visual-cards/frame/shown.ts'
 
 /**
  * A page other than the front page as schema.org's `Article`, under its title,
@@ -64,21 +67,27 @@ function metaTags(attribute: 'name' | 'property', contents: Readonly<Record<stri
  * pages named into the built site once they are all rendered.
  */
 export class Previews {
-  readonly #cards : Cards
-  readonly #named = new Map<string, Named>()
+  readonly #cards   : Cards
+  readonly #named   = new Map<string, Named>()
+  readonly #visuals : ReadonlyMap<string, Card>
 
-  constructor(cards: Cards) {
-    this.#cards = cards
+  constructor(cards: Cards, visuals: ReadonlyMap<string, Card> = new Map()) {
+    this.#cards   = cards
+    this.#visuals = visuals
   }
 
   /**
-   * The previews whose cards are drawn from the kit the repository holds.
+   * The previews whose cards are drawn from the kit the repository holds, each
+   * page the sandbox builds for one visual it lists naming that visual's own
+   * card.
    *
    * Args:
-   *   metaUrl: Where the configuration sits.
+   *   metaUrl : Where the configuration sits.
+   *   built   : Where the build stands, and every visual it places.
+   *   sidebar : The sidebar the configuration builds, which names each page.
    */
-  static under(metaUrl: string): Previews {
-    return new Previews(Cards.under(metaUrl))
+  static under(metaUrl: string, built: Provenance, sidebar: DefaultTheme.SidebarMulti): Previews {
+    return new Previews(Cards.under(metaUrl), cardsOf(built, sidebar))
   }
 
   /**
@@ -88,14 +97,16 @@ export class Previews {
    * description. A page served at its own address also carries a canonical link
    * to that address and its structured data, typed as the site itself on the
    * front page and as an article of the site on every other page, whereas the
-   * page met at a missing address carries neither.
+   * page met at a missing address carries neither. A page the sandbox builds
+   * for one visual names that visual's own card.
    *
    * Args:
    *   context: The page as VitePress hands it to the head's transform.
    */
   head({ description, pageData, siteData }: Rendered): HeadConfig[] {
     const { homepage } = this.#cards.kit.facts
-    const page         = named(pageData)
+    const lifted       = this.#visuals.get(pageData.params?.[LIFTED] as string)
+    const page         = lifted ? { ...named(pageData), preview: lifted } : named(pageData)
     const image        = new URL(page.card, homepage).href
     const alt          = page.preview.described(this.#cards.kit)
     const url          = page.address === undefined ? undefined : new URL(page.address, homepage).href
@@ -106,9 +117,9 @@ export class Previews {
       'og:description'  : description,
       'og:image'        : image,
       'og:image:alt'    : alt,
-      'og:image:height' : String(PREVIEW.height),
-      'og:image:type'   : 'image/png',
-      'og:image:width'  : String(PREVIEW.width),
+      'og:image:height' : String(CARD.height),
+      'og:image:type'   : RENDITIONS.card.type,
+      'og:image:width'  : String(CARD.width),
       'og:locale'       : siteData.lang.replace('-', '_'),
       'og:site_name'    : siteData.title,
       'og:title'        : pageData.title,
@@ -144,14 +155,33 @@ export class Previews {
   }
 
   /**
-   * Writes every card a page named into `outDir`, beside the touch icon.
+   * Draws the card of the visual whose card stands at `card` under the built
+   * site, in the form its extension names, beside the stylesheet `built`
+   * reads, through the same cache `write` keeps, reading the stylesheet only
+   * where a visual's card stands there.
+   *
+   * Returns:
+   *   The image beside the media type it is served as, or `undefined` where no
+   *   visual's card stands there.
+   */
+  async drawnAt(card: string, built: () => Promise<string>): Promise<{ image: Buffer, type: string } | undefined> {
+    const rendition = renditionAt(card)
+    if (rendition === undefined) return undefined
+    const shown = this.#visuals.entries().find(([key]) => cardOn({ key }, rendition) === card)?.[1]
+    return shown && { image: (await this.#cards.drawn(shown, await built(), rendition)).image, type: rendition.type }
+  }
+
+  /**
+   * Writes every card a page named into `outDir`, beside the touch icon and
+   * the tray copy of each visual's card.
    *
    * Raises:
    *   Error: Where a page's head names a card the build did not write.
    */
   async write(outDir: string): Promise<void> {
     const pages = [...this.#named]
-    await this.#cards.write(outDir, new Map(pages.map(([, page]) => [page.card, page.preview])))
+    const trays = [...this.#visuals].map(([key, shown]) => [cardOn({ key }, RENDITIONS.tray), shown] as const)
+    await this.#cards.write(outDir, new Map([...pages.map(([, page]) => [page.card, page.preview] as const), ...trays]))
     const missing = pages.filter(([, page]) => !this.#cards.wrote(outDir, page.card)).map(([file]) => file)
     if (missing.length > 0) {
       throw new Error(`a page names a card the build did not write: ${missing.join(', ')}`)

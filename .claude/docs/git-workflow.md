@@ -41,7 +41,7 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 | An unfiled spec | `docs/unfiled/<slug>.md`, a draft staged in one flat folder for the user's review before `/file` files it, named by a kebab-case subject slug rather than a number | The file itself | Moved out of `docs/unfiled/` by `/file` once the filed issue reads back against it, the filed body becoming the only copy |
 | A filed issue's body, labels, milestone | GitHub | `.claude/docs/gh-retrieval.md` | None |
 | A PR body | A scratch file under `/tmp` while drafting, then GitHub | `.claude/docs/gh-retrieval.md` | Renamed to end in `.junk` once `gh` returns, for the sweep to remove, per Clearing Scratch below |
-| Release notes | GitHub, the list the `🌊 Draft` workflow generates, published as it stands | `.claude/docs/gh-retrieval.md` | None |
+| Release notes | GitHub, the list the `🌊 Draft` workflow generates beneath the line `gha:cut` opens them on, published as it stands | `.claude/docs/gh-retrieval.md` | None |
 | A milestone description, a comment | GitHub | `.claude/docs/gh-retrieval.md` | None |
 
 The rules governing every draft that passes through disk:

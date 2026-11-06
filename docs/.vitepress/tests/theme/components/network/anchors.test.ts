@@ -4,15 +4,15 @@ import { describe, expect } from 'vitest'
 
 import { LENGTH_ORDER, lettered }  from '../../../../lib/shared/drawing/letters.ts'
 import * as paint                  from '../../../../lib/shared/drawing/paint.ts'
-import { anchors }                 from '../../../../theme/components/network/anchors.ts'
+import { anchors }                 from '../../../../theme/components/network/anchors.tsx'
 import { attributeOf, elementsIn } from '../../../common/harness/markup.ts'
 import { test }                    from '../../../common/harness/mounting.ts'
 
 describe('the anchors', () => {
-  const panels = mount({ render: anchors }).findAll('.tm-anchors-panel')
+  const panels = mount({ render: anchors }).findAll('.tr > div')
 
   test('sets two panels, each with its own row of the key beneath it', () => {
-    expect(panels.map(panel => panel.get('.tm-key-name').text()))
+    expect(panels.map(panel => panel.get('i + p > span').text()))
       .toStrictEqual(['Where a pass crosses an anchor', 'Where a gauge meets its survey'])
   })
 
@@ -40,12 +40,12 @@ describe('the anchors', () => {
   })
 
   test('says in the key what the two miss by, and that a survey is held aside as the judge', () => {
-    expect(panels[0]!.get('.tm-key-says').text()).toContain('how far that pass’s own height is off')
-    expect(panels[1]!.get('.tm-key-says').text()).toContain('held aside as the judge')
+    expect(panels[0]!.get('i + p + p').text()).toContain('how far that pass’s own height is off')
+    expect(panels[1]!.get('i + p + p').text()).toContain('held aside as the judge')
   })
 
   test('sets each length the key names at an anchor as a page sets it', () => {
-    expect(panels[0]!.findAll('.tm-key-says var').map(one => [one.text(), one.classes().join(' ')]))
+    expect(panels[0]!.findAll('i + p + p var').map(one => [one.text(), one.classes().join(' ')]))
       .toStrictEqual((['z', 'h', 'd'] as const).map(letter => [letter, lettered(letter)]))
   })
 })

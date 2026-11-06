@@ -28,7 +28,7 @@ function paged(from = 'cashmere', named?: (hue: string) => string) {
 describe('a pager', () => {
   test('names the item shown and its place in the run, in a group the widget names', () => {
     const { paging } = paged()
-    expect([paging.find('[role=group] .tm-caps').text(), paging.get('[role=group]').attributes('aria-label')])
+    expect([paging.find('[role=group] .caps').text(), paging.get('[role=group]').attributes('aria-label')])
       .toStrictEqual(['2 of 3 · cashmere', 'Hues'])
   })
 

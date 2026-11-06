@@ -7,8 +7,8 @@ import type { Scheme } from '../identity/palette.ts'
  * `scheme`, and never past `budget` bytes. The README's own reel is written to
  * `file` under the repository's root. Where a reel runs past its budget, each
  * pixel moving `hold.within` or less stands as it was between refreshes, at
- * most `hold.every` frames apart. A take of the craft eases a pass's light to
- * none where it would stand at `least`.
+ * most `hold.every` frames apart. A pass's light eases to none where it would
+ * stand at `least`.
  */
 export interface Reeling {
   budget : number

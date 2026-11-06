@@ -24,7 +24,7 @@ jobs:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
-    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
+    runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
     strategy:

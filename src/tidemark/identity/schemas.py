@@ -639,8 +639,8 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
     The hue a citation takes, meaning the staff its numbers fly on, the
     cloth beneath them, and the fill a number takes while the pointer rests
-    on it or a reader jumps to its entry, beside the label and the rule a
-    list of sources opens on and the arrow back to the citation a reader
+    on it or a reader jumps to its entry, beside the label and the staff a
+    list of sources flies from and the arrow back to the citation a reader
     followed.
     """
 
@@ -689,8 +689,9 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     sheer: Mix
     """
-    The surface each widget on the front page lays over the water, which
-    lets the water show through beneath its words and marks.
+    The surface each widget and the list of sources on the front page lay
+    over the water, which lets the water show through beneath their words
+    and marks.
     """
 
     shown: frozendict[str, Mark]
@@ -731,6 +732,15 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         out the shown and text ramp steps filed under their colors.
         """
         return {name: value for name, value in self if isinstance(value, Role)}
+
+    @property
+    def paged(self) -> dict[str, Any]:
+        """
+        Dumps the roles the site's theme reads on every page in place of
+        the palette, meaning the pair each role holding one color per scheme
+        takes and the ramp step each color's marks read.
+        """
+        return self.model_dump(include={"pairs", "shown"})
 
     @property
     def referenced(self) -> set[str]:

@@ -13,7 +13,7 @@ import { Sheet }                             from '../common/sheet/sheet.ts'
 
 const DOCS   = docsDir(import.meta.url)
 const THEME  = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
-const TOKENS = readFileSync(new URL('../../theme/styles/layout/tokens.css', import.meta.url), 'utf8')
+const TOKENS = readFileSync(new URL('../../theme/styles/doc/tokens.css', import.meta.url), 'utf8')
 
 const { load, resolveId } = stylesheets()
 
@@ -29,7 +29,6 @@ const LOOSE: Readonly<Record<string, string>> = {
   '.vitepress/config.ts'                                  : 'VitePress reads the configuration only there',
   '.vitepress/tests/classroom/presentations/index.test.ts' : 'Tests a talk’s page in the place mirroring it',
   '.vitepress/tests/theme/index.test.ts'                  : 'Tests the theme in the place mirroring it',
-  '.vitepress/theme/components/schedule/places.ts'        : 'A lone core file the calendar and ring share',
   '.vitepress/theme/index.ts'                             : 'VitePress loads the theme only from there',
   '.vitepress/tsconfig.json'                              : 'An editor finds it by walking up from a module',
   'classroom/presentations/*/index.html'                  : 'Vite builds the page at the talk folder’s root',
@@ -76,7 +75,7 @@ describe('stylesheets', () => {
     expect(THEME.split('\n')).toContain(`import '${virtual}'`)
   })
 
-  it.each(['./styles/layout/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
+  it.each(['./styles/doc/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
     expect(resolveId(id)).toBeUndefined()
     expect(load(id)).toBeUndefined()
   })

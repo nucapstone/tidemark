@@ -1,9 +1,11 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, each file of each tar it keeps on the draft
-read again after the pack, every other file of the tar it deletes from the
-draft before it uploads the files the pack holds that the draft lacks, and
-the checkout, the release, the fetch, the pack, or the publish between its
+run once and before the pack, the schedule's and the example pass's checks
+after the pack, the site the `🌊 Pages` workflow built from `main`'s head,
+each file of each tar it keeps on the draft read again after the pack, every
+other file of the tar it deletes from the draft before it uploads the files
+the pack holds that the draft lacks, and the checkout, the release, the
+fetch, the pack, each check, the missing site, or the publish between its
 two reads it stops on, with every command answered by `pytest-subprocess`,
 so no test reaches GitHub or a source. The commands a run sends are compared
 against a plain snapshot under `fixtures/attach/`, so a change to what the
@@ -14,18 +16,24 @@ from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
 from common.releases   import PIECED, packed, uploaded
 from common.tasks      import Drafter, HEAD, Header, TaskLoader, transcribed
+from pathlib           import Path
 from pytest            import CaptureFixture, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
-from shlex             import split
-from subprocess        import DEVNULL, run
-from syrupy.assertion  import SnapshotAssertion
-from types             import ModuleType
+from pytest_subprocess.fake_popen import FakePopen
+from re               import sub
+from shlex            import split
+from subprocess       import DEVNULL, run
+from syrupy.assertion import SnapshotAssertion
+from types            import ModuleType
 
 from tidemark.storage.releases import Pack
 from tidemark.storage.store    import Store
 
 type Answerer = Callable[..., None]
-RELEASED      = {
+CHECKS        = (
+    "mise run data:schedule -- --check", "mise run data:excerpt -- --check"
+)
+RELEASED = {
     "description" : "",
     "due_on"      : None,
     "number"      : 4,
@@ -52,9 +60,10 @@ def answered(
         fetches and again after the pack, carrying no file at the first read
         and at the second each file `attached` names, uploaded with the
         digest of the file of its name in `data/packs/` or with the digest
-        and the state a case gives it, as `uploaded` writes them, the fetch
-        or the pack that fails, if any, and whether each fetch runs under
-        `--refresh`.
+        and the state a case gives it, as `uploaded` writes them, the fetch,
+        the pack, or the check that fails, if any, whether each fetch runs
+        under `--refresh`, and the runs of `🌊 Pages` on `HEAD` and whether
+        downloading the newest one's site succeeds.
     """
     packed(data, *PIECED, Pack.COOPS.packed)
 
@@ -62,7 +71,9 @@ def answered(
         *,
         at       : str = HEAD,
         attached : Mapping[str, Mapping] = frozendict(),
+        built    : str              = "41\n40\n",
         changed  : str              = "",
+        expired  : bool             = False,
         failing  : str | None       = None,
         refresh  : bool             = False,
         releases : tuple[bool, ...] = (True,),
@@ -84,20 +95,35 @@ def answered(
 
         for command in [
             *dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack),
-            "mise run data:pack"
+            "mise run data:pack",
+            *CHECKS
         ]:
             fp.register(split(command), returncode=int(command == failing))
 
+        fp.register(["gh", "run", "list", "--commit", HEAD, fp.any()], stdout=built)
+        fp.register(
+            ["gh", "run", "download", "41", fp.any()],
+            callback   = deployed,
+            returncode = int(expired)
+        )
         fp.register(
             ["gh", "release", "delete-asset", "0.4.0", fp.any(max=1, min=1), "--yes"],
             occurrences = len(attached)
         )
         fp.register(
             ["gh", "release", "upload", "0.4.0", fp.any()],
-            occurrences = len(Pack)
+            occurrences = len(Pack) + 1
         )
 
     return answer
+
+
+def deployed(run: FakePopen):
+    """
+    Writes the `artifact.tar` the `github-pages` artifact holds into the
+    directory `gh run download` names in its `--dir`.
+    """
+    Path(run.args[run.args.index("--dir") + 1], "artifact.tar").write_bytes(b"site")
 
 
 @fixture
@@ -115,11 +141,12 @@ def attach(load_task: TaskLoader) -> ModuleType:
         param(dict.fromkeys(PIECED, {}), id="kept"),
         param(
             {
-                "coops.tar.zst"             : {},
-                "erddap.tar.zst"            : {"digest": "sha256:0000"},
-                "geoid.tar.zst"             : {"digest": None},
-                "gnss.tar.zst"              : {"state": "open"},
-                "notes.txt"                 : {},
+                "coops.tar.zst"  : {},
+                "erddap.tar.zst" : {"digest": "sha256:0000"},
+                "geoid.tar.zst"  : {"digest": None},
+                "gnss.tar.zst"   : {"state": "open"},
+                "notes.txt"      : {},
+                "site.tar"       : {},
                 "swot-unsmoothed.tar.zst.1" : {},
                 "swot-unsmoothed.tar.zst.2" : {"digest": "sha256:0000"},
                 "swot-unsmoothed.tar.zst.3" : {}
@@ -139,20 +166,25 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
 ):
     """
     Asserts that the task reads the checkout, `main`'s head, and the draft,
-    runs each fetch a `Pack` names once and then the pack, reads the draft
-    again, and for each tar keeps every file the draft carries uploaded with
-    the digest of the file of its name the pack holds, deletes every other
-    file of it the draft carries, one listing another digest or none, one
-    in another state, and a piece past the new count among them, with a file
-    of no tar left alone, and then uploads the files the pack holds that the
-    draft lacks in the order a seed reads them, the commands followed by the
-    line printed for each file kept, each deletion, and each upload.
+    runs each fetch a `Pack` names once, then the pack, then the schedule's
+    check, reads the draft again, downloads the site the newest successful
+    run of `🌊 Pages` on `main`'s head built and replaces the draft's
+    `site.tar` with it, and for each tar keeps every file the draft carries
+    uploaded with the digest of the file of its name the pack holds, deletes
+    every other file of it the draft carries, one listing another digest or
+    none, one in another state, and a piece past the new count among them,
+    with a file of no tar left alone, and then uploads the files the pack
+    holds that the draft lacks in the order a seed reads them, the commands
+    followed by the line printed for each file kept, each deletion, and
+    each upload.
     """
     answered(attached=attached)
 
     attach.Attachment.read().apply()
 
-    assert (
+    assert sub(
+        r"\S*/tidemark-site\.\w+",
+        "landing",
         transcribed(fp.calls).replace(f"{data.root}/", "data/")
         + capsys.readouterr().out
     ) == snapshot
@@ -203,10 +235,11 @@ def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
             param(command, id=command.removeprefix("mise run "))
             for command in dict.fromkeys(pack.fetch() for pack in Pack)
         ),
-        param("mise run data:pack", id="pack")
+        param("mise run data:pack", id="pack"),
+        *(param(check, id=check.split()[2]) for check in CHECKS)
     ]
 )
-def test_a_fetch_or_the_pack_failing_changes_no_tar(
+def test_a_fetch_the_pack_or_a_check_failing_changes_no_file(
     answered : Answerer,
     attach   : ModuleType,
     failing  : str,
@@ -214,18 +247,48 @@ def test_a_fetch_or_the_pack_failing_changes_no_tar(
 ):
     """
     Asserts that a fetch exiting nonzero stops the task naming it once every
-    fetch has run, without packing, and that a pack exiting nonzero stops it
-    as well, either way before a file of the draft is deleted or uploaded.
+    fetch has run, without packing, that a pack exiting nonzero stops it
+    without a check, and that a check exiting nonzero stops it without the
+    check after it, each before a file of the draft is deleted or uploaded.
     """
     answered(attached={"coops.tar.zst": {}}, failing=failing)
 
-    with raises(SystemExit, match=f"{failing} failed, so mise run gha:attach changed"):
+    with raises(SystemExit, match=f"^{failing} failed, so mise run gha:attach changed"):
         attach.Attachment.read().apply()
 
     assert (
         not any(command[:2] == ["gh", "release"] for command in fp.calls),
-        ["mise", "run", "data:pack"] in fp.calls
-    ) == (True, failing == "mise run data:pack")
+        ["mise", "run", "data:pack"] in fp.calls,
+        *(split(check) in fp.calls for check in CHECKS)
+    ) == (
+        True,
+        failing in {"mise run data:pack", *CHECKS},
+        failing in CHECKS,
+        failing == CHECKS[1]
+    )
+
+
+@mark.parametrize(
+    "site",
+    [param({"built": ""}, id="never built"), param({"expired": True}, id="expired")]
+)
+def test_attaching_with_no_site_built_from_mains_head_changes_no_file(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess,
+    site     : dict
+):
+    """
+    Asserts that the task stops before a file of the draft is deleted or
+    uploaded where no run of `🌊 Pages` on `main`'s head succeeded, or the
+    newest one's site can no longer be downloaded.
+    """
+    answered(attached={"coops.tar.zst": {}}, **site)
+
+    with raises(SystemExit, match=f"^No run of 🌊 Pages on {HEAD} kept its site"):
+        attach.Attachment.read().apply()
+
+    assert not any(command[:2] == ["gh", "release"] for command in fp.calls)
 
 
 def test_attaching_stops_at_its_confirm_prompt_without_a_terminal():
@@ -271,7 +334,7 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
     """
     Asserts that the task's `--refresh` runs each fetch a `Pack` names once
     with `--refresh` after it, NGL's among them with the flag only once,
-    before the pack.
+    before the pack and the schedule's check.
     """
     answered(refresh=True)
 
@@ -280,9 +343,10 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
     assert [" ".join(command) for command in fp.calls if command[:2] == [
         "mise", "run"
     ]] == [
-        "mise run data:fetch:gauges --refresh", "mise run data:fetch:geoid --refresh",
-        "mise run data:fetch:gnss --refresh",
+        "mise run data:fetch:coast --refresh", "mise run data:fetch:gauges --refresh",
+        "mise run data:fetch:geoid --refresh", "mise run data:fetch:gnss --refresh",
         "mise run data:fetch:swot --yes --refresh",
         "mise run data:fetch:swot l3 --yes --refresh",
-        "mise run data:pack"
+        "mise run data:pack",
+        *CHECKS
     ]

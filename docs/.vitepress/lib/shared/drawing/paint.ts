@@ -1,6 +1,7 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { type Pair, type PaletteName, ROLES, SHOWN, type Scheme } from '../identity/palette.ts'
+import type { Pair, PaletteName, Scheme } from '../identity/palette.ts'
+import { ROLES, SHOWN }                   from '../identity/roles.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
@@ -17,6 +18,19 @@ export type Focus = (typeof FOCUSES)[number]
 export type Length = keyof typeof LENGTHS
 
 export type Mark = (typeof MARKS)[number]
+
+export type Mix = keyof typeof MIXES
+
+/**
+ * A slot's color under one scheme where no one palette color holds it, `share`
+ * percent of `color` mixed in oklab into `into`, or left translucent over what
+ * lies beneath it where it names nothing to mix into.
+ */
+export interface Mixed {
+  color : PaletteName
+  into? : PaletteName
+  share : number
+}
 
 export type Slot = (typeof SLOTS)[number]
 
@@ -37,13 +51,43 @@ export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfie
  */
 export const MARKS = [
   'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',
-  'coast', 'cone', 'cone-stop', 'craft', 'datum', 'depth', 'disc', 'dotted', 'edge', 'footprint', 'gap',
-  'gauge-anchor', 'gauge-retired', 'gauge-target', 'glow', 'ground', 'half', 'halo', 'key', 'known',
-  'land', 'land-wash', 'lantern', 'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge',
-  'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail', 'reach', 'ring', 'sea', 'sensor', 'serif',
-  'shade', 'swath', 'target', 'tick', 'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown',
-  'wash-stop', 'witness'
+  'clone-band', 'clone-fold', 'clone-paper', 'clone-rule', 'clone-sheet', 'coast', 'coast-land', 'coast-sea',
+  'cone', 'cone-stop', 'craft', 'cycle-arrow', 'cycle-axis', 'cycle-burst', 'cycle-cell', 'cycle-craft',
+  'cycle-day', 'cycle-depth', 'cycle-edge', 'cycle-fresh', 'cycle-glow', 'cycle-held', 'cycle-key-line',
+  'cycle-notch', 'cycle-number', 'cycle-pin', 'cycle-rail', 'cycle-reach', 'cycle-seat', 'cycle-stem',
+  'cycle-swath', 'cycle-tick', 'cycle-wash', 'dag', 'dag-box', 'dag-edge', 'dag-name', 'dag-reach',
+  'dag-ring', 'dag-sill', 'dag-step', 'dag-tint', 'dag-waterline', 'datum', 'depth', 'disc', 'disk',
+  'disk-address', 'disk-bob', 'disk-cross', 'disk-dot', 'disk-face', 'disk-frame', 'disk-glide', 'disk-glyph',
+  'disk-grow', 'disk-inner', 'disk-leg', 'disk-link', 'disk-lip', 'disk-login', 'disk-mark', 'disk-name',
+  'disk-paper', 'disk-plate', 'disk-plumb', 'disk-reach', 'disk-reading', 'disk-rim', 'disk-rule',
+  'disk-said', 'dotted', 'edge', 'footprint', 'gap', 'gauge', 'gauge-anchor', 'gauge-retired', 'gauge-target',
+  'glow', 'ground', 'half', 'halo', 'here', 'here-dot', 'joined-arrow', 'joined-beam', 'joined-craft',
+  'joined-loop', 'joined-strip', 'joined-wing', 'key', 'known', 'land', 'land-wash', 'lantern',
+  'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge', 'leader', 'leg', 'miss', 'numeral',
+  'orbit-band', 'orbit-swath', 'pair-cell', 'pair-edge', 'paper', 'pass-ring', 'pin', 'pulse', 'rail',
+  'reach', 'ring', 'sea', 'seat', 'sensor', 'serif', 'shade', 'shore', 'station', 'steps-seam', 'swath',
+  'target', 'terrain', 'terrain-land', 'terrain-land-step', 'terrain-sea', 'terrain-sea-step', 'tick',
+  'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown', 'wash-stop', 'witness'
 ] as const
+/**
+ * Each slot no one palette color holds, under each scheme: the sea and the land
+ * of a terrain in close tints of one hue, and the translucent tint each step of
+ * its depth lays over the sea.
+ */
+export const MIXES = {
+  land : {
+    dark  : { color: 'toronto-night', into: 'toronto-deep', share: 60 },
+    light : { color: 'toronto-pale', into: 'ground-lift', share: 14 }
+  },
+  sea : {
+    dark  : { color: 'toronto-night', into: 'dark-sink', share: 72 },
+    light : { color: 'toronto-pale', into: 'ground', share: 55 }
+  },
+  sink : {
+    dark  : { color: 'dark-sink', share: 20 },
+    light : { color: 'toronto-deep', share: 8 }
+  }
+} as const satisfies Record<string, Record<Scheme, Mixed>>
 /**
  * What each slot is painted in. A slot naming a palette color takes that
  * color's shown ramp step, which reads as a mark on each scheme's ground, and
@@ -73,7 +117,7 @@ export const PAINTED = {
 export const PAINTS = schemes(PAINTED)
 /**
  * The class a drawing carries where a page embeds it, which
- * `theme/styles/layout/page.css` sizes to the width of the page's text column.
+ * `theme/styles/doc/prose.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
 export const SLOTS      = [
@@ -143,9 +187,9 @@ export function papered(
 /**
  * The custom property a drawing reads the color of `slot` from.
  */
-export const slotted = (slot: Slot): string => `--tr-${slot}`
+export const slotted = (slot: Mix | Slot): string => `--tr-${slot}`
 
-export function token(slot: Slot): string {
+export function token(slot: Mix | Slot): string {
   return `var(${slotted(slot)})`
 }
 

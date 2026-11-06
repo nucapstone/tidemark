@@ -32,12 +32,13 @@ from xarray             import DataTree, Dataset, concat as combined, decode_cf,
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog    import Catalog
+from tidemark.geodesy.coast     import Coastline
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig, Quality
 from tidemark.pipeline.config   import Variant
 from tidemark.services.schemas  import Fetched, Retrieved
-from tidemark.storage.releases  import Credit, Pack, Seeded
+from tidemark.storage.releases  import Credit, Pack, Release, Seeded
 from tidemark.storage.store     import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 from tidemark.swot.exceptions   import Unserved
 from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
@@ -46,6 +47,25 @@ from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, Tr
 import_module("xarray.backends.netCDF4_")
 
 type Track = tuple[Orbit, int]
+
+
+class Filed(Protocol):
+    """
+    A pass's file, by the name it and the part a fetch keeps of it both
+    take, beside what shows it revises a part kept of the same pass.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name of the pass's file.
+        """
+
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows the pass's file revises the part a fetch kept of
+        the same pass at `part`, or `None` where nothing does.
+        """
 
 
 class Granule(Retrieved):
@@ -284,23 +304,31 @@ class Granule(Retrieved):
         return Orbit.flown(self.cycle_number), self.pass_number
 
 
-class Named(Protocol):
+class Packed(BaseModel, frozen=True):
     """
-    A pass a listing names, by the name its file and the part a fetch keeps
-    of it both take, beside its cycle, its pass, the instant it begins, and
-    what shows its file revises a part kept of the same pass.
+    A part a release's tar holds, read off the tar with no listing behind
+    it, under the name its pass's file takes.
+    """
+
+    name: str
+
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads no evidence of a revision, since only a listing shows one.
+        """
+        return None
+
+
+class Named(Filed, Protocol):
+    """
+    A pass a listing names, a `Filed` beside its cycle, its pass, and the
+    instant it begins.
     """
 
     @property
     def cycle_number(self) -> int:
         """
         Reads the cycle the pass belongs to.
-        """
-
-    @property
-    def name(self) -> str:
-        """
-        Reads the name of the pass's file.
         """
 
     @property
@@ -313,12 +341,6 @@ class Named(Protocol):
     def start(self) -> datetime:
         """
         Reads the first instant the pass covers, in UTC.
-        """
-
-    def revises(self, part: Path) -> Evidence | None:
-        """
-        Reads what shows the pass's file revises the part a fetch kept of
-        the same pass at `part`, or `None` where nothing does.
         """
 
 
@@ -1083,7 +1105,7 @@ class Parts(Request):
             *(Held.EXPERT,) if self.variant is Variant.EXPERT else ()
         )
 
-    def absent[T: Named](
+    def absent[T: Filed](
         self,
         listing : Iterable[T],
         *,
@@ -1092,7 +1114,7 @@ class Parts(Request):
         """
         Separates out the passes of `listing` the fetch's directory does
         not hold a part of yet, or holds one of that the pass's file revises
-        under the same name, as `Named.revises` reads it, which is every
+        under the same name, as `Filed.revises` reads it, which is every
         one of them where its `manifest.json` records another fetch, since
         `prepare` then empties the directory, which this leaves as it
         stands, and under `refresh`.
@@ -1175,7 +1197,7 @@ class Parts(Request):
             )
         )
 
-    def keep(self, found: Named, part: Path) -> Path:
+    def keep(self, found: Filed, part: Path) -> Path:
         """
         Moves the part made of the pass `found` into the fetch's directory,
         under the name its file takes.
@@ -1186,10 +1208,10 @@ class Parts(Request):
         return part.move(self.directory / found.name)
 
     @staticmethod
-    def keeps(directory: Path, found: Named) -> bool:
+    def keeps(directory: Path, found: Filed) -> bool:
         """
         Reads whether `directory` holds a part of the pass `found` that the
-        pass's file does not revise, as `Named.revises` reads it.
+        pass's file does not revise, as `Filed.revises` reads it.
         """
         return (part := directory / found.name).is_file() and not found.revises(part)
 
@@ -1330,6 +1352,34 @@ class Parts(Request):
             finally:
                 downloads.shutdown(cancel_futures=True)
 
+    def restored(self, release: Release) -> Seeded | None:
+        """
+        Seeds every part the tar of `pack` that `release` carries holds of
+        a pass the fetch's directory lacks, as `Pack.seed` reads a chosen
+        release, with no listing of the passes, so nothing is asked of any
+        service but `gh`. A directory recording another manifest is emptied
+        first where the release's `manifest.json` records this one, as
+        `seed` sets out.
+
+        Returns:
+            What `Pack.seed` returns, or `None` where no tar carries the
+            fetch's file.
+        """
+        if self.pack is None:
+            return None
+
+        return self.pack.seed(
+            lagging = lambda instant: [self],
+            release = release,
+            take    = lambda chosen, staged: self.seed(
+                self.absent(
+                    Packed(name=path.name)
+                    for path in sorted(self.unpacked(staged).glob("*.nc"))
+                ),
+                staged
+            )
+        )
+
     def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
         """
         Records as replaced now each pass of `absent` whose file revises the
@@ -1411,18 +1461,17 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
-    def seed(self, absent: Iterable[Named], staged: Path) -> int:
+    def seed(self, absent: Iterable[Filed], staged: Path) -> int:
         """
         Moves into the fetch's directory, through `keep`, the part of each
         pass in `absent` that the release unpacked under `staged` holds,
-        unless the pass's file revises that part too, as `Named.revises`
+        unless the pass's file revises that part too, as `Filed.revises`
         reads it, where the release's `manifest.json` records this manifest,
         once `prepare` has readied the directory, and then records each of
         the release's `Replacements` the directory does not record yet.
 
-        A tar of a SWOT file holds that file's one directory, so the parts
-        are read from whichever directory beneath `staged` holds the tar's
-        `manifest.json`, under whatever name the release packed it.
+        The parts are read from the directory `unpacked` finds beneath
+        `staged`.
 
         Args:
             absent : The passes the fetch's directory holds no part of yet,
@@ -1435,10 +1484,7 @@ class Parts(Request):
             How many parts it moved, none where the tar holds no
             `manifest.json` or one recording another fetch.
         """
-        unpacked = next(
-            (found.parent for found in staged.rglob(Store.manifest(staged).name)),
-            staged
-        )
+        unpacked = self.unpacked(staged)
 
         if not Store.matches(unpacked, self):
             return 0
@@ -1490,16 +1536,23 @@ class Parts(Request):
             The part, inside the `.partial` directory.
         """
 
-    def staged(self, path: Path, stamp: Mapping[str, str], table: Path) -> int:
+    def staged(
+        self,
+        coastline : Coastline,
+        path      : Path,
+        stamp     : Mapping[str, str],
+        table     : Path
+    ) -> int:
         """
-        Reads the samples of the part at `path` through `read`, checks
-        them against `SampleSchema`, and writes them to `table`, recording
-        `stamp` in the file's Parquet metadata.
+        Reads the samples of the part at `path` through `read`, measures
+        each one's distance to `coastline` through `Coastline.measured`,
+        checks them against `SampleSchema`, and writes them to `table`,
+        recording `stamp` in the file's Parquet metadata.
 
         Returns:
             How many samples the part holds.
         """
-        samples = SampleSchema.validate(self.read(path))
+        samples = SampleSchema.validate(coastline.measured(self.read(path)))
         # Level 5 packs the samples 12% smaller than zstd's default of 3.
         samples.write_parquet(table, compression_level=5, metadata=dict(stamp))
 
@@ -1519,6 +1572,21 @@ class Parts(Request):
         Returns:
             Each pass's request beside the pass.
         """
+
+    @staticmethod
+    def unpacked(staged: Path) -> Path:
+        """
+        Finds the directory beneath `staged` holding the tar's
+        `manifest.json`, since a tar of a SWOT file holds that file's one
+        directory, under whatever name the release packed it.
+
+        Returns:
+            That directory, or `staged` itself where it holds no manifest.
+        """
+        return next(
+            (found.parent for found in staged.rglob(Store.manifest(staged).name)),
+            staged
+        )
 
     @computed_field
     @property

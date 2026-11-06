@@ -1,5 +1,6 @@
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
 import satori                                   from 'satori'
+import sharp                                    from 'sharp'
 
 import { EMBLEMS, PALETTE }          from '../identity/palette.ts'
 import { SITE_TITLE }                from '../site/constants.ts'
@@ -66,6 +67,13 @@ export class Previewed {
  */
 export const rasterized = async (svg: string, options: ResvgRenderOptions = {}): Promise<Buffer> =>
   (await renderAsync(svg, { ...RENDERING, ...options })).asPng()
+
+/**
+ * Encodes the PNG `png` as a lossy WebP at quality 75, the quality libwebp's
+ * `cwebp` takes when given none, per
+ * https://developers.google.com/speed/webp/docs/cwebp.
+ */
+export const webp = (png: Buffer): Promise<Buffer> => sharp(png).webp({ quality: 75 }).toBuffer()
 
 /**
  * The touch icon, the monogram alone in Cararra centered on a square of

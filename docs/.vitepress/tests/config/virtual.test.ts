@@ -12,6 +12,10 @@ it('serves a module under an id no file stands behind, marked with a null byte',
   expect(name).toBe('tidemark-test')
 })
 
+it('serves the same module under a query after its id', () => {
+  expect(load('\0virtual:served?direct')).toBe('export default 1')
+})
+
 it.each(['virtual:other', './served.ts', 'virtual:served'])(
   'leaves %s to the next loader where it serves nothing',
   id => {

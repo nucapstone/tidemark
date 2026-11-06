@@ -1,5 +1,9 @@
 import source from '../../rendered/palette.json' with { type: 'json' }
 
+import type { RoleName } from './roles.ts'
+
+export { ROLES, type RoleName } from './roles.ts'
+
 /**
  * A palette color or a role, as the site names the custom property it declares
  * for either.
@@ -20,8 +24,6 @@ export type EmblemPath = keyof typeof source.emblems
 export type PaletteName = keyof typeof source.colors
 
 type RampStepName = keyof typeof source.ramp_steps
-
-export type RoleName = keyof typeof source.roles.pairs
 
 /**
  * One of the two color schemes each role holds a color for.
@@ -55,14 +57,6 @@ interface Emblem {
 interface Group {
   colors : DeclaredName[]
   label  : string
-}
-
-/**
- * A role holding one palette color per scheme, beside whether it is a ground,
- * a mark, or words, as its type in `tidemark.identity.schemas` declares.
- */
-interface Kinded extends Pair {
-  kind : 'ground' | 'mark' | 'text'
 }
 
 /**
@@ -175,7 +169,6 @@ export const RAMP_STEPS  = source.ramp_steps as Record<RampStepName, Rung>
  * mix in words, under the color.
  */
 export const RECIPES     = source.recipes as Record<PaletteName, string>
-export const ROLES       = source.roles.pairs as Record<RoleName, Kinded>
 /**
  * Each scheme a role holds a color for, the light one first as `light-dark()`
  * takes them.
@@ -194,7 +187,6 @@ export const SERIES      = source.series as readonly DeclaredName[]
  * The hex each role holding one color per scheme takes under each scheme.
  */
 const SHADES             = source.shades as Record<Scheme, Record<RoleName, string>>
-export const SHOWN       = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
 /**
  * The role each color's text ramp step takes, under the color's name.
  */
@@ -238,6 +230,16 @@ export const shadeOf = (name: ColorName, scheme: Scheme): string =>
  * A palette color or a role as the custom property the site declares for it.
  */
 export const swatch = (name: ColorName | TranslucentName): string => declared(name)
+
+/**
+ * The custom properties a part takes to be tinted in the palette color
+ * `name`, its step shown as a mark and its step for words, which a widget
+ * hands the parts it draws in that hue.
+ */
+export const hued = (name: PaletteName): Readonly<Record<'--tm-hue' | '--tm-hue-text', string>> => ({
+  '--tm-hue'      : swatch(`${name}-shown` as PaletteName),
+  '--tm-hue-text' : swatch(`${name}-text` as PaletteName)
+})
 
 /**
  * A palette color, or a role holding one color per scheme, as the custom

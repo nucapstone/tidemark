@@ -1,5 +1,4 @@
-import * as svg                from '@tidemark/kit/drawing'
-import { easeOut, smoothstep } from '@tidemark/kit/drawing'
+import * as svg from '@tidemark/kit/drawing'
 
 import type { Place }                 from '../../schedule/schedule.ts'
 import { Cycle, type Ring }           from './cycle.ts'
@@ -23,7 +22,7 @@ export interface Moment {
 }
 
 /**
- * What a playhead reads to draw the passes' half swaths at one moment: the
+ * What the light reads to draw the passes' half swaths at one moment: the
  * cycle, the layout the widget or the reel measures, the network, and the
  * settings that tune the cycle.
  */
@@ -35,18 +34,11 @@ export interface Lighting {
 }
 
 /**
- * The point `share` of the way from `from` to `to`.
- */
-export const between = ([fromX, fromY]: svg.Point, [toX, toY]: svg.Point, share: number): svg.Point =>
-  [svg.lerp(fromX, toX, share), svg.lerp(fromY, toY, share)]
-
-/**
  * One frame of the network's cycle, laid out as `layout` measures the widget,
- * with every mark it draws over the plate, the half swaths the ruler's playhead
- * draws there, the lines over the whole widget, the ruler's marks, and what the
- * card says. A place a reader points at keeps its ink while every other takes
- * `dim` of it, and a place the keyboard's focus holds also stands on the gauge
- * map's seat.
+ * with every mark it draws over the plate, the ground and the half swaths the
+ * ruler's playhead lays there, the ruler's marks, and what the card says. A
+ * place a reader points at keeps its ink while every other takes `dim` of it,
+ * and a place the keyboard's focus holds also stands on the gauge map's seat.
  */
 export class Frame {
   readonly layout  : Layout
@@ -94,6 +86,13 @@ export class Frame {
   }
 
   /**
+   * The mark painting the plate's ground, which a drawing of the plate carries.
+   */
+  get paint(): string {
+    return this.#spec.ruler.playhead.terrain.paint
+  }
+
+  /**
    * Every ring landed, each drifting in from wide as it lands and carried off
    * as the cycle closes.
    */
@@ -109,67 +108,44 @@ export class Frame {
   }
 
   /**
-   * What the card says.
+   * What the card says, over each pass's light as the plate lays it while the
+   * cycle runs.
    */
   get said(): Said {
     const { card } = this.#spec
     if (this.#pointed) return Said.pointing(this.network, this.#pointed, card)
-    return this.#running ? Said.moving(this.#running, card) : Said.resting(this.network, card)
+    return this.#running ? Said.moving(this.#running, this.#lighting, card) : Said.resting(this.network, card)
   }
 
   /**
-   * The count rising beside a place as each ring lands on it, fading as it
-   * rises.
+   * The plate at this moment as the marks of a drawing holding it, inside the
+   * ids `names` gives the drawing, its definitions beside those in `held` and
+   * its layers in a group taking `attributes`.
    */
-  get tallies(): string {
-    const cycle = this.#running
-    if (!cycle) return ''
-    const { tally, type } = this.#spec.marks
-    const unit            = this.layout.unit
-    return cycle.landed.filter(ring => ring.age <= tally).map(ring => {
-      const [x, y] = this.network.plate.at(ring.place)
-      const out    = this.layout.ring(ring.place.numbers.length - 1) * 0.75
-      const rise   = ring.age / tally
-      return svg.words(String(cycle.count(ring.place)), {
-        'class'        : 'tm-cycle-tally',
-        'data-station' : ring.place.station,
-        'font-size'    : svg.fixed(type * unit, 2),
-        'opacity'      : svg.fixed(Math.min(1, ring.age * 3) * (1 - smoothstep(rise)), 3),
-        'x'            : svg.fmt(x + out + 3 * unit),
-        'y'            : svg.fmt(y - out - (2 + 4 * easeOut(rise)) * unit)
-      })
-    }).join('')
+  drawn(names: Named, held: readonly string[], attributes: svg.Attributes = {}): string[] {
+    return [
+      svg.el('defs', {}, [this.network.plate.defined(names, this.layout.shown), ...held]),
+      svg.el('g', { class: this.paint, ...attributes }, this.layers(names))
+    ]
   }
 
   /**
-   * The fan, a pen line from each pass's pin on `ruler` to each place it
-   * covers, in the box the fan is drawn over, or none where the ruler's
-   * playhead flies the craft, whose take ties each pass to its pin on the
-   * plate. Each line sets off before its ring lands, eases out of the pin and
-   * into the place, and fades once the ring has landed, on the timing its
-   * ring's `line` reads across the loop. A line drawn on partway is the part of
-   * its whole curve up to that point, which de Casteljau's construction splits
-   * off as a curve of its own.
+   * What the ruler's playhead lays on the plate beneath its light, which stands
+   * still from frame to frame, inside the ids `names` gives the plate's
+   * drawing.
    */
-  fan(ruler: Ruler): string {
-    const cycle = this.#running
-    if (!cycle || this.#spec.ruler.playhead) return ''
-    const { bend, fade, lead, opacity, width } = this.#spec.fan
-    return cycle.rings.map(({ line, number, place }) => {
-      if (line <= -lead || line >= fade) return ''
-      const from    = this.layout.ruled(ruler.pin(this.network.flight(number)))
-      const to      = this.layout.placed(this.network.plate.at(place))
-      const turn    = [from[0], svg.lerp(to[1], from[1], bend)] as const
-      const share   = smoothstep((line + lead) / lead)
-      const via     = between(from, turn, share)
-      const reached = between(via, between(turn, to, share), share)
-      return svg.el('path', {
-        'class'        : 'tm-cycle-fan',
-        'd'            : `M${svg.xy(from)} Q${svg.xy(via)} ${svg.xy(reached)}`,
-        'opacity'      : svg.fixed(opacity * (1 - smoothstep(line / fade)), 3),
-        'stroke-width' : width
-      })
-    }).join('')
+  ground(names: Named): string {
+    return this.#spec.ruler.playhead.terrain.laid(this.network.plate.extent, names)
+  }
+
+  /**
+   * What the plate draws at this moment, each layer apart, in the order they
+   * stand: the ground, the half swaths, the shore, the halos, the rings, and
+   * the dots, inside the ids `names` gives the plate's drawing.
+   */
+  layers(names: Named): string[] {
+    const { plate } = this.network
+    return [this.ground(names), this.swaths(names), plate.coast(names), this.gaps, this.rings, this.dots]
   }
 
   /**
@@ -189,33 +165,32 @@ export class Frame {
 
   /**
    * The two half swaths of each pass the craft flies over, as the ruler's
-   * playhead draws them on the plate where it flies one, inside the ids
-   * `names` gives the plate's drawing.
+   * playhead draws them on the plate, inside the ids `names` gives the plate's
+   * drawing.
    */
   swaths(names: Named): string {
-    const { playhead } = this.#spec.ruler
-    if (!playhead) return ''
-    return playhead.swaths({
-      cycle   : this.#cycle,
-      layout  : this.layout,
-      network : this.network,
-      spec    : this.#spec
-    }, names)
+    return this.#spec.ruler.playhead.light.swaths(this.#lighting, names)
   }
 
   /**
-   * How a ring stands `age` days after it lands: drifting in from wide and
-   * wavering as it lands, inking in faster than it drifts, and carried off as
-   * the cycle closes.
+   * What the light reads to draw the passes' half swaths at this moment.
+   */
+  get #lighting(): Lighting {
+    return { cycle: this.#cycle, layout: this.layout, network: this.network, spec: this.#spec }
+  }
+
+  /**
+   * How a ring stands `age` days after it lands: drifting in from wide as it
+   * lands, inking in faster than it drifts, and carried off as the cycle
+   * closes.
    */
   #look({ age, landing }: Ring): { lift: number, opacity: number } {
     const spec   = this.#spec.rings
     const landed = Math.min(1, age / spec.arrive)
     const leave  = this.#cycle.leaving(landing)
-    const drift  = spec.drift * (1 - easeOut(landed)) + spec.waver * Math.sin(landed * svg.TAU) * (1 - landed)
     return {
-      lift    : (1 + drift) * (1 + spec.carry * leave),
-      opacity : smoothstep(landed * spec.ink) * (1 - leave)
+      lift    : (1 + spec.drift * (1 - svg.easeOut(landed))) * (1 + spec.carry * leave),
+      opacity : svg.smoothstep(landed * spec.ink) * (1 - leave)
     }
   }
 

@@ -7,7 +7,7 @@ import type { Drawing }          from '../drawing/paint.ts'
 import { rasterSheet, rastered } from '../drawing/sheet.ts'
 import { FACES, MATH }           from '../identity/faces.ts'
 import { fontsDir, repoRoot }    from '../site/paths.ts'
-import type { Take }             from './frames.ts'
+import type { Motion }           from './frames.ts'
 import { REELING, type Reeling } from './schemas.ts'
 import { Toned }                 from './toned.ts'
 
@@ -18,44 +18,44 @@ import { Toned }                 from './toned.ts'
 export const SHEET = '../../../theme/tailwind/reel.css'
 
 /**
- * One take as a GIF: every frame of one loop, rasterized by resvg from its
- * drawing in one scheme and set in the faces `fonts` holds, then encoded by
- * sharp as one GIF that loops for good, written under the repository's `root`.
+ * One drawing in motion as a GIF: every frame of one loop, rasterized by resvg
+ * in one scheme and set in the faces `fonts` holds, then encoded by sharp as
+ * one GIF that loops for good, written under the repository's `root`.
  */
 export class Reel {
-  readonly fonts : readonly string[]
-  readonly root  : string
-  readonly spec  : Reeling
-  readonly take  : Take
+  readonly fonts  : readonly string[]
+  readonly motion : Motion
+  readonly root   : string
+  readonly spec   : Reeling
 
-  constructor(take: Take, fonts: readonly string[], root: string, spec: Reeling = REELING) {
-    this.fonts = fonts
-    this.root  = root
-    this.spec  = spec
-    this.take  = take
+  constructor(motion: Motion, fonts: readonly string[], root: string, spec: Reeling = REELING) {
+    this.fonts  = fonts
+    this.motion = motion
+    this.root   = root
+    this.spec   = spec
   }
 
   /**
-   * The reel of `take` set in the faces the package ships and in the face
+   * The reel of `motion` set in the faces the package ships and in the face
    * KaTeX sets a formula's letters in, which every length's letter takes.
    *
    * Args:
-   *   take    : The drawing in motion.
+   *   motion  : The drawing in motion.
    *   metaUrl : Where the caller sits, from which the repository is found.
    *   spec    : How the reel is written.
    */
-  static of(take: Take, metaUrl: string, spec: Reeling = REELING): Reel {
+  static of(motion: Motion, metaUrl: string, spec: Reeling = REELING): Reel {
     const katex = path.dirname(fileURLToPath(import.meta.resolve('katex')))
     const faces = Object.values(FACES).map(face => path.join(fontsDir(metaUrl), face.font))
     const math  = path.join(katex, 'fonts', `${MATH}-Italic.ttf`)
-    return new Reel(take, [...faces, math], repoRoot(metaUrl), spec)
+    return new Reel(motion, [...faces, math], repoRoot(metaUrl), spec)
   }
 
   /**
    * Every frame of one loop, in order.
    */
   get drawings(): Drawing[] {
-    return this.take.frames(this.spec.delay)
+    return this.motion(this.spec.delay)
   }
 
   /**

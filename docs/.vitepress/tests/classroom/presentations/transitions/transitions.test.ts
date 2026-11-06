@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, expect }      from 'vitest'
+import { describe, expect }                      from 'vitest'
 
-import { SLIDES }                from '../../../../../classroom/presentations/1.0/slides/slides.ts'
-import { SOUNDS }                from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
-import { GAPS }                  from '../../../../../classroom/presentations/1.0/transitions/transitions.ts'
-import { run }                   from '../../../../../classroom/presentations/transition/transition.ts'
-import { FRAME, after, holding } from '../../../common/harness/mounting.ts'
-import { hearing, tonesOf }      from '../../../common/presentations/audio.ts'
-import { PLAYED_THROUGH, broken, framed, staged, staging, test } from '../../../common/presentations/stage.ts'
+import { SLIDES }                                from '../../../../../classroom/presentations/1.0/slides/slides.ts'
+import { SOUNDS }                                from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
+import { GAPS }                                  from '../../../../../classroom/presentations/1.0/transitions/transitions.ts'
+import { run }                                   from '../../../../../classroom/presentations/transition/transition.ts'
+import { FRAME, after, holding }                 from '../../../common/harness/mounting.ts'
+import { hearing, tonesOf }                      from '../../../common/presentations/audio.ts'
+import { broken, framed, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * A layer on `frame` holding slide `index` drawn at its first or last beat,
@@ -34,7 +34,6 @@ function stacked(gap: number): { frame: HTMLElement, incoming: HTMLElement, outg
 describe('each transition', () => {
   test.for(GAPS.map((take, gap) => ({ gap: gap + 1, name: take.name, take })))(
     'carries slide $gap into the next as $name, with its sound, until the next stands alone',
-    PLAYED_THROUGH,
     async ({ gap, take }) => {
       const audio                         = hearing({ sounds: SOUNDS })
       const { frame, incoming, outgoing } = stacked(gap)

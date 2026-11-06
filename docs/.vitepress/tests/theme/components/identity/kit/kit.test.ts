@@ -1,25 +1,27 @@
 // @vitest-environment happy-dom
-import { PAUSES }                             from '@tidemark/kit/drawing'
-import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }               from 'vitest'
-import { h, nextTick }                        from 'vue'
+import { PAUSES }                                            from '@tidemark/kit/drawing'
+import { DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi }                              from 'vitest'
+import { h, nextTick }                                       from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
 /**
- * VitePress hands a component the page's data only inside a running site.
+ * VitePress hands a component the page's data and the site's base only inside a
+ * running site.
  */
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
-  useData: () => ({ frontmatter: { value: site.frontmatter } })
+  useData  : () => ({ frontmatter: { value: site.frontmatter } }),
+  withBase : (path: string) => path
 }))
 
-import { KIT_KEY }                                         from '../../../../../lib/shared/site/content-schemas.ts'
-import { PieceCard }                                       from '../../../../../theme/components/identity/kit/card.ts'
-import { KitCatalog }                                      from '../../../../../theme/components/identity/kit/kit.ts'
+import { DEFERS, KIT_KEY }             from '../../../../../lib/shared/site/content-schemas.ts'
+import { PieceCard }                   from '../../../../../theme/components/identity/kit/card.tsx'
+import { KitCatalog }                  from '../../../../../theme/components/identity/kit/kit.tsx'
 import { ENTRIES, KEYS, PIECES, lineOf, pathsOf, pieceOf } from '../../../../../theme/components/identity/kit/pieces.ts'
-import { SCENED }                                          from '../../../../../theme/components/identity/kit/scenes.ts'
-import { after, asking, frames, test }                     from '../../../../common/harness/mounting.ts'
+import { SCENED }                      from '../../../../../theme/components/identity/kit/scenes.ts'
+import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
 
 site.frontmatter[KIT_KEY] = { choice: ['.vitepress/theme/one.ts'], switch: ['.vitepress/theme/one.ts', '.vitepress/theme/two.ts'] }
 
@@ -30,8 +32,32 @@ site.frontmatter[KIT_KEY] = { choice: ['.vitepress/theme/one.ts'], switch: ['.vi
 const FILES = [...new Set(PIECES.flatMap(pathsOf))]
 const included = () => FILES.flatMap(file => [h('p', [h('code', file)]), h('div', { title: file }, file)])
 
-const placed = (component: object, props = {}): VueWrapper =>
-  mount(component, { attachTo: document.body, props, slots: { default: included } })
+const placed = (component: object, props = {}, slot = included): VueWrapper =>
+  mount(component, { attachTo: document.body, props, slots: { default: slot } })
+
+/**
+ * Where the site serves the region the page defers, which the block standing
+ * in its place names.
+ */
+const HELD     = 'assets/deferred/kit-sources.html'
+const deferred = () => [h('div', { [DEFERS]: HELD })]
+
+/**
+ * Serves the page's includes as the build writes the region it defers, once
+ * `served` settles.
+ */
+function serving(served: Promise<void> = Promise.resolve()) {
+  const markup = FILES.map(file => `<p><code>${file}</code></p><div title="${file}">${file}</div>`).join('')
+  const fetched = vi.fn<() => Promise<Response>>(async () => { await served; return new Response(markup) })
+  vi.stubGlobal('fetch', fetched)
+  return fetched
+}
+
+/**
+ * The files the card shows, as the title each block naming one carries.
+ */
+const shownFiles = (card: VueWrapper): string[] => card.findAll('div[title]')
+  .filter(block => block.element.closest('[hidden]') === null).map(block => block.attributes('title')!)
 
 describe('the examples the catalog sets out', () => {
   test.each(PIECES.map(piece => [piece.key, piece] as const))('draws every example %s declares and none it does not', (_key, piece) => {
@@ -75,14 +101,48 @@ describe('each example and scene at work', () => {
   })
 })
 
+describe('the region the page defers', () => {
+  test('fetches the region the page defers once a pointer rests on the card’s band, and shows only the shown piece’s files', async () => {
+    const fetched = serving()
+    const card    = placed(PieceCard, { shown: 'switch' }, deferred)
+    await card.find('section > button').trigger('pointerenter')
+    await card.find('section > button').trigger('focus')
+    await flushPromises()
+    await card.findAll('button').find(button => button.text().includes('Show the source'))!.trigger('click')
+    await flushPromises()
+    expect([fetched.mock.calls, card.find(`[${DEFERS}]`).exists(), shownFiles(card)])
+      .toStrictEqual([[[`/${HELD}`]], false, pathsOf(pieceOf('switch'))])
+  })
+
+  test('holds the source folded while the region the page defers is still on its way', async () => {
+    serving(Promise.withResolvers<void>().promise)
+    const card = placed(PieceCard, { shown: 'switch' }, deferred)
+    await card.find('section > button').trigger('click')
+    await card.findAll('button').find(button => button.text().includes('Show the source'))!.trigger('click')
+    await flushPromises()
+    expect(card.find(`[${DEFERS}]`).element.closest('[hidden]')).not.toBeNull()
+  })
+
+  test('fetches the region the page defers again once a fetch has failed', async () => {
+    const fetched = serving()
+    fetched.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const card    = placed(PieceCard, { shown: 'switch' }, deferred)
+    await card.find('section > button').trigger('pointerenter')
+    await flushPromises()
+    await card.find('section > button').trigger('focus')
+    await card.findAll('button').find(button => button.text().includes('Show the source'))!.trigger('click')
+    await flushPromises()
+    expect([fetched.mock.calls.length, shownFiles(card)]).toStrictEqual([2, pathsOf(pieceOf('switch'))])
+  })
+})
+
 describe('the card beneath the walk', () => {
   test.each(PIECES.map(piece => [piece.key, piece] as const))('shows only the files %s is written in once its source is asked for', async (_key, piece) => {
     const card = placed(PieceCard, { shown: piece.key })
     await card.find('section > button').trigger('click')
     await card.findAll('button').find(button => button.text().includes('Show the source'))!.trigger('click')
     await nextTick()
-    expect(card.findAll('div[title]').filter(block => block.element.closest('[hidden]') === null).map(block => block.attributes('title')))
-      .toStrictEqual(pathsOf(piece))
+    expect(shownFiles(card)).toStrictEqual(pathsOf(piece))
   })
 
   test('opens on what the piece replaces, its examples, and the line taking it up, and folds again', async () => {
@@ -106,7 +166,7 @@ describe('the walk', () => {
   test('opens on the first piece and walks the whole kit with Back and Next, wrapping at either end', async () => {
     const walk = placed(KitCatalog)
     const [back, next] = walk.findAll('button.tm-button').slice(0, 2)
-    const head = (): string => walk.find('.tm-caps').text()
+    const head = (): string => walk.find('.caps').text()
     expect(head()).toBe(`1 of ${PIECES.length} · ${ENTRIES.controls.name}`)
     await back!.trigger('click')
     expect(head()).toBe(`${PIECES.length} of ${PIECES.length} · ${ENTRIES[PIECES.at(-1)!.entry].name}`)
@@ -126,7 +186,7 @@ describe('reaching through the walk', () => {
     await menu.trigger('pointerdown')
     await walk.find('figure > div:nth-of-type(3)').trigger('pointerleave')
     await after(PAUSES.reach)
-    expect([walk.find('.tm-caps').text(), walk.find('section').attributes('aria-label')])
+    expect([walk.find('.caps').text(), walk.find('section').attributes('aria-label')])
       .toStrictEqual([`${at + 1} of ${PIECES.length} · ${ENTRIES.controls.name}`, pieceOf('menu').name])
   })
 })

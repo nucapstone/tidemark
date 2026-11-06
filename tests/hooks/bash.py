@@ -1428,11 +1428,15 @@ def test_bash_reads_a_body_file_from_the_directory_the_command_reaches(
     assert Payload.bash(command, ROOT).verdict() == Verdict(deny=deny)
 
 
-def test_a_commit_message_names_the_part_of_its_form_it_lacks():
+def test_a_commit_message_names_the_part_of_its_form_it_lacks(monkeypatch: MonkeyPatch):
     """
-    Pins the sentence a message lacking part of its form brings beside the
-    advisory, on a commit the hook lets through.
+    Pins the sentence a message lacking part of its form brings beside
+    the advisory, on a commit the hook lets through. `Checkout.merging` is
+    patched to `False`, so the verdict stays the same when the suite runs in
+    a checkout where a merge is in progress.
     """
+    monkeypatch.setattr(Checkout, "merging", False)
+
     assert Payload.bash("git commit -m 'fix: Add x'", ROOT).verdict() == Verdict(
         advice  = ("commit", "form"),
         details = {"form": "It lacks a lowercase description after the prefix."}

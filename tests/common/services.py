@@ -99,6 +99,16 @@ class Answered:
         """
         return HTTPError(f"{self.status_code} for {self.url}", response=self)
 
+    def iter_content(self, chunk_size: int) -> Iterator[bytes]:
+        """
+        Reads the body in pieces of `chunk_size` bytes, the way `requests`
+        reads a streamed one.
+        """
+        return (
+            self.content[start:start + chunk_size]
+            for start in range(0, len(self.content), chunk_size)
+        )
+
     def json(self) -> object:
         """
         Reads the body as the record's own parser would.
@@ -131,8 +141,10 @@ class Recorded:
     def get(
         self,
         url     : str,
+        headers : dict[str, str] | None = None,
         params  : dict[str, str] | None = None,
-        timeout : int | None            = None
+        stream  : bool       = False,
+        timeout : int | None = None
     ) -> Answered:
         """
         Records the request in place of sending it.

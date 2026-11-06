@@ -38,7 +38,7 @@ const PAIRED = {
  */
 const BACK  = markup.elementsIn(reverse(PAIRED, GLYPHS, 'b0'))
 const LONE  = markup.elementsIn(reverse({ ...PAIRED, profiles: [PAIRED.profiles[0]] }, GLYPHS, 'b1'))
-const LINKS = markup.partsOf(BACK, 'tm-disk-link')
+const LINKS = markup.partsOf(BACK, 'tr-disk-link')
 
 /**
  * The words the line of lettering carrying the class `named` stamps.
@@ -62,19 +62,19 @@ describe('a party’s coin face up', () => {
   const { drawing, size } = schemas.STRUCK
 
   it.each([
-    { part: 'tm-disk-face',  radius: schemas.STRUCK.face },
-    { part: 'tm-disk-lip',   radius: schemas.STRUCK.lip },
-    { part: 'tm-disk-inner', radius: schemas.STRUCK.inner }
+    { part: 'tr-disk-face',  radius: schemas.STRUCK.face },
+    { part: 'tr-disk-lip',   radius: schemas.STRUCK.lip },
+    { part: 'tr-disk-inner', radius: schemas.STRUCK.inner }
   ])('rings the $part at radius $radius about the middle of its box', ({ part, radius }) => {
     expect(markup.placed(markup.partOf(DRAWN, part), 'cx', 'cy', 'r')).toStrictEqual([MIDDLE, MIDDLE, radius])
     expect(markup.attributeOf(DRAWN[0]!.node, 'viewBox')).toBe(`0 0 ${size} ${size}`)
   })
 
   it('stamps the name over the top of the rim in capitals, with its rule beneath it', () => {
-    expect(lettered(DRAWN, 'tm-disk-name')).toBe('ADA LOVELACE')
+    expect(lettered(DRAWN, 'tr-disk-name')).toBe('ADA LOVELACE')
     expect(['href', 'startOffset'].map(name => markup.attributeOf(
       DRAWN.find(one => one.node.tag === 'textPath')!.node, name))).toStrictEqual(['#c0-names', '50%'])
-    expect(markup.attributeOf(markup.partOf(DRAWN, 'tm-disk-rule'), 'pathLength')).toBe('1')
+    expect(markup.attributeOf(markup.partOf(DRAWN, 'tr-disk-rule'), 'pathLength')).toBe('1')
   })
 
   it('cuts its drawing to a circle on its own paper, framed, named for who it shows', () => {
@@ -83,14 +83,14 @@ describe('a party’s coin face up', () => {
       .toStrictEqual(['/ada.webp', 'Ada, drawn', 'img', 'url(#c0-cut)'])
     expect(markup.placed(image, 'x', 'y', 'width', 'height'))
       .toStrictEqual([MIDDLE - drawing, MIDDLE - drawing, drawing * 2, drawing * 2])
-    expect(['tm-disk-paper', 'tm-disk-frame'].map(part => markup.placed(markup.partOf(DRAWN, part), 'r')))
+    expect(['tr-disk-paper', 'tr-disk-frame'].map(part => markup.placed(markup.partOf(DRAWN, part), 'r')))
       .toStrictEqual([[drawing], [drawing]])
     expect(markup.carrying(DRAWN, 'id', 'c0-cut').node.tag).toBe('clipPath')
   })
 
   it('crosses the survey mark at its middle where no drawing stands yet', () => {
     const { arm, ring } = schemas.STRUCK.cross
-    const [cross, held] = markup.partsOf(BARE, 'tm-disk-cross')
+    const [cross, held] = markup.partsOf(BARE, 'tr-disk-cross')
     expect(markup.numbersOf(markup.attributeOf(cross!, 'd')))
       .toStrictEqual([MIDDLE - arm, MIDDLE, MIDDLE + arm, MIDDLE, MIDDLE - arm, MIDDLE + arm])
     expect(markup.placed(held!, 'cx', 'cy', 'r')).toStrictEqual([MIDDLE, MIDDLE, ring])
@@ -107,14 +107,14 @@ describe('a party’s coin face up', () => {
 
 describe('a teammate’s coin turned over', () => {
   it('stamps the name over the top and the GitHub login along the foot', () => {
-    expect(['tm-disk-name', 'tm-disk-login'].map(named => lettered(BACK, named)))
+    expect(['tr-disk-name', 'tr-disk-login'].map(named => lettered(BACK, named)))
       .toStrictEqual(['ADA LOVELACE', 'ADA'])
     expect(['role', 'aria-label'].map(name => markup.attributeOf(BACK[0]!.node, name)))
       .toStrictEqual(['group', 'Ada Lovelace’s profiles'])
   })
 
   it('lays a plate the size of a drawing under the marks', () => {
-    expect(markup.placed(markup.partOf(BACK, 'tm-disk-plate'), 'cx', 'cy', 'r'))
+    expect(markup.placed(markup.partOf(BACK, 'tr-disk-plate'), 'cx', 'cy', 'r'))
       .toStrictEqual([MIDDLE, MIDDLE, schemas.STRUCK.drawing])
   })
 
@@ -149,9 +149,9 @@ describe('the marks on a teammate’s turned coin', () => {
         '--tm-mark-to'    : share(-side * apart)
       })
       const held = BACK.filter(one => one.above.includes(link))
-      expect(markup.placed(markup.partOf(held, 'tm-disk-reach'), 'cx', 'cy', 'r'))
+      expect(markup.placed(markup.partOf(held, 'tr-disk-reach'), 'cx', 'cy', 'r'))
         .toStrictEqual([x, MIDDLE, reach])
-      expect(markup.placed(markup.partOf(held, 'tm-disk-glyph'), 'x', 'y', 'width', 'height'))
+      expect(markup.placed(markup.partOf(held, 'tr-disk-glyph'), 'x', 'y', 'width', 'height'))
         .toStrictEqual([x - size / 2, MIDDLE - size / 2, size, size])
     })
 
@@ -160,22 +160,22 @@ describe('the marks on a teammate’s turned coin', () => {
 describe('a mark alone on a teammate’s turned coin', () => {
   it('stands a mark alone at the middle, larger, growing by its own share and stepping nowhere', () => {
     const { reach, size } = schemas.MARKS.alone
-    const [link]          = markup.partsOf(LONE, 'tm-disk-link')
+    const [link]          = markup.partsOf(LONE, 'tr-disk-link')
     expect(styled(link!)).toMatchObject({
       '--tm-mark-aside' : '0%',
       '--tm-mark-grown' : String(schemas.MARKS.stage.lone),
       '--tm-mark-to'    : '0%'
     })
-    expect(markup.placed(markup.partOf(LONE, 'tm-disk-reach'), 'r')).toStrictEqual([reach])
-    expect(markup.placed(markup.partOf(LONE, 'tm-disk-glyph'), 'width')).toStrictEqual([size])
+    expect(markup.placed(markup.partOf(LONE, 'tr-disk-reach'), 'r')).toStrictEqual([reach])
+    expect(markup.placed(markup.partOf(LONE, 'tr-disk-glyph'), 'width')).toStrictEqual([size])
   })
 
   it('draws each mark from its service’s own glyph, carried in three nested legs inside its link', () => {
-    const glyphs = markup.partsOf(BACK, 'tm-disk-glyph')
+    const glyphs = markup.partsOf(BACK, 'tr-disk-glyph')
     const above  = BACK.find(one => one.node === glyphs[0])!.above
     expect(glyphs.map(glyph => ['viewBox', 'aria-hidden'].map(name => markup.attributeOf(glyph, name))))
       .toStrictEqual([['0 0 48 24', 'true'], ['0 0 24 24', 'true']])
     expect(above.slice(-3).map(markup.classesOf))
-      .toStrictEqual([['tm-disk-glide'], ['tm-disk-leg'], ['tm-disk-leg']])
+      .toStrictEqual([['tr-disk-glide'], ['tr-disk-leg'], ['tr-disk-grow']])
   })
 })

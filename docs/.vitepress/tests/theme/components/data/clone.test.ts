@@ -19,12 +19,10 @@ import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
 
 import { GLOSSARY }                        from '../../../../lib/glossary/entries.ts'
 import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/data/holdings.ts'
-import * as clone                         from '../../../../lib/shared/data/clone.ts'
-import { FreshClone }                      from '../../../../theme/components/data/clone.ts'
+import * as clone                          from '../../../../lib/shared/data/clone.ts'
+import { FreshClone }                      from '../../../../theme/components/data/clone.tsx'
 import { cloned, overview }                from '../../../common/front/front.ts'
-import { after, reloading, test }          from '../../../common/harness/mounting.ts'
-
-reloading()
+import { after, test }                     from '../../../common/harness/mounting.ts'
 
 Object.assign(site.frontmatter, overview)
 
@@ -36,7 +34,7 @@ const placed = (): VueWrapper => mount(FreshClone, { attachTo: document.body, sl
 /**
  * What the card sunk into the clone shows now.
  */
-const showing = (figure: VueWrapper) => figure.get('.tm-clone-strip .tm-stack-now')
+const showing = (figure: VueWrapper) => figure.get('[aria-live] .tm-stack-now')
 
 /**
  * Waits for the stage to measure itself once the place reached has drawn, and
@@ -52,25 +50,37 @@ async function measured(): Promise<void> {
  */
 const nodeOf = (figure: VueWrapper, key: string) => figure.get(`[data-node="${key}"]`)
 
+/**
+ * The hue along the card's top edge, the first part of the hollow beneath the
+ * tiles.
+ */
+const edgeOf = (figure: VueWrapper) => figure.get('[data-tiles] + div > span')
+
+/**
+ * Which step of how many the clone's foot names as shown.
+ */
+const countOf = (figure: VueWrapper): string | null =>
+  figure.get('[role="group"]').element.previousElementSibling!.lastElementChild!.textContent
+
 describe('the clone’s shelf', () => {
   test('stands every kind of data under its side’s instrument, the fetched before the shipped', () => {
-    expect(placed().findAll('.tm-clone-tile').map(tile => tile.attributes('data-node')))
+    expect(placed().findAll('[data-tiles] > button').map(tile => tile.attributes('data-node')))
       .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(holding => holding.key)))
   })
 
   test('sets a chip out for every service, under the side it publishes for', () => {
     const figure = placed()
-    expect(figure.findAll('.tm-clone-top').map(top => [top.attributes('data-side'), top.findAll('.tm-clone-chip').map(chip => chip.text())]))
+    expect(figure.findAll('[data-chips]').map(chips => [chips.attributes('data-chips'), chips.findAll('button').map(chip => chip.text())]))
       .toStrictEqual(clone.CHAINS.map(chain => [chain.side, chain.publishers.map(publisher => publisher.key)]))
   })
 
   test('stamps each kind of data as shipped or fetched', () => {
-    expect(placed().findAll('.tm-clone-tile').map(tile => tile.get('.tm-clone-stamp').text()))
+    expect(placed().findAll('[data-tiles] > button').map(tile => tile.get('.tm-stamp').text()))
       .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(holding => clone.CLONE.stamped[`${holding.ships}`])))
   })
 
   test('shows the first kind a fetch fills on the card at rest', () => {
-    expect(showing(placed()).get('.tm-clone-title').text()).toBe(clone.FETCHED[0]!.name)
+    expect(showing(placed()).get('span').text()).toBe(clone.FETCHED[0]!.name)
   })
 })
 
@@ -80,33 +90,33 @@ describe('reaching a place or a service', () => {
     await nodeOf(figure, key).trigger('pointerenter')
     const block = document.createElement('div')
     block.innerHTML = cloned.blocks[key]!
-    expect(showing(figure).get('.tm-clone-code').element.innerHTML).toBe(block.innerHTML)
+    expect(showing(figure).get('[data-code]').element.innerHTML).toBe(block.innerHTML)
     await nodeOf(figure, key).trigger('pointerleave')
     await after(PAUSES.reach)
-    expect(showing(figure).get('.tm-clone-title').text()).toBe(clone.FETCHED[0]!.name)
+    expect(showing(figure).get('span').text()).toBe(clone.FETCHED[0]!.name)
   })
 
   test('keeps the place a reader presses on the card', async () => {
     const figure = placed()
     await nodeOf(figure, 'schedule').trigger('click')
-    expect([nodeOf(figure, 'schedule').attributes('aria-pressed'), showing(figure).get('.tm-clone-title').text()])
+    expect([nodeOf(figure, 'schedule').attributes('aria-pressed'), showing(figure).get('span').text()])
       .toStrictEqual(['true', holdingOf('schedule').name])
   })
 
   test('lights what a place is built from and dims the rest while a reader reaches it', async () => {
     const figure = placed()
     await nodeOf(figure, 'series').trigger('focus')
-    expect(figure.findAll('.tm-clone-tile:not(.tm-clone-dim), .tm-clone-chip:not(.tm-clone-dim)').map(node => node.attributes('data-node')))
+    expect(figure.findAll('[data-node]:not([data-dim])').map(node => node.attributes('data-node')))
       .toStrictEqual([...holdingOf('series').built, 'series'])
     await nodeOf(figure, 'series').trigger('blur')
     await after(PAUSES.reach)
-    expect(figure.findAll('.tm-clone-dim')).toStrictEqual([])
+    expect(figure.findAll('[data-dim]')).toStrictEqual([])
   })
 
   test('lights what is built from a service while a reader reaches it', async () => {
     const figure = placed()
     await nodeOf(figure, 'PO.DAAC').trigger('pointerenter')
-    expect(figure.findAll('.tm-clone-tile:not(.tm-clone-dim), .tm-clone-chip:not(.tm-clone-dim)').map(node => node.attributes('data-node')))
+    expect(figure.findAll('[data-node]:not([data-dim])').map(node => node.attributes('data-node')))
       .toStrictEqual(['PO.DAAC', 'passes'])
   })
 })
@@ -114,15 +124,15 @@ describe('reaching a place or a service', () => {
 describe('the clone’s cards', () => {
   test('describes a kind of data by what it holds and how a clone holds it, leading to the page explaining it', () => {
     const [holding] = HOLDINGS
-    const card      = placed().findAll('.tm-clone-card').find(one => one.get('.tm-clone-title').text() === holding!.name)!
-    expect([card.get('.tm-clone-to').attributes('href'), card.get('.tm-clone-to').text(), card.get('.tm-clone-says').text()])
+    const card      = placed().findAll('.tm-card-well').find(one => one.get('span').text() === holding!.name)!
+    expect([card.get('[data-link="page"]').attributes('href'), card.get('[data-link="page"]').text(), card.get('div + p').text()])
       .toStrictEqual([`/under/${holding!.page.replace(/\.md$/u, '')}`, holding!.title, `${holding!.holds}. ${holding!.held}.`.replaceAll('`', '')])
   })
 
   test.each(PUBLISHERS.map(publisher => [publisher.key, publisher] as const))('describes %s in the glossary’s words beside what its data becomes, linking out to it', (key, publisher) => {
-    const card       = placed().findAll('.tm-clone-card')[HOLDINGS.length + PUBLISHERS.indexOf(publisher)]!
+    const card       = placed().findAll('.tm-card-well')[HOLDINGS.length + PUBLISHERS.indexOf(publisher)]!
     const { source } = GLOSSARY[key]!
-    expect([card.get('.tm-clone-out').attributes('href'), card.get('.tm-clone-out').attributes('target'), card.get('.tm-clone-says').text()])
+    expect([card.get('[data-link="service"]').attributes('href'), card.get('[data-link="service"]').attributes('target'), card.get('div + p').text()])
       .toStrictEqual([source!.url, '_blank', `${GLOSSARY[key]!.definition} ${clone.feeds(publisher)}`])
   })
 
@@ -130,73 +140,73 @@ describe('the clone’s cards', () => {
     const figure = placed()
     await nodeOf(figure, 'passes').trigger('pointerenter')
     await measured()
-    expect(figure.get('.tm-clone-edge').attributes('data-side')).toBe('satellite')
+    expect(edgeOf(figure).attributes('data-side')).toBe('satellite')
     await nodeOf(figure, 'PO.DAAC').trigger('pointerenter')
     await measured()
-    expect(figure.get('.tm-clone-edge').classes()).toContain('tm-clone-edge-off')
+    expect(edgeOf(figure).attributes('data-off')).toBe('')
   })
 })
 
 describe('the steps that fill the clone', () => {
   test('opens on the clone once every fetch has run, the earlier steps ticked', () => {
     const figure = placed()
-    expect([figure.get('.tm-clone-count').text(), figure.findAll('.tm-clone-stone.tm-clone-done').length])
+    expect([countOf(figure), figure.findAll('[role="group"] button svg').length])
       .toStrictEqual([`Step ${clone.FETCHED.length + 1} of ${clone.FETCHED.length + 1}`, clone.FETCHED.length])
   })
 
   test('empties every place a fetch fills while a reader points at the step before any fetch', async () => {
     const figure = placed()
-    await figure.get('.tm-clone-stone').trigger('pointerenter')
-    expect(figure.findAll('.tm-clone-tile.tm-clone-empty').map(tile => tile.attributes('data-node'))).toStrictEqual(clone.FETCHED.map(one => one.key))
-    expect(figure.get('.tm-clone-count').text()).toBe(`Step 1 of ${clone.FETCHED.length + 1}`)
+    await figure.get('[role="group"] button').trigger('pointerenter')
+    expect(figure.findAll('[data-tiles] > [data-empty]').map(tile => tile.attributes('data-node'))).toStrictEqual(clone.FETCHED.map(one => one.key))
+    expect(countOf(figure)).toBe(`Step 1 of ${clone.FETCHED.length + 1}`)
   })
 
   test('shows the step the keyboard’s focus stops on, and the step kept once it leaves', async () => {
     const figure = placed()
-    await figure.get('.tm-clone-stone').trigger('focus')
-    expect(figure.get('.tm-clone-count').text()).toBe(`Step 1 of ${clone.FETCHED.length + 1}`)
-    await figure.get('.tm-clone-stone').trigger('blur')
+    await figure.get('[role="group"] button').trigger('focus')
+    expect(countOf(figure)).toBe(`Step 1 of ${clone.FETCHED.length + 1}`)
+    await figure.get('[role="group"] button').trigger('blur')
     await after(PAUSES.reach)
-    expect(figure.get('.tm-clone-count').text()).toBe(`Step ${clone.FETCHED.length + 1} of ${clone.FETCHED.length + 1}`)
+    expect(countOf(figure)).toBe(`Step ${clone.FETCHED.length + 1} of ${clone.FETCHED.length + 1}`)
   })
 
   test('goes back to the step kept a beat after the pointer leaves the stones', async () => {
     const figure = placed()
-    await figure.get('.tm-clone-stone').trigger('pointerenter')
-    await figure.get('.tm-clone-stone').trigger('pointerleave')
+    await figure.get('[role="group"] button').trigger('pointerenter')
+    await figure.get('[role="group"] button').trigger('pointerleave')
     await after(PAUSES.reach)
-    expect(figure.findAll('.tm-clone-empty')).toStrictEqual([])
+    expect(figure.findAll('[data-empty]')).toStrictEqual([])
   })
 
   test('keeps the clone at the step a reader presses', async () => {
     const figure = placed()
-    await figure.get('.tm-clone-stone').trigger('click')
-    await figure.get('.tm-clone-stone').trigger('pointerleave')
+    await figure.get('[role="group"] button').trigger('click')
+    await figure.get('[role="group"] button').trigger('pointerleave')
     await after(PAUSES.reach)
-    expect([figure.get('.tm-clone-stone').attributes('aria-pressed'), figure.get('.tm-clone-count').text()]).toStrictEqual(['true', `Step 1 of ${clone.FETCHED.length + 1}`])
+    expect([figure.get('[role="group"] button').attributes('aria-pressed'), countOf(figure)]).toStrictEqual(['true', `Step 1 of ${clone.FETCHED.length + 1}`])
   })
 })
 
 describe('filling the clone', () => {
   test('runs the wires of a place full while a fetch fills it, for as long as the fetch’s motion runs', async () => {
     const figure = placed()
-    const [, first] = figure.findAll('.tm-clone-stone')
+    const [, first] = figure.findAll('[role="group"] button')
     await first!.trigger('click')
-    await figure.findAll('.tm-clone-stone')[2]!.trigger('click')
-    expect(figure.findAll('.tm-clone-flow').length).toBeGreaterThan(0)
+    await figure.findAll('[role="group"] button')[2]!.trigger('click')
+    expect(figure.findAll('[data-filling]').length).toBeGreaterThan(0)
     await after(DURATIONS.travel)
-    expect(figure.findAll('.tm-clone-flow')).toStrictEqual([])
+    expect(figure.findAll('[data-filling]')).toStrictEqual([])
   })
 
   test('copies a step’s command with one press, and ticks the chip it copied', async () => {
     const figure = placed()
-    const [copy] = figure.findAll('.tm-clone-step')[0]!.findAll('.tm-clone-copy')
+    const [copy] = figure.findAll('button[aria-label^="Copy"]')
     // The clipboard's permission is read once the figure mounts, and a press before it lands copies the legacy way.
     await flushPromises()
     await copy!.trigger('click')
     await flushPromises()
     expect(await navigator.clipboard.readText()).toBe(cloned.clone)
-    expect(copy!.classes()).toContain('tm-clone-copied')
+    expect(copy!.attributes('data-copied')).toBe('')
   })
 
   test('folds the section’s own words beneath the figure', () => {

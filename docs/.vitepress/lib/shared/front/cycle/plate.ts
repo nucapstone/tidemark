@@ -1,5 +1,12 @@
 import * as svg from '@tidemark/kit/drawing'
-import { type GeoProjection, type GeoStreamWrapper, geoMercator, geoPath, geoTransform } from 'd3-geo'
+import {
+  type GeoPermissibleObjects,
+  type GeoProjection,
+  type GeoStreamWrapper,
+  geoMercator,
+  geoPath,
+  geoTransform
+} from 'd3-geo'
 
 import { COASTLINE, SHORE, lonLat } from '../../gauges/map/coast.ts'
 import { alongOf }                  from '../../schedule/ring.ts'
@@ -12,13 +19,24 @@ type Located = Pick<schedule.Place, 'latitude' | 'longitude'>
 /**
  * The ids a drawing of the plate gives its shore, the fade at its edges, the
  * gradient the fade is drawn from, and the box the shore's pen line is kept
- * inside, which a page holding two drawings keeps apart.
+ * inside, which a page holding two drawings keeps apart, beside the prefix of the
+ * ids of the terrain's levels where the drawing holds the levels itself.
  */
 export interface Named {
-  clip  : string
-  edge  : string
-  fade  : string
-  shore : string
+  clip     : string
+  edge     : string
+  fade     : string
+  shore    : string
+  terrain? : string
+}
+
+/**
+ * The part of the plate a drawing shows, from `top` down `height` in the
+ * plate's units.
+ */
+export interface Shown {
+  height : number
+  top    : number
 }
 
 /**
@@ -65,6 +83,18 @@ function thinning(gap: number): GeoStreamWrapper {
 }
 
 /**
+ * The ids a drawing holding the terrain's levels itself gives its plate, each
+ * under `prefix`.
+ */
+export const namedUnder = (prefix: string): Required<Named> => ({
+  clip    : `${prefix}-clip`,
+  edge    : `${prefix}-edge`,
+  fade    : `${prefix}-fade`,
+  shore   : `${prefix}-shore`,
+  terrain : `${prefix}-level-`
+})
+
+/**
  * The plate the network's cycle is drawn on, a Mercator projection fitted to
  * every place the catalog names, with the coast drawn on past the plate's edges
  * as far as the coastline reaches. A drawing taller or wider than the plate
@@ -88,15 +118,23 @@ export class Plate {
   constructor(places: readonly Located[], spec: Fitting = SETTLING.plate) {
     const { height, pad, reach, tall, width } = spec
     const gauges: GeoJSON.MultiPoint          = { coordinates: places.map(lonLat), type: 'MultiPoint' }
-    const thin                                = thinning(spec.thin)
     this.#fitted = geoMercator()
       .fitExtent([[pad, pad], [width - pad, height - pad]], gauges)
       .clipExtent([[-reach, -tall], [width + reach, height + tall]])
     this.#kept  = inset(this.#fitted, spec.thin)
     this.#spec  = spec
     this.height = height
-    this.shore  = geoPath({ stream: out => this.#fitted.stream(thin.stream(out)) }).digits(1)(SHORE)!
+    this.shore  = this.traced(SHORE, spec.thin)
     this.width  = width
+  }
+
+  /**
+   * The box of everything the plate draws, past its own edges as far as the
+   * fitting reaches.
+   */
+  get extent(): svg.Attributes {
+    const { reach, tall } = this.#spec
+    return { height: this.height + 2 * tall, width: this.width + 2 * reach, x: -reach, y: -tall }
   }
 
   /**
@@ -113,6 +151,15 @@ export class Plate {
    */
   at(place: Located): svg.Point {
     return this.project(lonLat(place))
+  }
+
+  /**
+   * Where a place stands on the plate, each coordinate rounded to a tenth as a
+   * drawing is written.
+   */
+  written(place: Located): [cx: string, cy: string] {
+    const [cx, cy] = this.at(place)
+    return [svg.fmt(cx), svg.fmt(cy)]
   }
 
   /**
@@ -134,28 +181,37 @@ export class Plate {
    * drawing shows, from `top` down `height`, and the box the shore's pen line
    * is kept inside.
    */
-  defined(names: Named, { height, top }: { height: number, top: number }): string {
-    const { reach, tall }            = this.#spec
+  defined(names: Named, shown: Shown): string {
     const [left, high, across, down] = this.#kept
-    const wide                       = {
-      height : this.height + 2 * tall,
-      width  : this.width + 2 * reach,
-      x      : -reach,
-      y      : -tall
-    }
     return [
       svg.el('path', { d: this.shore, id: names.shore }),
       svg.el('radialGradient', { id: names.edge }, [
         svg.el('stop', { 'offset': '58%', 'stop-color': '#fff' }),
         svg.el('stop', { 'offset': '100%', 'stop-color': '#000' })
       ]),
-      svg.el('mask', { ...wide, id: names.fade, maskUnits: 'userSpaceOnUse' }, [
-        svg.el('rect', { fill: `url(#${names.edge})`, height: height, width: this.width, y: top })
+      svg.el('mask', { ...this.extent, id: names.fade, maskUnits: 'userSpaceOnUse' }, [
+        svg.el('rect', { fill: `url(#${names.edge})`, ...this.part(shown) })
       ]),
       svg.el('clipPath', { id: names.clip }, [
         svg.el('rect', { height: svg.fmt(down), width: svg.fmt(across), x: svg.fmt(left), y: svg.fmt(high) })
       ])
     ].join('')
+  }
+
+  /**
+   * The box of `shown`, the part of the plate a drawing shows.
+   */
+  part({ height, top }: Shown): svg.Attributes {
+    return { height, width: this.width, y: top }
+  }
+
+  /**
+   * Traces `shape` onto the plate to tenths of its units, leaving out each
+   * point nearer than `gap` to the last one kept.
+   */
+  traced(shape: GeoPermissibleObjects, gap: number): string {
+    const thin = thinning(gap)
+    return geoPath({ stream: out => this.#fitted.stream(thin.stream(out)) }).digits(1)(shape)!
   }
 
   /**

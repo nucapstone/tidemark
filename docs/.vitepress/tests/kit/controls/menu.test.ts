@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
+import { Menu }             from '@tidemark/kit/controls'
+import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
-import { FRAME, after, focusing }        from '../../common/harness/mounting.ts'
-import { UNPICKED, menu, settled, test } from '../../common/kit/menu.ts'
+import { FRAME, after, focusing }                from '../../common/harness/mounting.ts'
+import { GROUPS, UNPICKED, menu, settled, test } from '../../common/kit/menu.ts'
 
 /**
  * Lays out every option `rows` apart in a list `height` tall, beneath a
@@ -21,12 +23,23 @@ function laid(list: HTMLElement, height: number, head = 20, rows = 30): void {
 }
 
 describe('the chip a menu shows', () => {
-  test('names the option picked in its tone, with a title and a detail where the option splits its words', () => {
+  test('names the option picked in its hue, with a title and a detail where the option splits its words', () => {
     const { chip } = menu('clyde')
     expect(chip.find('.tm-menu-title').text()).toBe('Port Clyde')
     expect(chip.find('.tm-menu-detail').text()).toBe('St. George')
-    expect(chip.classes()).toContain('tm-gauge-target')
+    expect(chip.attributes('style')).toBe('--tm-hue: var(--tm-apricot-shown);')
     expect(chip.attributes('aria-label')).toBe('Port Clyde, St. George, pick another gauge')
+  })
+
+  test('sets the classes a widget dresses it in on the chip, its name, and every title and detail', () => {
+    const dressed = { chip: 'tm-dress-chip', detail: 'tm-dress-detail', name: 'tm-dress-name', title: 'tm-dress-title' }
+    const shown   = mount(Menu, { props: { dressed, groups: GROUPS, label: 'pick another gauge', picked: 'clyde' } })
+    expect([
+      shown.get('.tm-menu-chip').classes(),
+      shown.get('.tm-menu-name').classes(),
+      shown.findAll('.tm-menu-title').every(title => title.classes().includes('tm-dress-title')),
+      shown.findAll('.tm-menu-detail').every(detail => detail.classes().includes('tm-dress-detail'))
+    ]).toStrictEqual([expect.arrayContaining(['tm-dress-chip']), expect.arrayContaining(['tm-dress-name']), true, true])
   })
 
   test('names an option whole where it splits nothing, and the first option where none is picked', () => {
@@ -39,7 +52,7 @@ describe('the chip a menu shows', () => {
     const { chip } = menu('none', UNPICKED)
     expect([chip.get('.tm-menu-title.tm-menu-prompt').text(), chip.find('.tm-menu-detail').exists()])
       .toStrictEqual(['Pick a gauge', false])
-    expect(chip.classes()).toContain('tm-ring-whole')
+    expect(chip.attributes('style')).toBe('--tm-hue: var(--tm-toronto-shown);')
   })
 
   test('opens on no option while nothing it lists is picked, reaching the first on the down arrow', async () => {

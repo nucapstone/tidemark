@@ -1,6 +1,6 @@
-import * as svg                from '@tidemark/kit/drawing'
-import { easeOut, smoothstep } from '@tidemark/kit/drawing'
+import * as svg from '@tidemark/kit/drawing'
 
+import { of }           from '../../drawing/paint.ts'
 import type { Cycle }   from './cycle.ts'
 import type { Flight }  from './flight.ts'
 import type { Moment }  from './frame.ts'
@@ -10,8 +10,8 @@ import * as schemas     from './schemas.ts'
 /**
  * The cycle as a ruler of its days, each pass a pin on the day it flies, those
  * flying north above the rule and those flying south below it, drawn `width`
- * pixels wide in pixels of its own. Where its playhead flies the craft over
- * the ruler, a lane for the craft stands above the ruler's marks.
+ * pixels wide in pixels of its own, a lane for the craft its playhead flies
+ * standing above the ruler's marks.
  */
 export class Ruler {
   readonly width: number
@@ -30,38 +30,29 @@ export class Ruler {
   }
 
   /**
-   * Every mark of the ruler at one moment, each pass's pin lit for it, and,
-   * while the cycle runs, the playhead at its day and a ring bursting from each
-   * pass's pin as it flies. Beneath a lane, the marks stand aloft in the
-   * playhead's paint, where each pass's number takes a halo the craft's half
-   * swaths pass behind.
+   * Every mark of the ruler at one moment, beneath the lane and in the paint of
+   * the passes' swaths, each pass's pin lit for it, and, while the cycle runs,
+   * a ring bursting from each pass's pin as it flies and the playhead at the
+   * cycle's day.
    */
-  marks({ cycle, pointed }: Moment): string {
-    const running = cycle ? [...this.#bursts(cycle), this.#head(cycle)] : []
-    const marks   = [this.#rule(), ...this.#pins(flight => this.#lit(flight, { cycle, pointed })), ...running]
-    const { playhead } = this.#spec
-    if (!playhead) return marks.join('')
+  marks(moment: Moment): string {
+    const { cycle }          = moment
+    const { playhead, rule } = this.#spec
+    const running            = cycle
+      ? [...this.#bursts(cycle), playhead.head(this.x(cycle.time), cycle, rule)]
+      : []
     return svg.el('g', {
-      class     : `tm-cycle-aloft tm-cycle-${playhead.paint}`,
+      class     : of('cycle-swath'),
       transform : `translate(0 ${this.#lane})`
-    }, marks)
-  }
-
-  /**
-   * Where a pass's pin stands in the ruler's box.
-   */
-  pin(flight: Flight): svg.Point {
-    const [x, y] = this.#stood(flight)
-    return [x, this.#lane + y]
+    }, [this.#rule(), ...this.#pins(moment), ...running])
   }
 
   /**
    * Where a day of the cycle stands along the rule, counting from its start.
    */
   x(day: number): number {
-    const { inset, playhead } = this.#spec
-    const edge                = playhead?.craft.inset ?? inset
-    return edge + day / this.#network.length * (this.width - 2 * edge)
+    const { inset } = this.#spec.playhead.craft
+    return inset + day / this.#network.length * (this.width - 2 * inset)
   }
 
   #bursts(cycle: Cycle): string[] {
@@ -69,30 +60,18 @@ export class Ruler {
     return this.#network.flights.flatMap(flight => {
       const share = (cycle.time - flight.day) / days
       if (cycle.opening || share < 0 || share >= 1) return []
-      return [svg.circle(this.#stood(flight), from + grow * easeOut(share), {
-        'class'          : `tm-cycle-burst tm-cycle-${flight.way}`,
-        'stroke-opacity' : svg.fixed((1 - share) * smoothstep(share * 6), 3)
+      return [svg.circle(this.#stood(flight), from + grow * svg.easeOut(share), {
+        'class'          : `${of('cycle-burst')} ${flight.hue}`,
+        'stroke-opacity' : svg.fixed((1 - share) * svg.smoothstep(share * 6), 3)
       })]
     })
   }
 
   /**
-   * The playhead at the cycle's day, the bar across the rule, or the craft the
-   * ruler's playhead flies over it.
-   */
-  #head(cycle: Cycle): string {
-    const { cursor: [top, bottom], playhead, rule } = this.#spec
-    const x                                         = this.x(cycle.time)
-    if (playhead) return playhead.head(x, cycle, rule)
-    return svg.el('path', { class: 'tm-cycle-cursor', d: svg.plumb(x, top, bottom) })
-  }
-
-  /**
-   * How high the lane the craft flies in over the ruler's marks stands, or
-   * none where the playhead flies no craft.
+   * How high the lane the craft flies in over the ruler's marks stands.
    */
   get #lane(): number {
-    return this.#spec.playhead?.craft.lane ?? 0
+    return this.#spec.playhead.craft.lane
   }
 
   /**
@@ -108,7 +87,7 @@ export class Ruler {
     if (pointed) return flight.covers.includes(pointed.station) ? 1 : waiting
     if (!cycle) return rest
     const age = cycle.time - flight.day
-    const lit = age < 0 ? smoothstep(1 + age / rise) : flown + (1 - flown) * Math.exp(-age * fades)
+    const lit = age < 0 ? svg.smoothstep(1 + age / rise) : flown + (1 - flown) * Math.exp(-age * fades)
     return Math.max(waiting, lit * (1 - cycle.leaving(flight.day)))
   }
 
@@ -117,29 +96,29 @@ export class Ruler {
    * stands close to the last pin on its side and that pin's number stands
    * near, so the two numbers stay apart.
    */
-  #pins(lit: (flight: Flight) => number): string[] {
+  #pins(moment: Moment): string[] {
     const { close, named, north, pin, rule, south } = this.#spec
     const last = { north: { at: -Infinity, far: false }, south: { at: -Infinity, far: false } }
     return this.#network.flights.map(flight => {
-      const [at, y] = this.#stood(flight)
-      const side    = last[flight.way]
-      const far     = at - side.at < close && !side.far
-      const out     = far ? named.far : named.near
-      const shown   = lit(flight)
+      const [at, y]    = this.#stood(flight)
+      const side       = last[flight.way]
+      const far        = at - side.at < close && !side.far
+      const out        = far ? named.far : named.near
+      const shown      = this.#lit(flight, moment)
       const [from, to] = flight.north ? [north + pin.radius, rule] : [rule, south - pin.radius]
       Object.assign(side, { at, far })
-      return svg.el('g', { 'class': `tm-cycle-${flight.way}`, 'data-pass': flight.number }, [
+      return svg.el('g', { 'class': flight.hue, 'data-pass': flight.number }, [
         svg.el('path', {
-          class   : 'tm-cycle-stem',
+          class   : of('cycle-stem'),
           d       : svg.plumb(at, from, to),
           opacity : svg.fixed(0.35 + 0.65 * shown, 3)
         }),
         svg.circle([at, y], pin.radius + pin.grow * shown, {
-          'class'        : 'tm-cycle-pin',
+          'class'        : of('cycle-pin'),
           'fill-opacity' : svg.fixed(shown, 3)
         }),
         svg.words(String(flight.number), {
-          'class'       : 'tm-cycle-number',
+          'class'       : of('cycle-number'),
           'opacity'     : svg.fixed(0.5 + 0.5 * shown, 3),
           'text-anchor' : 'middle',
           'x'           : svg.fmt(at),
@@ -161,17 +140,17 @@ export class Ruler {
       const at   = this.x(Math.min(day, length))
       const tall = day % 7 === 0
       const half = tall ? tick.tall : tick.short
-      const mark = svg.el('path', { class: 'tm-cycle-notch', d: svg.plumb(at, rule - half, rule + half) })
+      const mark = svg.el('path', { class: of('cycle-notch'), d: svg.plumb(at, rule - half, rule + half) })
       if (!tall) return mark
       const [anchor, shift] = day === 0 ? ['start', -nudge] : day === days ? ['end', nudge] : ['middle', 0]
       return mark + svg.words(`Day ${Math.min(day + 1, days)}`, {
-        'class'       : 'tm-cycle-day',
+        'class'       : of('cycle-day'),
         'text-anchor' : anchor,
         'x'           : svg.fmt(at + shift),
         'y'           : dated
       })
     })
-    const whole = svg.el('path', { class: 'tm-cycle-axis', d: svg.level(rule, this.x(0), this.x(length)) })
+    const whole = svg.el('path', { class: of('cycle-axis'), d: svg.level(rule, this.x(0), this.x(length)) })
     return [whole, ...ticks].join('')
   }
 

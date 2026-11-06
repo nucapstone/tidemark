@@ -4,7 +4,7 @@ import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                   from 'vitest'
 
 import * as strip                          from '../../../lib/shared/front/strip/strip.ts'
-import { Marquee }                         from '../../../theme/components/front/strip/marquee.ts'
+import { Marquee }                         from '../../../theme/components/front/strip/marquee.tsx'
 import { after, focusing, pointing, test } from '../../common/harness/mounting.ts'
 
 /**
@@ -12,7 +12,7 @@ import { after, focusing, pointing, test } from '../../common/harness/mounting.t
  * and a touch that scrolls the page ends when the browser cancels it.
  */
 const ENDINGS = { scrolls: ['pointercancel'], taps: ['pointerup', 'click'] } as const
-const PIN     = `.tm-strip-plate [data-entry="place"] .${strip.hook('pin')}`
+const PIN     = `figure > div [data-entry="place"] .${strip.hook('pin')}`
 
 /**
  * What `selector` finds on the page, where the strip is set.

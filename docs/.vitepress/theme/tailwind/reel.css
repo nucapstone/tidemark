@@ -1,77 +1,14 @@
-/* The paint a reel gives each mark it draws beyond the drawings' own: the marks of the network's
-   cycle that the widget paints through its own sheet on the page, and the words a reel sets
-   beside a drawing, each in the slots the drawings' sheet maps onto colors. A half swath takes the
-   color its playhead's paint sets, which the reel's dark scheme gives a step off the passes' apricot. */
-@utility tm-cycle-aloft {
-  & .tm-cycle-number {
-    @apply stroke-ground stroke-3;
-    stroke-linejoin : round;
-    paint-order     : stroke;
-  }
+/* The words a reel sets on the cycle's ruler, each in the slots the drawings' sheet maps onto colors,
+   in plain figures and words where the widget sets its small capitals, beside the halo each pass's
+   number takes in the reel's ground, which the craft's half swaths pass behind. */
+@utility tr-cycle-day {
+  @apply fill-faint font-mono font-400 text-11;
+  letter-spacing : normal;
+  text-transform : none;
 }
 
-@utility tm-cycle-axis { @apply pen-sand stroke-1; }
-
-@utility tm-cycle-burst { @apply pen-accent stroke-1.2; }
-
-@utility tm-cycle-craft {
-  & * { vector-effect: non-scaling-stroke; }
-  & .tr-footprint { stroke: currentColor; }
+@utility tr-cycle-number {
+  @apply tr-cycle-day fill-ink stroke-ground stroke-3;
+  stroke-linejoin : round;
+  paint-order     : stroke;
 }
-
-@utility tm-cycle-cursor {
-  @apply pen-pulse stroke-1.6;
-  stroke-linecap: round;
-}
-
-@utility tm-cycle-day { @apply fill-faint font-mono text-11; }
-
-@utility tm-cycle-edge {
-  @apply stroke-0.75;
-  fill           : none;
-  stroke         : currentColor;
-  stroke-opacity : 0.55;
-  vector-effect  : non-scaling-stroke;
-}
-
-@utility tm-cycle-fan { @apply pen-accent; }
-
-@utility tm-cycle-glow { opacity: calc(var(--tm-half) * 1.5); }
-
-@utility tm-cycle-light {
-  fill    : currentColor;
-  opacity : var(--tm-half);
-}
-
-@utility tm-cycle-notch { @apply pen-sand stroke-1; }
-
-@utility tm-cycle-number { @apply fill-ink font-mono text-11; }
-
-@utility tm-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
-
-@utility tm-cycle-rim {
-  @apply stroke-0.75;
-  fill           : none;
-  stroke-opacity : 0.5;
-  vector-effect  : non-scaling-stroke;
-}
-
-@utility tm-cycle-stem { @apply pen-accent stroke-1; }
-
-@utility tm-cycle-swath { color: var(--tm-apricot-ink); }
-
-@utility tm-cycle-tally { @apply fill-ink font-mono; }
-
-@utility tm-cycle-wash {
-  fill         : currentColor;
-  fill-opacity : calc(var(--tm-half) * 1.5);
-}
-
-@utility tm-reel-figure { @apply fill-ink font-mono text-27; }
-
-@utility tm-reel-sign {
-  @apply fill-ink font-serif text-21;
-  text-anchor: middle;
-}
-
-@utility tm-reel-words { @apply fill-faint font-mono text-12; }

@@ -192,6 +192,28 @@
     annote   = {Lichtman and colleagues compared SWOT with the water level gauges around the Bristol Channel and Severn Estuary, where the tide rises and falls by as much as 14 m. Some of those gauges are low-cost ones that read the water level from satellite navigation signals reflected off it, and those showed more scatter than the conventional gauges. They read AVISO's Level 3 Expert product at 2 km (version 2.0.1), which AVISO builds from SWOT's Level 2 heights, over the daily passes SWOT made during its first months in orbit. A processing problem left gaps in that version's data over the study area on 78 of the 97 passes, cutting the points at Newport and Avonmouth by about 75 percent against the earlier version 0.3. For each pass, they took the median of the SWOT measurements within 6 km of each gauge and compared it with the gauge record interpolated to the time of the pass. They set the radius that wide to reach the track of CryoSat-2, an older satellite they compared with the gauges as well. This is the closest match to Tidemark, which also compares SWOT with a network of gauges in estuaries with large tides, one pass at a time. The authors noted that some of the gauges' surveys were of unknown quality and expected the satellite data, from CryoSat-2 as well as SWOT, to help identify the problem gauges, which is close to Tidemark's own aim, although in the end they found the gauges consistent over the area. It gives the most direction for pairing SWOT measurements with gauge readings. Beyond taking the median within 6 km, they kept only the matches made on one phase of the tide, judged from each gauge's own record, which here was the rising tide, and they left the product's quality flags off because applying them removes most measurements near the coast. They also plotted the difference against the water level, which revealed a part that grows with the tide, and they traced it to the distance between each gauge and the SWOT measurements over the shallow seabed. Using only the matches on a rising tide at the gauges kept in the comparison, with outliers removed, and after correcting each gauge for the part of the difference that grew with the water level, the regressions at the individual gauges had root mean square differences between 6 and 15 cm. They expected each gauge's survey to be uncertain by about 10 cm, an error that shows up as a fixed offset between that gauge and SWOT, the quantity Tidemark estimates, although the offset they removed at each gauge also took up any bias in the satellite's orbit.}
 }
 
+@dataset{naturalearth2022,
+    author    = {{Natural Earth}},
+    title     = {Natural Earth 1:10m Physical Vectors: Land, Minor Islands, and Lakes},
+    version   = {5.1.1},
+    year      = {2022},
+    url       = {https://www.naturalearthdata.com/downloads/10m-physical-vectors/},
+    shorthand = {Natural Earth},
+    addendum  = {Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain.},
+    annote    = {The card a link to each visual the sandbox lists unfurls as draws the land beyond the Gulf of Maine from this release's land, minor islands, and lakes: New England, New Brunswick, Nova Scotia, the Gaspé, and the Quebec shore of the St. Lawrence, cut to the part of the Earth a card shows, from 77 to 60 degrees west and 25 to 58 north, and simplified in the plane the card lays it on. Inside the box the site's coastline is cut to, the card draws the site's own coastline instead.}
+}
+
+@dataset{ngdc2009,
+    author    = {{NOAA National Geophysical Data Center}},
+    title     = {ETOPO1 1 Arc-Minute Global Relief Model},
+    publisher = {NOAA National Centers for Environmental Information},
+    year      = {2009},
+    doi       = {10.7289/V5C8276M},
+    shorthand = {NOAA ETOPO1},
+    addendum  = {Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M.},
+    annote    = {The card a link to the Two Filters map unfurls as engraves the Gulf of Maine's depths at 50, 100, 150, and 200 meters from this model's ice surface at every arc-minute from 72.6 to 65.2 degrees west and 41.8 to 46.3 north, each contour traced between the grid's points and simplified, as a work of the United States government in the public domain.}
+}
+
 @dataset{ngs2019,
     author    = {{National Geodetic Survey}},
     title     = {GEOID18},
@@ -242,6 +264,17 @@
     doi      = {10.5194/os-17-35-2021},
     priority = {prio2},
     annote   = {Oelsmann and colleagues looked at how to choose which satellite measurements to compare with a tide gauge. Instead of averaging everything within a fixed distance, they kept the 20 percent of points along the satellite tracks within 300 km whose records, with the tides and the long-term trend removed from both, differed least from the gauge's. They then fit the difference series with a noise model combining white noise and power-law noise, which lets the errors stay correlated over long periods. They settled on 20 percent because it gave the most accurate and least uncertain trends across all their gauges when checked against GNSS land-motion rates, although the best share at single gauges ranged from every point down to the best 2.5 percent. Against averaging everything within 250 km, the selection cut the stated uncertainty of the trends by 35 percent but improved their accuracy by only 15 percent. The study uses older satellite altimeters, reprocessed for the coast, and estimates how fast the land at each gauge is rising or sinking rather than a datum, so its goal differs from Tidemark's even though its steps are similar. It gives direction on two choices, picking the satellite measurements that match the gauge's record most closely while keeping enough of them to fill the series, and modeling correlated errors so the stated uncertainty does not come out too small.}
+}
+
+@dataset{osm2026,
+    author    = {{OpenStreetMap contributors}},
+    title     = {Coastlines},
+    publisher = {osmdata.openstreetmap.de},
+    year      = {2026},
+    url       = {https://osmdata.openstreetmap.de/data/coastlines.html},
+    shorthand = {OpenStreetMap},
+    addendum  = {© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The cut of the coastline each release carries and the distance to the coast each sample of the example pass holds, which the package and the site ship, are derived from it, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances.},
+    annote    = {Tidemark measures each SWOT sample's distance to the coast from the lines osmdata derives every day from the ways OpenStreetMap's contributors tag `natural=coastline`, the line between the sea and the land at mean high water springs, cut to the box around every gauge within twice the reach a SWOT fetch keeps samples within. AVISO builds the Level 3 land-sea mask from OpenStreetMap polygons (DUACS Level 3 handbook, §4.6.1.3), so both levels read their distance from the source that mask is built from, whereas the Level 2 file gives each sample the distance the Expert file measures for the 2 km pixel holding it.}
 }
 
 @article{padmanabhan2008,
@@ -307,6 +340,16 @@
     doi      = {10.1029/2025GL116590},
     priority = {prio1},
     annote   = {Rong and colleagues compared SWOT with six tide gauges and two seafloor pressure sensors in the Bristol Channel and Severn Estuary, the estuary Lichtman and colleagues studied, and they also compared it with airborne LiDAR surveys of the water surface. To match what a gauge records, they rebuilt the total water level, the full height of the water surface with the tide and the weather included. They started from the sea surface height anomaly in AVISO's Level 3 Unsmoothed product at 250 m (version 2.0.1), which has those parts taken out, and added back the tide, the mean sea surface, and the correction for the effect of air pressure and wind. They then converted the gauge heights from Ordnance Datum Newlyn, the datum the gauge readings were given in, to heights above the EGM2008 geoid with the Python library PyProj and the Ordnance Survey's transformation grids. Following Lichtman and colleagues, they compared the median of the SWOT heights around each gauge with the gauge reading interpolated to the time of the pass, choosing a radius of 3 km themselves to stay close to the gauge. They applied no quality flags, because fill values near the coast ruled them out. The 98 comparisons at the tide gauges came from the 90 days of daily passes in 2023, which the authors equate to about three years of passes in SWOT's regular orbit. Across them, the difference came to 13 cm (the root mean square), and the average difference stayed small across tidal ranges from 4 to 12 m. The authors attribute that figure entirely to SWOT by treating the gauge data as error free, although they put the gauges' leveling accuracy at better than 10 cm. These are the steps Tidemark's method needs, from placing a gauge's heights on the reference SWOT's heights use, which the authors did by converting them to the EGM2008 geoid, to pairing each pass with a gauge reading, so the study gives strong direction on both. The authors also note that version C, the version of the pixel cloud and raster products they compared with the LiDAR, carries an error in how the geoid was interpolated, which shifts heights by typically less than 5 cm across their study area, a size that matters beside the 5 cm mark Tidemark works toward. They do not say whether the Level 3 heights behind the gauge comparison carry it.}
+}
+
+@dataset{ryan2009,
+    author    = {{Ryan} and {Carbotte} and {Coplan} and {O'Hara} and {Melkonian} and {Arko} and {Weissel} and {Ferrini} and {Goodwillie} and {Nitsche} and {Bonczkowski} and {Zemsky}},
+    title     = {Global Multi-Resolution Topography Synthesis},
+    year      = {2009},
+    doi       = {10.1029/2008GC002332},
+    shorthand = {GMRT},
+    addendum  = {Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines.},
+    annote    = {The ground beneath the front page's network draws three steps of depth, at 50, 100, and 200 m, and three steps of height, at 150, 400, and 800 m, from closed rings traced off GMRT's grid across a box from 74.4 to 65.5 degrees west and 42.5 to 46.6 degrees north.}
 }
 
 @dataset{statcan2021,

@@ -3,9 +3,10 @@ Pins what the palette's record guarantees, meaning that each description
 documents its own field, that a malformed palette is refused, that every
 color is reachable by one name, that the stylesheet both coverage reports
 take declares every role it reads and sets its text at the contrast the
-palette asks of text, and that the terminal's styles read the palette, write
-no color code where a reader asked for none, and leave a prompt's parts in
-the terminal's own ink.
+palette asks of text, and that the terminal's styles read the palette,
+write no color code where a reader asked for none, and leave a prompt's
+parts in the terminal's own ink, and that the roles every page reads are the
+palette's own.
 """
 
 from io          import StringIO
@@ -873,16 +874,16 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     } == {}
 
 
-def test_the_series_leave_out_the_state_colors():
+def test_the_roles_every_page_reads_are_the_palettes_own():
     """
-    Asserts the series open on Toronto and never reach Eureka or Apricot,
-    which mark a warning and a failure, so no series is colored like an
-    alarm.
+    Asserts the roles the theme reads on every page are the pairs and the
+    shown ramp steps the palette's roles carry, as the palette's file writes
+    them.
     """
-    series = Palette.shipped().series
+    roles = Palette.shipped().roles
 
-    assert series[0] == "toronto"
-    assert {"apricot", "eureka"}.isdisjoint(series)
+    assert roles.paged.keys() == {"pairs", "shown"}
+    assert roles.paged.items() <= roles.model_dump().items()
 
 
 @mark.parametrize(
@@ -938,19 +939,16 @@ def test_an_ink_reads_each_color_it_names_from_the_palette(ink: Ink, style: Styl
     assert ink.style(Palette.shipped()) == style
 
 
-def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
+def test_the_series_leave_out_the_state_colors():
     """
-    Asserts the ramp step the title's letters take mixes as Toronto Mid does
-    and keeps half its chroma, the color `docs/assets/title.svg` fills its
-    letters with.
+    Asserts the series open on Toronto and never reach Eureka or Apricot,
+    which mark a warning and a failure, so no series is colored like an
+    alarm.
     """
-    ramp = Palette.shipped().ramps["toronto"]
+    series = Palette.shipped().series
 
-    assert (
-        ramp["haze"].share,
-        ramp["haze"].toward
-    ) == (ramp["mid"].share, ramp["mid"].toward)
-    assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)
+    assert series[0] == "toronto"
+    assert {"apricot", "eureka"}.isdisjoint(series)
 
 
 @mark.parametrize(
@@ -1006,6 +1004,21 @@ def test_a_console_writes_color_codes_to_a_color_terminal_alone(
     )
 
     assert bool(findall(r"\x1b\[[0-9;]*[34]8;", console.file.getvalue())) == colored
+
+
+def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
+    """
+    Asserts the ramp step the title's letters take mixes as Toronto Mid does
+    and keeps half its chroma, the color `docs/assets/title.svg` fills its
+    letters with.
+    """
+    ramp = Palette.shipped().ramps["toronto"]
+
+    assert (
+        ramp["haze"].share,
+        ramp["haze"].toward
+    ) == (ramp["mid"].share, ramp["mid"].toward)
+    assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)
 
 
 def test_the_translucent_roles_gather_every_role_laid_over_its_ground():

@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, nextTick }      from 'vue'
 import { renderToString }   from 'vue/server-renderer'
 
-import { LanesTrace }              from '../../../../../theme/components/gauges/lanes/trace.ts'
+import { LanesTrace }              from '../../../../../theme/components/gauges/lanes/trace.tsx'
 import { newReading }              from '../../../../common/gauges/lanes.ts'
 import { frames, measuring, test } from '../../../../common/harness/mounting.ts'
 
@@ -30,7 +30,7 @@ describe('the route traced once its parts are measured', () => {
     measuring()
     const { plate, reading } = traced()
     const route              = reading.route.value
-    expect([plate.findAll('.tm-lanes-lit').length, plate.findAll('.tm-lanes-round').length])
+    expect([plate.findAll('[data-lit]').length, plate.findAll('[data-round]').length])
       .toStrictEqual([route.links.length, route.seats.length])
   })
 
@@ -49,8 +49,9 @@ describe('the dot tracing the route', () => {
     measuring()
     const { plate } = traced()
     await nextTick()
-    expect([plate.find('[data-part="look"]').attributes('style'), plate.find('.tm-lanes-dot').classes()])
-      .toStrictEqual([expect.stringContaining('stroke-dashoffset: 0'), ['tm-lanes-dot', 'tm-lanes-plain']])
+    const dot = plate.find('[data-dot]')
+    expect([plate.find('[data-part="look"]').attributes('style'), dot.attributes('data-tone'), dot.attributes('data-moving')])
+      .toStrictEqual([expect.stringContaining('stroke-dashoffset: 0'), 'plain', undefined])
   })
 
   test('runs the dot down the route once seen, drawing in what it has passed', async () => {
@@ -59,9 +60,9 @@ describe('the dot tracing the route', () => {
     reading.see()
     frames(0.4)
     await nextTick()
-    const dot = plate.find('.tm-lanes-dot')
-    expect([dot.classes(), dot.attributes('transform'), reading.run.playing.value]).toStrictEqual([
-      expect.arrayContaining(['tm-lanes-moving']),
+    const dot = plate.find('[data-dot]')
+    expect([dot.attributes('data-moving'), dot.attributes('transform'), reading.run.playing.value]).toStrictEqual([
+      '',
       expect.stringMatching(/^translate\(/u),
       true
     ])
@@ -75,7 +76,7 @@ describe('the dot tracing the route', () => {
     reading.take('differs')
     await nextTick()
     await nextTick()
-    expect([plate.findAll('.tm-lanes-round').length, reading.run.travelled.value > 0])
+    expect([plate.findAll('[data-round]').length, reading.run.travelled.value > 0])
       .toStrictEqual([8, true])
   })
 
@@ -87,7 +88,7 @@ describe('the dot’s tone and the held mark on the trace', () => {
     const { plate, reading } = traced()
     reading.run.travelled.value = reading.run.course.value.reaches('refresh') - 1
     await nextTick()
-    expect(plate.find('.tm-lanes-dot').classes()).toContain('tm-lanes-yes')
+    expect(plate.find('[data-dot]').attributes('data-tone')).toBe('yes')
   })
 
   test('dims every part a held mark leaves out', async () => {
@@ -95,7 +96,7 @@ describe('the dot’s tone and the held mark on the trace', () => {
     const { plate, reading } = traced()
     reading.hold({ seat: 'look' })
     await nextTick()
-    expect([plate.find('[data-part="look"]').classes(), plate.find('[data-part="small"]').classes()])
-      .toStrictEqual([expect.arrayContaining(['tm-lanes-in']), expect.not.arrayContaining(['tm-lanes-in'])])
+    expect([plate.find('[data-part="look"]').attributes('data-in'), plate.find('[data-part="small"]').attributes('data-in')])
+      .toStrictEqual(['', undefined])
   })
 })
