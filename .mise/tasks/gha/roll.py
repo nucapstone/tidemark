@@ -18,7 +18,7 @@ released one, skipping each step an earlier run already took.
 """
 
 from cyclopts          import App, Parameter
-from datetime          import date, datetime, timedelta
+from datetime          import date
 from itertools         import chain
 from operator          import attrgetter
 from packaging.version import Version
@@ -31,7 +31,7 @@ from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
 from drafts.lint               import Body
-from tidemark.storage.releases import Asset, Compared, Pack, Release
+from tidemark.storage.releases import Asset, Compared, Milestone, Pack, Release
 from tidemark.storage.store    import Fingerprint, Store
 
 type Refreshing = Annotated[
@@ -100,56 +100,6 @@ class Description(BaseModel, extra="forbid", frozen=True):
                 f"{' and '.join(map(str, seeded))}, so mise run gha:roll sent nothing. "
                 "Rewrite each and run it again."
             )
-
-
-class Milestone(BaseModel, extra="ignore", frozen=True):
-    """
-    One milestone as GitHub's REST API describes it.
-    """
-
-    description : str | None
-    due_on      : datetime | None
-    number      : int
-    title       : str
-
-    @property
-    def due(self) -> date | None:
-        """
-        Reads the calendar date of `due_on`, the one part of it GitHub
-        keeps.
-        """
-        return self.due_on and self.due_on.date()
-
-    @property
-    def following(self) -> date | None:
-        """
-        Dates the day a week after the milestone's due date, where it has
-        one.
-        """
-        return self.due and self.due + timedelta(weeks=1)
-
-    @property
-    def line(self) -> Version:
-        """
-        Reads the version the title names, which orders the milestones, so
-        `0.10` follows `0.9` and `1.0.1` follows `1.0`.
-        """
-        return Version(self.title)
-
-    @property
-    def successor(self) -> str:
-        """
-        Names the next minor release's milestone, such as `0.5` after `0.4`.
-        """
-        return f"{self.line.major}.{self.line.minor + 1}"
-
-    @property
-    def version(self) -> str:
-        """
-        Names the release the milestone ships by padding its title to three
-        parts, such as `0.4.0` for `0.4` and `1.0.1` for `1.0.1`.
-        """
-        return f"{self.line.major}.{self.line.minor}.{self.line.micro}"
 
 
 class Item(BaseModel, extra="ignore", frozen=True):
@@ -247,10 +197,9 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
                         command that sent nothing.
         """
         milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
-        if not milestones:
+        if (released := Milestone.earliest(milestones)) is None:
             raise SystemExit(f"No milestone is open, so mise run {task} sent nothing.")
 
-        released = min(milestones, key=attrgetter("line"))
         if not (releases := ListedRelease.tagged(released.version)):
             raise SystemExit(
                 f"No release carries {released.version}, so mise run {task} sent "

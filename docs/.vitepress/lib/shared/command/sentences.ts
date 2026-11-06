@@ -77,6 +77,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Empty the data', subcommand: 'tidemark clean' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
   { name: 'Copy the example pass', subcommand: 'tidemark excerpt' },
+  { name: 'Fetch the coastline', subcommand: 'tidemark fetch coast' },
   { name: 'Fetch the geoid', subcommand: 'tidemark fetch geoid' },
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
@@ -163,6 +164,11 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { flag: '--check', off: 'Copy', on: 'Check', turns: true }, ' ', { lead: 'the pass the heights page draws' },
     { flag: '--check', off: ' from', on: ' against', turns: false }, ' the samples the fetch kept',
     { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark fetch coast': [
+    { lead: 'Fetch' }, { flag: '--refresh', off: ' the', on: ' the newest', turns: true },
+    ' OpenStreetMap coastline osmdata derives, cut to the box around every gauge',
+    { flag: '--refresh', off: '', on: ', replacing the cut held', turns: false }, '.'
   ],
   'tidemark fetch gauges': [
     { lead: 'Fetch' }, { flag: '--refresh', off: ' the newest water levels', on: ' the whole series', turns: true },

@@ -179,7 +179,7 @@ class Example(BaseModel, extra="forbid"):
             },
 
             "samples": {
-                "coast"    : kept["distance_to_coast"].round(1).to_list(),
+                "coast"    : kept["coastline_distance"].round(1).to_list(),
                 "cross"    : kept["cross_track_distance"].round(1).to_list(),
                 "distance" : kept["distance"].round(1).to_list(),
                 "east"     : east.round(1).tolist(),

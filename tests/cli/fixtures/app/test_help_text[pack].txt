@@ -5,6 +5,7 @@ release carries, one for each source and one for each SWOT file, in data/packs/,
 each file under its path below data/, in the order of those paths and with no   
 time, owner, or group of its own:                                               
 
+ • coast.tar.zst, the cut of the OpenStreetMap coastline beside its manifest    
  • coops.tar.zst, every NOAA station's manifest, months, and recorded monthly   
    means                                                                        
  • erddap.tar.zst, every gauge's manifest and ranges the NERACOOS ERDDAP serves 
