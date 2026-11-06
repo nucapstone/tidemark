@@ -42,11 +42,13 @@ class Bullet(BaseModel, extra="forbid", frozen=True):
         """
         Tells whether every path the bullet names is a test or an
         instruction file, meaning a Markdown file or anything under
-        `.claude/docs/` or `.claude/skills/`, rather than code a change
-        ships.
+        `.claude/docs/`, `.claude/rules/`, or `.claude/skills/`, rather than
+        code a change ships.
         """
         return all(
-            path.startswith(("tests/", ".claude/docs/", ".claude/skills/"))
+            path.startswith(
+                ("tests/", ".claude/docs/", ".claude/rules/", ".claude/skills/")
+            )
             or "/tests/" in path
             or path.endswith(".md")
             for path in self.paths

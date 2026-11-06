@@ -15,7 +15,7 @@ from pathlib      import Path
 from pytest       import fixture, mark, param
 from shutil       import rmtree
 
-FOLDERS = ["agents", "hooks", "rules", "skills"]
+FOLDERS = ["agents", "hooks", "skills"]
 PIECES  = sorted([*FOLDERS, "settings.json"])
 
 
@@ -47,14 +47,14 @@ class Layout:
     def checkout(self, parent: str = "worktrees", slug: str = "24-slug") -> Path:
         """
         Lays a checkout out beneath `parent`, carrying the `.claude` pieces
-        the task links beside the `CLAUDE.md` it leaves out.
+        the task links beside the `CLAUDE.md` and the `rules` it leaves out.
 
         Args:
             parent : The name of the directory the checkout sits in.
             slug   : The name of the checkout's own directory.
         """
         claude = self.root / parent / slug / ".claude"
-        for piece in FOLDERS:
+        for piece in (*FOLDERS, "rules"):
             (claude / piece).mkdir(exist_ok=True, parents=True)
 
         for name in ("CLAUDE.md", "settings.json"):

@@ -8,7 +8,7 @@ You are removing a completed issue's worktree and local branch from the `tidemar
 
 The user's standing definition governs this skill, wherein *"when I say cleanup, I mean delete the worktree and local branch."* Cleanup runs only after a PR has merged to `main`, so the local branch's work already lives on `main` as the squash commit and the local ref is safe to force-delete. Milestone closing and remote-branch housekeeping remain separate concerns and stay out of this skill unless the user folds them in.
 
-Any prose this skill produces is a report to the user rather than a published artifact, so it follows `.claude/docs/writing-style.md` → Talking to the User.
+Any prose this skill produces is a report to the user rather than a published artifact, so it follows `.claude/rules/writing-style.md` → Talking to the User.
 
 The gates run adversarially, treating every claim about state (*the merge having landed, the worktree being clean*) as unproven until the matching check confirms it, because claim and reality diverge exactly when a force-delete is most dangerous.
 

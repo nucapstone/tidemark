@@ -117,7 +117,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 |---|---|
 | One `App` | `app = App(...)` in `cli/__init__.py` is the whole interface, and `[project.scripts]` points `tidemark` at `tidemark.cli:app` |
 | An operation is a command | An operation a reader reproduces from the command line is a typed function registered through `app.command`, and a task under `.mise/tasks/` runs `tidemark <verb> <noun>` rather than a bare script path |
-| The docstring is the help | cyclopts renders a command's docstring summary and each parameter's description as the help text, the description sitting in the `Args` block or in `Parameter(help=...)` as `code-comments.md` sets out, so the help follows from the source |
+| The docstring is the help | cyclopts renders a command's docstring summary and each parameter's description as the help text, the description sitting in the `Args` block or in `Parameter(help=...)` as `.claude/rules/code-comments.md` sets out, so the help follows from the source |
 | Names run verb then noun | `tidemark fetch swot`, `tidemark fetch gauges`, with a command group per verb where several nouns share it, per `taxonomy.md` |
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `datetime` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |
 | Output takes one look | A command prints through the `Screen` that `screen()` in `tidemark.cli.screen` opens over the app's two consoles, which `tidemark.identity.terminal` draws in the styles `Terminal` declares. A step a reader waits on draws its bar there on an interactive terminal alone, the log lines written meanwhile showing beneath it and printing in order on the error console once it clears, a command opening worker processes opens them through `pool()` in `tidemark.identity.logs` so each worker's warnings and log records show beneath the bar as the command's own do, a notice and a failure each print as one line opening on a status word in the gutter, the failure on the error console beside its fixed remedy, and a command that writes a file closes on a ledger of what it wrote, each count under a named column with no unit word beside it. A pipe, a file, and `TERM=dumb` read plain text and `NO_COLOR` takes the color out of what a terminal reads, since nothing forces color on, and a command writes files only under `data/`, the paths the package ships, and `~/.netrc`, which `tidemark login` writes |
@@ -240,7 +240,7 @@ class Station(BaseModel, use_attribute_docstrings=True):
 
 ## Docstrings and Comments
 
-Every comment and docstring rule lives at `code-comments.md`, and after a change every comment in the file is re-read and either folded into the docstring or deleted if it only restates the code.
+Every comment and docstring rule lives at `.claude/rules/code-comments.md`, and after a change every comment in the file is re-read and either folded into the docstring or deleted if it only restates the code.
 
 ---
 
@@ -304,7 +304,7 @@ Access calls live inside the fetch tasks and the loaders, never inside an analys
 ## Reproducibility in Code
 
 - A function using randomness takes a seed explicitly and passes it to whatever consumes it, never leaving it to global state
-- A function never reads a path a task did not produce, never writes outside `docs/pages/figures/` and the paths the README names, and never depends on the working directory being anything other than the repository root
+- A function never reads a path a task did not produce, never writes outside `docs/pages/figures/` and the paths **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** names, and never depends on the working directory being anything other than the repository root
 - **Never silence warnings or noisy logs one by one.** An enumerated `warnings.filterwarnings(message=...)` list or a loop over `logging` loggers is out, and the cause is addressed by installing the dependency the warning names, passing the argument it needs, or using the tool's documented setting, with a noise source that has no clean fix left as normal framework output
 
 ```python

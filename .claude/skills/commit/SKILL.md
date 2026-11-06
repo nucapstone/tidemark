@@ -6,7 +6,7 @@ argument-hint: "[optional scope hint]"
 
 You are creating a git commit for the `tidemark` project. If a scope hint is provided: **$ARGUMENTS**
 
-The commit subject and body follow `.claude/docs/writing-style.md`, and any prose addressed to the user follows that file's Talking to the User section.
+The commit subject and body follow `.claude/rules/writing-style.md`, and any prose addressed to the user follows that file's Talking to the User section.
 
 The message checks run adversarially, presuming the draft cites a forbidden path, overruns a bullet's word budget, or pads the bullet count until the pre-flight and the bullet audit prove otherwise.
 
@@ -14,7 +14,7 @@ The message checks run adversarially, presuming the draft cites a forbidden path
 
 Do not commit without explicit user approval, because the user reviews all work on `tidemark` before it lands in git. Draft the commit message and the list of files to stage, then present the full plan to the user and wait for approval before running `git add` or `git commit`, since staging ahead of approval is itself overreach per `CLAUDE.md` → Agent Authorization.
 
-The one exception is a commit `/build --no-user` invokes, meaning the build's own commit once every round through its Step 13b is complete and each revision its Step 14a lands. There, the plan still renders as the message and the commit runs without the modal wherever `.cache/build/<issue>.json` in the worktree names `"mode": "no-user"`. The `<issue>` in that path is the number leading the branch that `git branch --show-current` prints. A commit the user asks for by typing `/commit` keeps its modal in every mode. A push and every other write to GitHub keep their approval under either.
+The one exception is a commit `/build --no-user` invokes, meaning the build's own commit once every round through its Step 13b is complete, and each revision a fresh builder lands under its `--revise`. There, the plan still renders as the message and the commit runs without the modal wherever `.cache/build/<issue>.json` in the worktree names `"mode": "no-user"`. The `<issue>` in that path is the number leading the branch that `git branch --show-current` prints. A commit the user asks for by typing `/commit` keeps its modal in every mode. A push and every other write to GitHub keep their approval under either.
 
 ## Rules
 
@@ -40,7 +40,7 @@ type(scope): concise description of the change
 
 ### Git Commands
 
-- Inside this skill's own sequence, never use `git -C` and never chain the git commands with `&&`, so `cd` into the worktree first and run `git add` and `git commit` as separate sequential commands whose status is read one at a time, whereas the worktree recipes in `.claude/docs/git-workflow.md` carry `-C .bare` by design
+- Inside this skill's own sequence, never use `git -C` and never chain the git commands with `&&`, so `cd` into the worktree first and run `git add` and `git commit` as separate sequential commands whose status is read one at a time, whereas the worktree recipes in `.claude/docs/git-workflow.md` carry `-C .bare` by design. Where a shell's directory resets between calls, as a subagent's does, each of those commands opens on `cd <worktree> &&`, so a hook reads the directory the command runs in
 - Always pass the commit message through a single-quoted HEREDOC (*`-m "$(cat <<'EOF' ... EOF)"`*), even for title-only commits. Never pass the message inline with `git commit -m "..."`, because a double-quoted shell string treats backticks as command substitution and any backtick in the title or body (*`` `load_station` ``, `` `DataFrame` ``, file paths, type names*) would trigger an injection or silently strip to empty. The HEREDOC's `'EOF'` quoting preserves backticks literally
 - Never stage a file under `data/`, a notebook, a credential, or a scratch file, per `.claude/docs/reproducibility.md`, and read the untracked list for a figure under `docs/pages/figures/` a page embeds, because the figure sits untracked until it is added
 - Never add a `Co-Authored-By` line to the commit message
