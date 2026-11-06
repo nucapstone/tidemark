@@ -72,8 +72,10 @@ const facts = (visual: Stamped, built: Provenance): VNode[] => fieldsOf(built, v
   if (each.word === 'Commit') {
     return row(each.word, <a class={PARTS.commit()} href={each.href} title={each.title}>{each.label}</a>)
   }
-  if (each.word === 'Release') return row(each.word, chip(each.label, 'release', each.href))
-  return row(each.word, ...visual.data.map(datum => chip(datum, 'file', blobOf(built, datum), sourced(markOf(datum)))))
+  if (each.word === 'Data') {
+    return row(each.word, ...visual.data.map(datum => chip(datum, 'file', blobOf(built, datum), sourced(markOf(datum)))))
+  }
+  return row(each.word, chip(each.label, 'release', each.href))
 })
 
 /**

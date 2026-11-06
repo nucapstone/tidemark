@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }       from '@vue/test-utils'
-import { describe, expect, vi }       from 'vitest'
-import { defineComponent, h, inject } from 'vue'
+import { flushPromises, mount }                  from '@vue/test-utils'
+import { describe, expect, onTestFinished, vi } from 'vitest'
+import { defineComponent, h, inject }            from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {}, params: {} as Record<string, string>, provenance: undefined as unknown, sidebar: {} }))
 
@@ -39,7 +39,7 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   return { opening: (name: string) => h(Stood, { name }) }
 })
 
-import { DURATIONS }           from '@tidemark/kit/drawing'
+import { DURATIONS }                          from '@tidemark/kit/drawing'
 import {
   LIFTED,
   describedAs,
@@ -48,11 +48,11 @@ import {
   partNameOf,
   titlesOf
 } from '../../../../lib/shared/sandbox/cabinet.ts'
-import type { Replayed }       from '../../../../lib/shared/sandbox/replay.ts'
-import { Cabinet }             from '../../../../theme/components/sandbox/cabinet.tsx'
-import { after, asking, test } from '../../../common/harness/mounting.ts'
-import { built, listed }       from '../../../common/sandbox/built.ts'
-import { SIDEBAR }             from '../../../common/site/sidebar.ts'
+import type { Replayed }                      from '../../../../lib/shared/sandbox/replay.ts'
+import { Cabinet }                            from '../../../../theme/components/sandbox/cabinet.tsx'
+import { after, asking, test }                from '../../../common/harness/mounting.ts'
+import { DRAFTING, PUBLISHED, built, listed } from '../../../common/sandbox/built.ts'
+import { SIDEBAR }                            from '../../../common/site/sidebar.ts'
 
 Object.assign(site, { provenance: built, sidebar: SIDEBAR })
 
@@ -173,6 +173,19 @@ describe('the sandbox’s drawers', () => {
     const rows    = cabinet.findAll('.tm-stack-now [data-row]').slice(-words.length)
     expect([rows.map(row => row.find('[data-word]').text()), rows.map(row => row.find('[data-chip=result]').text())])
       .toStrictEqual([words, chips])
+  })
+})
+
+describe('the release the glass names', () => {
+  test.each([
+    { provenance: DRAFTING,  word: 'Unreleased' },
+    { provenance: PUBLISHED, word: 'Release'    }
+  ])('sets it as one chip beneath the word $word', async ({ provenance, word }) => {
+    site.provenance = provenance
+    onTestFinished(() => { site.provenance = built })
+    const cabinet = await opened(null, 'ring')
+    const row     = cabinet.findAll('.tm-stack-now [data-row]').find(each => each.find('[data-word]').text() === word)!
+    expect(row.findAll('[data-chip=release]').map(chip => chip.text())).toStrictEqual([DRAFTING.unreleased])
   })
 })
 

@@ -1,9 +1,9 @@
 import path from 'node:path'
 
-import { closure }     from '../../../lib/config/lineage.ts'
-import { provenance }  from '../../../lib/config/visuals.ts'
-import { readingData } from '../../../lib/shared/sandbox/schemas.ts'
-import { sidebar }     from '../front/front.ts'
+import { closure }           from '../../../lib/config/lineage.ts'
+import { provenance }        from '../../../lib/config/visuals.ts'
+import { DATA, readingData } from '../../../lib/shared/sandbox/schemas.ts'
+import { sidebar }           from '../front/front.ts'
 
 /**
  * Where the site's build stands, every visual it places among it, the module
@@ -17,6 +17,16 @@ export const { built, scan, weighed } = await provenance(import.meta.url, sideba
  * in the order a reader meets them.
  */
 export const listed = readingData(built.visuals)
+/**
+ * A build at a commit whose version the release `schedule.json` records is
+ * drafted under, which `gha:roll` has not yet published.
+ */
+export const DRAFTING = { ...built, unreleased: DATA['schedule.json'].release }
+/**
+ * A build `gha:roll` runs once it has published the release the commit's
+ * version names.
+ */
+export const PUBLISHED = { ...built, unreleased: null }
 /**
  * The name of each data file the site holds, meaning those `docs:render`
  * writes and the coastline, that the module at the end of `end` reaches
