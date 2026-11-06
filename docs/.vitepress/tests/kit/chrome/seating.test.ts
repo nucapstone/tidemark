@@ -27,8 +27,8 @@ const word = (left: number, top: number): Standing =>
 /**
  * Where a panel opening beside `at` stands in `room`.
  */
-const seat = (at: Standing, made = panel(), room = ROOM): Promise<Seat> =>
-  seated(at, made, seating(room))
+const seat = async (at: Standing, made = panel(), room = ROOM): Promise<Seat> =>
+  seated(at, made, await seating(room))
 
 describe('seating a panel', () => {
   it.each([

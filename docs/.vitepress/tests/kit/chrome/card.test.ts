@@ -51,10 +51,10 @@ const said = (what: string): VNode => h('span', {}, what)
  * Where the card should stand for the mark `stands` measures in a window of the
  * current size, the panel on the page measuring as `stands` says.
  */
-const seatFor = (stands: Stands): Promise<Seat> => seated(
+const seatFor = async (stands: Stands): Promise<Seat> => seated(
   { getBoundingClientRect: () => stands.mark },
   document.querySelector<HTMLElement>('.panel')!,
-  seating({ height: innerHeight, width: innerWidth, x: 0, y: 0 })
+  await seating({ height: innerHeight, width: innerWidth, x: 0, y: 0 })
 )
 
 const standing = (): Stands => ({ mark: new DOMRect(200, 100, 40, 20), panel: new DOMRect(0, 0, 300, 150) })
@@ -161,6 +161,19 @@ const MOVES = [
     to     : new DOMRect(196, 96, 48, 28)
   }
 ]
+
+describe('a card opened before Floating UI has loaded', () => {
+  test('stays hidden until it can be seated', async () => {
+    const stands         = standing()
+    const { card, mark } = hosted(stands)
+    card.open('the words', mark)
+    const opened = card.seated.style.visibility
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    const seat = await seatFor(stands)
+    expect([opened, card.seated.style]).toStrictEqual(['hidden', { left: `${seat.left}px`, top: `${seat.top}px` }])
+  })
+})
 
 describe('where a card sits', () => {
   test.for(OPENINGS)('seats itself beside its mark once $by opens it', async ({ opening }) => {

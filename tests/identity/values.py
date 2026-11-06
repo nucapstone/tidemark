@@ -6,9 +6,10 @@ weight each read a declared step, that no family of the root's properties
 writes over another's name, that the pennant sets each figure in the middle
 of its panel, that the site's stylesheet declares every value and takes
 each duration to a millisecond for a reader who prefers reduced motion,
-that the theme Tailwind builds from clears every default and reads only the
-properties the stylesheet declares, and that each face names the family its
-package serves and the file it ships.
+that the values every page reads are the manifest's own, that the theme
+Tailwind builds from clears every default and reads only the properties the
+stylesheet declares, and that each face names the family its package serves
+and the file it ships.
 """
 
 from collections     import Counter
@@ -302,6 +303,17 @@ def test_the_faces_run_from_the_titles_down_to_the_numerals():
     assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
 
 
+def test_the_manifest_writes_the_query_held_beneath_each_breakpoint():
+    """
+    Asserts `below` writes the width query a widget's script reads, under
+    each breakpoint's width in rems, and no breakpoint goes without one.
+    """
+    assert SHIPPED.model_dump()["below"] == SHIPPED.below
+    assert SHIPPED.below["40"] == "(width < 40rem)"
+    assert SHIPPED.below["60"] == "(width < 60rem)"
+    assert len(SHIPPED.below) == len(SHIPPED.breakpoints)
+
+
 @mark.parametrize(
     "kind, css",
     [
@@ -329,17 +341,6 @@ def test_each_face_names_the_file_carrying_its_family(kind: str):
     assert TTFont(face.file)["name"].getBestFamilyName() == face.family
 
 
-def test_the_manifest_writes_the_query_held_beneath_each_breakpoint():
-    """
-    Asserts `below` writes the width query a widget's script reads, under
-    each breakpoint's width in rems, and no breakpoint goes without one.
-    """
-    assert SHIPPED.model_dump()["below"] == SHIPPED.below
-    assert SHIPPED.below["40"] == "(width < 40rem)"
-    assert SHIPPED.below["60"] == "(width < 60rem)"
-    assert len(SHIPPED.below) == len(SHIPPED.breakpoints)
-
-
 def test_the_root_takes_each_name_from_one_family():
     """
     Asserts no two of the root's families write one name, whose custom
@@ -359,6 +360,14 @@ def test_the_stylesheet_declares_every_value_on_the_root():
     assert findall(r"--tm-([\w\\.-]+):", root) == [
         name.replace(".", "\\.") for name in SHIPPED.properties
     ]
+
+
+def test_the_theme_clears_every_default_before_it_maps_a_value(theme: str):
+    """
+    Asserts the theme opens on clearing every default Tailwind ships inline,
+    so a declared value is the only utility Tailwind builds.
+    """
+    assert theme.startswith("@theme inline {\n  --*: initial;\n")
 
 
 @fixture(scope="module")
@@ -381,12 +390,23 @@ def test_each_figure_advances_as_far_as_the_zero(figure: str, numerals: TTFont):
     assert advances[glyphs[ord(figure)]][0] == advances[glyphs[ord("0")]][0]
 
 
-def test_the_theme_clears_every_default_before_it_maps_a_value(theme: str):
+def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     """
-    Asserts the theme opens on clearing every default Tailwind ships inline,
-    so a declared value is the only utility Tailwind builds.
+    Asserts every custom property the theme reads is one the stylesheet
+    declares, one a widget hands the parts it draws, the count of columns
+    or rows a widget hands its grid, the share of a row a widget's rows have
+    still to slide, or the display face the faces' sheet sets, so no utility
+    reads a value nothing sets.
     """
-    assert theme.startswith("@theme inline {\n  --*: initial;\n")
+    set_elsewhere = [
+        *Values.handed.values(),
+        *Values.counted.values(),
+        "--tm-count", "--tm-slid",
+        *(face.property for _, face in SHIPPED.faces)
+    ]
+    assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
+        name.replace(".", "\\.") for name in SHIPPED.properties
+    } - {name.removeprefix("--tm-") for name in set_elsewhere} == set()
 
 
 @mark.parametrize("ratio", [1, 2])
@@ -412,20 +432,18 @@ def test_each_figure_sits_in_the_middle_of_its_panel(
     assert max(abs(across), abs(down)) * ratio <= 0.5
 
 
-def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
+def test_the_values_every_page_reads_are_the_manifests_own():
     """
-    Asserts every custom property the theme reads is one the stylesheet
-    declares, one a widget hands the parts it draws, the count of columns
-    or rows a widget hands its grid, the share of a row a widget's rows have
-    still to slide, or the display face the faces' sheet sets, so no utility
-    reads a value nothing sets.
+    Asserts each value the theme reads on every page is the one the manifest
+    carries under the same name, a family of them taking only some of its
+    names.
     """
-    set_elsewhere = [
-        *Values.handed.values(),
-        *Values.counted.values(),
-        "--tm-count", "--tm-slid",
-        *(face.property for _, face in SHIPPED.faces)
-    ]
-    assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
-        name.replace(".", "\\.") for name in SHIPPED.properties
-    } - {name.removeprefix("--tm-") for name in set_elsewhere} == set()
+    dumped = SHIPPED.model_dump()
+
+    assert all(
+        value.items() <= dumped[name].items() if isinstance(
+            value,
+            dict
+        ) else value == dumped[name]
+        for name, value in SHIPPED.paged.items()
+    )

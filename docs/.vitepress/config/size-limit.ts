@@ -34,16 +34,18 @@ const built = (files: readonly string[]): string[] => files.map(file => `../dist
 const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
 
 /**
- * The budgets the built site is held to, its theme, its CSS, the entry every
- * page loads, and each page's first load, each `HEADROOM` above what the build
+ * The budgets the built site is held to, its theme, its CSS, the sheet KaTeX
+ * ships, which only a page setting a formula loads, the entry every page
+ * loads, and each page's first load, each `HEADROOM` above what the build
  * weighs, the heaviest page setting the limit every page shares, then the data
  * each visual reads, held gzipped in the chunks holding it.
  */
 export default [
-  { limit: above(51.49), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
-  { limit: above(53), name: 'CSS', path: built(['assets/**/*.css']) },
-  { limit: above(117.47), name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(311.57), name: `The first load of ${page}`, path: built(files) })),
+  { limit: above(35.89), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
+  { limit: above(46.26), name: 'CSS', path: built(['assets/style.*.css']) },
+  { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
+  { limit: above(94.55), name: 'The entry every page loads', path: built(LOADS.entry) },
+  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(277.96), name: `The first load of ${page}`, path: built(files) })),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({

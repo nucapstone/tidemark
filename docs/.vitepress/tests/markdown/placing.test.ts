@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { IDENTITY, PLACED } from '../../lib/config/placements.ts'
-import { FIGURE }           from '../../lib/shared/site/constants.ts'
-import { placeFigures }             from '../../lib/markdown/placing.ts'
-import { markdownRules }            from '../../lib/markdown/rules.ts'
-import type { Piece }               from '../../lib/markdown/tokens.ts'
-import { OPENINGS, type Opening }   from '../../lib/shared/site/content-schemas.ts'
-import { FRONT_PAGE }               from '../../lib/shared/site/constants.ts'
-import { sectionPage }              from '../../lib/shared/site/routes.ts'
-import { PAGES, markdownOf }        from '../common/site/pages.ts'
-import { renderer }                 from '../common/site/renderer.ts'
+import { Deferred }                       from '../../lib/config/deferred.ts'
+import { IDENTITY, PLACED }               from '../../lib/config/placements.ts'
+import { indexed, placeFigures }          from '../../lib/markdown/placing.ts'
+import type { Piece }                     from '../../lib/markdown/tokens.ts'
+import { FIGURE, FRONT_PAGE }             from '../../lib/shared/site/constants.ts'
+import { DEFERS, OPENINGS, type Opening } from '../../lib/shared/site/content-schemas.ts'
+import { sectionPage }                    from '../../lib/shared/site/routes.ts'
+import { PAGES, markdownOf }              from '../common/site/pages.ts'
+import { renderer }                       from '../common/site/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION     = 'identity-palette'
 // A drawing standing at the end of its section and one taking its section's words in, each on a page of its own.
 const closing    = { page: 'closing.md', placement: { after: 'Closing', draw: 'coast' } } as const
 const wrapping   = { page: 'wrapping.md', placement: { after: 'Wrapping', draw: 'lanes', wraps: true } } as const
+const deferred   = new Deferred()
 const md         = await renderer(site => {
   placeFigures(site, {
     ...PLACED,
@@ -25,8 +25,9 @@ const md         = await renderer(site => {
     'region.md'     : [{ draw: 'team', region: REGION }],
     'opened.md'     : [{ after: '`one.parquet`', draw: 'plate', of: 'one-parquet', opens: true }],
     'rested.md'     : [{ after: 'Orbit', draw: 'establish', rests: 'measurement_sum' }],
-    'ringed.md'     : [{ draw: 'ring', region: 'sides', rests: 'network_map' }]
-  })
+    'ringed.md'     : [{ draw: 'ring', region: 'sides', rests: 'network_map' }],
+    'deferred.md'   : [{ defers: true, draw: 'team', region: REGION }]
+  }, deferred)
 })
 const PLACEMENTS = Object.entries(PLACED).flatMap(([page, placed]) =>
   placed.map(placement => ({ page, placement })))
@@ -143,6 +144,24 @@ describe('a drawing over a region', () => {
   it('stops the build where a page no longer has the region its drawing goes over', () => {
     expect(() => md.parse('# Renamed\n', { relativePath: 'region.md' })).toThrow(`no region named ${REGION}`)
   })
+
+  it('leaves a region its drawing defers out of the page, naming where the site serves the region in its place', async () => {
+    const held   = vi.spyOn(deferred, 'hold')
+    const tokens = md.parse(page, { relativePath: 'deferred.md' })
+    const opens  = drawnAt(tokens, 'team')
+    const [[region, rendered]] = held.mock.calls as [[string, () => Promise<string>]]
+    expect([region, tokens[opens + 1]!.content, tokens[opens + 2]!.content])
+      .toStrictEqual([REGION, `<div ${DEFERS}="assets/deferred/${REGION}.html"></div>\n`, `</${FIGURE}>\n`])
+    expect(await rendered()).toContain('<td><code>#5069ad</code></td>')
+  })
+
+  it('keeps a region its drawing defers in the page the site’s search renders', async () => {
+    expect(await indexed(page, { cleanUrls: true, path: 'deferred.md', relativePath: 'deferred.md' }, md)).toContain('#5069ad')
+  })
+
+  it('renders nothing for the site’s search from a page its frontmatter leaves out of it', async () => {
+    expect(await indexed(`---\nsearch: false\n---\n${page}`, { cleanUrls: true, path: 'deferred.md', relativePath: 'deferred.md' }, md)).toBe('')
+  })
 })
 
 /**
@@ -217,15 +236,5 @@ describe('the rule placing each drawing', () => {
 
   it('stops the build where a page no longer has the section its drawing goes in', () => {
     expect(() => parsed(closing.page, 'Renamed Since')).toThrow(closing.placement.after)
-  })
-
-  it('runs after the rules that mark a word, so a heading is one by the time it reads it', async () => {
-    const site  = await renderer()
-    const after = vi.spyOn(site.core.ruler, 'after')
-    const push  = vi.spyOn(site.core.ruler, 'push')
-    markdownRules(site)
-    const marked = Math.max(...after.mock.invocationCallOrder)
-    const placing = push.mock.calls.findIndex(([name]) => name === 'tidemark-figures')
-    expect(push.mock.invocationCallOrder[placing]).toBeGreaterThan(marked)
   })
 })

@@ -10,6 +10,7 @@ import {
   Teleport,
   Transition,
   type VNode,
+  onMounted,
   reactive,
   ref,
   shallowRef,
@@ -17,8 +18,8 @@ import {
   watch
 } from 'vue'
 
-import { flag }                                      from '../drawing/svg.ts'
-import { type Seat, type Standing, seated, seating } from './seating.ts'
+import { flag }                                                     from '../drawing/svg.ts'
+import { type Placing, type Seat, type Standing, seated, seating } from './seating.ts'
 
 type Mark = HTMLElement | SVGElement
 
@@ -29,7 +30,7 @@ type Seated = {
   id           : string
   ref          : Ref<HTMLElement | undefined>
   role         : string
-  style        : { left: string, top: string }
+  style        : { left: string, top: string, visibility?: 'hidden' }
 }
 
 /**
@@ -63,7 +64,7 @@ export class Card<T> {
   readonly #measured = reactive(useElementBounding(this.panel))
   readonly #reached  = reactive(useElementBounding(this.mark))
   readonly #room     = useRoom()
-  readonly #placing  = seating(this.#room)
+  readonly #placing  = shallowRef<Placing>()
   readonly #shutting : ReturnType<typeof useTimeoutFn>
   /**
    * The mark as Floating UI reads it, through the bounds last measured.
@@ -87,11 +88,12 @@ export class Card<T> {
       this.#measured.update()
     }, { flush: 'post' })
     watch(
-      [this.panel, this.#reached, () => this.#measured.width, () => this.#measured.height, this.#room],
+      [this.panel, this.#placing, this.#reached, () => this.#measured.width, () => this.#measured.height, this.#room],
       () => { void this.#seat() },
       { flush: 'post' }
     )
     useEventListener(this.mark, 'transitionend', () => { this.#reached.update() })
+    onMounted(async () => { this.#placing.value = await seating(this.#room) })
   }
 
   /**
@@ -105,7 +107,8 @@ export class Card<T> {
   /**
    * What the panel element takes, so the card lays it on the card surface,
    * measures it, seats it, and names it, which a caller merges with its own
-   * class through `mergeProps`.
+   * class through `mergeProps`. A panel opened before Floating UI has loaded
+   * is hidden until it can be seated.
    */
   get seated(): Seated {
     const { above, left, top } = this.seat.value
@@ -115,7 +118,7 @@ export class Card<T> {
       id           : this.id,
       ref          : this.panel,
       role         : 'tooltip',
-      style        : { left: `${left}px`, top: `${top}px` }
+      style        : { left: `${left}px`, top: `${top}px`, ...this.#placing.value ? {} : { visibility: 'hidden' } }
     }
   }
 
@@ -156,8 +159,8 @@ export class Card<T> {
    * task, before the window paints the panel where it stood.
    */
   async #seat(): Promise<void> {
-    const panel = this.panel.value
-    if (panel) this.seat.value = await seated(this.#standing, panel, this.#placing)
+    const [panel, placing] = [this.panel.value, this.#placing.value]
+    if (panel && placing) this.seat.value = await seated(this.#standing, panel, placing)
   }
 
   /**

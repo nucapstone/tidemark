@@ -58,8 +58,8 @@ const settled = async (named: string): Promise<VueWrapper> => {
 beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 }))) })
 
 describe('what the openings load on every page', () => {
-  it('reaches no page-only drawing or its data through a static import, only the palette every page shares', () => {
-    expect(staticData('theme/components/openings/openings.tsx')).toStrictEqual(['palette.json'])
+  it('reaches no page-only drawing or its data through a static import, only the palette’s roles every page shares', () => {
+    expect(staticData('theme/components/openings/openings.tsx')).toStrictEqual(['roles.json'])
   })
 })
 

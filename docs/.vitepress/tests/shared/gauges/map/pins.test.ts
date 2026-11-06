@@ -18,8 +18,8 @@ describe('the glyph the key draws for each mark', () => {
     expect(keyMark('anchor')).not.toContain('data-retired')
   })
 
-  it('reaches the palette and the stations alone, never the coastline, so the glyph loads without the map', () => {
-    expect(staticData('lib/shared/gauges/map/pins.ts')).toStrictEqual(['palette.json', 'stations.json'])
+  it('reaches the palette, its roles, and the stations alone, never the coastline, so the glyph loads without the map', () => {
+    expect(staticData('lib/shared/gauges/map/pins.ts')).toStrictEqual(['palette.json', 'roles.json', 'stations.json'])
   })
 
   it('gives every mark the key names a shape of its own, so the three read apart', () => {

@@ -1,13 +1,20 @@
-import type { MarkdownRenderer } from 'vitepress'
+import type { MarkdownEnv, MarkdownRenderer } from 'vitepress'
 
+import { DEFERRED, type Deferred }      from '../config/deferred.ts'
 import { PLACED }                       from '../config/placements.ts'
 import { FIGURE }                       from '../shared/site/constants.ts'
-import type { Placement }               from '../shared/site/content-schemas.ts'
+import { DEFERS, type Placement }       from '../shared/site/content-schemas.ts'
 import { CAPTION }                      from './citing.ts'
 import { drawingOf }                    from './embedding.ts'
 import { type Core, htmlBlock, marker } from './tokens.ts'
 
 type Tokens = Core['tokens']
+
+/**
+ * What the site's search renders a page under, which keeps every region a
+ * page defers in the words it indexes.
+ */
+const INDEXED = 'tidemarkIndexed'
 
 /**
  * Where a section's own words end, which is at the next heading or at the
@@ -35,12 +42,23 @@ function fenced(tokens: Tokens, opens: number, ends: number, fence: string): num
     index > at && token.type === list.type.replace('open', 'close') && token.level === list.level) + 1
 }
 
-function place(state: Core, placement: Placement): void {
+/**
+ * Sets the drawing `placement` names into the page `state` holds, and where
+ * the placement defers its region and the page is not rendered for the site's
+ * search, holds the region's markup through `defer` and leaves in its place an
+ * empty block naming where the site serves it.
+ */
+function place(state: Core, placement: Placement, defer: (region: string, words: Tokens) => string): void {
   const tag     = (content: string): Tokens[number] => htmlBlock(state, content)
   const resting = placement.rests === undefined ? -1 : restingAt(state.tokens, placement.rests)
   if (resting !== -1) state.tokens.splice(resting, 3)
   const caption = resting === -1 ? [] : captionOf(state.tokens, placement.rests!)
-  const { ends, from, wraps } = spanOf(state.tokens, placement, resting)
+  const { ends: spanned, from, wraps } = spanOf(state.tokens, placement, resting)
+  const deferring = placement.defers && !state.env?.[INDEXED]
+  if (deferring) {
+    state.tokens.splice(from, 0, tag(`<div ${DEFERS}="${defer(placement.region, state.tokens.splice(from, spanned - from))}"></div>\n`))
+  }
+  const ends = deferring ? from + 1 : spanned
   const named = placement.of === undefined ? '' : ` of="${placement.of}"`
   if (!wraps) {
     state.tokens.splice(ends, 0, tag(`<${FIGURE} name="${placement.draw}"${named} />\n`), ...caption)
@@ -103,27 +121,52 @@ function spanOf(
 }
 
 /**
+ * The lines of the page `state` holds that `words` were parsed from, from the
+ * first line of the first through the last line of the last.
+ */
+const sourceOf = (state: Core, words: Tokens): string => {
+  const lines = words.flatMap(word => word.map ?? [])
+  return state.src.split('\n').slice(Math.min(...lines), Math.max(...lines)).join('\n')
+}
+
+/**
  * Puts each page's drawings inside the sections the prose for them sits in, so
  * a reader meets each having just read what it is for rather than before. A
  * drawing that wraps its section's words takes them in as its own, which is
  * how it sets them beside itself, and a drawing over a region takes the
  * region's table in the same way. Where the page also embeds the frame a
  * drawing opens on, the drawing draws that frame, so the image's paragraph is
- * dropped, and a drawing in a section stands where the frame stood. The page
- * itself carries no tag, which is what keeps it plain Markdown wherever it is
- * read.
+ * dropped, and a drawing in a section stands where the frame stood. A region
+ * a placement defers is held in `deferred`, which renders its lines apart once
+ * the build serves them as a file of their own, unless the page is rendered
+ * for the site's search, which indexes the region with the rest of the page.
+ * The page itself carries no tag, which is what keeps it plain Markdown
+ * wherever it is read.
  *
  * Args:
- *   md     : The renderer VitePress builds for the site.
- *   placed : Each page's drawings, under the page.
+ *   md       : The renderer VitePress builds for the site.
+ *   placed   : Each page's drawings, under the page.
+ *   deferred : Where the markup of each region a placement defers is held.
  *
  * Raises:
  *   Error: Where a page names a section or a region it no longer has, since a
  *     drawing with nowhere to go would otherwise vanish without a word.
  */
-export function placeFigures(md: MarkdownRenderer, placed = PLACED): void {
+export function placeFigures(md: MarkdownRenderer, placed = PLACED, deferred: Deferred = DEFERRED): void {
   md.core.ruler.push('tidemark-figures', state => {
-    for (const placement of placed[state.env?.relativePath as string] ?? []) place(state, placement)
+    for (const placement of placed[state.env?.relativePath as string] ?? []) {
+      place(state, placement, (region, words) => deferred.hold(region, () => md.renderAsync(sourceOf(state, words), { path: state.env.path })))
+    }
     return true
   })
+}
+
+/**
+ * Renders the page `source` for the site's search through `md` with every
+ * region a page defers kept in, and as nothing where the page's frontmatter
+ * leaves it out of the search, as VitePress renders a page for it.
+ */
+export async function indexed(source: string, env: MarkdownEnv, md: MarkdownRenderer): Promise<string> {
+  const html = await md.renderAsync(source, Object.assign(env, { [INDEXED]: true }))
+  return env.frontmatter?.search === false ? '' : html
 }

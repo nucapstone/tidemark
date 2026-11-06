@@ -19,7 +19,7 @@ from pydantic            import (
     AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
     PositiveInt, computed_field, model_validator
 )
-from typing import Annotated, ClassVar, Literal, NamedTuple, Self
+from typing import Annotated, Any, ClassVar, Literal, NamedTuple, Self
 
 from tidemark.identity.schemas import Palette, Percent
 
@@ -1482,6 +1482,25 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             {f"time-{name}": f"{ms}ms" for name, ms in self.durations},
             {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
         ]
+
+    @property
+    def paged(self) -> dict[str, Any]:
+        """
+        Dumps the values the site's theme reads on every page in place of
+        the manifest, meaning the glide, each duration and pause, the timing
+        functions `properties` writes for the glide and the half cosine,
+        and the size of a mark beside how much of the ground a half swath
+        covers.
+        """
+        return self.model_dump(
+            include = {
+                "durations"  : True,
+                "glide"      : True,
+                "pauses"     : True,
+                "properties" : {"glide", "sine"},
+                "shapes"     : {"half", "mark"}
+            }
+        )
 
     @property
     def scales(self) -> dict[str, tuple[str, list[float]]]:
