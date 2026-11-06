@@ -126,8 +126,61 @@ const Series  = defineAsyncComponent(async () => (await import('../identity/seri
  * each widget of that page is.
  */
 const Title   = defineAsyncComponent(async () => (await import('../identity/title/title.tsx')).Title)
+/**
+ * The Van de Casteele diagram, loaded only on the page on the water moving
+ * between the readings, the one page that sets it.
+ */
+const VanDeCasteele = defineAsyncComponent(async () => (await import('../studies/water/water.tsx')).VanDeCasteele)
+/**
+ * What more passes do, loaded only on the page taking the sources together.
+ */
+const PassAveraging = defineAsyncComponent(async () => (await import('../studies/averaging/averaging.tsx')).PassAveraging)
+/**
+ * The four sources on one line, loaded only on the page that sets them side
+ * by side, since it reads the page's own table.
+ */
+const FourSources = defineAsyncComponent(async () => (await import('../studies/sources/sources.tsx')).FourSources)
+/**
+ * The known shape across a swath, loaded only on the satellite's page, since
+ * it carries the coast and the passes it draws.
+ */
+const SwathShape = defineAsyncComponent(async () => (await import('../studies/swath/swath.tsx')).SwathShape)
+/**
+ * The anchors a target shares a pass with, loaded only on the schedule page,
+ * since it carries the pass schedule.
+ */
+const AnchorLattice = defineAsyncComponent(async () => (await import('../schedule/lattice/lattice.tsx')).AnchorLattice)
+/**
+ * A wrong height against the water, loaded only on the installed height's
+ * page.
+ */
+const WrongHeight = defineAsyncComponent(async () => (await import('../studies/height/height.tsx')).WrongHeight)
+/**
+ * The air the sound travels through, loaded only on the gauge's page.
+ */
+const SoundAir = defineAsyncComponent(async () => (await import('../studies/gauge/gauge.tsx')).SoundAir)
+/**
+ * The CO-OPS throttle as a live toy fetch, loaded only on the series page.
+ */
+const CoopsThrottle = defineAsyncComponent(async () => (await import('../gauges/throttle/throttle.tsx')).CoopsThrottle)
+/**
+ * The search for an Unsmoothed window, loaded only on the SWOT page, since it
+ * carries the coast and the pass schedule.
+ */
+const WindowSearch = defineAsyncComponent(async () => (await import('../swot/window/window.tsx')).WindowSearch)
+/**
+ * The level holding each column of the samples table, loaded only on the SWOT
+ * page, the one page that sets the table out.
+ */
+const LevelHeld = defineAsyncComponent(async () => (await import('../tables/held.tsx')).LevelHeld)
+/**
+ * What a change of a setting recomputes, loaded only on the analysis graph's
+ * page, since it lays the graph out through dagre.
+ */
+const KeyRecompute = defineAsyncComponent(async () => (await import('../analysis/keys.tsx')).KeyRecompute)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
+  averaging       : () => <PassAveraging />,
   cadence         : ways.cadence,
   calendar        : ({ words }) => <Calendar>{{ default: words }}</Calendar>,
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
@@ -138,28 +191,38 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
   establish       : () => <loaded.EstablishZ />,
   faces           : ({ words }) => <Faces>{{ default: words }}</Faces>,
+  'four-sources'  : () => <FourSources />,
   flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
   graph           : () => <loaded.AnalysisGraph />,
+  held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
   install         : () => <loaded.InstallTerminal />,
   keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
   kit             : ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,
+  lattice         : () => <AnchorLattice />,
   lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
   offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
   pass            : () => <PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
+  recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,
   series          : () => <Series />,
+  sound           : () => <SoundAir />,
   sources         : ({ at }) => sources(at),
+  swath           : () => <SwathShape />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
+  throttle        : () => <CoopsThrottle />,
+  tides           : () => <VanDeCasteele />,
   title           : () => <Title />,
-  'two-ways'      : ways.twoWays
+  'two-ways'      : ways.twoWays,
+  window          : () => <WindowSearch />,
+  'wrong-height'  : () => <WrongHeight />
 }
 
 /**

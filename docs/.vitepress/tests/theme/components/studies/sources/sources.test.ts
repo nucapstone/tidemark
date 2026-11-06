@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+import { DOMWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
+import { nextTick }         from 'vue'
+
+import { FourSources } from '../../../../../theme/components/studies/sources/sources.tsx'
+import { Equation }    from '../../../../../theme/components/studies/sources/terms.tsx'
+import { test }        from '../../../../common/harness/mounting.ts'
+
+const NAMES = ['Water moving', 'The satellite', 'The gauge', 'The sensor height']
+
+/**
+ * The page's table of the four sources under its title, each cell naming its
+ * row, an anchor in the first cell of each row.
+ */
+function paged(): void {
+  const rows = NAMES.map((name, at) => `<tr><td>${at + 1}</td><td><a id="r${at}">${name}</a></td><td>shows ${at}</td><td>handles ${at}</td><td>studies ${at}</td></tr>`)
+  document.body.innerHTML = `<div class="vp-doc"><h1>Errors</h1><table><thead><tr><th></th><th>Source</th><th>Shows</th><th>Handles</th><th>Studies</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+}
+
+/**
+ * The faders on a page carrying the table.
+ */
+function shown() {
+  paged()
+  return mount(FourSources, { attachTo: document.body })
+}
+
+describe('the four faders', () => {
+  test('name each source on its tab from the page’s table, the water held at first', async () => {
+    const widget = shown()
+    await nextTick()
+    const tabs   = widget.findAll('button')
+    expect([tabs.map(tab => tab.text()), tabs.map(tab => tab.attributes('aria-pressed'))])
+      .toStrictEqual([NAMES, ['false', 'false', 'false', 'true']])
+  })
+
+  test('hold the source whose tab is pressed, setting its words on the card', async () => {
+    const widget = shown()
+    await widget.findAll('button')[2]!.trigger('click')
+    expect([widget.findAll('button')[2]!.attributes('aria-pressed'), widget.text()]).toStrictEqual(['true', expect.stringContaining('handles 2')])
+  })
+
+  test('copy the table’s cells onto the card without the ids the table keeps', () => {
+    const widget = shown()
+    expect(widget.findAll('[id^="r"]')).toHaveLength(0)
+  })
+
+  test('raise a source as its knob moves, holding it and drawing its share on the chart', async () => {
+    const widget = shown()
+    const lines  = widget.findAll('svg.tr path').length
+    await widget.findAll('[role=slider]')[1]!.trigger('keydown', { key: 'End' })
+    expect([widget.findAll('button')[1]!.attributes('aria-pressed'), widget.findAll('svg.tr path').length]).toStrictEqual(['true', lines + 1])
+  })
+
+  test('raise a source to where a pointer presses its track', async () => {
+    const widget = shown()
+    const track  = widget.findAll('[role=slider]')[0]!.element.parentElement!
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 40))
+    track.setPointerCapture = () => null
+    await new DOMWrapper(track).trigger('pointerdown', { button: 0, clientX: 100, pointerId: 1 })
+    expect(widget.findAll('[role=slider]')[0]!.attributes('aria-valuetext')).toBe('50 percent of its share')
+  })
+
+  test('draw nothing on the card on a page carrying no table', () => {
+    const widget = mount(FourSources, { attachTo: document.body })
+    expect(widget.findAll('button').map(tab => tab.text())).toStrictEqual(['', '', '', ''])
+  })
+})
+
+describe('the equation the faders light', () => {
+  test('sets every letter in full where none is lit, centered', () => {
+    const widget = mount(Equation)
+    expect([widget.findAll('.opacity-45'), widget.classes('justify-center')]).toStrictEqual([[], true])
+  })
+
+  test('sets back every letter but those lit, from the column’s left edge', () => {
+    const widget = mount(Equation, { props: { lit: ['d'], start: true } })
+    expect([widget.findAll('.opacity-45').length, widget.classes('justify-start')]).toStrictEqual([4, true])
+  })
+})

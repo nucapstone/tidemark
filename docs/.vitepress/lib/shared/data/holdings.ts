@@ -18,12 +18,14 @@ export interface Code {
 
 /**
  * One column of a table the project keeps, meaning its name, what it holds,
- * and the service that fills it wherever the table's schema names one.
+ * the service that fills it wherever the table's schema names one, and how a
+ * granule of each level holds it wherever the schema says.
  */
 export interface Column {
   holds   : string
   name    : string
   filled? : string
+  held?   : { l2?: string, l3?: string }
 }
 
 /**

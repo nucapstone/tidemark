@@ -12,8 +12,14 @@
         {
             "files" : [
                 "**/kit/**/*.tsx", "**/theme/components/**/*.tsx",
-                "**/theme/shared/*.tsx", "**/theme/components/heights/parts.ts",
-                "**/lib/markdown/citing.ts", "**/lib/markdown/swatch.ts",
+                "**/theme/shared/*.tsx",
+                "**/theme/components/gauges/throttle/painter.ts",
+                "**/theme/components/heights/parts.ts",
+                "**/theme/components/schedule/lattice/holding.ts",
+                "**/theme/components/studies/sources/shapes.ts",
+                "**/theme/components/swot/window/parts.ts",
+                "**/lib/markdown/citing.ts",
+                "**/lib/markdown/swatch.ts",
                 "**/lib/shared/offset/*.ts"
             ],
             "rules" : {

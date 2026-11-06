@@ -608,6 +608,32 @@ def test_the_passes_set_out_the_one_samples_table_without_a_heading():
     ).table
 
 
+@mark.parametrize(
+    ("name", "held"),
+    [
+        param("cycle_number", {"l2": "attribute", "l3": "attribute"}, id="attribute"),
+        param("calibration", {"l3": "variable"}, id="variable"),
+        param("dac", {"l2": "expert", "l3": "variable"}, id="expert"),
+        param("ssh_karin_quality", {"l2": "band"}, id="band"),
+        param("file", None, id="read")
+    ]
+)
+def test_the_samples_columns_name_how_each_level_holds_them(
+    name : str,
+    held : dict[str, str] | None
+):
+    """
+    Asserts each column of the samples table names how a granule of each
+    level holds its value, as the schema declares it, and a column the read
+    writes on every row names none.
+    """
+    [column] = [one for one in Columns(
+        model = SampleSchema
+    ).listed if one["name"] == name]
+
+    assert column.get("held") == held
+
+
 def test_the_series_columns_set_the_means_under_their_own_file():
     """
     Asserts the gauge series' columns open on the series' own table, then

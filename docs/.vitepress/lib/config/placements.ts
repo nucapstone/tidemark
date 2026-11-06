@@ -24,6 +24,11 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
+  [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
+  [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
+  [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
+  [sectionPage('studies', 'water')]      : [{ after: 'Its Measured Size', draw: 'tides' }],
+  [sectionPage('data', 'swot')]          : [{ after: 'Finding the Window', draw: 'window' }, { draw: 'held', region: 'tables-passes' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
 
@@ -34,7 +39,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('data', 'series')]: [
     { draw: 'flags', region: 'flags'                         },
+    { after: 'The CO-OPS Throttle', draw: 'throttle'           },
     { after: 'The Ranges on Disk', draw: 'lanes', wraps: true }
+  ],
+
+  [sectionPage('studies', 'errors')]: [
+    { after: 'The Four Error Sources',      draw: 'four-sources' },
+    { after: 'Taking the Sources Together', draw: 'averaging'    }
   ],
 
   [sectionPage('data', 'stations')]: [
@@ -52,13 +63,15 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('methods', 'graph')]: [
     { after: 'Declaring a Step',    draw: 'graph'    },
+    { after: "Each Step's Key",     draw: 'recompute' },
     { after: 'Checking Each Table', draw: 'promises' }
   ],
 
   [sectionPage('methods', 'schedule')]: [
     { draw: 'calendar', region: 'schedule-looks'                       },
     { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' },
-    { draw: 'rail',     region: 'tables-schedule'                      }
+    { draw: 'rail',     region: 'tables-schedule'                      },
+    { after: 'One Pass Number Alone', draw: 'lattice'                       }
   ],
 
   [FRONT_PAGE]: [

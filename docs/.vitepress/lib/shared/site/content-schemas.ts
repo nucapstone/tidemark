@@ -116,5 +116,6 @@ export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail'
+  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail', 'tides', 'averaging',
+  'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute'
 ] as const

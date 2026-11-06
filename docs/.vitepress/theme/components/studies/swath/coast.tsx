@@ -1,0 +1,86 @@
+import { Reach } from '@tidemark/kit/chrome'
+import { useSettled } from '@tidemark/kit/motion'
+import { type ComputedRef, type Ref, type VNode, ref, shallowRef } from 'vue'
+
+import { PLATE as RING } from '../../../../lib/shared/schedule/ring.ts'
+import { PLATE } from '../common/plate.tsx'
+import { BUSIEST, COVERED, type Covered, type Seat, holding } from './passes.ts'
+import { PINS, TRACKS, boxOf } from './plan.ts'
+import type { Shape } from './settings.tsx'
+
+/**
+ * The plan of the coast from above: the pass held and the gauges it covers,
+ * every covering track pressable, the gauge a reader points at, the sizes of
+ * the known shape, and the box the plan frames the pass in, eased from one
+ * pass to the next.
+ */
+export interface Coast {
+  framed  : ComputedRef<[number, number, number, number]>
+  number  : Ref<number>
+  pass    : ComputedRef<Covered>
+  picture : ComputedRef<number>
+  reached : Reach<Seat | null>
+  shape   : Shape
+}
+
+/**
+ * Holds the plan `across` wide and `tall` high, opening on the pass most
+ * gauges share, the gauges framed in what the controls covering its `foot`
+ * leave showing.
+ */
+export function useCoast(across: ComputedRef<number>, { foot, tall }: { foot: ComputedRef<number>, tall: ComputedRef<number> }): Coast {
+  const number = ref(BUSIEST)
+  const framed = useSettled((): [number, number, number, number] => {
+    const shown = tall.value - foot.value
+    const [x, y, wide, down] = boxOf(number.value, across.value / shown)
+    return [x, y, wide, down * tall.value / shown]
+  })
+  const shape = { curve: ref(-0.45), left: ref(0.45), right: ref(-0.3), tilt: ref(0.7) }
+  return { framed, number, pass: holding(number), picture: tall, reached: new Reach<Seat | null>(shallowRef(null)), shape }
+}
+
+/**
+ * The plan itself, `wide` across, with the strips `painted` draws at the
+ * plan's zoom beneath the shore, the tracks, and the gauges.
+ */
+export function coastOf(coast: Coast, wide: number, painted: (zoom: number) => VNode[]): VNode {
+  const { framed, number, pass, picture, reached } = coast
+  const box  = framed.value
+  const zoom = wide / box[2]
+  return (
+    <div class={PLATE.frame()}>
+      <svg aria-label={`The swath of pass ${number.value} over the coast, tinted by the known shape`} class={['tr', PLATE.drawing()]} height={picture.value} role='img' viewBox={box.join(' ')} width={wide}>
+        <rect class='fill-sunken' height={box[3]} width={box[2]} x={box[0]} y={box[1]} />
+        {painted(zoom)}
+        <path class='tr-land stroke-none' d={RING.shore} />
+        <path class='pen-muted-shown' d={RING.shore} stroke-width={0.6 / zoom} />
+        {COVERED.map(one => (
+          <g class='group/track cursor-pointer' data-track={one.number} onClick={() => { number.value = one.number }}>
+            <path d={TRACKS.get(one.number)!} fill='none' pointer-events='stroke' stroke='transparent' stroke-width={16 / zoom} />
+            <path class={one.number === number.value ? 'pen-ink' : 'pen-muted-shown dash-dotted group-hover/track:stroke-ink'} d={TRACKS.get(one.number)!} stroke-width={(one.number === number.value ? 2 : 1) / zoom} />
+          </g>
+        ))}
+        {pass.value.seats.map(seat => {
+          const [x, y] = RING.place(seat.place)
+          return (
+            <g
+              class='cursor-pointer'
+              data-seat=''
+              onPointerenter={() => { reached.hold(seat) }}
+              onPointerleave={reached.release}
+              transform={`translate(${x} ${y}) scale(${1 / zoom})`}
+            >
+              <circle fill='none' pointer-events='all' r={11} />
+              <g innerHTML={PINS.get(seat.place.station)!} />
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
+
+/**
+ * The line on the drawing's face.
+ */
+export const REAL = 'The coast, the tracks, and the gauges are real. The sizes of the shape are illustrative, not measured.'

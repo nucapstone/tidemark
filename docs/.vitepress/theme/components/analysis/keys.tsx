@@ -1,0 +1,155 @@
+import { Choice } from '@tidemark/kit/controls'
+import { type VNode, computed, defineComponent, shallowRef } from 'vue'
+
+import * as analysis from '../../../lib/shared/analysis/graph.ts'
+import { COLUMNS, LOOK, useColumn, useLayout } from '../../shared/drawn.tsx'
+
+/**
+ * The steps no key covers, as Each Step's Key names them, written here since the
+ * page's prose is the only place that names them.
+ */
+const EVERY_RUN: ReadonlySet<string> = new Set(['catalog', 'geoid', 'gnss', 'parts', 'samples'])
+
+/**
+ * Every step a key covers, in an order a run can take them, each after
+ * everything it reads.
+ */
+const ORDER = analysis.STEPS
+  .map(step => step.name)
+  .filter(name => !EVERY_RUN.has(name))
+  .toSorted((one, two) => analysis.above(one).size - analysis.above(two).size || one.localeCompare(two))
+
+/** One change since the first run, by its name and the keyed steps it reaches. */
+interface Changed {
+  name    : string
+  reaches : ReadonlySet<string>
+}
+
+/**
+ * What the reader can say changed since the first run, each with the keyed
+ * steps it reaches: a setting enters the key of each step reading the
+ * settings, new passes reach every step built on the parts, and the key covers
+ * every Python file of the package.
+ */
+const CHOICES: readonly Changed[] = [
+  { name: 'Nothing', reaches: new Set() },
+  { name: 'A setting', reaches: new Set(['heights', 'selection']) },
+  { name: 'New passes', reaches: analysis.below('parts') },
+  { name: 'A Python file', reaches: new Set(ORDER) }
+]
+
+/**
+ * The drawing's places. A step that computes stands `tall`, one read back is a
+ * `sliver`, and the two runs stand `across` apart.
+ */
+const LAYOUT = {
+  narrow : { across: COLUMNS.narrow, column: 120, pad: 12, top: 58, tall: 24, sliver: 4, gap: 4 },
+  wide   : { across: COLUMNS.wide, column: 200, pad: 16, top: 58, tall: 24, sliver: 4, gap: 4 }
+} as const
+
+type Layout = (typeof LAYOUT)[keyof typeof LAYOUT]
+
+/** One keyed step on the two runs: whether it computes, where it stands on each, and how tall it stands on the next. */
+interface Placed {
+  computes : boolean
+  first    : number
+  height   : number
+  name     : string
+  next     : number
+}
+
+const SKETCH = 'Each step that computes is drawn one block long, which is illustrative, not measured. The five steps no key covers compute on every run and are left out. The steps that read a setting are named by hand.'
+
+const TWEEN = 'duration-settle ease-glide motion-safe:transition-[y,height,transform,opacity,d]'
+const NAMED = 'fill-ink font-numerals text-11 uppercase tracking-0.1'
+const COMPUTES = 'fill-toronto-shown/25 stroke-toronto-shown stroke-1.5'
+
+/**
+ * Where each keyed step stands on the two runs after a change reaching
+ * `reaches`, the next run stacking each step's block or sliver after the last.
+ */
+const placedOf = (reaches: ReadonlySet<string>, { gap, sliver, tall, top }: Layout): Placed[] => {
+  let next = top
+  return ORDER.map((name, index) => {
+    const computes = reaches.has(name)
+    const height   = computes ? tall : sliver
+    const at       = { computes, first: top + index * (tall + gap), height, name, next }
+    next += height + gap
+    return at
+  })
+}
+
+/**
+ * The two runs side by side, every keyed step a block on the first, a block or
+ * a sliver on the next, and a ribbon joining each across the two.
+ */
+const drawingOf = ({ across, column, gap, pad, tall, top }: Layout, placed: readonly Placed[]): VNode => {
+  const [left, right] = [pad, across - pad - column]
+  const middle  = across / 2
+  const counted = placed.filter(one => one.computes).length
+  const ends    = placed.at(-1)!
+  return (
+    <svg aria-label={`The first run computes all ${ORDER.length} keyed steps, and the next run computes ${counted} and reads the rest back`} class={LOOK.drawing()} role='img' viewBox={`0 0 ${across} ${top + ORDER.length * (tall + gap) + pad + 4}`}>
+      <text class={LOOK.label()} x={left} y={24}>First run</text>
+      <text class={LOOK.value()} x={left} y={44}>{`${ORDER.length} compute`}</text>
+      <text class={LOOK.label()} x={right} y={24}>Next run</text>
+      <text class={LOOK.value()} x={right} y={44}>{`${counted} compute`}</text>
+      {placed.map(({ computes, first, height, next }) => (
+        <path
+          class={[TWEEN, computes ? 'fill-toronto-shown/25' : 'fill-ink/6']}
+          style={{ d: `path('M${left + column} ${first} C${middle} ${first} ${middle} ${next} ${right} ${next} V${next + height} C${middle} ${next + height} ${middle} ${first + tall} ${left + column} ${first + tall} Z')` }}
+        />
+      ))}
+      {placed.map(({ first, name }) => [
+        <rect class={COMPUTES} height={tall} rx={3} width={column} x={left} y={first} />,
+        <text class={NAMED} dy='0.35em' x={left + 8} y={first + tall / 2}>{name}</text>
+      ])}
+      {placed.map(({ computes, height, name, next }) => [
+        <rect class={[TWEEN, computes ? COMPUTES : 'fill-quiet/50 stroke-none']} height={height} rx={computes ? 3 : 2} width={column} x={right} y={next} />,
+        <text class={[TWEEN, NAMED, computes ? 'opacity-100' : 'opacity-0']} dy='0.35em' style={{ transform: `translateY(${next + tall / 2}px)` }} x={right + 8} y={0}>{name}</text>
+      ])}
+      <text class={[TWEEN, LOOK.label()]} style={{ transform: `translateY(${ends.next + ends.height + 18}px)` }} x={right} y={0}>{`${ORDER.length - counted} read back`}</text>
+    </svg>
+  )
+}
+
+/**
+ * The choices of what changed since the first run, one pressed at a time.
+ */
+const choicesOf = (choice: Choice<Changed>): VNode => (
+  <div class='flex flex-wrap items-center gap-8'>
+    <span class='caps text-quiet'>Then change</span>
+    <div aria-label='What changed since the first run' class='contents' {...choice.group}>
+      {CHOICES.map(changed => (
+        <label class={LOOK.press()} {...choice.option(changed)}>{choice.radio(changed)}{changed.name}</label>
+      ))}
+    </div>
+  </div>
+)
+
+/**
+ * The first run computes every keyed step, a full column of blocks. Beside it
+ * the next run, after what the reader says changed: a step the change reaches
+ * keeps its block, and a step read back shrinks to a sliver, so the next run's
+ * length is how much the change cost. Ribbons join each step across the two
+ * runs.
+ */
+export const KeyRecompute = defineComponent({
+  name: 'KeyRecompute',
+
+  setup() {
+    const { box, narrow } = useColumn()
+    const picked = shallowRef(CHOICES[1]!)
+    const choice = new Choice(picked, CHOICES)
+    const layout = useLayout(LAYOUT, narrow)
+    const placed = computed(() => placedOf(picked.value.reaches, layout.value))
+
+    return (): VNode => (
+      <figure class={LOOK.base()} ref={box}>
+        {choicesOf(choice)}
+        <div class={LOOK.plate()}>{drawingOf(layout.value, placed.value)}</div>
+        <p class={LOOK.sketch()}>{SKETCH}</p>
+      </figure>
+    )
+  }
+})
