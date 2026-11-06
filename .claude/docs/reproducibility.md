@@ -13,7 +13,7 @@ tidemark/
 ├── .github/            Workflows, the action manifest, the label registry, the release-notes
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
-│   ├── README.md       About, aims, quickstart, development, the site's sections, attribution
+│   ├── README.md       About, one row per page of the site, attribution
 │   └── CONTRIBUTING.md The path a change takes from issue to weekly release
 ├── .gitattributes      Checks every text file out with LF line endings, and marks
 │                       each lockfile generated so a diff collapses it
@@ -161,17 +161,13 @@ A sample cleansed of anything the stakeholder has not cleared may be committed u
 
 ## The README
 
-The README carries the quick hits a reader needs before cloning, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
+The README carries the opening a reader needs and a table of the site's pages, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
-2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them, each claim resting on a study carrying its footnote per `.github/CONTRIBUTING.md` → Citing a Study
-3. **Quickstart**, meaning mise's own installer for each shell, labeled by platform, followed by the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond a terminal, then a link to the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page for the checks, the login, and the data directory
-4. **Development**, naming `mise verify` and the tasks reached for most, and pointing at `.github/CONTRIBUTING.md` for the workflow and the checks a pull request runs
-5. **Documentation**, one row per section of the site, linking to its overview
-6. **Results**, once the first finding lands, one sentence per finding linking to the site page that presents it, since the figure, the task that reproduces it, and its interpretation live on the site under `writing-style.md` → Results Prose
-7. **Attribution**, citing every data source, the stakeholder, and the instructor
+2. **The Site**, one row per page, in the order the site lists them, each a bold link to the page beside the question it answers, ending on a link to `.github/CONTRIBUTING.md` for the workflow
+3. **Attribution**, citing every data source, the stakeholder, and the instructor
 
-A README instruction is a command a reader pastes, so it is exact. A link from the README into the site takes the deployed address (*`https://tidemark.fyi/reproduce/clone`*), because GitHub shows a relative link to a page's Markdown as that file's source rather than as the page. No row checks such a link, since `site:linkcheck` runs with no network, so renaming a page takes a search of the README for its old address.
+The README carries no install step, since **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives the commands a reader pastes and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names each task. A link from the README into the site takes the deployed address (*`https://tidemark.fyi/reproduce/clone`*), because GitHub shows a relative link to a page's Markdown as that file's source rather than as the page. No row checks such a link, since `site:linkcheck` runs with no network, so renaming a page takes a search of the README for its old address.
 
 ## Never in the Repository
 
@@ -192,8 +188,8 @@ Before a release is called ready, prove it reproduces from nothing:
 1. Clone the repository into a fresh temporary directory outside the workspace
 2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
 3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
-4. Run the block of the README's quickstart that follows mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
-5. Run the data tasks and the subcommands the README names
+4. Run the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
+5. Run each data task and subcommand the change adds
 
 ```bash
 scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
@@ -206,4 +202,4 @@ The runner sets none of the color variables, whereas the agent's shell exports `
 
 `mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
 
-The site suite holds each drawing under `docs/pages/figures/` against the one `mise draw` writes, so a drawing that differs fails `mise verify`. This check runs in `/deliver` before the PR opens and again once the branch is pushed, because a clone that reproduces is what the instructor and the stakeholder both read.
+The site suite holds each drawing under `docs/pages/figures/` against the one `mise draw` writes, so a drawing that differs fails `mise verify`. This check runs once in `/deliver`, before the push, because a clone that reproduces is what the instructor and the stakeholder both read.

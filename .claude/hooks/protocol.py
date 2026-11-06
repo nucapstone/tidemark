@@ -19,7 +19,7 @@ from functools   import cache, cached_property
 from json        import dumps
 from os          import environ
 from pathlib     import Path
-from re          import search
+from re          import fullmatch, search
 from shutil      import rmtree
 from time        import time
 from tomllib     import loads
@@ -113,6 +113,70 @@ class Clear:
         at, previous, title, *_ = (*map(str.strip, lines), "", "", "")
 
         return cls(at=at, previous=previous, title=title)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Form:
+    """
+    The `[form]` table in `advice.toml`, the `scopes` and the `types` a
+    commit subject's prefix takes under the conventional form `/commit`
+    sets out.
+    """
+
+    scopes : tuple[str, ...]
+    types  : tuple[str, ...]
+
+    def advisory(self, message: str | None) -> Verdict:
+        """
+        Builds the advisory naming each part `lacks` names, and an empty
+        verdict where it names none.
+        """
+        return Verdict.naming("form", self.lacks(message), "It lacks")
+
+    def lacks(self, message: str | None) -> list[str]:
+        """
+        Names each part of the form `message` lacks, in the order the
+        message reads, so a title-only message answers for its subject alone
+        and a commit giving no message a hook can read answers for nothing.
+        The opening word of a description counts as capitalized only where
+        it opens on a capital in title case, which leaves an acronym and a
+        backticked name lowercase-clean.
+        """
+        if not message:
+            return []
+
+        subject, _, rest   = message.strip().partition("\n")
+        prefix             = fullmatch(r"(\w+)(?:\((.*)\))?: (.*)", subject)
+        kind, scope, title = prefix.groups() if prefix else ("", None, "")
+        lines              = [line for line in rest.splitlines() if line]
+        bullets            = [line[2:] for line in lines if line.startswith("- ")]
+
+        return [
+            part
+            for part, lacking in (
+                ("a subject opening on `type: ` or `type(scope): `", not prefix),
+                (
+                    "a type from the list `/commit` gives",
+                    prefix and kind not in self.types
+                ),
+                (
+                    "a scope from the list `/commit` gives",
+                    scope and scope not in self.scopes
+                ),
+                (
+                    "a lowercase description after the prefix",
+                    title[:1].isupper() and title.partition(" ")[0].istitle()
+                ),
+                ("a blank line after the subject", rest and not rest.startswith("\n")),
+                ("a hyphen opening each body line", len(bullets) < len(lines)),
+                (
+                    "a capital opening each bullet",
+                    any(bullet[:1].islower() for bullet in bullets)
+                ),
+                ("a second bullet, or a title carrying the lone one", len(lines) == 1)
+            )
+            if lacking
+        ]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -568,6 +632,17 @@ class Verdict:
             details = dict(ChainMap(*(verdict.details for verdict in verdicts)))
         )
 
+    @classmethod
+    def naming(cls, key: str, names: list[str], opening: str) -> Self:
+        """
+        Builds the advisory `key` whose details read `opening` ahead of each
+        of `names`, or an empty verdict where `names` holds none.
+        """
+        return cls(
+            advice  = (key,),
+            details = {key: f"{opening} {', '.join(names)}."}
+        ) if names else cls()
+
     def reply(self, request: Request) -> dict | None:
         """
         Builds the JSON reply Claude Code reads for this verdict under
@@ -606,18 +681,20 @@ class Advice:
     load.
 
     The `context` and `deny` tables hold each advisory's and each denial
-    reason's text by its key, `routes` names the module for each event
-    and tool, `anywhere` holds the rules matched against a whole path
-    wherever it sits, `rules` holds those for a file inside any checkout
-    of the clone, and `workspace` holds those for a file in the untracked
-    material beside a bare clone's worktrees. `scratch` holds the limits
-    `hooks.sweep` reads, and `repeated` lists the advisories a reply carries
-    every time they apply, whether or not the ledger has recorded them.
+    reason's text by its key, `form` holds what a commit message takes,
+    `routes` names the module for each event and tool, `anywhere` holds the
+    rules matched against a whole path wherever it sits, `rules` holds those
+    for a file inside any checkout of the clone, and `workspace` holds those
+    for a file in the untracked material beside a bare clone's worktrees.
+    `scratch` holds the limits `hooks.sweep` reads, and `repeated` lists
+    the advisories a reply carries every time they apply, whether or not the
+    ledger has recorded them.
     """
 
     anywhere  : tuple[Rule, ...]
     context   : dict[str, str]
     deny      : dict[str, str]
+    form      : Form
     routes    : tuple[Route, ...]
     rules     : tuple[Rule, ...]
     scratch   : Scratch
@@ -684,6 +761,7 @@ class Advice:
             )
             for name in ("anywhere", "rules", "workspace")
         }
+        form    = Form(**{key: tuple(each) for key, each in table["form"].items()})
         scratch = Scratch(
             **table["scratch"] | {"builds": tuple(table["scratch"]["builds"])}
         )
@@ -692,6 +770,7 @@ class Advice:
             **table
             | rules
             | {
+                "form"     : form,
                 "repeated" : tuple(table.get("repeated", ())),
                 "routes"   : tuple(Route(**route) for route in table["routes"]),
                 "scratch"  : scratch

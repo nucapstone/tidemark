@@ -7,6 +7,7 @@ run of the steps the package ships recorded in such a clone.
 from common.geodesy  import converting
 from common.granules import revisit
 from common.samples  import surrounding
+from common.tasks    import IDENTITY
 from functools       import partial
 from pathlib         import Path
 from pydantic        import BaseModel
@@ -68,9 +69,4 @@ def cloned(directory: Path, gitignore: Path):
 
     git(["git", "init"])
     git(["git", "add", "--all"])
-    git(
-        [
-            "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",
-            "-c", "user.name=Tidemark", "commit", "--message", "Clone a revision"
-        ]
-    )
+    git(["git", *IDENTITY, "commit", "--message", "Clone a revision"])

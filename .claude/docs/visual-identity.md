@@ -1,6 +1,6 @@
 # Visual Identity
 
-This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the project marks (*🌊 / 🗺️ / 🔭 / ⚓ / 🪢*), the tagline, and the tone. Name styling sits in `writing-style.md` → Name Styling since it governs daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
+This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the project marks (*🌊 / 🗺️ / 🔭 / ⚓ / 🪢*), the tagline, and the tone. Name styling sits in `.claude/rules/writing-style.md` → Name Styling since it governs daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
 
 ## Typography
 

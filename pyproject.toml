@@ -12,6 +12,7 @@ dependencies    = [
     "apache-hamilton",
     "bibtexparser",
     "cyclopts",
+    "docstring-parser",
     "earthaccess",
     "erddapy",
     "loguru",
