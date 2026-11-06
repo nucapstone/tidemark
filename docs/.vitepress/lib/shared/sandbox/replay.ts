@@ -22,7 +22,13 @@ interface Differing {
 }
 
 /**
- * What one replay found, as `site:replay` writes it into `replay.json` beside
+ * The file `site:replay` writes what a replay found into beside the rebuild,
+ * which the sandbox reads at the same address beneath the site's base.
+ */
+export const REPLAY = 'replay.json'
+
+/**
+ * What one replay found, as `site:replay` writes it into `REPLAY` beside
  * the rebuild: the tag it replayed, or none for the working tree, the commit it
  * built, the release whose site it compared the rebuild with, each check, and
  * how the rebuild's files compared with that site's, the release and the

@@ -1,14 +1,14 @@
 import type { DefaultTheme, HeadConfig, TransformContext } from 'vitepress'
 
-import { preloaded }         from '../shared/identity/faces.ts'
-import { PALETTE }           from '../shared/identity/palette.ts'
+import { preloaded }                    from '../shared/identity/faces.ts'
+import { PALETTE }                      from '../shared/identity/palette.ts'
 import { type Card, Cards, TOUCH_ICON } from '../shared/preview/cards.ts'
-import { type Named, named } from '../shared/preview/naming.ts'
-import { PREVIEW }           from '../shared/preview/schemas.ts'
-import { LIFTED }            from '../shared/sandbox/cabinet.ts'
-import type { Provenance }   from '../shared/sandbox/schemas.ts'
-import { FRONT_PAGE }        from '../shared/site/constants.ts'
-import { cardsOf }           from '../shared/visual-cards/frame/shown.ts'
+import { type Named, named }            from '../shared/preview/naming.ts'
+import { PREVIEW }                      from '../shared/preview/schemas.ts'
+import { LIFTED, cardOn }               from '../shared/sandbox/cabinet.ts'
+import type { Provenance }              from '../shared/sandbox/schemas.ts'
+import { FRONT_PAGE }                   from '../shared/site/constants.ts'
+import { cardsOf }                      from '../shared/visual-cards/frame/shown.ts'
 
 /**
  * A page other than the front page as schema.org's `Article`, under its title,
@@ -152,6 +152,19 @@ export class Previews {
       ['link', { href: url, rel: 'canonical' }],
       ['script', { type: 'application/ld+json' }, JSON.stringify(linked)]
     ]
+  }
+
+  /**
+   * Draws the card of the visual whose card stands at `card` under the built
+   * site, beside the stylesheet `built` reads, through the same cache `write`
+   * keeps, reading the stylesheet only where a visual's card stands there.
+   *
+   * Returns:
+   *   The PNG, or `undefined` where no visual's card stands there.
+   */
+  async drawnAt(card: string, built: () => Promise<string>): Promise<Buffer | undefined> {
+    const shown = this.#visuals.entries().find(([key]) => cardOn({ key }) === card)?.[1]
+    return shown && (await this.#cards.drawn(shown, await built())).png
   }
 
   /**

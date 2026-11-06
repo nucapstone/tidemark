@@ -3,8 +3,7 @@ import path from 'node:path'
 import type { Plugin, ResolvedConfig } from 'vite'
 import type { SiteConfig }             from 'vitepress'
 
-import { cardOf }                                 from '../shared/preview/naming.ts'
-import { liftedOn }                               from '../shared/sandbox/cabinet.ts'
+import { cardOn, liftedOn }                       from '../shared/sandbox/cabinet.ts'
 import { DATA, type Visual }                      from '../shared/sandbox/schemas.ts'
 import { RENDERED, type Scanned, closure, drawn } from './lineage.ts'
 
@@ -49,7 +48,7 @@ export function weighing(scan: Scanned, visuals: readonly Visual[], root: string
       const weighed: Weighed = Object.fromEntries(visuals.map(visual => {
         const data   = holding([...closure(scan.graph, drawn(scan, visual.key))].filter(id => held.test(id)))
         const own    = chunks.filter(chunk => drawn(scan, visual.key).includes(chunk.facadeModuleId ?? '')).map(chunk => chunk.fileName)
-        const lifted = visual.data.length > 0 ? [liftedOn(visual).replace(/\.md$/u, '.html'), cardOf(liftedOn(visual))] : []
+        const lifted = visual.data.length > 0 ? [liftedOn(visual).replace(/\.md$/u, '.html'), cardOn(visual)] : []
         const card   = [...closure(scan.graph, scan.carded[visual.key] ?? [])]
           .filter(id => id.endsWith('.json') && configured.has(id)).map(id => path.relative(root, id)).toSorted()
         return [visual.key, { card, data, files: [...new Set([visual.page.replace(/\.md$/u, '.html'), ...own, ...data, ...lifted])] }]

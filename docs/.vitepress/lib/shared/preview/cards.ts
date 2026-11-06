@@ -60,6 +60,23 @@ export class Cards {
   }
 
   /**
+   * Draws `card` as a PNG beside the stylesheet `built`, taking it from the
+   * cache wherever one drawn from the same SVG by the same renderers is held
+   * there and keeping it there otherwise.
+   *
+   * Returns:
+   *   The PNG beside the key the cache holds it under.
+   */
+  async drawn(card: Card, built: string): Promise<{ key: string, png: Buffer }> {
+    const svg  = await card.drawn(this.kit, built)
+    const key  = createHash('sha256').update(svg).update(this.#renderers).digest('hex')
+    const held = await get.info(this.#cache, key)
+    const png  = held ? (await get(this.#cache, key)).data : await preview.rasterized(svg)
+    if (!held) await put(this.#cache, key, png)
+    return { key, png }
+  }
+
+  /**
    * Whether `card` stands in the built site under `outDir`.
    */
   wrote(outDir: string, card: string): boolean {
@@ -82,12 +99,8 @@ export class Cards {
       .map(sheet => fs.readFileSync(path.join(outDir, sheet), 'utf8'))
       .join('\n')
     const kept  = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
-      const svg  = await shown.drawn(this.kit, built)
-      const key  = createHash('sha256').update(svg).update(this.#renderers).digest('hex')
-      const held = await get.info(this.#cache, key)
-      const png  = held ? (await get(this.#cache, key)).data : await preview.rasterized(svg)
-      const file = path.join(outDir, card)
-      if (!held) await put(this.#cache, key, png)
+      const { key, png } = await this.drawn(shown, built)
+      const file         = path.join(outDir, card)
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, png)
       return key

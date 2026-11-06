@@ -1,8 +1,11 @@
+import type { Plugin }                 from 'vite'
 import type { DefaultTheme, PageData } from 'vitepress'
 
 import { LIFTED, SANDBOX_PAGE, nameOf, titlesOf } from '../shared/sandbox/cabinet.ts'
 import { type Visual, readingData, stampedOf }    from '../shared/sandbox/schemas.ts'
+import type { Previews }                          from './head.ts'
 import { type Page, pageData }                    from './page-data.ts'
+import { serving }                                from './serving.ts'
 import { virtualModules }                         from './virtual.ts'
 
 /**
@@ -67,24 +70,33 @@ export const placedModule = (placed: Readonly<Record<string, Readonly<Record<str
 /**
  * The transform the configuration hands VitePress, reading what it adds to
  * each page through `pageData`, beside the plugin serving what it adds to each
- * page holding a visual the sandbox's cabinet draws.
+ * page holding a visual the sandbox's cabinet draws, and the plugin serving
+ * the dev server each card and the replay the cabinet reads, as a build
+ * writes them.
  *
  * Args:
- *   metaUrl : Where the configuration sits.
- *   srcDir  : The folder the site's pages sit in.
- *   sidebar : The sidebar the configuration builds from each page's heading.
- *   visuals : Every visual the site places, which the sandbox's cabinet draws
+ *   metaUrl  : Where the configuration sits.
+ *   srcDir   : The folder the site's pages sit in.
+ *   sidebar  : The sidebar the configuration builds from each page's heading.
+ *   visuals  : Every visual the site places, which the sandbox's cabinet draws
  *     those reading data of.
+ *   previews : The previews the configuration names each page's card through.
  */
 export async function liftedData(
-  metaUrl : string,
-  srcDir  : string,
-  sidebar : DefaultTheme.SidebarMulti,
-  visuals : readonly Visual[]
-): Promise<{ placed: ReturnType<typeof placedModule>, transform: (page: Page) => Partial<PageData> | undefined }> {
+  metaUrl  : string,
+  srcDir   : string,
+  sidebar  : DefaultTheme.SidebarMulti,
+  visuals  : readonly Visual[],
+  previews : Previews
+): Promise<{
+  placed    : ReturnType<typeof placedModule>
+  served    : Plugin
+  transform : (page: Page) => Partial<PageData> | undefined
+}> {
   const adding = await pageData(metaUrl, srcDir, sidebar)
   return {
     placed    : placedModule(placedOf(adding, visuals)),
+    served    : serving(previews, metaUrl),
     transform : page => withLifted(page, adding, visuals, sidebar)
   }
 }

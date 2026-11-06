@@ -1,12 +1,12 @@
 import type { PageData } from 'vitepress'
 
-import { PALETTE, SERIES } from '../identity/palette.ts'
-import { FRONT_PAGE }      from '../site/constants.ts'
-import { SECTIONS }        from '../site/registries.ts'
-import { requireString }   from '../site/require-string.ts'
-import { addressOf }       from '../site/routes.ts'
-import type { Card }       from './cards.ts'
-import { Previewed }       from './preview.ts'
+import { PALETTE, SERIES }   from '../identity/palette.ts'
+import { FRONT_PAGE }        from '../site/constants.ts'
+import { SECTIONS }          from '../site/registries.ts'
+import { requireString }     from '../site/require-string.ts'
+import { addressOf, cardOf } from '../site/routes.ts'
+import type { Card }         from './cards.ts'
+import { Previewed }         from './preview.ts'
 
 /**
  * The card a page names, as its path under the built site, beside what the card
@@ -18,11 +18,6 @@ export interface Named {
   address ?: string
 }
 
-/**
- * The card beside the page built from `relativePath`, under the page's own
- * name.
- */
-export const cardOf = (relativePath: string): string => relativePath.replace(/\.md$/u, '.png')
 /**
  * The card the front page names, which the not-found page names as well.
  */

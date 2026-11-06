@@ -87,3 +87,15 @@ describe('the cache a build keeps', () => {
     expect(Object.keys(await ls(cache))).not.toContain('a card no page names')
   })
 })
+
+describe('the card the dev server draws', () => {
+  test('draws a card once for the dev server, taking it from the cache the build keeps after', async ({ checkout }) => {
+    const { root } = checkout()
+    const cards    = new Cards(path.join(root, 'cache'), KIT)
+    const card     = SHOWN.get('index.png')!
+    const [first, second] = [await cards.drawn(card, ''), await cards.drawn(card, '')]
+    await cards.write(path.join(root, 'dist'), SHOWN)
+    expect([second, fs.readFileSync(path.join(root, 'dist', 'index.png')).equals(first.png)]).toStrictEqual([first, true])
+    expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size)
+  })
+})

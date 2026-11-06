@@ -47,15 +47,6 @@
 /* A box whose drawings each stand as a block running its full width at the drawing's own height. */
 @utility wide-children { & > * { display: block; height: auto; width: 100%; } }
 
-/* A box whose drawings each scale from the width of the column they were drawn for to the box's own,
-   by the zoom the widget hands it, and hold still. */
-@utility zoomed-children {
-  & > * {
-    zoom           : var(--tm-picture-zoom, 1);
-    pointer-events : none;
-  }
-}
-
 /* A stroke that keeps its width on the page however far the drawing around it is scaled. */
 @utility unscaled { vector-effect: non-scaling-stroke; }
 

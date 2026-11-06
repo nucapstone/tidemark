@@ -1,9 +1,9 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { FRONT_PAGE }                     from '../site/constants.ts'
-import { SECTIONS }                       from '../site/registries.ts'
-import { addressOf, fileOf, sectionPage } from '../site/routes.ts'
-import type { Stamped, Visual }           from './schemas.ts'
+import { FRONT_PAGE, SITE_TITLE }                 from '../site/constants.ts'
+import { SECTIONS }                               from '../site/registries.ts'
+import { addressOf, cardOf, fileOf, sectionPage } from '../site/routes.ts'
+import type { Stamped, Visual }                   from './schemas.ts'
 
 /**
  * One drawer of the sandbox's cabinet, holding the visuals that read data on
@@ -37,6 +37,25 @@ export const SANDBOX_ROUTE = sectionPage('reproduce', `sandbox/[${LIFTED}]`)
  * whose folder holds it.
  */
 const partOf = (page: string): string => page === FRONT_PAGE ? FRONT.slug : page.split('/')[0]!
+
+/**
+ * The preview card the page the sandbox builds for one visual names, as its
+ * path under the built site, which also stands as the visual's picture in its
+ * drawer's tray.
+ */
+export const cardOn = (visual: Pick<Visual, 'key'>): string => cardOf(liftedOn(visual))
+
+/**
+ * Describes what a visual's card shows, for a reader who cannot see it.
+ *
+ * Args:
+ *   name   : The name the visual goes by.
+ *   part   : The part of the site it stands in.
+ *   visual : The visual.
+ */
+export const describedAs = (name: string, part: string, visual: Stamped): string =>
+  `${name}, a visual of ${SITE_TITLE}'s ${part} drawn from ${visual.data.join(' and ')}, beside the Earth `
+    + 'at dawn over the Gulf of Maine under the satellite, struck with the commit, the data, and the release it is built from'
 
 /**
  * The visuals the cabinet holds, one drawer for each part of the site holding
@@ -73,6 +92,12 @@ export const nameOf = (visual: Visual, titles: ReadonlyMap<string, string>): str
   visual.section ?? titles.get(visual.page) ?? visual.key
 
 /**
+ * The name of the part of the site a visual stands in.
+ */
+export const partNameOf = (visual: Visual): string =>
+  [FRONT, ...SECTIONS].find(({ slug }) => slug === partOf(visual.page))!.label
+
+/**
  * Where a visual stands, as the part of the site and the page's title, the
  * part alone where the page's title is the part's own.
  *
@@ -81,7 +106,7 @@ export const nameOf = (visual: Visual, titles: ReadonlyMap<string, string>): str
  *   titles : Each page's title, as `titlesOf` reads them.
  */
 export function placeOf(visual: Visual, titles: ReadonlyMap<string, string>): string {
-  const part  = [FRONT, ...SECTIONS].find(({ slug }) => slug === partOf(visual.page))!.label
+  const part  = partNameOf(visual)
   const title = titles.get(visual.page) ?? part
   return title === part ? part : `${part} · ${title}`
 }

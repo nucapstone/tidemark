@@ -1,6 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { nameOf, placeOf, titlesOf }                  from '../../sandbox/cabinet.ts'
+import { nameOf, partNameOf, titlesOf }               from '../../sandbox/cabinet.ts'
 import { type Provenance, type Stamped, readingData } from '../../sandbox/schemas.ts'
 import { DRAWN }                                      from '../drawings/drawn.ts'
 import { VisualCard }                                 from './card.ts'
@@ -34,9 +34,10 @@ export function shownOf(built: Provenance, sidebar: DefaultTheme.SidebarMulti): 
   const titles = titlesOf(sidebar)
   const listed = readingData(built.visuals)
   return listed.map((visual, at) => {
-    const [part, page] = placeOf(visual, titles).split(' · ') as [string, string | undefined]
-    const name         = nameOf(visual, titles)
-    return { at: at + 1, built, name, of: listed.length, page: page === name ? undefined : page, part, visual }
+    const name  = nameOf(visual, titles)
+    const part  = partNameOf(visual)
+    const title = titles.get(visual.page)
+    return { at: at + 1, built, name, of: listed.length, page: title === name || title === part ? undefined : title, part, visual }
   })
 }
 

@@ -34,6 +34,12 @@ export const addressOf = (relativePath: string): string =>
   relativePath.replace(/(^|\/)index\.md$/u, '$1').replace(/\.md$/u, '')
 
 /**
+ * The card beside the page built from `relativePath`, under the page's own
+ * name.
+ */
+export const cardOf = (relativePath: string): string => relativePath.replace(/\.md$/u, '.png')
+
+/**
  * The file a page is built from, relative to the pages folder, from the route
  * a link to it writes, where a folder's route reaches its index.
  */

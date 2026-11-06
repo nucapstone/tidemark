@@ -23,11 +23,12 @@ describe('the cabinet’s drawers', () => {
 
 describe('what the glass names of a visual', () => {
   it.each([
-    { key: 'ring',  name: 'The Coverage Map', place: 'Methods · The Pass Schedule' },
-    { key: 'cycle', name: 'The Network',      place: 'The Front Page'              },
-    { key: 'clone', name: 'Data',             place: 'Data'                        }
-  ])('names $key by its heading or its page, and where it stands', ({ key, name, place }) => {
-    expect([cabinet.nameOf(visual(key), TITLES), cabinet.placeOf(visual(key), TITLES)]).toStrictEqual([name, place])
+    { key: 'ring',  name: 'The Coverage Map', part: 'Methods',        place: 'Methods · The Pass Schedule' },
+    { key: 'cycle', name: 'The Network',      part: 'The Front Page', place: 'The Front Page'              },
+    { key: 'clone', name: 'Data',             part: 'Data',           place: 'Data'                        }
+  ])('names $key by its heading or its page, and where it stands', ({ key, name, part, place }) => {
+    expect([cabinet.nameOf(visual(key), TITLES), cabinet.partNameOf(visual(key)), cabinet.placeOf(visual(key), TITLES)])
+      .toStrictEqual([name, part, place])
   })
 
   it.each([
@@ -35,5 +36,16 @@ describe('what the glass names of a visual', () => {
     { key: 'clone', route: '/data/'                             }
   ])('links $key to its section on its own page', ({ key, route }) => {
     expect(cabinet.routeOf(visual(key))).toBe(route)
+  })
+})
+
+describe('the card of a visual the sandbox lists', () => {
+  it.each(READING)('names the card of $key beside the page the sandbox builds for it', each => {
+    expect(cabinet.cardOn(each)).toBe(cabinet.liftedOn(each).replace(/\.md$/u, '.png'))
+  })
+
+  it.each(READING)('describes $key by its name, the part of the site it stands in, and each file it reads', each => {
+    expect(cabinet.describedAs('The Name', 'The Part', each))
+      .toMatch(new RegExp(`^The Name, a visual of Tidemark's The Part drawn from ${RegExp.escape(each.data.join(' and '))}, beside `, 'u'))
   })
 })

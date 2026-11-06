@@ -4,7 +4,7 @@ import { describe, expect, it, vi }            from 'vitest'
 
 import { Previews, fontPreloads, siteHead } from '../../lib/config/head.ts'
 import { PALETTE }                          from '../../lib/shared/identity/palette.ts'
-import { Cards, TOUCH_ICON }                from '../../lib/shared/preview/cards.ts'
+import { type Card, Cards, TOUCH_ICON }     from '../../lib/shared/preview/cards.ts'
 import { PREVIEW }                          from '../../lib/shared/preview/schemas.ts'
 import { SITE_TITLE }                       from '../../lib/shared/site/constants.ts'
 import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
@@ -183,6 +183,24 @@ describe('the address and the structured data in a page’s head', () => {
     ({ linked, page }) => {
       expect(linkedOf(page)).toStrictEqual(linked)
     })
+})
+
+describe('drawing the card at a visual’s address', () => {
+  const ring  = {} as Card
+  const shown = (): Previews => new Previews(new Cards('', KIT), new Map([['ring', ring]]))
+
+  it('draws the card of the visual whose card stands at an address, through the cards the build writes', async () => {
+    const drawn  = vi.spyOn(Cards.prototype, 'drawn').mockResolvedValue({ key: 'held', png: Buffer.from('card') })
+    const served = await shown().drawnAt('reproduce/sandbox/ring.png', () => Promise.resolve('sheet'))
+    expect([served, drawn.mock.calls]).toStrictEqual([Buffer.from('card'), [[ring, 'sheet']]])
+  })
+
+  it('draws nothing at an address no visual’s card stands at, reading no stylesheet', async () => {
+    const drawn = vi.spyOn(Cards.prototype, 'drawn')
+    const sheet = vi.fn<() => Promise<string>>()
+    expect([await shown().drawnAt('data/stations.png', sheet), drawn.mock.calls.length, sheet.mock.calls.length])
+      .toStrictEqual([undefined, 0, 0])
+  })
 })
 
 describe('writing the cards the pages named', () => {
