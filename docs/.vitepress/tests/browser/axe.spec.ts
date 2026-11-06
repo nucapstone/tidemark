@@ -16,6 +16,8 @@ const built = globSync('**/*.html', {
 for (const name of built.toSorted()) {
   test(name, async ({ page }, info) => {
     await page.goto(`/${name}`, { waitUntil: 'networkidle' })
+    await expect(page.locator('html.dark'), 'the page shows the scheme of its project')
+      .toHaveCount(Number(info.project.name === 'dark'))
     expect(page.frames(), 'axe runs here without its frame testing').toHaveLength(1)
     const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze()
     for (const rule of violations) {

@@ -4,7 +4,7 @@ import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest'
 import ViolationReporter from '../common/browser/reporter.ts'
 import { ANNOTATION }    from '../common/browser/violation.ts'
 
-const CASE = { titlePath: () => ['', 'dark', 'axe.spec.ts', 'index.html'] } as unknown as TestCase
+const CASE = { title: 'index.html', titlePath: () => ['', 'dark', 'axe.spec.ts', 'index.html'] } as unknown as TestCase
 
 /**
  * The result of a test that ended on `status` holding an annotation per line
@@ -21,6 +21,7 @@ describe('ViolationReporter', () => {
   let reporter: ViolationReporter
 
   beforeEach(() => {
+    vi.stubEnv('GITHUB_ACTIONS', '')
     printed  = vi.spyOn(console, 'log').mockReturnValue()
     reporter = new ViolationReporter()
   })
@@ -30,7 +31,7 @@ describe('ViolationReporter', () => {
     ['each violation', ended('failed', ['one', 'two'], 'unused'), ['one', 'two']],
     [
       'a failure no violation explains', ended('timedOut', [], 'too long'),
-      ['dark axe.spec.ts index.html timedOut: too long']
+      ['index.html timedOut in the dark scheme: too long']
     ]
   ])('prints %s', (_shape, result, lines) => {
     reporter.onTestEnd(CASE, result)

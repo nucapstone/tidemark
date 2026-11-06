@@ -25,6 +25,7 @@ const port    = (process.env.TIDEMARK_SITE_PORT ??= await freePort())
 const baseURL = `http://localhost:${port}`
 
 export default defineConfig({
+  forbidOnly    : true,
   fullyParallel : true,
   outputDir     : cacheDir(import.meta.url, 'playwright-test'),
   projects      : SCHEMES.map(

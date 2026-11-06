@@ -1,6 +1,6 @@
 import type { FullConfig, Reporter, Suite, TestCase, TestError, TestResult } from '@playwright/test/reporter'
 
-import { ANNOTATION } from './violation.ts'
+import { ANNOTATION, failureLine } from './violation.ts'
 
 /**
  * Prints each violation and each failure no violation explains, and closes on
@@ -40,7 +40,8 @@ export default class ViolationReporter implements Reporter {
     this.#violations += lines.length
     for (const line of lines) console.log(line)
     if (lines.length === 0 && result.status !== 'passed') {
-      console.log(`${test.titlePath().join(' ').trim()} ${result.status}: ${result.error?.message}`)
+      const [, scheme = ''] = test.titlePath()
+      console.log(failureLine(test.title, scheme, result.status, result.error?.message))
     }
   }
 }
