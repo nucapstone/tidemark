@@ -178,14 +178,15 @@ describe('the sandbox’s drawers', () => {
 
 describe('the release the glass names', () => {
   test.each([
-    { provenance: DRAFTING,  word: 'Unreleased' },
-    { provenance: PUBLISHED, word: 'Release'    }
-  ])('sets it as one chip beneath the word $word', async ({ provenance, word }) => {
+    { link: '/issues?q=',     provenance: DRAFTING,  word: 'Unreleased' },
+    { link: '/releases/tag/', provenance: PUBLISHED, word: 'Release'    }
+  ])('sets it as one chip linking $link beneath the word $word', async ({ link, provenance, word }) => {
     site.provenance = provenance
     onTestFinished(() => { site.provenance = built })
     const cabinet = await opened(null, 'ring')
     const row     = cabinet.findAll('.tm-stack-now [data-row]').find(each => each.find('[data-word]').text() === word)!
-    expect(row.findAll('[data-chip=release]').map(chip => chip.text())).toStrictEqual([DRAFTING.unreleased])
+    expect(row.findAll('[data-chip=release]').map(chip => [chip.text(), chip.attributes('href')]))
+      .toStrictEqual([[DRAFTING.unreleased, expect.stringContaining(link)]])
   })
 })
 
