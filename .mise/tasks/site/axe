@@ -1,56 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "axe"
-#MISE depends     = ["site:build"]
-#MISE description = "Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/"
+#MISE depends     = ["site:build", "site:chromium"]
+#MISE description = "Check every built page in both schemes for accessibility violations through `axe-core` under Playwright Test"
 #MISE dir         = "docs"
 
-export PLAYWRIGHT_BROWSERS_PATH="$PWD/../.cache/playwright"
-node_modules/.bin/playwright-core install chromium-headless-shell > /dev/null
-
-node --input-type=module <<'NODE'
-import { existsSync, globSync, statSync } from "node:fs"
-import { join }                           from "node:path"
-
-import { AxeBuilder } from "@axe-core/playwright"
-import { chromium }   from "playwright-core"
-
-const dist   = ".vitepress/dist"
-const origin = "http://tidemark.test"
-const pages  = globSync("**/*.html", { cwd: dist, exclude: ["assets/**"] }).sort()
-
-const served = (pathname) => [pathname, `${pathname}.html`, join(pathname, "index.html")]
-  .map((name) => join(dist, decodeURIComponent(name)))
-  .find((file) => existsSync(file) && statSync(file).isFile())
-
-const source = (page) => page === "404.html" ? "" : `file=docs/pages/${page.replace(/\.html$/, ".md")},`
-
-const browser = await chromium.launch({ args: ["--mute-audio"] })
-const found   = []
-for (const scheme of ["light", "dark"]) {
-  const context = await browser.newContext({ colorScheme: scheme, reducedMotion: "reduce" })
-  await context.addInitScript((chosen) => localStorage.setItem("vitepress-theme-appearance", chosen), scheme)
-  await context.route((url) => url.origin !== origin, (route) => route.abort())
-  await context.route(`${origin}/**`, (route) => {
-    const file = served(new URL(route.request().url()).pathname)
-    return file ? route.fulfill({ path: file }) : route.fulfill({ status: 404 })
-  })
-  const page = await context.newPage()
-  for (const name of pages) {
-    await page.goto(`${origin}/${name}`, { waitUntil: "networkidle" })
-    const { violations } = await new AxeBuilder({ page }).analyze()
-    found.push(...violations.map((violation) => ({ name, scheme, violation })))
-  }
-  await context.close()
-}
-await browser.close()
-
-for (const { name, scheme, violation } of found) {
-  const where = violation.nodes.map((node) => node.target.join(" ")).join(", ")
-  const said  = `${violation.help} in the ${scheme} scheme, at ${where}`
-  console.log(process.env.GITHUB_ACTIONS
-    ? `::error ${source(name)}title=${violation.id}::${said}`
-    : `${name} ${violation.id} (${violation.impact}): ${said}`)
-}
-console.log(`${pages.length} pages in two schemes, ${found.length} violations`)
-process.exitCode = found.length > 0 ? 1 : 0
-NODE
+node_modules/.bin/playwright test --config .vitepress/config/playwright.config.ts "$@"
