@@ -20,6 +20,8 @@ out as `_quality`.
 
 from collections.abc import Mapping
 from enum            import StrEnum, auto, nonmember
+from functools       import reduce
+from operator        import add
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
 from polars                import Boolean, Expr, Float64, Int64, List, col, lit, when
@@ -27,6 +29,12 @@ from typing                import Any, Self
 
 from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
 from tidemark.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
+
+RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
+"""
+The terms a Level 3 height adds back to `ssha_unfiltered`, in the order they
+are added.
+"""
 
 
 class Half(StrEnum):
@@ -592,11 +600,7 @@ class SampleSchema(PartSchema):
             case Level.L3:
                 measures = [
                     (
-                        col("ssha_unfiltered")
-                        + col("mss")
-                        + col("ocean_tide")
-                        + col("dac")
-                        + col("internal_tide")
+                        reduce(add, map(col, ("ssha_unfiltered", *RESTORED)))
                         - col("load_tide_fes")
                     ).alias("height_ellipsoid"),
                     lit(None, Float64).alias("sample_uncertainty"),

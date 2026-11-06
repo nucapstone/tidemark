@@ -110,11 +110,12 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 | `gnss.tar.zst` | *NGL's table of MIDAS velocities beside the `manifest.json` recording the day NGL wrote it* | `mise run data:fetch:gnss --refresh` |
 | `swot-expert.tar.zst` | *The Level 2 Expert file's `manifest.json`, its `revisions.json`, and every pass's part* | `mise run data:fetch:swot --yes` |
 | `swot-unsmoothed.tar.zst` | *The Level 2 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, in numbered pieces* | `mise run data:fetch:swot --yes` |
-| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service* | `mise run data:fetch:swot l3 --yes` |
+| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service and holding what `tidemark pack` adds* | `mise run data:fetch:swot l3 --yes` |
 | `usgs.tar.zst` | *Each USGS gauge's `manifest.json`, ranges, and `revisions.json`* | `mise run data:fetch:gauges` |
 
 - `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
-- The Level 3 parts hold only the lines and the pixels of a pass within reach of a gauge and the variables the tables read, which the project reads as a Value-Added Product, so the tar never carries a file as AVISO serves it, per `swot-data.md` → The AVISO License
+- `tidemark pack` adds what `AvisoSubset.added` names to each Level 3 part ahead of packing, leaving every variable and `manifest.json` as the fetch wrote them, so each part is a Value-Added Product, and fails on a tar reading back with a part lacking them, per `swot-data.md` → The AVISO License
+- `mise run data:pack -- --release <tag>` writes the Level 3 tar an earlier release carries into `.cache/repacked/<tag>/` as that modified product, keeping the tar's manifest, so the tag's own code seeds from it as before, and `mise run data:downloads` prints how many times GitHub has served each release's Level 3 tar
 - A release also carries `site.tar`, the site `🌊 Pages` deployed for the commit the data were packed from, which `Release.site` in `tidemark.storage.releases` names and `mise run site:replay` compares a rebuild with
 - A `revisions.json` travels in a tar wherever a fetch has written one, as Revisions Between Releases below sets out
 
@@ -144,7 +145,7 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 | `geoid.tar.zst` | *PROJ's README for the grids it converted from NOAA's* | Public domain, produced by NGS |
 | `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products, quoted from its terms |
 | `swot-expert.tar.zst`, `swot-unsmoothed.tar.zst` | *NASA's data use policy* | CC0 with the product's citation and DOI |
-| `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, beside §3.2 quoted unmodified |
+| `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, each modification among them, beside §3.2 quoted unmodified and the coastline's Open Database License |
 | `usgs.tar.zst` | *USGS's copyrights and credits policy* | Public domain with credit requested, beside USGS's caution on provisional readings |
 
 ### Packing the Tars

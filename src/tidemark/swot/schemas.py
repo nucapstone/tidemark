@@ -19,7 +19,7 @@ from functools          import cache
 from importlib          import import_module
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
-from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
+from numpy              import array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
@@ -737,10 +737,10 @@ class Reach(Request):
             & (east <= box.east)
         )
 
-    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+    def distances(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """
-        Marks each position within `meters` of a gauge, reading the
-        longitude and a position filled with nothing as `covers` does.
+        Measures how far each position lies from the nearest gauge, reading
+        the longitude and a position filled with nothing as `covers` does.
 
         The distance is measured only for a position `covers` marks, since
         no position outside the box can sit within reach of a gauge, and
@@ -752,18 +752,33 @@ class Reach(Request):
             longitude : Longitudes in decimal degrees, in the same shape.
 
         Returns:
-            One boolean per position, in the shape of `latitude`.
+            One distance in meters per position, in the shape of `latitude`,
+            NaN outside the box.
         """
-        inside = self.covers(latitude, longitude)
-        near   = zeros(latitude.shape, dtype=bool)
-        apart  = Position(
+        inside   = self.covers(latitude, longitude)
+        measured = full(latitude.shape, nan)
+        apart    = Position(
             latitude[inside][:, None],
             self.centered(longitude)[inside][:, None]
         ).separation(Position(*array(self.gauges).T))
 
-        near[inside] = (self.RADIUS * apart).min(axis=1) <= self.meters
+        measured[inside] = (self.RADIUS * apart).min(axis=1)
 
-        return near
+        return measured
+
+    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Marks each position within `meters` of a gauge, as `distances`
+        measures it.
+
+        Args:
+            latitude  : Latitudes in decimal degrees, in any shape.
+            longitude : Longitudes in decimal degrees, in the same shape.
+
+        Returns:
+            One boolean per position, in the shape of `latitude`.
+        """
+        return self.distances(latitude, longitude) <= self.meters
 
     @staticmethod
     def run(marked: ndarray) -> range:

@@ -45,12 +45,14 @@ class Asset(BaseModel, extra="ignore", frozen=True):
     release listing give it, beside the SHA-256 digest GitHub lists for it,
     such as `sha256:4f2a...`, which an asset uploaded before GitHub recorded
     digests carries none of. Its `state` reads `uploaded` once GitHub holds
-    the whole file.
+    the whole file, and `downloads` counts how many times GitHub has served
+    it, which `gh release view` alone lists.
     """
 
-    digest : str | None
-    name   : str
-    state  : str
+    digest    : str | None
+    name      : str
+    state     : str
+    downloads : int = Field(0, alias="downloadCount")
 
     @property
     def hexdigest(self) -> str | None:
@@ -144,7 +146,8 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     cut: str
     """
-    How the fetch cut the files the tar holds from what the source serves.
+    How the fetch cut the files the tar holds from what the source serves,
+    beside each modification a later step made.
     """
 
     producer: str
@@ -320,12 +323,13 @@ class Pack(StrEnum):
     AVISO's Level 3 Unsmoothed file, each holding the file's manifest and
     its parts, since a fetch reads each part's samples again from the part.
 
-    A Level 3 part holds only the lines and the pixels of a pass within
-    reach of a gauge and the variables the tables read, which the project
-    reads as a Value-Added Product, modified from the product while keeping
-    its data structure (§1c of the AVISO License). §3.2 restricts sharing
-    the original, unmodified files alone, so a release carries the parts,
-    credited as §3.1 asks.
+    A Level 3 part holds the lines and the pixels of a pass within reach
+    of a gauge, the variables the tables read, and what `AvisoSubset.added`
+    names, which makes it a Value-Added Product, modified from the product
+    while keeping its data structure (§1c of the AVISO License). §3.2 bars
+    sharing the original, unmodified files through a platform for onward
+    mass distribution, so a release carries only such parts, credited as
+    §3.1 asks, and `tidemark pack` refuses a tar holding any other.
     """
 
     COAST              = auto()
@@ -887,6 +891,17 @@ class Release(BaseModel, extra="ignore", frozen=True):
         `[project.urls]` names, such as `nucapstone/tidemark`.
         """
         return urlparse(Fetched.addresses()["Repository"]).path.strip("/")
+
+    def served(self, pack: Pack) -> int:
+        """
+        Counts how many times GitHub has served the tar of `pack`, taken
+        from its most served piece, since a whole download reads every piece
+        once.
+        """
+        return max(
+            (self.carried[name].downloads for name in pack.pieces(self.carried)),
+            default = 0
+        )
 
     @classmethod
     def tagged(cls, tag: str) -> Self:

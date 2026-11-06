@@ -8,20 +8,24 @@ and keeps the part of each that `Parts.read` reads into the samples table.
 
 The DUACS Level 3 handbook (SALP-MU-P-EA-23629-CLS, Issue 3.2) names the
 product's variables, its quality flag, and the `forward` and `reproc`
-directories it is served from. §3.2 of the AVISO License restricts sharing
+directories it is served from. §3.2 of the AVISO License bars sharing
 the original, unmodified files through a platform meant for onward mass
-distribution, which the parts this fetch cuts are not, so a release carries
-them, credited as §3.1 asks, and a clone seeds them from it.
+distribution, so `tidemark pack` adds to each part what `AvisoSubset.added`
+names before a release carries it, as a Value-Added Product (§1c), credited
+as §3.1 asks, and a clone seeds it from there.
 """
 
 from collections.abc    import Iterable, Mapping, Sequence
+from compression.zstd   import ZstdFile
 from concurrent.futures import Executor, Future
 from contextlib         import suppress
 from datetime           import UTC, datetime
 from functools          import cache, partial
 from io                 import BytesIO
-from numpy              import asarray, ndarray
+from netCDF4            import Dataset as File
+from numpy              import asarray, full_like, nan, ndarray
 from pathlib            import Path
+from polars             import DataFrame
 from pydantic           import computed_field
 from pydap.handlers.dap import unpack_dap2_data
 from pydap.lib          import StreamReader
@@ -29,18 +33,21 @@ from pydap.model        import BaseType, DatasetType
 from pydap.parsers.das  import add_attributes, parse_das
 from pydap.parsers.dds  import dds_to_dataset
 from requests           import Response, Session
+from tarfile            import open as opened
+from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.gauges.catalog     import Catalog
+from tidemark.geodesy.coast      import Coastline
 from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
 from tidemark.services.schemas   import Fetched
-from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Evidence
+from tidemark.storage.releases   import Credit, Joined, Pack
+from tidemark.storage.store      import Evidence, Fingerprint
 from tidemark.swot.exceptions    import Truncated
-from tidemark.swot.frames        import Held, Orbit, SampleSchema, Temporality
+from tidemark.swot.frames        import Held, Orbit, RESTORED, SampleSchema, Temporality
 from tidemark.swot.schedule      import Schedule
 from tidemark.swot.schemas       import Parts, Reach, Window, bracketed
 
@@ -436,18 +443,47 @@ class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass,
-    which a release carries in the tar of `pack`, where a part reading
-    `forward` is requested again once the catalog lists its pass under
-    `reproc`, as `AvisoPass.revises` reads it.
+    where a part reading `forward` is requested again once the catalog lists
+    its pass under `reproc`, as `AvisoPass.revises` reads it.
+
+    `tidemark pack` adds what `added` names to each part before the tar of
+    `pack` carries it, leaving every variable the fetch kept as it stood
+    and the manifest as the fetch wrote it, so a table reading the part, and
+    a checkout of an earlier tag reading one, reads the samples the fetch
+    kept.
+    """
+
+    added: ClassVar[dict[str, str]] = {
+        "coastline_distance": (
+            "distance to the OpenStreetMap coastline, negative on its land side, "
+            "for each sample within reach of a gauge"
+        ),
+        "correction"     : "sum of mss, ocean_tide, dac, and internal_tide",
+        "gauge_distance" : (
+            "great-circle distance to the nearest gauge, for each sample inside "
+            "the box around every gauge's reach"
+        ),
+        "height": "ssha_unfiltered plus correction, ahead of taking out the load tide"
+    }
+    """
+    The variable each part gains from the pipeline beside the `long_name` it
+    states, each in meters.
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("aviso2024",),
+        cited = ("aviso2024", "osm2026"),
         cut   = (
-            "Tidemark modified the data this tar holds from the product. Each "
-            "part holds only the lines and the pixels of one pass within reach of "
-            "a gauge and the variables Tidemark's tables read, cut through AVISO's "
-            "DAP2 service by `tidemark fetch swot l3`."
+            "Tidemark modified the data this tar holds from the product, so each "
+            "part is a Value-Added Product rather than a copy. `tidemark fetch swot "
+            "l3` cut each part through AVISO's DAP2 service to the lines and the "
+            "pixels of one pass within reach of a gauge, the variables Tidemark's "
+            "tables read, and four of the file's global attributes. `tidemark pack` "
+            "then added four variables to each part. `correction` sums `mss`, "
+            "`ocean_tide`, `dac`, and `internal_tide`. `height` adds "
+            "`ssha_unfiltered` to `correction`. `gauge_distance` holds each sample's "
+            "distance to the nearest gauge. `coastline_distance` holds each sample's "
+            "distance to the OpenStreetMap coastline. It also added global attributes "
+            "naming these modifications, the producer, and the license."
         ),
         producer = (
             "The product is produced by AVISO/DUACS and licensed by CNES under the "
@@ -495,6 +531,61 @@ class AvisoSubset(Parts):
     describes in Issue 3.2.
     """
 
+    def addition(self, coastline: Coastline, path: Path) -> Dataset:
+        """
+        Works out each variable `added` names from the part at `path`, as
+        64-bit floats in meters, beside global attributes stating `credit`'s
+        statement of what changed, its producer, its license, and the digest
+        of `coastline`. It carries no time, so the same part and the same
+        coastline work out the same values.
+
+        Returns:
+            The variables, on the part's lines and pixels.
+        """
+        decoded = self.decoded(
+            ["latitude", "longitude", "ssha_unfiltered", *RESTORED],
+            path
+        )
+        latitude, longitude = decoded["latitude"].values, decoded["longitude"].values
+
+        gauges = self.reach.distances(latitude, longitude)
+        within = gauges <= self.reach.meters
+        coast  = full_like(gauges, nan)
+
+        coast[within] = coastline.measured(
+            DataFrame(
+                {
+                    "latitude"  : latitude[within],
+                    "longitude" : Reach.centered(longitude[within])
+                }
+            )
+        )["coastline_distance"].to_numpy()
+
+        correction = sum(decoded[name].values for name in RESTORED)
+        values     = {
+            "coastline_distance" : coast,
+            "correction"         : correction,
+            "gauge_distance"     : gauges,
+            "height"             : decoded["ssha_unfiltered"].values + correction
+        }
+
+        return Dataset(
+            {
+                name: (
+                    decoded["latitude"].dims,
+                    data,
+                    {"long_name": self.added[name], "units": "m"}
+                )
+                for name, data in values.items()
+            },
+            attrs = {
+                "coastline_digest" : Fingerprint.digest(coastline.held()),
+                "history"          : self.credit.cut,
+                "license"          : self.credit.terms,
+                "source"           : self.credit.producer
+            }
+        )
+
     @computed_field
     @property
     def attributes(self) -> list[str]:
@@ -505,6 +596,45 @@ class AvisoSubset(Parts):
         next fetch requests every pass again.
         """
         return SampleSchema.held(Held.ATTRIBUTE, self.level)
+
+    def derive(self, coastline: Coastline, cores: Executor, parts: Iterable[Path]):
+        """
+        Adds what `added` names to each of `parts` on `cores`, as `derived`
+        adds it.
+        """
+        list(cores.map(partial(self.derived, coastline), parts, chunksize=16))
+
+    def derived(self, coastline: Coastline, path: Path) -> Path:
+        """
+        Adds to the part at `path` what `addition` works out, as 32-bit
+        floats filled with NaN and compressed as `encoded` sets out, leaving
+        every variable already there as the part stores it. It writes a copy
+        beside the part and then moves the copy over it, so a part never
+        holds some of them alone however the writing ends.
+
+        Returns:
+            `path`, once the part holds them.
+        """
+        addition = self.addition(coastline, path)
+
+        with self.lock, TemporaryDirectory(
+            dir    = path.parent,
+            prefix = ".deriving-"
+        ) as scratch:
+            copy = path.copy(Path(scratch, path.name))
+
+            addition.to_netcdf(
+                copy,
+                encoding = {
+                    name: {"_FillValue": nan, "dtype": "f4"} | self.encoded("f")
+                    for name in addition
+                },
+                engine = "netcdf4",
+                mode   = "a"
+            )
+            copy.replace(path)
+
+        return path
 
     def downloaded(self, found: AvisoPass, scratch: Path) -> tuple[Dataset, Path]:
         """
@@ -535,6 +665,14 @@ class AvisoSubset(Parts):
             )
         )
 
+    @classmethod
+    def plain(cls, part: File) -> bool:
+        """
+        Reads whether the open `part` lacks any variable `added` names, as a
+        part reads ahead of `derived`.
+        """
+        return not cls.added.keys() <= part.variables.keys()
+
     def settled(self, found: AvisoPass, part: Dataset, path: Path) -> Path:
         """
         Writes `part`, which `downloaded` built of the pass `found`, to
@@ -562,6 +700,48 @@ class AvisoSubset(Parts):
         return {
             downloads.submit(self.downloaded, found, scratch): found for found in passes
         }
+
+    def underived(self, coastline: Coastline) -> list[Path]:
+        """
+        Lists each part the directory holds that `derived` has yet to add
+        to from `coastline`, which lacks what `added` names or read another
+        coastline.
+        """
+        digest = Fingerprint.digest(coastline.held())
+
+        def stale(path: Path) -> bool:
+            """
+            Reads whether the part at `path` lacks what `added` names or
+            read another coastline.
+            """
+            with self.opened(path) as part:
+                return self.plain(part) or part.coastline_digest != digest
+
+        return [path for path in self.passes if stale(path)]
+
+    @classmethod
+    def unmodified(cls, tar: Iterable[Path]) -> list[str]:
+        """
+        Reads the tar, or its pieces in order, as one stream, as
+        `Release.unpacked` reads one, for each part a release would carry as
+        the fetch cut it, lacking what `added` names.
+
+        Returns:
+            The name each such part holds in the tar.
+        """
+        lacking = []
+
+        with Joined(iter(tar)) as stream, ZstdFile(stream) as whole:
+            with opened(fileobj=whole, mode="r|") as members:
+                for member in members:
+                    if member.name.endswith(".nc"):
+                        held = members.extractfile(member).read()
+
+                        with cls.lock, File(member.name, memory=held) as part:
+                            if cls.plain(part):
+                                lacking.append(member.name)
+
+        return lacking
 
 
 def tracks() -> list[int]:

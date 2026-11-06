@@ -1030,6 +1030,34 @@ def test_a_pass_with_no_address_downloads_whole_beside_the_served_ones(
     assert {name for name, _ in service.asked} == {stem(served)}
 
 
+@mark.parametrize(
+    ("latitude", "meters"),
+    [
+        param(43.0, 0.0, id="on-the-nearer-gauge"),
+        param(43.5, 55_597.5, id="between-the-gauges"),
+        param(44.0, 0.0, id="on-the-further-gauge"),
+        param(42.0, nan, id="outside-the-box"),
+        param(nan, nan, id="filled-with-nothing")
+    ]
+)
+def test_a_distance_reads_the_nearest_gauge_inside_the_box(
+    latitude : float,
+    meters   : float
+):
+    """
+    Asserts that `Reach.distances` measures to the nearest of the gauges on
+    the sphere it declares, and reads NaN outside the box and at a position
+    the product filled with nothing.
+    """
+    reach = Reach(gauges=((43.0, -70.0), (44.0, -70.0)), meters=60_000)
+
+    assert reach.distances(array([latitude]), array([-70.0])) == approx(
+        [meters],
+        abs    = 0.1,
+        nan_ok = True
+    )
+
+
 def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: Subset):
     """
     Asserts that a position carrying no latitude or no longitude is marked

@@ -110,6 +110,14 @@
             "task"    : {"forwards": false, "name": "data:clean"}
         },
         {
+            "name"    : "tidemark downloads",
+            "summary" :
+                "Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.",
+            "usage"   : "tidemark downloads",
+            "options" : [],
+            "task"    : {"forwards": true, "name": "data:downloads"}
+        },
+        {
             "name": "tidemark excerpt",
 
             "summary":
@@ -434,12 +442,28 @@
             "task": {"forwards": false, "name": "data:login:usgs"}
         },
         {
-            "name"    : "tidemark pack",
-            "summary" :
+            "name": "tidemark pack",
+
+            "summary":
                 "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
-            "usage"   : "tidemark pack",
-            "options" : [],
-            "task"    : {"forwards": true, "name": "data:pack"}
+
+            "usage": "tidemark pack [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "Text",
+                "default"    : null,
+                "flag"       : false,
+                "help"       :
+                    "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
+                "left"       : "Optional",
+                "name"       : "--release",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:pack"}
         },
         {
             "name": "tidemark present",

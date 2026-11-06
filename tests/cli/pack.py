@@ -5,25 +5,29 @@ it closes on, the tars and pieces of an earlier pack it clears, the pieces
 a tar too large for one release file is written across, and each record
 holding no file that it refuses before writing any tar, beside the record of
 what each tar was packed from, every tar a second pack keeps as it stands,
-and the one tar a change to what it was packed from writes again.
+the one tar a change to what it was packed from writes again, what a Level
+3 tar holds beside what the fetch cut, and the Level 3 tar of an earlier
+release written again as the modified product.
 """
 
-from collections.abc import Callable
-from common.cli      import CliRun, invoke
-from common.coast    import coasted
-from common.releases import CREDIT
-from common.series   import saved, saved_levels, whole_month
-from common.services import Answering, erddap_readings
-from hashlib         import sha256
-from importlib       import import_module
-from json            import dumps, loads
-from pathlib         import Path
-from polars          import col
-from pytest          import MonkeyPatch, fixture, mark, param, raises
-from re              import escape, findall, search
-from shutil          import rmtree
-from tarfile         import open as opened
-from unittest.mock   import Mock, call
+from collections.abc    import Callable
+from common.cli         import CliRun, invoke
+from common.coast       import coasted
+from common.granules    import level3
+from common.releases    import CREDIT, Releasing, tarred
+from common.series      import saved, saved_levels, whole_month
+from common.services    import Answering, erddap_readings
+from concurrent.futures import ThreadPoolExecutor
+from hashlib            import sha256
+from importlib          import import_module
+from json               import dumps, loads
+from pathlib            import Path
+from polars             import col
+from pytest             import MonkeyPatch, fixture, mark, param, raises
+from re                 import escape, findall, search
+from shutil             import rmtree
+from tarfile            import open as opened
+from unittest.mock      import Mock, call
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli.pack          import holders
@@ -112,9 +116,14 @@ def filled(
     for download in (GeoidGrid(), MidasTable()):
         Store.prepare(download.directory, download)
         download.write(b"held")
-    for subset in [*Subset.packed(catalog), AvisoSubset.over(catalog)]:
+    for subset in Subset.packed(catalog):
         subset.prepare()
         (subset.directory / "pass.nc").write_bytes(b"part")
+
+    level = AvisoSubset.over(catalog)
+    level.prepare()
+    level3(level.directory / "pass.nc")
+    monkeypatch.setattr(import_module("tidemark.cli.pack"), "pool", ThreadPoolExecutor)
 
     Samples.folder().mkdir()
     (Samples.folder() / "pass.parquet").write_bytes(b"samples")
@@ -165,6 +174,24 @@ def test_each_holder_fingerprints_every_file_its_tar_packs(each: Pack, filled: S
     )
 
 
+def carrying_the_parts(filled: Store, released: Releasing, tmp_path: Path):
+    """
+    Serves a release whose Level 3 tar holds the parts `filled` wrote.
+    """
+    pack = Pack.SWOT_L3_UNSMOOTHED
+
+    released(
+        carried = {
+            pack: tarred(
+                pack,
+                AvisoSubset.over().directory,
+                directory = tmp_path,
+                root      = filled.root
+            )
+        }
+    )
+
+
 def members(tar: Path) -> list[str]:
     """
     Lists the path of each entry the Zstandard tar at `tar` holds, in the
@@ -199,7 +226,7 @@ def stamps(store: Store) -> dict[str, tuple[int, int]]:
 
 @mark.parametrize(
     "largest",
-    [param(Release.largest, id="whole"), param(64, id="in pieces")]
+    [param(Release.largest, id="whole"), param(101, id="in pieces")]
 )
 def test_a_second_pack_keeps_every_tar_as_it_stands(
     filled      : Store,
@@ -221,21 +248,13 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     )
 
 
-def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
-    filled: Store
-):
+def test_a_pack_carries_each_level_3_part_with_what_the_pipeline_adds(filled: Store):
     """
-    Asserts that a pack keeping every tar as it stands still removes a file
-    beside them that no record keeps, such as a piece past a tar's count.
+    Asserts that a pack adds what `AvisoSubset.added` names to the part a
+    fetch cut, so the tar it writes holds no part as the fetch cut it.
     """
-    invoke("pack")
-    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
-    result = invoke("pack")
-
-    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
-        {pack.asset for pack in Pack},
-        sorted([*PACKED, *(pack.packed for pack in Pack)])
-    )
+    assert invoke("pack").code == 0
+    assert AvisoSubset.unmodified([filled.packs / Pack.SWOT_L3_UNSMOOTHED.asset]) == []
 
 
 @mark.parametrize("pack", Pack)
@@ -270,7 +289,11 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
         param(Pack.GEOID, ("ngs2019",), id="geoid"),
         param(Pack.GNSS, ("blewitt2018",), id="gnss"),
         param(Pack.SWOT_EXPERT, ("swot2025",), id="swot-expert"),
-        param(Pack.SWOT_L3_UNSMOOTHED, ("aviso2024",), id="swot-l3-unsmoothed"),
+        param(
+            Pack.SWOT_L3_UNSMOOTHED,
+            ("aviso2024", "osm2026"),
+            id = "swot-l3-unsmoothed"
+        ),
         param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed"),
         param(Pack.USGS, ("usgs1994",), id="usgs")
     ]
@@ -288,6 +311,40 @@ def test_each_tar_cites_the_entry_of_each_product_it_holds(
     (credit,) = {holder.credit for holder in holders(catalog)[pack]}
 
     assert credit.cited == cited
+
+
+def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
+    filled: Store
+):
+    """
+    Asserts that a pack keeping every tar as it stands still removes a file
+    beside them that no record keeps, such as a piece past a tar's count.
+    """
+    invoke("pack")
+    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
+    result = invoke("pack")
+
+    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
+        {pack.asset for pack in Pack},
+        sorted([*PACKED, *(pack.packed for pack in Pack)])
+    )
+
+
+def test_a_pack_refuses_a_tar_holding_a_part_as_the_fetch_cut_it(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a tar reading back with a part lacking what the pipeline
+    adds fails the pack on a line naming the part and how to pack it again.
+    """
+    monkeypatch.setattr(AvisoSubset, "derive", lambda *_: None)
+
+    result = invoke("pack")
+
+    assert result.code == 1
+    assert "swot/l3/unsmoothed/pass.nc" in result.errors
+    assert "as the fetch cut it" in " ".join(result.errors.split())
 
 
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
@@ -422,55 +479,6 @@ def test_pack_refuses_every_record_holding_no_file_before_writing_any_tar(
     assert [path.name for path in filled.packs.iterdir()] == ["coops.tar.zst"]
 
 
-def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across pieces, on a ledger row naming the bytes they
-    hold between them and how many it takes.
-    """
-    monkeypatch.setattr(Release, "largest", 64)
-    result = invoke("pack")
-    pieces = Pack.COOPS.pieces({path.name for path in filled.packs.iterdir()})
-    held   = sum((filled.packs / piece).stat().st_size for piece in pieces)
-
-    assert (result.code, len(pieces) > 1) == (0, True)
-    assert f" coops.tar.zst 2 file {held:,} bytes in {len(pieces)} pieces " in (
-        result.unwrapped
-    )
-
-
-def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
-    """
-    Asserts that every source takes one tar in `data/packs/`, holding
-    `CREDITS.md` and then each file its fetch keeps under its path below
-    `data/`, never a SWOT samples file, and that the command closes on
-    `data/packs/` over a ledger row for each tar naming how many files of
-    its source it holds and its size in bytes, above the page section that
-    explains the weekly release.
-    """
-    result = invoke("pack")
-    tars   = sorted(filled.packs.glob("*.tar.zst"))
-
-    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
-        0,
-        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
-    )
-    assert search(
-        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
-        + escape(
-            " ".join(
-                f"{tar.name} {len(PACKED[tar.name])} file {tar.stat().st_size:,} bytes"
-                for tar in tars
-            )
-        )
-        + r" Read tidemark\.fyi/data/$",
-        result.unwrapped
-    )
-
-
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -557,6 +565,55 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
 
 
+def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a tar larger than the largest file GitHub attaches to a
+    release is written across pieces, on a ledger row naming the bytes they
+    hold between them and how many it takes.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    result = invoke("pack")
+    pieces = Pack.COOPS.pieces({path.name for path in filled.packs.iterdir()})
+    held   = sum((filled.packs / piece).stat().st_size for piece in pieces)
+
+    assert (result.code, len(pieces) > 1) == (0, True)
+    assert f" coops.tar.zst 2 file {held:,} bytes in {len(pieces)} pieces " in (
+        result.unwrapped
+    )
+
+
+def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
+    """
+    Asserts that every source takes one tar in `data/packs/`, holding
+    `CREDITS.md` and then each file its fetch keeps under its path below
+    `data/`, never a SWOT samples file, and that the command closes on
+    `data/packs/` over a ledger row for each tar naming how many files of
+    its source it holds and its size in bytes, above the page section that
+    explains the weekly release.
+    """
+    result = invoke("pack")
+    tars   = sorted(filled.packs.glob("*.tar.zst"))
+
+    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
+        0,
+        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
+    )
+    assert search(
+        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
+        + escape(
+            " ".join(
+                f"{tar.name} {len(PACKED[tar.name])} file {tar.stat().st_size:,} bytes"
+                for tar in tars
+            )
+        )
+        + r" Read tidemark\.fyi/data/$",
+        result.unwrapped
+    )
+
+
 def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
     filled      : Store,
     monkeypatch : MonkeyPatch
@@ -570,3 +627,96 @@ def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
     invoke("pack")
 
     assert read.call_args_list == [call(Bibliography.located())]
+
+
+def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
+    filled   : Store,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that `--release` writes the release's Level 3 tar under the
+    repacked cache holding the manifest it held in the same bytes, every
+    part holding what the pipeline adds, and the credits the package
+    declares, leaving the parts under `data/` and `data/packs/` as they
+    were.
+    """
+    pack     = Pack.SWOT_L3_UNSMOOTHED
+    subset   = AvisoSubset.over()
+    held     = (subset.directory / "pass.nc").read_bytes()
+    manifest = (subset.directory / "manifest.json").read_bytes()
+
+    carrying_the_parts(filled, released, tmp_path)
+
+    result = invoke("pack", "--release", "0.4.0")
+    tar    = Store.cache("repacked") / "0.4.0" / pack.asset
+
+    assert result.code == 0
+    assert f"{pack.asset} 2 file" in result.unwrapped
+    assert AvisoSubset.unmodified([tar]) == []
+    assert (subset.directory / "pass.nc").read_bytes() == held
+    assert not filled.packs.exists()
+
+    with opened(tar, "r:zst") as written:
+        assert written.getnames() == [
+            Credit.path, "swot/l3/unsmoothed/manifest.json",
+            "swot/l3/unsmoothed/pass.nc"
+        ]
+        assert written.extractfile(
+            "swot/l3/unsmoothed/manifest.json"
+        ).read() == manifest
+        assert (
+            written.extractfile(Credit.path)
+                   .read()
+                   .decode()
+        ) == subset.credit.text(
+            Bibliography.shipped()
+        )
+
+
+def test_the_tar_of_an_earlier_release_refuses_a_part_as_the_fetch_cut_it(
+    filled      : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that `--release` fails on a line naming the part where the tar
+    it wrote reads back with a part lacking what the pipeline adds.
+    """
+    carrying_the_parts(filled, released, tmp_path)
+    monkeypatch.setattr(AvisoSubset, "derive", lambda *_: None)
+
+    result = invoke("pack", "--release", "0.4.0")
+
+    assert result.code == 1
+    assert "swot/l3/unsmoothed/pass.nc" in result.errors
+
+
+@mark.parametrize(
+    ("named", "said"),
+    [
+        param("2020-01-01", "names no release to seed from", id="unread"),
+        param("0.4.0", "carries no whole", id="no-tar")
+    ]
+)
+def test_the_tar_of_an_earlier_release_refuses_a_release_it_cannot_read(
+    filled   : Store,
+    named    : str,
+    released : Releasing,
+    said     : str,
+    tmp_path : Path
+):
+    """
+    Asserts that `--release` fails on one line where `gh` cannot read the
+    release or the release carries no Level 3 tar, writing no tar.
+    """
+    other = tmp_path / Pack.COOPS.asset
+    other.write_bytes(b"tar")
+    released(carried={Pack.COOPS: [other]})
+
+    result = invoke("pack", "--release", named)
+
+    assert result.code == 1
+    assert said in " ".join(result.errors.split())
+    assert not (Store.cache("repacked") / "0.4.0").exists()

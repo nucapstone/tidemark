@@ -244,6 +244,50 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
+                    {"text": "downloads  ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Prints how many times GitHub has served the tar of AVISO's      │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Level 3 Unsmoothed product each published release carries, one  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "row per release, newest first, through ", "styles": []},
+                    {"text": "gh", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": ", writing nothing. A   │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "tar a release carries in pieces counts as its most served       │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "piece, and a release carrying no such tar prints no row.        │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
                     {"text": "excerpt    ", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {

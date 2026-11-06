@@ -19,6 +19,11 @@ surface heights against the water levels Maine's tide gauges record.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
+│ downloads    Prints how many times GitHub has served the tar of AVISO's      │
+│              Level 3 Unsmoothed product each published release carries, one  │
+│              row per release, newest first, through gh, writing nothing. A   │
+│              tar a release carries in pieces counts as its most served       │
+│              piece, and a release carrying no such tar prints no row.        │
 │ excerpt      Copies the samples within 10 km of the Bar Harbor gauge on pass │
 │              520 of cycle 11, the Level 2 Unsmoothed pass the methods page   │
 │              draws, out of the samples table into the package, once it has   │
