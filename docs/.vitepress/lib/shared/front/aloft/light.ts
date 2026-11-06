@@ -12,17 +12,18 @@ import { Ground }         from './ground.ts'
  * A pass's half swaths as they stand unrolled at one moment, from `from` to
  * `to` along its track, its front standing at `front`, past `to` once it has
  * left the part of the plate a drawing shows, beside its ground, the share of
- * their light they stand at, and whether their light still rises behind the
- * front inside what is drawn.
+ * their light they stand at, the share of that part they have unrolled across,
+ * and whether their light still rises behind the front inside what is drawn.
  */
 interface Laid {
-  flight : Flight
-  from   : number
-  front  : number
-  ground : Ground
-  rising : boolean
-  share  : number
-  to     : number
+  flight   : Flight
+  from     : number
+  front    : number
+  ground   : Ground
+  rising   : boolean
+  share    : number
+  to       : number
+  unrolled : number
 }
 
 /**
@@ -97,7 +98,7 @@ function masked(
  * The stops of a gradient in `color`, each at its offset along the gradient
  * beside the share of its ink it stands at.
  */
-const stopped = (color: string, stops: readonly Stop[]): string[] =>
+export const stopped = (color: string, stops: readonly Stop[]): string[] =>
   stops.map(([offset, ink]) => svg.el('stop', {
     'offset'       : svg.percent(offset),
     'stop-color'   : color,
@@ -137,6 +138,18 @@ export class Light {
   }
 
   /**
+   * The gradient lighting one half swath across its width as the plate lights
+   * it, named `id`, rising from the half's inner edge and falling off toward
+   * its outer edge, the inner edge on the left where `rightward` and on the
+   * right otherwise.
+   */
+  half(id: string, rightward: boolean): string {
+    const shares = svg.range(0, 1, 1 / (this.laying.stops - 1))
+    return svg.el('linearGradient', { id, x1: Number(!rightward), x2: Number(rightward), y1: 0, y2: 0 },
+      stopped('currentColor', shares.map(share => [share, this.lit(share)])))
+  }
+
+  /**
    * How `flight`'s half swaths stand unrolled at the moment the lighting reads,
    * or nothing where none of them stands lit. The front runs on from where the
    * half swaths enter the part of the plate a drawing shows, and once its soft
@@ -155,7 +168,8 @@ export class Light {
     const share           = svg.clamp((1 - svg.smoothstep((flown - whole) / span) - least) / (1 - least))
     const to              = Math.min(last, front)
     const rising          = front - soft < to
-    return to > from && share > 0 ? { flight, from, front, ground, rising, share, to } : undefined
+    const unrolled        = (to - from) / (last - from)
+    return to > from && share > 0 ? { flight, from, front, ground, rising, share, to, unrolled } : undefined
   }
 
   /**

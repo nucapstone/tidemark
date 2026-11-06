@@ -1,19 +1,33 @@
 import { Aloft } from '../aloft/aloft.ts'
 
 /**
- * The card beside the plate, whose strip draws a pass's places `strip` wide
- * in cells `cell` high, an anchor's cell under a dot of radius `anchor`, and
- * whose ticks draw every ring of the cycle `ticks` wide, gathered by pass with
- * `gap` between passes. A ring's tick stands lit fully as it lands, settles
- * over a day to `settled` of that, and stands at `settled` while nothing
- * moves. The card says a pass is settling for `settling` days after it flies.
+ * The card beside the plate. Its sea lays each pass the plate lights as two
+ * half swaths across it, under the way the pass's track leans, their nadir
+ * `light.at` across the box the card's sea is drawn in, which the card fills,
+ * each kilometer of the swath `light.km` of the box, at `light.most` of the light's ink times
+ * the share of it the plate's pass stands at, or at `light.rest` of the ink
+ * while nothing moves and `light.pointed` of it while a reader points at a
+ * place. Its strip draws a pass's places along one line `strip` high, each a
+ * dot of radius `dot` scaled from `glow.least` to `glow.most` as its ring
+ * lights it, under a stretch of light inked from `reach.least` to `reach.most`
+ * the fresher its rings stand. Its ticks draw every ring of the cycle as a
+ * stem `ticks` high, gathered by pass with `gap` of the card's width between
+ * passes, each standing from `stem.least` to `stem.most` of that height and
+ * inked from `inked.least` to `inked.most` as its ring lights it. A ring
+ * stands lit fully as it lands, settles over a day to `settled` of that, and
+ * stands at `settled` while nothing moves. The card says a pass is settling
+ * for `settling` days after it flies.
  */
 export interface Card {
-  anchor   : number
-  cell     : number
+  dot      : number
   gap      : number
+  glow     : Span
+  inked    : Span
+  light    : { at: number, km: number, most: number, pointed: number, rest: number }
+  reach    : Span
   settled  : number
   settling : number
+  stem     : Span
   strip    : number
   ticks    : number
 }
@@ -142,12 +156,34 @@ export interface Settling {
   ruler : Ruling
 }
 
+/**
+ * The least and the most a part of the card stands at, from a reading of 0 to
+ * one of 1.
+ */
+interface Span {
+  least : number
+  most  : number
+}
+
 export const SETTLING: Settling = {
-  card  : { anchor: 1.8, cell: 12, gap: 7, settled: 0.6, settling: 2.4, strip: 300, ticks: 300 },
   clock : { hurry: 3.2, quiet: 1.8, speed: 1.6 },
   front : { lead: 0.55, spread: 1.4 },
   plate : { height: 400, pad: 26, reach: 60, tall: 340, thin: 0.9, width: 640 },
   rings : { arrive: 1.4, carry: 1.3, drift: 0.5, ink: 1.2, leave: 1.1, stagger: 2.2 },
+
+  card: {
+    dot      : 4,
+    gap      : 0.012,
+    glow     : { least: 0.85, most: 1.15 },
+    inked    : { least: 0.25, most: 0.8 },
+    light    : { at: 270, km: 1.44, most: 0.42, pointed: 0.55, rest: 0.3 },
+    reach    : { least: 0.35, most: 0.7 },
+    settled  : 0.6,
+    settling : 2.4,
+    stem     : { least: 0.22, most: 1 },
+    strip    : 30,
+    ticks    : 22
+  },
 
   marks: {
     dim    : 0.22,

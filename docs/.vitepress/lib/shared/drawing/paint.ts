@@ -50,23 +50,23 @@ export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfie
  */
 export const MARKS = [
   'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',
-  'clone-band', 'clone-fold', 'clone-paper', 'clone-rule', 'clone-sheet', 'coast', 'coast-land',
-  'coast-sea', 'cone', 'cone-stop', 'craft', 'cycle-anchor', 'cycle-arrow', 'cycle-axis', 'cycle-burst',
-  'cycle-cell', 'cycle-craft', 'cycle-day', 'cycle-edge', 'cycle-fresh', 'cycle-glow', 'cycle-held',
-  'cycle-key-line', 'cycle-notch', 'cycle-number', 'cycle-pin', 'cycle-seat', 'cycle-spare', 'cycle-stem',
+  'clone-band', 'clone-fold', 'clone-paper', 'clone-rule', 'clone-sheet', 'coast', 'coast-land', 'coast-sea',
+  'cone', 'cone-stop', 'craft', 'cycle-arrow', 'cycle-axis', 'cycle-burst', 'cycle-cell', 'cycle-craft',
+  'cycle-day', 'cycle-depth', 'cycle-edge', 'cycle-fresh', 'cycle-glow', 'cycle-held', 'cycle-key-line',
+  'cycle-notch', 'cycle-number', 'cycle-pin', 'cycle-rail', 'cycle-reach', 'cycle-seat', 'cycle-stem',
   'cycle-swath', 'cycle-tick', 'cycle-wash', 'dag', 'dag-box', 'dag-edge', 'dag-name', 'dag-reach',
   'dag-ring', 'dag-sill', 'dag-step', 'dag-tint', 'dag-waterline', 'datum', 'depth', 'disc', 'disk',
-  'disk-address', 'disk-bob', 'disk-cross', 'disk-dot', 'disk-face', 'disk-frame', 'disk-glide',
-  'disk-glyph', 'disk-grow', 'disk-inner', 'disk-leg', 'disk-link', 'disk-lip', 'disk-login', 'disk-mark',
-  'disk-name', 'disk-paper', 'disk-plate', 'disk-plumb', 'disk-reach', 'disk-reading', 'disk-rim',
-  'disk-rule', 'disk-said', 'dotted', 'edge', 'footprint', 'gap', 'gauge', 'gauge-anchor', 'gauge-retired',
-  'gauge-target', 'glow', 'ground', 'half', 'halo', 'here', 'here-dot', 'joined-arrow', 'joined-beam',
-  'joined-craft', 'joined-loop', 'joined-strip', 'joined-wing', 'key', 'known', 'land', 'land-wash',
-  'lantern', 'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge', 'leader', 'leg', 'miss',
-  'numeral', 'orbit-band', 'orbit-swath', 'pair-cell', 'pair-edge', 'paper', 'pass-ring', 'pin', 'pulse',
-  'rail', 'reach', 'ring', 'sea', 'seat', 'sensor', 'serif', 'shade', 'shore', 'station', 'steps-seam',
-  'swath', 'target', 'terrain', 'terrain-land', 'terrain-land-step', 'terrain-sea', 'terrain-sea-step',
-  'tick', 'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown', 'wash-stop', 'witness'
+  'disk-address', 'disk-bob', 'disk-cross', 'disk-dot', 'disk-face', 'disk-frame', 'disk-glide', 'disk-glyph',
+  'disk-grow', 'disk-inner', 'disk-leg', 'disk-link', 'disk-lip', 'disk-login', 'disk-mark', 'disk-name',
+  'disk-paper', 'disk-plate', 'disk-plumb', 'disk-reach', 'disk-reading', 'disk-rim', 'disk-rule',
+  'disk-said', 'dotted', 'edge', 'footprint', 'gap', 'gauge', 'gauge-anchor', 'gauge-retired', 'gauge-target',
+  'glow', 'ground', 'half', 'halo', 'here', 'here-dot', 'joined-arrow', 'joined-beam', 'joined-craft',
+  'joined-loop', 'joined-strip', 'joined-wing', 'key', 'known', 'land', 'land-wash', 'lantern',
+  'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge', 'leader', 'leg', 'miss', 'numeral',
+  'orbit-band', 'orbit-swath', 'pair-cell', 'pair-edge', 'paper', 'pass-ring', 'pin', 'pulse', 'rail',
+  'reach', 'ring', 'sea', 'seat', 'sensor', 'serif', 'shade', 'shore', 'station', 'steps-seam', 'swath',
+  'target', 'terrain', 'terrain-land', 'terrain-land-step', 'terrain-sea', 'terrain-sea-step', 'tick',
+  'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown', 'wash-stop', 'witness'
 ] as const
 /**
  * Each slot no one palette color holds, under each scheme: the sea and the land

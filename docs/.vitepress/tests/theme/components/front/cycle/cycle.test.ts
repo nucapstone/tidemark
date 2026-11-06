@@ -20,7 +20,7 @@ const BAR     = schedule.placeOf('NWLON_8413320')
  * the ruler's drawing, and the title itself.
  */
 const AT = {
-  band    : 'p',
+  band    : 'p > span:first-child',
   numeral : 'p + div > div:first-child > span + span',
   plate   : 'svg[role=group]',
   readout : 'div:nth-child(2) > div:first-child div',

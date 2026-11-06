@@ -108,12 +108,13 @@ export class Frame {
   }
 
   /**
-   * What the card says.
+   * What the card says, over each pass's light as the plate lays it while the
+   * cycle runs.
    */
   get said(): Said {
     const { card } = this.#spec
     if (this.#pointed) return Said.pointing(this.network, this.#pointed, card)
-    return this.#running ? Said.moving(this.#running, card) : Said.resting(this.network, card)
+    return this.#running ? Said.moving(this.#running, this.#lighting, card) : Said.resting(this.network, card)
   }
 
   /**
@@ -168,12 +169,14 @@ export class Frame {
    * drawing.
    */
   swaths(names: Named): string {
-    return this.#spec.ruler.playhead.light.swaths({
-      cycle   : this.#cycle,
-      layout  : this.layout,
-      network : this.network,
-      spec    : this.#spec
-    }, names)
+    return this.#spec.ruler.playhead.light.swaths(this.#lighting, names)
+  }
+
+  /**
+   * What the light reads to draw the passes' half swaths at this moment.
+   */
+  get #lighting(): Lighting {
+    return { cycle: this.#cycle, layout: this.layout, network: this.network, spec: this.#spec }
   }
 
   /**

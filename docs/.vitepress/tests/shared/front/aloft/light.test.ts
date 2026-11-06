@@ -46,11 +46,14 @@ const laidAt = (time: number, flight = WIDEST, lap = 1) => LIGHT.laid(flight, li
 
 /**
  * Where the widest pass's half swaths stand unrolled `time` days into the
- * cycle, and at what share of their light, or nothing where none stands lit.
+ * cycle, at what share of their light, and across what share of the part
+ * shown, or nothing where none stands lit.
  */
-function standing(time: number): { from: number, share: number, to: string } | undefined {
+function standing(time: number): { from: number, share: number, to: string, unrolled: string } | undefined {
   const laid = laidAt(time)
-  return laid ? { from: laid.from, share: laid.share, to: laid.to.toFixed(6) } : undefined
+  return laid
+    ? { from: laid.from, share: laid.share, to: laid.to.toFixed(6), unrolled: laid.unrolled.toFixed(6) }
+    : undefined
 }
 
 /**
@@ -160,9 +163,9 @@ describe('a pass’s half swaths as they unroll', () => {
   it.each([
     ['nothing before the front reaches the part shown', reaching(ENTER) - 0.01, undefined],
     ['from where they enter the part shown to the front', reaching(MIDDLE),
-      { from: ENTER, share: 1, to: MIDDLE.toFixed(6) }],
+      { from: ENTER, share: 1, to: MIDDLE.toFixed(6), unrolled: (0.5).toFixed(6) }],
     ['the whole part shown at their full light once the front has crossed it', crossed(),
-      { from: ENTER, share: 1, to: LEAVE.toFixed(6) }]
+      { from: ENTER, share: 1, to: LEAVE.toFixed(6), unrolled: (1).toFixed(6) }]
   ])('lays %s', (_, time, stands) => {
     expect(standing(time)).toStrictEqual(stands)
   })
@@ -221,6 +224,14 @@ describe('the light across a half swath', () => {
   it('stands fullest just past the inner edge, falling off toward the outer edge', () => {
     const lit = [LAYING.inner, 0.4, 0.7].map(across => LIGHT.lit(across))
     expect(lit).toStrictEqual(lit.toSorted((one, other) => other - one))
+  })
+
+  it.each([
+    { half: 'left', rightward: false, runs: ['1', '0'] },
+    { half: 'right', rightward: true, runs: ['0', '1'] }
+  ])('runs the $half half’s gradient from its inner edge outward', ({ rightward, runs }) => {
+    const [gradient] = markup.elementsIn(LIGHT.half('a-half', rightward))
+    expect(['x1', 'x2'].map(named => markup.attributeOf(gradient!.node, named))).toStrictEqual(runs)
   })
 
   it('stops the gradient dark at both outer edges and at both inner edges, across the gap at nadir', () => {

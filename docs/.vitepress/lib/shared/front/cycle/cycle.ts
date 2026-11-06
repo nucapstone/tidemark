@@ -161,10 +161,11 @@ export class Cycle {
   }
 
   /**
-   * The places a pass's rings have landed on.
+   * Every ring a pass lands, in the order it reaches its places, landed or
+   * still to land.
    */
-  reachedBy(flight: Flight): Place[] {
-    return this.landed.filter(ring => ring.number === flight.number).map(ring => ring.place)
+  ringsOf(flight: Flight): Ring[] {
+    return this.rings.filter(ring => ring.number === flight.number)
   }
 
   /**

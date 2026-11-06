@@ -70,7 +70,7 @@ export const NetworkCycle = defineComponent({
       return (
         <div class={parts.cycle()} ref={box}>
           {plate(frame, names, drawing, playing)}
-          {side(frame.said)}
+          {side(frame.said, names.shore)}
           <div class={parts.foot()}>
             <svg
               aria-label={RULED}

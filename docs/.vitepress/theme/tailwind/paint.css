@@ -110,21 +110,14 @@
   stroke-linejoin: round;
 }
 
-/* The network's cycle: a gauge's dot over its cell in the card's strip, lit where the pass reaches it,
-   the arrow the pass flies by, the ruler's axis and its notches, the burst from a pin as its pass
-   flies, the strip's cells, the craft the ruler's playhead flies, the edge and the wash of the half
-   swaths it opens, the day named beneath a week's notch, the ring just landed, each pass's light, the
-   gauge the keyboard's focus holds grown on its seat, the line in the key, a pass's number, haloed
-   in the page's ground for the craft's half swaths to pass behind, its pin, and its stem on the ruler,
-   the spare slots of the strip, the paint of the passes' swaths, and a tick for each ring of the
-   cycle. */
-@utility tr-cycle-anchor {
-  fill    : --theme(--color-stand);
-  opacity : var(--tm-opacity-35);
-
-  &[data-on] { opacity: var(--tm-opacity-100); }
-}
-
+/* The network's cycle: the arrow the pass flies by, the ruler's axis and its notches, the burst from a
+   pin as its pass flies, a place's dot on the card's strip, open on the sea or filled where it is an
+   anchor, the craft the ruler's playhead flies, the day named beneath a week's notch, the deeper sea
+   across the card's foot, the edge and the wash of the half swaths it opens, the ring just landed,
+   each pass's light, the gauge the keyboard's focus holds grown on its seat, the line in the key, a
+   pass's number, haloed in the page's ground for the craft's half swaths to pass behind, its pin, the
+   line of the strip and the stretch of light along it, its stem on the ruler, the paint of the
+   passes' swaths, and a stem on the card for each ring of the cycle. */
 @utility tr-cycle-arrow { @apply solid-accent; }
 
 @utility tr-cycle-axis { @apply pen-sand stroke-1; }
@@ -132,10 +125,9 @@
 @utility tr-cycle-burst { @apply pen-accent stroke-1.2; }
 
 @utility tr-cycle-cell {
-  fill         : --theme(--color-accent);
-  fill-opacity : var(--tm-opacity-13);
+  @apply stroke-stand stroke-1.4 fill-sea;
 
-  &[data-on] { fill-opacity: var(--tm-opacity-100); }
+  &[data-anchor] { fill: --theme(--color-stand); }
 }
 
 @utility tr-cycle-craft {
@@ -149,6 +141,8 @@
   font-size : var(--tm-text-8\.5);
   fill      : var(--tm-quiet);
 }
+
+@utility tr-cycle-depth { @apply solid-sink; }
 
 @utility tr-cycle-edge {
   @apply stroke-0.75;
@@ -187,26 +181,24 @@
 
 @utility tr-cycle-pin { @apply fill-accent stroke-accent stroke-1.2; }
 
+@utility tr-cycle-rail { @apply stroked-trace/30 stroke-2; }
+
+@utility tr-cycle-reach {
+  @apply stroke-8;
+  fill           : none;
+  stroke-linecap : round;
+}
+
 @utility tr-cycle-seat {
   fill   : color-mix(in srgb, --theme(--color-stand) var(--tm-share-26), var(--tm-page));
   stroke : --theme(--color-stand);
-}
-
-@utility tr-cycle-spare {
-  @apply stroke-faint stroke-1 unscaled;
-  opacity: var(--tm-opacity-50);
 }
 
 @utility tr-cycle-stem { @apply pen-accent stroke-1; }
 
 @utility tr-cycle-swath { color: --theme(--color-accent); }
 
-@utility tr-cycle-tick {
-  fill         : --theme(--color-accent);
-  fill-opacity : var(--tm-opacity-20);
-
-  &[data-on] { fill-opacity: var(--tm-opacity-100); }
-}
+@utility tr-cycle-tick { @apply stroke-accent stroke-2; }
 
 @utility tr-cycle-wash {
   fill         : currentColor;

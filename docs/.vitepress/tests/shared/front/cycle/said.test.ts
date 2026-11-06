@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { listed }              from '../../../../lib/shared/common/listed.ts'
+import { Backdrop }            from '../../../../lib/shared/front/cycle/backdrop.ts'
 import { Cycle }               from '../../../../lib/shared/front/cycle/cycle.ts'
 import { CYCLE_SAID, Network } from '../../../../lib/shared/front/cycle/network.ts'
 import { Said }                from '../../../../lib/shared/front/cycle/said.ts'
 import { SETTLING }            from '../../../../lib/shared/front/cycle/schemas.ts'
 import { nameOf }              from '../../../../lib/shared/gauges/map/stations.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
+import { QUIET, lightingAt }   from '../../../common/front/cycle.ts'
 
 const NETWORK = new Network()
 const FIGURE  = ' '
@@ -63,7 +65,7 @@ describe('the card while nothing moves', () => {
 
   it('fills the strip with the pass covering the most places, and names the places most passes cover', () => {
     expect(words.cells).toHaveLength(NETWORK.widest.covers.length)
-    expect(words.cells.every(cell => cell.on)).toBe(true)
+    expect(words.cells.every(cell => cell.lit > 0)).toBe(true)
     expect(words.last).toBe(listed(NETWORK.most.map(place => place.title)))
     expect(words.lastAs).toBe(`Most covered · ${NETWORK.most[0]!.numbers.length} rings`)
     expect(words.next)
@@ -165,11 +167,12 @@ describe('what the card counts as the cycle runs', () => {
     const cycle     = new Cycle(NETWORK, FIRST.day + 0.3)
     const { words } = Said.moving(cycle)
     const places    = padded(NETWORK.coveredBy(FIRST).length, NETWORK.slots)
+    const landed    = cycle.landed.filter(ring => ring.number === FIRST.number).map(ring => ring.place)
     expect(words.next)
       .toBe(`${padded(SECOND.number, HIGHEST)} · ${SECOND.way} · day ${padded(SECOND.dated, NETWORK.days)}`)
-    expect(words.reached.value).toBe(padded(cycle.reachedBy(FIRST).length, NETWORK.slots))
+    expect(words.reached.value).toBe(padded(landed.length, NETWORK.slots))
     const anchors   = NETWORK.coveredBy(FIRST).filter(place => place.kind === 'anchor')
-    const reached   = anchors.filter(place => cycle.reachedBy(FIRST).includes(place))
+    const reached   = anchors.filter(place => landed.includes(place))
     expect(words.reached.of)
       .toBe(` of ${places} · anchors ${padded(reached.length, anchors.length)} of ${anchors.length}`)
   })
@@ -228,5 +231,36 @@ describe('the card for a place more passes cover than any on the coast', () => {
   ])('names its ring $ring the $ordinal as it lands', ({ ordinal, ring }) => {
     const { words } = Said.moving(new Cycle(WIDE, rings[ring - 1]!.landing))
     expect([words.last, words.lastAs]).toStrictEqual([BAR.title, `Last reached · ${ordinal} ring`])
+  })
+})
+
+describe('the strip and the sea beneath the card', () => {
+  const { light, settled } = SETTLING.card
+
+  it('lays the widest pass at rest, every place it covers settled', () => {
+    const { backdrop, cells } = Said.resting(NETWORK).words
+    expect([backdrop.passes, new Set(cells.map(cell => cell.lit))])
+      .toStrictEqual([Backdrop.held(NETWORK.widest, NETWORK, light.rest).passes, new Set([settled])])
+  })
+
+  it('lays the first pass over a place pointed at, and none over a place in the gap', () => {
+    const [first] = NETWORK.flightsOver(BAR)
+    expect(Said.pointing(NETWORK, BAR).words.backdrop.passes)
+      .toStrictEqual(Backdrop.held(first!, NETWORK, light.pointed).passes)
+    expect(Said.pointing(NETWORK, GAPPED).words.backdrop.passes).toStrictEqual([])
+  })
+
+  it('lights each place as its ring lands, and settles each once the pass’s rings have settled', () => {
+    const [ring] = new Cycle(NETWORK, 0).rings.toSorted((one, other) => one.landing - other.landing)
+    const [landing, quiet] = [ring!.landing, QUIET].map(time => Said.moving(new Cycle(NETWORK, time)).words.cells)
+    const lit = quiet!.filter(cell => cell.lit > 0).map(cell => cell.lit)
+    expect(Math.max(...landing!.map(cell => cell.lit))).toBe(1)
+    expect([lit.length > 0, new Set(lit)]).toStrictEqual([true, new Set([settled])])
+  })
+
+  it('lays the light the plate lays beneath the card as the cycle runs, and none without it', () => {
+    const lighting = lightingAt(FIRST.day + 0.2)
+    expect([Said.moving(lighting.cycle, lighting), Said.moving(lighting.cycle)].map(said => said.words.backdrop.passes))
+      .toStrictEqual([Backdrop.laid(lighting).passes, []])
   })
 })

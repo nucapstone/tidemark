@@ -83,6 +83,21 @@ export class Ground {
   }
 
   /**
+   * How far the track leans over the stretch where its half swaths cross
+   * `part` of the plate, or across the plate's own height where no part is
+   * named, in degrees, as the turn clockwise on the screen carrying the plate's
+   * downward line onto the line from where the track enters that stretch to
+   * where it leaves it, the same whichever way the pass flies.
+   */
+  lean(part?: Shown): number {
+    const [enter, leave] = part ? this.shown(part) : this.crossing
+    const [x1, y1]       = this.nadir(enter)
+    const [x2, y2]       = this.nadir(leave)
+    const downward       = Math.sign(y2 - y1) || 1
+    return Math.atan2(downward * (x1 - x2), downward * (y2 - y1)) / svg.DEGREE
+  }
+
+  /**
    * How far along the track the whole of it runs.
    */
   get length(): number {
