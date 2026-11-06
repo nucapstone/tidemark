@@ -1,5 +1,5 @@
 [licenses.MIT]
-asks           = "Each copy or substantial portion of the code keeps the copyright notice and the permission notice in `LICENSE.md`."
+asks           = "Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`."
 assets         = ["NOTICE.md", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/**",
@@ -16,8 +16,82 @@ files          = [
 ]
 name           = "MIT License"
 redistribution = "Permitted on that condition, for any use."
-scope          = "the code, the site, and the tables the package computes"
+scope          = "the code, the site, the tables the package computes, and the code the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line"
 text           = ["LICENSE.md"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2012-2014 Chris Pettitt"]
+packages   = ["@dagrejs/dagre"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2021-present Floating UI contributors"]
+packages   = ["@floating-ui/core", "@floating-ui/dom", "@floating-ui/utils"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2018-present, Yuxi (Evan) You"]
+packages   = ["@vue/reactivity", "@vue/runtime-core", "@vue/runtime-dom", "@vue/shared"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"]
+packages   = ["@vueuse/core", "@vueuse/integrations", "@vueuse/shared"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2021 Chakra UI"]
+packages   = [
+    "@zag-js/anatomy",
+    "@zag-js/collection",
+    "@zag-js/core",
+    "@zag-js/dismissable",
+    "@zag-js/dom-query",
+    "@zag-js/focus-visible",
+    "@zag-js/interact-outside",
+    "@zag-js/live-region",
+    "@zag-js/meter",
+    "@zag-js/pagination",
+    "@zag-js/popper",
+    "@zag-js/radio-group",
+    "@zag-js/select",
+    "@zag-js/switch",
+    "@zag-js/types",
+    "@zag-js/utils",
+    "@zag-js/vue"
+]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2018 Dan Burzo"]
+packages   = ["culori"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2015-2016 David Clark"]
+packages   = ["focus-trap"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2013-2020 Khan Academy and other contributors"]
+packages   = ["katex"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2014–2018 Julian Kühnel"]
+packages   = ["mark.js"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright 2022 Luca Ongaro"]
+packages   = ["minisearch"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2015 David Clark"]
+packages   = ["tabbable"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2020 Tailwid Variants"]
+packages   = ["tailwind-variants"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) Tailwind Labs, Inc."]
+packages   = ["tailwindcss"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2019-present, Yuxi (Evan) You"]
+packages   = ["vitepress"]
 
 [licenses."OFL-1.1"]
 asks           = "Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name, and no family here declares one."
@@ -46,7 +120,7 @@ asks           = "A copy publicly conveyed names this license or its address and
 assets         = ["coast.tar.zst", "site.tar"]
 files          = ["src/tidemark/swot/ODbL.txt", "src/tidemark/swot/example.parquet"]
 name           = "Open Database License 1.0"
-offer          = "The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](../reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut."
+offer          = "The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut."
 redistribution = "Permitted under this license, offering the derivative database or the method making it."
 scope          = "the cut of the OpenStreetMap coastline each release carries and each sample's distance to the coast in the example pass"
 text           = ["src/tidemark/swot/ODbL.txt"]
@@ -59,6 +133,51 @@ files          = ["docs/public/terrain/soundings.svg"]
 name           = "Creative Commons Attribution 4.0 International"
 redistribution = "Permitted on that condition, for any use."
 scope          = "the steps of depth and height traced from GMRT beneath the front page's network"
+
+[licenses.ISC]
+asks           = "Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib."
+assets         = ["site.tar"]
+files          = ["docs/public/licenses/isc.txt"]
+name           = "ISC License"
+redistribution = "Permitted on that condition, for any use."
+scope          = "the code the site's bundle carries from each package `licenses.toml` lists under it"
+text           = ["docs/public/licenses/isc.txt"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright 2010-2023 Mike Bostock"]
+packages   = ["d3-array"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright 2010-2024 Mike Bostock", "Copyright 2008-2012 Charles Karney"]
+packages   = ["d3-geo"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright 2010-2021 Mike Bostock"]
+packages   = ["d3-random"]
+
+[licenses."BSD-3-Clause"]
+asks           = "A copy in binary form reproduces the copyright notice, the conditions, and the disclaimer in its documentation, and no name of an author endorses a product without written permission."
+assets         = ["site.tar"]
+files          = ["docs/public/licenses/bsd-3-clause.txt"]
+name           = "BSD 3-Clause License"
+redistribution = "Permitted on those conditions, for any use."
+scope          = "the code the site's bundle carries from each package `licenses.toml` lists under it"
+text           = ["docs/public/licenses/bsd-3-clause.txt"]
+
+[[licenses."BSD-3-Clause".holders]]
+copyrights = ["Copyright 2010-2021 Mike Bostock", "Copyright 2001 Robert Penner"]
+packages   = ["d3-ease"]
+
+[licenses."CC0-1.0"]
+address        = "https://creativecommons.org/publicdomain/zero/1.0/"
+asks           = "A copy keeps no notice, as the dedication waives every right it can."
+assets         = ["site.tar"]
+name           = "Creative Commons Zero 1.0 Universal"
+redistribution = "Permitted for any use."
+scope          = "the glyphs the front page draws from the package `licenses.toml` lists under it"
+
+[[licenses."CC0-1.0".holders]]
+packages   = ["@iconify-json/simple-icons"]
 
 [sources.aviso2024]
 acknowledgment = "\"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project.\" CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read."

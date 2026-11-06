@@ -65,7 +65,7 @@ describe('the site configuration', () => {
       'tidemark-legacy-layer',
       'tidemark-stylesheets',
       'vite:vue-jsx',
-      'tidemark-formulas', 'tidemark-deferred',
+      'tidemark-formulas', 'tidemark-deferred', 'tidemark-bundled',
       'tidemark-placed',
       'tidemark-weighing',
       'tidemark-serving'

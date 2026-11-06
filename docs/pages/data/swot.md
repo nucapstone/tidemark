@@ -158,7 +158,7 @@ Each Level 2 height's quality flag is a set of bits naming what lowered the qual
 
 <!-- tidemark-offer -->
 
-The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](../reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
 
 <!-- /tidemark-offer -->
 

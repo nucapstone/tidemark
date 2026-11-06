@@ -75,13 +75,21 @@ class Copy(BaseModel, extra="forbid", frozen=True):
     """
 
     files: ClassVar[tuple[str, ...]] = (
-        ".github", ".mise/bin", ".mise/config.toml",
-        ".mise/mise.lock", ".mise/tasks", "CITATION.cff",
-        "LICENSE.md", "docs/.vitepress/lib/shared/drawing/schemas.ts",
-        "docs/.vitepress/theme/tailwind/paint.css", "docs/assets",
-        "docs/package.json", "docs/public/favicon.svg",
-        "docs/references.bib", "licenses.toml",
-        "pyproject.toml", "src/tidemark/cli/__init__.py"
+        ".github", ".mise/bin",
+        ".mise/config.toml", ".mise/mise.lock",
+        ".mise/tasks", "CITATION.cff",
+        "LICENSE.md", "docs/.vitepress/lib/data/land.json",
+        "docs/.vitepress/lib/shared/drawing/schemas.ts",
+        "docs/.vitepress/theme/tailwind/paint.css",
+        "docs/assets",
+        "docs/bundled.json",
+        "docs/package.json",
+        "docs/public/favicon.svg",
+        "docs/public/licenses",
+        "docs/references.bib",
+        "licenses.toml",
+        "pyproject.toml",
+        "src/tidemark/cli/__init__.py"
     )
     """
     The files and directories the checks read beside the license texts,

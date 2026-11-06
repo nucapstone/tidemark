@@ -332,7 +332,7 @@ from tidemark.repo.pins import ParityCheck
                 check       = ParityCheck,
                 path        = "CITATION.cff",
                 pattern     = r"license : ODbL-1\.0",
-                replacement = "license : CC0-1.0",
+                replacement = "license : GPL-3.0",
                 subject     = "license"
             ),
             id = "citation-reference-license"
@@ -363,19 +363,49 @@ from tidemark.repo.pins import ParityCheck
                 path        = "licenses.toml",
                 pattern     = r'family    = "Young Serif"',
                 replacement = 'family    = "Serif"',
-                subject     = "web font license"
+                subject     = "bundled package license"
             ),
             id = "web-font-family-unlisted"
         ),
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "docs/package.json",
+                path        = "docs/bundled.json",
                 pattern     = r'"@fontsource/young-serif"',
-                replacement = '"@fontsource/inter": "1.0.0", "@fontsource/young-serif"',
-                subject     = "web font license"
+                replacement = '"@fontsource/inter"',
+                subject     = "bundled package license"
             ),
             id = "web-font-package-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r'packages   = \["katex"\]',
+                replacement = "packages   = []",
+                subject     = "bundled package license"
+            ),
+            id = "bundled-package-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r"Copyright \(c\) 2013-2020 Khan Academy",
+                replacement = "Copyright (c) 2013 Khan Academy",
+                subject     = "bundled package license"
+            ),
+            id = "bundled-copyright-drift"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "docs/bundled.json",
+                pattern     = r'"license": "ISC"',
+                replacement = '"license": "GPL-3.0"',
+                subject     = "bundled package license"
+            ),
+            id = "bundled-license-drift"
         ),
         param(
             Altered(
@@ -419,6 +449,26 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 replacement = '"docs/public/none.svg"'
             ),
             id = "site-file-uncovered"
+        ),
+        param(
+            Altered(
+                check   = ParityCheck,
+                message = "no license or source: docs/.vitepress/lib/data/land.json",
+                path    = "licenses.toml",
+                pattern = r'"docs/\.vitepress/lib/data/land\.json"',
+                replacement = '"docs/none.json"'
+            ),
+            id = "site-data-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no bundle carries: none",
+                path        = "licenses.toml",
+                pattern     = r'packages   = \["katex"\]',
+                replacement = 'packages   = ["katex", "none"]'
+            ),
+            id = "package-no-bundle-carries"
         ),
         param(
             Altered(

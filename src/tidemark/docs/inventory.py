@@ -239,7 +239,8 @@ class Outputs(RootModel[list[Output]]):
                 )
                 for page in (
                     "docs/pages/data/index.md", "docs/pages/data/swot.md",
-                    "docs/pages/methods/heights.md"
+                    "docs/pages/methods/heights.md",
+                    "docs/pages/reproduce/sandbox/index.md"
                 )
             ),
             Region(

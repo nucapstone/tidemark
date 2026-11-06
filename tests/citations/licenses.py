@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from pytest   import Config, fixture, mark, param, raises
 from re       import search
 
-from tidemark.citations.licenses import Family, License, Licensing
+from tidemark.citations.licenses import Family, Holder, License, Licensing
 from tidemark.citations.schemas  import Bibliography
 from tidemark.storage.releases   import Pack, Release
 
@@ -140,6 +140,57 @@ def test_a_font_license_sets_each_family_s_line_above_one_body(tmp_path: Path):
     ]
 
 
+@mark.parametrize(
+    ("address", "text", "expected"),
+    [
+        param(
+            None,
+            ("LICENSE.md",),
+            [
+                "The MIT covers the code. Keep it.", "The permission.",
+                "- `a`, `b`: Copyright A Copyright B\n- `c`"
+            ],
+            id = "full-text"
+        ),
+        param(
+            "https://example.org",
+            (),
+            [
+                "The MIT, <https://example.org>, covers the code. Keep it.",
+                "- `a`, `b`: Copyright A Copyright B\n- `c`"
+            ],
+            id = "address"
+        )
+    ]
+)
+def test_a_license_lists_each_package_it_holds_last(
+    address  : str | None,
+    expected : list[str],
+    text     : tuple[str, ...],
+    tmp_path : Path
+):
+    """
+    Asserts that a license holding packages closes its notice on a line for
+    each holder, naming every package ahead of any copyright lines.
+    """
+    (tmp_path / "LICENSE.md").write_text("The permission.\n")
+
+    held = License(
+        address = address,
+        asks    = "Keep it.",
+        holders = (
+            Holder(copyrights=("Copyright A", "Copyright B"), packages=("a", "b")),
+            Holder(packages=("c",))
+        ),
+        name           = "MIT",
+        redistribution = "",
+        scope          = "the code",
+        text           = text
+    )
+
+    assert held.notice(tmp_path) == expected
+
+
 def test_a_license_holding_neither_a_text_nor_an_address_is_refused():
     """
     Asserts that a license naming neither where its text sits nor its
@@ -167,6 +218,19 @@ def test_a_license_keeps_its_text_or_its_address(declared: Licensing, tmp_path: 
         "The Attribution, <https://example.org/by>, covers the drawing. "
         "Credit the creator."
     ]
+
+
+def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Path):
+    """
+    Asserts that a source naming no entry of the declaration as its license
+    fails to validate.
+    """
+    (tmp_path / "licenses.toml").write_text(
+        TEXT.replace('name           = "AVISO"', 'license = "NOPE"\nname = "AVISO"')
+    )
+
+    with raises(ValidationError, match="aviso2024 names NOPE, which no license holds"):
+        Licensing.read(tmp_path / "licenses.toml")
 
 
 @mark.parametrize(
@@ -234,6 +298,9 @@ def test_each_page_reading_the_coastline_links_the_command_making_it(
         if search(r"\[\^osm2026\]|`coastline_distance`", text := path.read_text())
         and offer not in text
     ] == []
+    assert offer in (
+        pytestconfig.rootpath / "docs/pages/reproduce/sandbox/index.md"
+    ).read_text()
 
 
 def test_each_tar_carries_the_notice_of_every_source_it_holds(
@@ -322,9 +389,10 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     shipped    : Licensing
 ):
     """
-    Asserts that the notice holds a section for each source whose terms are
-    established and each license, each font family's copyright line, and one
-    copy of the font license's body, and leaves Hohonu out.
+    Asserts that the notice holds a section for each source whose terms
+    are established and each license, each font family's and each bundled
+    package's copyright lines, and one copy of the font license's body, and
+    leaves Hohonu out.
     """
     notice = shipped.notice(references)
 
@@ -339,6 +407,10 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
         family.copyright in notice for family in shipped.licenses["OFL-1.1"].families
     )
     assert notice.count("PREAMBLE") == 1
+    assert all(
+        line in notice for lines in shipped.packaged.values() for line in lines[1:]
+    )
+    assert "`katex`: Copyright (c) 2013-2020 Khan Academy" in notice
 
 
 def test_the_shipped_terms_hold_hohonu_out_of_every_release_asset(shipped: Licensing):

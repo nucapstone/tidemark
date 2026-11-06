@@ -1,11 +1,12 @@
 """
-Holds `Licensing`, every license and every data source `licenses.toml`
-at the repository's root declares, beside `License`, one license's terms
-and what they cover, `Family`, one font family under a license, and
-`DataSource`, one source's terms and where its data ship. `tidemark pack`
-writes each tar's notice and the release's `NOTICE.md` through them,
-`docs:render` writes the data page's credits, the README's list of licenses,
-and the site's `CREDITS.md`, and `repo:audit` holds the checkout to them.
+Holds `Licensing`, every license and every data source `licenses.toml` at
+the repository's root declares, beside `License`, one license's terms and
+what they cover, `Family`, one font family under a license, `Holder`, the
+packages under a license that share copyright lines, and `DataSource`, one
+source's terms and where its data ship. `tidemark pack` writes each tar's
+notice and the release's `NOTICE.md` through them, `docs:render` writes
+the data page's credits, the README's list of licenses, and the site's
+`CREDITS.md`, and `repo:audit` holds the checkout to them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
@@ -68,6 +69,32 @@ class Family(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The Reserved Font Name its copyright line declares, where it declares
     one.
     """
+
+
+class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The packages under a license that share one set of copyright lines,
+    whose code or data the site's bundle carries.
+    """
+
+    packages: tuple[str, ...]
+    """
+    Each package's name, as `docs/bundled.json` records it.
+    """
+
+    copyrights: tuple[str, ...] = ()
+    """
+    The lines each copy keeps, as the package's license text states them.
+    """
+
+    @property
+    def line(self) -> str:
+        """
+        Writes the holder's item in a notice, naming each package ahead of
+        its copyright lines.
+        """
+        names = ", ".join(f"`{package}`" for package in self.packages)
+        return f"- {names}: {' '.join(self.copyrights)}".removesuffix(": ")
 
 
 class DataSource(Covering):
@@ -190,6 +217,11 @@ class License(Covering):
     Each font family under the license.
     """
 
+    holders: tuple[Holder, ...] = ()
+    """
+    Each set of packages the site's bundle carries under the license.
+    """
+
     offer: str | None = None
     """
     The sentence a page drawing from data under the license sets, offering a
@@ -234,18 +266,21 @@ class License(Covering):
         covers beside what it asks, then its full text where its terms take
         no address, each font family's copyright line above one body, the
         license texts of the families differing only in those lines and the
-        address they name.
+        address they name, and last each package the license holds.
         """
-        where = f", <{self.address}>," if self.address else ""
-        kept  = [f"The {self.name}{where} covers {self.scope}. {self.asks}"]
+        where   = f", <{self.address}>," if self.address else ""
+        kept    = [f"The {self.name}{where} covers {self.scope}. {self.asks}"]
+        holding = (
+            ["\n".join(each.line for each in self.holders)] if self.holders else []
+        )
 
         if self.address:
-            return kept
+            return [*kept, *holding]
 
         text = min(root.glob(self.text[0])).read_text(encoding="utf-8")
 
         if not self.families:
-            return [*kept, text.strip()]
+            return [*kept, text.strip(), *holding]
 
         _, _, body = text.partition("\n")
         return [
@@ -318,13 +353,14 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
         ]
 
     @property
-    def families(self) -> set[str]:
+    def families(self) -> dict[str, list[str]]:
         """
-        Names each font family a license lists.
+        Maps each font family a license lists to that license's identifier
+        and the family's copyright line.
         """
         return {
-            each.family
-            for entry in self.licenses.values()
+            each.family: [key, each.copyright]
+            for key, entry in self.licenses.items()
             for each in entry.families
         }
 
@@ -335,6 +371,19 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
         for each license whose terms ask one.
         """
         return " ".join(filter(None, (each.offer for each in self.licenses.values())))
+
+    @property
+    def packaged(self) -> dict[str, list[str]]:
+        """
+        Maps each package a license lists to that license's identifier and
+        the package's copyright lines.
+        """
+        return {
+            package: [key, *holder.copyrights]
+            for key, entry in self.licenses.items()
+            for holder in entry.holders
+            for package in holder.packages
+        }
 
     def credits(self, bibliography: Bibliography) -> str:
         """
@@ -372,6 +421,23 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             *(path for path in files if not any(e.covers(path) for e in entries)),
             *(name for name in assets if not any(e.carries(name) for e in entries))
         ]
+
+    @model_validator(mode="after")
+    def licensed(self) -> Self:
+        """
+        Holds each source's license to an entry of the declaration.
+
+        Raises:
+            ValueError: Where a source names a license the declaration
+                        lacks.
+        """
+        for key, source in self.sources.items():
+            if source.license and source.license not in self.licenses:
+                raise ValueError(
+                    f"{key} names {source.license}, which no license holds"
+                )
+
+        return self
 
     def notice(self, bibliography: Bibliography) -> str:
         """

@@ -284,12 +284,12 @@ class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
 
     references: list[Reference] = []
     """
-    The address of the repository holding the code.
+    Every work the citation lists the code as drawing on.
     """
 
     repository: str = Field(alias="repository-code")
     """
-    Every work the citation lists the code as drawing on.
+    The address of the repository holding the code.
     """
 
     @property

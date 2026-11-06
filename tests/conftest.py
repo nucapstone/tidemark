@@ -254,9 +254,12 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     (tmp_path / "data").mkdir()
     (tmp_path / Bibliography.file).parent.mkdir()
     fonts = Path("src/tidemark/identity/fonts")
-    (tmp_path / fonts).parent.mkdir(parents=True)
+    texts = Path("docs/public/licenses")
 
-    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts):
+    for path in (fonts, texts):
+        (tmp_path / path).parent.mkdir(parents=True)
+
+    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
         (tmp_path / path).symlink_to(pytestconfig.rootpath / path)
 
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))

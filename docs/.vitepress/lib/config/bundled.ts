@@ -1,0 +1,95 @@
+import fs   from 'node:fs'
+import path from 'node:path'
+
+import type { Plugin, ResolvedConfig, Rolldown } from 'vite'
+
+/**
+ * What one package the bundle carries is released under, as the package
+ * installed states it.
+ */
+export interface Carried {
+  copyrights : readonly string[]
+  license    : string
+}
+
+/**
+ * Each package whose files the site's build copies around the module graph,
+ * meaning the sheet and the faces `Formulas` writes beside the site, the
+ * Preflight sheet Tailwind sets in the site's stylesheet, and the glyphs the
+ * front page's data holds.
+ */
+const COPIED = ['@iconify-json/simple-icons', 'katex', 'tailwindcss']
+/**
+ * Captures a path's installed package and its name, at the path's last
+ * `node_modules`.
+ */
+const INSTALLED = /^(?:.*\/)?(node_modules\/((?:@[^/]+\/)?[^/]+))\//u
+/**
+ * Captures each copyright line of a license text, up to where Fontsource's
+ * first line repeats it for a face's file.
+ */
+const LINE = /^Copyright (?:\(c\) |\d).*?(?= \S+\.ttf: |$)/gmu
+
+/**
+ * Reads what the package installed in `folder` is released under, from its
+ * manifest and the license text beside it.
+ */
+function carried(folder: string): Carried {
+  const { license } = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')) as { license: string }
+  const text        = fs.readdirSync(folder).find(name => /^licen[cs]e/iu.test(name))
+  return { copyrights: text ? fs.readFileSync(path.join(folder, text), 'utf8').match(LINE) ?? [] : [], license }
+}
+
+/**
+ * Lists each path below the bundle's chunks and assets that ships in the site,
+ * leaving out a module whose every line the build dropped.
+ */
+function shipping(bundle: Rolldown.OutputBundle): string[] {
+  return Object.values(bundle).flatMap(output => output.type === 'chunk'
+    ? Object.entries(output.modules).filter(([, module]) => module.renderedLength > 0).map(([id]) => id)
+    : output.originalFileNames)
+}
+
+/**
+ * Records what each package the bundle carries is released under, in the order
+ * of their names.
+ *
+ * Args:
+ *   bundle : The client's build, as the bundle's hook reads it.
+ *   root   : The folder a relative path in `bundle` starts from.
+ *   docs   : The folder whose `node_modules` holds each of `COPIED`.
+ */
+export function recorded(bundle: Rolldown.OutputBundle, root: string, docs: string): Record<string, Carried> {
+  const folders = new Map(COPIED.map(name => [name, path.join(docs, 'node_modules', name)]))
+  for (const file of shipping(bundle)) {
+    const [held, folder, name] = INSTALLED.exec(file) ?? []
+    if (held && folder && name) folders.set(name, path.resolve(root, file.slice(0, held.length - 1)))
+  }
+  return Object.fromEntries([...folders].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, folder]) => [name, carried(folder)]))
+}
+
+/**
+ * Holds the record in the folder `docs` to the packages the client's build
+ * carries, which `repo:audit` holds to `licenses.toml`, rewriting the record
+ * and failing the build where the two differ.
+ *
+ * Args:
+ *   docs: The folder holding the record and the `node_modules` holding each of `COPIED`.
+ */
+export function bundled(docs: string) {
+  const file = path.join(docs, 'bundled.json')
+  let root   = ''
+  return {
+    name: 'tidemark-bundled',
+    configResolved: (config: Pick<ResolvedConfig, 'root'>) => {
+      root = config.root
+    },
+    generateBundle(_options, bundle) {
+      if (this.environment.name !== 'client') return
+      const written = `${JSON.stringify(recorded(bundle, root, docs), null, 2)}\n`
+      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === written) return
+      fs.writeFileSync(file, written)
+      this.error(`The bundle carries other packages than ${file} recorded, so the record is rewritten. Commit it, and list each package in licenses.toml.`)
+    }
+  } satisfies Plugin
+}

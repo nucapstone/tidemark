@@ -8,6 +8,12 @@ Each part of the site keeps its visuals in a drawer of its own, and lifting a vi
 
 Each visual on the glass has an address of its own beneath this page's, which opens the cabinet with that visual lifted, so lifting a visual puts its address in the bar. A link to that address unfurls in a chat as the visual's own card, its drawing in the night beside the Earth at dawn over the Gulf of Maine, under its name and the stamp the site sets beneath it, drawn when the site is built from the same data the visual reads. The land beyond the gulf on each card comes from Natural Earth[^naturalearth2022], and the depths the Two Filters card engraves from NOAA's ETOPO1[^ngdc2009].
 
+<!-- tidemark-offer -->
+
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+
+<!-- /tidemark-offer -->
+
 ## Beneath Each Visual
 
 Every visual on the site that reads data carries a benchmark disk on the line beneath it, beside the short commit its build read, whereas a visual reading none, such as the palette or the analysis graph, stands without one. Resting the pointer on the disk, pressing it, or reaching it with the keyboard turns it over and opens the commit, the data file the visual reads at that commit, and the release whose tars carry the parts that file is rebuilt from, each linking to GitHub, where it opens for a login that reads the private repository. `parts.json` names that release at each rebuild as the version the package carries then, so its link opens once that release publishes. A rebuild declines to name a release already published, since its tars carry no part read after it, and names instead the release the next open milestone ships, beside the `mise run bump` moving the package to it. The check each release runs before it publishes fails where the release `parts.json` names has published with other parts than the ones it records. A visual drawn from the station catalog names its commit and its data file alone, since no release's parts rebuild that file.

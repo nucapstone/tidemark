@@ -61,10 +61,13 @@ Each page of the [site](https://tidemark.fyi/) answers the question beside it, i
 
 <!-- tidemark-licenses -->
 
-- The **MIT License** covers the code, the site, and the tables the package computes, its terms in `LICENSE.md`
+- The **MIT License** covers the code, the site, the tables the package computes, and the code the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line, its terms in `LICENSE.md`
 - The **SIL Open Font License 1.1** covers the faces the package draws the site's preview cards and its title from, and the web fonts the site bundles from each family's Fontsource package, its terms in `src/tidemark/identity/fonts/*/OFL.txt`
 - The **Open Database License 1.0** covers the cut of the OpenStreetMap coastline each release carries and each sample's distance to the coast in the example pass, its terms in `src/tidemark/swot/ODbL.txt` and <https://opendatacommons.org/licenses/odbl/1-0/>
 - The **Creative Commons Attribution 4.0 International** covers the steps of depth and height traced from GMRT beneath the front page's network, its terms in <https://creativecommons.org/licenses/by/4.0/>
+- The **ISC License** covers the code the site's bundle carries from each package `licenses.toml` lists under it, its terms in `docs/public/licenses/isc.txt`
+- The **BSD 3-Clause License** covers the code the site's bundle carries from each package `licenses.toml` lists under it, its terms in `docs/public/licenses/bsd-3-clause.txt`
+- The **Creative Commons Zero 1.0 Universal** covers the glyphs the front page draws from the package `licenses.toml` lists under it, its terms in <https://creativecommons.org/publicdomain/zero/1.0/>
 - **SWOT Level 3 at AVISO**: The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark. "The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read. Terms: <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>.
 - **Nevada Geodetic Laboratory**: The table is produced by the Nevada Geodetic Laboratory (NGL) at the University of Nevada, Reno, from the GNSS stations whose data it processes. Terms: <https://geodesy.unr.edu/>.
 - **U.S. Census Bureau's cartographic boundary files**: The U.S. Census Bureau publishes the states' boundaries, simplified for display at 1:500,000 and clipped to the shoreline. Terms: <https://www.usa.gov/government-copyright>.

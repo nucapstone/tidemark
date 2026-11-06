@@ -73,6 +73,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `mise run data:schedule -- --check failed` or `mise run data:excerpt -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
+| `site.tar holds X, whose terms licenses.toml does not list` | `gha:attach` | *List the terms in `licenses.toml`, or take the source's data out of the site and its entry out of `licenses.toml`* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
 | `X was published while the data were packed` | `gha:roll`, `gha:attach` | *Nothing beyond the roll's rerun, which skips the data step and rolls the milestones over* |
 | `X and data/packs/ differ in Y` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |

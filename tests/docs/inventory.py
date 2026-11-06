@@ -93,7 +93,7 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     declared = map_reduce(regions, attrgetter("page"), attrgetter("name"), set)
     opening  = compile(Region.marker(r"([\w-]+)"))
     tracked  = check_output(
-        ["git", "ls-files", "docs/pages/*.md"],
+        ["git", "ls-files", ".github/README.md", "docs/pages/*.md"],
         encoding = "utf-8"
     ).splitlines()
     marked = {

@@ -77,7 +77,7 @@ Beside each source's name below stands the acknowledgment its terms ask of work 
 
 <!-- tidemark-offer -->
 
-The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](../reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
 
 <!-- /tidemark-offer -->
 

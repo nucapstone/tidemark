@@ -90,11 +90,13 @@ class ParityCheck(Check):
     checkout.
 
     Each file the wheel and the site ship and each release asset is compared
-    with the entries the declaration lists, each `@fontsource` package the
-    site pins with the font families it declares, each family's copyright
-    line with the license text beside the face, each pattern the declaration
-    names with the files and the assets it reaches, each data product in
-    `docs/references.bib` with a source, and each source with an entry.
+    with the entries the declaration lists, each package `docs/bundled.json`
+    records the site's build carrying with the license and the copyright
+    lines the declaration lists for it, each family's copyright line with
+    the license text beside the face, each asset the declaration names with
+    the assets a release carries, each package it lists with the record,
+    each data product in `docs/references.bib` with a source, and each
+    source with an entry.
 
     The manifest's `requires-python` is compared with three values:
 
@@ -178,6 +180,38 @@ class ParityCheck(Check):
         ]
 
     @property
+    def bundled(self) -> list[Parity]:
+        """
+        Pairs the license and the copyright lines of each package the site's
+        bundle carries with those the declaration lists for the package, or
+        for the family `Faces` names for it.
+        """
+        families = self.declared.families
+        declared = self.declared.packaged | {
+            face.package: families[face.family]
+            for _, face in Faces()
+            if face.family in families
+        }
+
+        return [
+            Parity(
+                label   = f"docs/bundled.json {package} ↔ licenses.toml",
+                left    = [held["license"], *held["copyrights"]],
+                right   = declared.get(package, "no license"),
+                subject = "bundled package license"
+            )
+            for package, held in self.carried.items()
+        ]
+
+    @property
+    def carried(self) -> dict[str, dict]:
+        """
+        Reads what the site's build records of each package its bundle
+        carries.
+        """
+        return self.tree.parsed("docs/bundled.json")
+
+    @property
     def copyrights(self) -> list[Parity]:
         """
         Pairs the copyright lines each font license's texts open on, and the
@@ -237,27 +271,6 @@ class ParityCheck(Check):
                 subject = f"{kind} face package"
             )
             for kind, face in Faces()
-        ]
-
-    @property
-    def fonts(self) -> list[Parity]:
-        """
-        Pairs each `@fontsource` package the site pins with the family
-        `Faces` names for it, where the declaration lists that family, which
-        covers the web fonts the site bundles.
-        """
-        families = self.declared.families
-        faces    = {face.package: face.family for _, face in Faces()}
-
-        return [
-            Parity(
-                label   = f"docs/package.json {package} ↔ licenses.toml",
-                left    = package,
-                right   = package if faces.get(package) in families else "no license",
-                subject = "web font license"
-            )
-            for package in self.site
-            if package.startswith("@fontsource")
         ]
 
     @property
@@ -449,9 +462,9 @@ class ParityCheck(Check):
             ),
             *self.actions,
             *self.badges,
+            *self.bundled,
             *self.copyrights,
             *self.faces,
-            *self.fonts,
             *self.licenses,
             *self.references,
             *self.runners
@@ -615,9 +628,10 @@ class ParityCheck(Check):
 
     def undeclared(self) -> Iterator[Finding]:
         """
-        Names each file and release asset the declaration leaves under
-        no entry, each asset it names that no release carries, each data
-        product no source declares, and each source no entry cites.
+        Names each file and release asset the declaration leaves under no
+        entry, each asset it names that no release carries, each package it
+        lists that the site's bundle does not carry, each data product no
+        source declares, and each source no entry cites.
         """
         assets = [*(each.asset for each in Pack), Release.site, Release.notice]
         cited  = Bibliography.read(Bibliography.file)
@@ -636,6 +650,7 @@ class ParityCheck(Check):
                 } - {*assets},
                 "release assets no release carries"
             ),
+            (terms.packaged.keys() - self.carried.keys(), "packages no bundle carries"),
             (
                 cited.datasets.keys() - terms.sources.keys(),
                 "data products no source declares"
