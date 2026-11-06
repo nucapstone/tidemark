@@ -1,4 +1,0 @@
-[
-    {"limit": "130 kB", "name": "Theme", "path": "../dist/assets/chunks/theme.*.js"},
-    {"limit": "58 kB", "name": "CSS", "path": "../dist/assets/**/*.css"}
-]

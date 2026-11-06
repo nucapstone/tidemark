@@ -1,7 +1,5 @@
 import fs from 'node:fs'
 
-import budgets from './.size-limit.json' with { type: 'json' }
-
 import type { Loads, Weighed } from '../lib/config/weighing.ts'
 
 /**
@@ -9,18 +7,15 @@ import type { Loads, Weighed } from '../lib/config/weighing.ts'
  */
 const BUDGET = '100 kB'
 /**
- * The most the entry every page loads may weigh.
+ * The kilobytes each limit on what a reader loads sits above what the build
+ * weighs, brotlied.
  */
-const ENTRY = '195 kB'
+const HEADROOM = 3
 /**
  * The files a reader's first load runs, as the client's build writes them
  * beside the site.
  */
 const LOADS = JSON.parse(fs.readFileSync(new URL('../dist/loads.json', import.meta.url), 'utf8')) as Loads
-/**
- * The most any one page's first load may weigh.
- */
-const PAGE = '335 kB'
 /**
  * The files each visual stands in, as the client's build writes them beside
  * the site.
@@ -33,15 +28,22 @@ const WEIGHED = JSON.parse(fs.readFileSync(new URL('../dist/visuals.json', impor
 const built = (files: readonly string[]): string[] => files.map(file => `../dist/${file}`)
 
 /**
- * The budgets the built site is held to, its theme and its CSS as
- * `.size-limit.json` sets them, the entry every page loads, and each page's
- * first load, then the data each visual reads, held gzipped in the chunks
- * holding it.
+ * The limit on files the build weighs at `weighs` kilobytes brotlied, that
+ * reading and `HEADROOM`, rounded up to a whole kilobyte.
+ */
+const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
+
+/**
+ * The budgets the built site is held to, its theme, its CSS, the entry every
+ * page loads, and each page's first load, each `HEADROOM` above what the build
+ * weighs, the heaviest page setting the limit every page shares, then the data
+ * each visual reads, held gzipped in the chunks holding it.
  */
 export default [
-  ...budgets,
-  { limit: ENTRY, name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: PAGE, name: `The first load of ${page}`, path: built(files) })),
+  { limit: above(51.49), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
+  { limit: above(53), name: 'CSS', path: built(['assets/**/*.css']) },
+  { limit: above(117.47), name: 'The entry every page loads', path: built(LOADS.entry) },
+  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(311.57), name: `The first load of ${page}`, path: built(files) })),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({

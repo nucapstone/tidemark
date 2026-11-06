@@ -155,7 +155,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
 | `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
-| `mise weigh` | `site:weigh` | *Weigh what a reader's first load of each page runs, the CSS, and each visual's data against their budgets* |
+| `mise weigh` | `site:weigh` | *Weigh the theme, the CSS, the entry every page loads, each page's first load, and each visual's data against their budgets* |
 
 <!-- /tidemark-tasks-site -->
 

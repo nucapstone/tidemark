@@ -24,8 +24,9 @@ const hooks = weighed as unknown as {
 /**
  * Runs the client's build over the app, its framework, the switch the layout
  * loads on every page, the schedule page, the front page and its layout, the
- * ring map's chunk and the chunk it imports, and the schedule's data, and reads
- * back each file the plugin writes under its name.
+ * not-found page and the chunk it imports, the ring map's chunk and the chunk
+ * it imports, and the schedule's data, and reads back each file the plugin
+ * writes under its name.
  */
 const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<string, unknown> => {
   const emitFile = vi.fn<(file: { fileName: string, source: string }) => void>()
@@ -36,7 +37,11 @@ const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<str
     { facadeModuleId: null, fileName: FRAMEWORK, imports: [] },
     { facadeModuleId: '/site/methods/schedule.md', fileName: 'assets/methods_schedule.md.js', imports: [FRAMEWORK], isEntry: true },
     { facadeModuleId: '/site/index.md', fileName: 'assets/index.md.js', imports: [FRAMEWORK], isEntry: true },
-    { facadeModuleId: '/site/.vitepress/theme/components/layout/home.tsx', fileName: 'assets/chunks/home.js', imports: [FRAMEWORK] },
+    { facadeModuleId: '/site/.vitepress/theme/components/layout/home.tsx', fileName: 'assets/chunks/home.js', imports: [FRAMEWORK],
+      moduleIds: ['/site/.vitepress/theme/components/layout/home.tsx'] },
+    { facadeModuleId: null, fileName: 'assets/chunks/not-found.js', imports: ['assets/chunks/orbit.js'],
+      moduleIds: ['/site/.vitepress/theme/components/orbit/not-found.tsx'] },
+    { facadeModuleId: null, fileName: 'assets/chunks/orbit.js', imports: [FRAMEWORK] },
     { facadeModuleId: null, fileName: 'assets/chunks/motion.js', imports: [FRAMEWORK],
       moduleIds: ['/site/.vitepress/theme/components/layout/motion.tsx'] },
     { facadeModuleId: ring, fileName: 'assets/chunks/map.js', imports: ['assets/chunks/plate.js'], moduleIds: [ring] },
@@ -71,12 +76,13 @@ describe('the plugin weighing each visual’s chunks', () => {
     }])
   })
 
-  it('writes the files a first load runs, the entry every page loads with the layout’s own parts, and each page’s own, '
-   + 'its lean copy, its layout, and each visual it draws with every chunk it imports', () => {
+  it('writes the files a first load runs, the entry every page loads with the layout’s own parts, each page’s own, '
+   + 'its lean copy, its layout, and each visual it draws with every chunk it imports, and the not-found page’s', () => {
     const motion = 'assets/chunks/motion.js'
     expect(emitted({ vitepress: { configDeps: [], srcDir: '/site' } })['loads.json']).toStrictEqual({
       entry : ['assets/app.js', FRAMEWORK, motion],
       pages : {
+        '404.html'             : ['assets/app.js', FRAMEWORK, motion, 'assets/chunks/not-found.js', 'assets/chunks/orbit.js'],
         'index.html'           : ['assets/app.js', FRAMEWORK, 'assets/chunks/home.js', motion, 'assets/chunks/schedule.js',
           'assets/index.md.lean.js'],
         'methods/schedule.html': ['assets/app.js', FRAMEWORK, 'assets/chunks/map.js', motion, 'assets/chunks/plate.js',

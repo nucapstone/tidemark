@@ -23,8 +23,9 @@ export type Weighed = Readonly<Record<string, { card: readonly string[], data: r
  * and each chunk they import, beside each page's
  * own, meaning that entry, the page's chunk, its layout's where the theme loads
  * one apart, and the chunks of each visual the page draws with their data, each
- * with every chunk it imports, as the build writes them into `loads.json`
- * beside the site.
+ * with every chunk it imports, and `404.html`'s, meaning that entry and the
+ * not-found page's chunks, as the build writes them into `loads.json` beside
+ * the site.
  */
 export interface Loads {
   entry : readonly string[]
@@ -43,6 +44,12 @@ const EVERY_PAGE: readonly string[] = ['theme/components/layout/motion.tsx']
  * a chunk of its own on that page alone.
  */
 const LAID_OUT: Readonly<Record<string, string>> = { [FRONT_PAGE]: 'theme/components/layout/home.tsx' }
+/**
+ * The page the layout draws where no page stands, under the path of its module
+ * in the site, which the theme loads as a chunk of its own on `404.html` alone,
+ * a page VitePress writes without a chunk of its own.
+ */
+const NOT_FOUND = 'theme/components/orbit/not-found.tsx'
 
 /**
  * Names the files a reader's first load of the site runs out of a client
@@ -50,7 +57,8 @@ const LAID_OUT: Readonly<Record<string, string>> = { [FRONT_PAGE]: 'theme/compon
  * on that no page faces and of each chunk holding a module `EVERY_PAGE` names,
  * and a page's own load being that entry beside the closure of its chunk, of
  * its layout's where `LAID_OUT` names one, and of the chunks `drawnOn` names
- * for it.
+ * for it, beside `404.html`, whose load is that entry beside the closure of the
+ * chunk holding `NOT_FOUND`.
  *
  * Args:
  *   chunks   : Every chunk the client's build writes.
@@ -61,19 +69,21 @@ const LAID_OUT: Readonly<Record<string, string>> = { [FRONT_PAGE]: 'theme/compon
 const loaded = (chunks: readonly Rolldown.OutputChunk[], pagesDir: string, drawnOn: (page: string) => string[]): Loads => {
   const imports = new Map(chunks.map(chunk => [chunk.fileName, { dynamicallyImportedIds: [], importedIds: chunk.imports }]))
   const loading = (files: readonly string[]): string[] => [...closure(imports, files)]
+  const holding = (modules: readonly string[]): string[] => chunks
+    .filter(chunk => chunk.moduleIds.some(id => modules.some(module => id.endsWith(`/${module}`)))).map(chunk => chunk.fileName)
   const pages   = chunks.filter(chunk => chunk.isEntry && chunk.facadeModuleId?.endsWith('.md'))
-  const shared  = chunks.filter(chunk => chunk.moduleIds.some(id => EVERY_PAGE.some(module => id.endsWith(`/${module}`))))
-  const entry   = loading(chunks.filter(chunk => chunk.isEntry && !pages.includes(chunk)).concat(shared).map(chunk => chunk.fileName))
+  const entry   = loading(chunks.filter(chunk => chunk.isEntry && !pages.includes(chunk)).map(chunk => chunk.fileName)
+    .concat(holding(EVERY_PAGE)))
+  const beside  = (files: readonly string[]): string[] => [...new Set([...entry, ...files])].toSorted()
   return {
     entry : entry.toSorted(),
-    pages : Object.fromEntries(pages.map(page => {
-      const named  = path.relative(pagesDir, page.facadeModuleId!)
-      const layout = chunks.filter(chunk => Object.hasOwn(LAID_OUT, named) && chunk.facadeModuleId?.endsWith(`/${LAID_OUT[named]}`))
+    pages : Object.fromEntries([...pages.map(page => {
+      const named = path.relative(pagesDir, page.facadeModuleId!)
       // VitePress loads a page's lean copy on a first load, which it writes beside the page's chunk under this name.
-      const lean   = loading([page.fileName, ...layout.map(chunk => chunk.fileName), ...drawnOn(named)])
+      const lean  = loading([page.fileName, ...holding(Object.hasOwn(LAID_OUT, named) ? [LAID_OUT[named]!] : []), ...drawnOn(named)])
         .map(file => file === page.fileName ? file.replace(/\.js$/u, '.lean.js') : file)
-      return [named.replace(/\.md$/u, '.html'), [...new Set([...entry, ...lean])].toSorted()]
-    }))
+      return [named.replace(/\.md$/u, '.html'), beside(lean)]
+    }), ['404.html', beside(loading(holding([NOT_FOUND])))]])
   }
 }
 
