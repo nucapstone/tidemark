@@ -38,18 +38,16 @@ export class Flight {
   }
 
   /**
+   * The class painting the pass in the hue the way it flies takes.
+   */
+  get hue(): string {
+    return `tm-cycle-${this.way}`
+  }
+
+  /**
    * The way the pass flies over the coast, as a word.
    */
   get way(): 'north' | 'south' {
     return this.north ? 'north' : 'south'
-  }
-
-  /**
-   * When the pass's ring lands on a place it covers, in days into the cycle,
-   * where its rings land one after another, evenly, over `spread` days from
-   * the day it flies.
-   */
-  landing(station: string, spread: number): number {
-    return this.day + spread * this.covers.indexOf(station) / this.covers.length
   }
 }

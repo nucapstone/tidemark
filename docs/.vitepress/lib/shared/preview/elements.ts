@@ -1,7 +1,7 @@
-import * as svg                                      from '@tidemark/kit/drawing'
-import { formatHex, formatHex8, interpolate, parse } from 'culori'
-import type { CSSProperties, JSXElement, JSXNode }   from 'satori/jsx'
-import { jsx }                                       from 'satori/jsx/jsx-runtime'
+import * as svg                                    from '@tidemark/kit/drawing'
+import { formatHex, interpolate }                  from 'culori'
+import type { CSSProperties, JSXElement, JSXNode } from 'satori/jsx'
+import { jsx }                                     from 'satori/jsx/jsx-runtime'
 
 import { FACES }          from '../identity/faces.ts'
 import { PREVIEW, TONES } from './schemas.ts'
@@ -62,12 +62,6 @@ export function card(drawing: readonly string[], ground: string, ...children: JS
     ...children
   )
 }
-
-/**
- * A color at `opacity`, written as a hex carrying its alpha.
- */
-export const faded = (color: string, opacity: number): string =>
-  formatHex8({ ...parse(color)!, alpha: opacity })
 
 /**
  * A mark redrawn in the colors `fills` gives each class it paints, in place of

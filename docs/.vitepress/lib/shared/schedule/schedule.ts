@@ -118,6 +118,12 @@ const DAY = new Intl.DateTimeFormat('en-CA', {
   timeZone : ZONE,
   year     : 'numeric'
 })
+/**
+ * Each pass's two half swaths under its number, which `SWATHS` lists after one
+ * another in the order `PASSES` runs.
+ */
+export const HALVES: ReadonlyMap<number, readonly (readonly Point[])[]> = new Map([...PASSES.keys()]
+  .map((number, index) => [number, SWATHS.slice(2 * index, 2 * index + 2)]))
 const HOUR = new Intl.DateTimeFormat('en-US', {
   hour         : 'numeric',
   minute       : '2-digit',

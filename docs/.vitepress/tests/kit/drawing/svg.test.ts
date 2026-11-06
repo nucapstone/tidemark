@@ -15,6 +15,18 @@ describe('fmt', () => {
   })
 })
 
+describe('between', () => {
+  it('reads the point a share of the way from one point to another', () => {
+    expect(svg.between([0, 10], [4, 2], 0.25)).toStrictEqual([1, 8])
+  })
+})
+
+describe('pairsOf', () => {
+  it('reads a flat run of coordinates as its points, a lone value left over', () => {
+    expect(svg.pairsOf([1, 2, 3, 4, 5])).toStrictEqual([[1, 2], [3, 4]])
+  })
+})
+
 describe('flag', () => {
   it.each([[true, ''], [false, undefined]] as const)('marks a state an element is in as an empty attribute (%s)', (on, written) => {
     expect(svg.flag(on)).toBe(written)

@@ -46,6 +46,12 @@ describe('the whole network at rest', () => {
     expect(markup.partsOf(halves, of('half'))).toHaveLength(schedule.SWATHS.length)
   })
 
+  it('lays the half swaths it is given over the sea in place of every pass’s', () => {
+    const laid = network.halves(PLATE, network.swathBands(PLATE, schedule.SWATHS.slice(0, 2)))
+    expect([network.networkAtRest(PLATE, laid).marks[2], markup.partsOf(markup.elementsIn(laid), of('half'))])
+      .toStrictEqual([laid, expect.objectContaining({ length: 2 })])
+  })
+
   it('sets each half swath’s outline on the plate point by point', () => {
     const [longitude, latitude] = schedule.SWATHS[0]![0]!
     expect(markup.attributeOf(markup.partsOf(markup.elementsIn(RESTING.marks[2]!), of('half'))[0]!, 'd'))

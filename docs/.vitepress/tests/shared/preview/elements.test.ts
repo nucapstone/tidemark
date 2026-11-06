@@ -17,10 +17,6 @@ describe('mixing two colors', () => {
   ])('takes $share of Toronto into Cararra as $mixed', ({ mixed, share }) => {
     expect(elements.mix(PALETTE.toronto, PALETTE.ground, share)).toBe(mixed)
   })
-
-  it('fades a color by writing its alpha into the hex', () => {
-    expect(elements.faded(PALETTE.toronto, 0.6)).toBe(`${PALETTE.toronto}99`)
-  })
 })
 
 describe('a mark', () => {

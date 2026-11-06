@@ -1,17 +1,33 @@
+import { Aloft } from '../aloft/aloft.ts'
+
 /**
- * The card beside the plate, whose strip draws a pass's places `strip` wide
- * in cells `cell` high, an anchor's cell under a dot of radius `anchor`, and
- * whose ticks draw every ring of the cycle `ticks` wide, gathered by pass with
- * `gap` between passes. A ring's tick stands lit fully as it lands, settles
- * over a day to `settled` of that, and stands at `settled` while nothing
- * moves. The card says a pass is settling for `settling` days after it flies.
+ * The card beside the plate. Its sea lays each pass the plate lights as two
+ * half swaths across it, under the way the pass's track leans, their nadir
+ * `light.at` across the box the card's sea is drawn in, which the card fills,
+ * each kilometer of the swath `light.km` of the box, at `light.most` of the light's ink times
+ * the share of it the plate's pass stands at, or at `light.rest` of the ink
+ * while nothing moves and `light.pointed` of it while a reader points at a
+ * place. Its strip draws a pass's places along one line `strip` high, each a
+ * dot of radius `dot` scaled from `glow.least` to `glow.most` as its ring
+ * lights it, under a stretch of light inked from `reach.least` to `reach.most`
+ * the fresher its rings stand. Its ticks draw every ring of the cycle as a
+ * stem `ticks` high, gathered by pass with `gap` of the card's width between
+ * passes, each standing from `stem.least` to `stem.most` of that height and
+ * inked from `inked.least` to `inked.most` as its ring lights it. A ring
+ * stands lit fully as it lands, settles over a day to `settled` of that, and
+ * stands at `settled` while nothing moves. The card says a pass is settling
+ * for `settling` days after it flies.
  */
 export interface Card {
-  anchor   : number
-  cell     : number
+  dot      : number
   gap      : number
+  glow     : Span
+  inked    : Span
+  light    : { at: number, km: number, most: number, pointed: number, rest: number }
+  reach    : Span
   settled  : number
   settling : number
+  stem     : Span
   strip    : number
   ticks    : number
 }
@@ -27,20 +43,13 @@ interface Clock {
 }
 
 /**
- * How each pass's lines fan from its pin on the ruler to the gauges it covers.
- * A pass's rings land one after another over `spread` days, and each line sets
- * off `lead` days before its ring lands, eases out of the pin and into the
- * gauge, and fades over `fade` days once the ring has landed. A line is drawn
- * `width` pixels wide at `opacity`, bending through a point `bend` of the way
- * from the gauge's height to the pin's.
+ * How each pass's front crosses the plate's own height at one pace, from `lead`
+ * days before the pass flies to `spread` days after it, each place's ring
+ * landing as the front crosses the place.
  */
-interface Fan {
-  bend    : number
-  fade    : number
-  lead    : number
-  opacity : number
-  spread  : number
-  width   : number
+export interface Front {
+  lead   : number
+  spread : number
 }
 
 /**
@@ -64,7 +73,7 @@ export interface Fitting {
  * for its first pass stands `ring` out and each further ring `step` beyond the
  * last. Every mark shrinks on a plate narrower than `wide` pixels, down to
  * `small` of its size. A gauge the reader is not pointing at takes `dim` of its
- * ink, and the count beside a gauge rises for `tally` days in type `type` high.
+ * ink.
  */
 export interface Marks {
   dim    : number
@@ -75,61 +84,62 @@ export interface Marks {
   small  : number
   step   : number
   stroke : number
-  tally  : number
-  type   : number
   wide   : number
 }
 
 /**
  * How each ring settles on its gauge. It drifts in from `drift` radii beyond
- * its own over `arrive` days, wavering by `waver` of its radius as it lands,
- * and takes its full ink `ink` times as fast as it lands. The cycle's last
- * `leave` days carry every ring out by `carry` radii beyond its own as it
- * fades.
+ * its own over `arrive` days and takes its full ink `ink` times as fast as it
+ * lands. The cycle's close carries each ring out by `carry` radii beyond its
+ * own as it fades over `leave` days, the rings leaving one after another over
+ * the close's first `stagger` days in the order they landed, so the close runs
+ * the cycle's last `leave` and `stagger` days and the last frame of a lap runs
+ * on into the first of the next.
  */
 interface Rings {
-  arrive : number
-  carry  : number
-  drift  : number
-  ink    : number
-  leave  : number
-  waver  : number
+  arrive  : number
+  carry   : number
+  drift   : number
+  ink     : number
+  leave   : number
+  stagger : number
 }
 
 /**
- * The cycle's ruler beneath the plate, drawn `height` high and never narrower
- * than `least`, its days run between `inset` from each end along a rule
- * `rule` down, a tick on each day reaching `tick.short` either side of it and
- * one on each week `tick.tall`, with the week's day named `dated` down, the
- * first and the last named `nudge` past their ticks. A pass flying north
- * stands on a pin `north` down, one flying south `south` down, a pin
- * `pin.radius` across growing by `pin.grow` as it lights, its number
- * `named.near` from it, or `named.far` where it stands within `close` of the
- * last pin on its side and that pin's number stands near, and a number below
- * its pin a further `named.cap` down, so its letters rather than its baseline
- * keep that distance. A pin stands lit at `lit.rest` while nothing moves, at
- * `lit.waiting` before its pass flies, and at `lit.flown` once it has, plus
- * the rest of the way to fully lit fading by `lit.fades` a day after it flies.
- * The cursor runs from `cursor[0]` to `cursor[1]` down, and as a pass flies a
- * ring bursts from its pin over `burst.days` days, from `burst.from` across to
- * `burst.from + burst.grow`.
+ * The cycle's ruler beneath the plate, drawn `height` high above the lane its
+ * craft flies in and never narrower than `least`, its days run along a rule
+ * `rule` down, as far in from each end as the `playhead` that flies over them
+ * keeps its craft, a tick on each day reaching `tick.short` either side of it
+ * and one on each week `tick.tall`, with the week's day named `dated` down, the
+ * first and the last named `nudge` past their ticks. A pass flying north stands
+ * on a pin `north` down, one flying south `south` down, a pin `pin.radius`
+ * across growing by `pin.grow` as it lights, its number `named.near` from it,
+ * or `named.far` where it stands within `close` of the last pin on its side and
+ * that pin's number stands near, and a number below its pin a further
+ * `named.cap` down, so its letters rather than its baseline keep that distance.
+ * A pin stands lit at `lit.rest` while nothing moves, at `lit.waiting` before
+ * its pass flies, lighting fully over the `lit.rise` days before it does, and
+ * at `lit.flown` once it has, plus the rest of the way to fully lit fading by
+ * `lit.fades` a day after it flies, until the cycle's close sets it back to
+ * `lit.waiting` as it carries off the rings. As a pass flies, a ring bursts
+ * from its pin over `burst.days` days, from `burst.from` across to `burst.from
+ * + burst.grow`, inking in over its first sixth.
  */
 export interface Ruling {
-  burst  : { days: number, from: number, grow: number }
-  close  : number
-  cursor : readonly [number, number]
-  dated  : number
-  height : number
-  inset  : number
-  least  : number
-  lit    : { fades: number, flown: number, rest: number, waiting: number }
-  named  : { cap: number, far: number, near: number }
-  north  : number
-  nudge  : number
-  pin    : { grow: number, radius: number }
-  rule   : number
-  south  : number
-  tick   : { short: number, tall: number }
+  burst     : { days: number, from: number, grow: number }
+  close     : number
+  dated     : number
+  height    : number
+  least     : number
+  lit       : { fades: number, flown: number, rest: number, rise: number, waiting: number }
+  named     : { cap: number, far: number, near: number }
+  north     : number
+  nudge     : number
+  pin       : { grow: number, radius: number }
+  playhead  : Aloft
+  rule      : number
+  south     : number
+  tick      : { short: number, tall: number }
 }
 
 /**
@@ -139,19 +149,41 @@ export interface Ruling {
 export interface Settling {
   card  : Card
   clock : Clock
-  fan   : Fan
+  front : Front
   marks : Marks
   plate : Fitting
   rings : Rings
   ruler : Ruling
 }
 
+/**
+ * The least and the most a part of the card stands at, from a reading of 0 to
+ * one of 1.
+ */
+interface Span {
+  least : number
+  most  : number
+}
+
 export const SETTLING: Settling = {
-  card  : { anchor: 1.8, cell: 12, gap: 7, settled: 0.6, settling: 2.4, strip: 300, ticks: 300 },
   clock : { hurry: 3.2, quiet: 1.8, speed: 1.6 },
-  fan   : { bend: 0.35, fade: 0.45, lead: 0.55, opacity: 0.44, spread: 1.4, width: 0.6 },
+  front : { lead: 0.55, spread: 1.4 },
   plate : { height: 400, pad: 26, reach: 60, tall: 340, thin: 0.9, width: 640 },
-  rings : { arrive: 1.4, carry: 1.3, drift: 2.4, ink: 1.8, leave: 1.1, waver: 0.06 },
+  rings : { arrive: 1.4, carry: 1.3, drift: 0.5, ink: 1.2, leave: 1.1, stagger: 2.2 },
+
+  card: {
+    dot      : 4,
+    gap      : 0.012,
+    glow     : { least: 0.85, most: 1.15 },
+    inked    : { least: 0.25, most: 0.8 },
+    light    : { at: 270, km: 1.44, most: 0.42, pointed: 0.55, rest: 0.3 },
+    reach    : { least: 0.35, most: 0.7 },
+    settled  : 0.6,
+    settling : 2.4,
+    stem     : { least: 0.22, most: 1 },
+    strip    : 30,
+    ticks    : 22
+  },
 
   marks: {
     dim    : 0.22,
@@ -162,26 +194,23 @@ export const SETTLING: Settling = {
     small  : 0.62,
     step   : 3.6,
     stroke : 0.42,
-    tally  : 1.8,
-    type   : 10,
     wide   : 560
   },
 
   ruler: {
-    burst  : { days: 1.2, from: 5, grow: 13 },
-    close  : 28,
-    cursor : [20, 72],
-    dated  : 104,
-    height : 106,
-    inset  : 18,
-    least  : 260,
-    lit    : { fades: 1.2, flown: 0.55, rest: 0.7, waiting: 0.06 },
-    named  : { cap: 7, far: 21, near: 11 },
-    north  : 26,
-    nudge  : 4,
-    pin    : { grow: 1.8, radius: 3.6 },
-    rule   : 46,
-    south  : 66,
-    tick   : { short: 2.5, tall: 5 }
+    burst    : { days: 1.2, from: 5, grow: 13 },
+    close    : 20,
+    dated    : 108,
+    height   : 110,
+    least    : 260,
+    lit      : { fades: 1.2, flown: 0.55, rest: 0.7, rise: 0.15, waiting: 0.06 },
+    named    : { cap: 7, far: 23, near: 11 },
+    north    : 26,
+    nudge    : 4,
+    pin      : { grow: 1.8, radius: 3.6 },
+    playhead : new Aloft(),
+    rule     : 46,
+    south    : 66,
+    tick     : { short: 2.5, tall: 5 }
   }
 }
