@@ -106,6 +106,13 @@ export class Network {
   }
 
   /**
+   * The pass the cycle flies after `flight`, reading the cycle as a loop.
+   */
+  after(flight: Flight): Flight {
+    return this.flights[(this.flights.indexOf(flight) + 1) % this.flights.length]!
+  }
+
+  /**
    * The places a pass covers, in the order it reaches them.
    */
   coveredBy(flight: Flight): Place[] {

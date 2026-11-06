@@ -10,7 +10,7 @@ A subcommand a reader types runs through `.mise/bin/tidemark`, a script [`mise`]
 tidemark catalog
 ```
 
-Each subcommand that reaches a service, rebuilds a table the package ships, or clears what a fetch wrote also runs through a task, which [The Tasks](tasks.md#data) names. The README and the other pages name that task, because a task runs the command from the repository root whatever directory you are standing in.
+Each subcommand that reaches a service, rebuilds a table the package ships, or clears what a fetch wrote also runs through a task, which [The Tasks](tasks.md#data) names. The other pages name that task, because a task runs the command from the repository root whatever directory you are standing in.
 
 `--help` and `--version` describe the interface without running any of it.
 

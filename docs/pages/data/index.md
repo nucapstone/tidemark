@@ -69,6 +69,7 @@ Beside each source's name below stands the acknowledgment its terms ask of work 
 - **NOAA ETOPO1**[^ngdc2009], *Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M.*
 - **NOAA National Ocean Service**[^noaa2026], *The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS.*
 - **OpenStreetMap**[^osm2026], *© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The cut of the coastline each release carries and the distance to the coast each sample of the example pass holds, which the package and the site ship, are derived from it, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances.*
+- **GMRT**[^ryan2009], *Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines.*
 - **Statistics Canada**[^statcan2021], *Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.*
 - **USGS**[^usgs1994], *Credit: U.S. Geological Survey*
 
@@ -105,5 +106,7 @@ Each kind of data brings an error of its own into the comparison, and [Studies](
 [^noaa2026]: NOAA National Ocean Service 2026. "VDatum." <https://vdatum.noaa.gov/>.
 
 [^osm2026]: OpenStreetMap contributors 2026. "Coastlines." *osmdata.openstreetmap.de*. <https://osmdata.openstreetmap.de/data/coastlines.html>.
+
+[^ryan2009]: Ryan et al. 2009. "Global Multi-Resolution Topography Synthesis." <https://doi.org/10.1029/2008GC002332>.
 
 [^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.

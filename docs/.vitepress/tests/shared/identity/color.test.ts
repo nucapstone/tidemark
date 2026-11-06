@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { contrast, lightness, unscaled } from '../../../lib/shared/identity/color.ts'
-import * as palette                      from '../../../lib/shared/identity/palette.ts'
+import { blended, contrast, faded, lightness, unscaled } from '../../../lib/shared/identity/color.ts'
+import * as palette                                      from '../../../lib/shared/identity/palette.ts'
 
 describe('contrast', () => {
   it.each([
@@ -36,6 +36,20 @@ describe('lightness', () => {
   it('reads each of a ladder’s ramp steps lighter than the one before it', () => {
     const read = palette.LADDERS.toronto.map(token => lightness(palette.PALETTE[token]))
     expect(read.toSorted((a, b) => a - b)).toStrictEqual(read)
+  })
+})
+
+describe('a mix written as a hex', () => {
+  it.each([
+    { color: '#000000', into: '#ffffff', mixed: '#000000', share: 100 },
+    { color: '#000000', into: '#ffffff', mixed: '#ffffff', share: 0   },
+    { color: '#000000', into: '#ffffff', mixed: '#636363', share: 50  }
+  ])('mixes $share percent of $color into $into in oklab as $mixed', ({ color, into, mixed, share }) => {
+    expect(blended(color, into, share)).toBe(mixed)
+  })
+
+  it('fades a color by writing its alpha into the hex', () => {
+    expect(faded(palette.PALETTE.toronto, 0.6)).toBe(`${palette.PALETTE.toronto}99`)
   })
 })
 

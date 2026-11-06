@@ -1,0 +1,77 @@
+import fs from 'node:fs'
+
+import sharp                    from 'sharp'
+import { describe, expect, it } from 'vitest'
+
+import { SOUNDINGS }       from '../../../lib/shared/front/aloft/terrain.ts'
+import { PALETTE }         from '../../../lib/shared/identity/palette.ts'
+import { Reel }            from '../../../lib/shared/reel/reel.ts'
+import { REELING }         from '../../../lib/shared/reel/schemas.ts'
+import * as markup         from '../../common/harness/markup.ts'
+import { FRAMES, sheetOf } from '../../common/reel/frames.ts'
+
+const DRAWN = FRAMES.map(frame => frame.marks.join(''))
+/**
+ * A frame with a pass's light standing on the water.
+ */
+const LIT   = DRAWN.find(marks => marks.includes('tr-cycle-glow'))!
+
+describe('the file the README embeds', () => {
+  it('stands committed as one loop of the lap a reel plays, at its width and inside its budget', async () => {
+    const { file }               = Reel.of(() => FRAMES, import.meta.url)
+    const { loop, pages, width } = await sharp(file, { animated: true }).metadata()
+    expect([width, loop, pages, fs.statSync(file).size <= REELING.budget])
+      .toStrictEqual([REELING.width, 0, FRAMES.length, true])
+  })
+})
+
+describe('the ruler beneath the plate', () => {
+  it('draws the ruler and the craft flying its lane on every frame', () => {
+    const drawn = ['tr-cycle-axis', 'tr-cycle-craft']
+    expect(DRAWN.every(marks => drawn.every(mark => marks.includes(mark)))).toBe(true)
+  })
+})
+
+describe('the box the plate stands in', () => {
+  it('keeps the plate’s layers inside its own box, clear of the ruler beneath it', () => {
+    const held   = markup.elementsIn(DRAWN[0]!)
+    const layers = markup.carrying(held, 'class', 'tr-terrain')
+    const kept   = String(markup.attributeOf(layers.node, 'clip-path'))
+    expect(markup.carrying(held, 'id', kept.slice('url(#'.length, -1)).node.tag).toBe('clipPath')
+  })
+})
+
+describe('the swaths beneath the coast', () => {
+  it('lays the swaths beneath the shore’s pen line', () => {
+    expect(LIT.indexOf('tr-cycle-glow')).toBeLessThan(LIT.indexOf('tr-coast'))
+  })
+})
+
+describe('the ground beneath the swaths', () => {
+  it('lays the ground the same on every frame', () => {
+    const grounds = DRAWN.map(marks => /<rect[^>]*tr-terrain-sea.*?(?=<g )/su.exec(marks)![0])
+    expect(new Set(grounds).size).toBe(1)
+  })
+
+  it('lays the land and the water beneath the swaths', () => {
+    expect(LIT.lastIndexOf('tr-terrain-land')).toBeLessThan(LIT.indexOf('tr-cycle-swath'))
+  })
+
+  it('holds each level’s path once in a frame, which every use of it reaches', () => {
+    const held   = markup.elementsIn(DRAWN[0]!)
+    const levels = held.filter(({ node }) =>
+      String(markup.attributeOf(node, 'href')).startsWith('#tm-reel-level-'))
+    const paths  = levels.map(({ node }) => markup.attributeOf(node, 'href')!.slice(1))
+    expect(paths.map(id => markup.carrying(held, 'id', id).node.tag))
+      .toStrictEqual(SOUNDINGS.levels.map(() => 'path'))
+  })
+})
+
+describe('the paint the swaths take', () => {
+  it('lights the water in the passes’ apricot over land resvg reads as one color', async () => {
+    const sheet = await sheetOf()
+    const rules = [String.raw`\.tr-cycle-swath\s*\{\s*color:\s*${PALETTE.apricot}`,
+                   String.raw`\.tr-terrain-land\s*\{\s*fill:\s*#[0-9a-f]+\s*[;}]`]
+    expect(rules.map(rule => new RegExp(rule, 'u').test(sheet))).toStrictEqual([true, true])
+  })
+})

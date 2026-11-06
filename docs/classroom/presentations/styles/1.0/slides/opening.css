@@ -58,16 +58,10 @@
 /* The steps of one blue, lighter as the land climbs and darker as the sea deepens, each step's edge
    a hairline. */
 @utility tk-terrain-steps {
-  --tk-sea        : light-dark(
-    color-mix(in oklch, var(--tm-toronto-pale) 55%, var(--tm-ground)),
-    color-mix(in oklch, var(--tm-toronto-night) 72%, var(--tm-dark-sink))
-  );
-  --tk-land       : light-dark(
-    color-mix(in oklch, var(--tm-toronto-pale) 14%, var(--tm-ground-lift)),
-    color-mix(in oklch, var(--tm-toronto-night) 60%, var(--tm-toronto-deep))
-  );
-  --tk-shore-line : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
-  --tk-rise       : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+  --tk-sea        : var(--tr-sea);
+  --tk-land       : var(--tr-land);
+  --tk-shore-line : var(--tr-deep);
+  --tk-rise       : var(--tr-deep);
   --tk-deep       : light-dark(var(--tm-toronto-deep), var(--tm-dark-sink));
 
   & .tk-contour { display: none; }
