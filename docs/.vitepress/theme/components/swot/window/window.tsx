@@ -5,7 +5,7 @@ import { type VNode, computed, defineComponent, ref, shallowRef, useId } from 'v
 
 import { useColumn } from '../../../shared/drawn.tsx'
 import { mapDrawingOf, mapOf } from './map.tsx'
-import { SEARCH } from './pass.ts'
+import { SEARCH } from '../../../../lib/shared/schedule/window.ts'
 import { PARTS, READS, phasesOf } from './parts.ts'
 
 /** The margin the grip's track keeps at each side, in pixels. */

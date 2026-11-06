@@ -1,10 +1,10 @@
 import { Reach } from '@tidemark/kit/chrome'
 import { useSettled } from '@tidemark/kit/motion'
-import { type ComputedRef, type Ref, type VNode, ref, shallowRef } from 'vue'
+import { type ComputedRef, type Ref, type VNode, computed, ref, shallowRef } from 'vue'
 
 import { PLATE as RING } from '../../../../lib/shared/schedule/ring.ts'
+import { BUSIEST, BY_NUMBER, COVERED, type Covered, OPENING, type Seat } from '../../../../lib/shared/schedule/swath.ts'
 import { PLATE } from '../common/plate.tsx'
-import { BUSIEST, COVERED, type Covered, type Seat, holding } from './passes.ts'
 import { PINS, TRACKS, boxOf } from './plan.ts'
 import type { Shape } from './settings.tsx'
 
@@ -35,8 +35,8 @@ export function useCoast(across: ComputedRef<number>, { foot, tall }: { foot: Co
     const [x, y, wide, down] = boxOf(number.value, across.value / shown)
     return [x, y, wide, down * tall.value / shown]
   })
-  const shape = { curve: ref(-0.45), left: ref(0.45), right: ref(-0.3), tilt: ref(0.7) }
-  return { framed, number, pass: holding(number), picture: tall, reached: new Reach<Seat | null>(shallowRef(null)), shape }
+  const shape = { curve: ref(OPENING.curve), left: ref(OPENING.left), right: ref(OPENING.right), tilt: ref(OPENING.tilt) }
+  return { framed, number, pass: computed(() => BY_NUMBER.get(number.value)!), picture: tall, reached: new Reach<Seat | null>(shallowRef(null)), shape }
 }
 
 /**

@@ -1,12 +1,13 @@
 import { type VNode, computed, defineComponent, useId } from 'vue'
 
+import { SETTINGS } from '../../../../lib/shared/schedule/swath.ts'
 import { LOOK, useColumn } from '../../../shared/drawn.tsx'
 import { PLATE } from '../common/plate.tsx'
 import { REAL, coastOf, useCoast } from './coast.tsx'
 import { useControls } from './controls.tsx'
 import { lanesOf } from './lanes.tsx'
 import { useMoves } from './moves.tsx'
-import { SETTINGS, strips } from './settings.tsx'
+import { strips } from './settings.tsx'
 
 /**
  * The known shape across a swath, the coast with each pass's half swaths

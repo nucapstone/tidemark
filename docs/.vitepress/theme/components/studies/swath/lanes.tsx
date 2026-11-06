@@ -4,7 +4,7 @@ import type { VNode } from 'vue'
 import { LOOK } from '../../../shared/drawn.tsx'
 import type { Coast } from './coast.tsx'
 import type { Moves } from './moves.tsx'
-import { COVERED, type Seat } from './passes.ts'
+import { COVERED, type Seat } from '../../../../lib/shared/schedule/swath.ts'
 
 /**
  * The most gauges any pass covers, so the lanes keep one size whichever pass

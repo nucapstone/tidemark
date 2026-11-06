@@ -3,7 +3,7 @@ import { geoMercator, geoPath } from 'd3-geo'
 import type { VNode } from 'vue'
 
 import { SHORE } from '../../../../lib/shared/gauges/map/coast.ts'
-import { GAUGES, INNER, MIDDLE, PASS, PROBES, RUN, SEARCH, STRETCH, TO_KM, WINDOW, counted } from './pass.ts'
+import { GAUGES, INNER, MIDDLE, PASS, PROBES, RUN, SEARCH, STRETCH, TO_KM, WINDOW, counted } from '../../../../lib/shared/schedule/window.ts'
 import { PARTS, type Phases } from './parts.ts'
 
 const BOUNDS = { east: -65.2, north: 46, south: 42.45, west: -69.6 }

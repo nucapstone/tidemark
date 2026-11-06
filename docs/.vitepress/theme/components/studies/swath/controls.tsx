@@ -4,7 +4,8 @@ import { type Ref, type VNode, ref } from 'vue'
 
 import type { Coast } from './coast.tsx'
 import type { Moves } from './moves.tsx'
-import { type Key, REACH, type Setting, SETTINGS, hueOf, pictureOf, receded } from './settings.tsx'
+import { type Key, type Setting, SETTINGS } from '../../../../lib/shared/schedule/swath.ts'
+import { REACH, hueOf, pictureOf, receded } from './settings.tsx'
 
 /**
  * The width every switch on a line takes, which the longest name fills.

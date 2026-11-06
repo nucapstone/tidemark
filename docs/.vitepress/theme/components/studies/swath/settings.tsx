@@ -2,36 +2,9 @@ import { clamp, lerp, level } from '@tidemark/kit/drawing'
 import type { Ref, VNode } from 'vue'
 
 import type { Slot } from '../../../../lib/shared/drawing/paint.ts'
+import { INNER, OUTER, type Key, type Setting } from '../../../../lib/shared/schedule/swath.ts'
 import type { Coast } from './coast.tsx'
-import { INNER, OUTER } from './passes.ts'
 import { STRIPS } from './plan.ts'
-
-/**
- * The four settings of the known shape, an offset for each half, a tilt, and
- * a curve, each read as what it adds at the swath's outer edge.
- */
-export type Key = 'curve' | 'left' | 'right' | 'tilt'
-
-/**
- * One setting: its name, the categorical hue it wears on its slider and on the
- * coast alike, and the error it adds alone.
- */
-export interface Setting {
-  key    : Key
-  name   : string
-  // The paint slot the setting wears, read inside a drawing's own `tr` scope.
-  slot   : Slot
-  // The error `km` off the track with this setting at `value` and the rest flat.
-  only   : (value: number, km: number) => number
-}
-
-/** Every setting, in the order the controls stand. */
-export const SETTINGS: readonly Setting[] = [
-  { key: 'left', name: 'Left half', only: (value, km) => km < 0 ? value : 0, slot: 'stand' },
-  { key: 'right', name: 'Right half', only: (value, km) => km > 0 ? value : 0, slot: 'lantern' },
-  { key: 'tilt', name: 'Tilt', only: (value, km) => value * km / OUTER, slot: 'solve' },
-  { key: 'curve', name: 'Curve', only: (value, km) => value * (km / OUTER) ** 2, slot: 'pulse' }
-]
 
 /**
  * The sizes the four settings stand at, each a sketch in its own units.

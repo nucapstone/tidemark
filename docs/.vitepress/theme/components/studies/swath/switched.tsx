@@ -1,11 +1,9 @@
 import { Switch } from '@tidemark/kit/controls'
 import { type VNode, computed, reactive, shallowRef } from 'vue'
 
+import { type Key, SETTINGS, type Setting, type Values, errorAt, leadAt } from '../../../../lib/shared/schedule/swath.ts'
 import type { Coast } from './coast.tsx'
-import { type Key, type Paint, type Setting, SETTINGS, hueOf, strength } from './settings.tsx'
-
-/** The size of each setting at one moment. */
-export type Values = Record<Key, number>
+import { type Paint, hueOf, strength } from './settings.tsx'
 
 /**
  * The settings switched on and their sum: the error anywhere across the swath,
@@ -29,24 +27,17 @@ export function useSwitched(coast: Coast): Switched {
   const on     = reactive<Record<Key, boolean>>({ curve: true, left: true, right: true, tilt: true })
   const values = (): Values => Object.fromEntries(SETTINGS.map(({ key }) => [key, shape[key].value])) as Values
 
-  const errorAt = (km: number, at = values(), switched: Readonly<Record<Key, boolean>> = on): number =>
-    SETTINGS.reduce((sum, setting) => switched[setting.key] ? sum + setting.only(at[setting.key], km) : sum, 0)
+  const error = (km: number, at = values(), switched: Readonly<Record<Key, boolean>> = on): number => errorAt(km, at, switched)
 
-  const leadAt = (km: number): string => {
-    const at = values()
-    let most: Setting | undefined
-    let weight = 0
-    for (const setting of SETTINGS) {
-      const size = Math.abs(setting.only(at[setting.key], km))
-      if (on[setting.key] && (most === undefined || size > weight)) [most, weight] = [setting, size]
-    }
+  const lead = (km: number): string => {
+    const most = leadAt(km, values(), on)
     return most ? hueOf(most.slot) : hueOf('ink')
   }
 
   const paint = (km: number): Paint => {
-    const size = errorAt(km)
+    const size = error(km)
     const any  = SETTINGS.some(setting => on[setting.key])
-    return { fill: leadAt(km), lowers: size < -0.02, share: any ? strength(size) : 0 }
+    return { fill: lead(km), lowers: size < -0.02, share: any ? strength(size) : 0 }
   }
 
   const toggle = (setting: Setting, after: () => void): VNode => (
@@ -61,7 +52,7 @@ export function useSwitched(coast: Coast): Switched {
     </Switch>
   )
 
-  return { errorAt, leadAt, on, paint, toggle, values }
+  return { errorAt: error, leadAt: lead, on, paint, toggle, values }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { DEGREE, distance, range } from '@tidemark/kit/drawing'
 
-import { PASSES, PLACES, RADIUS, SWATH } from '../../../../lib/shared/schedule/schedule.ts'
+import { PASSES, PLACES, RADIUS, SWATH } from './schedule.ts'
 
 /**
  * What the page and the package say of the search, written out here, each

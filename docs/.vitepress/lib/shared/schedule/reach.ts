@@ -1,9 +1,9 @@
-import { PLACES, type Place } from '../../../../lib/shared/schedule/schedule.ts'
+import { PLACES, type Place } from './schedule.ts'
 
 /**
  * Every place a pass covers, from west to east along the coast.
  */
-const COVERED: readonly Place[] = PLACES.filter(place => place.numbers.length > 0)
+export const COVERED: readonly Place[] = PLACES.filter(place => place.numbers.length > 0)
 const STATIONS = new Map(COVERED.map(place => [place.station, place]))
 export const isAnchor = (place: Place): boolean => place.kind === 'anchor'
 /**

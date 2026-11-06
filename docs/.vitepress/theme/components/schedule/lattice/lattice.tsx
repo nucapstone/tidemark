@@ -4,7 +4,7 @@ import type { Place } from '../../../../lib/shared/schedule/schedule.ts'
 import { useColumn } from '../../../shared/drawn.tsx'
 import { DOT, Holding } from './holding.ts'
 import { flagged, foot, PARTS } from './parts.tsx'
-import * as net from './reach.ts'
+import * as net from '../../../../lib/shared/schedule/reach.ts'
 
 const ROW   = 23
 const HEAD  = 36

@@ -1,7 +1,7 @@
 import { type VNode, computed } from 'vue'
 
+import type { Setting } from '../../../../lib/shared/schedule/swath.ts'
 import type { Coast } from './coast.tsx'
-import type { Setting } from './settings.tsx'
 import { signed, useBefore, useSwitched } from './switched.tsx'
 
 /**

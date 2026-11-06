@@ -2,7 +2,7 @@ import { type Point, clamp, polygon, range, trail } from '@tidemark/kit/drawing'
 
 import { markAt } from '../../../../lib/shared/gauges/map/pins.ts'
 import { PLATE as RING } from '../../../../lib/shared/schedule/ring.ts'
-import { BY_NUMBER, COVERED, INNER, OUTER } from './passes.ts'
+import { BY_NUMBER, COVERED, INNER, OUTER } from '../../../../lib/shared/schedule/swath.ts'
 
 /**
  * The latitude the plate reads a distance at, in the middle of the gulf.

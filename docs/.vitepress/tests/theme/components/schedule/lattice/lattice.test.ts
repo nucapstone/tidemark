@@ -4,7 +4,7 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
 import { AnchorLattice }       from '../../../../../theme/components/schedule/lattice/lattice.tsx'
-import * as net                from '../../../../../theme/components/schedule/lattice/reach.ts'
+import * as net                from '../../../../../lib/shared/schedule/reach.ts'
 import { after, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /** The lattice on the page, its pass columns ahead of its place rows. */

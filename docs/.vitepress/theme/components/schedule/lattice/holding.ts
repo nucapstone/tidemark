@@ -2,7 +2,7 @@ import { Reach } from '@tidemark/kit/chrome'
 import { computed, ref } from 'vue'
 
 import type { Place } from '../../../../lib/shared/schedule/schedule.ts'
-import * as net from './reach.ts'
+import * as net from '../../../../lib/shared/schedule/reach.ts'
 
 /**
  * What a reader holds, a place by its key or a pass by its number.
