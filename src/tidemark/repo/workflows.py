@@ -196,11 +196,11 @@ class RowCheck(Check):
         reading the rows of every job that carries a matrix.
         """
         ran = {
-            row["command"].removeprefix("mise run ")
+            task
             for path, jobs in self.tree.jobs.items()
             if "pull_request" in self.tree.triggers(path)
             for job in jobs.values()
-            for row in job.matrix
+            for task in job.tasks
         }
         swept = set(self.tree.tasks["repo:verify"].depends)
 
