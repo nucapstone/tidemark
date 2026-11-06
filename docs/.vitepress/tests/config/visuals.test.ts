@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { FIGURES }                  from '../../lib/config/figures.ts'
 import { PLACED }                   from '../../lib/config/placements.ts'
@@ -55,7 +55,6 @@ describe('the version a build records as unreleased', () => {
     { published: '1.2.0',   unreleased: null    }
   ])('reads 1.2.0 as $unreleased where PUBLISHED holds $published', ({ published, unreleased }) => {
     vi.stubEnv('PUBLISHED', published)
-    onTestFinished(() => { vi.unstubAllEnvs() })
     expect(unreleasedOf('1.2.0')).toBe(unreleased)
   })
 })
@@ -63,7 +62,6 @@ describe('the version a build records as unreleased', () => {
 describe('the deploy a published release starts', () => {
   it('records no version as unreleased once PUBLISHED names the one the commit records', async () => {
     vi.stubEnv('PUBLISHED', projectFacts(import.meta.url).version)
-    onTestFinished(() => { vi.unstubAllEnvs() })
     expect((await provenance(import.meta.url, sidebar)).built.unreleased).toBeNull()
   })
 
