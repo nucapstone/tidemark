@@ -51,7 +51,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **Own what you submit, and verify every claim against an authoritative source.** The class's LLM policy reads *"Don't trust; verify"* and *"Own what you submit"*, and it binds every line an agent writes here, because the user and their teammates will be asked to walk through any code the repository carries. Every choice that advances the analysis (*a product, a datum, a correction, a threshold, a metric*) is principled, cited to a real source a student could have found (*the SWOT product description documents, the NOAA datum references, the official library documentation, a reputable paper*), and explained in the docstring or the docs page rather than asserted as domain knowledge. Verify a source actually says what is claimed before it is cited.
 
-**Reproducibility from a fresh clone is the bar.** A result counts only when a fresh clone reproduces it through `mise install`, `uv sync`, and the tasks the README names, per `.claude/docs/reproducibility.md`. Nothing under `data/` is committed, no credential enters the repository, and no notebook is ever committed, because the class rules `.ipynb` files out and a scratch file that never lands is where prototyping happens.
+**Reproducibility from a fresh clone is the bar.** A result counts only when a fresh clone reproduces it through `mise install`, `uv sync`, and the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives, per `.claude/docs/reproducibility.md`. Nothing under `data/` is committed, no credential enters the repository, and no notebook is ever committed, because the class rules `.ipynb` files out and a scratch file that never lands is where prototyping happens.
 
 **Keep the documented rules current as they change.** When the user asks for documentation, a design, or a convention that diverges from what `CLAUDE.md`, `.claude/docs/`, or another local document already states, judge whether the ask is a one-off for the task at hand or a lasting change to how the project works. When it reads as lasting, carry out the work and then ask whether `CLAUDE.md` and the relevant `.claude/docs/` files should be updated to match. Structural facts carry no judgment call, so adding, renaming, or removing a `.claude/docs/` file, a rules file under `.claude/rules/`, or a parent-level tree under `docs/` means correcting the routing table or the Positioning table in the same turn.
 
@@ -76,12 +76,6 @@ Before starting work, read in order:
 
 This file, the `.claude/docs/` references, and the rules under `.claude/rules/` are the authoritative source of truth for every project convention and procedure, so consult them first before acting on any convention, workflow, or style question. Persistent memory entries are supplementary, carrying only nuance not yet codified in these sources, and where a memory disagrees with them the documents win.
 
-Because the writing and comment rules apply to nearly every task, `.claude/docs/writing-style.md` and `.claude/docs/code-comments.md` are imported here so both are always in context, not only reached through the routing table below:
-
-@docs/writing-style.md
-
-@docs/code-comments.md
-
 ### Agent Reference Routing
 
 Open the matching reference before doing the work, not after:
@@ -96,8 +90,8 @@ Open the matching reference before doing the work, not after:
 | write Python source | `.claude/docs/python-style.md` |
 | write TypeScript under `docs/` | `.claude/docs/typescript-style.md` |
 | write or extend a test, a fixture, or a mark | `.claude/docs/testing.md` |
-| write a comment or docstring inside source | `.claude/docs/code-comments.md` |
-| write any Markdown prose, a README, a PR body, or a spec | `.claude/docs/writing-style.md` |
+| write a comment or docstring inside source | `.claude/rules/code-comments.md` |
+| write any Markdown prose, a README, a PR body, or a spec | `.claude/rules/writing-style.md` |
 | scaffold a data fetch, an analysis step, or check a fresh clone | `.claude/docs/reproducibility.md` |
 | filter, correct, or recombine a SWOT height, or describe the Level 3 product a study read | `.claude/docs/swot-data.md` |
 | add a label, a subpackage, a CLI subcommand, a task, or a config key, or name what a process does | `.claude/docs/taxonomy.md` |
@@ -105,7 +99,6 @@ Open the matching reference before doing the work, not after:
 | write a widget, or a piece of the design kit under `docs/kit/` | `.claude/docs/docs-site.md` → The Design Kit, beside `.claude/rules/kit.md`, which Claude Code loads on its own once a session reads a file there |
 | write or edit a task script under `.mise/` | `.claude/docs/bash-style.md` |
 | touch a workflow, the composite action, a ruleset, a registry, or a CI row | `.claude/docs/ci.md` |
-| wait on a pull request's checks queued for a shipyard runner | `.claude/docs/ci.md` → Checks Waiting for a Runner |
 | wire a spec's `depends` frontmatter to GitHub | `.claude/docs/issue-deps.md` |
 | run a release, or change what a release's data carry or how a clone seeds from them | `.claude/docs/release.md` |
 | work with the logo, palette, marks, or tagline | `.claude/docs/visual-identity.md` |
@@ -123,6 +116,55 @@ The memory bank is supplementary to this file, `.claude/docs/`, and `.claude/rul
 | Keep | The nuance genuinely does not belong in the document |
 
 ---
+
+## Writing and Comments
+
+Every sentence the project writes keeps the bullets below. `.claude/rules/writing-style.md` and `.claude/rules/code-comments.md` hold their examples, tables, and reasons, and load once a session reads, writes, or edits a file they govern. No step reads a file again once a system reminder has attached it.
+
+In every message and every artifact:
+
+- Each sentence passes one test, whether an engineer would say it aloud to another engineer
+- Never anthropomorphize code, a tool, or a finding (*"wants"*, *"asks for"*, *"cares"*, *"knows"*)
+- No made-up verb, compressed shorthand, invented codename, or startup metaphor, and no `footgun`
+- American spelling, identifiers included, a proper noun and a library's interface excepted
+
+In published prose, meaning everything but a message to the user:
+
+- No em-dash, no semicolon or colon joining two clauses, and no `namely`, with a colon kept for a list, a label, or a numbered heading
+- A sentence opens on its subject and literal verb, with no choppy run and no sentence under eight words opening a paragraph
+- Serial comma and introductory comma, with no comma splice and no comma-pair interruption
+- No pseudo-header, and asides as `(*italic*)` and quotations as `*"italic"*` in Markdown
+- No count of a project-internal thing, and no date on when a choice was made or a figure measured
+- Only what the code does, leaving out an option it never takes and a case no input reaches
+- Text reaching GitHub credits no build, log, round, reviewer, or agent, and names a tool as it installs
+- Revisions read as *refine*, *expand*, or *set aside*, while the `fix` type still marks a repaired defect
+- Backticks for code-shaped tokens and punctuation named as syntax, and bold only for a first-use number or concept and a site title
+- `$...$` for a mathematical expression, and a dollar amount as `\$`
+- Headings in title case, two to five words, naming a subject, with no question opener and no trailing punctuation
+- Numbered lists for steps, parallel capitalized bullets, and bold title-case table headers
+- No hard line wrap in Markdown, and no *"honest"*, *"key"*, *"importantly"*, or *"notably"*
+- An instruction file opens on what it holds, a lookup as a table, a procedure as numbered steps, a rule as a bullet
+- Results prose runs imperative for an instruction and first person plural for a finding, at most four sentences a figure
+- A site page named outside the site is a bold link to its `tidemark.fyi` address
+- A claim resting on research cites a footnote named for its key in `docs/references.bib`
+- Each concept has one owner, the other files linking to it
+- An edit to an instruction file takes the grep recipes and the reading round of `.claude/rules/writing-style.md` → Auditing the Instruction Files
+
+In a message to the user:
+
+- Lead with the answer, keep every real name, and report the finding rather than the route to it
+- No decision-deferral framing and no opener validating what the user said
+- A number carries the scope it was measured at, and a modal opens alone in the turn after its message
+
+In source:
+
+- A docstring on every module, function, and class, opening on a third-person verb and never on *"Returns"*
+- The value named once, in its `Returns` section, with `Args` and `Returns` kept to what is worth naming
+- A command takes a summary, help per parameter, and a closing `Examples`, one parameter in `Args` and two or more inline
+- A docstring states logic rather than motivation, in the current state of the code
+- A `#` comment only where the logic is obscure, one line long, stating no history, ticket, step, or compliment
+- Backticks the only rich formatting inside a comment
+- Config files, workflows, and bash tasks carry zero comments, apart from an advisory reason `ci.md` names
 
 ## Code Style
 
@@ -274,6 +316,6 @@ DS5500 meets on Thursdays, and a release ships each week ahead of it so the chec
 
 ## Tone Toward the User
 
-The user is a working engineer rather than someone new to the field, so calibrate to an advanced practitioner rather than to introductory pedagogy and skip the introductory framing of well-known concepts. Explain the reasoning behind a non-obvious processing or modeling decision, since the user and their teammates will be asked to defend it to the instructor and the stakeholder. A message to the user follows `.claude/docs/writing-style.md` → Talking to the User.
+The user is a working engineer rather than someone new to the field, so calibrate to an advanced practitioner rather than to introductory pedagogy and skip the introductory framing of well-known concepts. Explain the reasoning behind a non-obvious processing or modeling decision, since the user and their teammates will be asked to defend it to the instructor and the stakeholder. A message to the user follows `.claude/rules/writing-style.md` → Talking to the User.
 
 User-collaboration notes live in this project's auto-memory directory under `~/.claude/projects/`, whose `MEMORY.md` index loads at conversation start.

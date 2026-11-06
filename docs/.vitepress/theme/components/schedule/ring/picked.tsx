@@ -2,7 +2,7 @@ import * as svg       from '@tidemark/kit/drawing'
 import { tv }         from 'tailwind-variants/lite'
 import type { VNode } from 'vue'
 
-import * as coast              from '../../../../lib/shared/gauges/map/coast.ts'
+import { markAt }              from '../../../../lib/shared/gauges/map/pins.ts'
 import { PLATE, footOf }       from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
@@ -153,7 +153,7 @@ export function pinned(held: Held, view: View): VNode {
   const { kind, station } = held.picked
   return (
     <g transform={`translate(${svg.xy(mapped(view, AT.get(station)!))})`}>
-      <g class={PARTS({ leaving: held.leaving }).grow()} innerHTML={coast.markAt(kind, [0, 0])} key={station} />
+      <g class={PARTS({ leaving: held.leaving }).grow()} innerHTML={markAt(kind, [0, 0])} key={station} />
     </g>
   )
 }

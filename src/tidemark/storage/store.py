@@ -10,6 +10,7 @@ the `data:clean` task runs, removes everything under `data/` except the
 stakeholder's files and the record of each run.
 """
 
+from abc                import abstractmethod
 from collections.abc    import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
@@ -21,6 +22,7 @@ from importlib.metadata import distribution
 from json               import dumps
 from operator           import attrgetter
 from pathlib            import Path
+from polars             import DataFrame
 from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
 from shutil             import rmtree
@@ -28,7 +30,8 @@ from subprocess         import run
 from sys                import platform
 from typing             import ClassVar, Self
 
-from tidemark.storage.releases import Seeded
+from tidemark.identity.terminal import Item, Sheet
+from tidemark.storage.releases  import Seeded
 
 
 class Evidence(StrEnum):
@@ -107,6 +110,7 @@ class Source(StrEnum):
     other member holding what a fetch wrote.
     """
 
+    COAST    = auto()
     GAUGES   = auto()
     GEOID    = auto()
     GNSS     = auto()
@@ -118,7 +122,7 @@ class Download(Request):
     """
     A request for the one file a fetch downloads from `address` into the
     directory under `data/` its `source` names, which `GeoidGrid` and
-    `MidasTable` each subclass, naming their source and what the file holds,
+    `Dated` each subclass, naming their source and what the file holds,
     beside the tar a release carries the directory in.
     """
 
@@ -294,6 +298,67 @@ class Replacement(
     The file of the pass the fetch removed, where the source made a new
     file of the pass, and empty where the pass's file kept its name.
     """
+
+
+class Dated(Download):
+    """
+    A request for a file its source rewrites on a schedule of its own,
+    recording the day the file a directory holds was written and taking a
+    directory holding the same request on any day, subclassed by `Coastline`
+    and `MidasTable`.
+    """
+
+    each: ClassVar[str]
+    """
+    What one row of the file holds, as the ledger names it.
+    """
+
+    written: ClassVar[str]
+    """
+    How the ledger names the day the source wrote the file, ahead of it.
+    """
+
+    published: date | None = None
+    """
+    The day the source wrote the file the directory holds.
+    """
+
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists the file as the one row of the ledger its fetch closes on,
+        counting its rows beside the day the source wrote it.
+        """
+        recorded = type(self).recorded(self.directory)
+
+        return Sheet.tables(
+            [
+                Item(
+                    count = self.read().height,
+                    label = self.path.name,
+                    link  = self.path,
+                    rest  = (self.each, f"{self.written} {recorded.published}")
+                )
+            ]
+        )
+
+    @abstractmethod
+    def read(self) -> DataFrame:
+        """
+        Reads the file the directory holds, one row for each thing `each`
+        names.
+        """
+
+    def takes(self, directory: Path) -> bool:
+        """
+        Reads whether the `manifest.json` of `directory` records this
+        request, whatever day it names.
+        """
+        return (
+            (recorded := type(self).recorded(directory)) is not None
+            and recorded.model_copy(update={"published": None})
+                == self.model_copy(update={"published": None})
+        )
 
 
 class Replacements(RootModel[list[Replacement]]):
@@ -541,6 +606,16 @@ class Store(BaseModel, extra="forbid"):
                 return folder
 
         return None
+
+    @classmethod
+    def cache(cls, tool: str) -> Path:
+        """
+        Locates the folder `tool` keeps what it caches in, under the
+        repository's `.cache/`, which `.gitignore` leaves out, resolved
+        through the installed package so it reads the same from any working
+        directory.
+        """
+        return cls.repository() / ".cache" / tool
 
     def clean(self):
         """

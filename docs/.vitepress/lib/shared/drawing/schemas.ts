@@ -1,4 +1,4 @@
-import values from '@tidemark/kit/manifest.json' with { type: 'json' }
+import values from '@tidemark/kit/paged.json' with { type: 'json' }
 
 import type { Length, Mark } from './paint.ts'
 

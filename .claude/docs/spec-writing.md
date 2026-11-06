@@ -1,6 +1,6 @@
 # Spec and PR Writing
 
-The issue spec that becomes a filed issue's body and the PR body that reaches GitHub through `gh pr create` share the content conventions below, and both are published prose taking the full conventions at `.claude/docs/writing-style.md`. A spec waits in `docs/unfiled/`, one flat folder of drafts staged for the user's review, and then files into the open milestone, whatever release it was drafted for. The Issues list is therefore the backlog teammates take work from. A session files a spec, and replaces a filed issue's body, only through the `/file` skill at `.claude/skills/file/`, which holds the draft to the checks below and reads it against this file, and the Bash hook denies a bare `gh issue create` or `gh issue edit` that goes around it. Filing that way bypasses GitHub's own templates, so `.github/ISSUE_TEMPLATE/spec.md` carries this shape for a teammate filing in the browser instead, with `bug.md` beside it pre-labeled for a defect. The removal of every local copy once published is set out at `.claude/docs/git-workflow.md` → Documentation Ceremony, the literal PR body structure at `.claude/docs/pr-template.md`, and the retrieval recipes at `.claude/docs/gh-retrieval.md`.
+The issue spec that becomes a filed issue's body and the PR body that reaches GitHub through `gh pr create` share the content conventions below, and both are published prose taking the full conventions at `.claude/rules/writing-style.md`. A spec waits in `docs/unfiled/`, one flat folder of drafts staged for the user's review, and then files into the open milestone, whatever release it was drafted for. The Issues list is therefore the backlog teammates take work from. A session files a spec, and replaces a filed issue's body, only through the `/file` skill at `.claude/skills/file/`, which holds the draft to the checks below and reads it against this file, and the Bash hook denies a bare `gh issue create` or `gh issue edit` that goes around it. Filing that way bypasses GitHub's own templates, so `.github/ISSUE_TEMPLATE/spec.md` carries this shape for a teammate filing in the browser instead, with `bug.md` beside it pre-labeled for a defect. The removal of every local copy once published is set out at `.claude/docs/git-workflow.md` → Documentation Ceremony, the literal PR body structure at `.claude/docs/pr-template.md`, and the retrieval recipes at `.claude/docs/gh-retrieval.md`.
 
 ## Spec Frontmatter
 
@@ -31,11 +31,11 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 - Cap the lead near **150 words**, counted before filing rather than trusted to feel short, because past that it is carrying the same information twice, where three paragraphs is already generous and one paragraph over two bullets is a shape that reliably works
 - Cut the sentence restating a bullet's consequence, the paragraph justifying a constraint the numbered requirements already impose, and any background a reader of the tracker already holds, because every one of those is true and none reads badly, which is exactly how padding survives a draft
 - Reach for a bare `#NN` wherever a prior ticket has already explained something, so the canonical explanation stays in one place
-- Trim whole sentences rather than compressing each surviving one into a fragment, since document-level concision is a different axis from `.claude/docs/writing-style.md` → The Voice, which keeps full sentences with their connectives, and the register and the italicized asides all stay
+- Trim whole sentences rather than compressing each surviving one into a fragment, since document-level concision is a different axis from `.claude/rules/writing-style.md` → The Voice, which keeps full sentences with their connectives, and the register and the italicized asides all stay
 
 ## The Voice a Spec Takes
 
-`.claude/docs/writing-style.md` → The Voice governs every sentence in a spec, the lead and the numbered requirements alike, and these failures recur in a first draft:
+`.claude/rules/writing-style.md` → The Voice governs every sentence in a spec, the lead and the numbered requirements alike, and these failures recur in a first draft:
 
 | **Failure** | **Fix** |
 |---|---|
@@ -80,9 +80,9 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 | Title | More words than the title limit, a code span counting as one, since the pull request that closes the issue and its squash commit on `main` carry the title whole |
 | Lead | More words than the lead limit before `### Requirements`, or across the whole body where no such section appears, which is the lint's reading of the cap near 150 words under The Spec Lead, with a code span counting as one word and a fenced block, a link's address, and a footnote definition counting as none |
 | Requirements | A `### Requirements` section holding fewer than three numbered requirements |
-| Nested list | A lead-in that does not end in `:`, a child off the three-space indent, and siblings that disagree on a trailing period, per `.claude/docs/writing-style.md` → Lists |
+| Nested list | A lead-in that does not end in `:`, a child off the three-space indent, and siblings that disagree on a trailing period, per `.claude/rules/writing-style.md` → Lists |
 | Long requirement | A numbered requirement past the requirement limit, reported as a candidate for a nested list, which the reading round in `/file` settles, so it fails neither the lint nor a filing |
-| Site link | A link to `tidemark.fyi` written outside bold, per `.claude/docs/writing-style.md` → Site References |
+| Site link | A link to `tidemark.fyi` written outside bold, per `.claude/rules/writing-style.md` → Site References |
 
 ## Naming What a Spec Proposes
 

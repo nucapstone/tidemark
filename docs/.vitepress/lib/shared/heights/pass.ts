@@ -35,11 +35,11 @@ export interface Reduced {
  * One sample of the pass, meaning where it sits east and north of the gauge,
  * its distance from the gauge, and its distance across the swath, all in
  * meters, the line it was measured on, its height above the ellipsoid and its
- * random error in meters, its surface type, its distance to the coast, and how
- * far its cell reaches toward each neighbor along its line.
+ * random error in meters, its surface type, its distance to the OpenStreetMap
+ * coastline, and how far its cell reaches toward each neighbor along its line.
  */
 export interface Sample {
-  coast    : number | null
+  coast    : number
   cross    : number
   distance : number
   east     : number
@@ -232,15 +232,14 @@ export function reduced(usable: readonly Sample[], reduction: Reduction, resampl
 /**
  * Separates out the samples within the radius `settings` names, then those
  * among them over a surface it admits and at least its coast distance out to
- * sea, where a coast distance of zero keeps every sample, and a sample whose
- * file states no coast distance is kept, as `Samples.nearby` in
- * `tidemark.swot.samples` keeps one.
+ * sea, where a coast distance of zero keeps every sample, as `Samples.nearby`
+ * in `tidemark.swot.samples` keeps one.
  */
 export function selected({ coast, radius, surfaces }: Settings): Selected {
   const within = SAMPLES.filter(sample => sample.distance <= radius)
   const usable = within.filter(sample =>
     surfaces.includes(sample.surface)
-    && (!coast || sample.coast === null || sample.coast >= coast))
+    && (!coast || sample.coast >= coast))
   return { usable, within }
 }
 
@@ -251,7 +250,7 @@ export function selected({ coast, radius, surfaces }: Settings): Selected {
 function celled(): Sample[] {
   const { samples } = shipped
   const all: Sample[] = samples.height.map((height, at) => ({
-    coast    : samples.coast[at] ?? null,
+    coast    : samples.coast[at]!,
     cross    : samples.cross[at]!,
     distance : samples.distance[at]!,
     east     : samples.east[at]!,

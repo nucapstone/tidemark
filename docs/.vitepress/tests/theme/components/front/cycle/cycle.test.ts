@@ -3,6 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
+import { Cycle }               from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
 import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
@@ -19,7 +20,7 @@ const BAR     = schedule.placeOf('NWLON_8413320')
  * the ruler's drawing, and the title itself.
  */
 const AT = {
-  band    : 'p',
+  band    : 'p > span:first-child',
   numeral : 'p + div > div:first-child > span + span',
   plate   : 'svg[role=group]',
   readout : 'div:nth-child(2) > div:first-child div',
@@ -66,6 +67,13 @@ async function pointing(
 const band = (widget: VueWrapper): string => widget.get(AT.band).text()
 
 describe('the widget as the page draws it', () => {
+  test('lays the ground first on the plate, beneath its light, under the mark that paints it', () => {
+    const plate     = mount(NetworkCycle).get(AT.plate)
+    const [, first] = plate.element.children
+    expect([plate.classes('tr-terrain'), first!.firstElementChild!.getAttribute('class')])
+      .toStrictEqual([true, 'tr-terrain-sea'])
+  })
+
   test('rests on every ring settled, the card counting the whole cycle', () => {
     const widget = mount(NetworkCycle)
     expect([band(widget), widget.findAll('.tr-pass-ring').length > NETWORK.ringed.length])
@@ -110,18 +118,17 @@ describe('the cycle playing', () => {
     const { run, widget } = cycled()
     await run(0.2)
     expect(band(widget)).toBe('The cycle closes')
-    await run(SETTLING.rings.leave / SETTLING.clock.speed)
+    await run((SETTLING.rings.leave + SETTLING.rings.stagger) / SETTLING.clock.speed)
     expect(widget.get(AT.numeral).text()).toBe(String(NETWORK.flights[0]!.number))
-    expect([widget.find('.tr-cycle-arrow').exists(), widget.findAll('.tr-cycle-fan').length > 0])
-      .toStrictEqual([true, true])
+    expect([widget.find('.tr-cycle-arrow'), widget.find(`${AT.ruler} .tr-cycle-craft`)]
+      .map(found => found.exists())).toStrictEqual([true, true])
   })
 
-  test('counts each ring beside its place on the plate as it lands', async () => {
+  test('unrolls the first pass’s light over the water as the next cycle opens', async () => {
     const { run, widget } = cycled()
-    const tally           = `.tr-cycle-tally[data-station="${NETWORK.flights[0]!.covers[0]}"]`
     await run(0.2)
-    await run(SETTLING.rings.leave / SETTLING.clock.speed + 0.1)
-    expect(widget.get(tally).text()).toBe('1')
+    await run((SETTLING.rings.leave + SETTLING.rings.stagger) / SETTLING.clock.speed + 0.1)
+    expect(widget.findAll(`${AT.plate} .tr-cycle-glow [data-pass]`).length).toBeGreaterThan(0)
   })
 
   test('holds the settled frame for a reader who prefers reduced motion', async () => {
@@ -142,7 +149,7 @@ describe('pointing at a place', () => {
     await run(1)
     expect(band(widget)).toBe('Pointed at')
     await pointing(widget, 'pointerleave', [0, 0])
-    expect(widget.get(AT.numeral).text()).toBe(String(NETWORK.flights.at(-1)!.number))
+    expect(widget.get(AT.numeral).text()).toBe(String(Cycle.closing(NETWORK).flying.number))
     await run(0.2)
     expect(band(widget)).toBe('The cycle closes')
   })
@@ -256,6 +263,16 @@ describe('laying the widget out', () => {
     const ruler      = widget.get(AT.ruler).element
     ruler.getBoundingClientRect = () => DOMRect.fromRect({ height: SETTLING.ruler.height, width: across })
     await lay(across)
-    expect(widget.get(AT.ruler).attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
+    expect(widget.get(AT.ruler).attributes('viewBox'))
+      .toBe(`0 0 ${drawn} ${SETTLING.ruler.height + SETTLING.ruler.playhead.craft.lane}`)
+  })
+})
+
+describe('the layout the cycle takes from its own width', () => {
+  test('stacks the plate over the ruler over the card wherever its box stands narrower than 784 pixels, on the glass as on the front page', () => {
+    const widget        = mount(NetworkCycle)
+    const [plate, side] = widget.element.children
+    expect([widget.classes('@container'), plate!.classList.contains('@max-784:col-span-full'), side!.classList.contains('@max-784:col-span-full')])
+      .toStrictEqual([true, true, true])
   })
 })

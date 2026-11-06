@@ -8,7 +8,7 @@ You are removing a completed issue's worktree and local branch from the `tidemar
 
 The user's standing definition governs this skill, wherein *"when I say cleanup, I mean delete the worktree and local branch."* Cleanup runs only after a PR has merged to `main`, so the local branch's work already lives on `main` as the squash commit and the local ref is safe to force-delete. Milestone closing and remote-branch housekeeping remain separate concerns and stay out of this skill unless the user folds them in.
 
-Any prose this skill produces is a report to the user rather than a published artifact, so it follows `.claude/docs/writing-style.md` → Talking to the User.
+Any prose this skill produces is a report to the user rather than a published artifact, so it follows `.claude/rules/writing-style.md` → Talking to the User.
 
 The gates run adversarially, treating every claim about state (*the merge having landed, the worktree being clean*) as unproven until the matching check confirms it, because claim and reality diverge exactly when a force-delete is most dangerous.
 
@@ -61,21 +61,21 @@ Empty output means clean, so continue to Step 4, whereas any output means the wo
 
 ## Step 4: Remove Worktree and Branch
 
-With the merge verified and the worktree clean, run the removal through `shipyard:stop`, from the checkout the workspace's `.claude` links to as Step 5 runs its sweep, since a serve started by a push from this worktree reads its code and its `.cache/shipyard/` from it. The stop drains the machine's serve from whichever checkout it serves and waits until that serve has let its runners finish their jobs and exited, so no job is killed mid-run. It then holds the machine's lock while the removal runs and exits with the removal's status. A serve a push starts meanwhile takes the lock only once the removal ends, and stops there where it started from the removed worktree, since git no longer reads that checkout. Where the drained serve ran from another checkout that git still reads once the removal ends, the stop starts `shipyard:serve` again there, so the jobs that serve would have taken still get a runner. Run it from outside the worktree being removed:
+With the merge verified and the worktree clean, run the removal from outside that worktree:
 
 ```bash
 cd ~/Projects/tidemark
-mise -C "$(cd -P ~/Projects/tidemark/.claude/hooks/../.. && pwd)" run shipyard:stop -- git -C ~/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<slug>
+git -C ~/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<slug>
 git -C ~/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-Substitute the resolved directory and branch names. The two commands may be `&&`-chained, since the stop exits with the removal's status.
+Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
 
 This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and report to the user only when a gate fails.
 
 ### A Removal That Stops Partway
 
-`git worktree remove` removes a worktree's ignored build output, such as `.venv/`, `.cache/`, and `docs/node_modules/`, along with its tracked files. Where it still stops with `error: failed to delete '<path>': Directory not empty`, the failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`. The directory then drops out of `git worktree list` while its `.git` file points at a missing gitdir, so `worktree remove --force` no longer works as a retry. `shipyard:stop` exits with git's status there and starts no serve from that directory, since git no longer reads a checkout in it.
+`git worktree remove` removes a worktree's ignored build output, such as `.venv/`, `.cache/`, and `docs/node_modules/`, along with its tracked files. Where it still stops with `error: failed to delete '<path>': Directory not empty`, the failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`. The directory then drops out of `git worktree list` while its `.git` file points at a missing gitdir, so `worktree remove --force` no longer works as a retry.
 
 Recovery runs only after Step 3 confirmed `git status --porcelain` is empty, which establishes that what remains is disposable build output rather than work at stake. It moves the de-registered directory into scratch under a name ending in `.junk` rather than removing it, since `hooks.bash` denies an `rm`, and the sweep removes it when the turn ends:
 

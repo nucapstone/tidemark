@@ -14,7 +14,7 @@ import { WRITTEN }           from '../../../common/sheet/written.ts'
  * Every surface the front page lays over the water, by the class its rule
  * names, beside the opaque ground it takes wherever the surface is unset.
  */
-const WIDGETS = { 'tm-bubble': ['--tm-raised'] } as const
+const WIDGETS = { 'footnotes': ['--tm-page'], 'tm-bubble': ['--tm-raised'] } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
 const SHEETS  = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))

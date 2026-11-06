@@ -12,7 +12,7 @@ from collections.abc    import Iterable, Mapping
 from concurrent.futures import Executor
 from importlib.metadata import version
 from importlib.util     import find_spec
-from itertools          import chain
+from itertools          import chain, repeat
 from pathlib            import Path
 from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
 from pyarrow            import ArrowInvalid
@@ -23,6 +23,7 @@ from typing             import ClassVar, Self
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY, StationFrame
+from tidemark.geodesy.coast   import Coastline
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
 from tidemark.storage.store   import Fingerprint, Request, Source, Store
@@ -84,7 +85,7 @@ class Sampling(Request):
     """
 
     libraries: ClassVar[tuple[str, ...]] = (
-        "netCDF4", "numpy", "pandera", "polars", "xarray"
+        "netCDF4", "numpy", "pandera", "polars", "scipy", "xarray"
     )
     """
     The distributions whose version the folder's `manifest.json` records,
@@ -92,14 +93,20 @@ class Sampling(Request):
     """
 
     modules: ClassVar[tuple[str, ...]] = (
-        "tidemark.gauges.frames", "tidemark.geodesy.sphere", "tidemark.pipeline.config",
-        "tidemark.storage.store", "tidemark.swot.aviso",
+        "tidemark.gauges.frames", "tidemark.geodesy.coast", "tidemark.geodesy.sphere",
+        "tidemark.pipeline.config", "tidemark.storage.store", "tidemark.swot.aviso",
         "tidemark.swot.frames", "tidemark.swot.schemas"
     )
     """
     The `tidemark` modules whose code a read of a part of any file runs
     once each module it imports has loaded, beside each module declaring a
     record the read takes the table's checks or a row's level and file from.
+    """
+
+    coastline: str
+    """
+    The SHA-256 digest of the coastline each sample's distance to the coast
+    is measured from.
     """
 
     gauges: tuple[tuple[Latitude, Longitude], ...]
@@ -143,6 +150,12 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     is read from in the folder `folder` locates, which no release's tar
     carries. Each file takes its part's name and holds the part's samples
     within reach of a gauge, as `Parts.read` reads them.
+    """
+
+    coastline: Coastline
+    """
+    The OpenStreetMap coastline each sample's distance to the coast is
+    measured from.
     """
 
     expert: Subset
@@ -196,11 +209,17 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def sampling(self) -> Sampling:
         """
         Gathers what every part's samples are read with, meaning each
-        fetch's manifest, every gauge's position, and the code and the
+        fetch's manifest, the digest of the coastline the samples are
+        measured from, every gauge's position, and the code and the
         libraries the read runs, which `update` records as the folder's
         `manifest.json`.
+
+        Raises:
+            FileNotFoundError: When `data/coast/` holds no coastline, naming
+                               the task that fetches it.
         """
         return Sampling(
+            coastline = Fingerprint.digest(self.coastline.held()),
             gauges    = self.expert.reach.gauges,
             manifests = tuple(from_json(fetch.manifest) for fetch in self.fetches)
         )
@@ -313,15 +332,14 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         within `radius_m` of a gauge, as `SampleSchema.selected` reads each
         level, marking each sample that meets every condition as usable.
 
-        A condition a level carries nothing for, such as the distance to
-        the coast on Level 3, leaves its column empty and keeps the sample,
-        whereas a sample with no height or no quality is never usable. Each
-        Level 3 sample takes as `load_tide_fes` the median load tide of the
-        Level 2 Expert samples of its pass within `radius_m` of its gauge,
-        so a Level 3 sample whose pass the Expert fetch never kept has no
-        height. The files are read through the one scan `near` makes, and
-        the samples stay lazy, so each step reading them scans the files
-        itself.
+        A condition a level carries nothing for, such as the surface type
+        on Level 3, leaves its column empty and keeps the sample, whereas
+        a sample with no height or no quality is never usable. Each Level
+        3 sample takes as `load_tide_fes` the median load tide of the Level
+        2 Expert samples of its pass within `radius_m` of its gauge, so a
+        Level 3 sample whose pass the Expert fetch never kept has no height.
+        The files are read through the one scan `near` makes, and the
+        samples stay lazy, so each step reading them scans the files itself.
 
         Under `usable`, the scan of each level leaves out each sample that
         fails the quality, coast, or surface condition, as `conditions`
@@ -393,6 +411,7 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         `AvisoSubset.over` build them.
         """
         return cls(
+            coastline  = Coastline.over(catalog, config),
             expert     = Subset.over(catalog, config, Variant.EXPERT),
             level3     = AvisoSubset.over(catalog, config),
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
@@ -446,6 +465,7 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 stale,
                 cores.map(
                     fetch.staged,
+                    repeat(self.coastline),
                     stale,
                     map(stamps[fetch].get, stale),
                     map(self.table, stale),

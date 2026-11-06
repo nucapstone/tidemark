@@ -12,6 +12,11 @@ const LISTS = {
 }
 
 /**
+ * Writes `count` with two figures at least, as a list counts its items.
+ */
+export const figures = (count: number): string => String(count).padStart(2, '0')
+
+/**
  * Writes `count` in words from none to nine, and in figures past nine.
  */
 export const inWords = (count: number): string => COUNTS[count] ?? String(count)

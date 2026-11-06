@@ -10,7 +10,7 @@ A subcommand a reader types runs through `.mise/bin/tidemark`, a script [`mise`]
 tidemark catalog
 ```
 
-Each subcommand that reaches a service, rebuilds a table the package ships, or clears what a fetch wrote also runs through a task, which [The Tasks](tasks.md#data) names. The README and the other pages name that task, because a task runs the command from the repository root whatever directory you are standing in.
+Each subcommand that reaches a service, rebuilds a table the package ships, or clears what a fetch wrote also runs through a task, which [The Tasks](tasks.md#data) names. The other pages name that task, because a task runs the command from the repository root whatever directory you are standing in.
 
 `--help` and `--version` describe the interface without running any of it.
 
@@ -137,13 +137,17 @@ Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11,
 
 A copy closes on the folder it wrote beside the time the command took, over a ledger naming the file and how many samples it holds. Where the fetch kept no sample of that pass, it prints a failure line saying so and exits 1 without writing anything.
 
+A copy also records in the `parts.json` beside the tables the part of the pass it copied and the Expert part its samples take their corrections from, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry those parts.
+
+Where the repository has already published the release of that version, a copy prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before copying anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+
 ```console
 tidemark excerpt [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does* |
+| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the pass or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the pass has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Copy the pass once a fetch of the Level 2 Unsmoothed file has kept it:
@@ -156,6 +160,36 @@ Compare a copy with the one the package ships without writing anything:
 
 ```bash
 mise run data:excerpt -- --check
+```
+
+### `tidemark fetch coast`
+
+Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.
+
+The box holds every point within twice the reach a SWOT fetch keeps samples within, so the nearest point of the coastline to any sample it keeps lies inside it.
+
+osmdata rebuilds the coastline every day, so a fetch keeps the cut `data/coast/` holds and records the day of the OpenStreetMap data it was derived from, downloading the newest only under `--refresh`. A refresh keeps the cut when osmdata's data has not changed since. Where the directory holds no cut and `--refresh` is not set, it first seeds the cut from the newest release the repository has published that carries it, as `tidemark fetch geoid` seeds the grid, and downloads it only where the seed takes none. The download, which osmdata's mirror at www.osmdata.org serves, is the whole world's coastline, about a gigabyte, of which nothing but the cut is kept.
+
+Closes on `Fetched` or `Kept` beside the folder holding the cut, over a ledger naming the cut's file, its points, and the day of the data it was derived from, and exits 1 when osmdata's mirror refuses the request.
+
+```console
+tidemark fetch coast [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--refresh` | No value | Off | *Download the newest coastline again, replacing the cut held, or keep the cut when osmdata's data has not changed since* |
+
+Fetch the coastline where none is held:
+
+```bash
+mise run data:fetch:coast
+```
+
+Pass `--refresh` after `--` to replace the cut with osmdata's newest:
+
+```bash
+mise run data:fetch:coast -- --refresh
 ```
 
 ### `tidemark fetch gauges`
@@ -172,6 +206,8 @@ Each USGS gauge's series is read from its monitoring location's gage height, par
 
 Each NOAA month a station held that NOAA has verified since or whose verified monthly mean changed, each run of days a gauge held whose tally on the ERDDAP changed, and each run of days a USGS gauge held in which USGS modified a reading since, the last two leaving out the day of the newest reading, is recorded in the `revisions.json` beside the gauge's `manifest.json` once the fetch replaces it, beside the instant of the fetch and what showed the revision.
 
+Under `--release`, it seeds each month every NOAA station lacks from the tar of the NOAA stations that release carries and fetches nothing, printing the seed's line, and exits 1 where the release carries no such tar, or after one failure line naming the release where `gh` cannot read it, as under a login that cannot, or the name matches no release the repository published. The gauges the NERACOOS ERDDAP serves and the USGS gauges stay out of that seed, since the request each is fetched with is read from its service.
+
 Prints a ledger row for each gauge as its series lands, every gauge fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched, how many months or ranges it fetched new and replaced as revised, and the days of the first and the newest reading its series holds, and closes on the totals beside the time the command took. Prints a failure line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, including a USGS gauge past the API's hourly limit on requests, one whose key the API rejects, or one whose gage datum sits on a datum other than NAVD 88 or on none, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog does not list, over a line listing the gauges it does, and exits 1 without fetching anything.
 
 ```console
@@ -182,6 +218,7 @@ tidemark fetch gauges [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge the station catalog lists* |
 | `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
+| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source* |
 
 Fetch what each gauge's series lacks, from its first reading to now:
 
@@ -199,6 +236,12 @@ Fetch each gauge's whole series again, replacing every range it holds:
 
 ```bash
 mise run data:fetch:gauges -- --refresh
+```
+
+Seed the NOAA stations from release 1.1.0 alone, fetching nothing:
+
+```bash
+mise run data:fetch:gauges -- --release 1.1.0
 ```
 
 ### `tidemark fetch geoid`
@@ -269,7 +312,7 @@ For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track w
 
 Each pass kept in place of a part its source revised, a Level 2 file of another CRID or product counter or a Level 3 file the catalog lists under `reproc` where the part reads `forward`, is recorded in the `revisions.json` beside the file's `manifest.json`, beside the instant of the fetch and what showed the revision.
 
-It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. It then requests the passes every file lacks at once, under one bar counting them all, and brings the samples table up to date once they land. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
+It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. It then requests the passes every file lacks at once, under one bar counting them all, and brings the samples table up to date once they land. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass, and stops before listing any pass where `data/coast/` holds no coastline, which the samples table measures every sample's distance to the coast from, on an error naming the task that fetches it, which `data:fetch:swot` runs first.
 
 Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched new, replaced as revised, fetched again where any were, kept, and found empty, and the samples the table holds of the file. The fetch then closes on the page that explains the passes and, for `l2`, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
 
@@ -282,6 +325,8 @@ Closes each file it fetched on the folder it fetched into beside the time the co
 
 An answer of no at the prompt fetches nothing and exits 0.
 
+Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256, which is how a replay seeds a clone of a tag. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
+
 ```console
 tidemark fetch swot [OPTIONS] [ARGS...]
 ```
@@ -290,6 +335,7 @@ tidemark fetch swot [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `LEVELS` | One of `l2`, `l3`, any number of times | Optional | *The levels to fetch, `l2` for PO.DAAC's Level 2 product and `l3` for AVISO's Level 3 Unsmoothed product, or none for `l2` alone* |
 | `--refresh` | No value | Off | *Seed from no release and request every pass again, replacing every part held* |
+| `--release` | Text | Optional | *The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source* |
 | `--threads` | A whole number | Optional | *The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given* |
 | `--variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Optional | *The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them* |
 | `--yes` | No value | Off | *Fetch without asking first, however large the fetch, which a fetch run without a terminal needs once it comes to a gigabyte* |
@@ -329,6 +375,12 @@ Pass `--refresh` to request every pass of both levels again:
 
 ```bash
 mise run data:fetch:swot l2 l3 --refresh
+```
+
+Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
+
+```bash
+mise run data:fetch:swot --release 1.1.0
 ```
 
 ### `tidemark login aviso`
@@ -452,6 +504,7 @@ tidemark login usgs --check
 
 Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
+- `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
 - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS ERDDAP serves
 - `usgs.tar.zst`, every USGS gauge's manifest and ranges
@@ -534,7 +587,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--gnss-radius-m` | A whole number | Default `25000` | *The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it. NGL's long-running stations along the Maine coast agree on one vertical rate within their uncertainties, so the most certain station near a gauge stands for the land beneath it as well as the nearest does* |
 | `--gnss-span-years` | A number | Default `3.0` | *The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased* |
 | `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
-| `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
+| `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast* |
 | `--min-samples` | A whole number | Default `5` | *The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height* |
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
@@ -566,13 +619,17 @@ Rebuilds the pass schedule the package ships from the passes `tidemark fetch swo
 
 A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
+A rebuild also writes `parts.json` beside the tables, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
+
+Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+
 ```console
 tidemark schedule [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the schedule without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs* |
+| `--check` | No value | Off | *Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything. Where the release `parts.json` records for the schedule has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the schedule once a fetch has added passes:

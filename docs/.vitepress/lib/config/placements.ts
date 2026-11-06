@@ -1,11 +1,11 @@
 import type { PageData } from 'vitepress'
 
 import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
-import type { Opening, Placement } from '../shared/site/content-schemas.ts'
+import { SANDBOX_PAGE }            from '../shared/sandbox/cabinet.ts'
 import { FRONT_PAGE }              from '../shared/site/constants.ts'
+import type { Opening, Placement } from '../shared/site/content-schemas.ts'
 import { sectionPage }             from '../shared/site/routes.ts'
 
-export const FIGURE   = 'TidemarkFigure'
 /**
  * The widgets the identity page sets, each over the region `docs:render`
  * writes under its name, so a region's tables and its widget share one name.
@@ -22,7 +22,7 @@ export const IDENTITY = [
  */
 const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
-  [sectionPage('identity', 'kit')]       : [{ draw: 'kit', region: 'kit-sources' }],
+  [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
@@ -31,6 +31,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('data', 'swot')]          : [{ after: 'Finding the Window', draw: 'window' }, { draw: 'held', region: 'tables-passes' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
+  [SANDBOX_PAGE]                         : [{ after: 'The Cabinet', draw: 'sandbox' }],
 
   [sectionPage('data', 'index')]: [
     { draw: 'clone', region: 'holdings' },

@@ -7,7 +7,7 @@ environment it starts it under, and the mise config pointing the advisory
 ledger at the repository's cache.
 """
 
-from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
+from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH, frontmatter
 from importlib     import import_module
 from json          import dumps
 from os            import environ
@@ -17,7 +17,6 @@ from pytest        import TempPathFactory, fixture, mark, param
 from shutil        import copy2
 from subprocess    import CompletedProcess, run
 from tomllib       import loads
-from yaml          import safe_load_all
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
@@ -274,7 +273,7 @@ def test_the_build_skill_runs_through_the_skill_tool_by_its_name_alone():
     `Skill` tool runs it inside a subagent a session launches, and that
     `.claude/settings.json` lists it to every session by its name alone.
     """
-    front = next(safe_load_all((Checkout().skills / "build" / "SKILL.md").read_text()))
+    front = frontmatter(Checkout().skills / "build" / "SKILL.md")
     assert (SETTINGS["skillOverrides"], "disable-model-invocation" in front) == (
         {"build": "name-only"},
         False
@@ -288,10 +287,10 @@ def test_the_build_skill_writes_its_issue_as_a_named_argument():
     the whole argument string, flags included, wherever `$ARGUMENTS`
     appears.
     """
-    text = (Checkout().skills / "build" / "SKILL.md").read_text()
+    skill = Checkout().skills / "build" / "SKILL.md"
     assert (
-        next(safe_load_all(text))["arguments"],
-        sum("$ARGUMENTS" in line for line in text.splitlines())
+        frontmatter(skill)["arguments"],
+        sum("$ARGUMENTS" in line for line in skill.read_text().splitlines())
     ) == (["issue"], 1)
 
 

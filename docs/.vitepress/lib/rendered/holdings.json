@@ -421,6 +421,11 @@
                     },
                     {
                         "holds" :
+                            "The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side",
+                        "name"  : "coastline_distance"
+                    },
+                    {
+                        "holds" :
                             "The composite release identifier naming the processing software and inputs that produced the pass",
                         "name"  : "crid",
                         "held"  : {"l2": "attribute"}
@@ -439,7 +444,7 @@
                     },
                     {
                         "holds" :
-                            "The distance in meters along the surface to the nearest coast",
+                            "The distance in meters along the surface to the nearest coast, which the files sign negative on the land side, although JPL D-56407 describes it as zero over land (§4.1.5)",
                         "name"  : "distance_to_coast",
                         "held"  : {"l2": "expert"}
                     },
@@ -823,7 +828,7 @@
         {
             "anchor"  : "the-samples-table",
             "code"    : false,
-            "columns" : 31,
+            "columns" : 32,
             "page"    : "data/swot.md",
             "row"     : "SWOT sample within reach of a gauge",
             "schema"  : "SampleSchema",

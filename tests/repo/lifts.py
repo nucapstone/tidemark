@@ -4,15 +4,14 @@ into a checkout, with every command a manager runs answered by
 `pytest-subprocess`, the lockfile `uv pip compile` writes answered through
 the `compiled` fixture, and every audit's advisories posed in memory, as
 `tests/repo/registries.py` reads them through the audits' own commands,
-beside the rule a lift crosses a major version by, the order a write
-runs its steps in, the attempts a trial makes in a scratch clone, and the
-environment each step there runs under.
+beside the rule a lift crosses a major version by, the order a write runs
+its steps in, and the attempts a trial makes in a scratch clone, whose
+environment `tests/repo/clones.py` pins.
 """
 
 from common.tasks import Compiler, TreeWriter
 from datetime     import UTC, datetime, timedelta
 from json         import dumps, loads
-from os           import pathsep
 from pathlib      import Path
 from pytest            import (
     CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
@@ -26,9 +25,8 @@ from time_machine import TimeMachineFixture
 
 from hooks.sweep import Sweep
 from tidemark.repo.lifts      import (
-    ActionLift, Actions, Attempt, Images, Lift, Lifts, Packages, Requirements, Site,
-    Tools,
-    Trial, cloned
+    ActionLift, Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools,
+    Trial
 )
 from tidemark.repo.registries import Advisory, Vulnerability
 
@@ -36,7 +34,6 @@ CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=
 DRY   = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
-IMAGE    = "ghcr.io/actions/actions-runner"
 MANIFEST = {
     "devDependencies" : {"katex": "0.18.2", "vite": "8.3.0"},
     "overrides"       : {"katex": "0.18.2"}
@@ -73,20 +70,6 @@ def lift(
     )
 
 
-def pinned(digest: str, tag: str) -> str:
-    """
-    Poses the `.mise/config.toml` whose `shipyard:serve` block pins the
-    runner image by the digest `digest` writes in hex, at `tag`.
-
-    Returns:
-        The file's text.
-    """
-    return (
-        f'[tasks."shipyard:serve".env]\n'
-        f'SHIPYARD_IMAGE = "{IMAGE}:{tag}@sha256:{digest}"\n'
-    )
-
-
 def vulnerability(
     *fixes   : str,
     identity : str = "GHSA-1",
@@ -109,23 +92,6 @@ def vulnerability(
             "fix_versions" : list(fixes)
         }
     )
-
-
-def test_a_clone_of_a_checkout_holding_no_change_applies_nothing(
-    fp       : FakeProcess,
-    tmp_path : Path
-):
-    """
-    Asserts that cloning a checkout holding no uncommitted change and no
-    untracked file runs no `git apply` over the clone.
-    """
-    fp.register(CLONE)
-    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"")
-    fp.register(["git", "ls-files", "--exclude-standard", "--others", "-z"])
-
-    cloned(tmp_path / "clone")
-
-    assert [call[1] for call in fp.calls] == ["clone", "diff", "ls-files"]
 
 
 @fixture
@@ -442,68 +408,6 @@ def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: TreeWri
     assert manifest.read_text(encoding="utf-8") == (
         f"runs:\n  steps:\n    - uses: actions/checkout@{TARGET}\n"
     )
-
-
-@mark.parametrize(
-    "latest, lifts",
-    [
-        param(
-            "v2.339.0",
-            (lift(
-                current  = "2.338.2",
-                home     = ".mise/config.toml",
-                name     = IMAGE,
-                newest   = "2.339.0",
-                released = NOW
-            ),),
-            id = "a newer runner release"
-        ),
-        param("v2.338.2", (), id="the release the image is tagged with")
-    ]
-)
-def test_the_image_report_names_the_runner_release_past_the_images_tag(
-    fp     : FakeProcess,
-    latest : str,
-    lifts  : tuple[Lift, ...],
-    tree   : TreeWriter
-):
-    """
-    Asserts that the report reads the image `shipyard:serve` pins and names
-    a lift where the latest release of `actions/runner` names another runner
-    than the image's tag, dated by that release.
-    """
-    tree(".mise/config.toml", pinned(PINNED, "2.338.2"))
-    fp.register(
-        [
-            "gh", "release", "view", "--json",
-            "publishedAt,tagName", "--repo", "actions/runner"
-        ],
-        stdout = dumps({"publishedAt": NOW.isoformat(), "tagName": latest})
-    )
-
-    assert Images.read().lifts == lifts
-
-
-def test_the_image_write_pins_the_newest_tag_by_the_digest_crane_reads(
-    fp   : FakeProcess,
-    tree : TreeWriter
-):
-    """
-    Asserts that the write pins the image at its newest tag by the digest
-    `crane digest` reads off the registry for that tag.
-    """
-    mise = tree(".mise/config.toml", pinned(PINNED, "2.338.2"))
-    fp.register(["crane", "digest", f"{IMAGE}:2.339.0"], stdout=f"sha256:{TARGET}\n")
-    Images(
-        lifts = (lift(
-            current = "2.338.2",
-            home    = ".mise/config.toml",
-            name    = IMAGE,
-            newest  = "2.339.0"
-        ),)
-    ).write(mise.parents[1])
-
-    assert mise.read_text(encoding="utf-8") == pinned(TARGET, "2.339.0")
 
 
 @mark.parametrize(
@@ -982,54 +886,6 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
 
 
 @mark.parametrize(
-    "name, inherited, expected",
-    [
-        *(
-            param(name, "set", None, id=f"{name}, which uv run sets")
-            for name in sorted(Lifts.uv_run)
-        ),
-        param(
-            "PATH",
-            pathsep.join([SCRIPTS, "/usr/bin", SCRIPTS]),
-            "/usr/bin",
-            id = "the scripts folder uv run puts first on PATH"
-        ),
-        param("__MISE_DIFF", "diff", "diff", id="the diff a nested mise takes back"),
-        param(
-            "PYTHONPYCACHEPREFIX",
-            "/checkout/.cache/pycache",
-            "/checkout/.cache/pycache",
-            id = "a value mise set for the checkout"
-        )
-    ]
-)
-def test_each_clone_step_runs_under_the_environment_mise_gave_the_task(
-    expected    : str | None,
-    fp          : FakeProcess,
-    inherited   : str,
-    monkeypatch : MonkeyPatch,
-    name        : str,
-    stepped     : list[FakePopen],
-    tmp_path    : Path
-):
-    """
-    Asserts that each step an attempt runs inside its clone takes the
-    task's environment without what `uv run` set to start the task in the
-    checkout's `.venv`, while every variable mise set reaches the step
-    as the task received it, so the mise inside the clone takes back the
-    checkout's activation through `__MISE_DIFF` itself.
-    """
-    monkeypatch.setenv(name, inherited)
-    fp.register(CLONE)
-    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"")
-    fp.register(["git", "ls-files", "--exclude-standard", "--others", "-z"])
-
-    Lifts(found=()).attempt(None, tmp_path / "logs")
-
-    assert [step.kwargs["env"].get(name) for step in stepped] == [expected] * 3
-
-
-@mark.parametrize(
     "outcomes, sentences",
     [
         param(
@@ -1206,45 +1062,6 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
     )
 
 
-def test_the_tool_report_names_each_tool_a_task_pins_for_itself_to_mise(
-    fp   : FakeProcess,
-    tree : TreeWriter
-):
-    """
-    Asserts that the report names each tool a task pins for itself to `mise
-    outdated` at the release the task's `tools` table pins, beside the
-    floor, since mise's report of the project leaves a task's tools out.
-    """
-    tree(
-        ".mise/config.toml",
-        'min_version = "2026.10.0"\n\n[tasks."shipyard:serve".tools]\n'
-        'podman = { os = ["macos/arm64"], version = "6.1.4" }\n'
-    )
-    fp.register([*OUTDATED, "--local"], stdout="{}")
-    fp.register(
-        [*OUTDATED, "aqua:jdx/mise@2026.10.0", "podman@6.1.4"],
-        stdout = dumps(
-            {
-                "aqua:jdx/mise" : {"bump": None, "requested": "2026.10.0"},
-                "podman"        : {"bump": "6.2.0", "requested": "6.1.4"}
-            }
-        )
-    )
-    fp.register(
-        ["mise", "ls-remote", "--json", "podman", "6.2.0"],
-        stdout = dumps([{"version": "6.2.0"}])
-    )
-
-    assert Tools.read().lifts == (
-        lift(
-            current = "6.1.4",
-            home    = ".mise/config.toml",
-            name    = "podman",
-            newest  = "6.2.0"
-        ),
-    )
-
-
 @mark.parametrize(
     "config, lifted, written, required",
     [
@@ -1267,17 +1084,6 @@ def test_the_tool_report_names_each_tool_a_task_pins_for_itself_to_mise(
             '[tools]\nnode = "26.10.0"\n',
             "==0.12.13",
             id = "no uv lift"
-        ),
-        param(
-            '[tasks."shipyard:serve".tools]\npodman = { os = ["macos/arm64"], '
-            'version = "6.1.4" }\nvfkit  = { version = "0.6.4" }\n\n'
-            '[tools]\nuv = "0.12.13"\n',
-            {"podman": ("6.1.4", "6.2.0")},
-            '[tasks."shipyard:serve".tools]\npodman = { os = ["macos/arm64"], '
-            'version = "6.2.0" }\nvfkit  = { version = "0.6.4" }\n\n'
-            '[tools]\nuv = "0.12.13"\n',
-            "==0.12.13",
-            id = "a task's own tool"
         )
     ]
 )

@@ -59,6 +59,7 @@ def test_a_config_flag_reaches_the_graph(monkeypatch: MonkeyPatch):
     assert received[0].radius_m == 99
 
 
+@mark.usefixtures("shore")
 def test_each_run_keeps_a_record_of_its_own(clone: Store):
     """
     Asserts that a second run adds a record beside the first rather than
@@ -77,7 +78,7 @@ def test_each_run_keeps_a_record_of_its_own(clone: Store):
     "named",
     [param((), id="naming-no-step"), param(("stations",), id="naming-stations")]
 )
-@mark.usefixtures("clone")
+@mark.usefixtures("clone", "shore")
 def test_run_closes_on_a_ledger_counting_only_the_steps_it_names(
     named: tuple[str, ...]
 ):
@@ -99,7 +100,7 @@ def test_run_closes_on_a_ledger_counting_only_the_steps_it_names(
     )
 
 
-@mark.usefixtures("clone")
+@mark.usefixtures("clone", "shore")
 def test_a_rerun_closes_on_a_ledger_counting_the_steps_it_read_back():
     """
     Asserts that a second run computes only the steps every run computes,
@@ -136,6 +137,7 @@ def test_run_closes_on_the_directory_it_recorded_into(
     ]
 
 
+@mark.usefixtures("shore")
 def test_run_records_its_settings_and_revision(clone: Store):
     """
     Asserts that `tidemark run` records the settings it was given and

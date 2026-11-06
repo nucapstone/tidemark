@@ -1,16 +1,17 @@
 """
-Fetches each source's files into its directory under `data/`, one noun
-per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, the
+Fetches each source's files into its directory under `data/`, one
+noun per source. The `data:fetch:coast` task runs `tidemark fetch
+coast`, the `data:fetch:gauges` task runs `tidemark fetch gauges`, the
 `data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
 task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 `tidemark fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed
 passes and, for `l3`, AVISO's Level 3 passes.
 """
 
-from collections.abc    import Callable, Iterator, Sequence
+from collections.abc    import Callable, Collection, Iterator, Sequence
 from concurrent.futures import Future
 from contextlib         import suppress
-from cyclopts           import Parameter
+from cyclopts           import Group, Parameter
 from datetime           import timedelta
 from functools          import cache, partial
 from math               import ceil
@@ -32,6 +33,7 @@ from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
 from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
+from tidemark.geodesy.coast      import Coastline
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -40,9 +42,11 @@ from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, S
 from tidemark.identity.terminal  import relative
 from tidemark.pipeline.config    import Level, Variant
 from tidemark.services.schemas   import Fetched
-from tidemark.storage.releases   import Seeded
+from tidemark.storage.exceptions import Unseeded
+from tidemark.storage.releases   import Release, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.origins       import Origins
 from tidemark.swot.samples       import Samples
 from tidemark.swot.schemas       import Listing, Subset
 
@@ -51,6 +55,22 @@ ASKED_FROM = 1
 The gigabytes a fetch of SWOT passes comes to before it asks whether to go
 on.
 """
+
+type Released = Annotated[
+    str | None,
+    Parameter(
+        group = Group(
+            "Seeding",
+            help = "Seed from one named release alone, fetching nothing from a source."
+        ),
+        help = (
+            "The release to seed from, by its tag, such as `1.1.0`, or by a day "
+            "written as `2026-10-29` for the newest release the repository published "
+            "by the end of that day in UTC, which seeds what the store lacks from "
+            "the tars this fetch reads and fetches nothing from any source."
+        )
+    )
+]
 
 
 def awaited[T](
@@ -73,6 +93,58 @@ def awaited[T](
     except (ArrowInvalid, RequestException, Unreferenced) as error:
         failed[station] = error
         return None
+
+
+def coast(*, refresh: bool = False) -> int:
+    """
+    Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`,
+    cut to the box around every gauge, which each SWOT sample's distance to
+    the coast is measured from.
+
+    The box holds every point within twice the reach a SWOT fetch keeps
+    samples within, so the nearest point of the coastline to any sample it
+    keeps lies inside it.
+
+    osmdata rebuilds the coastline every day, so a fetch keeps the cut
+    `data/coast/` holds and records the day of the OpenStreetMap data it
+    was derived from, downloading the newest only under `--refresh`. A
+    refresh keeps the cut when osmdata's data has not changed since. Where
+    the directory holds no cut and `--refresh` is not set, it first seeds
+    the cut from the newest release the repository has published that
+    carries it, as `tidemark fetch geoid` seeds the grid, and downloads it
+    only where the seed takes none. The download, which osmdata's mirror
+    at www.osmdata.org serves, is the whole world's coastline, about a
+    gigabyte, of which nothing but the cut is kept.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the cut, over a
+    ledger naming the cut's file, its points, and the day of the data it was
+    derived from, and exits 1 when osmdata's mirror refuses the request.
+
+    Args:
+        refresh: Download the newest coastline again, replacing the cut
+                 held, or keep the cut when osmdata's data has not changed
+                 since.
+
+    Examples:
+        Fetch the coastline where none is held:
+
+        ```bash
+        mise run data:fetch:coast
+        ```
+
+        Pass `--refresh` after `--` to replace the cut with osmdata's newest:
+
+        ```bash
+        mise run data:fetch:coast -- --refresh
+        ```
+    """
+    coastline = Coastline.over()
+
+    return downloaded(
+        fetch   = lambda: coastline.fetch(refresh=refresh),
+        refresh = refresh,
+        request = coastline
+    )
 
 
 def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
@@ -124,7 +196,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
 def downloaded(
     *,
     fetch   : Callable[[], bool],
-    request : GeoidGrid | MidasTable,
+    request : Coastline | GeoidGrid | MidasTable,
     refresh : bool = False
 ) -> int:
     """
@@ -204,7 +276,8 @@ def gauges(
                 "holds."
             )
         )
-    ] = False
+    ]                  = False,
+    release : Released = None
 ) -> int:
     """
     Fetches each gauge's water level series into `data/gauges/`, from its
@@ -276,6 +349,15 @@ def gauges(
     `manifest.json` once the fetch replaces it, beside the instant of the
     fetch and what showed the revision.
 
+    Under `--release`, it seeds each month every NOAA station lacks from
+    the tar of the NOAA stations that release carries and fetches nothing,
+    printing the seed's line, and exits 1 where the release carries no such
+    tar, or after one failure line naming the release where `gh` cannot read
+    it, as under a login that cannot, or the name matches no release the
+    repository published. The gauges the NERACOOS ERDDAP serves and the USGS
+    gauges stay out of that seed, since the request each is fetched with is
+    read from its service.
+
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge
     ahead of every NOAA station, each in the order the gauges were named or
@@ -309,6 +391,12 @@ def gauges(
         ```bash
         mise run data:fetch:gauges -- --refresh
         ```
+
+        Seed the NOAA stations from release 1.1.0 alone, fetching nothing:
+
+        ```bash
+        mise run data:fetch:gauges -- --release 1.1.0
+        ```
     """
     shown   = screen()
     catalog = Catalog.shipped()
@@ -338,6 +426,14 @@ def gauges(
     erddap, usgs, noaa = (
         kinds.get(kind, []) for kind in (ErddapSeries, UsgsSeries, CoopsSeries)
     )
+
+    if release is not None:
+        if (picked := published(release, shown)) is None:
+            return 1
+
+        outcome = seeding(seeded(noaa, picked), shown) if noaa else None
+
+        return int(outcome is not None and outcome.why is not None)
 
     if noaa and not refresh:
         seeding(seeded(noaa), shown)
@@ -655,31 +751,104 @@ def level3(
     )
 
 
-def seeded(series: Sequence[RequestedSeries]) -> Callable[[], Seeded | None]:
+def published(named: str, shown: Screen) -> Release | None:
     """
-    Writes the seed of `series`, every one a series of the same source, from
-    the newest release carrying the tar their `pack` names, as `Pack.seed`
-    sets out, taking what each of them that lags the release lacks, as
-    `RequestedSeries.lags` and `RequestedSeries.seed` set out.
+    Reads the release `named` names, by its tag or by a day, as
+    `Release.chosen` reads it, printing one failure line on `shown` that
+    names it and says why, where `gh` cannot read the release or the name
+    matches none.
+
+    Returns:
+        The release, or `None` once the failure line is printed.
+    """
+    try:
+        return Release.chosen(named)
+    except Unseeded as why:
+        shown.errors.print(
+            Failure(
+                item    = named,
+                problem = f"names no release to seed from, since {why}",
+                remedy  = "gh release list"
+            )
+        )
+
+    return None
+
+
+def restored(
+    levels  : Collection[Level],
+    named   : str,
+    shown   : Screen,
+    variant : Variant | None
+) -> int:
+    """
+    Seeds each file of the levels `levels` names, the Level 2 files
+    `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
+    tar of it the release `named` names holds, as `Parts.restored` sets
+    out, printing each seed's line, then checks the store holds every part
+    `parts.json` records, which `swot` runs under `--release`. A release
+    `gh` cannot read, or a name matching none the repository published, is
+    refused once, as `published` refuses it, before any part is read.
+
+    Returns:
+        The exit status, 1 where `gh` cannot read the release `named` names,
+        `named` matches none, or a recorded part is missing or differs,
+        after a failure line naming the release or each such part, and 0
+        otherwise.
+    """
+    if (release := published(named, shown)) is None:
+        return 1
+
+    for subset in [
+        *(Subset.kept(variant=variant) if Level.L2 in levels else []),
+        *([AvisoSubset.over()] if Level.L3 in levels else [])
+    ]:
+        seeding(partial(subset.restored, release), shown)
+
+    if lacking := Origins.shipped().failures():
+        shown.errors.print(*lacking)
+        return 1
+
+    return 0
+
+
+def seeded(
+    series  : Sequence[RequestedSeries],
+    release : Release | None = None
+) -> Callable[[], Seeded | None]:
+    """
+    Writes the seed of `series`, every one a series of the same source,
+    from the tar their `pack` names, as `Pack.seed` sets out. Taken from the
+    newest release carrying that tar, it takes what each of them that lags
+    the release lacks, as `RequestedSeries.lags` and `RequestedSeries.seed`
+    set out, and taken from `release`, it takes what each of them lacks.
     """
     return partial(
         series[0].pack.seed,
-        lagging = lambda instant: [each for each in series if each.lags(instant)],
+        lagging = lambda instant: [
+            each for each in series if release is not None or each.lags(instant)
+        ],
+        release = release,
         take    = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
     )
 
 
-def seeding(seed: Callable[[], Seeded | None], shown: Screen):
+def seeding(seed: Callable[[], Seeded | None], shown: Screen) -> Seeded | None:
     """
     Runs `seed` under a bar on `shown` with no count, printing the line
     naming what it seeded or why it seeded nothing wherever it read a
     release.
+
+    Returns:
+        What `seed` returned.
     """
     with shown.waiting("Seeding"):
         outcome = seed()
 
     if outcome is not None:
         shown.console.print(outcome)
+
+    return outcome
 
 
 def swot(
@@ -701,6 +870,7 @@ def swot(
             )
         )
     ] = False,
+    release : Released = None,
     threads : Annotated[
         int | None,
         Parameter(
@@ -729,7 +899,7 @@ def swot(
                 "fetch run without a terminal needs once it comes to a gigabyte."
             )
         )
-    ] = False
+    ]                  = False
 ) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog
@@ -786,8 +956,11 @@ def swot(
     every file lacks at once, under one bar counting them all, and brings
     the samples table up to date once they land. A fetch of every file from
     nothing downloads about 9 GB, most of it the Level 3 passes. It refuses
-    outright where a file provider such as iCloud Drive syncs `data/`, which
-    would upload every pass.
+    outright where a file provider such as iCloud Drive syncs `data/`,
+    which would upload every pass, and stops before listing any pass where
+    `data/coast/` holds no coastline, which the samples table measures every
+    sample's distance to the coast from, on an error naming the task that
+    fetches it, which `data:fetch:swot` runs first.
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
@@ -809,6 +982,15 @@ def swot(
     - A pass fails to fetch, after the table takes the samples of the rest
 
     An answer of no at the prompt fetches nothing and exits 0.
+
+    Under `--release`, it lists nothing and fetches nothing, seeding every
+    part each file's tar in that release holds of a pass the store lacks,
+    printing each seed's line, and then prints a failure line and exits 1
+    for each part `parts.json` records that the store still lacks or holds
+    under another SHA-256, which is how a replay seeds a clone of a tag.
+    Where `gh` cannot read the release, as under a login that cannot, or the
+    name matches no release the repository published, it prints one failure
+    line naming it and exits 1 before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their
@@ -851,6 +1033,12 @@ def swot(
         ```bash
         mise run data:fetch:swot l2 l3 --refresh
         ```
+
+        Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
+
+        ```bash
+        mise run data:fetch:swot --release 1.1.0
+        ```
     """
     shown = screen()
     store = Store()
@@ -866,7 +1054,19 @@ def swot(
         )
         return 1
 
-    named            = levels or (Level.L2,)
+    named = levels or (Level.L2,)
+
+    if release is not None:
+        return restored(
+            levels  = named,
+            named   = release,
+            shown   = shown,
+            variant = variant
+        )
+
+    table = Samples.over()
+    table.coastline.held()
+
     listings         = {Level.L2: partial(level2, variant=variant), Level.L3: level3}
     refused, planned = map(
         list,
@@ -885,8 +1085,6 @@ def swot(
 
     if (code := declined(planned, shown, yes)) is not None:
         return code
-
-    table = Samples.over()
 
     with pool() as cores:
         failed = Planned.fetched(cores, planned, shown, table)

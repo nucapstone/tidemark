@@ -1,6 +1,6 @@
 import { type Point, clamp, polygon, range, trail } from '@tidemark/kit/drawing'
 
-import { markAt } from '../../../../lib/shared/gauges/map/coast.ts'
+import { markAt } from '../../../../lib/shared/gauges/map/pins.ts'
 import { PLATE as RING } from '../../../../lib/shared/schedule/ring.ts'
 import { BY_NUMBER, COVERED, INNER, OUTER } from './passes.ts'
 

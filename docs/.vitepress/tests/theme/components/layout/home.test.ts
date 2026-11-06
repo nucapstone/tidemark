@@ -6,6 +6,7 @@ import { HOME }       from '../../../../lib/shared/site/constants.ts'
 import { Contours }   from '../../../../theme/components/front/contours/contours.tsx'
 import { Marquee }    from '../../../../theme/components/front/strip/marquee.tsx'
 import { Home }       from '../../../../theme/components/layout/home.tsx'
+import { Figure }     from '../../../../theme/components/provenance/stamp.tsx'
 import { Wordmark }   from '../../../../theme/shared/marks.tsx'
 import { declaredBy } from '../../../common/sheet/declared.ts'
 
@@ -23,15 +24,6 @@ vi.mock('vitepress', () => ({
 }))
 
 const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
-/**
- * The words a node renders, from its own text or its children's.
- */
-const textOf  = (node: VNode | string | undefined): string => {
-  if (typeof node === 'string') return node
-  return typeof node?.children === 'string'
-    ? node.children
-    : (node?.children as (VNode | string)[] | undefined)?.map(textOf).join('') ?? ''
-}
 
 type Slots = Record<string, () => VNode>
 
@@ -69,16 +61,8 @@ describe('the front page', () => {
   })
 
   it('opens on the question itself, then carries the strip beneath it', () => {
-    const [opening, strip] = page().parts[2]!.children as VNode[]
-    expect([textOf((opening!.children as VNode[])[0]), strip!.type])
-      .toStrictEqual(['Two ways to establish an elevation.', Marquee])
-  })
-
-  it('asks the question first, then sets the two ways of answering it side by side', () => {
-    const [opening]   = page().parts[2]!.children as VNode[]
-    const [ask, ways] = opening!.children as VNode[]
-    const sides       = (ways!.children as VNode[]).flat().map(side => textOf((side.children as VNode[])[0]))
-    expect([ask!.type, sides]).toStrictEqual(['p', ['Today', 'This project asks']])
+    const [figure, strip] = page().parts[2]!.children as VNode[]
+    expect([figure!.type, figure!.props!.name, strip!.type]).toStrictEqual([Figure, 'two-ways', Marquee])
   })
 
   it('closes on the page’s own words, set as the default theme sets a home page’s', () => {

@@ -1,12 +1,13 @@
-import { fixed }                from '@tidemark/kit/drawing'
+import { fixed, percent }       from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import { CHART }    from '../../../../lib/shared/drawing/schemas.ts'
-import * as marks   from '../../../../lib/shared/front/cycle/marks.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as gauges  from '../../../../lib/shared/gauges/map/stations.ts'
-import * as markup  from '../../../common/harness/markup.ts'
+import { CHART }     from '../../../../lib/shared/drawing/schemas.ts'
+import * as marks    from '../../../../lib/shared/front/cycle/marks.ts'
+import { Network }   from '../../../../lib/shared/front/cycle/network.ts'
+import type { Cell } from '../../../../lib/shared/front/cycle/said.ts'
+import { SETTLING }  from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as gauges   from '../../../../lib/shared/gauges/map/stations.ts'
+import * as markup   from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 
@@ -87,24 +88,56 @@ describe('the key’s marks', () => {
   })
 })
 
-describe('the strip and the ticks', () => {
-  const cells = [{ anchor: true, on: true }, { anchor: false, on: false }]
+/**
+ * The line reaching across the strip of `cells` in four slots.
+ */
+const reached = (cells: readonly Cell[]) =>
+  markup.partsOf(markup.elementsIn(marks.strip(cells, 4, 'a-strip')), 'tr-cycle-reach')
 
-  it('keeps a slot for every place, lights each place reached, dots each anchor, and rules each slot left over', () => {
-    const held = markup.elementsIn(marks.strip(cells, NETWORK.slots))
-    expect(markup.partsOf(held, 'tr-cycle-cell').map(cell => markup.attributeOf(cell, 'data-on') !== undefined))
-      .toStrictEqual([true, false])
-    expect(markup.partsOf(held, 'tr-cycle-anchor')).toHaveLength(1)
-    expect(markup.partsOf(held, 'tr-cycle-spare')).toHaveLength(NETWORK.slots - cells.length)
+describe('the strip', () => {
+  const { dot, glow, reach, settled } = SETTLING.card
+  const cells                         = [
+    { anchor: true, lit: 1 },
+    { anchor: false, lit: settled },
+    { anchor: false, lit: 0 }
+  ]
+
+  it('dots every place on one rail, fills each anchor, and grows each dot as its ring lights it', () => {
+    const held = markup.elementsIn(marks.strip(cells, NETWORK.slots, 'a-strip'))
+    expect(markup.partsOf(held, 'tr-cycle-cell').map(one =>
+      [markup.attributeOf(one, 'data-anchor') !== undefined, Number(markup.attributeOf(one, 'r'))]))
+      .toStrictEqual(cells.map(cell =>
+        [cell.anchor, Number(fixed(dot * (glow.least + (glow.most - glow.least) * cell.lit), 2))]))
+    expect(markup.partsOf(held, 'tr-cycle-rail')).toHaveLength(1)
   })
 
-  it('stands a tick for every ring, gathered by pass, taller the more it is lit', () => {
-    const lit  = NETWORK.ringed.map((_, at) => Number(at === 0))
-    const held = markup.partsOf(markup.elementsIn(marks.ticks(lit, NETWORK.flights)), 'tr-cycle-tick')
-    const xs   = held.map(tick => Number(markup.attributeOf(tick, 'x')))
-    expect(held).toHaveLength(NETWORK.ringed.length)
-    expect(held.map(tick => markup.attributeOf(tick, 'data-on') !== undefined)).toStrictEqual(lit.map(Boolean))
-    expect(xs.at(-1)! + Number(markup.attributeOf(held.at(-1)!, 'width'))).toBeLessThanOrEqual(SETTLING.card.ticks)
+  it.each([
+    { freshest: 1, ink: reach.most },
+    { freshest: settled, ink: reach.least }
+  ])('reaches from the first place to the last one lit, inked at $ink while its freshest ring stands at $freshest',
+    ({ freshest, ink }) => {
+      const [line] = reached([{ anchor: true, lit: freshest }, { anchor: false, lit: settled }, cells[2]!])
+      expect([markup.attributeOf(line!, 'x1'), markup.attributeOf(line!, 'x2'), markup.attributeOf(line!, 'stroke-opacity')])
+        .toStrictEqual(['12.5%', '37.5%', String(ink)])
+    })
+
+  it('draws no reach before any place is lit', () => {
+    expect(reached([{ anchor: true, lit: 0 }, { anchor: false, lit: 0 }])).toHaveLength(0)
+  })
+})
+
+describe('the ticks', () => {
+  const { gap, inked, stem, ticks: height } = SETTLING.card
+
+  it.each([
+    { ink: inked.least, level: 0, rise: stem.least },
+    { ink: inked.most, level: 1, rise: stem.most }
+  ])('stands a tick lit at $level $rise of the way up, inked at $ink', ({ ink, level, rise }) => {
+    const held = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => level), NETWORK.flights))
+    const tick = markup.partsOf(held, 'tr-cycle-tick')
+    expect(tick).toHaveLength(NETWORK.ringed.length)
+    expect(markup.placed(tick[0]!, 'y1', 'y2', 'stroke-opacity'))
+      .toStrictEqual([Number(fixed(height * (1 - rise), 2)), height, ink])
   })
 
   it.each(NETWORK.flights.map((flight, passes) => ({
@@ -112,18 +145,9 @@ describe('the strip and the ticks', () => {
     number : flight.number,
     passes : passes
   })))('opens pass $number’s ticks $passes gaps along, one per pass before it', ({ before, passes }) => {
-    const { gap, ticks } = SETTLING.card
-    const step           = (ticks - gap * (NETWORK.flights.length - 1)) / NETWORK.ringed.length
-    const held           = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => 0), NETWORK.flights))
-    const [x]            = markup.placed(markup.partsOf(held, 'tr-cycle-tick')[before]!, 'x')
-    expect(x).toBe(Number(fixed(before * step + passes * gap, 2)))
-  })
-
-  it.each([
-    { level: 0.3, on: false },
-    { level: SETTLING.card.settled, on: true }
-  ])('marks a tick lit at $level as lit only past half: $on', ({ level, on }) => {
-    const held = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => level), NETWORK.flights))
-    expect(markup.attributeOf(markup.partsOf(held, 'tr-cycle-tick')[0]!, 'data-on') !== undefined).toBe(on)
+    const step = (1 - gap * (NETWORK.flights.length - 1)) / NETWORK.ringed.length
+    const held = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => 0), NETWORK.flights))
+    expect(markup.attributeOf(markup.partsOf(held, 'tr-cycle-tick')[before]!, 'x1'))
+      .toBe(percent(before * step + passes * gap + step / 2))
   })
 })

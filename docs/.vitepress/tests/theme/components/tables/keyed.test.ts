@@ -10,12 +10,10 @@ import { h }                      from 'vue'
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
 import { JOINS, TABLES, TOLD, holdersOf, routeOf } from '../../../../lib/shared/data/holdings.ts'
-import { listed }                    from '../../../../lib/shared/common/listed.ts'
-import { JOINED }                    from '../../../../lib/shared/tables/drawings.ts'
-import { DataKey }                   from '../../../../theme/components/tables/keyed.tsx'
-import { pointing, reloading, test } from '../../../common/harness/mounting.ts'
-
-reloading()
+import { listed }                                  from '../../../../lib/shared/common/listed.ts'
+import { JOINED }                                  from '../../../../lib/shared/tables/drawings.ts'
+import { DataKey }                                 from '../../../../theme/components/tables/keyed.tsx'
+import { pointing, test }                          from '../../../common/harness/mounting.ts'
 
 /**
  * The key on the page itself, where a press anywhere reaches the window,

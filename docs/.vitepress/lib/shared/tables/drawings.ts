@@ -3,7 +3,7 @@ import { mean, pairs, range } from 'd3-array'
 
 import * as marks  from '../drawing/marks.ts'
 import * as paint  from '../drawing/paint.ts'
-import { keyMark } from '../gauges/map/coast.ts'
+import { keyMark } from '../gauges/map/pins.ts'
 
 /**
  * An icon of one join, drawn in a box twenty units across.

@@ -28,17 +28,18 @@ interface Pointing {
  */
 const PARTS = tv({
   slots: {
-    drawing : 'block size-full min-h-0 flex-auto overflow-hidden',
-    map     : 'relative flex min-h-0 self-stretch max-60:aspect-drawn',
+    drawing : 'block size-full min-h-0 flex-auto overflow-hidden rounded-8',
+    map     : 'relative flex min-h-0 self-stretch max-80:aspect-drawn @max-784:col-span-full @max-784:aspect-drawn',
     target  : 'pointer-events-none fill-none focus-visible:outline-none'
   }
 })
 
 /**
- * The key in the plate's lower right corner, over open water, naming each mark
- * the plate draws in the hue its row is inked in.
+ * The key in the plate's lower right corner, over open water, on the plate's
+ * own ground, so a pass's half swaths run beneath it, naming each mark the plate
+ * draws in the hue its row is inked in.
  */
-const key = (): VNode => markKey('right-6.4 bottom-6.4', KEY.map(one => ({
+const key = (): VNode => markKey('right-6.4 bottom-6.4 rounded-8 bg-sheer', KEY.map(one => ({
   ink  : declared(one.inked.ink),
   mark : drawn(one.mark),
   name : one.name,
@@ -68,7 +69,7 @@ function nearest(
 const targets = (frame: Frame, target: string, spec: Ring = SCHEDULE.ring): VNode => (
   <g>
     {frame.network.eastward.map(place => {
-      const [cx, cy] = frame.network.plate.at(place)
+      const [cx, cy] = frame.network.plate.written(place)
       return (
         <circle
           aria-label={place.name}
@@ -119,7 +120,7 @@ export function plate(
     <div class={parts.map()} style={{ '--tm-aspect': `${map.width} / ${map.height}` }}>
       <svg
         aria-label={CYCLE_SAID}
-        class={parts.drawing()}
+        class={[parts.drawing(), frame.paint]}
         onClick={(event: MouseEvent) => { if (touching(event)) at(event) }}
         onFocusin={enter}
         onPointerleave={(event: PointerEvent) => { if (!touching(event)) pointing.point() }}
@@ -129,11 +130,7 @@ export function plate(
         viewBox={`0 0 ${map.width} ${map.height}`}
       >
         <defs innerHTML={map.defined(names, frame.layout.shown)} />
-        <g innerHTML={map.coast(names)} />
-        <g innerHTML={frame.gaps} />
-        <g innerHTML={frame.rings} />
-        <g innerHTML={frame.dots} />
-        <g innerHTML={frame.tallies} />
+        {frame.layers(names).map(layer => <g innerHTML={layer} />)}
         {targets(frame, parts.target())}
       </svg>
       {key()}

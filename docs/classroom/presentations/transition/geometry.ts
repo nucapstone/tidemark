@@ -4,10 +4,10 @@
  * curve through them, a swath's strip, the fit between two sets of points, a
  * card cut out of the frame.
  */
-import { type Point, distance, lerp } from '@tidemark/kit/drawing'
+import { type Point, between, distance, pairsOf } from '@tidemark/kit/drawing'
 
-import { CARD, H, W }      from '../stage/schemas.ts'
-import { pairsOf, pixels } from '../stage/svg.ts'
+import { CARD, H, W } from '../stage/schemas.ts'
+import { pixels }     from '../stage/svg.ts'
 
 
 /**
@@ -71,10 +71,8 @@ export function around(points: readonly Point[], n: number): Point[] {
   const sum    = (): number => counts.reduce((all, count) => all + count, 0)
   while (sum() > n) counts[counts.indexOf(Math.max(...counts))]! -= 1
   while (sum() < n) counts[counts.indexOf(Math.max(...counts))]! += 1
-  return edges.flatMap(([from, to], index) => Array.from({ length: counts[index]! }, (_, k): Point => [
-    lerp(from[0], to[0], k / counts[index]!),
-    lerp(from[1], to[1], k / counts[index]!)
-  ]))
+  return edges.flatMap(([from, to], index) =>
+    Array.from({ length: counts[index]! }, (_, k) => between(from, to, k / counts[index]!)))
 }
 
 /**

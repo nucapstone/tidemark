@@ -17,9 +17,10 @@
             }],
             "exports"  : [
                 "Attributes", "Box", "DEGREE", "Drawn", "Live", "Point", "TAU",
-                "assign", "circle", "clamp", "distance", "drawnIn", "eased", "el",
-                "escape", "fixed", "flag", "fmt", "inserted", "lerp", "level",
-                "node", "percent", "plumb", "polar", "polygon", "range", "root",
+                "assign", "between", "circle", "clamp", "distance", "drawnIn",
+                "eased", "el", "escape", "fixed", "flag", "fmt",
+                "formatted", "inserted", "lerp", "level", "node", "pairsOf",
+                "percent", "plumb", "polar", "polygon", "range", "root",
                 "sampled", "scoped", "ticks", "trail", "words", "xy"
             ],
             "sources"  : ["svg.ts"]
@@ -35,8 +36,8 @@
                 "says" : "Each dot runs its curve over the site's zoom duration."
             }],
             "exports"  : [
-                "CURVE", "DURATIONS", "EASED", "PAUSES", "cubicInOut",
-                "cubicOut", "easeOut", "sineInOut", "smoothstep"
+                "CURVE", "DURATIONS", "EASED", "PAUSES", "SINE",
+                "cubicInOut", "cubicOut", "easeOut", "sineInOut", "smoothstep"
             ],
             "sources"  : ["timing.ts"]
         }

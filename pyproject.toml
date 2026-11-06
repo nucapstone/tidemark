@@ -12,6 +12,7 @@ dependencies    = [
     "apache-hamilton",
     "bibtexparser",
     "cyclopts",
+    "docstring-parser",
     "earthaccess",
     "erddapy",
     "loguru",
@@ -29,6 +30,7 @@ dependencies    = [
     "pydap",
     "pyjwt",
     "pyproj",
+    "pyshp",
     "pyyaml",
     "requests",
     "rich",
@@ -51,8 +53,8 @@ keywords        = [
     "tides",
     "flooding"
 ]
-license         = "MIT AND OFL-1.1"
-license-files   = ["LICENSE.md", "src/tidemark/identity/fonts/*/OFL.txt"]
+license         = "MIT AND OFL-1.1 AND ODbL-1.0"
+license-files   = ["LICENSE.md", "src/tidemark/identity/fonts/*/OFL.txt", "src/tidemark/swot/ODbL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.15"

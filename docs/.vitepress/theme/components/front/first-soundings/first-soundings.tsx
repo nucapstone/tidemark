@@ -128,7 +128,7 @@ export const FirstSoundings = defineComponent({
       }
       // The staff stands in a bubble rather than laying one, since its water and ladder sit on its edge.
       return (
-        <div class='tr mt-24 grid grid-cols-2 gap-16 max-60:grid-cols-1'>
+        <div class='tr @container mt-24 grid grid-cols-2 gap-16 *:@max-832:col-span-full'>
           <div class='tm-bubble'>{staffOf(staffed, at.value, rungs)}</div>
           {windowing.panelOf(opened, `${id}-today`, (slug, now) => { held[slug] = now }, touch.value)}
         </div>
