@@ -83,6 +83,18 @@ describe('the plugin holding the record to the bundle', () => {
     expect(built(docs, root)).not.toHaveBeenCalled()
   })
 
+  test('passes over a record holding the same values in another layout', ({ checkout }) => {
+    const { root } = checkout(COPIED)
+    const docs     = path.join(root, 'docs')
+
+    built(docs, root)
+    const file = path.join(docs, 'bundled.json')
+    const held = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, object>
+    fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(held).map(([name, carried]) =>
+      [name, Object.fromEntries(Object.entries(carried).toReversed())]))))
+    expect(built(docs, root)).not.toHaveBeenCalled()
+  })
+
   test('leaves the record alone beside the server’s build', ({ checkout }) => {
     const { root } = checkout(COPIED)
     const docs     = path.join(root, 'docs')

@@ -1,5 +1,6 @@
-import fs   from 'node:fs'
-import path from 'node:path'
+import fs                    from 'node:fs'
+import path                  from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { Plugin, ResolvedConfig, Rolldown } from 'vite'
 
@@ -86,10 +87,10 @@ export function bundled(docs: string) {
     },
     generateBundle(_options, bundle) {
       if (this.environment.name !== 'client') return
-      const written = `${JSON.stringify(recorded(bundle, root, docs), null, 2)}\n`
-      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === written) return
-      fs.writeFileSync(file, written)
-      this.error(`The bundle carries other packages than ${file} recorded, so the record is rewritten. Commit it, and list each package in licenses.toml.`)
+      const carrying = recorded(bundle, root, docs)
+      if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
+      fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
+      this.error(`The bundle carries other packages than ${file} recorded, so the record is rewritten. Run docs:render, commit it, and list each package in licenses.toml.`)
     }
   } satisfies Plugin
 }

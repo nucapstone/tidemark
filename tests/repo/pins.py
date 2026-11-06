@@ -401,8 +401,8 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "docs/bundled.json",
-                pattern     = r'"license": "ISC"',
-                replacement = '"license": "GPL-3.0"',
+                pattern     = r'"license"(\s*): "ISC"',
+                replacement = r'"license"\1: "GPL-3.0"',
                 subject     = "bundled package license"
             ),
             id = "bundled-license-drift"
