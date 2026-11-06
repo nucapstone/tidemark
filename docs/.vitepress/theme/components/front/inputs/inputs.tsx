@@ -2,11 +2,11 @@ import { tv }         from 'tailwind-variants/lite'
 import { withBase }   from 'vitepress'
 import { type VNode } from 'vue'
 
-import * as coast                                    from '../../../../lib/shared/gauges/map/coast.ts'
+import { keyMark }                                    from '../../../../lib/shared/gauges/map/pins.ts'
 import { ADDS, ADDS_FIRST, type Holding, servicesOf } from '../../../../lib/shared/data/holdings.ts'
-import * as marks                                    from '../../../../lib/shared/drawing/marks.ts'
-import type { Length }                               from '../../../../lib/shared/drawing/paint.ts'
-import { addressOf }                                 from '../../../../lib/shared/site/routes.ts'
+import * as marks                                     from '../../../../lib/shared/drawing/marks.ts'
+import type { Length }                                from '../../../../lib/shared/drawing/paint.ts'
+import { addressOf }                                  from '../../../../lib/shared/site/routes.ts'
 
 /**
  * One input the comparison reads, as the marks it wears, what it provides, and
@@ -63,7 +63,7 @@ const DEEPER = { '--vp-c-brand-1': 'var(--tm-deep)' }
  * The marks each kind of data the project keeps wears, under its key.
  */
 const WORN: Readonly<Record<string, Pick<Input, 'pinned' | 'shows'>>> = {
-  catalog  : { pinned: true, shows: [coast.keyMark('anchor'), coast.keyMark('target')] },
+  catalog  : { pinned: true, shows: [keyMark('anchor'), keyMark('target')] },
   passes   : { shows: [marks.key('pass')] },
   schedule : { shows: [marks.key('pass'), marks.key('place')] },
   series   : { shows: [marks.key('d')] }

@@ -21,8 +21,8 @@ describe('the card each visual the sandbox lists takes', () => {
     expect(CARDS.map(({ key }) => key).toSorted()).toStrictEqual(listed.map(visual => visual.key).toSorted())
   })
 
-  it('registers a drawing for no visual the sandbox leaves out', () => {
-    expect(Object.keys(DRAWN).filter(key => !listed.some(visual => visual.key === key))).toStrictEqual([])
+  it('registers a drawing for each visual the sandbox lists and for no other', () => {
+    expect(Object.keys(DRAWN).toSorted()).toStrictEqual(listed.map(visual => visual.key).toSorted())
   })
 
   it('names no page beneath a visual the page itself is named for', () => {

@@ -1,6 +1,6 @@
-import { Transformer }                         from '@napi-rs/image'
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
 import satori                                   from 'satori'
+import sharp                                    from 'sharp'
 
 import { EMBLEMS, PALETTE }          from '../identity/palette.ts'
 import { SITE_TITLE }                from '../site/constants.ts'
@@ -73,7 +73,7 @@ export const rasterized = async (svg: string, options: ResvgRenderOptions = {}):
  * `cwebp` takes when given none, per
  * https://developers.google.com/speed/webp/docs/cwebp.
  */
-export const webp = (png: Buffer): Promise<Buffer> => new Transformer(png).webp(75)
+export const webp = (png: Buffer): Promise<Buffer> => sharp(png).webp({ quality: 75 }).toBuffer()
 
 /**
  * The touch icon, the monogram alone in Cararra centered on a square of

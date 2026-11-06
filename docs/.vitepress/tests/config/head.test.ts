@@ -5,7 +5,7 @@ import { describe, expect, it, vi }            from 'vitest'
 import { Previews, fontPreloads, siteHead } from '../../lib/config/head.ts'
 import { PALETTE }                          from '../../lib/shared/identity/palette.ts'
 import { type Card, Cards, TOUCH_ICON }     from '../../lib/shared/preview/cards.ts'
-import { PREVIEW, RENDITIONS }              from '../../lib/shared/preview/schemas.ts'
+import { CARD, RENDITIONS }                 from '../../lib/shared/preview/renditions.ts'
 import { SITE_TITLE }                       from '../../lib/shared/site/constants.ts'
 import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
 import { KIT }                              from '../common/preview/preview.ts'
@@ -113,9 +113,9 @@ describe('the preview tags in a page’s head', () => {
       const image = new URL(card, homepage).href
       expect(tagsOf(page)).toMatchObject({
         'og:image'        : image,
-        'og:image:height' : String(PREVIEW.height),
+        'og:image:height' : String(CARD.height),
         'og:image:type'   : 'image/png',
-        'og:image:width'  : String(PREVIEW.width),
+        'og:image:width'  : String(CARD.width),
         'og:locale'       : 'en_US',
         'og:site_name'    : SITE_TITLE,
         'og:title'        : page.title,

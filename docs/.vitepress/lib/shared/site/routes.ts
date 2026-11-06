@@ -1,6 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { RENDITIONS, type Rendition } from '../preview/schemas.ts'
+import { RENDITIONS, type Rendition } from '../preview/renditions.ts'
 import { FRONT_PAGE }                 from './constants.ts'
 import { SECTIONS, type SectionSlug } from './registries.ts'
 import { requireString }              from './require-string.ts'

@@ -82,7 +82,7 @@ describe('the cache a build keeps', () => {
     async ({ checkout }) => {
       const { root } = checkout()
       const cache    = path.join(root, 'cache')
-      const pinned   = (['satori', '@resvg/resvg-js', '@napi-rs/image'] as const)
+      const pinned   = (['satori', '@resvg/resvg-js', 'sharp'] as const)
         .map(name => `${name}@${manifest.devDependencies[name]}`)
         .join(' ')
       await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)

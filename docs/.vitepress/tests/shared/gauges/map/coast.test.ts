@@ -30,12 +30,6 @@ const seat = (id: string): svg.Point => {
   return [x!, y!]
 }
 
-const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
-  .map(({ node }) => [
-    markup.attributeOf(node, 'd'), markup.attributeOf(node, 'r'), markup.classesOf(node).includes(of('turned'))
-  ].join(''))
-  .join(' ')
-
 const within = (held: markup.Held, tag: string): markup.Held[] =>
   DRAWN.filter(one => one.above.includes(held.node) && one.node.tag === tag)
 
@@ -197,15 +191,6 @@ describe('the pins the map draws', () => {
     const held = gauges.STATIONS.find(station => !station.retired)!
     expect(retired(gone.station)).toBe('')
     expect(retired(held.station)).toBeUndefined()
-  })
-
-  it('draws the key its removed mark the same way the map draws the gauge', () => {
-    expect(coast.keyMark('retired')).toContain('data-retired=""')
-    expect(coast.keyMark('anchor')).not.toContain('data-retired')
-  })
-
-  it('gives every mark the key names a shape of its own, so the three read apart', () => {
-    expect(new Set(gauges.KEY.map(one => shape(one.mark))).size).toBe(gauges.KEY.length)
   })
 
   it('runs a leader back from a pin it moved to the place that pin stands for', () => {

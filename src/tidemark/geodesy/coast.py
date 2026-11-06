@@ -319,6 +319,12 @@ class Coastline(Dated):
     measured from the source the Level 3 editing read.
     """
 
+    DECIMALS: ClassVar[int] = 3
+    """
+    The decimal places of a meter each distance `measured` gives is rounded
+    to, which is a millimeter.
+    """
+
     credit: ClassVar[Credit] = Credit(
         cited = ("osm2026",),
         cut   = (
@@ -516,6 +522,12 @@ class Coastline(Dated):
         `Segments.distances` measures it from the sample's `latitude` and
         `longitude`, one slice of `samples` at a time, as `iter_slices` cuts
         them, so the arrays each measure holds stay the size of one slice.
+
+        Each distance is rounded to `DECIMALS` places, half to even as
+        `numpy.round` rounds, which drops the digits below a millimeter
+        where one machine's floating-point arithmetic differs from another's
+        and keeps the sign, leaving a land-side distance within half a
+        millimeter of the coastline at `-0.0`.
         """
         return samples.with_columns(
             coastline_distance = fromiter(
@@ -528,7 +540,7 @@ class Coastline(Dated):
                 ),
                 float,
                 samples.height
-            )
+            ).round(self.DECIMALS)
         )
 
     @classmethod

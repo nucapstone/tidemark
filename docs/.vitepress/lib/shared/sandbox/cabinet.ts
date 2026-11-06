@@ -1,6 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
-import type { Rendition }                         from '../preview/schemas.ts'
+import type { Rendition }                         from '../preview/renditions.ts'
 import { FRONT_PAGE, SITE_TITLE }                 from '../site/constants.ts'
 import { SECTIONS }                               from '../site/registries.ts'
 import { addressOf, cardOf, fileOf, sectionPage } from '../site/routes.ts'

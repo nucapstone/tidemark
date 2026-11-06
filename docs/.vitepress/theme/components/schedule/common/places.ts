@@ -1,6 +1,6 @@
 import type { Offering } from '@tidemark/kit/controls'
 
-import * as coast    from '../../../../lib/shared/gauges/map/coast.ts'
+import { keyMark }   from '../../../../lib/shared/gauges/map/pins.ts'
 import * as gauges   from '../../../../lib/shared/gauges/map/stations.ts'
 import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
 
@@ -19,7 +19,7 @@ export const offered = (covered = false): Offering[] => schedule.gathered(covere
     hue    : toneOf(place)['--tm-hue'],
     key    : place.station,
     label  : place.name,
-    mark   : coast.keyMark(place.kind),
+    mark   : keyMark(place.kind),
     title  : place.title
   }))
 }))

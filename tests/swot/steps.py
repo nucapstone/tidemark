@@ -704,14 +704,21 @@ def test_the_samples_step_stages_every_fetched_part_on_one_pool(
 def test_the_coasts_compare_each_level_2_samples_two_distances_within_the_radius():
     """
     Asserts that the coasts table compares, at each gauge, the distance to
-    the OpenStreetMap coastline with the Level 2 file's own over the Level 2
-    Unsmoothed samples within the search radius alone, giving the median of
-    their difference, the 90th percentile of its absolute value, which reads
-    a difference of either sign alike, and the share of samples the two
-    place on different sides of the coast, and leaves out a Level 3 sample,
-    a sample beyond the radius, and one the file gives no distance.
+    the OpenStreetMap coastline with the Level 2 file's own over the Level
+    2 Unsmoothed samples within the search radius alone, giving the median
+    of their difference, the 90th percentile of its absolute value, which
+    reads a difference of either sign alike, and the share of samples the
+    two place on different sides of the coast, a distance of `-0.0` counting
+    on the land side, and leaves out a Level 3 sample, a sample beyond the
+    radius, and one the file gives no distance.
     """
-    paired = [(1_500.0, 1_000.0), (800.0, 1_000.0), (-100.0, 0.0), (-1_000.0, 300.0)]
+    paired = [
+        (1_500.0, 1_000.0),
+        (800.0, 1_000.0),
+        (-100.0, 0.0),
+        (-1_000.0, 300.0),
+        (-0.0, 50.0)
+    ]
     kept(
         Level.L2,
         [
@@ -731,10 +738,10 @@ def test_the_coasts_compare_each_level_2_samples_two_distances_within_the_radius
     (row,) = steps.coasts(config, taken(config), Catalog.shipped().stations).to_dicts()
 
     assert row == {
-        "difference_median" : approx(-150.0),
+        "difference_median" : approx(-100.0),
         "difference_p90"    : approx(1_300.0),
-        "samples"           : 4,
-        "sides_differ"      : approx(0.5),
+        "samples"           : 5,
+        "sides_differ"      : approx(0.6),
         KEY                 : GAUGE
     }
 

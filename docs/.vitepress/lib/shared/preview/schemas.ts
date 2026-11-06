@@ -1,6 +1,7 @@
 import type { Box, Point } from '@tidemark/kit/drawing'
 
 import { PALETTE }      from '../identity/palette.ts'
+import { CARD }         from './renditions.ts'
 import type { Fitting } from './type.ts'
 
 /**
@@ -127,9 +128,8 @@ export const TONES = {
   sand : PALETTE.cashmere
 } as const
 export const PREVIEW: Preview = {
-  height : 630,
-  icon   : 180,
-  width  : 1200,
+  ...CARD,
+  icon : 180,
 
   chart: {
     arm       : 7,
@@ -183,35 +183,3 @@ export const PREVIEW: Preview = {
     title   : { above: 30, max: 92, min: 60, most: 2, top: 22, width: 590 }
   }
 }
-
-/**
- * One form a card is written in, under the extension it takes beside the page
- * naming it and the media type it is served as, `width` pixels wide at the
- * card's own width to height.
- */
-export interface Rendition {
-  extension : string
-  type      : 'image/png' | 'image/webp'
-  width     : number
-}
-
-/**
- * Each form a card is written in: the card itself, which a link preview reads,
- * and the copy the sandbox's trays show, at least twice the widest a tray
- * draws a picture, 332 pixels in the one column a narrow screen leaves, on a
- * multiple of 40 so the card's 40 to 21 keeps a whole height.
- */
-export const RENDITIONS = {
-  card : { extension: '.png',  type: 'image/png',  width: PREVIEW.width },
-  tray : { extension: '.webp', type: 'image/webp', width: 680 }
-} as const satisfies Record<string, Rendition>
-
-/**
- * The form a card at `file` is written in, by its extension.
- *
- * Returns:
- *   The rendition, or `undefined` where no card is written under that
- *   extension.
- */
-export const renditionAt = (file: string): Rendition | undefined =>
-  Object.values(RENDITIONS).find(({ extension }) => file.endsWith(extension))

@@ -8,14 +8,14 @@ import manifest                                  from '../../../../package.json'
 import { cacheDir }                              from '../site/paths.ts'
 import { Kit }                                   from './kit.ts'
 import * as preview                              from './preview.ts'
-import { RENDITIONS, type Rendition, renditionAt } from './schemas.ts'
+import { RENDITIONS, type Rendition, renditionAt } from './renditions.ts'
 
 /**
  * Each renderer's and encoder's version as the site's manifest pins it, which
  * every card's key in the cache carries, so a renderer moved to a new release
  * draws every card again.
  */
-const RENDERERS = (['satori', '@resvg/resvg-js', '@napi-rs/image'] as const)
+const RENDERERS = (['satori', '@resvg/resvg-js', 'sharp'] as const)
   .map(name => `${name}@${manifest.devDependencies[name]}`)
   .join(' ')
 /**

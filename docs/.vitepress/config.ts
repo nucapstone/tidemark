@@ -1,14 +1,14 @@
 import { defineConfig } from 'vitepress'
 
-import * as head                            from './lib/config/head.ts'
-import { buildNav, buildSidebar }           from './lib/config/navigation.ts'
-import { components, layered, stylesheets } from './lib/config/plugins.ts'
-import { liftedData }                       from './lib/config/sandbox.ts'
-import { type Themed, provenance }          from './lib/config/visuals.ts'
-import { SITE_MARKDOWN }                    from './lib/markdown/options.ts'
-import { PAGES_DIR, SITE_TITLE }            from './lib/shared/site/constants.ts'
-import { projectFacts }                     from './lib/shared/site/manifest.ts'
-import * as paths                           from './lib/shared/site/paths.ts'
+import * as head                                             from './lib/config/head.ts'
+import { buildNav, buildSidebar }                            from './lib/config/navigation.ts'
+import { DEFERRED, KATEX, components, layered, stylesheets } from './lib/config/plugins.ts'
+import { liftedData }                                        from './lib/config/sandbox.ts'
+import { type Themed, provenance }                           from './lib/config/visuals.ts'
+import { SITE_MARKDOWN, SITE_SEARCH }                        from './lib/markdown/options.ts'
+import { PAGES_DIR, SITE_TITLE }                             from './lib/shared/site/constants.ts'
+import { projectFacts }                                      from './lib/shared/site/manifest.ts'
+import * as paths                                            from './lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
@@ -28,20 +28,20 @@ export default defineConfig<Themed>({
   sitemap           : { hostname: homepage },
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
-  transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
+  transformHead     : context => [...head.fontPreloads(context.assets), ...KATEX.head(context), ...previews.head(context)],
   transformPageData : transform,
 
   themeConfig: {
     nav        : buildNav(),
     outline    : { label: 'On This Page', level: [2, 3] },
     provenance : built,
-    search     : { provider: 'local' },
+    search     : SITE_SEARCH,
     sidebar    : sidebar,
     siteTitle  : false
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets(), components(), placed, weighed, served],
+    plugins   : [...layered(), stylesheets(), components(), KATEX.plugin(), DEFERRED.plugin(), placed, weighed, served],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

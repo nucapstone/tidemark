@@ -2,10 +2,11 @@ import * as svg            from '@tidemark/kit/drawing'
 import { randomLcg }       from 'd3-random'
 import type { JSXElement } from 'satori/jsx'
 
-import { PALETTE }                               from '../identity/palette.ts'
-import { at, blur, box, faded, mix, mono, stop } from './elements.ts'
-import { type Halo, PREVIEW, TONES }             from './schemas.ts'
-import type { Typeface }                         from './type.ts'
+import { faded }                          from '../identity/color.ts'
+import { PALETTE }                        from '../identity/palette.ts'
+import { at, blur, box, mix, mono, stop } from './elements.ts'
+import { type Halo, PREVIEW, TONES }      from './schemas.ts'
+import type { Typeface }                  from './type.ts'
 
 /**
  * The halo's lettering, the dot at each end drawn into the card's drawing and

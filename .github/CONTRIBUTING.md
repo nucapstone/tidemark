@@ -1,6 +1,6 @@
 # Contributing
 
-***Tidemark*** compares satellite sea level against tide gauge series, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in that week's release notes. This page follows the work a teammate does from setting up to the weekly release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` holds the project's aims and the commands that set up a clone.
+***Tidemark*** compares satellite sea level against tide gauge series, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in that week's release notes. This page follows the work a teammate does from setting up to the weekly release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` opens on what *Tidemark* checks and lists the pages of the [site](https://tidemark.fyi/) that set out the rest.
 
 ---
 
@@ -18,7 +18,7 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `.github/README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
+**[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
 
 | **Convention** | **Rule** |
 |---|---|
@@ -174,7 +174,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `⛓️ Links` | `mise linkcheck` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, opacity, curve, and color from a declared value, a length placing or sizing a box and an opacity in a style aside |
 | `🛟 Access` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each one an annotation on the page's Markdown source |
-| `🪨 Ballast` | `mise weigh` | The built site's JavaScript, the theme chunk every page loads, and the CSS each stay within the budget `docs/.vitepress/config/.size-limit.json` sets for it, and each visual's data within the gzipped budget `docs/.vitepress/config/size-limit.ts` sets |
+| `🪨 Ballast` | `mise weigh` | The theme chunk, the CSS, the sheet KaTeX ships, the entry every page loads, and each page's first load each stay within the budget `docs/.vitepress/config/size-limit.ts` sets for it just above what the build weighs, brotlied, and each visual's data within the budget it sets, gzipped |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
@@ -234,7 +234,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
 | Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, and the USGS Water Data API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
-| End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
+| End-to-end | The pipeline tasks from a fresh clone | *The data tasks **[The Tasks](https://tidemark.fyi/reproduce/tasks#data)** names and `tidemark run`, before a release* |
 | Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws, and `mise draw` rewrites* |
 
 | **Piece** | **Purpose** |

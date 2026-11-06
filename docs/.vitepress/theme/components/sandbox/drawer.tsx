@@ -3,7 +3,7 @@ import { tv }                     from 'tailwind-variants/lite'
 import { withBase }               from 'vitepress'
 import type { ShallowRef, VNode } from 'vue'
 
-import { PREVIEW, RENDITIONS } from '../../../lib/shared/preview/schemas.ts'
+import { CARD, RENDITIONS } from '../../../lib/shared/preview/renditions.ts'
 import * as cabinet            from '../../../lib/shared/sandbox/cabinet.ts'
 import { dataFound }           from '../../../lib/shared/sandbox/replay.ts'
 import type { Stamped }        from '../../../lib/shared/sandbox/schemas.ts'
@@ -115,7 +115,7 @@ export function rise(from: HTMLElement, stage: HTMLElement, box: HTMLElement): v
  */
 function pictured(visual: Stamped, name: string): VNode {
   const described = cabinet.describedAs(name, cabinet.partNameOf(visual), visual)
-  return <img alt={described} class={PARTS().card()} decoding='async' height={PREVIEW.height} src={withBase(`/${cabinet.cardOn(visual, RENDITIONS.tray)}`)} width={PREVIEW.width} />
+  return <img alt={described} class={PARTS().card()} decoding='async' height={CARD.height} src={withBase(`/${cabinet.cardOn(visual, RENDITIONS.tray)}`)} width={CARD.width} />
 }
 
 /**

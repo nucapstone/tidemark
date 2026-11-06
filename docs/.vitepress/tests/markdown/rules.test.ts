@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { FORMULAS }                       from '../../lib/config/formulas.ts'
 import { markdownRules }                  from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }                    from '../../lib/markdown/swatch.ts'
 import { LENGTH_ORDER, lettered, tinted } from '../../lib/shared/drawing/letters.ts'
@@ -69,6 +70,15 @@ describe('the formulas a page writes between dollar signs', () => {
     expect(sum).toContain(`${tinted('z')}" style="margin-right:`)
   })
 
+  it.each([
+    { scripts: [`<script>\nimport '${FORMULAS}'\n</script>`], says: 'imports the sheet’s module on a page setting one', words: 'A pass gives $h + d = z$.' },
+    { scripts: [],                                             says: 'leaves a page setting none as it was written',  words: 'A pass gives \\$75,000.'  }
+  ])('$says', ({ scripts, words }) => {
+    const env: Record<string, unknown> = {}
+    site.render(words, env)
+    expect((env.sfcBlocks as { scripts: { content: string }[] }).scripts.map(script => script.content)).toStrictEqual(scripts)
+  })
+
   it('leaves a dollar amount written with a backslash as text', () => {
     const amounts = site.render('A station costs \\$75,000 to more than \\$1,000,000.')
     expect(amounts).not.toContain('katex')
@@ -87,5 +97,15 @@ describe('the order the rules walk a page in', () => {
     expect(push.mock.calls.map(([name]) => name).slice(-7)).toStrictEqual([
       'tidemark-whole', 'tidemark-joins', 'tidemark-caption', 'tidemark-cite-run', 'tidemark-cite-list', 'tidemark-figures', 'tidemark-sandbox'
     ])
+  })
+
+  it('places the drawings after the rules that mark a word, so a heading is one by the time the placing reads it', async () => {
+    const built = await renderer()
+    const after = vi.spyOn(built.core.ruler, 'after')
+    const push  = vi.spyOn(built.core.ruler, 'push')
+    markdownRules(built)
+    const marked = Math.max(...after.mock.invocationCallOrder)
+    const placing = push.mock.calls.findIndex(([name]) => name === 'tidemark-figures')
+    expect(push.mock.invocationCallOrder[placing]).toBeGreaterThan(marked)
   })
 })

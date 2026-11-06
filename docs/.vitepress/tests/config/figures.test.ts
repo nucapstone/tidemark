@@ -31,6 +31,12 @@ describe('the drawings a page embeds', () => {
   })
 })
 
+describe('the frame the cycle’s figure opens on', () => {
+  it('credits the terrain’s grid beside the sources the network reads', () => {
+    expect(FIGURES.network_cycle!.cites).toContain('ryan2009')
+  })
+})
+
 describe('the drawings a widget opens on', () => {
   const resting = Object.entries(PLACED).flatMap(([page, placed]) =>
     placed.flatMap(one => one.rests ?? []).map(rests => [page, rests] as const))

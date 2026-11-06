@@ -734,6 +734,15 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return {name: value for name, value in self if isinstance(value, Role)}
 
     @property
+    def paged(self) -> dict[str, Any]:
+        """
+        Dumps the roles the site's theme reads on every page in place of
+        the palette, meaning the pair each role holding one color per scheme
+        takes and the ramp step each color's marks read.
+        """
+        return self.model_dump(include={"pairs", "shown"})
+
+    @property
     def referenced(self) -> set[str]:
         """
         Collects every palette color the roles refer to, meaning each color

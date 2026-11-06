@@ -33,6 +33,7 @@ async function rendered(page: PageData): Promise<{ head: HeadConfig[], meta: str
   const meta  = data.description || description
   const head  = await config.transformHead?.({
     assets      : [],
+    content     : '',
     description : meta,
     pageData    : data,
     siteData    : SITE
@@ -64,6 +65,7 @@ describe('the site configuration', () => {
       'tidemark-legacy-layer',
       'tidemark-stylesheets',
       'vite:vue-jsx',
+      'tidemark-formulas', 'tidemark-deferred',
       'tidemark-placed',
       'tidemark-weighing',
       'tidemark-serving'

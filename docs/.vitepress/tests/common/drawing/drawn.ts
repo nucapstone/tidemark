@@ -5,7 +5,7 @@ import { heroStrip }             from '../../../lib/shared/front/strip/hero.ts'
 import { coastChart }            from '../../../lib/shared/gauges/map/coast.ts'
 import * as orbit                from '../../../lib/shared/orbit/orbit.ts'
 import { JOINED }                from '../../../lib/shared/tables/drawings.ts'
-import { cycled }                from '../front/cycle.ts'
+import { cycled }                from '../front/cycled.ts'
 import { teamed }                from '../front/team.ts'
 import { Sheet }                 from '../sheet/sheet.ts'
 

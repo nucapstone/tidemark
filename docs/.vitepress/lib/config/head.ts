@@ -4,7 +4,7 @@ import { preloaded }                        from '../shared/identity/faces.ts'
 import { PALETTE }                          from '../shared/identity/palette.ts'
 import { type Card, Cards, TOUCH_ICON }     from '../shared/preview/cards.ts'
 import { type Named, named }                from '../shared/preview/naming.ts'
-import { PREVIEW, RENDITIONS, renditionAt } from '../shared/preview/schemas.ts'
+import { CARD, RENDITIONS, renditionAt }    from '../shared/preview/renditions.ts'
 import { LIFTED, cardOn }                   from '../shared/sandbox/cabinet.ts'
 import type { Provenance }                  from '../shared/sandbox/schemas.ts'
 import { FRONT_PAGE }                       from '../shared/site/constants.ts'
@@ -117,9 +117,9 @@ export class Previews {
       'og:description'  : description,
       'og:image'        : image,
       'og:image:alt'    : alt,
-      'og:image:height' : String(PREVIEW.height),
+      'og:image:height' : String(CARD.height),
       'og:image:type'   : RENDITIONS.card.type,
-      'og:image:width'  : String(PREVIEW.width),
+      'og:image:width'  : String(CARD.width),
       'og:locale'       : siteData.lang.replace('-', '_'),
       'og:site_name'    : siteData.title,
       'og:title'        : pageData.title,

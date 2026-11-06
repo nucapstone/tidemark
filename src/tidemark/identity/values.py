@@ -19,7 +19,7 @@ from pydantic            import (
     AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
     PositiveInt, computed_field, model_validator
 )
-from typing import Annotated, ClassVar, Literal, NamedTuple, Self
+from typing import Annotated, Any, ClassVar, Literal, NamedTuple, Self
 
 from tidemark.identity.schemas import Palette, Percent
 
@@ -1484,6 +1484,25 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         ]
 
     @property
+    def paged(self) -> dict[str, Any]:
+        """
+        Dumps the values the site's theme reads on every page in place of
+        the manifest, meaning the glide, each duration and pause, the timing
+        functions `properties` writes for the glide and the half cosine,
+        and the size of a mark beside how much of the ground a half swath
+        covers.
+        """
+        return self.model_dump(
+            include = {
+                "durations"  : True,
+                "glide"      : True,
+                "pauses"     : True,
+                "properties" : {"glide", "sine"},
+                "shapes"     : {"half", "mark"}
+            }
+        )
+
+    @property
     def scales(self) -> dict[str, tuple[str, list[float]]]:
         """
         Gathers each scale's unit and steps under the name its custom
@@ -1645,10 +1664,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75
             ],
             opacities = [
-                0, 7, 8, 10, 12, 13, 15, 16,
-                17, 18, 20, 22, 25, 26, 28, 30,
-                32, 35, 38, 40, 45, 50, 55, 60,
-                62, 70, 75, 80, 85, 90, 100
+                0, 7, 7.5, 8, 10, 12, 13, 15,
+                16, 17, 18, 20, 22, 25, 26, 28,
+                30, 32, 35, 38, 40, 45, 50, 55,
+                60, 62, 70, 75, 80, 85, 90, 100
             ],
             radii  = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 18, 20],
             shares = [

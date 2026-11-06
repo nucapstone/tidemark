@@ -511,6 +511,19 @@ class SampleSchema(PartSchema):
     )
 
     @classmethod
+    def landward(cls, distance: str) -> Expr:
+        """
+        Matches each distance to the coast in the column `distance`
+        that lies on the land side, where `coastline_distance` and
+        `distance_to_coast` each read negative.
+
+        The match reads the sign bit of the distance's 64-bit float through
+        `Expr.reinterpret`, so a land-side distance `Coastline.measured`
+        rounds to `-0.0` still matches while `0.0` does not.
+        """
+        return col(distance).reinterpret(dtype=Int64) < 0
+
+    @classmethod
     def selected(cls, config: PipelineConfig, level: Level) -> list[Expr]:
         """
         Reads each sample of `level` as a selection reads it, naming the
