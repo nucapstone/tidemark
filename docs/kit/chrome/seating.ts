@@ -1,13 +1,4 @@
-import {
-  type ComputePositionConfig,
-  type Rect,
-  type VirtualElement,
-  computePosition,
-  flip,
-  limitShift,
-  offset,
-  shift
-} from '@floating-ui/dom'
+import type { ComputePositionConfig, Rect, VirtualElement } from '@floating-ui/dom'
 
 export interface Seat {
   above : boolean
@@ -43,13 +34,15 @@ export const SEATING: Seating = { edge: 12, gap: 8 }
  * left is held against the mark and never let off the screen. The window only
  * ever moves a panel toward its mark, never away from it, so a panel whose
  * mark has scrolled out of the window leaves with it. A card builds them once
- * and reads `room` afresh on every seating.
+ * it is drawn, importing Floating UI then rather than with the theme every
+ * page loads, and reads `room` afresh on every seating.
  *
  * Args:
  *   room : The window, which flipping and holding the panel read as its bounds.
  */
-export function seating(room: Rect, { edge, gap }: Seating = SEATING): Placing {
-  const inside = { padding: edge, rootBoundary: room }
+export async function seating(room: Rect, { edge, gap }: Seating = SEATING): Promise<Placing> {
+  const { flip, limitShift, offset, shift } = await import('@floating-ui/dom')
+  const inside                              = { padding: edge, rootBoundary: room }
   return {
     middleware: [
       offset(gap),
@@ -70,6 +63,7 @@ export function seating(room: Rect, { edge, gap }: Seating = SEATING): Placing {
  *   options : What `seating` built for the window the panel stands in.
  */
 export async function seated(mark: Standing, panel: HTMLElement, options: Placing): Promise<Seat> {
+  const { computePosition } = await import('@floating-ui/dom')
   const { placement, x, y } = await computePosition(mark, panel, options)
   return { above: placement === 'top', left: x, top: y }
 }

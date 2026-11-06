@@ -1,6 +1,6 @@
 import depths                                      from '../../../data/depths.json' with { type: 'json' }
 import * as svg                                    from '@tidemark/kit/drawing'
-import { kindOf }                                  from '../../gauges/map/coast.ts'
+import { kindOf }                                  from '../../gauges/map/pins.ts'
 import * as gauges                                 from '../../gauges/map/stations.ts'
 import { mix }                                     from '../../preview/elements.ts'
 import { stop }                                    from '../../preview/elements.ts'

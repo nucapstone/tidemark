@@ -1,6 +1,6 @@
 import { easeCubicInOut, easeCubicOut, easePolyOut, easeSinInOut } from 'd3-ease'
 
-import values    from '../manifest/values.json' with { type: 'json' }
+import values    from '../manifest/paged.json' with { type: 'json' }
 import { clamp } from './svg.ts'
 
 /**

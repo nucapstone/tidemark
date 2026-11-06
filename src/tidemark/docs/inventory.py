@@ -135,6 +135,11 @@ class Outputs(RootModel[list[Output]]):
                 page  = RENDERED / "palette.json",
                 value = lambda: identity.palette.model_dump()
             ),
+            Document.json(
+                name  = "roles",
+                page  = RENDERED / "roles.json",
+                value = lambda: identity.palette.roles.paged
+            ),
             Document(
                 name     = "properties",
                 page     = Kit.root / "styles" / "values.css",
@@ -149,6 +154,11 @@ class Outputs(RootModel[list[Output]]):
                 name  = "values",
                 page  = Kit.root / "manifest" / "values.json",
                 value = lambda: values.model_dump()
+            ),
+            Document.json(
+                name  = "paged",
+                page  = Kit.root / "manifest" / "paged.json",
+                value = lambda: values.paged
             ),
             Document.json(
                 command = "catalog",

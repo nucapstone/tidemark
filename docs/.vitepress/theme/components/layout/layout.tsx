@@ -3,7 +3,6 @@ import DefaultTheme                         from 'vitepress/theme-without-fonts'
 import { type VNode, defineAsyncComponent } from 'vue'
 
 import { CLOSING_KEY } from '../../../lib/shared/site/content-schemas.ts'
-import { NotFound }    from '../orbit/not-found.tsx'
 import { Figure }      from '../provenance/stamp.tsx'
 import { MARKS }       from '../../shared/marks.tsx'
 
@@ -15,6 +14,11 @@ import { MARKS }       from '../../shared/marks.tsx'
  * on every page, whereas this chunk holds the switch's machine alone.
  */
 const MotionSwitch = defineAsyncComponent(async () => (await import('./motion.tsx')).MotionSwitch)
+/**
+ * The page a reader meets at an address the site carries no page for, loaded
+ * as a chunk of its own, since no other page draws its orbit.
+ */
+const NotFound = defineAsyncComponent(async () => (await import('../orbit/not-found.tsx')).NotFound)
 
 /**
  * The drawing a page's frontmatter closes it on, beside its stamp, in a landmark

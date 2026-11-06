@@ -2,7 +2,7 @@ import { scoped }                              from '@tidemark/kit/drawing'
 import { tv }                                  from 'tailwind-variants/lite'
 import { type VNode, type VNodeArrayChildren } from 'vue'
 
-import * as coast             from '../../../lib/shared/gauges/map/coast.ts'
+import { keyMark }            from '../../../lib/shared/gauges/map/pins.ts'
 import { measurementChain }   from '../../../lib/shared/drawing/drawings.ts'
 import * as marks             from '../../../lib/shared/drawing/marks.ts'
 import { ANCHORED, SURVEYED } from '../../../lib/shared/network/schemas.ts'
@@ -68,7 +68,7 @@ const PANELS: readonly Panel[] = [
     label : 'At an anchor',
     scope : 'anchored',
     row   : {
-      drawn  : coast.keyMark('anchor'),
+      drawn  : keyMark('anchor'),
       name   : 'Where a pass crosses an anchor',
       pinned : true,
       says   : [

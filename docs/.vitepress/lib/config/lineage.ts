@@ -124,9 +124,13 @@ const statements = (info: ModuleInfo): Node[] =>
 
 /**
  * Every module reached from `ids` through the imports each makes, static and
- * dynamic, itself included.
+ * dynamic, itself included, in a graph of modules or of the chunks a build
+ * writes.
  */
-export function closure(graph: Scanned['graph'], ids: readonly string[]): Set<string> {
+export function closure(
+  graph : ReadonlyMap<string, Pick<ModuleInfo, 'dynamicallyImportedIds' | 'importedIds'>>,
+  ids   : readonly string[]
+): Set<string> {
   const reached = new Set<string>()
   const waiting = [...ids]
   for (let id = waiting.pop(); id !== undefined; id = waiting.pop()) {

@@ -2,7 +2,7 @@ import * as svg                 from '@tidemark/kit/drawing'
 import type { ElementNode }     from '@vue/compiler-dom'
 import { describe, expect, it } from 'vitest'
 
-import { COASTLINE, kindOf } from '../../../lib/shared/gauges/map/coast.ts'
+import { COASTLINE }         from '../../../lib/shared/gauges/map/coast.ts'
 import { sites }             from '../../../lib/shared/gauges/map/stations.ts'
 import { PALETTE }           from '../../../lib/shared/identity/palette.ts'
 import { Plot }              from '../../../lib/shared/preview/plot.ts'
@@ -84,7 +84,7 @@ const wholes = (degrees: readonly { label: string }[]): number[] =>
 
 describe('the chart’s gauges', () => {
   const crosses = markup.elementsIn(PLOT.crosses.join('')).map(({ node }) => node).filter(crossing)
-  const removed = sites().filter(site => kindOf(site) === 'retired').length
+  const removed = sites().filter(site => site.some(one => one.retired)).length
 
   it('marks every place a gauge stands with a surveyor’s cross lifted off the coast', () => {
     expect(crosses).toHaveLength(sites().length * 2 - removed)

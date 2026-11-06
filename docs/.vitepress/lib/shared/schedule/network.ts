@@ -2,7 +2,7 @@ import * as svg from '@tidemark/kit/drawing'
 
 import { type Drawing, LENGTHS, PAINTED, of } from '../drawing/paint.ts'
 import { CHART, HALF }                        from '../drawing/schemas.ts'
-import { markAt }                             from '../gauges/map/coast.ts'
+import { markAt }                             from '../gauges/map/pins.ts'
 import { hued }                               from '../identity/palette.ts'
 import { PLATE, type RingPlate }              from './ring.ts'
 import * as schedule                          from './schedule.ts'

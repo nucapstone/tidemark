@@ -1,13 +1,9 @@
 import { type VNode, defineAsyncComponent } from 'vue'
 
 import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
-import { anchors }      from '../network/anchors.tsx'
-import { CoastMap }     from '../gauges/map/coast-map.tsx'
+import { drawnLater }   from './later.ts'
 import * as loaded      from './loaded.ts'
 import { sources }      from './sources.tsx'
-import { inputs }       from '../front/inputs/inputs.tsx'
-import { Team }         from '../front/team/team.tsx'
-import * as ways        from '../network/ways.tsx'
 
 /**
  * Where a drawing is drawn, meaning the page it closes, what it is of where
@@ -21,6 +17,16 @@ export interface Placed {
 }
 
 /**
+ * The pair of panels closing the account of the height from orbit, loaded
+ * only on the network page, the one page that sets them.
+ */
+const Anchors = drawnLater(async () => (await import('../network/anchors.tsx')).anchors)
+/**
+ * The survey's wait beside the satellite's repeat, loaded only on the network
+ * page, as each of that page's drawings of the two networks is.
+ */
+const Cadence = drawnLater(async () => (await import('../network/ways.tsx')).cadence)
+/**
  * The calendar of a gauge's looks, loaded only on the schedule page, since it
  * carries the pass schedule the page draws from.
  */
@@ -31,6 +37,11 @@ const Calendar = defineAsyncComponent(async () => (await import('../schedule/cal
  */
 const StationCatalog = defineAsyncComponent(async () =>
   (await import('../catalog/catalog.tsx')).StationCatalog)
+/**
+ * The gauge map, loaded only on the page that carries it, since it draws the
+ * coastline every gauge stands on.
+ */
+const CoastMap = defineAsyncComponent(async () => (await import('../gauges/map/coast-map.tsx')).CoastMap)
 /**
  * The figure of a fresh clone, loaded only on the Data overview, since
  * it draws each instrument and wires every kind of data to its services.
@@ -70,6 +81,16 @@ const TablePlate = defineAsyncComponent(async () => (await import('../tables/pla
  * The rail of the pass schedule's tables, loaded only on the schedule page.
  */
 const TableRail = defineAsyncComponent(async () => (await import('../tables/rail.tsx')).TableRail)
+/**
+ * The sum of the three lengths behind a gauge's elevation, loaded only on the
+ * network page, as each of that page's drawings of the two networks is.
+ */
+const Identity = drawnLater(async () => (await import('../network/ways.tsx')).identity)
+/**
+ * The inputs the comparison reads, loaded only on the front page, the one
+ * page that sets them.
+ */
+const Inputs = drawnLater(async () => (await import('../front/inputs/inputs.tsx')).inputs)
 /**
  * The scale of the codes a QARTOD column holds, loaded only on the gauge
  * series page, since it carries the manual's definition of every code.
@@ -131,9 +152,19 @@ const Series  = defineAsyncComponent(async () => (await import('../identity/seri
  * each widget of that page is.
  */
 const Title   = defineAsyncComponent(async () => (await import('../identity/title/title.tsx')).Title)
+/**
+ * The team and its partners, loaded only on the front page, the one page that
+ * sets them.
+ */
+const Team = defineAsyncComponent(async () => (await import('../front/team/team.tsx')).Team)
+/**
+ * The two ways to establish a gauge's elevation, loaded only on the front page,
+ * the one page that sets them.
+ */
+const TwoWays = drawnLater(async () => (await import('../network/ways.tsx')).twoWays)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
-  anchors         : anchors,
-  cadence         : ways.cadence,
+  anchors         : () => <Anchors />,
+  cadence         : () => <Cadence />,
   calendar        : ({ words }) => <Calendar>{{ default: words }}</Calendar>,
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
   clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
@@ -145,8 +176,8 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   faces           : ({ words }) => <Faces>{{ default: words }}</Faces>,
   flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
   graph           : () => <loaded.AnalysisGraph />,
-  identity        : ways.identity,
-  inputs          : ({ words }) => inputs(words),
+  identity        : () => <Identity />,
+  inputs          : ({ words }) => <Inputs>{{ default: words }}</Inputs>,
   install         : () => <loaded.InstallTerminal />,
   keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
   kit             : ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,
@@ -165,7 +196,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   sources         : ({ at }) => sources(at),
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   title           : () => <Title />,
-  'two-ways'      : ways.twoWays
+  'two-ways'      : () => <TwoWays />
 }
 
 /**

@@ -2,7 +2,7 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import * as coast                      from '../../../../../lib/shared/gauges/map/coast.ts'
+import { keyMark }                     from '../../../../../lib/shared/gauges/map/pins.ts'
 import * as gauges                     from '../../../../../lib/shared/gauges/map/stations.ts'
 import * as network                    from '../../../../../lib/shared/schedule/network.ts'
 import * as schedule                   from '../../../../../lib/shared/schedule/schedule.ts'
@@ -71,7 +71,7 @@ describe('the key in the network’s corner', () => {
     expect(key.findAll('.tm-mark-key-name').map(name => name.element.firstChild!.textContent))
       .toStrictEqual([...gauges.KEY.map(entry => entry.name), 'Half swath'])
     expect(key.findAll('.tm-mark-key-mark').map(mark => mark.element.innerHTML))
-      .toStrictEqual([...gauges.KEY.map(entry => coast.keyMark(entry.mark)), network.pairMark(PAIRED)].map(
+      .toStrictEqual([...gauges.KEY.map(entry => keyMark(entry.mark)), network.pairMark(PAIRED)].map(
         serialized
       ))
   })

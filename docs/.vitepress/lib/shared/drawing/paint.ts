@@ -1,6 +1,7 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { type Pair, type PaletteName, ROLES, SHOWN, type Scheme } from '../identity/palette.ts'
+import type { Pair, PaletteName, Scheme } from '../identity/palette.ts'
+import { ROLES, SHOWN }                   from '../identity/roles.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each

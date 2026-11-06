@@ -1,0 +1,52 @@
+{
+    "durations": {
+        "arrive"  : 380,
+        "compute" : 720,
+        "enter"   : 300,
+        "fade"    : 200,
+        "fill"    : 700,
+        "hover"   : 150,
+        "lag"     : 60,
+        "lead"    : 220,
+        "miss"    : 1300,
+        "move"    : 180,
+        "pulse"   : 1100,
+        "rise"    : 450,
+        "settle"  : 480,
+        "shake"   : 320,
+        "stagger" : 120,
+        "travel"  : 900,
+        "turn"    : 620,
+        "type"    : 28,
+        "zoom"    : 680
+    },
+
+    "glide": [0.32, 0.72, 0, 1],
+
+    "pauses": {
+        "aim"      : 450,
+        "beat"     : 150,
+        "deal"     : 70,
+        "fold"     : 700,
+        "glossary" : 250,
+        "grace"    : 240,
+        "hold"     : 200,
+        "key"      : 150,
+        "land"     : 460,
+        "link"     : 200,
+        "reach"    : 160,
+        "run"      : 1800,
+        "side"     : 90,
+        "station"  : 200,
+        "step"     : 200,
+        "swap"     : 190,
+        "tile"     : 90
+    },
+
+    "properties": {
+        "glide" : "cubic-bezier(0.32, 0.72, 0, 1)",
+        "sine"  : "cubic-bezier(0.37, 0, 0.63, 1)"
+    },
+
+    "shapes": {"half": 0.2, "mark": 18}
+}
