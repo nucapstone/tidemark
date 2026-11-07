@@ -1,5 +1,4 @@
-import { noop } from '@vueuse/core'
-
+import { of }                    from '../../../../lib/shared/drawing/paint.ts'
 import type { Cycle }           from '../../../../lib/shared/front/cycle/cycle.ts'
 import type { Crossing, Flared } from '../../../../lib/shared/front/cycle/sky.ts'
 
@@ -26,20 +25,22 @@ export class Rig {
   #crossing?: Crossing
 
   constructor(element: HTMLElement) {
-    const [thread, spike, core] = element.children as unknown as [HTMLElement, HTMLElement, HTMLElement]
-    this.#animations = { core: paused(core), rig: paused(element), spike: paused(spike), thread: paused(thread) }
-    this.#thread     = thread
+    const part = (mark: 'cycle-flare-core' | 'cycle-flare-spike' | 'cycle-flare-thread'): HTMLElement =>
+      element.querySelector<HTMLElement>(`.${of(mark)}`)!
+    this.#thread     = part('cycle-flare-thread')
+    this.#animations = {
+      core   : paused(part('cycle-flare-core')),
+      rig    : paused(element),
+      spike  : paused(part('cycle-flare-spike')),
+      thread : paused(this.#thread)
+    }
   }
 
   /**
    * Cancels each animation as the flare leaves the page.
    */
   cancel(): void {
-    for (const running of Object.values(this.#animations)) {
-      // happy-dom leaves the rejection of a canceled animation's `finished` unhandled.
-      running.finished.catch(noop)
-      running.cancel()
-    }
+    for (const running of Object.values(this.#animations)) running.cancel()
   }
 
   /**
@@ -48,7 +49,6 @@ export class Rig {
   fit(crossing: Crossing): void {
     const { duration, frames } = crossing
     this.#crossing = crossing
-    this.#at       = -1
     this.#thread.style.width = `${crossing.thread}px`
     for (const name of NAMES) {
       const effect = this.#animations[name].effect as KeyframeEffect

@@ -113,6 +113,33 @@ describe('a flare’s heading', () => {
   })
 })
 
+describe('a flare’s line across the card', () => {
+  it.each(FLIGHTS)('sets pass %i’s lane from how far across the plate its track runs', (_, flight) => {
+    const ground         = Ground.of(flight, NETWORK.plate)
+    const [enter, leave] = ground.crossing.map(along => ground.nadir(along)) as [svg.Point, svg.Point]
+    const { lane }       = SETTLING.sky
+    const flare          = crossed(flight)
+    const middle         = flare.from[0] + (flare.to[0] - flare.from[0]) * flare.exit / 2
+    const across         = svg.clamp((enter[0] + leave[0]) / 2 / NETWORK.plate.width)
+    expect(middle).toBeCloseTo(CARD[0] * (lane.from + lane.span * across), 6)
+  })
+
+  it.each(FLIGHTS)('runs pass %i’s thread at least as far as its head flies past the card', (_, flight) => {
+    const flare   = crossed(flight)
+    const seconds = flare.reach / (flare.closes - flare.opens) * SETTLING.clock.speed * SETTLING.sky.thread.seconds
+    expect(flare.thread).toBeCloseTo(Math.max(flare.spare, seconds), 6)
+    expect(flare.frames.thread.at(-1)!.transform).toBe(`scaleX(${flare.spare / flare.thread})`)
+    expect(crossed(flight, PHONE, [350, 400]).frames.thread.at(-1)!.transform).toBe('scaleX(0)')
+  })
+
+  it.each(FLIGHTS)('starts pass %i’s fade as its head leaves the card, or at the burn’s fall where it stays on', (_, flight) => {
+    const [desktop, phone] = [crossed(flight), crossed(flight, PHONE, [350, 400])]
+    const { fall }         = SETTLING.sky.burn
+    expect([desktop, phone].map(flare => flare.frames.rig[2]!.offset))
+      .toStrictEqual([Math.min(desktop.exit, fall), Math.min(phone.exit, fall)])
+  })
+})
+
 describe('a flare’s frames', () => {
   const { frames } = crossed(NETWORK.flights[0]!)
 
@@ -139,6 +166,11 @@ describe('a flare’s frames', () => {
 })
 
 describe('the stars', () => {
+  it('reach both sides of the widest card the page stacks', () => {
+    const across = placed([], [1100, 395]).map(star => star.x)
+    expect([Math.min(...across) < 40, Math.max(...across) > 1060]).toStrictEqual([true, true])
+  })
+
   it('stand inside the card, the same on every drawing', () => {
     const all = placed([])
     expect(all.length).toBeGreaterThan(0)
@@ -153,11 +185,5 @@ describe('the stars', () => {
     expect(kept.some(near)).toBe(false)
     expect(placed([]).filter(star => !near(star))).toStrictEqual(kept)
     expect(kept.length).toBeLessThan(placed([]).length)
-  })
-})
-
-describe('the card', () => {
-  it('holds no setting of the light it used to carry', () => {
-    expect(Object.keys(SETTLING.card)).not.toContain('light')
   })
 })

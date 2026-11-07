@@ -83,10 +83,10 @@ const stripOf = ({ dots, feather, height, rail, reach }: Stripped): VNode => (
 
 /**
  * The card beside the plate, every row the same height whatever it holds, over
- * the sky following `sky`, inside the ids under `id`: the band beside the pass's day, the pass's number beside the way it
- * flies, the strip of its places and their count, the place last reached
- * beside its rings, the pass named after it, and the cycle's tally over its
- * ticks.
+ * the sky following `sky`, inside the ids under `id`: the band beside the pass's
+ * day, the pass's number beside the way it flies, the strip of its places and
+ * their count, the place last reached beside its rings, the pass named after it,
+ * and the cycle's tally over its ticks.
  */
 const card = (said: Said, id: string, sky: Skied): VNode => {
   const { words } = said
@@ -138,8 +138,8 @@ const card = (said: Said, id: string, sky: Skied): VNode => {
 /**
  * The side of the widget, the title over the line told under it, which trade
  * places through a quick fade as a reader points at a place and lets it go,
- * above the card over the sky following `sky` inside the ids under `id`, and the sentence a screen reader
- * hears of the moment.
+ * above the card over the sky following `sky` inside the ids under `id`, and the
+ * sentence a screen reader hears of the moment.
  */
 export const side = (said: Said, id: string, sky: Skied): VNode => {
   const parts = PARTS()

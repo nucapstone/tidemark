@@ -258,9 +258,9 @@
   height     : calc(2 * var(--tr-flare-span));
   opacity    : 0;
   background :
-    radial-gradient(circle closest-side, var(--tr-flare-halo), transparent 55%),
-    linear-gradient(90deg, transparent, var(--tr-flare-core) 50%, transparent) center / 100% var(--tr-flare-arm) no-repeat,
-    linear-gradient(0deg, transparent, var(--tr-flare-core) 50%, transparent) center / var(--tr-flare-arm) 100% no-repeat;
+    radial-gradient(circle closest-side, var(--tr-flare-halo), transparent var(--tm-share-55)),
+    linear-gradient(90deg, transparent, var(--tr-flare-core) var(--tm-share-50), transparent) center / 100% var(--tr-flare-arm) no-repeat,
+    linear-gradient(0deg, transparent, var(--tr-flare-core) var(--tm-share-50), transparent) center / var(--tr-flare-arm) 100% no-repeat;
 }
 
 @utility tr-cycle-flare-thread {

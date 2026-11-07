@@ -1,8 +1,8 @@
 import { Aloft } from '../aloft/aloft.ts'
 
 /**
- * The card beside the plate. Its strip draws a pass's places along one line `strip` high, each a
- * dot of radius `dot` scaled from `glow.least` to `glow.most` as its ring
+ * The card beside the plate. Its strip draws a pass's places along one line
+ * `strip` high, each a dot of radius `dot` scaled from `glow.least` to `glow.most` as its ring
  * lights it, under a stretch of light inked from `reach.least` to `reach.most`
  * the fresher its rings stand. Its ticks draw every ring of the cycle as a
  * stem `ticks` high, gathered by pass with `gap` of the card's width between
@@ -260,11 +260,11 @@ export const SETTLING: Settling = {
       brightInk   : 0.62,
       clear       : 4,
       coolEvery   : 3,
-      count       : 520,
+      count       : 1260,
       ink         : { least: 0.2, most: 0.48 },
       radius      : { least: 0.45, most: 0.75 },
       seed        : 0.45,
-      tile        : 720,
+      tile        : 1120,
       warmEvery   : 5
     }
   },

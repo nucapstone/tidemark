@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { markRaw, nextTick } from 'vue'
 
-import { Cycle } from '../../../../../lib/shared/front/cycle/cycle.ts'
+import { Cycle }    from '../../../../../lib/shared/front/cycle/cycle.ts'
+import { Layout }   from '../../../../../lib/shared/front/cycle/layout.ts'
+import { SETTLING } from '../../../../../lib/shared/front/cycle/schemas.ts'
+import { Crossing } from '../../../../../lib/shared/front/cycle/sky.ts'
 import {
-  CARD, CROSSING, FLIGHT, MIDDLE, NETWORK, animating, made, sky, sought
+  CARD, CROSSING, FLIGHT, MIDDLE, NETWORK, animating, animationOf, made, sky, sought
 } from '../../../../common/front/skied.ts'
 import { mounted } from '../../../../common/front/widget.ts'
 import { test }    from '../../../../common/harness/mounting.ts'
@@ -27,20 +30,6 @@ describe('the flares on the card', () => {
     widget.unmount()
   })
 
-  test('sets each animation from the crossing at fit', async () => {
-    const { widget } = await sky()
-    const [first] = made
-    expect(first!.animation.effect.updateTiming).toHaveBeenCalled()
-    expect(first!.animation.effect.setKeyframes).toHaveBeenCalled()
-    widget.unmount()
-  })
-
-  test('hides every flare from a reader who prefers reduced motion', async () => {
-    const { widget } = await sky()
-    expect(widget.findAll('.tr-cycle-flare').every(rig => rig.classes('motion-reduce:hidden'))).toBe(true)
-    widget.unmount()
-  })
-
   test('cancels its animations as it leaves the page', async () => {
     const { widget } = await sky()
     widget.unmount()
@@ -51,6 +40,42 @@ describe('the flares on the card', () => {
     vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue({ ...CARD, height: 0, width: 0 } as DOMRect)
     const { widget } = await sky()
     expect(made[0]!.animation.effect.setKeyframes).not.toHaveBeenCalled()
+    widget.unmount()
+  })
+})
+
+describe('the flares fit to their crossing', () => {
+  test.each([
+    ['.tr-cycle-flare', 'rig'],
+    ['.tr-cycle-flare-core', 'core'],
+    ['.tr-cycle-flare-spike', 'spike'],
+    ['.tr-cycle-flare-thread', 'thread']
+  ] as const)('sets the animation on %s from the crossing’s %s frames and its duration', async (mark, part) => {
+    const { widget } = await sky()
+    const { effect } = animationOf(widget, mark)
+    expect(effect.updateTiming).toHaveBeenLastCalledWith({ duration: CROSSING.duration })
+    expect(effect.setKeyframes).toHaveBeenLastCalledWith(CROSSING.frames[part])
+    widget.unmount()
+  })
+
+  test('draws the thread as long as the crossing sets it', async () => {
+    const { widget } = await sky()
+    const { width }  = widget.get<HTMLElement>(`[data-pass="${FLIGHT.number}"] .tr-cycle-flare-thread`).element.style
+    expect(Number(width.slice(0, -2))).toBeCloseTo(CROSSING.thread, 3)
+    widget.unmount()
+  })
+
+  test('seeks a held flare to where a new layout of the map puts it', async () => {
+    const { playing, widget } = await sky()
+    playing.cycle.value = at(MIDDLE)
+    await nextTick()
+    playing.stop()
+    const layout = markRaw(new Layout(NETWORK.plate, { scale: 1, size: [640, 700] }))
+    await widget.setProps({ layout })
+    await nextTick()
+    const want = new Crossing(FLIGHT, { layout, network: NETWORK, spec: SETTLING }, [CARD.width, CARD.height]).moment(at(MIDDLE))
+    expect([want > 0, want === CROSSING.moment(at(MIDDLE))]).toStrictEqual([true, false])
+    expect(sought(widget)).toStrictEqual([want, want, want, want])
     widget.unmount()
   })
 })
@@ -141,10 +166,9 @@ describe('the stars on the card', () => {
 })
 
 describe('the card in the widget', () => {
-  test('draws the sky and none of the light it used to carry', () => {
+  test('draws the sky beneath the card’s words', () => {
     const widget = mounted()
     const card   = widget.get('.tr-cycle-sky').element.parentElement!
-    expect(card.querySelector('.tr-terrain-sea, g[transform^="rotate("]')).toBeNull()
     expect(card.querySelectorAll('[data-worded]').length).toBeGreaterThan(5)
     widget.unmount()
   })

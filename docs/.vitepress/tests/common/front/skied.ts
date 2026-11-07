@@ -27,7 +27,6 @@ function animation() {
     cancel      : vi.fn<() => void>(),
     currentTime : 0 as number,
     effect      : { setKeyframes: vi.fn<(frames: unknown) => void>(), updateTiming: vi.fn<(timing: unknown) => void>() },
-    finished    : Promise.resolve(),
     pause       : vi.fn<() => void>()
   }
 }
@@ -61,6 +60,15 @@ export async function sky(words: string[] = []): Promise<{ playing: Playing, wid
   for (const word of words) widget.element.parentElement!.insertAdjacentHTML('beforeend', `<p data-worded class='${word}'></p>`)
   await lay(CARD.width)
   return { playing, widget }
+}
+
+/**
+ * Reads the animation standing on the element of `FLIGHT`'s rig that `selector` names.
+ */
+export const animationOf = (widget: VueWrapper, selector: string): ReturnType<typeof animation> => {
+  const rig  = widget.get(`[data-pass="${FLIGHT.number}"]`).element
+  const part = rig.matches(selector) ? rig : rig.querySelector(selector)
+  return made.find(({ element }) => element === part)!.animation
 }
 
 /**

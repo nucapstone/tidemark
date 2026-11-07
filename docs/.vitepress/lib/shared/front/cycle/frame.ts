@@ -135,8 +135,8 @@ export class Frame {
   }
 
   /**
-   * What the card says, over each pass's light as the plate lays it while the
-   * cycle runs.
+   * What the card says of the place pointed at, of the cycle as it runs, or of
+   * the cycle at rest.
    */
   get said(): Said {
     const { card } = this.spec

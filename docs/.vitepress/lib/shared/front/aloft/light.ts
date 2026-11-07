@@ -137,13 +137,13 @@ export class Light {
    * rise has crossed that part, the light eases out, reaching none where it
    * would stand at the least the laying sets.
    */
-  laid(flight: Flight, lighting: Lighting): Laid | undefined {
-    const { cycle, layout, network, spec } = lighting
+  laid(flight: Flight, { cycle, layout, network, spec }: Lighting): Laid | undefined {
     const ground          = Ground.of(flight, network.plate)
     const pace            = ground.paced(spec.front)
     const [from, last]    = ground.shown(layout.shown)
     const { least, soft } = this.laying
-    const { span, whole } = this.spell(flight, lighting)
+    const whole           = pace.flown(last + soft)
+    const span            = this.easing(network, flight, whole, spec.front.lead)
     const flown           = cycle.flown(flight, whole + span)
     const front           = pace.along(flown)
     const share           = svg.clamp((1 - svg.smoothstep((flown - whole) / span) - least) / (1 - least))

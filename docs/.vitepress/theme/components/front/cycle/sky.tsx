@@ -13,13 +13,14 @@ import type { Playing }                 from './playing.ts'
 import { Rig }                          from './rig.ts'
 
 /**
- * The parts of the card's sky. The stars stand only under the dark scheme, and a
- * reader who prefers reduced motion sees no flare.
+ * The parts of the card's sky. The stars stand only under the dark scheme, and
+ * each flare shows only where the map's clock has it crossing the card, so it
+ * holds where the site's pause holds that clock.
  */
 const PARTS = tv({
   slots: {
     core   : of('cycle-flare-core'),
-    rig    : ['motion-reduce:hidden', of('cycle-flare')],
+    rig    : of('cycle-flare'),
     sky    : ['pointer-events-none absolute inset-0 -z-1 overflow-hidden', of('cycle-sky')],
     spike  : of('cycle-flare-spike'),
     stars  : 'absolute inset-0 hidden size-full dark:block',

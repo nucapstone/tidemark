@@ -1,5 +1,6 @@
 import { PAUSES }                                            from '@tidemark/kit/drawing'
 import { useMotion }                                         from '@tidemark/kit/motion'
+import { noop }                                              from '@vueuse/core'
 import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 import type { DetachedWindowAPI }                            from 'happy-dom'
 import { onTestFinished, test as base, vi }                  from 'vitest'
@@ -49,6 +50,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
       await asking('no-preference')
       vi.useRealTimers()
     })
+    // happy-dom, unlike a browser, leaves the rejection of a canceled animation's `finished` unhandled.
+    vi.spyOn(Animation.prototype, 'cancel').mockImplementation(noop)
     enableAutoUnmount(finished)
     await use()
   }, { auto: true }]
