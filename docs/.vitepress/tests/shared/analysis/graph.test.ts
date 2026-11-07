@@ -237,3 +237,10 @@ describe('the words each mark takes', () => {
     expect(taken.has(analysis.SLOT.into)).toBe(false)
   })
 })
+
+describe('the package’s graph', () => {
+  it('stands at least half as tall as it is wide, so its layers spread apart', () => {
+    const plan = analysis.laid()
+    expect(plan.height / plan.width).toBeGreaterThanOrEqual(0.5)
+  })
+})

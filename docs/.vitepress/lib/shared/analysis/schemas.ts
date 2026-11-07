@@ -34,5 +34,5 @@ export const GRAPH: Graph = {
   box   : { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, ring: 3.5, text: 11 },
   lit   : { halo: 7, margin: 11, past: 4, tint: 8 },
   route : { apart: 18, bend: 7, blend: [0.6, 0.9], inset: 9, level: 13, sill: 9 },
-  rows  : { edge: 10, gap: 46, top: 16 }
+  rows  : { edge: 10, gap: 100, top: 16 }
 }
