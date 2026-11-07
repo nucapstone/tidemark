@@ -74,9 +74,10 @@ describe('a visual’s stamp', () => {
   test.each([
     { fields: 3, key: 'catalog' },
     { fields: 3, key: 'ring'    }
-  ])('opens on $fields fields for $key, each a word over a link where it can be read', ({ fields, key }) => {
-    const links = figured(key, table).findAll('[data-stamp] [role=group] a').map(link => link.attributes('href'))
-    expect([links.length, links[0]]).toStrictEqual([fields, `${built.repository}/tree/${built.commit}`])
+  ])('opens on $fields fields for $key, each a word over a link set in the case its source writes it', ({ fields, key }) => {
+    const links = figured(key, table).findAll('[data-stamp] [role=group] a')
+    expect([links.length, links[0]?.attributes('href'), links.filter(link => !link.classes('normal-case'))])
+      .toStrictEqual([fields, `${built.repository}/tree/${built.commit}`, []])
   })
 
   test('rests on the commit the build read and opens on a press, saying so to a screen reader', async () => {

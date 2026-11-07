@@ -20,6 +20,46 @@ export interface Ring {
 }
 
 /**
+ * A ring whose line is running, how many days from its landing the line stands,
+ * below zero before it lands, and how far the cycle's close has carried it off.
+ */
+export interface Running {
+  age   : number
+  leave : number
+  ring  : Ring
+}
+
+/**
+ * Each ring of a network's cycle as a spec lays it, worked out once for each,
+ * since where and when a ring lands never changes from frame to frame.
+ */
+const LAID = new WeakMap<Settling, WeakMap<Network, readonly Omit<Ring, 'age'>[]>>()
+
+/**
+ * Each ring `spec` lands on `network`, in the order the cycle flies the passes
+ * and each pass reaches its places, without its age.
+ */
+function laid(network: Network, spec: Settling): readonly Omit<Ring, 'age'>[] {
+  const bySpec = LAID.get(spec) ?? new WeakMap<Network, readonly Omit<Ring, 'age'>[]>()
+  LAID.set(spec, bySpec)
+  const known = bySpec.get(network)
+  if (known) return known
+  const orders = new Map<string, number>()
+  const rings  = network.flights.flatMap(flight => flight.covers.map(station => {
+    const order = orders.get(station) ?? 0
+    orders.set(station, order + 1)
+    return {
+      landing : spec.ruler.playhead.light.landing(network, flight, station, spec),
+      number  : flight.number,
+      order   : order,
+      place   : network.place(station)
+    }
+  }))
+  bySpec.set(network, rings)
+  return rings
+}
+
+/**
  * The day the cycle's close begins.
  */
 const closeOf = ({ length }: Network, { rings: { leave, stagger } }: Settling): number =>
@@ -56,26 +96,19 @@ export class Cycle {
   readonly #spec: Settling
 
   constructor(network: Network, time: number, lap = 1, spec: Settling = SETTLING) {
-    const { flights } = network
-    const orders      = new Map<string, number>()
     this.lap     = lap
     this.network = network
     this.time    = time
     this.#spec   = spec
-    this.rings   = flights.flatMap(flight => flight.covers.map(station => {
-      const landing = spec.ruler.playhead.light.landing(network, flight, station, spec)
-      const order   = orders.get(station) ?? 0
-      orders.set(station, order + 1)
-      return {
-        age     : this.opening ? Infinity : time - landing,
-        landing : landing,
-        number  : flight.number,
-        order   : order,
-        place   : network.place(station)
-      }
+    this.rings   = laid(network, spec).map(({ landing, number, order, place }) => ({
+      age: this.opening ? Infinity : time - landing,
+      landing,
+      number,
+      order,
+      place
     }))
     this.landed  = this.rings.filter(ring => ring.age >= 0)
-    this.flying  = flights.findLast(flight => flight.day - spec.front.lead <= time) ?? flights.at(-1)!
+    this.flying  = network.flights.findLast(flight => flight.day - spec.front.lead <= time) ?? network.flights.at(-1)!
   }
 
   /**
@@ -97,7 +130,8 @@ export class Cycle {
    * The place the latest ring to land has landed on, if any has.
    */
   get latest(): Place | undefined {
-    return this.landed.toSorted((one, other) => one.landing - other.landing).at(-1)?.place
+    const last = Math.max(...this.landed.map(ring => ring.landing))
+    return this.landed.findLast(ring => ring.landing === last)?.place
   }
 
   /**
@@ -131,6 +165,20 @@ export class Cycle {
     return this.network.flights.every(flight => {
       const apart = Math.abs(this.time - flight.day) % length
       return Math.min(apart, length - apart) >= this.#spec.clock.quiet
+    })
+  }
+
+  /**
+   * Every ring whose line runs at this moment, reading the cycle as a loop, so a
+   * ring early in the next lap sets its line off through this lap's close. The
+   * opening lap's own rings stand settled and run none.
+   */
+  get running(): Running[] {
+    const { draw, lead } = this.#spec.trace
+    return this.rings.flatMap(ring => {
+      const ahead = this.time - ring.landing - this.network.length
+      if (ahead > -lead) return [{ age: ahead, leave: 0, ring }]
+      return ring.age > -lead && ring.age < draw ? [{ age: ring.age, leave: this.leaving(ring.landing), ring }] : []
     })
   }
 

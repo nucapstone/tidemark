@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { CRAFT }    from '../../../../lib/shared/front/aloft/aloft.ts'
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as markup  from '../../../common/harness/markup.ts'
+import { CRAFT }       from '../../../../lib/shared/front/aloft/aloft.ts'
+import { Cycle }       from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }     from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }       from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas    from '../../../../lib/shared/front/cycle/schemas.ts'
+import { QUIET, WAYS } from '../../../common/front/cycle.ts'
+import * as markup     from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const RULER   = new Ruler(NETWORK, 640)
@@ -178,5 +179,43 @@ describe('the way each pass flies on the ruler', () => {
       `tr-cycle-burst tm-cycle-${FIRST.way}`,
       `tm-cycle-${FLYING.flying.way}`
     ])
+  })
+})
+
+describe('the marks the widget keeps', () => {
+  it('lays the rule among its marks', () => {
+    expect(RULER.marks({})).toContain(RULER.rule)
+  })
+
+  it.each([
+    { part: 'the rule', read: (ruler: Ruler) => ruler.rule, spied: (ruler: Ruler) => vi.spyOn(ruler, 'x') },
+    { part: 'the craft', read: (ruler: Ruler) => ruler.craft(FLYING), spied: () => vi.spyOn(SPEC.playhead, 'head') }
+  ])('draws $part once however often it is read', ({ read, spied }) => {
+    const ruler   = new Ruler(NETWORK, 640)
+    const drawing = spied(ruler)
+    read(ruler)
+    const drawn = drawing.mock.calls.length
+    read(ruler)
+    expect([drawn > 0, drawing.mock.calls.length]).toStrictEqual([true, drawn])
+  })
+
+  it('draws the craft again for the other way', () => {
+    const ruler   = new Ruler(NETWORK, 640)
+    const drawing = vi.spyOn(SPEC.playhead, 'head')
+    const drawn   = WAYS.map(([, flight]) => ruler.craft(new Cycle(NETWORK, flight.day)))
+    expect(drawing).toHaveBeenCalledTimes(2)
+    expect(drawn[0]).not.toBe(drawn[1])
+  })
+
+  it('stands a pass’s line on its pin, lane included', () => {
+    const { dot, group } = RULER.pins({ cycle: FLYING })[0]!
+    const [x, y]         = RULER.pin(NETWORK.flight(Number(group['data-pass'])))
+    const lane           = Number(/translate\(0 (?<lane>[\d.]+)\)/u.exec(String(RULER.held.transform))?.groups?.lane)
+    expect([x, y - lane]).toStrictEqual([dot.cx, dot.cy])
+  })
+
+  it('bursts a ring from a pass only while it flies', () => {
+    expect(RULER.bursts(FLYING)).toHaveLength(1)
+    expect(RULER.bursts(new Cycle(NETWORK, QUIET))).toHaveLength(0)
   })
 })
