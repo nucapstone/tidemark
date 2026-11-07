@@ -1986,6 +1986,56 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     )
 
 
+@mark.usefixtures("listing", "recorded", "shore", "threaded")
+def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
+    data     : Store,
+    granules : list[Granule],
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a fetch under `--release` takes a tar recording a manifest
+    this code's fetch does not as the whole directory under that manifest,
+    emptying the directory it replaces, and exits 0 checking no part
+    `parts.json` records, since those are this code's parts.
+    """
+    expert = packing(data=data, released=released, tmp_path=tmp_path)[0]
+    older  = tmp_path / "older"
+    folder = older / expert.directory.relative_to(data.root)
+    folder.mkdir(parents=True)
+    Store.manifest(folder).write_text(expert.manifest.replace("50000", "20000"))
+    (folder / "older.nc").write_bytes(b"part")
+    released(
+        carried = {
+            expert.pack: tarred(
+                expert.pack,
+                folder,
+                directory = tmp_path / "older-tars",
+                root      = older
+            )
+        }
+    )
+    Origins(
+        schedule = frozendict(
+            {
+                Origins.folder(expert): Fingerprint(
+                    digests  = frozendict({"absent.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+
+    result = invoke("fetch", "swot", "--release", "0.4.0", "--variant", "expert")
+
+    assert result.code == 0
+    assert "Seeded 1 Level 2 Expert pass" in result.unwrapped
+    assert sorted(path.name for path in expert.directory.iterdir()) == [
+        "manifest.json", "older.nc"
+    ]
+    assert not Store.matches(expert.directory, expert)
+
+
 @mark.parametrize(
     "command",
     [param(("swot",), id="swot"), param(("gauges", "NWLON_8418150"), id="gauges")]

@@ -43,7 +43,9 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def environment(self) -> dict[str, str]:
         """
         Copies the task's environment for a step inside the clone, trusting
-        the clone's config, without each variable `uv_run` names and without
+        the clone's config and reading none above it, since a clone under
+        the checkout's `.cache/` would otherwise take the checkout's tasks
+        beside its own, without each variable `uv_run` names and without
         the folder of the running environment's scripts on `PATH`. A nested
         mise keeps every folder ahead of its own on `PATH` in front of the
         clone's `.mise/bin`, and it reads `__MISE_DIFF`, which stays with
@@ -55,7 +57,8 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return {
             key: value for key, value in environ.items() if key not in self.uv_run
         } | {
-            "MISE_TRUSTED_CONFIG_PATHS": str(self.path),
+            "MISE_CEILING_PATHS"        : str(self.path.parent),
+            "MISE_TRUSTED_CONFIG_PATHS" : str(self.path),
             "PATH": pathsep.join(
                 folder for folder in environ["PATH"].split(pathsep) if folder != scripts
             )

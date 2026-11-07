@@ -59,8 +59,8 @@ adds, it prints a failure line for each and exits 1.
 Under --release, it packs nothing under data/packs/, and instead writes the     
 Level 3 tar that release carries into .cache/repacked/<tag>/ as a tar of parts  
 holding those additions, measured from the coastline data/coast/ holds, keeping 
-that tar's manifest and every variable, so a checkout of the tag seeds from the 
-new tar as it did from the old.
+that tar's manifest and every variable, so the tag's own code reads the new     
+tar's parts as it read the old tar's.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --release STR  The release whose Level 3 tar to write again, by its tag or   │

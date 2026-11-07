@@ -341,7 +341,7 @@ Closes each file it fetched on the folder it fetched into beside the time the co
 
 An answer of no at the prompt fetches nothing and exits 0.
 
-Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256, which is how a replay seeds a clone of a tag. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
+Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256. A tar recording another manifest, as an earlier release's does, takes the whole directory under that manifest for the code of that release to read, and no part is checked. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
 
 ```console
 tidemark fetch swot [OPTIONS] [ARGS...]
@@ -543,7 +543,7 @@ Beside each tar it writes the record of what the tar was packed from, such as `c
 
 Where any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
 
-Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so a checkout of the tag seeds from the new tar as it did from the old.
+Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so the tag's own code reads the new tar's parts as it read the old tar's.
 
 ```console
 tidemark pack [OPTIONS]

@@ -8,6 +8,7 @@ puts the tars on the week's draft release.
 
 from collections.abc import Iterable, Sequence
 from pathlib         import Path
+from shutil          import rmtree
 
 from tidemark.citations.schemas  import Bibliography
 from tidemark.cli.fetch          import published
@@ -175,8 +176,8 @@ def pack(*, release: str | None = None) -> int:
     and instead writes the Level 3 tar that release carries into
     `.cache/repacked/<tag>/` as a tar of parts holding those additions,
     measured from the coastline `data/coast/` holds, keeping that tar's
-    manifest and every variable, so a checkout of the tag seeds from the new
-    tar as it did from the old.
+    manifest and every variable, so the tag's own code reads the new tar's
+    parts as it read the old tar's.
 
     Args:
         release: The release whose Level 3 tar to write again, by its tag or
@@ -326,6 +327,7 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
             files     = [*Store.records(directory), *parts]
 
             subset.derive(coastline, cores, parts)
+            rmtree(cache / release.tag, ignore_errors=True)
 
             paths = each.write(
                 files,

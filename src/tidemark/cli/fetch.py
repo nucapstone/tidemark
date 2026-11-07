@@ -786,9 +786,11 @@ def restored(
     `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
     tar of it the release `named` names holds, as `Parts.restored` sets
     out, printing each seed's line, then checks the store holds every part
-    `parts.json` records, which `swot` runs under `--release`. A release
-    `gh` cannot read, or a name matching none the repository published, is
-    refused once, as `published` refuses it, before any part is read.
+    `parts.json` records, unless a tar recorded another manifest, as an
+    earlier release's does, since `parts.json` records this code's parts,
+    which `swot` runs under `--release`. A release `gh` cannot read, or
+    a name matching none the repository published, is refused once, as
+    `published` refuses it, before any part is read.
 
     Returns:
         The exit status, 1 where `gh` cannot read the release `named` names,
@@ -799,11 +801,19 @@ def restored(
     if (release := published(named, shown)) is None:
         return 1
 
-    for subset in [
+    subsets = [
         *(Subset.kept(variant=variant) if Level.L2 in levels else []),
         *([AvisoSubset.over()] if Level.L3 in levels else [])
-    ]:
+    ]
+
+    for subset in subsets:
         seeding(partial(subset.restored, release), shown)
+
+    if any(
+        subset.directory.exists() and not Store.matches(subset.directory, subset)
+        for subset in subsets
+    ):
+        return 0
 
     if lacking := Origins.shipped().failures():
         shown.errors.print(*lacking)
@@ -987,10 +997,12 @@ def swot(
     part each file's tar in that release holds of a pass the store lacks,
     printing each seed's line, and then prints a failure line and exits 1
     for each part `parts.json` records that the store still lacks or holds
-    under another SHA-256, which is how a replay seeds a clone of a tag.
-    Where `gh` cannot read the release, as under a login that cannot, or the
-    name matches no release the repository published, it prints one failure
-    line naming it and exits 1 before reading any part.
+    under another SHA-256. A tar recording another manifest, as an earlier
+    release's does, takes the whole directory under that manifest for the
+    code of that release to read, and no part is checked. Where `gh` cannot
+    read the release, as under a login that cannot, or the name matches no
+    release the repository published, it prints one failure line naming it
+    and exits 1 before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their

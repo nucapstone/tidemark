@@ -17,9 +17,10 @@ from subprocess      import Popen, run
 from tarfile         import open as opened
 from typing          import ClassVar, Literal, Self
 
-from tidemark.repo.clones      import Clone
-from tidemark.storage.releases import Release
-from tidemark.storage.store    import Store
+from tidemark.repo.clones        import Clone
+from tidemark.storage.exceptions import Unseeded
+from tidemark.storage.releases   import Pack, Release
+from tidemark.storage.store      import Store
 
 type Checked = Literal["excerpt", "render", "schedule", "snapshots"]
 
@@ -189,8 +190,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "render"    : ("mise", "run", "docs:render", "--", "--check"),
         "schedule"  : ("mise", "run", "data:schedule", "--", "--check"),
         "snapshots" : (
-            "mise", "run", "site:test",
-            "--", "--update=none", ".vitepress/tests/shared/drawing/figures.test.ts"
+            "mise", "run", "site:test", "--", "--update=none", "figures.test.ts"
         )
     }
     """
@@ -382,35 +382,31 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def seed(self) -> int:
         """
-        Seeds the clone from the release through the tag's own `tidemark
-        fetch swot --release` and `tidemark fetch gauges --release`, which
-        fetch nothing from any source, or seeds nothing for the working
-        tree, which reads the local store.
+        Seeds the clone's `data/` with every tar the tag's own release
+        carries, as `Release.restored` moves each, through the code running
+        the replay, so a tag written before any change to how a seed reads
+        a tar is seeded all the same, and the tag's own code then reads the
+        store as the release packed it. It fetches nothing from any source,
+        and seeds nothing for the working tree, which reads the local store.
 
         Returns:
-            The exit status of the first fetch that failed, or 0.
+            The exit status, 1 where `gh` cannot read the release or a tar
+            after a line naming why, and 0 otherwise.
         """
         if self.tag is None:
             return 0
 
-        return next(
-            (
-                code
-                for source in ("swot", "gauges")
-                if (
-                    code := run(
-                        [
-                            "mise", "run",
-                            f"data:fetch:{source}",
-                            "--", "--release", self.tag
-                        ],
-                        cwd = self.clone.path,
-                        env = self.clone.environment
-                    ).returncode
-                )
-            ),
-            0
-        )
+        try:
+            release = Release.tagged(self.tag)
+
+            for each in filter(release.carries, Pack):
+                release.restored(each, self.clone.path / "data")
+                print(f"Seeded {each.asset} from {release.named}", flush=True)
+        except Unseeded as why:
+            print(f"{self.tag} seeded no store, since {why}", flush=True)
+            return 1
+
+        return 0
 
     def serve(self) -> Sequence[str]:
         """

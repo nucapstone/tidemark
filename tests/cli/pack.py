@@ -10,7 +10,6 @@ the one tar a change to what it was packed from writes again, what a Level
 release written again as the modified product.
 """
 
-from collections.abc    import Callable
 from common.cli         import CliRun, invoke
 from common.coast       import coasted
 from common.granules    import level3
@@ -330,6 +329,26 @@ def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_the
     )
 
 
+def test_a_pack_refuses_a_kept_tar_holding_a_part_as_the_fetch_cut_it(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a tar a pack keeps is read back as a tar it writes is.
+    """
+    assert invoke("pack").code == 0
+
+    monkeypatch.setattr(
+        AvisoSubset,
+        "unmodified",
+        classmethod(lambda cls, tar: ["swot/l3/unsmoothed/pass.nc"])
+    )
+    result = invoke("pack")
+
+    assert result.code == 1
+    assert "swot/l3/unsmoothed/pass.nc" in result.errors
+
+
 def test_a_pack_refuses_a_tar_holding_a_part_as_the_fetch_cut_it(
     filled      : Store,
     monkeypatch : MonkeyPatch
@@ -345,6 +364,33 @@ def test_a_pack_refuses_a_tar_holding_a_part_as_the_fetch_cut_it(
     assert result.code == 1
     assert "swot/l3/unsmoothed/pass.nc" in result.errors
     assert "as the fetch cut it" in " ".join(result.errors.split())
+
+
+def test_a_second_pack_adds_only_to_a_part_that_needs_it(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a pack over parts already holding what the pipeline adds
+    adds nothing to them, and one over a further part adds to that part
+    alone.
+    """
+    assert invoke("pack").code == 0
+
+    directory = AvisoSubset.over().directory
+    level3(directory / "further.nc")
+    original = AvisoSubset.derive
+    added    = []
+
+    monkeypatch.setattr(
+        AvisoSubset,
+        "derive",
+        lambda *given: (added.append(given[-1]), original(*given))
+    )
+
+    assert invoke("pack").code == 0
+    assert invoke("pack").code == 0
+    assert added == [[directory / "further.nc"]]
 
 
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
@@ -479,6 +525,88 @@ def test_pack_refuses_every_record_holding_no_file_before_writing_any_tar(
     assert [path.name for path in filled.packs.iterdir()] == ["coops.tar.zst"]
 
 
+def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a tar larger than the largest file GitHub attaches to a
+    release is written across pieces, on a ledger row naming the bytes they
+    hold between them and how many it takes.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    result = invoke("pack")
+    pieces = Pack.COOPS.pieces({path.name for path in filled.packs.iterdir()})
+    held   = sum((filled.packs / piece).stat().st_size for piece in pieces)
+
+    assert (result.code, len(pieces) > 1) == (0, True)
+    assert f" coops.tar.zst 2 file {held:,} bytes in {len(pieces)} pieces " in (
+        result.unwrapped
+    )
+
+
+def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
+    """
+    Asserts that every source takes one tar in `data/packs/`, holding
+    `CREDITS.md` and then each file its fetch keeps under its path below
+    `data/`, never a SWOT samples file, and that the command closes on
+    `data/packs/` over a ledger row for each tar naming how many files of
+    its source it holds and its size in bytes, above the page section that
+    explains the weekly release.
+    """
+    result = invoke("pack")
+    tars   = sorted(filled.packs.glob("*.tar.zst"))
+
+    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
+        0,
+        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
+    )
+    assert search(
+        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
+        + escape(
+            " ".join(
+                f"{tar.name} {len(PACKED[tar.name])} file {tar.stat().st_size:,} bytes"
+                for tar in tars
+            )
+        )
+        + r" Read tidemark\.fyi/data/$",
+        result.unwrapped
+    )
+
+
+def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark pack` reads `docs/references.bib` once, however
+    many tars it writes the credits of.
+    """
+    read = Mock(wraps=Bibliography.read)
+    monkeypatch.setattr(Bibliography, "read", read)
+    invoke("pack")
+
+    assert read.call_args_list == [call(Bibliography.located())]
+
+
+def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(
+    filled   : Store,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that `--release` leaves no piece of an earlier run beside the
+    tar it writes, which an upload from that directory would carry.
+    """
+    carrying_the_parts(filled, released, tmp_path)
+    stale = Store.cache("repacked") / "0.4.0" / f"{Pack.SWOT_L3_UNSMOOTHED.asset}.3"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"piece")
+
+    assert invoke("pack", "--release", "0.4.0").code == 0
+    assert not stale.exists()
+
+
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -565,70 +693,6 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
 
 
-def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across pieces, on a ledger row naming the bytes they
-    hold between them and how many it takes.
-    """
-    monkeypatch.setattr(Release, "largest", 64)
-    result = invoke("pack")
-    pieces = Pack.COOPS.pieces({path.name for path in filled.packs.iterdir()})
-    held   = sum((filled.packs / piece).stat().st_size for piece in pieces)
-
-    assert (result.code, len(pieces) > 1) == (0, True)
-    assert f" coops.tar.zst 2 file {held:,} bytes in {len(pieces)} pieces " in (
-        result.unwrapped
-    )
-
-
-def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
-    """
-    Asserts that every source takes one tar in `data/packs/`, holding
-    `CREDITS.md` and then each file its fetch keeps under its path below
-    `data/`, never a SWOT samples file, and that the command closes on
-    `data/packs/` over a ledger row for each tar naming how many files of
-    its source it holds and its size in bytes, above the page section that
-    explains the weekly release.
-    """
-    result = invoke("pack")
-    tars   = sorted(filled.packs.glob("*.tar.zst"))
-
-    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
-        0,
-        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
-    )
-    assert search(
-        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
-        + escape(
-            " ".join(
-                f"{tar.name} {len(PACKED[tar.name])} file {tar.stat().st_size:,} bytes"
-                for tar in tars
-            )
-        )
-        + r" Read tidemark\.fyi/data/$",
-        result.unwrapped
-    )
-
-
-def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that `tidemark pack` reads `docs/references.bib` once, however
-    many tars it writes the credits of.
-    """
-    read = Mock(wraps=Bibliography.read)
-    monkeypatch.setattr(Bibliography, "read", read)
-    invoke("pack")
-
-    assert read.call_args_list == [call(Bibliography.located())]
-
-
 def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
     filled   : Store,
     released : Releasing,
@@ -672,6 +736,24 @@ def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
         ) == subset.credit.text(
             Bibliography.shipped()
         )
+
+
+def test_the_tar_of_an_earlier_release_refuses_a_missing_coastline_first(
+    filled   : Store,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that `--release` names the missing coastline before it downloads
+    any of the release's tar.
+    """
+    carrying_the_parts(filled, released, tmp_path)
+    rmtree(filled.root / "coast")
+
+    with raises(FileNotFoundError, match="coastline"):
+        invoke("pack", "--release", "0.4.0")
+
+    assert "download" not in {call[2] for call in released.calls}
 
 
 def test_the_tar_of_an_earlier_release_refuses_a_part_as_the_fetch_cut_it(

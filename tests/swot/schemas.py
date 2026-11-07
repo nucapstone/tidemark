@@ -446,7 +446,7 @@ def test_a_fetch_fills_a_directory_named_for_its_level_and_its_file(
             [
                 "calibration", "cross_track_distance", "dac", "internal_tide",
                 "latitude", "longitude", "mss", "ocean_tide",
-                "quality_flag", "ssha_unfiltered", "time"
+                "quality_flag", "ssha_unedited", "ssha_unfiltered", "time"
             ],
             id = "Level 3 Unsmoothed"
         )

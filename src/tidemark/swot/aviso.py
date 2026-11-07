@@ -476,14 +476,15 @@ class AvisoSubset(Parts):
             "Tidemark modified the data this tar holds from the product, so each "
             "part is a Value-Added Product rather than a copy. `tidemark fetch swot "
             "l3` cut each part through AVISO's DAP2 service to the lines and the "
-            "pixels of one pass within reach of a gauge, the variables Tidemark's "
-            "tables read, and four of the file's global attributes. `tidemark pack` "
+            "pixels of one pass within reach of a gauge, the variables Tidemark keeps, "
+            "and four of the file's global attributes. `tidemark pack` "
             "then added four variables to each part. `correction` sums `mss`, "
             "`ocean_tide`, `dac`, and `internal_tide`. `height` adds "
             "`ssha_unfiltered` to `correction`. `gauge_distance` holds each sample's "
             "distance to the nearest gauge. `coastline_distance` holds each sample's "
             "distance to the OpenStreetMap coastline. It also added global attributes "
-            "naming these modifications, the producer, and the license."
+            "naming these modifications, the producer, the license, and the digest of "
+            "that coastline."
         ),
         producer = (
             "The product is produced by AVISO/DUACS and licensed by CNES under the "
@@ -704,18 +705,22 @@ class AvisoSubset(Parts):
     def underived(self, coastline: Coastline) -> list[Path]:
         """
         Lists each part the directory holds that `derived` has yet to add
-        to from `coastline`, which lacks what `added` names or read another
-        coastline.
+        to from `coastline`, which lacks what `added` names, read another
+        coastline, or states another wording of `credit`.
         """
         digest = Fingerprint.digest(coastline.held())
 
         def stale(path: Path) -> bool:
             """
-            Reads whether the part at `path` lacks what `added` names or
-            read another coastline.
+            Reads whether the part at `path` lacks what `added` names, read
+            another coastline, or states another wording of `credit`.
             """
             with self.opened(path) as part:
-                return self.plain(part) or part.coastline_digest != digest
+                return (
+                    self.plain(part)
+                    or part.coastline_digest != digest
+                    or part.history          != self.credit.cut
+                )
 
         return [path for path in self.passes if stale(path)]
 
@@ -742,6 +747,17 @@ class AvisoSubset(Parts):
                                 lacking.append(member.name)
 
         return lacking
+
+    @computed_field
+    @property
+    def variables(self) -> list[str]:
+        """
+        Names every variable a part keeps, the ones a read decodes beside
+        `ssha_unedited`, which holds a pixel `quality_flag` marks as invalid
+        where `ssha_unfiltered` holds none, so a comparison sweeping that
+        flag from no flags at all runs from the part.
+        """
+        return sorted({*self.stored, "ssha_unedited"})
 
 
 def tracks() -> list[int]:

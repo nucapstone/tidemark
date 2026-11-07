@@ -1372,9 +1372,7 @@ class Parts(Request):
         Seeds every part the tar of `pack` that `release` carries holds of
         a pass the fetch's directory lacks, as `Pack.seed` reads a chosen
         release, with no listing of the passes, so nothing is asked of any
-        service but `gh`. A directory recording another manifest is emptied
-        first where the release's `manifest.json` records this one, as
-        `seed` sets out.
+        service but `gh`, as `taken` moves them.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the
@@ -1386,13 +1384,7 @@ class Parts(Request):
         return self.pack.seed(
             lagging = lambda instant: [self],
             release = release,
-            take    = lambda chosen, staged: self.seed(
-                self.absent(
-                    Packed(name=path.name)
-                    for path in sorted(self.unpacked(staged).glob("*.nc"))
-                ),
-                staged
-            )
+            take    = lambda chosen, staged: self.taken(staged)
         )
 
     def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
@@ -1587,6 +1579,35 @@ class Parts(Request):
         Returns:
             Each pass's request beside the pass.
         """
+
+    def taken(self, staged: Path) -> int:
+        """
+        Moves in the parts a release's tar unpacked under `staged` holds.
+        Where the tar's `manifest.json` records this manifest, each part of
+        a pass the directory lacks moves in as `seed` sets out, emptying a
+        directory recording another first. Where it records another, as the
+        tar of an earlier release does, its whole directory takes the place
+        of the fetch's, under that manifest, for the code of that release
+        to read.
+
+        Returns:
+            How many parts it moved.
+        """
+        unpacked = self.unpacked(staged)
+
+        if Store.matches(unpacked, self) or not Store.manifest(unpacked).is_file():
+            return self.seed(
+                self.absent(
+                    Packed(name=path.name) for path in sorted(unpacked.glob("*.nc"))
+                ),
+                staged
+            )
+
+        rmtree(self.directory, ignore_errors=True)
+        self.directory.parent.mkdir(exist_ok=True, parents=True)
+        unpacked.replace(self.directory)
+
+        return len([*self.directory.glob("*.nc")])
 
     @staticmethod
     def unpacked(staged: Path) -> Path:

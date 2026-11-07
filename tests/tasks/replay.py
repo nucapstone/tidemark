@@ -1,14 +1,14 @@
 """
-Pins the `site:replay` task, covering the tag it refuses before cloning
-anything, the steps it runs in turn under the variables naming the replay,
-the step it stops at, and the sites it serves once every step passes, with
-every command answered by `pytest-subprocess` and the clone and the server
-stood in for, so no test clones, builds, or serves anything.
+Pins the `site:replay` task, covering the steps it runs in turn under the
+variables naming the replay, the step it stops at, and the sites it serves
+once every step passes, with every command answered by `pytest-subprocess`
+and the clone and the server stood in for, so no test clones, builds, or
+serves anything.
 """
 
 from common.tasks      import TaskLoader
 from pathlib           import PurePosixPath
-from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
+from pytest            import Config, MonkeyPatch, fixture, mark, param
 from pytest_subprocess import FakeProcess
 from subprocess        import run
 from tomllib           import loads
@@ -65,31 +65,6 @@ def stepping(
         )
 
 
-def test_a_tag_predating_the_record_of_parts_is_refused_before_anything_is_cloned(
-    asked  : list[str],
-    capsys : CaptureFixture[str],
-    fp     : FakeProcess,
-    replay : ModuleType
-):
-    """
-    Asserts that a tag whose code carries no `parts.json` exits 1 naming the
-    file, before the task clones, seeds, or serves anything.
-    """
-    fp.register(
-        ["git", "cat-file", "-e", "1.0.0:src/tidemark/swot/parts.json"],
-        returncode = 128
-    )
-
-    assert replay.replay("1.0.0") == 1
-    assert (
-        "predates src/tidemark/swot/parts.json" in capsys.readouterr().out,
-        asked
-    ) == (
-        True,
-        []
-    )
-
-
 @mark.parametrize(
     "tag, failing, ran",
     [
@@ -111,7 +86,6 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     the variables naming the replay's directory and tag, stops at the first
     step that fails exiting 1, and serves both sites once every step passes.
     """
-    fp.register(["git", "cat-file", "-e", fp.any()])
     named = []
     stepping(fp, failing, named)
     status = replay.replay(tag)
