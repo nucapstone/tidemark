@@ -166,6 +166,14 @@ class Job(BaseModel, extra="ignore", frozen=True):
         return any(step.get("with", {}).get("save") == "true" for step in self.steps)
 
     @property
+    def tasks(self) -> list[str]:
+        """
+        Names the task each row of the job's matrix runs through `mise run`,
+        leaving out the arguments a row passes it.
+        """
+        return [row["command"].split()[2] for row in self.matrix]
+
+    @property
     def tools(self) -> set[str]:
         """
         Gathers every tool subset the job passes to the provisioning action,

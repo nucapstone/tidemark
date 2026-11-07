@@ -35,7 +35,7 @@ jobs:
 
       - name : Provision the toolchain
         uses : $/.github/actions/provision
-        with : { caches: bun }
+        with : { caches: bun previews uv }
 
       - name : Reuse each coverage report a run of the merged tree attached
         env  : { GH_TOKEN: "${{ github.token }}" }

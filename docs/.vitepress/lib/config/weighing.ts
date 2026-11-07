@@ -99,15 +99,18 @@ const loaded = (chunks: readonly Rolldown.OutputChunk[], pagesDir: string, drawn
  * among the configuration's dependencies, which the cards are drawn by, under
  * its path in the repository. It writes `loads.json` beside them, naming the
  * files a reader's first load runs, which the weighing reads to hold the entry
- * every page loads and each page's own first load to their budgets.
+ * every page loads and each page's own first load to their budgets, and
+ * `commit` beside them, naming the commit built from, which a check reading a
+ * site another job built holds to the commit it checked out.
  *
  * Args:
  *   scan    : The module graph of the registries every visual and its card
  *     are drawn from.
  *   visuals : Every visual the site places.
  *   root    : The repository's root, against which each card's data is named.
+ *   commit  : The commit the checkout holds.
  */
-export function weighing(scan: Scanned, visuals: readonly Visual[], root: string): Plugin {
+export function weighing(scan: Scanned, visuals: readonly Visual[], root: string, commit: string): Plugin {
   const held = new RegExp(`/${RENDERED}/(?:${Object.keys(DATA).map(RegExp.escape).join('|')})$`, 'u')
   let configured = new Set<string>()
   let pagesDir   = ''
@@ -139,6 +142,7 @@ export function weighing(scan: Scanned, visuals: readonly Visual[], root: string
         visuals.filter(visual => visual.page === page).flatMap(visual => Object.values(drawing.get(visual)!).flat())
       const loads   = loaded(chunks, pagesDir, drawnOn)
       this.emitFile({ fileName: 'loads.json', source: `${JSON.stringify(loads)}\n`, type: 'asset' })
+      this.emitFile({ fileName: 'commit', source: `${commit}\n`, type: 'asset' })
     },
     name: 'tidemark-weighing',
     outputOptions(options) {
