@@ -2,9 +2,9 @@
 Holds `Origins`, the record of what each table the package ships was built
 from and the release each command rebuilt it for, meaning the SWOT parts
 `tidemark schedule` and `tidemark excerpt` read and the service answers
-`tidemark catalog` recorded, which each writes as `parts.json` beside the
-tables and reads back under `--check`, so a rebuild reads exactly what
-the shipped tables were built from, and never records a release already
+`tidemark catalog` recorded, which each writes as `parts.json` in the
+manifests folder and reads back under `--check`, so a rebuild reads exactly
+what the shipped tables were built from, and never records a release already
 published.
 """
 

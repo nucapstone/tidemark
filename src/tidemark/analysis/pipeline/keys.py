@@ -83,7 +83,7 @@ class StepCache(HamiltonCacheAdapter):
         """
         Finds the `.py` files of `package`, or the one file of a module
         that is no package, each under its path in the package, such as
-        `tidemark/pipeline/keys.py`.
+        `tidemark/analysis/pipeline/keys.py`.
         """
         spec = find_spec(package)
 

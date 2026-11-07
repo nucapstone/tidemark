@@ -434,6 +434,7 @@ def test_a_tag_reads_as_the_record_its_commit_holds(
     shape.
     """
     tagging(Store.repository(), {f"{folder}/parts.json": written}, "0.0.1")
+    tagging(Store.repository(), {"src/tidemark/later.txt": b"later"}, "0.0.2")
 
     assert Origins.tagged("0.0.1") == held
 

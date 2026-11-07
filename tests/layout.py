@@ -6,16 +6,16 @@ folder named for its kind.
 
 from collections import Counter
 from pathlib     import Path
-from pytest      import fixture
+from pytest      import Config, fixture
 
 
 @fixture(scope="module")
-def held() -> list[Path]:
+def held(pytestconfig: Config) -> list[Path]:
     """
     Lists each file below the package, relative to it, leaving out what an
     interpreter caches.
     """
-    package = Path("src/tidemark")
+    package = pytestconfig.rootpath / "src" / "tidemark"
 
     return [
         path.relative_to(package)
@@ -66,5 +66,5 @@ def test_the_tests_mirror_each_group_and_subpackage(held: list[Path]):
     assert [
         subpackage
         for subpackage in {Path(*path.parts[:2]) for path in held}
-        if not (Path("tests") / subpackage).is_dir()
+        if not (Path(__file__).parent / subpackage).is_dir()
     ] == []

@@ -22,7 +22,7 @@ def moved(tmp_path: Path) -> Path:
     """
     tagging(
         tmp_path,
-        {"docs/parts.json": b"docs", "src/tidemark/swot/parts.json": b"before"},
+        {"src/tidemark/swot/parts.json": b"before", "tests/parts.json": b"tests"},
         "1.1.0"
     )
     tagging(
