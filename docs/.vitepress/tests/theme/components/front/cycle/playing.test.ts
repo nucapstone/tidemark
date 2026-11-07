@@ -1,19 +1,16 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
+import { computed }             from 'vue'
 
 import { Cycle }        from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { Network }      from '../../../../../lib/shared/front/cycle/network.ts'
 import { Playing }      from '../../../../../theme/components/front/cycle/playing.ts'
-import { frames, test } from '../../../../common/harness/mounting.ts'
+import { LAYOUT, NAMES } from '../../../../common/front/cycle.ts'
+import { asked, frames, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const PLACE   = NETWORK.most[0]!
 const OTHER   = NETWORK.places.find(place => place !== PLACE)!
-
-/**
- * How many frames the clock has asked the browser for.
- */
-const asked = (): number => vi.mocked(requestAnimationFrame).mock.calls.length
 
 describe('playing the cycle', () => {
   test('starts from the cycle’s close where it has not run, and holds where it stood once stopped', () => {
@@ -123,5 +120,20 @@ describe('the clock as the cycle plays', () => {
     steps(playing)
     frames(1 / 60)
     expect([playing.moment.cycle, asked()]).toStrictEqual([held, before])
+  })
+})
+
+describe('what stands still of the plate', () => {
+  test('is drawn again when a place is pointed at, and not as the clock runs', () => {
+    const playing = new Playing(NETWORK)
+    const drawn   = vi.fn<() => ReturnType<Playing['standing']>>(() => playing.standing(LAYOUT, NAMES))
+    const held    = computed(drawn)
+    expect(held.value.dots).toBeTruthy()
+    playing.cycle.value = new Cycle(NETWORK, 5)
+    expect(held.value.dots).toBeTruthy()
+    expect(drawn).toHaveBeenCalledOnce()
+    playing.point(PLACE)
+    expect(held.value.dots).toBeTruthy()
+    expect(drawn).toHaveBeenCalledTimes(2)
   })
 })

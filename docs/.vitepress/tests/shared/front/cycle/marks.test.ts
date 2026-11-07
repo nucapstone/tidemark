@@ -1,13 +1,14 @@
 import { fixed, percent }       from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import { CHART }     from '../../../../lib/shared/drawing/schemas.ts'
-import * as marks    from '../../../../lib/shared/front/cycle/marks.ts'
-import { Network }   from '../../../../lib/shared/front/cycle/network.ts'
-import type { Cell } from '../../../../lib/shared/front/cycle/said.ts'
-import { SETTLING }  from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as gauges   from '../../../../lib/shared/gauges/map/stations.ts'
-import * as markup   from '../../../common/harness/markup.ts'
+import { CHART }                  from '../../../../lib/shared/drawing/schemas.ts'
+import * as marks                 from '../../../../lib/shared/front/cycle/marks.ts'
+import { Network }                from '../../../../lib/shared/front/cycle/network.ts'
+import type { Cell }              from '../../../../lib/shared/front/cycle/said.ts'
+import { SETTLING }               from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as gauges                from '../../../../lib/shared/gauges/map/stations.ts'
+import { drawnStrip, drawnTicks } from '../../../common/front/drawn.ts'
+import * as markup                from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 
@@ -92,7 +93,7 @@ describe('the key’s marks', () => {
  * The line reaching across the strip of `cells` in four slots.
  */
 const reached = (cells: readonly Cell[]) =>
-  markup.partsOf(markup.elementsIn(marks.strip(cells, 4, 'a-strip')), 'tr-cycle-reach')
+  markup.partsOf(markup.elementsIn(drawnStrip(marks.stripped(cells, 4, 'a-strip'))), 'tr-cycle-reach')
 
 describe('the strip', () => {
   const { dot, glow, reach, settled } = SETTLING.card
@@ -103,7 +104,7 @@ describe('the strip', () => {
   ]
 
   it('dots every place on one rail, fills each anchor, and grows each dot as its ring lights it', () => {
-    const held = markup.elementsIn(marks.strip(cells, NETWORK.slots, 'a-strip'))
+    const held = markup.elementsIn(drawnStrip(marks.stripped(cells, NETWORK.slots, 'a-strip')))
     expect(markup.partsOf(held, 'tr-cycle-cell').map(one =>
       [markup.attributeOf(one, 'data-anchor') !== undefined, Number(markup.attributeOf(one, 'r'))]))
       .toStrictEqual(cells.map(cell =>
@@ -133,7 +134,7 @@ describe('the ticks', () => {
     { ink: inked.least, level: 0, rise: stem.least },
     { ink: inked.most, level: 1, rise: stem.most }
   ])('stands a tick lit at $level $rise of the way up, inked at $ink', ({ ink, level, rise }) => {
-    const held = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => level), NETWORK.flights))
+    const held = markup.elementsIn(drawnTicks(marks.ticked(NETWORK.ringed.map(() => level), NETWORK.flights)))
     const tick = markup.partsOf(held, 'tr-cycle-tick')
     expect(tick).toHaveLength(NETWORK.ringed.length)
     expect(markup.placed(tick[0]!, 'y1', 'y2', 'stroke-opacity'))
@@ -146,7 +147,7 @@ describe('the ticks', () => {
     passes : passes
   })))('opens pass $number’s ticks $passes gaps along, one per pass before it', ({ before, passes }) => {
     const step = (1 - gap * (NETWORK.flights.length - 1)) / NETWORK.ringed.length
-    const held = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => 0), NETWORK.flights))
+    const held = markup.elementsIn(drawnTicks(marks.ticked(NETWORK.ringed.map(() => 0), NETWORK.flights)))
     expect(markup.attributeOf(markup.partsOf(held, 'tr-cycle-tick')[before]!, 'x1'))
       .toBe(percent(before * step + passes * gap + step / 2))
   })

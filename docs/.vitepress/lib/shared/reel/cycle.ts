@@ -9,8 +9,8 @@ import { REELING }       from './schemas.ts'
  * The plate over the cycle's ruler through one lap, beneath the satellite
  * flying the ruler's lane, each pass's two half swaths unrolling along the
  * track as light over the water alone, which eases to none where it would stand
- * at the reel's least, over the terrain's tinted steps, each gauge taking its
- * ring as the pass covers it.
+ * at the reel's least, over the terrain's tinted steps, a line running from the
+ * pass's pin to each gauge it covers and going on to draw that gauge's ring.
  */
 export const CYCLE: Motion = delay => new Filmed({
   ...SETTLING,
