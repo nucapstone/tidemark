@@ -30,6 +30,10 @@ const INSTALLED = /^(?:.*\/)?(node_modules\/((?:@[^/]+\/)?[^/]+))\//u
  * first line repeats it for a face's file.
  */
 const LINE = /^Copyright (?:\(c\) |\d).*?(?= \S+\.ttf: |$)/gmu
+/**
+ * Matches a module id naming a sheet, with or without a query.
+ */
+const SHEET = /\.css(?:\?|$)/u
 
 /**
  * Reads what the package installed in `folder` is released under, from its
@@ -43,12 +47,16 @@ function carried(folder: string): Carried {
 
 /**
  * Lists each path below the bundle's chunks and assets that ships in the site,
- * leaving out a module whose every line the build dropped.
+ * leaving out a module whose every line the build dropped, beside each sheet of
+ * `modules`, which no chunk lists among its own.
  */
-function shipping(bundle: Rolldown.OutputBundle): string[] {
-  return Object.values(bundle).flatMap(output => output.type === 'chunk'
-    ? Object.entries(output.modules).filter(([, module]) => module.renderedLength > 0).map(([id]) => id)
-    : output.originalFileNames)
+function shipping(bundle: Rolldown.OutputBundle, modules: Iterable<string>): string[] {
+  return [
+    ...Object.values(bundle).flatMap(output => output.type === 'chunk'
+      ? Object.entries(output.modules).filter(([, module]) => module.renderedLength > 0).map(([id]) => id)
+      : output.originalFileNames),
+    ...[...modules].filter(id => SHEET.test(id))
+  ]
 }
 
 /**
@@ -56,13 +64,14 @@ function shipping(bundle: Rolldown.OutputBundle): string[] {
  * of their names.
  *
  * Args:
- *   bundle : The client's build, as the bundle's hook reads it.
- *   root   : The folder a relative path in `bundle` starts from.
- *   docs   : The folder whose `node_modules` holds each of `COPIED`.
+ *   bundle  : The client's build, as the bundle's hook reads it.
+ *   modules : The id of each module in the client's module graph.
+ *   root    : The folder a relative path in `bundle` starts from.
+ *   docs    : The folder whose `node_modules` holds each of `COPIED`.
  */
-export function recorded(bundle: Rolldown.OutputBundle, root: string, docs: string): Record<string, Carried> {
+export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string>, root: string, docs: string): Record<string, Carried> {
   const folders = new Map(COPIED.map(name => [name, path.join(docs, 'node_modules', name)]))
-  for (const file of shipping(bundle)) {
+  for (const file of shipping(bundle, modules)) {
     const [held, folder, name] = INSTALLED.exec(file) ?? []
     if (held && folder && name) folders.set(name, path.resolve(root, file.slice(0, held.length - 1)))
   }
@@ -87,7 +96,7 @@ export function bundled(docs: string) {
     },
     generateBundle(_options, bundle) {
       if (this.environment.name !== 'client') return
-      const carrying = recorded(bundle, root, docs)
+      const carrying = recorded(bundle, this.getModuleIds(), root, docs)
       if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
       fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
       this.error(`The bundle carries other packages than ${file} recorded, so the record is rewritten. Run docs:render, commit it, and list each package in licenses.toml.`)

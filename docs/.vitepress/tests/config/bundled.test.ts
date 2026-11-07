@@ -51,7 +51,7 @@ describe('the packages the bundle carries', () => {
       '/own/module.ts'                                                        : 10,
       [`${docs}/node_modules/.bun/vue@3/node_modules/@vue/shared/dist/a.js`]  : 10,
       [`${docs}/node_modules/shaken/index.js`]                                : 0
-    }, ['../node_modules/fonts/files/a.woff2', 'pages/own.png']), path.join(docs, 'pages'), docs)).toStrictEqual({
+    }, ['../node_modules/fonts/files/a.woff2', 'pages/own.png']), [], path.join(docs, 'pages'), docs)).toStrictEqual({
       '@iconify-json/simple-icons' : { copyrights: [], license: 'CC0-1.0' },
       '@vue/shared'                : { copyrights: ['Copyright (c) 2018 Evan'], license: 'MIT' },
       fonts                        : { copyrights: ['Copyright 2017 A (https://a.org)'], license: 'OFL-1.1' },
@@ -59,17 +59,34 @@ describe('the packages the bundle carries', () => {
       tailwindcss                  : { copyrights: ['Copyright (c) Tailwind Labs, Inc.'], license: 'MIT' }
     })
   })
+
+  test('names a package only a sheet of the module graph comes from, passing over its other modules', ({ checkout }) => {
+    const { root } = checkout({
+      ...COPIED,
+      ...installed('docs/node_modules/plain', 'MIT', 'Copyright 2020 C\n'),
+      ...installed('docs/node_modules/queried', 'MIT', 'Copyright 2020 D\n')
+    })
+    const docs = path.join(root, 'docs')
+
+    expect(Object.keys(recorded(bundleOf({}), [
+      `${docs}/node_modules/plain/a.css`,
+      `${docs}/node_modules/queried/a.css?inline`,
+      `${docs}/node_modules/shaken/a.js`,
+      `${docs}/node_modules/shaken/a.css.js`
+    ], docs, docs))).toStrictEqual(['@iconify-json/simple-icons', 'katex', 'plain', 'queried', 'tailwindcss'])
+  })
 })
 
 /**
- * Runs the build of the environment `name` over an empty bundle against the
- * record in the folder `docs`, reading back how it failed the build.
+ * Runs the build of the environment `name` over an empty bundle and the module
+ * graph `modules` against the record in the folder `docs`, reading back how it
+ * failed the build.
  */
-function built(docs: string, root: string, name = 'client'): ReturnType<typeof vi.fn> {
+function built(docs: string, root: string, name = 'client', modules: string[] = []): ReturnType<typeof vi.fn> {
   const error  = vi.fn<(message: string) => void>()
   const plugin = bundled(docs)
   plugin.configResolved({ root })
-  plugin.generateBundle.call({ environment: { name }, error } as never, {} as never, bundleOf({}))
+  plugin.generateBundle.call({ environment: { name }, error, getModuleIds: () => modules } as never, {} as never, bundleOf({}))
   return error
 }
 
@@ -81,6 +98,15 @@ describe('the plugin holding the record to the bundle', () => {
     expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('list each package in licenses.toml'))
     expect(Object.keys(JSON.parse(fs.readFileSync(path.join(docs, 'bundled.json'), 'utf8')) as object)).toContain('katex')
     expect(built(docs, root)).not.toHaveBeenCalled()
+  })
+
+  test('fails the build over a package only a sheet of the module graph comes from', ({ checkout }) => {
+    const { root } = checkout({ ...COPIED, ...installed('docs/node_modules/sheets', 'MIT', 'Copyright 2020 C\n') })
+    const docs     = path.join(root, 'docs')
+
+    built(docs, root)
+    expect(built(docs, root, 'client', [`${docs}/node_modules/sheets/a.css`])).toHaveBeenCalledOnce()
+    expect(Object.keys(JSON.parse(fs.readFileSync(path.join(docs, 'bundled.json'), 'utf8')) as object)).toContain('sheets')
   })
 
   test('passes over a record holding the same values in another layout', ({ checkout }) => {

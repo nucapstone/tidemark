@@ -172,6 +172,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `@vueuse/core`, `@vueuse/integrations`, `@vueuse/shared`: Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>
 - `@zag-js/anatomy`, `@zag-js/collection`, `@zag-js/core`, `@zag-js/dismissable`, `@zag-js/dom-query`, `@zag-js/focus-visible`, `@zag-js/interact-outside`, `@zag-js/live-region`, `@zag-js/meter`, `@zag-js/pagination`, `@zag-js/popper`, `@zag-js/radio-group`, `@zag-js/select`, `@zag-js/switch`, `@zag-js/types`, `@zag-js/utils`, `@zag-js/vue`: Copyright (c) 2021 Chakra UI
 - `culori`: Copyright (c) 2018 Dan Burzo
+- `culori`: Copyright (c) 2021 Björn Ottosson
 - `focus-trap`: Copyright (c) 2015-2016 David Clark
 - `katex`: Copyright (c) 2013-2020 Khan Academy and other contributors
 - `mark.js`: Copyright (c) 2014–2018 Julian Kühnel
@@ -183,7 +184,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## SIL Open Font License 1.1
 
-The SIL Open Font License 1.1 covers the faces the package draws the site's preview cards and its title from, and the web fonts the site bundles from each family's Fontsource package. Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name, and no family here declares one.
+The SIL Open Font License 1.1 covers the faces the package draws the site's preview cards and its title from, the web fonts the site bundles from each family's Fontsource package, and the math faces the site bundles from `katex`. Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name its family declares.
 
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
@@ -284,6 +285,8 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+- `katex`: Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>) Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4, KaTeX_Typewriter.
 
 ## Open Database License 1.0
 

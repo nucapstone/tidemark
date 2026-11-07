@@ -191,6 +191,20 @@ def test_a_license_lists_each_package_it_holds_last(
     assert held.notice(tmp_path) == expected
 
 
+def test_a_holder_of_embedded_lines_stays_out_of_the_record_the_audit_compares(
+    shipped: Licensing
+):
+    """
+    Asserts that a package maps to the lines of its license text
+    alone, so a package whose files hold further lines still matches
+    `docs/bundled.json`.
+    """
+    assert shipped.packaged["katex"] == [
+        "MIT", "Copyright (c) 2013-2020 Khan Academy and other contributors"
+    ]
+    assert shipped.packaged["culori"] == ["MIT", "Copyright (c) 2018 Dan Burzo"]
+
+
 def test_a_license_holding_neither_a_text_nor_an_address_is_refused():
     """
     Asserts that a license naming neither where its text sits nor its
@@ -205,6 +219,24 @@ def test_a_license_holding_neither_a_text_nor_an_address_is_refused():
         )
 
 
+@mark.parametrize(
+    "key",
+    [param("CC-BY-4.0", id="license"), param("ryan2009", id="source")]
+)
+def test_the_terrain_grid_falls_under_gmrt_rather_than_the_code(
+    key     : str,
+    shipped : Licensing
+):
+    """
+    Asserts that the steps the site's terrain draws from fall under GMRT's
+    terms, and under no pattern of the license covering the code.
+    """
+    grid = "docs/.vitepress/lib/shared/terrain/grid.json"
+
+    assert {**shipped.licenses, **shipped.sources}[key].covers(grid)
+    assert not shipped.licenses[shipped.code].covers(grid)
+
+
 def test_a_license_keeps_its_text_or_its_address(declared: Licensing, tmp_path: Path):
     """
     Asserts that a license with no address keeps its full text, whereas one
@@ -217,6 +249,29 @@ def test_a_license_keeps_its_text_or_its_address(declared: Licensing, tmp_path: 
     assert declared.licenses["BY"].notice(tmp_path) == [
         "The Attribution, <https://example.org/by>, covers the drawing. "
         "Credit the creator."
+    ]
+
+
+def test_a_license_over_font_families_closes_on_each_package_it_holds(tmp_path: Path):
+    """
+    Asserts that a license listing families keeps each family's line above
+    the one body, with each package it holds after that body.
+    """
+    (tmp_path / "OFL.txt").write_text("Copyright A\nThe body.\n")
+
+    held = License(
+        asks           = "Keep it.",
+        families       = (Family(copyright="Copyright A", family="A"),),
+        holders        = (Holder(copyrights=("Copyright B",), packages=("b",)),),
+        name           = "OFL",
+        redistribution = "",
+        scope          = "the faces",
+        text           = ("OFL.txt",)
+    )
+
+    assert held.notice(tmp_path) == [
+        "The OFL covers the faces. Keep it.", "Copyright A",
+        "```text\nThe body.\n```", "- `b`: Copyright B"
     ]
 
 
@@ -411,6 +466,8 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
         line in notice for lines in shipped.packaged.values() for line in lines[1:]
     )
     assert "`katex`: Copyright (c) 2013-2020 Khan Academy" in notice
+    assert "with Reserved Font Names KaTeX_AMS" in notice
+    assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice
 
 
 def test_the_shipped_terms_hold_hohonu_out_of_every_release_asset(shipped: Licensing):

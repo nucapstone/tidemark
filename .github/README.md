@@ -62,7 +62,7 @@ Each page of the [site](https://tidemark.fyi/) answers the question beside it, i
 <!-- tidemark-licenses -->
 
 - The **MIT License** covers the code, the site, the tables the package computes, and the code the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line, its terms in `LICENSE.md`
-- The **SIL Open Font License 1.1** covers the faces the package draws the site's preview cards and its title from, and the web fonts the site bundles from each family's Fontsource package, its terms in `src/tidemark/identity/fonts/*/OFL.txt`
+- The **SIL Open Font License 1.1** covers the faces the package draws the site's preview cards and its title from, the web fonts the site bundles from each family's Fontsource package, and the math faces the site bundles from `katex`, its terms in `src/tidemark/identity/fonts/*/OFL.txt`
 - The **Open Database License 1.0** covers the cut of the OpenStreetMap coastline each release carries and each sample's distance to the coast in the example pass, its terms in `src/tidemark/swot/ODbL.txt` and <https://opendatacommons.org/licenses/odbl/1-0/>
 - The **Creative Commons Attribution 4.0 International** covers the steps of depth and height traced from GMRT beneath the front page's network, its terms in <https://creativecommons.org/licenses/by/4.0/>
 - The **ISC License** covers the code the site's bundle carries from each package `licenses.toml` lists under it, its terms in `docs/public/licenses/isc.txt`

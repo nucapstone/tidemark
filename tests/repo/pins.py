@@ -463,6 +463,36 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
         param(
             Altered(
                 check       = ParityCheck,
+                message     = "docs/.vitepress/lib/shared/drawing/schemas.ts",
+                path        = "licenses.toml",
+                pattern     = r'"docs/\.vitepress/lib/shared/\*\*/\*\.ts"',
+                replacement = '"docs/none.ts"'
+            ),
+            id = "site-library-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "docs/.vitepress/theme/tailwind/paint.css",
+                path        = "licenses.toml",
+                pattern     = r'"docs/\.vitepress/theme/\*\*"',
+                replacement = '"docs/none.css"'
+            ),
+            id = "site-theme-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: docs/kit/package.json",
+                path        = "licenses.toml",
+                pattern     = r'"docs/kit/\*\*"',
+                replacement = '"docs/none.json"'
+            ),
+            id = "site-kit-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
                 message     = "no bundle carries: none",
                 path        = "licenses.toml",
                 pattern     = r'packages   = \["katex"\]',

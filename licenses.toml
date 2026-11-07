@@ -2,8 +2,14 @@
 asks           = "Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`."
 assets         = ["NOTICE.md", "site.tar"]
 files          = [
+    "docs/.vitepress/lib/config/**",
+    "docs/.vitepress/lib/glossary/**",
+    "docs/.vitepress/lib/markdown/**",
     "docs/.vitepress/lib/rendered/**",
+    "docs/.vitepress/lib/shared/**/*.ts",
+    "docs/.vitepress/theme/**",
     "docs/assets/**",
+    "docs/kit/**",
     "docs/pages/**",
     "docs/public/CREDITS.md",
     "docs/public/coverage*.json",
@@ -62,6 +68,11 @@ copyrights = ["Copyright (c) 2018 Dan Burzo"]
 packages   = ["culori"]
 
 [[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2021 Björn Ottosson"]
+embedded   = true
+packages   = ["culori"]
+
+[[licenses.MIT.holders]]
 copyrights = ["Copyright (c) 2015-2016 David Clark"]
 packages   = ["focus-trap"]
 
@@ -94,13 +105,21 @@ copyrights = ["Copyright (c) 2019-present, Yuxi (Evan) You"]
 packages   = ["vitepress"]
 
 [licenses."OFL-1.1"]
-asks           = "Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name, and no family here declares one."
+asks           = "Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name its family declares."
 assets         = ["site.tar"]
 files          = ["src/tidemark/identity/fonts/**"]
 name           = "SIL Open Font License 1.1"
 redistribution = "Permitted bundled with any software, with no font sold by itself and every copy or modified font staying under this license."
-scope          = "the faces the package draws the site's preview cards and its title from, and the web fonts the site bundles from each family's Fontsource package"
+scope          = "the faces the package draws the site's preview cards and its title from, the web fonts the site bundles from each family's Fontsource package, and the math faces the site bundles from `katex`"
 text           = ["src/tidemark/identity/fonts/*/OFL.txt"]
+
+[[licenses."OFL-1.1".holders]]
+copyrights = [
+    "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)",
+    "Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4, KaTeX_Typewriter."
+]
+embedded   = true
+packages   = ["katex"]
 
 [[licenses."OFL-1.1".families]]
 copyright = "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
@@ -129,7 +148,7 @@ text           = ["src/tidemark/swot/ODbL.txt"]
 address        = "https://creativecommons.org/licenses/by/4.0/"
 asks           = "A copy credits the creator, keeps the notices, names this license or its address, and states any change (§3(a))."
 assets         = ["site.tar"]
-files          = ["docs/public/terrain/soundings.svg"]
+files          = ["docs/.vitepress/lib/shared/terrain/grid.json", "docs/public/terrain/soundings.svg"]
 name           = "Creative Commons Attribution 4.0 International"
 redistribution = "Permitted on that condition, for any use."
 scope          = "the steps of depth and height traced from GMRT beneath the front page's network"
@@ -309,7 +328,7 @@ terms          = "https://www.openstreetmap.org/copyright"
 [sources.ryan2009]
 acknowledgment = "Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines."
 assets         = ["site.tar"]
-files          = ["docs/public/terrain/soundings.svg"]
+files          = ["docs/.vitepress/lib/shared/terrain/grid.json", "docs/public/terrain/soundings.svg"]
 license        = "CC-BY-4.0"
 name           = "GMRT"
 producer       = "The Global Multi-Resolution Topography Synthesis is hosted at the Lamont-Doherty Earth Observatory of Columbia University."

@@ -84,7 +84,13 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     copyrights: tuple[str, ...] = ()
     """
-    The lines each copy keeps, as the package's license text states them.
+    The lines each copy keeps, as the package states them.
+    """
+
+    embedded: bool = False
+    """
+    Whether the lines sit inside the package's own files, such as a font's
+    name table, rather than in the license text `docs/bundled.json` reads.
     """
 
     @property
@@ -286,7 +292,8 @@ class License(Covering):
         return [
             *kept,
             *(each.copyright for each in self.families),
-            f"```text\n{body.strip()}\n```"
+            f"```text\n{body.strip()}\n```",
+            *holding
         ]
 
     def opening(self, root: Path) -> list[str]:
@@ -308,8 +315,8 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     """
 
     bundled: ClassVar[tuple[str, ...]] = (
-        "docs/.vitepress/lib/data", "docs/.vitepress/lib/rendered", "docs/assets",
-        "docs/pages", "docs/public"
+        "docs/.vitepress/lib", "docs/.vitepress/theme", "docs/assets",
+        "docs/kit", "docs/pages", "docs/public"
     )
     """
     The folders the site's bundle ships a file of the repository's from.
@@ -382,6 +389,7 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             package: [key, *holder.copyrights]
             for key, entry in self.licenses.items()
             for holder in entry.holders
+            if not holder.embedded
             for package in holder.packages
         }
 

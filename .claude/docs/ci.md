@@ -23,7 +23,7 @@ The CI rows, each a `mise run` of one task:
 | `🪻 Prose` | `py:lint` | `mise lint` | The formatter reports a rewrite or a lint finding, each shown as an annotation on the changed line through `--output-format github` |
 | `🤿 Suite` | `py:cover` | `mise cover` | A test fails under coverage, or the project total falls below the 95% `fail_under` threshold |
 | `🗝️ Workflows` | `gha:lint` | | zizmor reports a finding in a workflow or in the composite action, each shown as an annotation through `--format github` |
-| `🪚 Build` | `site:build` | `mise build` | VitePress fails to build a page, or a link between pages leads nowhere |
+| `🪚 Build` | `site:build` | `mise build` | VitePress fails to build a page, a link between pages leads nowhere, or the bundle carries other packages than `docs/bundled.json` records |
 | `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript, Stylelint reports a problem in its stylesheets past the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds at the base commit, or the branch's baseline holds a problem the sheets no longer carry |
 | `🚩 Types` | `site:typecheck` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript |
 | `🥽 Vitest` | `site:cover` | | A site test fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |

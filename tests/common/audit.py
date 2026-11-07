@@ -83,6 +83,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/.vitepress/theme/tailwind/paint.css",
         "docs/assets",
         "docs/bundled.json",
+        "docs/kit/package.json",
         "docs/package.json",
         "docs/public/favicon.svg",
         "docs/public/licenses",
