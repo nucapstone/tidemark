@@ -97,7 +97,7 @@ describe('the plugin holding the record to the bundle', () => {
     const { root } = checkout(COPIED)
     const docs     = path.join(root, 'docs')
 
-    expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('list each package in licenses.toml'))
+    expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('list each package in docs/licenses.toml'))
     expect(Object.keys(JSON.parse(fs.readFileSync(path.join(docs, 'bundled.json'), 'utf8')) as object)).toContain('katex')
     expect(built(docs, root)).not.toHaveBeenCalled()
   })

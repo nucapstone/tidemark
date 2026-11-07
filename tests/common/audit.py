@@ -89,7 +89,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/public/favicon.svg",
         "docs/public/licenses",
         "docs/references.bib",
-        "licenses.toml",
+        "docs/licenses.toml",
         "pyproject.toml",
         "src/tidemark/tooling/cli/__init__.py"
     )

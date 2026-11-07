@@ -24,14 +24,15 @@ tidemark/
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its authors, license, and repository address
 ├── LICENSE.md          The MIT License text
-├── licenses.toml       Each license and each source's terms, and what each covers
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
 ├── data/               Fetched and stakeholder-provided inputs and the record of each
 │                       run, gitignored past its .gitkeep
 ├── docs/               The site, meaning the pages under pages/ with the committed
 │                       drawings under pages/figures/, the annotated bibliography, the
-│                       badge and logo assets, and the site's own tooling
+│                       declaration of each license and each source's terms in
+│                       licenses.toml, the badge and logo assets, and the site's own
+│                       tooling
 ├── src/tidemark/       The namespace package, its subpackages in groups by subject
 └── tests/              The suite, its conftest files and common/ helpers, and its fixtures/
 ```

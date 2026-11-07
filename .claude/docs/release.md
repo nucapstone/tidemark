@@ -75,7 +75,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `mise run data:schedule -- --check failed`, `mise run data:excerpt -- --check failed`, or `mise run data:compare -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
-| `site.tar holds X, whose terms licenses.toml does not list` | `gha:attach` | *List the terms in `licenses.toml`, or take the source's data out of the site and its entry out of `licenses.toml`* |
+| `site.tar holds X, whose terms docs/licenses.toml does not list` | `gha:attach` | *List the terms in `docs/licenses.toml`, or take the source's data out of the site and its entry out of `docs/licenses.toml`* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
 | `X was published while the data were packed` | `gha:roll`, `gha:attach` | *Nothing beyond the roll's rerun, which skips the data step and rolls the milestones over* |
 | `X and data/packs/ differ in Y` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |
@@ -139,7 +139,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-`licenses.toml` at the repository's root declares each license and each source's terms, read through `Licensing` in `tidemark.site.citations.licenses`. Each tar opens on a `CREDITS.md` naming each source the declaration lists it under and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for each of those sources and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+`docs/licenses.toml` declares each license and each source's terms, read through `Licensing` in `tidemark.site.citations.licenses`. Each tar opens on a `CREDITS.md` naming each source the declaration lists it under and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for each of those sources and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
 
 `tidemark pack` writes `NOTICE.md` beside the tars, holding every source whose terms are established and every license, and `gha:attach` puts it on the draft beside them. `docs:render` writes the Credits section of `docs/pages/data/index.md`, which sets every source's notice in `site.tar`, and `docs/public/CREDITS.md`, which sets every license's. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
 

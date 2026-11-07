@@ -75,9 +75,10 @@ def declared(tmp_path: Path) -> Licensing:
         That declaration.
     """
     (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
-    (tmp_path / "licenses.toml").write_text(TEXT)
+    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).write_text(TEXT)
 
-    return Licensing.read(tmp_path / "licenses.toml")
+    return Licensing.read(tmp_path)
 
 
 @fixture
@@ -353,12 +354,13 @@ def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Pa
     Asserts that a source naming no entry of the declaration as its license
     fails to validate.
     """
-    (tmp_path / "licenses.toml").write_text(
+    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).write_text(
         TEXT.replace('name           = "AVISO"', 'license = "NOPE"\nname = "AVISO"')
     )
 
     with raises(ValidationError, match="aviso2024 names NOPE, which no license holds"):
-        Licensing.read(tmp_path / "licenses.toml")
+        Licensing.read(tmp_path)
 
 
 @mark.parametrize(

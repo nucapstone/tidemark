@@ -59,7 +59,7 @@ A reader comparing two releases therefore tells a revision in the data from a ch
 
 ## Credits
 
-Each source's notice below names who produced its data, the acknowledgment its terms ask of work using those data, and where those terms are published, quoting each passage a copy shared onward keeps. `licenses.toml` at the repository's root writes this list, each tar's `CREDITS.md`, and the release's `NOTICE.md`, and [the site's `CREDITS.md`](https://tidemark.fyi/CREDITS.md) sets out each license.
+Each source's notice below names who produced its data, the acknowledgment its terms ask of work using those data, and where those terms are published, quoting each passage a copy shared onward keeps. `docs/licenses.toml` writes this list, each tar's `CREDITS.md`, and the release's `NOTICE.md`, and [the site's `CREDITS.md`](https://tidemark.fyi/CREDITS.md) sets out each license.
 
 <!-- tidemark-credits -->
 

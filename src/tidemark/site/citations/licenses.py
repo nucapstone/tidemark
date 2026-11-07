@@ -1,12 +1,12 @@
 """
-Holds `Licensing`, every license and every data source `licenses.toml` at
-the repository's root declares, beside `License`, one license's terms and
-what they cover, `Family`, one font family under a license, `Holder`, the
-packages under a license that share copyright lines, and `DataSource`, one
-source's terms and where its data ship. `tidemark pack` writes each tar's
-notice and the release's `NOTICE.md` through them, `docs:render` writes
-the data page's credits, the README's list of licenses, and the site's
-`CREDITS.md`, and `repo:audit` compares the checkout with them.
+Holds `Licensing`, every license and every data source `docs/licenses.toml`
+declares, beside `License`, one license's terms and what they cover,
+`Family`, one font family under a license, `Holder`, the packages under a
+license that share copyright lines, and `DataSource`, one source's terms
+and where its data ship. `tidemark pack` writes each tar's notice and the
+release's `NOTICE.md` through them, `docs:render` writes the data page's
+credits, the README's list of licenses, and the site's `CREDITS.md`, and
+`repo:audit` compares the checkout with them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
@@ -344,7 +344,7 @@ class License(Covering):
 class Licensing(BaseModel, extra="forbid", frozen=True):
     """
     Every license and every data source the package, the site, and the
-    releases carry, as `licenses.toml` declares them.
+    releases carry, as `docs/licenses.toml` declares them.
     """
 
     bundled: ClassVar[tuple[str, ...]] = (
@@ -355,7 +355,7 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     The folders the site's bundle ships a file of the repository's from.
     """
 
-    file: ClassVar[Path] = Path("licenses.toml")
+    file: ClassVar[Path] = Path("docs", "licenses.toml")
 
     licenses : frozendict[str, License]
     root     : Path
@@ -567,13 +567,13 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
         )
 
     @classmethod
-    def read(cls, path: Path) -> Self:
+    def read(cls, root: Path) -> Self:
         """
-        Reads the declaration at `path`, whose license texts sit below its
-        folder.
+        Reads the declaration in the checkout at `root`, whose license texts
+        sit below that same folder.
         """
         return cls.model_validate(
-            {**loads(path.read_text(encoding="utf-8")), "root": path.parent}
+            {**loads((root / cls.file).read_text(encoding="utf-8")), "root": root}
         )
 
     def refused(self, asset: str) -> list[str]:
@@ -615,9 +615,9 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def shipped(cls) -> Self:
         """
-        Reads the declaration at the repository's root.
+        Reads the declaration in the repository's checkout.
         """
-        return cls.read(Store.repository() / cls.file)
+        return cls.read(Store.repository())
 
     def texts(self, shipped: Collection[str]) -> list[str]:
         """
