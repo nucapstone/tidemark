@@ -83,8 +83,8 @@ export const pass: Drawing = ([x, y, w, h], context) => {
  * Finding the Window as the pass unrolled straight, every length to one scale:
  * the two half swaths running the length of the drawing about the gap, the
  * probes along the middle of each lit where they count, the stretch within
- * reach of a gauge, and round it the one window the search reads, which falls
- * away beneath it into its share of the pass's whole file along the foot.
+ * reach of a gauge, and round it the one window the search reads, with the
+ * positions read to find it set along the foot against those of the whole pass.
  */
 export const search: Drawing = ([x, y, w, h], context) => {
   const { id, letters: { caps, figure, widthOf }, pen } = context
@@ -98,7 +98,7 @@ export const search: Drawing = ([x, y, w, h], context) => {
   const box    = band(WINDOW.from, WINDOW.to, -WINDOW.left, WINDOW.right)
   const foot   = y + h - 62
   const read   = w * SEARCH.read.found / SEARCH.read.whole
-  const worth  = `${SEARCH.read.found} MB`
+  const worth  = `About ${SEARCH.read.found} MB`
   const kx     = x + w - 248
   const row    = (k: number): number => foot - 74 + k * 24
   const key    = [
@@ -114,23 +114,18 @@ export const search: Drawing = ([x, y, w, h], context) => {
       tile(band(WINDOW.from, WINDOW.to, near, far), pen.pass, 'none', 0, { 'fill-opacity': 0.55 }))),
     rule(center, x, x + w, pen.quiet, { 'stroke-dasharray': '10 6' }),
     ...[-PROBED, PROBED].flatMap(across => PROBES.map(run => svg.circle(spot(run, across), counted(run) ? 2.2 : 1.4, { fill: counted(run) ? pen.pass : pen.quiet }))),
-    svg.el('path', {
-      'd'            : svg.polygon([[box[0], box[1] + box[3]], [box[0] + box[2], box[1] + box[3]], [x + read, foot], [x, foot]]),
-      'fill'         : pen.ink,
-      'fill-opacity' : 0.09
-    }),
     tile(box, pen.ink, pen.ink, 2, { 'fill-opacity': 0.05, 'stroke-width': 2.4 }),
     ...GAUGES.map(gauge => svg.circle(spot(gauge.along, gauge.across), 4.5, { 'fill': pen.ink, 'stroke': pen.tile, 'stroke-width': 1.6 })),
     figure(worth, [], [x, y + 56], 66, pen.ink, pen.quiet),
-    caps(`Read of pass ${SEARCH.moved.pass}`, [x + widthOf(worth, 'title', 66) + 18, y + 30], pen.pass, { size: 14 }),
-    caps(`Of about ${SEARCH.read.whole} MB, the whole pass`, [x + widthOf(worth, 'title', 66) + 18, y + 52], pen.quiet, { size: 14 }),
+    caps(`Read to find pass ${SEARCH.moved.pass}’s window`, [x + widthOf(worth, 'title', 66) + 18, y + 30], pen.pass, { size: 14 }),
+    caps(`Against about ${SEARCH.read.whole} MB across the whole pass`, [x + widthOf(worth, 'title', 66) + 18, y + 52], pen.quiet, { size: 14 }),
     caps('The window', [box[0] + box[2], box[1] - 8], pen.ink, { anchor: 'end', size: 13 }),
     caps('The track', [x + 8, center - 6], pen.quiet, { size: 12 }),
     ...key.map(([word, mark], k) => mark + caps(word, [kx + 32, row(k)], pen.quiet, { size: 13 })),
     tile([x, foot, w, 26], pen.tile, pen.faint, 4),
     tile([x, foot, read, 26], pen.pass, 'none', 4),
-    caps('The window', [x, foot + 50], pen.pass, { size: 13 }),
-    caps('The whole pass', [x + w, foot + 50], pen.quiet, { anchor: 'end', size: 13 })
+    caps('Positions read', [x, foot + 50], pen.pass, { size: 13 }),
+    caps('Positions across the pass', [x + w, foot + 50], pen.quiet, { anchor: 'end', size: 13 })
   ].join('')
 }
 

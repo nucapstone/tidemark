@@ -31,10 +31,18 @@ describe('the rules the throttle draws', () => {
 
   it('adds the reciprocal of what the host takes at an answer, and forgets its refusals', () => {
     const pace = new Pace()
-    pace.held  = 2
+    pace.held  = 8
     pace.refuse(0)
     pace.answer()
-    expect([pace.places, pace.strikes, pace.held]).toStrictEqual([2, 0, 0])
+    expect([pace.places, pace.strikes, pace.held]).toStrictEqual([4.25, 0, 6])
+  })
+
+  it('keeps the host closed through a shorter wait a later refusal draws', () => {
+    const pace  = new Pace()
+    pace.held   = 2
+    pace.closed = 100
+    pace.refuse(0)
+    expect(pace.closed).toBe(100)
   })
 
   it('stands full once as many are in flight as the host takes', () => {

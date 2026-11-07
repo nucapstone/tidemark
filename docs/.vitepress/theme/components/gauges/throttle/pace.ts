@@ -8,11 +8,10 @@
 const WINDOW = { ceiling: 120, start: 1 } as const
 
 /**
- * The toy's own sizes, which no source gives, since the CO-OPS documentation
- * names no rate: how long a request takes to answer in seconds, how many
- * requests the toy fetch has to send at once, and how long a run is drawn.
+ * How many requests the toy fetch has to send at once, a size no source gives,
+ * since the CO-OPS documentation names no rate.
  */
-export const TOY = { answer: 4, opening: 16, span: 120 } as const
+export const TOY = { opening: 16 } as const
 
 /**
  * The window after `strikes` refusals since the host last answered, as

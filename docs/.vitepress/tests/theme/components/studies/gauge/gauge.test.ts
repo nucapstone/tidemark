@@ -2,6 +2,7 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
+import { speed }                            from '../../../../../theme/components/studies/gauge/air.ts'
 import { SoundAir }                         from '../../../../../theme/components/studies/gauge/gauge.tsx'
 import { frames, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
 
@@ -36,6 +37,10 @@ describe('the air under the sensors', () => {
     const [cold, warm] = widget.find('path.pen-rule').attributes('d')!.match(/[\d.]+/gu)!.slice(1).map(Number)
     await new DOMWrapper(chip.element).trigger('pointerdown', { button: 0, clientX: 344, clientY: (cold! + warm!) / 2 + 20, pointerId: 1 })
     expect([chip.attributes('aria-valuetext'), widget.text().match(/reads true/gu)]).toStrictEqual(['20 degrees Celsius', ['reads true', 'reads true']])
+  })
+
+  test('takes sound at 337.868 m/s through air at 20 °C', () => {
+    expect(speed(20)).toBeCloseTo(337.868, 3)
   })
 
   test('sends the sound’s fronts down and back as the drawing plays', async () => {

@@ -2,6 +2,7 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
+import { Tides, framed }                    from '../../../../../theme/components/studies/water/tide.tsx'
 import { VanDeCasteele }                    from '../../../../../theme/components/studies/water/water.tsx'
 import { frames, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
 
@@ -49,6 +50,19 @@ describe('the two tides', () => {
     const { taller } = shown()
     await new DOMWrapper(taller.element).trigger('pointerdown', { button: 0, clientX: 300, clientY: 0, pointerId: 1 })
     expect(taller.attributes('aria-valuetext')).toBe('The pixels’ tide stands 60 percent taller')
+  })
+})
+
+describe('a pair of tides', () => {
+  test('stands the pixels’ tide taller and later than the gauge’s, the gap the one less the other', () => {
+    const tides = new Tides(0.3, 0.2)
+    expect(tides.pixels(Math.PI / 4)).toBeCloseTo(0.718, 3)
+    expect(tides.gap(Math.PI / 4)).toBeCloseTo(0.011, 3)
+  })
+
+  test('opens the rising arm at the gauge’s low water, the gap across and the gauge’s level up', () => {
+    const frame = framed(0, 0, 240, 244, 1.2)
+    expect(new Tides(0.3).arm(true, frame).split(' ').slice(0, 2)).toStrictEqual(['M90', '222'])
   })
 })
 

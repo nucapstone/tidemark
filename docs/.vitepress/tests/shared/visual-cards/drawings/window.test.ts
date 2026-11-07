@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { search }    from '../../../../lib/shared/visual-cards/drawings/pass.ts'
+import { contextOf } from '../../../../lib/shared/visual-cards/frame/kit.ts'
+import { KIT }       from '../../../common/preview/preview.ts'
+
+describe('the window’s card', () => {
+  it('sets the positions read to find the window against those across the pass', () => {
+    const context = contextOf(KIT)
+    const words   = vi.spyOn(context.letters, 'words')
+    search([0, 0, 800, 600], context)
+    expect(words.mock.calls.map(([content]) => content)).toStrictEqual(expect.arrayContaining([
+      'About 0.2 MB',
+      'Read to find pass 285’s window',
+      'Against about 2.3 MB across the whole pass',
+      'Positions read',
+      'Positions across the pass'
+    ]))
+  })
+
+  it('boxes the window rather than the run, 164 km of the 410 drawn', () => {
+    const drawn = search([0, 0, 800, 600], contextOf(KIT))
+    expect(drawn).toMatch(/<rect[^>]*stroke-width="2\.4"[^>]*width="320"|<rect[^>]*width="320"[^>]*stroke-width="2\.4"/u)
+  })
+
+  it('circles each gauge at 52 km, not at the reach', () => {
+    const clip = search([0, 0, 800, 600], contextOf(KIT)).match(/<clipPath.*?<\/clipPath>/u)![0]
+    expect(new Set(clip.match(/ r="[\d.]+"/gu))).toStrictEqual(new Set([' r="101.5"']))
+  })
+})

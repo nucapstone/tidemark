@@ -28,13 +28,13 @@ interface Changed {
 /**
  * What the reader can say changed since the first run, each with the keyed
  * steps it reaches: a setting enters the key of each step reading the
- * settings, new passes reach every step built on the parts, and the key covers
- * every Python file of the package.
+ * settings, new passes reach every step built on the parts or the samples, and
+ * the key covers every Python file of the package.
  */
 const CHOICES: readonly Changed[] = [
   { name: 'Nothing', reaches: new Set() },
-  { name: 'A setting', reaches: new Set(['heights', 'selection']) },
-  { name: 'New passes', reaches: analysis.below('parts') },
+  { name: 'A setting', reaches: new Set(['coasts', 'heights', 'selection']) },
+  { name: 'New passes', reaches: new Set([...analysis.below('parts'), ...analysis.below('samples')]) },
   { name: 'A Python file', reaches: new Set(ORDER) }
 ]
 

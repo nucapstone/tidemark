@@ -16,8 +16,8 @@ export interface Row {
 }
 
 /**
- * A cell's markup with every id taken out, since the table keeps its own while
- * it hides.
+ * A cell's markup with every id taken out, since the table on the page keeps
+ * its own.
  */
 function bare(cell: Element | undefined): string {
   const copy = cell?.cloneNode(true) as Element | undefined

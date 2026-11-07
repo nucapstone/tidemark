@@ -3,8 +3,10 @@ import { PAUSES }           from '@tidemark/kit/drawing'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import { Holding }             from '../../../../../theme/components/schedule/lattice/holding.ts'
 import { AnchorLattice }       from '../../../../../theme/components/schedule/lattice/lattice.tsx'
 import * as net                from '../../../../../lib/shared/schedule/reach.ts'
+import type { Place }          from '../../../../../lib/shared/schedule/schedule.ts'
 import { after, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /** The lattice on the page, its pass columns ahead of its place rows. */
@@ -45,6 +47,17 @@ describe('the lattice held', () => {
     const place = [...net.ANCHORS, ...net.TARGETS].find(one => net.reachedOf(one).far.length > 0)!
     await rows.find(row => row.attributes('aria-label')!.startsWith(place.name))!.trigger('click')
     expect(widget.find('.dash-dotted.fill-raised').exists()).toBe(true)
+  })
+})
+
+/** The place of a name, anchor or target. */
+const place = (name: string): Place => [...net.ANCHORS, ...net.TARGETS].find(one => one.name === name)!
+
+describe('a dot in a pass’s column', () => {
+  test('draws an anchor as an anchor and a target as a target on a held target’s pass', () => {
+    const holding = new Holding()
+    holding.reach.picked.value = place('Kennebunkport').station
+    expect([holding.dotOf(place('Portland'), 270), holding.dotOf(place('Scarborough River'), 270)]).toStrictEqual(['anchor', 'on'])
   })
 })
 

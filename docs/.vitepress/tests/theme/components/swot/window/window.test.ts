@@ -3,6 +3,10 @@ import { PAUSES } from '@tidemark/kit/drawing'
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
+import { polygon }            from '@tidemark/kit/drawing'
+
+import { WINDOW }             from '../../../../../lib/shared/schedule/window.ts'
+import { mapDrawingOf, mapOf } from '../../../../../theme/components/swot/window/map.tsx'
 import { phasesOf }           from '../../../../../theme/components/swot/window/parts.ts'
 import { WindowSearch }       from '../../../../../theme/components/swot/window/window.tsx'
 import { after, resizing, test }     from '../../../../common/harness/mounting.ts'
@@ -61,6 +65,14 @@ describe('the search’s key', () => {
 })
 
 describe('the search’s map', () => {
+  test('draws the window where the search finds it, not the run', () => {
+    const mapped = mapOf(688, 500)
+    const { from, left, right, to } = WINDOW
+    const drawn  = mount(() => mapDrawingOf(mapped, phasesOf(1), 'reach'))
+    expect(drawn.find('path[opacity="1"]').attributes('d'))
+      .toBe(polygon([mapped.place(from, -left), mapped.place(to, -left), mapped.place(to, right), mapped.place(from, right)]))
+  })
+
   test('stands taller on a phone', async () => {
     const resize     = resizing()
     const { widget } = shown()

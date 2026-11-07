@@ -3,9 +3,11 @@ import { PAUSES } from '@tidemark/kit/drawing'
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
+import { BUSIEST, OPENING, errorAt } from '../../../../../lib/shared/schedule/swath.ts'
+import { STRIPS }     from '../../../../../theme/components/studies/swath/plan.ts'
 import { SwathShape } from '../../../../../theme/components/studies/swath/swath.tsx'
 import { signed }     from '../../../../../theme/components/studies/swath/switched.tsx'
-import { after, resizing, test } from '../../../../common/harness/mounting.ts'
+import { after, asking, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The line beneath the plan naming the last move, or the gauge pointed at.
@@ -24,7 +26,7 @@ describe('the swath’s line', () => {
   test('names the setting moved and the gauge it moved the most', async () => {
     const widget = mount(SwathShape)
     await widget.find('[data-row="tilt"] [role=slider]').trigger('keydown', { key: 'Home' })
-    expect(said(widget)).toMatch(/^Tilt: most at .+, [+−]\d\.\d\d$/u)
+    expect(said(widget)).toBe('Tilt: most at Rockland Public Landing, −1.42')
   })
 
   test('says no gauge moved where a move changes nothing', async () => {
@@ -64,8 +66,15 @@ describe('the swath’s switches and sliders', () => {
 
   test('drain the strips of their tint once every setting is off', async () => {
     const widget = mount(SwathShape)
+    const tints = () => widget.findAll('path[style*="fill-opacity:"]').map(strip => strip.attributes('style')!.match(/fill-opacity: [\d.]+/u)![0])
+    const lit   = tints()
     await Promise.all(widget.findAll('[role=switch]').map(toggle => toggle.trigger('click')))
-    expect(widget.findAll('[data-switch-root]').map(root => root.attributes('data-state'))).toStrictEqual(['unchecked', 'unchecked', 'unchecked', 'unchecked'])
+    expect([lit.includes('fill-opacity: 0'), new Set(tints())]).toStrictEqual([false, new Set(['fill-opacity: 0'])])
+  })
+
+  test('hatch only the strips where the shape lowers the water', () => {
+    const hatched = mount(SwathShape).findAll('path[fill^="url("]').map(strip => strip.attributes('style')!.includes('opacity: 1'))
+    expect(hatched).toStrictEqual(STRIPS.get(BUSIEST)!.map(({ km }) => errorAt(km, OPENING) < -0.02))
   })
 
   test('take a slider to where a pointer presses it, switching its setting on', async () => {
@@ -84,17 +93,20 @@ describe('the swath’s switches and sliders', () => {
     const slider = widget.find('[data-row="right"] [role=slider]')
     await slider.trigger('keydown', { key: 'ArrowRight' })
     await slider.trigger('keydown', { key: 'ArrowRight' })
-    expect(said(widget)).toMatch(/^Right edge|^[A-Z][a-z ]+: /u)
+    expect(said(widget)).toMatch(/^Right half: most at .+, \+0\.10$/u)
   })
 })
 
 describe('the swath’s plan', () => {
   test('frames the pass pressed on the plan', async () => {
+    await asking('reduce')
     const widget = mount(SwathShape)
+    const box    = (): string | undefined => widget.find('svg[role=img]').attributes('viewBox')
     const tracks = widget.findAll('[data-track]')
     const other  = tracks.find(track => !track.find('.pen-ink').exists())!
+    const opened = box()
     await other.trigger('click')
-    expect(other.find('.pen-ink').exists()).toBe(true)
+    expect([other.find('.pen-ink').exists(), box() === opened]).toStrictEqual([true, false])
   })
 
   test('sets the settings in one column on a phone and two past it', async () => {

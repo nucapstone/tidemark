@@ -83,7 +83,7 @@ export const breaking = (name: string): (VNode | string)[] =>
 export const said = (column: Held): (VNode | string)[] => inline(column.holds, PARTS().code())
 
 /**
- * A holder's columns as a small grid of the table's 31, which marks its well.
+ * A holder's columns as a small grid of the table's own, which marks its well.
  * Each column it holds is drawn filled and the rest as small dots, in the
  * table's own order.
  */

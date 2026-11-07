@@ -47,6 +47,16 @@ describe('the height on record', () => {
 })
 
 describe('the satellite beside the record', () => {
+  test('stays on the water while the record moves off it by half a pixel a millimeter', async () => {
+    await asking('reduce')
+    const { record, tag, widget } = shown()
+    const start  = (): number => Number(record.attributes('d')!.match(/-?[\d.]+/gu)![1])
+    const passes = (): (string | undefined)[] => widget.findAll('circle.stroke-raised').map(pass => pass.attributes('cy'))
+    const [top, landed] = [start(), passes()]
+    await tag.trigger('keydown', { key: 'Home' })
+    expect([start() - top, passes()]).toStrictEqual([21.5, landed])
+  })
+
   test('goes and comes back with its press, the line beneath saying what the record alone shows', async () => {
     const { widget } = shown()
     const press      = widget.find('button')

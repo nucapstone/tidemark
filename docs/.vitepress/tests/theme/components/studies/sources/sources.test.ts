@@ -3,6 +3,7 @@ import { DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }         from 'vue'
 
+import { SHAPES }      from '../../../../../theme/components/studies/sources/shapes.ts'
 import { FourSources } from '../../../../../theme/components/studies/sources/sources.tsx'
 import { Equation }    from '../../../../../theme/components/studies/sources/terms.tsx'
 import { test }        from '../../../../common/harness/mounting.ts'
@@ -65,6 +66,19 @@ describe('the four faders', () => {
   test('draw nothing on the card on a page carrying no table', () => {
     const widget = mount(FourSources, { attachTo: document.body })
     expect(widget.findAll('button').map(tab => tab.text())).toStrictEqual(['', '', '', ''])
+  })
+})
+
+describe('the chart beneath the faders', () => {
+  test('lays the sum flat on the line of no difference with every fader down', async () => {
+    const widget = shown()
+    await widget.findAll('[role=slider]')[3]!.trigger('keydown', { key: 'Home' })
+    const heights = widget.find('svg.tr path.stroke-2\\.5').attributes('d')!.match(/-?[\d.]+/gu)!.filter((_, at) => at % 2 === 1)
+    expect(new Set(heights)).toStrictEqual(new Set(['100']))
+  })
+
+  test('holds the sensor height’s share at one size across every sample', () => {
+    expect(new Set(SHAPES.height)).toStrictEqual(new Set([0.85]))
   })
 })
 

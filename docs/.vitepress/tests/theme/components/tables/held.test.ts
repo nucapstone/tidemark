@@ -4,7 +4,7 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { h }                from 'vue'
 
-import { COLUMNS }                   from '../../../../theme/components/tables/columns.tsx'
+import { COLUMNS, heldBy }           from '../../../../theme/components/tables/columns.tsx'
 import { LevelHeld }                 from '../../../../theme/components/tables/held.tsx'
 import { after, pointing, test }     from '../../../common/harness/mounting.ts'
 
@@ -36,6 +36,11 @@ describe('the levels holding the samples’ columns', () => {
     const sheet = placed()
     await pointing('.tm-key-tile')
     expect([sheet.findAll('.tm-key-lit').length, sheet.findAll('button[class*="opacity"]').length > 0, said(sheet).length > 0]).toStrictEqual([1, true, true])
+  })
+
+  test('read as the Expert source’s only the columns `Held.EXPERT` declares', () => {
+    expect(heldBy('expert').map(column => column.name).toSorted())
+      .toStrictEqual(['dac', 'distance_to_coast', 'load_tide_fes', 'mean_sea_surface_cnescls', 'ocean_tide_fes', 'pole_tide', 'solid_earth_tide'])
   })
 
   test('fold the page’s own table shut beneath the sheet', () => {

@@ -5,6 +5,9 @@ import { describe, expect, vi } from 'vitest'
 import { PassAveraging } from '../../../../../theme/components/studies/averaging/averaging.tsx'
 import { test }          from '../../../../common/harness/mounting.ts'
 
+/** How tall the offset's bracket stands in pixels, negative above the level, with every pass counted. */
+const BRACKET = -42.879
+
 /**
  * The averaging drawing on the page, beside its slider, the track the slider
  * runs along `wide` pixels from the left edge.
@@ -17,6 +20,10 @@ function shown(wide = 400) {
   track.setPointerCapture = () => {}
   return { slider, track: new DOMWrapper(track), widget }
 }
+
+/** The transforms of the scatter's band and of the offset's bracket, in the order the drawing sets them. */
+const scaled = (widget: ReturnType<typeof mount>): string[] =>
+  widget.findAll('g').map(group => group.attributes('style') ?? '').filter(style => style.includes('scaleY'))
 
 describe('the passes averaged', () => {
   test('open on one pass, said in the singular', () => {
@@ -51,5 +58,23 @@ describe('the passes averaged', () => {
     const start = widget.find('.w-104').attributes('style')
     await slider.trigger('keydown', { key: 'End' })
     expect([start, widget.find('.w-104').attributes('style')]).toStrictEqual(['left: 52px;', 'left: 548px;'])
+  })
+})
+
+describe('the scatter and the offset as the passes count', () => {
+  test('the scatter narrows to half its share at 4 passes', async () => {
+    const { slider, widget } = shown()
+    await Promise.all(Array.from({ length: 8 }, () => slider.trigger('keydown', { key: 'ArrowRight' })))
+    expect([slider.attributes('aria-valuetext'), scaled(widget)[0]]).toStrictEqual(['4 passes', expect.stringContaining('scaleY(0.5)')])
+  })
+
+  test('the offset’s bracket stays on the gauge’s level at every count, about the 40 pixels of the offset once every pass is in', async () => {
+    const { slider, widget } = shown()
+    const foot = (): string => scaled(widget)[1]!.match(/translate\([^)]+\)/u)![0]
+    const one  = foot()
+    await slider.trigger('keydown', { key: 'End' })
+    const tall = Number(scaled(widget)[1]!.match(/scaleY\((?<size>[^)]+)\)/u)!.groups!.size) * 100
+    expect(foot()).toBe(one)
+    expect(tall).toBeCloseTo(BRACKET, 3)
   })
 })
