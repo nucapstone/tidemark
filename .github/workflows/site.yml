@@ -112,10 +112,10 @@ jobs:
             name    : 🪟 Served
           - caches  : &browser bun chromium
             command : mise run site:axe -- --project light
-            name    : 🛟 Access Light
+            name    : "☀️ Access: Light"
           - caches  : *browser
             command : mise run site:axe -- --project dark
-            name    : 🛟 Access Dark
+            name    : "🌙 Access: Dark"
           - command : mise run site:weigh
             name    : 🪨 Ballast
 
