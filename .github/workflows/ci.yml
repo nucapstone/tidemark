@@ -35,13 +35,16 @@ jobs:
           - caches  : bun
             command : mise run lock:check
             name    : 🪝 Lockfile
-          - command : mise run repo:audit
+          - caches  : &wheels uv
+            command : mise run repo:audit
             name    : 🦈 Audit
             tools   : &package-tools python uv
-          - command : mise run py:lint
+          - caches  : *wheels
+            command : mise run py:lint
             name    : 🪻 Prose
             tools   : *package-tools
-          - command : mise run py:cover
+          - caches  : *wheels
+            command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
             tools   : *package-tools

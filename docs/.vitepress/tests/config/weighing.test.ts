@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import path             from 'node:path'
 
 import { siteDir }              from '../../lib/shared/site/paths.ts'
 import { built, scan, weighed } from '../common/sandbox/built.ts'
@@ -26,7 +27,7 @@ const hooks = weighed as unknown as {
  * loads on every page, the schedule page, the front page and its layout, the
  * not-found page and the chunk it imports, the ring map's chunk and the chunk
  * it imports, and the schedule's data, and reads back each file the plugin
- * writes under its name.
+ * writes under its name, each JSON file parsed.
  */
 const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<string, unknown> => {
   const emitFile = vi.fn<(file: { fileName: string, source: string }) => void>()
@@ -50,10 +51,15 @@ const emitted = (config: Parameters<typeof hooks.configResolved>[0]): Record<str
   ].map(chunk => [chunk.fileName, { isEntry: false, moduleIds: [], type: 'chunk', ...chunk }] as const)
   hooks.generateBundle.call({ emitFile, environment: { name: 'client' } }, {},
     Object.fromEntries([...chunks, ['style.css', { fileName: 'style.css', type: 'asset' }] as const]))
-  return Object.fromEntries(emitFile.mock.calls.map(([file]) => [file.fileName, JSON.parse(file.source) as unknown]))
+  return Object.fromEntries(emitFile.mock.calls.map(([file]) =>
+    [file.fileName, file.fileName.endsWith('.json') ? JSON.parse(file.source) as unknown : file.source]))
 }
 
 describe('the plugin weighing each visual’s chunks', () => {
+  it('names the commit the checkout holds beside the client’s build', () => {
+    expect(emitted({}).commit).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }))
+  })
+
   it.each([
     { given: undefined,                               kept: 0 },
     { given: { groups: [{ name: 'theme' }] },         kept: 1 }

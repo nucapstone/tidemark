@@ -1,7 +1,22 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "build"
 #MISE depends     = ["site:install"]
-#MISE description = "Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys"
+#MISE description = "Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out"
 #MISE dir         = "docs"
 
-node_modules/.bin/vitepress build "$@"
+if [[ -z "${SITE_BUILT:-}" ]]; then
+  node_modules/.bin/vitepress build "$@"
+  exit
+fi
+
+stamp=.vitepress/dist/commit
+
+[[ -f "$stamp" ]] || { echo "No built site at $stamp" >&2; exit 1; }
+
+built=$(<"$stamp")
+commit=$(git rev-parse HEAD)
+
+[[ "$built" == "$commit" ]] || {
+  echo "The built site comes from $built, not from $commit" >&2
+  exit 1
+}

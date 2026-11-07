@@ -70,16 +70,17 @@ export async function provenance(
   const srcDir  = pagesDir(metaUrl)
   const scan    = await scanned(siteDir(metaUrl))
   const visuals = await rendering(srcDir, md => placedVisuals(md, srcDir, sidebar, scan))
+  const commit  = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
   const facts   = projectFacts(metaUrl)
   return {
     built: {
-      commit     : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+      commit     : commit,
       repository : facts.repository,
       unreleased : unreleasedOf(facts.version),
       visuals    : visuals
     },
     scan    : scan,
-    weighed : weighing(scan, visuals, root)
+    weighed : weighing(scan, visuals, root, commit)
   }
 }
 
