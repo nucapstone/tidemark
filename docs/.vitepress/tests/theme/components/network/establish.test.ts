@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
-import { nextTick }               from 'vue'
+import { h, nextTick }            from 'vue'
+import { renderToString }         from 'vue/server-renderer'
 
 import { faceOf }                           from '../../../../lib/shared/drawing/schemas.ts'
 import * as network                         from '../../../../lib/shared/network/schemas.ts'
 import { EstablishZ }                       from '../../../../theme/components/network/establish.tsx'
 import { optionsIn, pick, pressOn, stepOn } from '../../../common/harness/controls.ts'
+import { overfineIn }                       from '../../../common/harness/markup.ts'
 import { asking, frames, test }             from '../../../common/harness/mounting.ts'
 
 const CHAIN = network.ORBITED
@@ -149,5 +151,9 @@ describe('the water as a reader moves it', () => {
     await stepOn(switched.get('[role="slider"]'), 'Home')
     await switched.setProps({ shown: false })
     expect(barred(switched)).toStrictEqual(['z ', 'd 84%', 'h 16%'])
+  })
+
+  test('renders no coordinate past the places a drawing rounds to', async () => {
+    expect(overfineIn(await renderToString(h(EstablishZ)))).toStrictEqual([])
   })
 })

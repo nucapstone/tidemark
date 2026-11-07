@@ -12,8 +12,7 @@
   --animate-tr-travel : tr-travel var(--tm-time-travel) linear infinite;
 
   @keyframes tr-close {
-    from { scale: 1; }
-    to   { opacity: 0; scale: 0.55; }
+    to { opacity: 0; scale: var(--tm-closed); }
   }
 
   @keyframes tr-round {
@@ -21,8 +20,7 @@
   }
 
   @keyframes tr-spread {
-    from { scale: 1; }
-    to   { opacity: 0; scale: 2.4; }
+    to { opacity: 0; scale: var(--tm-spread); }
   }
 
   @keyframes tr-travel {
@@ -869,6 +867,7 @@
   transform-origin : center;
   vector-effect    : non-scaling-stroke;
   animation        : var(--animate-tr-close);
+  --tm-closed      : var(--tm-scale-55);
 }
 
 @utility tr-numeral {
@@ -910,6 +909,7 @@
   transform-origin : center;
   vector-effect    : non-scaling-stroke;
   animation        : var(--animate-tr-spread);
+  --tm-spread      : var(--tm-scale-240);
 }
 
 @utility tr-rail { @apply pen-faint stroke-mark-rail; }

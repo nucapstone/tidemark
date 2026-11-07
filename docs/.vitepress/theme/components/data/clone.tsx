@@ -1,6 +1,6 @@
 import { Reach, everyValue, inline }             from '@tidemark/kit/chrome'
 import { Stack }                                 from '@tidemark/kit/controls'
-import { flag }                                  from '@tidemark/kit/drawing'
+import { fixed, flag }                           from '@tidemark/kit/drawing'
 import { type UseClipboardReturn, useClipboard } from '@vueuse/core'
 import { tv }                                    from 'tailwind-variants/lite'
 import { useData }                               from 'vitepress'
@@ -138,7 +138,9 @@ const foot = (steps: readonly Step[], stepping: Reach<number>, clipboard: UseCli
       <span
         aria-hidden='true'
         class={PARTS().fill()}
-        style={{ width: `calc((100% - var(--tm-space-8)) * ${(stepping.shown.value + 0.5) / steps.length})` }}
+        style={{
+          width: `calc((100% - var(--tm-space-8)) * ${fixed((stepping.shown.value + 0.5) / steps.length, 4)})`
+        }}
       />
       {steps.map((step, index) => stone(step, index, stepping))}
     </div>

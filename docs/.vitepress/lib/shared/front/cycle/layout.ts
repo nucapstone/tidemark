@@ -1,5 +1,6 @@
 import * as svg from '@tidemark/kit/drawing'
 
+import { SCHEDULE }             from '../../schedule/schemas.ts'
 import type { Plate, Shown }    from './plate.ts'
 import { type Marks, SETTLING } from './schemas.ts'
 
@@ -63,6 +64,14 @@ export class Layout {
    */
   get gap(): number {
     return this.#marks.gap * this.unit * this.shrink
+  }
+
+  /**
+   * The radius of the round target the keyboard's focus stops at over a place,
+   * reaching as far as a pointer does, written to the places a drawing rounds to.
+   */
+  get reach(): string {
+    return svg.fmt(SCHEDULE.ring.reach * this.unit)
   }
 
   /**

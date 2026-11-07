@@ -2,6 +2,8 @@ import { DEGREE, fmt, polygon } from '@tidemark/kit/drawing'
 import { geoMercator, geoPath } from 'd3-geo'
 import type { VNode } from 'vue'
 
+import { opacityOf } from '../../../../lib/shared/drawing/paint.ts'
+
 import { SHORE } from '../../../../lib/shared/gauges/map/coast.ts'
 import { GAUGES, INNER, MIDDLE, PASS, PROBES, RUN, SEARCH, STRETCH, TO_KM, WINDOW, counted } from '../../../../lib/shared/schedule/window.ts'
 import { PARTS, type Phases } from './parts.ts'
@@ -47,10 +49,10 @@ const polygonOf = ({ place }: Mapped, from: number, to: number, a0: number, a1: 
   polygon([place(from, a0), place(to, a0), place(to, a1), place(from, a1)])
 
 /** The mark `mark` draws at each gauge. */
-const atGauges = ({ place }: Mapped, mark: (x: number, y: number) => VNode): VNode[] =>
+const atGauges = ({ place }: Mapped, mark: (x: string, y: string) => VNode): VNode[] =>
   GAUGES.map(gauge => {
     const [x, y] = place(gauge.along, gauge.across)
-    return mark(x, y)
+    return mark(fmt(x), fmt(y))
   })
 
 /**
@@ -69,13 +71,13 @@ export const mapDrawingOf = (mapped: Mapped, { first, second, third }: Phases, r
   return (
     <svg aria-label={`Pass ${SEARCH.moved.pass} on the coast of Maine, the search sweeping up it`} class={PARTS.plate()} height={height} width={width}>
       <defs>
-        <clipPath id={reach}>{atGauges(mapped, (x, y) => <circle cx={x} cy={y} r={SEARCH.near * perKm} />)}</clipPath>
+        <clipPath id={reach}>{atGauges(mapped, (x, y) => <circle cx={x} cy={y} r={fmt(SEARCH.near * perKm)} />)}</clipPath>
       </defs>
       <rect class={PARTS.sea()} height={height} width={width} />
       <path class={PARTS.land()} d={shore} fill-rule='evenodd' />
       <path class={PARTS.swath()} d={polygonOf(mapped, STRETCH.from, STRETCH.to, INNER, SEARCH.outer)} />
       <path class={PARTS.swath()} d={polygonOf(mapped, STRETCH.from, STRETCH.to, -SEARCH.outer, -INNER)} />
-      {atGauges(mapped, (x, y) => <circle class={PARTS.ring()} cx={x} cy={y} opacity={0.45} r={SEARCH.near * perKm} />)}
+      {atGauges(mapped, (x, y) => <circle class={PARTS.ring()} cx={x} cy={y} r={fmt(SEARCH.near * perKm)} />)}
       {second > 0 ? halves.map(d => <path class={PARTS.fill()} d={d} />) : null}
       {second > 0 ? halves.map(d => <path class={PARTS.within()} clip-path={`url(#${reach})`} d={d} />) : null}
       {[-MIDDLE, MIDDLE].map(across => (
@@ -84,7 +86,7 @@ export const mapDrawingOf = (mapped: Mapped, { first, second, third }: Phases, r
           <path class={PARTS.lit()} d={dots(along => counted(along), across)} stroke-linecap='round' />
         </g>
       ))}
-      {third > 0 ? <path class={PARTS.window()} d={polygonOf(mapped, WINDOW.from, WINDOW.to, -WINDOW.left, WINDOW.right)} opacity={third} /> : null}
+      {third > 0 ? <path class={PARTS.window()} d={polygonOf(mapped, WINDOW.from, WINDOW.to, -WINDOW.left, WINDOW.right)} opacity={opacityOf(third)} /> : null}
       {atGauges(mapped, (x, y) => <circle class={PARTS.pin()} cx={x} cy={y} r={3.5} />)}
     </svg>
   )

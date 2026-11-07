@@ -21,7 +21,7 @@ import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-sc
 import * as parties              from '../../../../../theme/components/front/team/parties.ts'
 import { Team }                  from '../../../../../theme/components/front/team/team.tsx'
 import { built }                 from '../../../../common/front/front.ts'
-import { test }                  from '../../../../common/harness/mounting.ts'
+import { overfineOn, test }      from '../../../../common/harness/mounting.ts'
 
 Object.assign(FRONT, built().frontmatter)
 
@@ -174,5 +174,9 @@ describe('a side dealt out after a swap', () => {
     expect(dealt('partners')).not.toContain('var(--tm-pause-swap)')
     await team.get("button[aria-label^='The authors:']").trigger('click')
     expect(dealt('authors')).toContain('var(--tm-pause-swap)')
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(mounted())).toStrictEqual([])
   })
 })

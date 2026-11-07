@@ -8,7 +8,6 @@ import { KEY }                 from '../../../../lib/shared/front/cycle/marks.ts
 import type { Network }        from '../../../../lib/shared/front/cycle/network.ts'
 import type { Named }          from '../../../../lib/shared/front/cycle/plate.ts'
 import { declared }            from '../../../../lib/shared/identity/palette.ts'
-import { SCHEDULE }            from '../../../../lib/shared/schedule/schemas.ts'
 
 /**
  * The key in the plate's lower right corner, over open water, on the plate's
@@ -52,7 +51,7 @@ export const Targets = defineComponent({
             cy={cy}
             data-station={place.station}
             key={place.station}
-            r={SCHEDULE.ring.reach * props.layout.unit}
+            r={props.layout.reach}
             role='button'
             tabindex={0}
           />

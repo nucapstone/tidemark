@@ -41,7 +41,9 @@ function at([east, north]: svg.Point, radius: number): svg.Point {
  * outlined in the ink and left unfilled where the reduction drops it.
  */
 function sampled(sample: pass.Sample, keep: boolean, reduced: pass.Reduced, radius: number): VNode {
-  const fill     = keep ? { style: { fill: shaded(sample.height, reduced) } } : { class: PARTS.dropped() }
+  const fill     = keep
+    ? { style: { fill: shaded(sample.height, reduced) } }
+    : { 'class': PARTS.dropped(), 'data-dropped': '' }
   const [cx, cy] = at([sample.east, sample.north], radius)
   return Math.abs(sample.cross) > pass.PASS.edge
     ? <circle cx={svg.fmt(cx)} cy={svg.fmt(cy)} r={HEIGHTS.grid.dot} {...fill} />

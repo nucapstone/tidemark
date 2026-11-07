@@ -1,4 +1,5 @@
 import { Grip, leftAt } from '@tidemark/kit/controls'
+import { fixed }        from '@tidemark/kit/drawing'
 import { tv }           from 'tailwind-variants/lite'
 import { type PropType, type VNode, computed, defineComponent, ref } from 'vue'
 
@@ -108,7 +109,7 @@ function ring(ringed: calendar.Ringed, reach: (look: schedule.Look) => void): VN
  * strip, drawn on a plate stretched to the strip's size.
  */
 function ticks(looks: readonly schedule.Look[]): VNode {
-  const drawn = looks.filter(look => look.seen).map(look => `M${calendar.along(look.time).toFixed(5)} 0V1`)
+  const drawn = looks.filter(look => look.seen).map(look => `M${fixed(calendar.along(look.time), 5)} 0V1`)
   return (
     <svg aria-hidden='true' class={PARTS.ticks()} preserveAspectRatio='none' viewBox='0 0 1 1'>
       <path class={PARTS.tick()} d={drawn.join('')} />

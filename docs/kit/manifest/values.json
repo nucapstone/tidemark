@@ -49,7 +49,7 @@
         0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
     ],
 
-    "enlargements" : [15, 40, 50, 100, 108, 110, 125, 130, 170],
+    "enlargements" : [0, 15, 40, 50, 55, 100, 108, 110, 125, 130, 170, 240],
     "fits"         : {"sample": {"share": 4.6, "size": 27}},
     "glide"        : [0.32, 0.72, 0, 1],
 
@@ -469,6 +469,7 @@
         "ruled":
             "0 0 0 var(--tm-stroke-1) var(--tm-hue), inset 0 0 0 var(--tm-stroke-1) var(--tm-hue)",
 
+        "scale-0"         : "0%",
         "scale-100"       : "100%",
         "scale-108"       : "108%",
         "scale-110"       : "110%",
@@ -476,8 +477,10 @@
         "scale-130"       : "130%",
         "scale-15"        : "15%",
         "scale-170"       : "170%",
+        "scale-240"       : "240%",
         "scale-40"        : "40%",
         "scale-50"        : "50%",
+        "scale-55"        : "55%",
         "schedule-chip"   : "calc(var(--tm-schedule-side) - 2 * var(--tm-space-14))",
         "schedule-side"   : "256px",
         "sea"             : "min(42%, 236px)",
@@ -655,6 +658,13 @@
         "space-92.8"   : "92.8px",
         "space-96"     : "96px",
         "spotlight"    : "0 0 0 var(--tm-flood) rgb(0 0 0 / 0.34)",
+        "stack-0"      : "0",
+        "stack-1"      : "1",
+        "stack-10"     : "10",
+        "stack-2"      : "2",
+        "stack-3"      : "3",
+        "stack-4"      : "4",
+        "stack-5"      : "5",
         "station-card" : "min(320px, calc(100vw - 24px))",
         "step-card"    : "min(344px, calc(100vw - 24px))",
 
@@ -920,6 +930,8 @@
         168, 170, 176, 204, 240, 304, 368,
         480, 544, 688, 704, 736, 912, 1280
     ],
+
+    "stacks": [0, 1, 2, 3, 4, 5, 10],
 
     "strokes": [
         0.75, 0.9, 1, 1.1, 1.15, 1.2, 1.25, 1.3,

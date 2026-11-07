@@ -75,8 +75,7 @@ describe('the frame for a place pointed at', () => {
     expect(inked(frame.dots).filter(([, opacity]) => opacity === undefined))
       .toStrictEqual([[POINTED.station, undefined]])
     const others = inked(frame.rings).filter(([station]) => station !== POINTED.station)
-    expect(new Set(others.map(([, opacity]) => opacity)))
-      .toStrictEqual(new Set([String(schemas.SETTLING.marks.dim)]))
+    expect(new Set(others.map(([, opacity]) => opacity))).toStrictEqual(new Set(['var(--tm-opacity-22)']))
   })
 
   it('draws every ring settled, holding the cycle it was running, and says what the card says of the place', () => {

@@ -40,14 +40,14 @@ export const WrongHeight = defineComponent({
             <svg aria-label='A gauge at the end of its record, its height on record above its sensor, and its record reading high above the water by the same amount at its foot and at every satellite pass' class={LOOK.drawing()} ref={drawing} role='group' viewBox={`0 0 ${across} ${down}`}>
               {legend(left, 26, on.value, narrow.value ? 0 : gap)}
 
-              <rect class='veil-toronto-shown/20 stroke-none' height={down - water} width={across - right - 8} x={right + 8} y={water} />
+              <rect {...svg.formatted({ height: down - water, width: across - right - 8, x: right + 8, y: water })} class='veil-toronto-shown/20 stroke-none' />
               <path class='pen-toronto-shown stroke-1.5' d={svg.level(water, right + 8, across)} />
               <rect class='fill-sunken stroke-rule stroke-1' height={down - sensor + 60} width={10} x={pile - 5} y={sensor - 60} />
               <rect class='fill-ink' height={10} rx={2} width={22} x={pile - 11} y={sensor - 5} />
               <text class={LOOK.label()} text-anchor='end' x={pile - 18} y={sensor + 18}>Sensor</text>
 
               <path class='pen-ube-shown stroke-2' d={svg.level(record, pile - 14, pile + 14)} />
-              <text class={[LOOK.label(), 'fill-ube-text']} text-anchor='end' x={pile - 18} y={record - 8}>On record</text>
+              <text class={[LOOK.label(), 'fill-ube-text']} text-anchor='end' x={pile - 18} y={svg.fmt(record - 8)}>On record</text>
               {handle(tag, [pile, record], 'stroke-ube-shown', 'down')}
 
               {recordLine(grip, line.value)}

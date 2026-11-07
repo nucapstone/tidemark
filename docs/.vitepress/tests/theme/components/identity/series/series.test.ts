@@ -3,10 +3,10 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import * as palette     from '../../../../../lib/shared/identity/palette.ts'
-import { WIDGETS }      from '../../../../../lib/shared/identity/schemas.ts'
-import { Series }       from '../../../../../theme/components/identity/series/series.tsx'
-import { asking, test } from '../../../../common/harness/mounting.ts'
+import * as palette                 from '../../../../../lib/shared/identity/palette.ts'
+import { WIDGETS }                  from '../../../../../lib/shared/identity/schemas.ts'
+import { Series }                   from '../../../../../theme/components/identity/series/series.tsx'
+import { asking, overfineOn, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * How much of the first series' line the full chart shows, from the dash
@@ -112,6 +112,15 @@ describe('the nib partway along a line', () => {
   })
 })
 
+describe('the nib partway along a line', () => {
+  test('writes no coordinate past the places a drawing rounds to while the pen is partway', async () => {
+    const widget = mount(Series)
+    await widget.find('[role=switch]').trigger('click')
+    await framed(WIDGETS.series.lift / 2)
+    expect(overfineOn(widget)).toStrictEqual([])
+  })
+})
+
 describe('drawing every line again', () => {
   test('draws every line shown again one after another, in the series order', async () => {
     const widget = mount(Series)
@@ -123,5 +132,9 @@ describe('drawing every line again', () => {
     await vi.advanceTimersByTimeAsync(WIDGETS.series.again)
     expect(widget.findAll('circle').map(nib => nib.classes('opacity-100')))
       .toStrictEqual([true, false, true, false, false, false, false])
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(mount(Series))).toStrictEqual([])
   })
 })

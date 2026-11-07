@@ -1,3 +1,4 @@
+import { fmt }                      from '@tidemark/kit/drawing'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CRAFT }       from '../../../../lib/shared/front/aloft/aloft.ts'
@@ -18,13 +19,21 @@ const FLYING  = new Cycle(NETWORK, NETWORK.flights[0]!.day + SPEC.burst.days / 2
 const [FIRST, SECOND] = NETWORK.flights as [Network['flights'][number], Network['flights'][number]]
 
 /**
+ * The share an opacity attribute reads, on a declared step or written out.
+ */
+const shareOf = (written: string): number => {
+  const [, step] = /--tm-opacity-(\d+)/u.exec(written) ?? []
+  return step === undefined ? Number(written) : Number(step) / 100
+}
+
+/**
  * Each pass's pin as the ruler draws it at a moment, by the pass's number.
  */
 const pins = (drawn: string): Map<string, { lit: number, x: number, y: number }> => new Map(
   markup.elementsIn(drawn).filter(({ node }) => markup.attributeOf(node, 'data-pass')).map(({ node }) => {
     const pin = node.children.find(child => 'tag' in child && child.tag === 'circle')! as typeof node
     return [markup.attributeOf(node, 'data-pass')!, {
-      lit : Number(markup.attributeOf(pin, 'fill-opacity')),
+      lit : shareOf(markup.attributeOf(pin, 'fill-opacity')!),
       x   : Number(markup.attributeOf(pin, 'cx')),
       y   : Number(markup.attributeOf(pin, 'cy'))
     }]
@@ -105,6 +114,16 @@ describe('the ruler’s days', () => {
 })
 
 describe('the ruler at each moment', () => {
+  it.each([
+    { moment: {},                            standing: 'at rest' },
+    { moment: { pointed: NETWORK.most[0]! }, standing: 'with a place pointed at' }
+  ])('stands its stems, pins, and numbers on declared opacities $standing', ({ moment }) => {
+    const written = markup.elementsIn(RULER.marks(moment)).flatMap(({ node }) =>
+      node.props.filter(prop => prop.name.endsWith('opacity')).map(prop => markup.attributeOf(node, prop.name)!))
+    expect(written.length).toBeGreaterThan(0)
+    expect(written.filter(one => !one.startsWith('var(--tm-opacity-'))).toStrictEqual([])
+  })
+
   it('lights every pin alike while nothing moves', () => {
     expect(new Set([...pins(RULER.marks({})).values()].map(pin => pin.lit)))
       .toStrictEqual(new Set([SPEC.lit.rest]))
@@ -207,11 +226,11 @@ describe('the marks the widget keeps', () => {
     expect(drawn[0]).not.toBe(drawn[1])
   })
 
-  it('stands a pass’s line on its pin, lane included', () => {
+  it('stands a pass’s line on its pin, lane included, its dot written to the places a drawing rounds to', () => {
     const { dot, group } = RULER.pins({ cycle: FLYING })[0]!
     const [x, y]         = RULER.pin(NETWORK.flight(Number(group['data-pass'])))
     const lane           = Number(/translate\(0 (?<lane>[\d.]+)\)/u.exec(String(RULER.held.transform))?.groups?.lane)
-    expect([x, y - lane]).toStrictEqual([dot.cx, dot.cy])
+    expect([x, y - lane].map(fmt)).toStrictEqual([dot.cx, dot.cy])
   })
 
   it('bursts a ring from a pass only while it flies', () => {

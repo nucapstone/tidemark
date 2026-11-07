@@ -10,12 +10,12 @@ export const bracket = (x: number, from: number, to: number, words: string): VNo
   const [top, low] = [Math.min(from, to), Math.max(from, to)]
   return (
     <g class='pointer-events-none'>
-      <path class='pen-ube-shown stroke-1.5' d={`${svg.plumb(x, top, low)} M${x - 5} ${top} H${x + 5} M${x - 5} ${low} H${x + 5}`} />
+      <path class='pen-ube-shown stroke-1.5' d={[svg.plumb(x, top, low), svg.level(top, x - 5, x + 5), svg.level(low, x - 5, x + 5)].join(' ')} />
       <text
         class='fill-ink font-numerals text-13 font-600 tabular-nums uppercase tracking-0.1'
         dy='0.35em'
-        x={x + 10}
-        y={(top + low) / 2}
+        x={svg.fmt(x + 10)}
+        y={svg.fmt((top + low) / 2)}
       >{words}</text>
     </g>
   )

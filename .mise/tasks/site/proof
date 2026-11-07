@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "proof"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, an opacity, a curve, or a color no declared value supplies"
+#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, the built sheet and every style a page sets for a length, a time, an opacity, a curve, a color, a scale, or a stacking order no declared value supplies, every opacity a page writes flat, and every coordinate written past the places a drawing rounds to"
 #MISE dir         = "docs"
 
 node --input-type=module <<'NODE'
@@ -10,9 +10,10 @@ import { join }                   from "node:path"
 
 import { PLATE_MARK, SLOTS, slotted } from "./.vitepress/lib/shared/drawing/paint.ts"
 import { declaredIn }                 from "./.vitepress/tests/common/sheet/declared.ts"
+import { flatOpacitiesIn }            from "./.vitepress/tests/common/sheet/opacities.ts"
 import { Sheet }                      from "./.vitepress/tests/common/sheet/sheet.ts"
 import {
-  HIGHLIGHTED, elementsIn, figured, marksIn, nested, styledIn, stylesIn
+  HIGHLIGHTED, elementsIn, figured, marksIn, nested, overfineIn, styledIn, stylesIn
 } from "./.vitepress/tests/common/harness/markup.ts"
 
 const under = (suffix) => globSync(`**/*${suffix}`, { cwd: ".vitepress/dist" })
@@ -26,6 +27,8 @@ const styled  = pages.flatMap((page) => styledIn(page)).flatMap(declaredIn).filt
   .flatMap((declared) => declared.written)
 const tinted  = pages.flatMap((page) => styledIn(page, [HIGHLIGHTED])).flatMap(declaredIn)
   .flatMap((declared) => declared.tints)
+const flat    = pages.flatMap(flatOpacitiesIn)
+const fine    = pages.flatMap(overfineIn)
 
 const painted = sheet.classes
 const carried = new Set(
@@ -56,6 +59,12 @@ if (written.length > 0) {
 if (styled.length + tinted.length > 0) {
   faults.push("a page's style attribute writes " + [...new Set([...styled, ...tinted])].join(", ") + ", which no --tm-* value supplies")
 }
+if (flat.length > 0) {
+  faults.push("a page writes the flat opacity " + [...new Set(flat)].join(", ") + ", which no --tm-* value supplies")
+}
+if (fine.length > 0) {
+  faults.push("a page writes the unrounded coordinate " + [...new Set(fine)].join(", "))
+}
 if (pages.some((page) => elementsIn(page).some(figured))) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")
 }
@@ -68,5 +77,5 @@ if (faults.length > 0) {
   process.exit(1)
 }
 
-console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, and every length, time, opacity, curve, and color read from a declared value.")
+console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, every length, time, opacity, curve, color, scale, and stacking order read from a declared value, and every coordinate rounded.")
 NODE

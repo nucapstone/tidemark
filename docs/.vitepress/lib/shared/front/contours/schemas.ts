@@ -18,7 +18,7 @@ export interface Depths {
   drift   : { height: number, lean: number, rate: number }
   fps     : number
   height  : number
-  ink     : { fade: number, lead: Ink, rest: Ink }
+  ink     : { fades: readonly number[], lead: Ink, rest: Omit<Ink, 'opacity'> }
   lag     : Along
   lines   : number
   opening : number
@@ -63,9 +63,9 @@ export const DEPTHS: Depths = {
   swell   : [30, -1.3],
 
   ink: {
-    fade : 0.025,
-    lead : { opacity: 0.36, stroke: 'link', width: 2.4 },
-    rest : { opacity: 0.26, stroke: 'toronto-pale', width: 1.3 }
+    fades : [0.26, 0.22, 0.2, 0.18],
+    lead  : { opacity: 0.35, stroke: 'link', width: 2.4 },
+    rest  : { stroke: 'toronto-pale', width: 1.3 }
   },
 
   ripples: [

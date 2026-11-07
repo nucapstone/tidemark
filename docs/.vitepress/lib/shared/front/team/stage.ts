@@ -212,9 +212,9 @@ export class Stage {
     const [across, down] = this.#laptop.box
     const [narrow, deep] = this.#phone.box
     return {
-      '--tm-narrow-aspect' : narrow / deep,
+      '--tm-narrow-aspect' : Number(svg.fixed(narrow / deep, 4)),
       '--tm-narrow-widest' : this.#roll.narrow.widest,
-      '--tm-wide-aspect'   : across / down,
+      '--tm-wide-aspect'   : Number(svg.fixed(across / down, 4)),
       '--tm-wide-widest'   : across
     }
   }

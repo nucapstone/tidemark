@@ -112,7 +112,7 @@
   @keyframes look-rings {
     from {
       opacity : var(--tm-opacity-90);
-      scale   : 1;
+      scale   : var(--tm-scale-100);
     }
 
     to {
