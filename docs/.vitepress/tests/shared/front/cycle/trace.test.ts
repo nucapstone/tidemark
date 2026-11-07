@@ -112,6 +112,20 @@ describe('the tail of the line', () => {
   })
 })
 
+describe('the dashes of the line', () => {
+  it.each([
+    { gap: 3, measure: 1, name: 'shares of itself' },
+    { gap: 3 * WHOLE, measure: WHOLE, name: 'its own length' }
+  ])('counts its dashes in $name', ({ gap, measure }) => {
+    const age            = draw / 2
+    const attributes     = LINE.at(age, 0, measure)
+    const [length, rest] = String(attributes['stroke-dasharray']).split(' ').map(Number)
+    expect(length).toBeCloseTo((LINE.reach(age) - Math.min(BOW, LINE.reach(age - trail))) * measure / WHOLE, 2)
+    expect(rest).toBeCloseTo(gap, 0)
+    expect(Number(attributes['stroke-dashoffset'])).toBeCloseTo(-Math.min(BOW, LINE.reach(age - trail)) * measure / WHOLE, 2)
+  })
+})
+
 describe('the path of the line', () => {
   it.each([
     { center: [100, 50], from: [200, 300], name: 'up and across', near: 110 },

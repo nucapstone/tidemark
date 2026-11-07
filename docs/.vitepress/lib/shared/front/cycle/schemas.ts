@@ -90,19 +90,14 @@ export interface Marks {
 }
 
 /**
- * How each ring settles on its gauge. It drifts in from `drift` radii beyond
- * its own over `arrive` days and takes its full ink `ink` times as fast as it
- * lands. The cycle's close carries each ring out by `carry` radii beyond its
- * own as it fades over `leave` days, the rings leaving one after another over
- * the close's first `stagger` days in the order they landed, so the close runs
- * the cycle's last `leave` and `stagger` days and the last frame of a lap runs
- * on into the first of the next.
+ * How the cycle's close takes each ring off its gauge, carrying it out by
+ * `carry` radii beyond its own as it fades over `leave` days, the rings leaving
+ * one after another over the close's first `stagger` days in the order they
+ * landed, so the close runs the cycle's last `leave` and `stagger` days and the
+ * last frame of a lap runs on into the first of the next.
  */
 interface Rings {
-  arrive  : number
   carry   : number
-  drift   : number
-  ink     : number
   leave   : number
   stagger : number
 }
@@ -188,7 +183,7 @@ export const SETTLING: Settling = {
   clock : { fps: 30, hurry: 3.2, quiet: 1.8, speed: 1.6 },
   front : { lead: 0.55, spread: 1.4 },
   plate : { height: 400, pad: 26, reach: 60, tall: 340, thin: 0.9, width: 640 },
-  rings : { arrive: 1.4, carry: 1.3, drift: 0.5, ink: 1.2, leave: 1.1, stagger: 2.2 },
+  rings : { carry: 1.3, leave: 1.1, stagger: 2.2 },
   trace : { draw: 0.7, inking: 0.45, lead: 1.1, ringed: 1.15, trail: 0.28, weight: 2 },
 
   card: {

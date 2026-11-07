@@ -69,22 +69,38 @@ export class Trace {
   }
 
   /**
-   * What the line's path carries `age` days from the ring's landing, `leave` of
-   * the way through being carried off by the cycle's close.
+   * How far the stroke stands from the hue it sets off in to the ring's ink,
+   * `age` days from the ring's landing, one once it has taken the ring's ink.
    */
-  at(age: number, leave: number): svg.Attributes {
-    const { inking, trail } = this.#spec
+  ink(age: number): number {
+    const { inking } = this.#spec
+    return svg.smoothstep((this.run(age) - inking) / (1 - inking))
+  }
+
+  /**
+   * What the line's path carries `age` days from the ring's landing, `leave` of
+   * the way through being carried off by the cycle's close, its dashes counted
+   * where the whole path measures `measure`.
+   */
+  at(age: number, leave: number, measure = 1): svg.Attributes {
     const head  = this.reach(age)
-    const tail  = Math.min(this.#length, this.reach(age - trail))
-    const whole = this.#length + this.#round
+    const tail  = Math.min(this.#length, this.reach(age - this.#spec.trail))
+    const share = measure / this.whole
     return {
       'd'                 : this.#path,
       'opacity'           : svg.fixed(1 - leave, 3),
-      'stroke-dasharray'  : `${svg.fixed((head - tail) / whole, 5)} 3`,
-      'stroke-dashoffset' : svg.fixed(-tail / whole, 5),
+      'stroke-dasharray'  : `${svg.fixed((head - tail) * share, 5)} ${svg.fmt(3 * measure)}`,
+      'stroke-dashoffset' : svg.fixed(-tail * share, 5),
       'stroke-width'      : svg.fixed(this.width(age), 3),
-      'style'             : `--tm-trace-ink: ${svg.percent(svg.smoothstep((this.run(age) - inking) / (1 - inking)))}`
+      'style'             : `--tm-trace-ink: ${svg.percent(this.ink(age))}`
     }
+  }
+
+  /**
+   * How long the whole path runs, from the pin around the ring.
+   */
+  get whole(): number {
+    return this.#length + this.#round
   }
 
   /**

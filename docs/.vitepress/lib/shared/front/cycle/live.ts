@@ -2,6 +2,7 @@ import * as svg from '@tidemark/kit/drawing'
 
 import { of }                 from '../../drawing/paint.ts'
 import type { Shone, Swaths } from '../aloft/swaths.ts'
+import type { Flight }        from './flight.ts'
 import type { Frame }         from './frame.ts'
 import type { Named }         from './plate.ts'
 import type { Ruler }         from './ruler.ts'
@@ -23,6 +24,19 @@ export interface Standing {
 }
 
 /**
+ * A line running at one moment: the line itself, how far it stands from its
+ * ring's landing and through the cycle's close, the mark's key, and the way its
+ * pass flies.
+ */
+export interface Running {
+  age   : number
+  key   : string
+  leave : number
+  line  : Trace
+  way   : Flight['way']
+}
+
+/**
  * One frame as the widget keeps it on the page, where every mark that moves
  * stands from frame to frame as its attributes, and only what stands still is
  * set as one drawing.
@@ -40,22 +54,17 @@ export class Live {
    * off as the cycle closes.
    */
   get rings(): svg.Attributes[] {
-    const { layout, lighting: { cycle }, network: { plate }, spec: { rings, trace } } = this.frame
-    return cycle.landed.flatMap(ring => {
-      if (ring.age < trace.draw) return []
-      const leave   = cycle.leaving(ring.landing)
-      const opacity = 1 - leave
-      if (opacity <= 0.005) return []
+    const { network: { plate }, standing } = this.frame
+    return standing.map(({ opacity, radius, ring }) => {
       const [cx, cy] = plate.written(ring.place)
-      return [{
-        ...this.frame.marked(ring.place),
+      return Object.assign(this.frame.marked(ring.place), {
         'class'          : of('pass-ring'),
         'cx'             : cx,
         'cy'             : cy,
         'key'            : `${ring.number}-${ring.place.station}`,
-        'r'              : svg.fixed(layout.ring(ring.order) * (1 + rings.carry * leave), 2),
+        'r'              : svg.fixed(radius, 2),
         'stroke-opacity' : svg.fixed(opacity, 3)
-      }]
+      })
     })
   }
 
@@ -94,23 +103,34 @@ export class Live {
 
   /**
    * The line each pass runs at this moment from its pin on `ruler` to each ring
-   * it lands, as the attributes of each, where the widget's parts stand as
-   * `stood` measures them, or nothing where the cycle is not running.
+   * it lands, where the widget's parts stand as `stood` measures them, or nothing
+   * where the cycle is not running.
    */
-  traces(ruler: Ruler, stood: Stood): svg.Attributes[] {
+  lines(ruler: Ruler, stood: Stood): Running[] {
     const { layout, network, running, spec: { rings, trace } } = this.frame
     return (running?.running ?? []).flatMap(({ age, leave, ring }) => {
       if (leave >= 0.995) return []
-      const flight  = network.flight(ring.number)
-      const [x, y]  = network.plate.written(ring.place).map(Number)
-      const radius  = stood.scale * Number(svg.fixed(layout.ring(ring.order) * (1 + rings.carry * leave), 2))
-      const line    = new Trace(stood.ruled(ruler.pin(flight)), stood.plated([x!, y!]), radius, trace)
+      const flight = network.flight(ring.number)
+      const [x, y] = network.plate.written(ring.place).map(Number)
+      const radius = stood.scale * Number(svg.fixed(layout.ring(ring.order) * (1 + rings.carry * leave), 2))
       return [{
-        ...line.at(age, leave),
-        class : `${of('cycle-trace')} ${of(`cycle-trace-${flight.way}`)}`,
-        key   : `${ring.number}-${ring.place.station}`
+        age,
+        key  : `${ring.number}-${ring.place.station}`,
+        leave,
+        line : new Trace(stood.ruled(ruler.pin(flight)), stood.plated([x!, y!]), radius, trace),
+        way  : flight.way
       }]
     })
+  }
+
+  /**
+   * The lines running at this moment, as the attributes the widget keeps each by.
+   */
+  traces(ruler: Ruler, stood: Stood): svg.Attributes[] {
+    return this.lines(ruler, stood).map(({ age, key, leave, line, way }) => Object.assign(line.at(age, leave), {
+      class : `${of('cycle-trace')} ${of(`cycle-trace-${way}`)}`,
+      key
+    }))
   }
 
   /**

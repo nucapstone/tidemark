@@ -1,4 +1,4 @@
-import { fixed, smoothstep }    from '@tidemark/kit/drawing'
+import { fixed }                from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { Cycle }                           from '../../../../lib/shared/front/cycle/cycle.ts'
@@ -12,7 +12,8 @@ import * as markup                         from '../../../common/harness/markup.
 const RULER                         = new Ruler(NETWORK, 640)
 const FIRST                         = NETWORK.flights[0]!
 const POINTED                       = NETWORK.most[0]!
-const { arrive, carry, ink, leave } = schemas.SETTLING.rings
+const { carry, leave } = schemas.SETTLING.rings
+const { draw }         = schemas.SETTLING.trace
 /**
  * The first ring the cycle lands, on a place no earlier ring has reached.
  */
@@ -99,15 +100,16 @@ describe('the frame for a place the keyboard’s focus holds', () => {
 })
 
 describe('a ring as the cycle runs', () => {
-  it('draws a ring as it lands wider and fainter than it settles', () => {
-    const landing = ringReadings(RING.landing + 0.2)
-    const settled = ringReadings(RING.landing + arrive)
-    expect(landing[0]).toBeGreaterThan(settled[0]!)
-    expect(landing[1]).toBeLessThan(settled[1]!)
+  it.each([
+    { after: 0, stands: false },
+    { after: draw - 0.01, stands: false },
+    { after: draw, stands: true }
+  ])('stands a ring $after days past its landing only once its line has closed it: $stands', ({ after, stands }) => {
+    expect(flownAt(RING.landing + after).standing.map(({ ring }) => ring.place).includes(RING.place)).toBe(stands)
   })
 
-  it('inks a ring in faster than it drifts in, partway through its arrival', () => {
-    expect(ringReadings(RING.landing + arrive / 2)[1]).toBe(Number(fixed(smoothstep(ink / 2), 3)))
+  it('stands a ring at its own radius and full ink, with no drift, once its line has closed it', () => {
+    expect(ringReadings(RING.landing + draw)).toStrictEqual([Number(fixed(LAYOUT.ring(RING.order), 2)), 1])
   })
 
   it('carries a settled ring out past its own radius halfway through the close', () => {

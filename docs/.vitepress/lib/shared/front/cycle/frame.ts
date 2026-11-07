@@ -34,6 +34,15 @@ export interface Lighting {
 }
 
 /**
+ * A ring standing on the plate at one moment, its ink and its radius.
+ */
+export interface Stands {
+  opacity : number
+  radius  : number
+  ring    : Ring
+}
+
+/**
  * One frame of the network's cycle, laid out as `layout` measures the widget,
  * with every mark it draws over the plate, the ground and the half swaths the
  * ruler's playhead lays there, the ruler's marks, and what the card says. A
@@ -100,18 +109,29 @@ export class Frame {
   }
 
   /**
-   * Every ring landed, each drifting in from wide as it lands and carried off
-   * as the cycle closes.
+   * Every ring landed, each held back until its line has closed it and carried
+   * off as the cycle closes.
    */
   get rings(): string {
-    return this.#cycle.landed.map(ring => {
-      const { lift, opacity } = this.#look(ring)
-      if (opacity <= 0.005) return ''
-      return ringAt(this.network.plate.at(ring.place), this.layout.ring(ring.order) * lift, {
-        ...this.marked(ring.place),
-        'stroke-opacity': svg.fixed(opacity, 3)
-      })
-    }).join('')
+    return this.standing.map(({ opacity, radius, ring }) => ringAt(this.network.plate.at(ring.place), radius, {
+      ...this.marked(ring.place),
+      'stroke-opacity': svg.fixed(opacity, 3)
+    })).join('')
+  }
+
+  /**
+   * Every ring standing at this moment, beside its ink and its radius, a ring
+   * still being drawn by its line held back and one wholly gone left out.
+   */
+  get standing(): Stands[] {
+    const { rings, trace } = this.spec
+    return this.#cycle.landed.flatMap(ring => {
+      if (ring.age < trace.draw) return []
+      const leave   = this.#cycle.leaving(ring.landing)
+      const opacity = 1 - leave
+      if (opacity <= 0.005) return []
+      return [{ opacity, radius: this.layout.ring(ring.order) * (1 + rings.carry * leave), ring }]
+    })
   }
 
   /**
@@ -177,21 +197,6 @@ export class Frame {
    */
   swaths(names: Named): string {
     return this.spec.ruler.playhead.light.swaths(this.lighting, names)
-  }
-
-  /**
-   * How a ring stands `age` days after it lands: drifting in from wide as it
-   * lands, inking in faster than it drifts, and carried off as the cycle
-   * closes.
-   */
-  #look({ age, landing }: Ring): { lift: number, opacity: number } {
-    const spec   = this.spec.rings
-    const landed = Math.min(1, age / spec.arrive)
-    const leave  = this.#cycle.leaving(landing)
-    return {
-      lift    : (1 + spec.drift * (1 - svg.easeOut(landed))) * (1 + spec.carry * leave),
-      opacity : svg.smoothstep(landed * spec.ink) * (1 - leave)
-    }
   }
 
   /**
