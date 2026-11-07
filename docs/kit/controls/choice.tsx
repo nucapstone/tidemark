@@ -1,9 +1,25 @@
 import * as radio                                                                             from '@zag-js/radio-group'
+import { tv }                                                                                 from 'tailwind-variants/lite'
 import { type ComputedRef, type MaybeRefOrGetter, type Ref, type VNode, mergeProps, toValue } from 'vue'
 
 import { clamp }                                from '../drawing/svg.ts'
 import { outOfSight, unlabelled, useConnected } from './machine.ts'
 
+/**
+ * The parts of a row of pills, wrapping where the column runs narrow, each
+ * pill in the small capitals of the quiet ink inside a hairline, the one
+ * picked washed in the tint and set in the link's color.
+ */
+const PILLS = tv({
+  slots: {
+    row: 'flex flex-wrap gap-x-14 gap-y-8',
+
+    pill: [
+      'cursor-pointer rounded-12 border border-rule px-12 py-4 caps text-quiet',
+      'duration-hover data-focus-visible:focus-ring motion-safe:transition-colors on:bg-tint on:text-link'
+    ]
+  }
+})()
 /**
  * How far along the options each arrow key moves a choice.
  */
@@ -67,6 +83,26 @@ export class Choice<T> {
    */
   option(value: T) {
     return this.#api.value.getItemProps({ value: this.#keyOf(value)! })
+  }
+
+  /**
+   * Every option as a pill in one row, read out as the radio group `label`
+   * names, each pill holding its radio beside the words `said` gives it.
+   *
+   * Args:
+   *   label : What the group is read out as.
+   *   said  : The words each option's pill reads.
+   */
+  pills(label: string, said: (value: T) => string): VNode {
+    return (
+      <div {...this.group} aria-label={label} class={PILLS.row()}>
+        {this.#all.map(value =>
+          <label {...this.option(value)} class={PILLS.pill()}>
+            {this.radio(value)}
+            {said(value)}
+          </label>)}
+      </div>
+    )
   }
 
   /**

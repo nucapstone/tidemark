@@ -36,10 +36,10 @@ describe('the pairing drawing\'s readings', () => {
 
   it('fits every reading and SWOT\'s height between the plot\'s top and bottom', () => {
     const y = pairing.yOf()
-    const { above, bottom, top } = pairing.TUNING
+    const { above, bottom, top } = pairing.TUNINGS.wide
     const placed = [...pairing.readingsOf('regular').map(pairing.levelAt), pairing.levelAt(0) + above].map(y)
     expect(Math.min(...placed)).toBeGreaterThan(top)
     expect(Math.max(...placed)).toBeLessThan(bottom)
-    expect(pairing.xOf(-pairing.TUNING.reach)).toBe(pairing.TUNING.left)
+    expect(pairing.xOf(-pairing.TUNINGS.wide.reach)).toBe(pairing.TUNINGS.wide.left)
   })
 })

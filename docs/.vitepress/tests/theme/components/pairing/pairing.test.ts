@@ -5,7 +5,7 @@ import { describe, expect } from 'vitest'
 import * as pairing                  from '../../../../lib/shared/pairing/pairing.ts'
 import { PairingWindow }             from '../../../../theme/components/pairing/pairing.tsx'
 import { optionsIn, pick, pickedIn } from '../../../common/harness/controls.ts'
-import { test }                      from '../../../common/harness/mounting.ts'
+import { resizing, test }            from '../../../common/harness/mounting.ts'
 
 describe('the pairing drawing', () => {
   test('opens on the usual cadence, one point for each reading, the pass paired', () => {
@@ -35,5 +35,14 @@ describe('the pairing drawing', () => {
     const widget = mount(PairingWindow)
     expect(widget.find('[data-part=limit]').text()).toBe(`${pairing.WINDOW} min limit`)
     expect(widget.find('svg').attributes('aria-label')).toBe('Made-up gauge readings around a pass, 6 min apart, within 30, so the pass pairs.')
+  })
+
+  test('draws the narrow layout on a phone with the same readings, ticked once an hour', async () => {
+    const resize = resizing()
+    const narrow = mount(PairingWindow, { attachTo: document.body })
+    await resize(342)
+    expect(narrow.findAll('[data-part=reading]')).toHaveLength(pairing.readingsOf('regular').length)
+    expect(narrow.findAll('svg text').map(label => label.text())).toContain('+60 min')
+    expect(narrow.find('svg').attributes('viewBox')).toMatch(new RegExp(`^0 0 ${pairing.TUNINGS.narrow.width} `, 'u'))
   })
 })

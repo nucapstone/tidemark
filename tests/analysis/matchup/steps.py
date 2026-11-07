@@ -6,7 +6,7 @@ anchor's uncertain mark among it.
 
 from common.matchup import Paired
 from polars         import DataFrame, lit
-from pytest         import approx, mark
+from pytest         import mark
 
 from tidemark.analysis.matchup         import steps
 from tidemark.analysis.matchup.pairing import Pairing
@@ -93,11 +93,12 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
 ):
     """
     Asserts that a gauge's summary holds the median and the median absolute
-    deviation of its residuals beside its pass count, and that an anchor
-    is marked uncertain only where its offset's uncertainty exceeds that
-    deviation, whereas a target never is.
+    deviation of its residuals, each rounded to a tenth of a millimeter,
+    beside its pass count, and that an anchor is marked uncertain only where
+    its offset's uncertainty exceeds that deviation, whereas a target never
+    is.
     """
-    pairs    = DataFrame({KEY: [BATH] * 3, "residual": [0.1, 0.2, 0.6]})
+    pairs    = DataFrame({KEY: [BATH] * 3, "residual": [0.10004, 0.20004, 0.60004]})
     stations = DataFrame(
         {
             "anchor": [anchor],
@@ -109,8 +110,8 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
 
     assert steps.residuals(pairs, rated(Tier.HIGH), stations).row(0, named=True) == {
         "anchor"    : anchor,
-        "mad"       : approx(0.1),
-        "median"    : approx(0.2),
+        "mad"       : 0.1,
+        "median"    : 0.2,
         "passes"    : 3,
         "station"   : BATH,
         "tier"      : "high",

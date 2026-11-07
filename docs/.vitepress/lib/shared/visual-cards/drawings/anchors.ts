@@ -57,7 +57,7 @@ export const pairs: Drawing = ([x, y, w, h], { ground, letters: { caps, said }, 
   const yOf      = (meters: number): number => svg.lerp(y + h - 60, y + 90, (meters - 0.1) / 1.2)
   const at       = (minutes: number): svg.Point => [xOf(minutes), yOf(pairing.levelAt(minutes))]
   const pass     = xOf(0)
-  const swot     = yOf(pairing.levelAt(0) + pairing.TUNING.above)
+  const swot     = yOf(pairing.levelAt(0) + pairing.TUNINGS.wide.above)
   const met      = yOf(pairing.pairedOf(bracket))
   return [
     svg.el('path', { 'd': svg.plumb(pass, y + 60, y + h - 40), 'stroke': pen.pass, 'stroke-dasharray': '6 5', 'stroke-width': 1.6 }),

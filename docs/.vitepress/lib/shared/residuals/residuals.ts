@@ -4,15 +4,17 @@ import shipped from '../../rendered/residuals.json' with { type: 'json' }
 
 /**
  * The reach a reader picks for the residual axis, in centimeters either side
- * of zero, or `all` to reach the median farthest from zero.
+ * of zero, or `all` to reach the end of a median's spread farthest from
+ * zero.
  */
 export type Axis = (typeof AXES)[number]
 
 /**
  * One gauge's summary of its residuals as `tidemark compare` ships it, the
  * median and the median absolute deviation in centimeters, the passes behind
- * them, and the uncertainty of its NAVD 88 offset in centimeters, empty where
- * the catalog measures no offset for the gauge.
+ * them, the sensor the catalog names for it, empty where no source states one,
+ * and the uncertainty of its NAVD 88 offset in centimeters, empty where the
+ * catalog measures no offset for the gauge.
  */
 export interface Gauge {
   readonly anchor    : boolean
@@ -21,6 +23,7 @@ export interface Gauge {
   readonly name      : string
   readonly offset    : number | null
   readonly passes    : number
+  readonly sensor    : string | null
   readonly station   : string
   readonly tier      : string
   readonly uncertain : boolean
@@ -46,34 +49,58 @@ export interface Scale {
 }
 
 /**
- * The numbers that lay the figure out, a plate `width` pixels wide with the
- * gauge names `inset` pixels in from its edge within the `left` pixels and
- * the pass counts in the `right`, each `gap` pixels off the plot, each row
- * `row` pixels tall beneath the `top` pixels the goal's label takes, and the
- * steps a tick on the residual axis may fall on, in centimeters. A median is
- * a point of radius `point`, an uncertain anchor's offset a bracket `bracket`
- * pixels tall, and a median past the axis an arrow `arrow.long` pixels long
- * reaching `arrow.half` either side of its row's middle.
+ * The numbers that lay the figure out at one of its layouts, a plate `width`
+ * pixels wide with the gauge names `inset` pixels in from its edge and the
+ * plot between the `left` pixels and the `right`, where the pass counts sit
+ * `gap` pixels off it, each section's heading `heading` pixels tall and each
+ * row `row` pixels tall beneath the `top` pixels the goal's label takes, its name's baseline `named` pixels down it and its plot
+ * `middle` pixels down it, and the steps a tick on the residual axis may fall
+ * on, in centimeters, at most `ticks` of them either side of zero. Where
+ * `stacked` is true, each name sits on a line of its own above its plot, with
+ * the words beside it on a line `worded` pixels lower that adds as much to
+ * the row, and otherwise beside its plot. A
+ * median is a point of radius `point`, an uncertain anchor's offset a bracket
+ * `bracket` pixels tall, and a median or an offset's end past the axis an
+ * arrow `arrow.long` pixels long reaching `arrow.half` either side of its
+ * row's middle.
  */
 export interface Tuning {
   readonly arrow   : { half: number, long: number }
   readonly bracket : number
   readonly gap     : number
+  readonly heading : number
   readonly inset   : number
   readonly left    : number
+  readonly middle  : number
+  readonly named   : number
   readonly point   : number
   readonly right   : number
   readonly row     : number
+  readonly stacked : boolean
   readonly steps   : readonly number[]
+  readonly ticks   : number
   readonly top     : number
   readonly width   : number
+  readonly worded  : number
 }
+
+/**
+ * The layouts the figure is drawn at, `wide` with each name beside its plot
+ * and `narrow`, for a column too narrow to read the names beside the plot,
+ * with each name above it.
+ */
+export type Layout = 'narrow' | 'wide'
 
 /**
  * The words the figure sets beside a gauge for each tier the lab rates it in
  * other than high, as `Tier` in `tidemark.sources.gauges.ratings` names each.
  */
 const BESIDE: Readonly<Record<string, string>> = { lower: 'lower quality', pending: 'pending' }
+/**
+ * The steps a tick on the residual axis may fall on at either layout, in
+ * centimeters.
+ */
+const STEPS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000]
 
 export const AXES = ['25', '100', '300', 'all'] as const
 /**
@@ -89,19 +116,20 @@ export const GOAL = 5
  * Each gauge `tidemark compare` summarized.
  */
 export const GAUGES = shipped.gauges as readonly Gauge[]
-export const TUNING: Tuning = {
-  bracket : 14,
-  gap     : 10,
+/**
+ * The numbers both layouts share.
+ */
+const SHARED = {
+  arrow   : { half: 5, long: 8 },
+  heading : 22,
   inset   : 8,
-  left    : 380,
+  named   : 15,
   point   : 5,
-  right   : 70,
-  row     : 22,
-  steps   : [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000],
-  top     : 34,
-  width   : 1000,
-
-  arrow: { half: 5, long: 8 }
+  steps   : STEPS
+}
+export const TUNINGS: Readonly<Record<Layout, Tuning>> = {
+  narrow : { ...SHARED, bracket: 12, gap: 8, left: 14, middle: 30, right: 50, row: 42, stacked: true, ticks: 2, top: 50, width: 360, worded: 15 },
+  wide   : { ...SHARED, bracket: 14, gap: 10, left: 380, middle: 11, right: 70, row: 22, stacked: false, ticks: 4, top: 34, width: 1000, worded: 0 }
 }
 
 /**
@@ -113,12 +141,46 @@ export const besideOf = (gauge: Gauge): string =>
     .filter(Boolean).join(', ')
 
 /**
+ * What kind of gauge the figure names, an anchor or a target, beside the
+ * words it sets next to the gauge.
+ */
+export const kindOf = (gauge: Gauge): string =>
+  [gauge.anchor ? 'Anchor' : 'Target', besideOf(gauge)].filter(Boolean).join(', ')
+
+/**
+ * The pixels a gauge's row takes at the layout `tuning` sets out, taller by
+ * `worded` where the layout stacks the words beside the gauge under its name.
+ */
+export const tallOf = (gauge: Gauge, tuning: Tuning): number =>
+  tuning.row + (tuning.stacked && besideOf(gauge) ? tuning.worded : 0)
+
+/**
  * A residual in centimeters as the axis reads it, in meters from 1 m.
  */
 export const spoken = (centimeters: number): string =>
   Math.abs(centimeters) >= 100
     ? `${(centimeters / 100).toFixed(Math.abs(centimeters) >= 1000 ? 0 : 1)} m`
     : `${centimeters.toFixed(0)} cm`
+
+/**
+ * The name the figure sets for a gauge, the place the catalog names it by
+ * without its state, beside its sensor where another gauge shares the place.
+ */
+export const namedOf = (gauge: Gauge, gauges: readonly Gauge[] = GAUGES): string => {
+  const place = gauge.name.replace(/, (ME|Maine)$/u, '')
+  const twin  = gauges.some(other => other !== gauge && other.name === gauge.name)
+  return twin && gauge.sensor ? `${place}, ${gauge.sensor}` : place
+}
+
+/**
+ * The sides of the axis an uncertain anchor's offset reaches past, beyond the
+ * side its median already falls past, empty for any other gauge.
+ */
+export function cutsOf(gauge: Gauge, scale: Scale): (-1 | 1)[] {
+  if (!gauge.uncertain || gauge.offset === null) return []
+  const ends = [scale.past(gauge.median - gauge.offset), scale.past(gauge.median + gauge.offset)]
+  return [...new Set(ends)].filter((side): side is -1 | 1 => side !== 0 && side !== scale.past(gauge.median))
+}
 
 /**
  * The anchors apart from the targets, each section ordered by its median.
@@ -130,10 +192,10 @@ export const sectionsOf = (gauges: readonly Gauge[] = GAUGES): Section[] =>
   }))
 
 /**
- * The scale the residual axis takes at `axis`, reaching the median farthest
- * from zero at `all`.
+ * The scale the residual axis takes at `axis`, reaching at `all` the end of
+ * the median absolute deviation farthest from zero.
  */
-export function scaleOf(axis: Axis, gauges: readonly Gauge[] = GAUGES, tuning: Tuning = TUNING): Scale {
+export function scaleOf(axis: Axis, gauges: readonly Gauge[] = GAUGES, tuning: Tuning = TUNINGS.wide): Scale {
   const reach = axis === 'all' ? Math.max(...gauges.map(gauge => Math.abs(gauge.median) + gauge.mad)) : Number(axis)
   return {
     past  : centimeters => Math.abs(centimeters) > reach ? (Math.sign(centimeters) as -1 | 1) : 0,
@@ -145,10 +207,10 @@ export function scaleOf(axis: Axis, gauges: readonly Gauge[] = GAUGES, tuning: T
 
 /**
  * The ticks on an axis reaching `reach` centimeters either side of zero, on the
- * smallest step that sets at most four either side.
+ * smallest step that sets at most `tuning.ticks` either side.
  */
-export function ticksOf(reach: number, tuning: Tuning = TUNING): number[] {
-  const step = tuning.steps.find(each => reach / each <= 4) ?? tuning.steps.at(-1)!
+export function ticksOf(reach: number, tuning: Tuning = TUNINGS.wide): number[] {
+  const step = tuning.steps.find(each => reach / each <= tuning.ticks) ?? tuning.steps.at(-1)!
   const most = Math.floor(reach / step) * step
   return svg.range(-most, most, step)
 }

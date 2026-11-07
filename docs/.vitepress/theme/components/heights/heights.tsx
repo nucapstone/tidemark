@@ -1,7 +1,7 @@
 import { Choice, Grip, Switch, leftAt }                                          from '@tidemark/kit/controls'
 import { lerp }                                                                  from '@tidemark/kit/drawing'
 import { refDebounced }                                                          from '@vueuse/core'
-import { type Ref, type VNode, computed, defineComponent, reactive, ref, toRef } from 'vue'
+import { type VNode, computed, defineComponent, reactive, ref, toRef } from 'vue'
 
 import * as pass                 from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }               from '../../../lib/shared/heights/schemas.ts'
@@ -108,21 +108,6 @@ function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings
 }
 
 /**
- * The reduction a reader picks, as a radio group of two.
- */
-function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduction>): VNode {
-  return (
-    <div aria-label='Reduction' class={PARTS.choice()} {...choice.group}>
-      {REDUCTIONS.map(reduction =>
-    <label class={PARTS.option()} {...choice.option(reduction)}>
-            {choice.radio(reduction)}
-            {spoken(reduction)}
-          </label>)}
-    </div>
-  )
-}
-
-/**
  * The widget on the heights page, one Level 2 pass at its gauge reduced to one
  * height under the settings a reader moves, drawn as the pixel grid map around
  * the gauge above the height against distance and its uncertainties, with the
@@ -155,7 +140,7 @@ export const PassHeights = defineComponent({
     return () => (
       <div class={PARTS.base()}>
         <div aria-label="The selection's settings" class={PARTS.settings()} role='group'>
-          {reductionChoice(chosen, choice)}
+          {choice.pills('Reduction', spoken)}
           {sliders.map(([name, dragged]) => <Slider
                                              dragged={dragged}
                                              onUpdate:value={(value: number) => { settings[name] = value }}

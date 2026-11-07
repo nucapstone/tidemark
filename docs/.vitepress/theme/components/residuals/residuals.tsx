@@ -1,9 +1,11 @@
-import { Choice }                         from '@tidemark/kit/controls'
-import * as svg                           from '@tidemark/kit/drawing'
+import { everyValue, markKey } from '@tidemark/kit/chrome'
+import { Choice }              from '@tidemark/kit/controls'
+import * as svg                from '@tidemark/kit/drawing'
 import { type VNode, defineComponent, ref } from 'vue'
 
-import * as residuals from '../../../lib/shared/residuals/residuals.ts'
-import { PARTS }      from './parts.ts'
+import * as residuals             from '../../../lib/shared/residuals/residuals.ts'
+import { useColumn, useLayout } from '../../shared/drawn.tsx'
+import { PARTS }                from './parts.ts'
 
 /**
  * How each reach reads on the choice above the figure.
@@ -16,25 +18,46 @@ const SAID: Readonly<Record<residuals.Axis, string>> = { 25: '±25 cm', 100: '±
  * offset.
  */
 function described(gauge: residuals.Gauge): string {
-  const kind = [gauge.anchor ? 'Anchor' : 'Target', residuals.besideOf(gauge)].filter(Boolean).join(', ')
-  const said = `${gauge.name}. ${kind}. Median ${residuals.spoken(gauge.median)}, `
+  const said = `${residuals.namedOf(gauge)}. ${residuals.kindOf(gauge)}. Median ${residuals.spoken(gauge.median)}, `
     + `median absolute deviation ${residuals.spoken(gauge.mad)}, over ${gauge.passes} passes.`
   return gauge.uncertain && gauge.offset !== null ? `${said} NAVD 88 offset ±${residuals.spoken(gauge.offset)}.` : said
 }
 
 /**
- * An arrow at the axis's edge on the side a median falls past it.
+ * An arrow at the axis's edge on the side a median or an offset's end falls
+ * past it.
  */
-function past(side: -1 | 1, y: number): VNode {
-  const { arrow, left, right, width } = residuals.TUNING
+function past(tuning: residuals.Tuning, side: -1 | 1, y: number): VNode {
+  const { arrow, left, right, width } = tuning
   const edge = side > 0 ? width - right : left
   return (
     <path
       class={PARTS.past()}
-      d={`M${svg.xy([edge, y - arrow.half])} L${svg.xy([edge + arrow.long * side, y])} L${svg.xy([edge, y + arrow.half])} Z`}
+      d={svg.polygon([[edge, y - arrow.half], [edge + arrow.long * side, y], [edge, y + arrow.half]])}
       data-part='past'
     />
   )
+}
+
+/**
+ * The dashed bracket of an uncertain anchor's offset either side of its
+ * median, with an arrow at each end the axis cuts that the median's own arrow
+ * does not already mark.
+ */
+function bracketed(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.Tuning, middle: number): VNode[] {
+  if (!gauge.uncertain || gauge.offset === null) return []
+  const [low, high] = [gauge.median - gauge.offset, gauge.median + gauge.offset]
+  return [
+    <rect
+      class={PARTS.offset()}
+      data-part='offset'
+      height={tuning.bracket}
+      width={svg.fmt(scale.x(high) - scale.x(low))}
+      x={svg.fmt(scale.x(low))}
+      y={middle - tuning.bracket / 2}
+    />,
+    ...residuals.cutsOf(gauge, scale).map(side => past(tuning, side, middle))
+  ]
 }
 
 /**
@@ -42,32 +65,35 @@ function past(side: -1 | 1, y: number): VNode {
  * right, the dashed bracket of an uncertain anchor's offset, and its median as
  * a point on the line of its median absolute deviation, filled where the lab
  * rates the gauge high and hollow otherwise, or an arrow where the median
- * falls past the axis.
+ * falls past the axis. The name sits beside the plot, or above it where the
+ * layout stacks them, with the words beside it on a line of their own.
  */
-function row(gauge: residuals.Gauge, scale: residuals.Scale, y: number): VNode {
-  const { bracket, gap, inset, left, point, right, row: tall, width } = residuals.TUNING
-  const middle = y + tall / 2
+function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.Tuning, y: number): VNode {
+  const { gap, inset, left, middle: down, named, point, right, stacked, width, worded } = tuning
+  const tall   = residuals.tallOf(gauge, tuning)
+  const middle = y + down + tall - tuning.row
   const side   = residuals.besideOf(gauge)
   const off    = scale.past(gauge.median)
   return (
     <g aria-label={described(gauge)} class={PARTS.row()} data-part='row' role='listitem' tabindex={0}>
       <title>{described(gauge)}</title>
       <rect class={PARTS.hit()} height={tall} width={width} x={0} y={y} />
-      <text class={PARTS.name()} x={inset} y={middle + 4}>{gauge.name.replace(/, (ME|Maine)$/u, '')}</text>
-      {side ? <text class={PARTS.label()} data-part='label' text-anchor='end' x={left - gap} y={middle + 4}>{side}</text> : null}
-      <text class={PARTS.label()} data-part='label' x={width - right + gap} y={middle + 4}>{String(gauge.passes)}</text>
-      {gauge.uncertain && gauge.offset !== null
-        ? <rect
-            class={PARTS.offset()}
-            data-part='offset'
-            height={bracket}
-            width={svg.fmt(scale.x(gauge.median + gauge.offset) - scale.x(gauge.median - gauge.offset))}
-            x={svg.fmt(scale.x(gauge.median - gauge.offset))}
-            y={middle - bracket / 2}
-          />
+      <text class={PARTS.name()} x={inset} y={y + named}>{residuals.namedOf(gauge)}</text>
+      {side
+        ? <text
+            class={PARTS.label()}
+            data-part='label'
+            text-anchor={stacked ? 'start' : 'end'}
+            x={stacked ? inset : left - gap}
+            y={stacked ? y + named + worded : middle + 4}
+          >
+            {side}
+          </text>
         : null}
+      <text class={PARTS.label()} data-part='label' x={width - right + gap} y={middle + 4}>{String(gauge.passes)}</text>
+      {bracketed(gauge, scale, tuning, middle)}
       {off
-        ? past(off, middle)
+        ? past(tuning, off, middle)
         : [
           <path
             class={PARTS.spread()}
@@ -87,17 +113,17 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, y: number): VNode {
 }
 
 /**
- * The plate's frame, the goal's band either side of zero, the residual axis's
- * gridlines and ticks, and the heads over the residuals and the pass counts.
+ * The goal's band either side of zero, the residual axis's gridlines and
+ * ticks, and the heads over the residuals and the pass counts.
  */
-function frame(scale: residuals.Scale, bottom: number): VNode[] {
-  const { gap, left, right, top, width } = residuals.TUNING
+function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number): VNode[] {
+  const { gap, left, right, top, width } = tuning
   const [from, to] = [scale.x(-residuals.GOAL), scale.x(residuals.GOAL)]
   return [
     <rect class={PARTS.goal()} height={bottom - top + 6} width={svg.fmt(to - from)} x={svg.fmt(from)} y={top - 6} />,
     <path class={PARTS.goalEdge()} d={`${svg.plumb(from, top - 6, bottom)} ${svg.plumb(to, top - 6, bottom)}`} />,
     <text class={PARTS.goalLabel()} text-anchor='middle' x={svg.fmt((from + to) / 2)} y={top - 10}>{`±${residuals.GOAL} cm goal`}</text>,
-    ...residuals.ticksOf(scale.reach).flatMap(tick => [
+    ...residuals.ticksOf(scale.reach, tuning).flatMap(tick => [
       <path class={tick === 0 ? PARTS.zero() : PARTS.grid()} d={svg.plumb(scale.x(tick), top - 6, bottom)} />,
       <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(scale.x(tick))} y={bottom + 16}>
         {tick === 0 ? '0' : residuals.spoken(tick)}
@@ -109,20 +135,20 @@ function frame(scale: residuals.Scale, bottom: number): VNode[] {
 }
 
 /**
- * Every gauge's residuals on one axis, the anchors in a section apart from the
- * targets, each ordered by its median.
+ * Every gauge's residuals on one axis at the layout `tuning` sets out, the
+ * anchors in a section apart from the targets, each ordered by its median.
  */
-function plate(axis: residuals.Axis): VNode {
-  const { inset, row: tall, top, width } = residuals.TUNING
-  const scale = residuals.scaleOf(axis)
+function plate(axis: residuals.Axis, tuning: residuals.Tuning): VNode {
+  const { heading, inset, top, width } = tuning
+  const scale = residuals.scaleOf(axis, residuals.GAUGES, tuning)
   const rows: VNode[] = []
   let y = top
   for (const section of residuals.sectionsOf()) {
     rows.push(<text class={PARTS.section()} data-part='section' x={inset} y={y + 14}>{section.label}</text>)
-    y += tall
+    y += heading
     for (const gauge of section.gauges) {
-      rows.push(row(gauge, scale, y))
-      y += tall
+      rows.push(row(gauge, scale, tuning, y))
+      y += residuals.tallOf(gauge, tuning)
     }
   }
   return (
@@ -131,34 +157,77 @@ function plate(axis: residuals.Axis): VNode {
       role='list'
       viewBox={`0 0 ${width} ${y + 24}`}
     >
-      {frame(scale, y)}
+      {frame(scale, tuning, y)}
       {rows}
     </svg>
   )
 }
 
 /**
+ * A mark of the figure drawn small for its key.
+ */
+const marked = (drawing: VNode[]): VNode => (
+  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
+)
+
+/**
+ * The key to the figure's marks, each named once a reader reaches for it.
+ */
+const key = (): VNode => markKey(PARTS.key(), [
+  { mark: marked([<circle class={PARTS.median()} cx={10} cy={10} r={5} />]), name: 'Median, rated high' },
+  { mark: marked([<circle class={PARTS.hollow()} cx={10} cy={10} r={5} />]), name: 'Median, lower quality or pending' },
+  { mark: marked([<path class={PARTS.spread()} d={svg.level(10, 2, 18)} stroke-linecap='round' />]), name: 'Median absolute deviation' },
+  { mark: marked([<rect class={PARTS.offset()} height={10} width={16} x={2} y={5} />]), name: 'NAVD 88 offset' },
+  { mark: marked([<path class={PARTS.past()} d={svg.polygon([[8, 5], [16, 10], [8, 15]])} />]), name: 'Past the axis' }
+])
+
+/**
+ * Every gauge's numbers as a table, in the order the figure sets them.
+ */
+const table = (): VNode[] => [
+  <table>
+    <thead>
+      <tr>{['Gauge', 'Kind', 'Median', 'MAD', 'Passes', 'Offset'].map(head => <th>{head}</th>)}</tr>
+    </thead>
+    <tbody>
+      {residuals.sectionsOf().flatMap(section => section.gauges).map(gauge => (
+        <tr>
+          <td>{residuals.namedOf(gauge)}</td>
+          <td>{residuals.kindOf(gauge)}</td>
+          <td>{residuals.spoken(gauge.median)}</td>
+          <td>{residuals.spoken(gauge.mad)}</td>
+          <td>{gauge.passes}</td>
+          <td>{gauge.offset === null ? '' : `±${residuals.spoken(gauge.offset)}`}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+]
+
+/**
  * The residuals figure, each gauge's median residual as a point on the line of
  * its median absolute deviation, the anchors apart from the targets, the lower
  * quality and pending gauges hollow and named, an uncertain anchor's NAVD 88
- * offset bracketed, under a choice of how far the axis reaches.
+ * offset bracketed, under a choice of how far the axis reaches beside the key
+ * to its marks, with each name set above its plot where the column runs
+ * narrow, over every gauge's numbers folded shut as a table.
  */
 export const GaugeResiduals = defineComponent({
   name: 'GaugeResiduals',
 
   setup() {
+    const { box, narrow } = useColumn()
     const chosen = ref<residuals.Axis>(residuals.OPENS)
     const choice = new Choice(chosen, residuals.AXES)
+    const tuning = useLayout(residuals.TUNINGS, narrow)
     return () => (
-      <div class={PARTS.base()}>
-        <div aria-label='Axis' class={PARTS.choice()} {...choice.group}>
-          {residuals.AXES.map(axis =>
-            <label class={PARTS.option()} {...choice.option(axis)}>
-              {choice.radio(axis)}
-              {SAID[axis]}
-            </label>)}
+      <div class={PARTS.base()} ref={box}>
+        <div class={PARTS.controls()}>
+          {choice.pills('Axis', axis => SAID[axis])}
+          {key()}
         </div>
-        <div class={PARTS.plate()}>{plate(chosen.value)}</div>
+        <div class={PARTS.plate()}>{plate(chosen.value, tuning.value)}</div>
+        {everyValue(table)}
       </div>
     )
   }

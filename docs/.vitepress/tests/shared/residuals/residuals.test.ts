@@ -13,6 +13,7 @@ const gauge = (median: number, mad: number, fields: Partial<residuals.Gauge> = {
   name      : 'Somewhere, ME',
   offset    : null,
   passes    : 10,
+  sensor    : null,
   station   : `station-${median}`,
   tier      : 'high',
   uncertain : false,
@@ -35,7 +36,7 @@ describe('the residuals figure\'s layout', () => {
   })
 
   it('places zero at the plot\'s middle and names the side a median falls past', () => {
-    const { left, right, width } = residuals.TUNING
+    const { left, right, width } = residuals.TUNINGS.wide
     const scale = residuals.scaleOf('25', [])
     expect(scale.x(0)).toBe(left + (width - left - right) / 2)
     expect(scale.x(-80)).toBe(left)
@@ -48,6 +49,43 @@ describe('the residuals figure\'s layout', () => {
     [300, [-300, -200, -100, 0, 100, 200, 300]]
   ])('ticks an axis reaching %i centimeters on the smallest step setting four either side', (reach, ticks) => {
     expect(residuals.ticksOf(reach)).toStrictEqual(ticks)
+  })
+
+  it.each([
+    [25, [-25, 0, 25]],
+    [100, [-100, -50, 0, 50, 100]]
+  ])('ticks an axis reaching %i centimeters at most twice either side at the narrow layout', (reach, ticks) => {
+    expect(residuals.ticksOf(reach, residuals.TUNINGS.narrow)).toStrictEqual(ticks)
+  })
+
+  it.each([
+    [gauge(20, 1, { offset: 10, uncertain: true }), [1]],
+    [gauge(30, 1, { offset: 60, uncertain: true }), [-1]],
+    [gauge(0, 1, { offset: 30, uncertain: true }), [-1, 1]],
+    [gauge(0, 1, { offset: 30 }), []]
+  ])('marks each side an uncertain anchor\'s offset reaches past that its median does not', (one, sides) => {
+    expect(residuals.cutsOf(one, residuals.scaleOf('25', []))).toStrictEqual(sides)
+  })
+})
+
+describe('the residuals figure\'s words', () => {
+  it.each([
+    ['wide', {}, 22],
+    ['wide', { tier: 'lower' }, 22],
+    ['narrow', {}, 42],
+    ['narrow', { tier: 'lower' }, 57]
+  ] as const)('sets a %s row\'s height, taller where the words beside it stack', (layout, fields, tall) => {
+    expect(residuals.tallOf(gauge(0, 0, fields), residuals.TUNINGS[layout])).toBe(tall)
+  })
+
+  it('names a gauge by its place, beside its sensor where another gauge shares the place', () => {
+    const gauges = [
+      gauge(1, 1, { name: 'Machias, ME', sensor: 'radar' }),
+      gauge(2, 1, { name: 'Machias, ME', sensor: 'ultrasonic' }),
+      gauge(3, 1, { name: 'Lindsey Brook, Rockland, Maine', sensor: 'radar' })
+    ]
+    expect(gauges.map(one => residuals.namedOf(one, gauges)))
+      .toStrictEqual(['Machias, radar', 'Machias, ultrasonic', 'Lindsey Brook, Rockland'])
   })
 
   it.each([

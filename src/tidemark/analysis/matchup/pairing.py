@@ -5,7 +5,6 @@ the steps in `tidemark.analysis.matchup.steps` to gather across every gauge.
 """
 
 from collections.abc import Iterable
-from functools       import cached_property
 from polars          import DataFrame, col, concat, lit, when
 from pydantic        import BaseModel, InstanceOf
 from typing          import Self
@@ -94,7 +93,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .drop("after", "before", "reading")
         )
 
-    @cached_property
+    @property
     def readings(self) -> SeriesFrame:
         """
         Reads the gauge's series over the days its passes span.

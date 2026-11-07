@@ -59,8 +59,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
     The SWOT parts `tidemark compare` read the samples and the nadir tracks
     of, and each gauge's series it paired them with, each directory filed
-    below `data/` itself, such as `swot/l2/expert` or `gauges/8413320`,
-    since the command reads under two sources.
+    below `data/` itself, such as `swot/l2/expert` or `gauges/8413320`.
     """
 
     excerpt: frozendict[str, Fingerprint] = frozendict()

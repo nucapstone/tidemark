@@ -5,12 +5,12 @@ records and which the comparison of SWOT with the gauges reads to decide
 which gauges it keeps and which it marks.
 """
 
-from enum      import StrEnum, auto
-from importlib import resources
-from polars    import DataFrame
-from pydantic  import BaseModel
-from tomllib   import loads
-from typing    import Self
+from enum                import StrEnum, auto
+from importlib.resources import files
+from polars              import DataFrame
+from pydantic            import BaseModel
+from tomllib             import loads
+from typing              import Self
 
 from tidemark.sources.gauges.frames import KEY
 
@@ -87,10 +87,6 @@ class Ratings(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Reads the ratings the package ships in `ratings.toml`.
         """
-        return cls.model_validate(
-            loads(
-                (resources.files(
-                    "tidemark.sources.gauges"
-                ) / "tables" / "ratings.toml").read_text()
-            )
-        )
+        path = files("tidemark.sources.gauges") / "tables" / "ratings.toml"
+
+        return cls.model_validate(loads(path.read_text()))

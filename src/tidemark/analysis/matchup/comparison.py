@@ -100,9 +100,9 @@ class Comparison(Tables):
         """
         Writes what the site's residuals and pairing figures draw, one entry
         for each gauge the residuals summarize, in centimeters, beside the
-        name the catalog gives it and the uncertainty of its NAVD 88 offset,
-        and the most minutes apart the readings around a pass may sit for
-        the pass to pair.
+        name and the sensor the catalog gives it and the uncertainty of its
+        NAVD 88 offset, and the most minutes apart the readings around a
+        pass may sit for the pass to pair.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -116,6 +116,7 @@ class Comparison(Tables):
                 catalog.stations.select(
                     KEY,
                     "name",
+                    "sensor",
                     offset = "navd88_offset_uncertainty_m"
                 ),
                 on = KEY

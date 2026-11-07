@@ -61,11 +61,12 @@ def residuals(
     stations : StationFrame
 ) -> ResidualFrame:
     """
-    Summarizes each gauge's residuals by their median, their median absolute
-    deviation, and the passes behind them, beside whether the gauge is an
-    anchor, the tier the lab rates it in, and whether the uncertainty of
-    an anchor's NAVD 88 offset exceeds the spread of its residuals, as the
-    ±1.31 m USGS gives the gage datum at Camp Ellis does.
+    Summarizes each gauge's residuals by their median and their median
+    absolute deviation, each rounded to a tenth of a millimeter, and the
+    passes behind them, beside whether the gauge is an anchor, the tier
+    the lab rates it in, and whether the uncertainty of an anchor's NAVD 88
+    offset exceeds the spread of its residuals, as the ±1.31 m USGS gives
+    the gage datum at Camp Ellis does.
 
     Args:
         pairs    : Each pass paired with the gauge's level at its instant.
@@ -81,6 +82,7 @@ def residuals(
             median = residual.median(),
             passes = residual.len().cast(Int64)
         )
+        .with_columns(col("mad", "median").round(4))
         .join(stations.select(KEY, "anchor", "navd88_offset_uncertainty_m"), on=KEY)
         .join(ratings.frame.select(KEY, "tier"), on=KEY)
         .with_columns(

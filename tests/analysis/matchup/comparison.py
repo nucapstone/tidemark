@@ -54,8 +54,7 @@ def test_the_document_carries_an_uncertain_anchors_offset():
     """
     Asserts that every uncertain anchor carries the uncertainty of its NAVD
     88 offset in centimeters, which the figure brackets around its median,
-    as the catalog's uncertainty times
-    100.
+    as the catalog's uncertainty in meters times 100.
     """
     catalog = Catalog.shipped()
     offsets = dict(
@@ -83,18 +82,26 @@ def test_the_document_names_every_gauge_in_centimeters():
     """
     Asserts that the figure's document holds one entry for each gauge
     the residuals summarize, its median and median absolute deviation in
-    centimeters, named as the catalog names it.
+    centimeters, named and its sensor given as the catalog gives them.
     """
     comparison = Comparison.shipped()
     catalog    = Catalog.shipped()
     document   = comparison.document(catalog)["gauges"]
     first      = comparison.residuals.row(0, named=True)
-    names      = dict(catalog.stations.select(KEY, "name").iter_rows())
+    named      = {
+        station: (name, sensor)
+        for station, name, sensor in (
+            catalog.stations.select(KEY, "name", "sensor")
+                   .iter_rows()
+        )
+    }
 
     assert [entry[KEY] for entry in document] == sorted(comparison.residuals[KEY])
     assert document[0]["median"] == round(first["median"] * 100, 1)
     assert document[0]["mad"] == round(first["mad"] * 100, 1)
-    assert all(entry["name"] == names[entry[KEY]] for entry in document)
+    assert all(
+        (entry["name"], entry["sensor"]) == named[entry[KEY]] for entry in document
+    )
 
 
 def test_the_shipped_residuals_hold_no_gauge_the_lab_drops():
