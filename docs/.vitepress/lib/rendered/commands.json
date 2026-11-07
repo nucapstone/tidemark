@@ -42,7 +42,7 @@
             "name": "tidemark catalog",
 
             "summary":
-                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.",
+                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.",
 
             "usage": "tidemark catalog [OPTIONS]",
 
@@ -51,7 +51,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs.",
+                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -108,6 +108,14 @@
             "usage"   : "tidemark clean",
             "options" : [],
             "task"    : {"forwards": false, "name": "data:clean"}
+        },
+        {
+            "name"    : "tidemark downloads",
+            "summary" :
+                "Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.",
+            "usage"   : "tidemark downloads",
+            "options" : [],
+            "task"    : {"forwards": true, "name": "data:downloads"}
         },
         {
             "name": "tidemark excerpt",
@@ -434,12 +442,28 @@
             "task": {"forwards": false, "name": "data:login:usgs"}
         },
         {
-            "name"    : "tidemark pack",
-            "summary" :
+            "name": "tidemark pack",
+
+            "summary":
                 "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
-            "usage"   : "tidemark pack",
-            "options" : [],
-            "task"    : {"forwards": true, "name": "data:pack"}
+
+            "usage": "tidemark pack [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "Text",
+                "default"    : null,
+                "flag"       : false,
+                "help"       :
+                    "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
+                "left"       : "Optional",
+                "name"       : "--release",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:pack"}
         },
         {
             "name": "tidemark present",

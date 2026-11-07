@@ -41,7 +41,7 @@ export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
  */
 export const GRADIENTS = { beam: 'tr-beam', cone: 'tr-cone', depth: 'tr-depth' } as const
 /**
- * The slot each length of `z = h + d` is painted in, its line, its heads, and
+ * The slot each length of `h + d = z` is painted in, its line, its heads, and
  * its drawn letter alike.
  */
 export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfies Record<string, Slot>
@@ -63,7 +63,7 @@ export const MARKS = [
   'disk-said', 'dotted', 'edge', 'footprint', 'gap', 'gauge', 'gauge-anchor', 'gauge-retired', 'gauge-target',
   'glow', 'ground', 'half', 'halo', 'here', 'here-dot', 'joined-arrow', 'joined-beam', 'joined-craft',
   'joined-loop', 'joined-strip', 'joined-wing', 'key', 'known', 'land', 'land-wash', 'lantern',
-  'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge', 'leader', 'leg', 'miss', 'numeral',
+  'lantern-face', 'lantern-stem', 'lanterns', 'leader', 'leg', 'miss', 'numeral',
   'orbit-band', 'orbit-swath', 'pair-cell', 'pair-edge', 'paper', 'pass-ring', 'pin', 'pulse', 'rail',
   'reach', 'ring', 'sea', 'seat', 'sensor', 'serif', 'shade', 'shore', 'station', 'steps-seam', 'swath',
   'target', 'terrain', 'terrain-land', 'terrain-land-step', 'terrain-sea', 'terrain-sea-step', 'tick',

@@ -4,14 +4,15 @@ import { CLOSES }           from '../../lib/config/openings.ts'
 import { SOURCES, besides } from '../../lib/config/sources.ts'
 import { FOCUSES }          from '../../lib/shared/drawing/paint.ts'
 import { fileOf }           from '../../lib/shared/site/routes.ts'
+import { markdownOf }       from '../common/site/pages.ts'
 
 describe('the four sources', () => {
-  it('holds one for each source the drawing numbers', () => {
+  it('holds one for each source the table numbers', () => {
     expect(SOURCES).toHaveLength(FOCUSES.length)
   })
 
-  // The number beside a page and the number on the figure are one fact, not two.
-  it.each(FOCUSES)('numbers %s as the drawing numbers its own pip', focus => {
+  // The number beside a page and the number in the table are one fact, not two.
+  it.each(FOCUSES)('numbers %s as the table numbers its row', focus => {
     const source = SOURCES.find(one => one.page.endsWith(`/${focus}`))!
     expect(source.number).toBe(FOCUSES.indexOf(focus) + 1)
   })
@@ -33,6 +34,14 @@ describe('the four sources', () => {
   it.each(Object.keys(CLOSES))('leaves %s off the rail it closes on, which a reader is already on', page => {
     expect(besides(page).map(source => source.file)).not.toContain(page)
     expect(besides(page)).toHaveLength(SOURCES.length - 1)
+  })
+
+  it.each(Object.keys(CLOSES))('sets out %s under the sections every source page carries, in the same order', page => {
+    expect(markdownOf(page).match(/^## .+$/gmu)).toStrictEqual([
+      '## The Error Itself',
+      '## Its Measured Size',
+      '## Workarounds in the Studies'
+    ])
   })
 
   it('keeps all four on the rail of the page that names none of them', () => {

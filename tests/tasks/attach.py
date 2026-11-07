@@ -17,7 +17,7 @@ from common.hooks      import ROOT
 from common.releases   import PIECED, packed, uploaded
 from common.tasks      import Drafter, HEAD, Header, TaskLoader, transcribed
 from pathlib           import Path
-from pytest            import CaptureFixture, fixture, mark, param, raises
+from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from re               import sub
@@ -26,8 +26,9 @@ from subprocess       import DEVNULL, run
 from syrupy.assertion import SnapshotAssertion
 from types            import ModuleType
 
-from tidemark.storage.releases import Pack
-from tidemark.storage.store    import Store
+from tidemark.citations.licenses import Licensing
+from tidemark.storage.releases   import Pack
+from tidemark.storage.store      import Store
 
 type Answerer = Callable[..., None]
 CHECKS        = (
@@ -43,10 +44,11 @@ RELEASED = {
 
 @fixture
 def answered(
-    data    : Store,
-    drafted : Drafter,
-    fp      : FakeProcess,
-    headed  : Header
+    data        : Store,
+    drafted     : Drafter,
+    fp          : FakeProcess,
+    headed      : Header,
+    monkeypatch : MonkeyPatch
 ) -> Answerer:
     """
     Answers every command the attach task runs through `fp`, writing the
@@ -112,7 +114,7 @@ def answered(
         )
         fp.register(
             ["gh", "release", "upload", "0.4.0", fp.any()],
-            occurrences = len(Pack) + 1
+            occurrences = len(Pack) + 2
         )
 
     return answer
@@ -141,6 +143,7 @@ def attach(load_task: TaskLoader) -> ModuleType:
         param(dict.fromkeys(PIECED, {}), id="kept"),
         param(
             {
+                "NOTICE.md"      : {"digest": "sha256:0000"},
                 "coops.tar.zst"  : {},
                 "erddap.tar.zst" : {"digest": "sha256:0000"},
                 "geoid.tar.zst"  : {"digest": None},
@@ -291,6 +294,36 @@ def test_attaching_with_no_site_built_from_mains_head_changes_no_file(
     assert not any(command[:2] == ["gh", "release"] for command in fp.calls)
 
 
+def test_attaching_a_site_holding_a_source_with_no_terms_sends_nothing(
+    attach      : ModuleType,
+    data        : Store,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the task stops ahead of every command where the declaration
+    lists a source with no terms under the site, naming the source.
+    """
+    licensing = Licensing.shipped()
+    source    = licensing.sources["usgs1994"].model_copy(
+        update = {"name": "Unlisted", "terms": None}
+    )
+    monkeypatch.setattr(
+        Licensing,
+        "shipped",
+        classmethod(
+            lambda cls: licensing.model_copy(
+                update = {"sources": {**licensing.sources, "usgs1994": source}}
+            )
+        )
+    )
+
+    with raises(SystemExit, match="^site.tar holds Unlisted"):
+        attach.Attachment.read()
+
+    assert not fp.calls
+
+
 def test_attaching_stops_at_its_confirm_prompt_without_a_terminal():
     """
     Asserts that `mise run gha:attach` asks for confirmation before the task
@@ -343,10 +376,12 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
     assert [" ".join(command) for command in fp.calls if command[:2] == [
         "mise", "run"
     ]] == [
-        "mise run data:fetch:coast --refresh", "mise run data:fetch:gauges --refresh",
-        "mise run data:fetch:geoid --refresh", "mise run data:fetch:gnss --refresh",
+        "mise run data:catalog -- --check", "mise run data:fetch:coast --refresh",
+        "mise run data:fetch:gauges --refresh", "mise run data:fetch:geoid --refresh",
+        "mise run data:fetch:gnss --refresh",
         "mise run data:fetch:swot --yes --refresh",
         "mise run data:fetch:swot l3 --yes --refresh",
         "mise run data:pack",
         *CHECKS
     ]
+

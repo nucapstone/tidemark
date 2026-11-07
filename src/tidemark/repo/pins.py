@@ -7,16 +7,21 @@ to a full entry in `.mise/mise.lock` without reaching the network.
 
 from collections        import defaultdict
 from collections.abc    import Iterator
+from functools          import cached_property
 from importlib.metadata import version
 from packaging          import requirements
 from pathlib            import Path
-from re                 import fullmatch, search
+from re                 import findall, fullmatch, search
 from urllib.parse       import urljoin
 
-from tidemark.identity.schemas import DIGITS, Palette
-from tidemark.identity.values  import Faces
-from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Citation, Finding, Parity
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.schemas  import Bibliography
+from tidemark.docs.captions      import Caption
+from tidemark.identity.schemas   import DIGITS, Palette
+from tidemark.identity.values    import Faces
+from tidemark.repo.checks        import Check
+from tidemark.repo.schemas       import Citation, Finding, Parity
+from tidemark.storage.releases   import Pack, Release
 
 
 class LockCheck(Check):
@@ -77,14 +82,22 @@ class ParityCheck(Check):
     with the GitHub login the citation keeps as each author's alias, in the
     citation's order.
 
-    The manifest's license is an expression naming the MIT license the code
-    is under ahead of the SIL Open Font License the shipped faces are under
-    and the Open Database License the example pass's distances to the coast
-    are under, so the citation file's license is compared with that first
-    term, and the title of `LICENSE.md` with the same term followed by
-    `License`, which is SPDX's full name for the MIT license. Each pattern
-    the manifest's `license-files` names is compared with the files it
-    matches in the checkout.
+    The manifest's license expression and `license-files` are compared
+    with what `licenses.toml` declares for the files the wheel ships, the
+    citation file's license with the declaration's first license, each
+    license a citation reference names with the declaration, and the title
+    of `LICENSE.md` with that license's name. Each pattern the manifest's
+    `license-files` names is compared with the files it matches in the
+    checkout.
+
+    Each file the wheel and the site ship and each release asset is compared
+    with the entries the declaration lists, each package `docs/bundled.json`
+    records the site's build carrying with the license and the copyright
+    lines the declaration lists for it, each family's copyright line with
+    the license text beside the face, each asset the declaration names with
+    the assets a release carries, each package it lists with the record,
+    each data product in `docs/references.bib` with a source, and each
+    source with an entry.
 
     The manifest's `requires-python` is compared with three values:
 
@@ -168,6 +181,80 @@ class ParityCheck(Check):
         ]
 
     @property
+    def bundled(self) -> list[Parity]:
+        """
+        Pairs the license and the copyright lines of each package the site's
+        bundle carries with those the declaration lists for the package, or
+        for the family `Faces` names for it.
+        """
+        families = self.declared.families
+        declared = self.declared.packaged | {
+            face.package: families[face.family]
+            for _, face in Faces()
+            if face.family in families
+        }
+
+        return [
+            Parity(
+                label   = f"docs/bundled.json {package} ↔ licenses.toml",
+                left    = [held["license"], *held["copyrights"]],
+                right   = declared.get(package, "no license"),
+                subject = "bundled package license"
+            )
+            for package, held in self.carried.items()
+        ]
+
+    @property
+    def carried(self) -> dict[str, dict]:
+        """
+        Reads what the site's build records of each package its bundle
+        carries.
+        """
+        return self.tree.parsed("docs/bundled.json")
+
+    @property
+    def copyrights(self) -> list[Parity]:
+        """
+        Pairs the copyright lines each font license's texts open on, and the
+        Reserved Font Names those lines declare, with its declared families.
+        """
+        fonts = {
+            key: (entry, entry.opening(Path()))
+            for key, entry in self.declared.licenses.items()
+            if entry.families
+        }
+
+        return [
+            parity
+            for key, (entry, lines) in fonts.items()
+            for parity in (
+                Parity(
+                    label   = f"licenses.toml {key} copyright lines ↔ its texts",
+                    left    = sorted(each.copyright for each in entry.families),
+                    right   = lines,
+                    subject = "font copyright"
+                ),
+                Parity(
+                    label = f"licenses.toml {key} Reserved Font Names ↔ its texts",
+                    left  = sorted(
+                        each.reserved for each in entry.families if each.reserved
+                    ),
+                    right = sorted(
+                        findall(r'Reserved Font Name "([^"]+)"', "\n".join(lines))
+                    ),
+                    subject = "Reserved Font Name"
+                )
+            )
+        ]
+
+    @cached_property
+    def declared(self) -> Licensing:
+        """
+        Reads `licenses.toml` from the checkout in the working directory.
+        """
+        return Licensing.read(Licensing.file)
+
+    @property
     def faces(self) -> list[Parity]:
         """
         Pairs the Fontsource package each face the `Faces` record declares
@@ -222,7 +309,8 @@ class ParityCheck(Check):
         authors  = [author["name"] for author in project["authors"]]
         floor    = self.major_minor(project["requires-python"])
         notice   = self.tree.read("LICENSE.md")
-        code     = project["license"].partition(" AND ")[0]
+        terms    = self.declared
+        wheel    = [path for path in self.shipped if path.startswith("src/tidemark/")]
         script   = self.tree.read(".mise/tasks/gha/summarize.py")
 
         return [
@@ -289,9 +377,21 @@ class ParityCheck(Check):
                 subject = "site address"
             ),
             Parity(
-                label = "CITATION.cff license ↔ pyproject.toml license, its first term",
+                label   = "pyproject.toml license ↔ licenses.toml",
+                left    = project["license"],
+                right   = terms.expression(wheel),
+                subject = "license"
+            ),
+            Parity(
+                label   = "pyproject.toml license-files ↔ licenses.toml",
+                left    = str(project["license-files"]),
+                right   = str(terms.texts(wheel)),
+                subject = "license file"
+            ),
+            Parity(
+                label   = "CITATION.cff license ↔ licenses.toml, its first license",
                 left    = citation.license,
-                right   = code,
+                right   = terms.code,
                 subject = "license"
             ),
             Parity(
@@ -320,7 +420,7 @@ class ParityCheck(Check):
             Parity(
                 label   = "LICENSE.md title ↔ pyproject.toml license, its first term",
                 left    = notice.partition("\n")[0],
-                right   = f"{code} License",
+                right   = terms.licenses[terms.code].name,
                 subject = "license"
             ),
             Parity(
@@ -363,8 +463,11 @@ class ParityCheck(Check):
             ),
             *self.actions,
             *self.badges,
+            *self.bundled,
+            *self.copyrights,
             *self.faces,
             *self.licenses,
+            *self.references,
             *self.runners
         ]
 
@@ -374,6 +477,26 @@ class ParityCheck(Check):
         Names the README the manifest's `[project].readme` declares.
         """
         return self.tree.pyproject["project"]["readme"]
+
+    @property
+    def references(self) -> list[Parity]:
+        """
+        Pairs the license each reference in `CITATION.cff` names with the
+        same license where the declaration lists it.
+        """
+        return [
+            Parity(
+                label = f"CITATION.cff {reference.title} license ↔ licenses.toml",
+                left  = reference.license,
+                right = (
+                    reference.license
+                    if reference.license in self.declared.licenses
+                    else "no such license"
+                ),
+                subject = "license"
+            )
+            for reference in Citation.read(self.tree).references
+        ]
 
     @property
     def runners(self) -> list[Parity]:
@@ -396,6 +519,19 @@ class ParityCheck(Check):
                 subject = "runner image"
             )
             for home, repeat in rest
+        ]
+
+    @property
+    def shipped(self) -> list[str]:
+        """
+        Lists each file below the folders the wheel and the site ship from,
+        as the declaration reads a path.
+        """
+        return [
+            path.as_posix()
+            for root in ("src/tidemark", *self.declared.bundled)
+            for path in sorted(Path(root).rglob("*"))
+            if path.is_file() and "__pycache__" not in path.parts
         ]
 
     @property
@@ -483,8 +619,55 @@ class ParityCheck(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Names each pair whose two sides differ, after each specifier
-        `ranges` finds too loose.
+        `ranges` finds too loose and before what `undeclared` names.
         """
         yield from self.ranges()
         for pair in self.pairs:
             yield from pair.findings
+
+        yield from self.undeclared()
+
+    def undeclared(self) -> Iterator[Finding]:
+        """
+        Names each file and release asset the declaration leaves under no
+        entry, each asset it names that no release carries, each package
+        it lists that the site's bundle does not carry, each drawing the
+        files of a source it cites leave out, each data product no source
+        declares, and each source no entry cites.
+        """
+        assets = [*(each.asset for each in Pack), Release.site, Release.notice]
+        cited  = Bibliography.read(Bibliography.file)
+        terms  = self.declared
+
+        for found, message in (
+            (
+                terms.lacking(assets=assets, files=self.shipped),
+                "files and release assets falling under no license or source"
+            ),
+            (
+                {
+                    asset
+                    for entry in [*terms.licenses.values(), *terms.sources.values()]
+                    for asset in entry.assets
+                } - {*assets},
+                "release assets no release carries"
+            ),
+            (terms.packages - self.carried.keys(), "packages no bundle carries"),
+            (
+                {
+                    f"{caption.file} under {key}"
+                    for caption in Caption.committed()
+                    for key in caption.cited
+                    if key in terms.sources and not terms.sources[key].covers(
+                        caption.file
+                    )
+                },
+                "drawings the files of a source they cite leave out"
+            ),
+            (
+                cited.datasets.keys() - terms.sources.keys(),
+                "data products no source declares"
+            ),
+            (terms.sources.keys() - cited.entries.keys(), "sources no entry cites")
+        ):
+            yield from self.listed(found, message, file=Licensing.file)

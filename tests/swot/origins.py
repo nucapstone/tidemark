@@ -8,6 +8,7 @@ tag holds, and the file the record is written to and read back from.
 """
 
 from common.releases    import Releasing
+from common.services    import taped
 from importlib.metadata import version
 from packaging.version  import Version
 from pathlib            import Path
@@ -15,10 +16,17 @@ from pytest             import MonkeyPatch, mark, param
 from pytest_subprocess  import FakeProcess
 from typing             import get_args
 
+from tidemark.gauges.responses  import Responses
 from tidemark.identity.terminal import Failure, Notice
+from tidemark.services.tapes    import Tape
 from tidemark.storage.store     import Store
 from tidemark.swot.origins      import Command, Origins
 from tidemark.swot.schemas      import Subset
+
+SWOT = tuple(command for command in get_args(Command.__value__) if command != "catalog")
+"""
+Each command reading SWOT parts, which `parts` writes the parts of.
+"""
 
 CURRENT = version("tidemark")
 """
@@ -60,7 +68,7 @@ def test_a_record_names_the_parts_a_command_read_under_their_directory():
     kept          = Origins().kept("schedule", {subset: paths})
     kept.write()
 
-    assert (Origins.folder(subset), kept.named("schedule", subset)) == (
+    assert (Origins.folder("schedule", subset), kept.named("schedule", subset)) == (
         "l2/expert",
         frozenset({"a.nc", "b.nc"})
     )
@@ -131,7 +139,7 @@ def test_a_package_shipping_no_record_reads_as_one_naming_no_part():
         )
     ]
 )
-@mark.parametrize("command", get_args(Command.__value__))
+@mark.parametrize("command", SWOT)
 @mark.usefixtures("data", "recorded")
 def test_a_record_names_each_part_the_store_lacks_or_holds_in_other_bytes(
     changed : object,
@@ -179,6 +187,43 @@ def test_a_record_names_what_every_command_lacks_where_none_is_named():
         "is missing", "is missing"
     ]
     assert len(kept.failures("excerpt")) == 1
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_of_the_catalog_files_its_answers_below_the_gauges():
+    """
+    Asserts that the answers the catalog recorded file under their directory
+    below `data/gauges/`, read back as no SWOT part but as many responses
+    as the record names beside its index, and that one gone from the store
+    names the rebuild alone, whereas a fetch's restored check names no such
+    thing.
+    """
+    responses = Responses()
+    Store.prepare(responses.directory, responses)
+    taped(
+        responses.directory,
+        ("https://data.neracoos.org/a", b"a"),
+        ("https://data.neracoos.org/b", b"b")
+    )
+    kept = Origins().kept("catalog", {responses: responses.files})
+
+    assert list(kept.catalog) == ["catalog"]
+    assert (
+        kept.parts("catalog"),
+        kept.responses("catalog"),
+        kept.responses("schedule")
+    ) == (
+        {},
+        2, 0
+    )
+
+    (responses.directory / Tape.index).unlink()
+    (failure,) = kept.failures("catalog")
+
+    assert (failure.remedy, kept.failures("excerpt", "schedule")) == (
+        "mise run data:catalog",
+        []
+    )
 
 
 LINE = Version(CURRENT)
@@ -240,7 +285,7 @@ release after `CURRENT`.
         param(True, (), None, False, None, id="check-unrecorded")
     ]
 )
-@mark.parametrize("command", get_args(Command.__value__))
+@mark.parametrize("command", SWOT)
 @mark.usefixtures("data", "recorded")
 def test_a_record_fails_on_a_published_release_its_parts_cannot_reach(
     carried     : bool,

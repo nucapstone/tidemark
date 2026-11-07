@@ -43,8 +43,17 @@ function placedVisuals(
 }
 
 /**
+ * The version a commit records while no published release carries it, or
+ * nothing where `PUBLISHED` names that version, as the `🌊 Pages` run `gha:roll`
+ * starts once it has published the release does.
+ */
+export const unreleasedOf = (version: string): string | null =>
+  process.env.PUBLISHED === version ? null : version
+
+/**
  * Reads where the site's build stands, meaning the commit `git` names for the
- * checkout, the repository `pyproject.toml` names, and every visual the site
+ * checkout, the repository `pyproject.toml` names, the version it records
+ * while no published release carries it, and every visual the site
  * places beside the data each reads, beside the module graph of the registries
  * each visual and its card are drawn from and the plugin that weighs each
  * visual's chunks in the client's build.
@@ -62,10 +71,12 @@ export async function provenance(
   const scan    = await scanned(siteDir(metaUrl))
   const visuals = await rendering(srcDir, md => placedVisuals(md, srcDir, sidebar, scan))
   const commit  = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+  const facts   = projectFacts(metaUrl)
   return {
     built: {
       commit     : commit,
-      repository : projectFacts(metaUrl).repository,
+      repository : facts.repository,
+      unreleased : unreleasedOf(facts.version),
       visuals    : visuals
     },
     scan    : scan,

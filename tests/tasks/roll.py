@@ -26,7 +26,7 @@ from tidemark.storage.store    import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
-ATTACHED      = (*(pack.asset for pack in Pack), Release.site)
+ATTACHED      = (*(pack.asset for pack in Pack), Release.notice, Release.site)
 ITEMS         = [99, 64]
 NEXT          = {
     "description" : "The release that opens.\n",
@@ -34,8 +34,16 @@ NEXT          = {
     "number"      : 5,
     "title"       : "0.5"
 }
-PUBLISHING = "put the week's data on 0.4.0 through gha:attach, then publish it"
-RELEASED   = {
+PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false"]
+PUBLISHING = (
+    "put the week's data on 0.4.0 through gha:attach, publish it, and deploy the "
+    "site again"
+)
+REDEPLOY = [
+    "gh", "workflow", "run", "pages.yml",
+    "--ref", "main", "--raw-field", "published=0.4.0"
+]
+RELEASED = {
     "description" : "The fourth release.\n",
     "due_on"      : "2026-10-15T00:00:00Z",
     "number"      : 4,
@@ -120,7 +128,8 @@ def answered(
                 for number in ITEMS
             ]
         )
-        fp.register(["gh", "release", "edit", "0.4.0", "--draft=false"])
+        fp.register(PUBLISH)
+        fp.register(REDEPLOY)
         fp.register(
             GhCall.api("milestones", body={}, method="POST").argv,
             stdin_callable = sent.append,
@@ -240,13 +249,13 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     the reads of the open milestones, the releases, and the open issues and
     pull requests, then the commit `main` heads, the run of `gha:attach`,
     the draft read again and `main`'s head read again, the draft published,
-    the milestone opened at noon UTC a week after the released one's due
-    date, each item moved into it by number, and the released milestone
-    closed by number, as well as a dry run's reads alone, a second run
-    that skips each step an earlier run took, whether it stopped after
-    publishing, after opening the next milestone and moving one item, or
-    after moving every item, and the milestone `--next` names opened in
-    place of the next minor release's.
+    `🌊 Pages` run on `main` for the release, the milestone opened at noon
+    UTC a week after the released one's due date, each item moved into it
+    by number, and the released milestone closed by number, as well as a
+    dry run's reads alone, a second run that skips each step an earlier
+    run took, whether it stopped after publishing, after opening the next
+    milestone and moving one item, or after moving every item, and the
+    milestone `--next` names opened in place of the next minor release's.
     """
     rolled(*words)
 
@@ -458,7 +467,8 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             RESUMED,
             [],
             [
-                "0.4.0 is published", "0.5 is open as milestone 5, due 2026-10-22",
+                "0.4.0 is published, deploy the site again",
+                "0.5 is open as milestone 5, due 2026-10-22",
                 "move 1 open issues and pull requests into 0.5: #64",
                 "close 0.4 with {closing}"
             ],
@@ -513,7 +523,8 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 RESUMED | {"milestones": (RELEASED, NEXT | {"title": "1.0"})},
                 ["--next", given],
                 [
-                    "0.4.0 is published", "1.0 is open as milestone 5, due 2026-10-22",
+                    "0.4.0 is published, deploy the site again",
+                    "1.0 is open as milestone 5, due 2026-10-22",
                     "move 1 open issues and pull requests into 1.0: #64",
                     "close 0.4 with {closing}"
                 ],
@@ -600,6 +611,47 @@ def test_the_shipment_names_each_file_its_draft_and_the_pack_hold_otherwise(
 
 
 @mark.parametrize(
+    "assets, holding, noticed",
+    [
+        param({}, (Release.notice,), False, id="draft carrying none"),
+        param({Release.notice: {}}, (), False, id="pack holding none"),
+        param(
+            {Release.notice: {"digest": "sha256:0000"}},
+            (Release.notice,),
+            False,
+            id = "another digest"
+        ),
+        param({Release.notice: {}}, (Release.notice,), True, id="the pack's own")
+    ]
+)
+def test_the_shipment_reads_whether_the_draft_carries_the_pack_s_notice(
+    assets  : dict[str, dict],
+    data    : Store,
+    holding : tuple[str, ...],
+    noticed : bool,
+    roll    : ModuleType
+):
+    """
+    Asserts that the draft counts as carrying the notice only where the pack
+    holds one and the draft lists its digest.
+    """
+    packed(data, *holding)
+
+    shipment = roll.Shipment(
+        draft = ListedRelease(
+            assets   = [uploaded(name, **asset) for name, asset in assets.items()],
+            draft    = True,
+            html_url = "u",
+            tag_name = "0.4.0"
+        ),
+        milestones = [],
+        released   = roll.Milestone.model_validate(RELEASED)
+    )
+
+    assert shipment.noticed is noticed
+
+
+@mark.parametrize(
     "later, released, version",
     [
         param("0.10", "0.9", "0.9.0", id="minor"),
@@ -641,8 +693,9 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
 
     rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[0] == (
-        f"put the week's data on {version} through gha:attach, then publish it"
+    assert capsys.readouterr().out.splitlines()[0] == PUBLISHING.replace(
+        "0.4.0",
+        version
     )
 
 
@@ -698,13 +751,14 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
     leaves it holding, for every tar a `Pack` names, exactly the files
     `data/packs/` holds, whole or in pieces, each uploaded with the digest
     of the file there, beside a file of no tar, and `main` heads the same
-    commit after the run as before it.
+    commit after the run as before it, then runs `🌊 Pages` on `main` for
+    the release it published.
     """
     answered(**state)
 
     rolled()
 
-    assert ["gh", "release", "edit", "0.4.0", "--draft=false"] in fp.calls
+    assert fp.calls.index(REDEPLOY) == fp.calls.index(PUBLISH) + 1
 
 
 @mark.parametrize(
@@ -718,7 +772,7 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
         ),
         param(
             {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
-            "0.4.0 and data/packs/ differ in coast.tar.zst",
+            "0.4.0 and data/packs/ differ in catalog.tar.zst",
             id = "a tar missing"
         ),
         param(
@@ -859,7 +913,7 @@ def test_the_rollover_under_refresh_runs_attach_under_refresh(
 
     assert (
         ["mise", "run", "--yes", "gha:attach", "--refresh"] in fp.calls,
-        ["gh", "release", "edit", "0.4.0", "--draft=false"] in fp.calls
+        PUBLISH in fp.calls
     ) == (True, True)
 
 
@@ -867,4 +921,8 @@ def writes(calls: list[list[str]]) -> list[list[str]]:
     """
     Keeps each command among `calls` that writes to GitHub.
     """
-    return [command for command in calls if "--method" in command or "edit" in command]
+    return [
+        command
+        for command in calls
+        if {"--method", "edit", "workflow"} & set(command)
+    ]

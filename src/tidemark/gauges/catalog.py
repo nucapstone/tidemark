@@ -17,25 +17,26 @@ from operator            import attrgetter, call
 from pathlib             import Path
 from polars              import Decimal, String, col, concat_str, format as formatted, from_dicts, read_parquet
 from polars              import selectors, struct, when
-from pydantic            import BaseModel
-from typing              import Self
+from pydantic            import BaseModel, ValidationError
+from re     import sub
+from typing import Self
 
 from tidemark.docs.outputs  import Table
 from tidemark.gauges.frames import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
+    CoopsSensors,
     CoopsStation,
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
     Fetched,
-    HohonuStation,
     UsgsLocations
 )
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Series, UsgsSeries
 from tidemark.gauges.vendors    import Vendor
 from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Item, Notice, Sheet
+from tidemark.identity.terminal import Failure, Item, Notice, Sheet, documented, relative
 from tidemark.pipeline.config   import Days
 
 type Read = Callable[[], tuple[dict[str, object], list[Notice]]]
@@ -288,17 +289,13 @@ class Catalog(BaseModel, extra="forbid"):
           then reads as empty
         - A gauge written from the ERDDAP naming a datum other than NAVD 88
           for its water level, or naming none at all
-        - A gauge the shipped table maps to no Hohonu station, so its
-          sensor type stays unread
-        - A gauge whose Hohonu page lists no sensor at all
-        - A gauge the two services place more than a thousandth of a
-          degree apart, which is about 111 meters from north to south and
-          about 80 meters from east to west at these latitudes
         - A USGS gauge that no single USGS monitoring location on a tidal
           stream or an estuary sits within a thousandth of a degree of, so
           its `usgs_id` stays empty
         - A NOAA station whose datum table lists no NAVD 88 that neither a
           bench mark nor VDatum reaches, so its NAVD 88 offset stays empty
+        - A NOAA station whose sensor listing names no single water level
+          instrument, so its `sensor` stays empty
         - A gauge whose dataset id opens on a prefix no vendor is declared
           under, which the table leaves out and `undeclared` names
 
@@ -306,6 +303,11 @@ class Catalog(BaseModel, extra="forbid"):
         the stations NOAA still operates. The two listings are read at once,
         and once both answer, every gauge and every station is read at once,
         each through `Fetched.sent`, each thread through its own session.
+
+        Args:
+            shipped : The table a rebuild replaces, or the one the package
+                      ships where it names none.
+            track   : Hands over each read as it answers.
 
         Returns:
             The table a rebuild would ship, beside the notices it
@@ -397,23 +399,40 @@ class Catalog(BaseModel, extra="forbid"):
         """
         Builds the row the NOAA station `identifier` contributes to the
         catalog, beside the NAVD 88 offset `CoopsStation.tie` measures where
-        its datum table lists no NAVD 88.
+        its datum table lists no NAVD 88, and the water level instrument
+        `CoopsSensors.water_level` picks from its sensor listing.
 
         Returns:
-            That row, beside a notice where no route reached such a station,
-            and none otherwise.
+            That row, beside a notice where no route reached such a station
+            and one where its listing names no single instrument.
         """
         station = CoopsStation.from_identifier(identifier)
+        sensor  = CoopsSensors.from_station(identifier).water_level
 
-        return station.row, [
-            Notice(
-                item   = station.key,
-                reason = (
-                    "lists no NAVD 88 tie, and neither a bench mark nor VDatum "
-                    "reaches it"
-                )
+        return station.row | {"sensor": sensor}, [
+            *(
+                [
+                    Notice(
+                        item   = station.key,
+                        reason = (
+                            "lists no NAVD 88 tie, and neither a bench mark nor "
+                            "VDatum reaches it"
+                        )
+                    )
+                ] if station.unreached else []
+            ),
+            *(
+                [
+                    Notice(
+                        item   = station.key,
+                        reason = (
+                            "lists no single water level instrument, so its sensor "
+                            "stays empty"
+                        )
+                    )
+                ] if sensor is None else []
             )
-        ] if station.unreached else []
+        ]
 
     def read_gauge(
         self,
@@ -422,11 +441,10 @@ class Catalog(BaseModel, extra="forbid"):
         """
         Builds the row `dataset` contributes to the catalog.
 
-        The row carries forward every column no service publishes, read out
-        of this catalog's own table under the gauge's dataset id, takes its
-        sensor type from the Hohonu station that the `hohonu` column names,
-        takes its vertical datum from the attribute the ERDDAP publishes on
-        the dataset's own water level variable, and, for a USGS gauge, takes
+        The row carries forward every column no service publishes, read
+        out of this catalog's own table under the gauge's dataset id, takes
+        its vertical datum from the attribute the ERDDAP publishes on the
+        dataset's own water level variable, and, for a USGS gauge, takes
         its `usgs_id` and its NAVD 88 offset from the monitoring location
         `read_usgs` finds.
 
@@ -447,7 +465,6 @@ class Catalog(BaseModel, extra="forbid"):
         datum     = variables.datum
 
         row["datum"] = Datum.from_listed(datum)
-        mapped       = row["hohonu"]
         notices      = [] if variables.on_navd88 else [
             Notice(
                 item   = dataset.identifier,
@@ -462,36 +479,6 @@ class Catalog(BaseModel, extra="forbid"):
             located, unlocated = self.read_usgs(dataset)
             row               |= located
             notices           += unlocated
-
-        if mapped is None:
-            return row, [
-                *notices,
-                Notice(
-                    item   = dataset.identifier,
-                    reason = "no Hohonu station, sensor unread"
-                )
-            ]
-
-        reading = HohonuStation.from_station(mapped)
-        sensed  = reading.sensed
-
-        row["sensor"] = sensed
-
-        if sensed is None:
-            notices.append(
-                Notice(item=dataset.identifier, reason=f"no sensor type from {mapped}")
-            )
-        if dataset.apart_from(reading) > dataset.tolerance:
-            notices.append(
-                Notice(
-                    item   = dataset.identifier,
-                    reason = (
-                        f"{mapped} places it at {reading.latitude:.4f},"
-                        f"{reading.longitude:.4f}, not {dataset.latitude:.4f},"
-                        f"{dataset.longitude:.4f}"
-                    )
-                )
-            )
 
         return row, notices
 
@@ -523,6 +510,28 @@ class Catalog(BaseModel, extra="forbid"):
                 )
             )
         ]
+
+    @classmethod
+    def refusal(cls, error: ValidationError) -> Failure:
+        """
+        States why the table the package ships fails `StationSchema`, from
+        the first fault `error` names, leaving out the schema and the rows
+        `pandera` prints beside it.
+
+        Returns:
+            The failure line naming the table and that fault.
+        """
+        fault = str(error.errors()[0]["ctx"]["error"]).splitlines()[0]
+
+        return Failure(
+            item    = relative(cls.destination()),
+            link    = documented("reproduce/commands#tidemark-catalog"),
+            problem = (
+                "does not fit the schema this package declares, "
+                f"{sub(r"(DataFrameSchema) \{.*\}", r"\1", fault)}"
+            ),
+            remedy = "take the table this commit ships"
+        )
 
     def series(self, *stations: str) -> list[CoopsSeries | ErddapSeries | UsgsSeries]:
         """

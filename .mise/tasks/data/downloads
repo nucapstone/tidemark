@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Print how many times GitHub has served the AVISO tar each release carries"
+
+tidemark downloads "$@"

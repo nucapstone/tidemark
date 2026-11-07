@@ -157,7 +157,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise verify` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` workflow run, and one touching nothing the site reads starts no `🌊 Site` workflow run, while every pull request still fires one of the two.
+`mise verify` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend, with `🦈 Audit` in both. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` workflow run, and one touching nothing the site reads starts no `🌊 Site` workflow run, while every pull request still fires one of the two.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
@@ -166,7 +166,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
-| `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere |
+| `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere or on a `docs/bundled.json` differing from the packages the bundle's modules and assets name, with their licenses and copyright lines |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript or in the Tailwind classes it sets, and Stylelint reports no problem in the site's stylesheets beyond the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds where the branch leaves `main`, which shrinks as the sheets do and never grows |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
 | `🥽 Vitest` | `mise run site:cover` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines, with the HTML report attached to the run as `site-coverage` |
@@ -191,7 +191,7 @@ The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a mer
 
 ## 🏝️ Previewing the Site
 
-No branch gets a deployed preview. The `🌊 Pages` workflow builds and deploys only on a push to `main`, and the `github-pages` environment accepts a deployment from `main` alone, so a workflow run dispatched from a branch builds the site and then stops at the deploy job. A reviewer who wants to see a change before it merges reads it locally.
+No branch gets a deployed preview. The `🌊 Pages` workflow builds and deploys on a push to `main` and on the run `gha:roll` starts there once it has published a release, and the `github-pages` environment accepts a deployment from `main` alone, so a workflow run dispatched from a branch builds the site and then stops at the deploy job. A reviewer who wants to see a change before it merges reads it locally.
 
 | **Command** | **What It Gives You** |
 |---|---|
@@ -221,7 +221,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the Thursday its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from, beside the site its build deployed as `site.tar` |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from, beside `NOTICE.md`, which holds those notices together, and the site its build deployed as `site.tar` |
 
 ---
 
@@ -328,11 +328,11 @@ A product is added once a page shows its data:
 1. Read the citation of a product carrying a DOI from the resolver as CSL-JSON with `curl -sL -H "Accept: application/vnd.citationstyles.csl+json" https://doi.org/<doi>`, since its BibTeX comes back as `@misc` and drops the version, and take each other product's from the publisher's own page.
 2. Save the entry in its alphabetical place under the key `<name><year>`, built from the first producer's short name (*`statcan2021`, `aviso2024`*).
 3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from, or the publisher's own page for it where the project reads it from more than one address or reads none of it. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
-4. Add an `addendum` holding the acknowledgment the publisher's terms ask work using the product to carry, word for word where the terms word one and worded from what they ask acknowledged where they word none, naming any change the project makes to the data, and none where the terms ask for none, since the citation then carries what the publisher's template sets out. The definition leaves it out, and `mise run docs:render` writes it once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, whereas the `CREDITS.md` of each release tar holding the product's data sets it beneath the citation.
+4. Add the product to `licenses.toml` under the entry's key, giving its terms, what they permit, the release assets and files it reaches, and an `acknowledgment` holding what the terms ask work using the product to carry, word for word where the terms word one and worded from what they ask acknowledged where they word none, naming any change the project makes to the data, and none where the terms ask for none. `mise run docs:render` writes the acknowledgment once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, and `tidemark pack` writes it into the `CREDITS.md` of each release tar holding the product's data.
 5. Add a `shorthand`, the producer and the publisher as a caption shows them (*`AVISO/DUACS, CNES`*).
 6. Add an `annote` saying what the project reads from the product.
 
-A drawing in `FIGURES` names the key of each product it draws as its `cites`, which `mise draw` writes onto the committed file and `mise run docs:render` reads to write the caption beneath each page embedding it, each marker ahead of its `shorthand`. `mise run docs:cite -- --check` compares a product's title, year, and producers, beside its version and publisher wherever the entry and the resolver both hold one, and the `🦈 Audit` row fails a pull request where the station catalog's `operator` column names an operator no product's entry holds among its producers or as its `shorthand`.
+A drawing in `FIGURES` names the key of each product it draws as its `cites`, which `mise draw` writes onto the committed file and `mise run docs:render` reads to write the caption beneath each page embedding it, each marker ahead of its `shorthand`. Each of those products also lists the drawing under its `files` in `licenses.toml`, which the `🦈 Audit` row holds to the `cites`. `mise run docs:cite -- --check` compares a product's title, year, and producers, beside its version and publisher wherever the entry and the resolver both hold one, and the `🦈 Audit` row fails a pull request where the station catalog's `operator` column names an operator no product's entry holds among its producers or as its `shorthand`.
 
 ---
 

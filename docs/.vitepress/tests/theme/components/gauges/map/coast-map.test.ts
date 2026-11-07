@@ -89,9 +89,12 @@ describe('the map of the gauges', () => {
     expect([coords.textContent, coords.classList.contains('bg-elevated')]).toStrictEqual(['44.1075° N, 69.1079° W', true])
   })
 
-  test('states only the facts the catalog publishes, leaving an empty one off the card', async () => {
-    await map().point(gauges.STATIONS.find(station => !station.vendor)!.station)
-    expect(card()!.querySelector('[data-facts]')!.textContent).not.toContain('Vendor')
+  test.each([
+    { label: 'Vendor', station: gauges.STATIONS.find(station => !station.vendor)!.station },
+    { label: 'Sensor', station: 'Hohonu_tide_Port_Clyde_ME'                               }
+  ])('states only the facts the catalog publishes, leaving $label off the card of $station', async ({ label, station }) => {
+    await map().point(station)
+    expect(card()!.querySelector('[data-facts]')!.textContent).not.toContain(label)
   })
 })
 
@@ -251,7 +254,7 @@ describe('a place where more than one gauge stands', () => {
   })
 
   test('writes a value the catalog holds in lower case with a capital', async () => {
-    await map().point('Hohonu_tide_Port_Clyde_ME')
+    await map().point(MACHIAS)
     expect(card()!.textContent).toContain('Ultrasonic')
     expect(card()!.textContent).not.toContain('ultrasonic')
   })

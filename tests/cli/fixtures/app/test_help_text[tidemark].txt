@@ -8,8 +8,7 @@ surface heights against the water levels Maine's tide gauges record.
 │              result, beside computed where the most recent run computed it   │
 │              and kept where that run left it as kept.                        │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
-│              CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │
-│              Data API.                                                       │
+│              CO-OPS metadata API, and the USGS Water Data API.               │
 │ cite         Prints the footnote definition citing each study or data        │
 │              product named by its key in docs/references.bib, in the form    │
 │              .github/CONTRIBUTING.md → Citing a Study sets out for its kind. │
@@ -19,6 +18,11 @@ surface heights against the water levels Maine's tide gauges record.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
+│ downloads    Prints how many times GitHub has served the tar of AVISO's      │
+│              Level 3 Unsmoothed product each published release carries, one  │
+│              row per release, newest first, through gh, writing nothing. A   │
+│              tar a release carries in pieces counts as its most served       │
+│              piece, and a release carrying no such tar prints no row.        │
 │ excerpt      Copies the samples within 10 km of the Bar Harbor gauge on pass │
 │              520 of cycle 11, the Level 2 Unsmoothed pass the methods page   │
 │              draws, out of the samples table into the package, once it has   │
