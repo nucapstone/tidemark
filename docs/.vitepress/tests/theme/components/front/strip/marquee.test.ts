@@ -1,16 +1,33 @@
 // @vitest-environment happy-dom
-import * as svg                 from '@tidemark/kit/drawing'
-import { mount }                from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
-import { nextTick }             from 'vue'
+import * as svg                      from '@tidemark/kit/drawing'
+import { mount }                     from '@vue/test-utils'
+import { describe, expect, it }      from 'vitest'
+import { type StyleValue, nextTick } from 'vue'
 
 import { heroStrip }         from '../../../../../lib/shared/front/strip/hero.ts'
 import * as strip            from '../../../../../lib/shared/front/strip/strip.ts'
-import { Marquee, painting } from '../../../../../theme/components/front/strip/marquee.ts'
+import { Marquee, painting } from '../../../../../theme/components/front/strip/marquee.tsx'
+import { THEMED }            from '../../../../common/drawing/drawn.ts'
 import { seeing, test }      from '../../../../common/harness/mounting.ts'
+import { declaredBy }        from '../../../../common/sheet/declared.ts'
 
 const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'
+
+/**
+ * The step of the opacity scale the catalog's map dims a gauge to, read off
+ * the rule that matches a gauge marked as dimmed.
+ */
+const DIMMED = THEMED.rules
+  .find(rule => rule.names('tr-gauge') && rule.attributes.some(({ name }) => name === 'data-dim'))!
+  .declared.find(one => one.name === 'opacity')!.reads[0]!.replace('--tm-opacity-', '')
+
+/**
+ * What the strip's plate lays beneath its drawing, as its own style declares
+ * it.
+ */
+const laid = (): ReturnType<typeof declaredBy> =>
+  declaredBy(mount(Marquee).findComponent({ name: 'Plate' }).vm.$attrs.style as StyleValue)
 
 /**
  * The strip as the page draws it, painted at a frame taken while the beam is
@@ -136,7 +153,7 @@ describe('painting the strip again', () => {
 describe('the strip on the page', () => {
   test('sets the drawing on its plate and puts it on the browser’s clock', () => {
     const drawn = mount(Marquee)
-    expect(drawn.find('.tm-strip-plate > svg').exists()).toBe(true)
+    expect(drawn.find('figure > div > svg.tr').exists()).toBe(true)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalled()
   })
 
@@ -151,5 +168,40 @@ describe('the strip on the page', () => {
     await seen(false)
     await seen(true)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the sheer surface the strip lays', () => {
+  test('lays the sheer surface under the plate, falling back on the page’s own ground', async () => {
+    expect((await laid())['border-image-source']?.fallbacksOf('--tm-sheer')).toStrictEqual([['--vp-c-bg']])
+  })
+
+  test('eases the surface in above the drawing and out below it over the length it stands past the plate', async () => {
+    const laying  = await laid()
+    const [eased] = laying['border-image-outset']!.reads
+    expect([laying['border-image-source']!.reads.filter(name => name === eased), laying['border-image-slice']?.values])
+      .toStrictEqual([[eased, eased], ['fill']])
+  })
+
+  test('starts the key’s tiles where the surface beneath the drawing has eased out', async () => {
+    const [eased] = (await laid())['border-image-outset']!.reads
+    expect(mount(Marquee).get('figure').classes()).toContain(eased!.replace('--tm-space-', 'gap-'))
+  })
+})
+
+describe('lighting an entry of the strip’s key', () => {
+  test('dims every mark the key names by as much as the catalog’s map dims a gauge', () => {
+    expect(mount(Marquee).get('figure > div').classes()).toContain(`**:data-dim:opacity-${DIMMED}`)
+  })
+
+  test.for(strip.ENTRIES)('keeps every mark of %s whole while a reader points at it, and dims the rest', async (entry) => {
+    const drawn = mount(Marquee, { attachTo: document.body })
+    await drawn.get(`[data-entry="${entry}"].tm-key-tile`).trigger('pointerover', { pointerType: 'mouse' })
+    await nextTick()
+    const marks = drawn.findAll('figure > div [data-entry]')
+    expect(marks.filter(mark => mark.attributes('data-dim') === undefined)
+      .every(mark => mark.attributes('data-entry')!.split(' ').includes(entry))).toBe(true)
+    expect(marks.some(mark => mark.attributes('data-dim') !== undefined)).toBe(true)
+    drawn.unmount()
   })
 })

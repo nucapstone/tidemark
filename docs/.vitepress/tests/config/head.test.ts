@@ -4,8 +4,8 @@ import { describe, expect, it, vi }            from 'vitest'
 
 import { Previews, fontPreloads, siteHead } from '../../lib/config/head.ts'
 import { PALETTE }                          from '../../lib/shared/identity/palette.ts'
-import { Cards, TOUCH_ICON }                from '../../lib/shared/preview/cards.ts'
-import { PREVIEW }                          from '../../lib/shared/preview/schemas.ts'
+import { type Card, Cards, TOUCH_ICON }     from '../../lib/shared/preview/cards.ts'
+import { CARD, RENDITIONS }                 from '../../lib/shared/preview/renditions.ts'
 import { SITE_TITLE }                       from '../../lib/shared/site/constants.ts'
 import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
 import { KIT }                              from '../common/preview/preview.ts'
@@ -113,9 +113,9 @@ describe('the preview tags in a page’s head', () => {
       const image = new URL(card, homepage).href
       expect(tagsOf(page)).toMatchObject({
         'og:image'        : image,
-        'og:image:height' : String(PREVIEW.height),
+        'og:image:height' : String(CARD.height),
         'og:image:type'   : 'image/png',
-        'og:image:width'  : String(PREVIEW.width),
+        'og:image:width'  : String(CARD.width),
         'og:locale'       : 'en_US',
         'og:site_name'    : SITE_TITLE,
         'og:title'        : page.title,
@@ -185,6 +185,29 @@ describe('the address and the structured data in a page’s head', () => {
     })
 })
 
+describe('drawing the card at a visual’s address', () => {
+  const ring  = {} as Card
+  const shown = (): Previews => new Previews(new Cards('', KIT), new Map([['ring', ring]]))
+
+  it.for([
+    { card: 'reproduce/sandbox/ring.png',  rendition: RENDITIONS.card },
+    { card: 'reproduce/sandbox/ring.webp', rendition: RENDITIONS.tray }
+  ])('draws the visual’s card at $card in the form its extension names, through the cards the build writes',
+    async ({ card, rendition }) => {
+      const drawn  = vi.spyOn(Cards.prototype, 'drawn').mockResolvedValue({ image: Buffer.from('card'), key: 'held' })
+      const served = await shown().drawnAt(card, () => Promise.resolve('sheet'))
+      expect([served, drawn.mock.calls]).toStrictEqual([{ image: Buffer.from('card'), type: rendition.type }, [[ring, 'sheet', rendition]]])
+    })
+
+  it.for(['data/stations.png', 'reproduce/sandbox/ring.html', 'reproduce/sandbox/gone.webp'])(
+    'draws nothing at %s, where no visual’s card stands, reading no stylesheet', async card => {
+      const drawn = vi.spyOn(Cards.prototype, 'drawn')
+      const sheet = vi.fn<() => Promise<string>>()
+      expect([await shown().drawnAt(card, sheet), drawn.mock.calls.length, sheet.mock.calls.length])
+        .toStrictEqual([undefined, 0, 0])
+    })
+})
+
 describe('writing the cards the pages named', () => {
   it('hands the cards each card once, however many pages name it', async () => {
     const previews = previewed()
@@ -194,6 +217,16 @@ describe('writing the cards the pages named', () => {
     await previews.write('dist')
     expect([...write.mock.calls[0]![1].keys()].toSorted())
       .toStrictEqual(['data/index.png', 'data/stations.png', 'index.png'])
+  })
+
+  it('hands the cards the tray copy of each visual’s card beside the card its page names', async () => {
+    const ring     = {} as Card
+    const previews = new Previews(new Cards('', KIT), new Map([['ring', ring]]))
+    const write    = vi.spyOn(Cards.prototype, 'write').mockResolvedValue()
+    vi.spyOn(Cards.prototype, 'wrote').mockReturnValue(true)
+    headOf(PAGES.front, previews)
+    await previews.write('dist')
+    expect([...write.mock.calls[0]![1]]).toStrictEqual([['index.png', expect.anything()], ['reproduce/sandbox/ring.webp', ring]])
   })
 
   it('stops the build where a page names a card the build did not write', async () => {

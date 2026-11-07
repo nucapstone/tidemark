@@ -13,6 +13,7 @@ from pathlib     import Path
 from typing      import Self
 
 from hooks.options import Usage, program, short
+from hooks.shell   import captures, word
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,34 @@ class Git:
         return bool(
             {ref.rpartition(":")[2] for ref in refs} & {"main", "refs/heads/main"}
         )
+
+    @property
+    def message(self) -> str | None:
+        """
+        Reads the message a `git commit` gives through `-m` or `--message`,
+        joining several as `git` does, where a value opening on `$` reads as
+        the heredoc it feeds to `cat`.
+
+        Returns:
+            The message, or `None` for a call giving none, such as one reading
+            `-F`, and for a value holding any other substitution.
+        """
+        commit = Usage(
+            valued = {
+                "--author", "--cleanup", "--date", "--file",
+                "--fixup", "--message", "--reedit-message", "--reuse-message",
+                "--squash", "--template", "--trailer", "-C",
+                "-F", "-c", "-m", "-t"
+            }
+        )
+        given = [
+            next(map(word, captures(option.value)["body"]), None)
+            if option.value.startswith("$") else option.value
+            for option in commit.options(self.args)
+            if option.name in {"--message", "-m"}
+        ]
+
+        return "\n\n".join(given) if given and all(given) else None
 
     @property
     def pathspec(self) -> bool:

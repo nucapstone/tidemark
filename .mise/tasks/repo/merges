@@ -1,0 +1,32 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "merges"
+#MISE description = "Report how a commit merges with each open pull request"
+#USAGE arg "[commit]" default="HEAD" help="The commit to merge with each pull request"
+
+commit=$(git rev-parse --verify "$usage_commit^{commit}")
+pulls=$(
+  gh pr list \
+    --jq '.[] | "\(.number) \(.headRefName) \(.headRefOid)"' \
+    --json headRefName,headRefOid,number \
+    --limit 1000 \
+    --state open
+)
+
+test -n "$pulls" || {
+  echo "No pull request is open."
+  exit 0
+}
+
+while read -r number branch head; do
+  git cat-file -e "$head^{commit}" 2>/dev/null ||
+    git fetch --quiet origin "refs/pull/$number/head"
+  if named=$(
+    git merge-tree --name-only --no-messages --write-tree "$commit" "$head"
+  ); then
+    echo "#$number $branch merges cleanly"
+  else
+    status=$?
+    test "$status" -eq 1 || exit "$status"
+    echo "#$number $branch conflicts in $(tail -n +2 <<<"$named" | paste -d ' ' -s -)"
+  fi
+done <<<"$pulls"

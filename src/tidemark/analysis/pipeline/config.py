@@ -1,0 +1,688 @@
+"""
+Defines `PipelineConfig`, which holds every setting the analysis and the
+SWOT fetch read as a field with a default, a note on where that default
+comes from, and the values it accepts. `tidemark run` renders each field
+as a command-line flag, and a `[tool.tidemark]` table in the repository's
+`pyproject.toml` sets a field for every run. `Span` holds the first and the
+last day a series is read over, and a field typed `Days` refuses a span that
+ends before it starts.
+"""
+
+from datetime          import UTC, date, datetime, time, timedelta
+from enum              import StrEnum, auto, nonmember
+from numpy             import isfinite, nan, nanmedian, ndarray, where
+from numpy.random      import Generator, default_rng
+from polars            import Expr, String, col
+from pydantic          import AfterValidator, Field, StringConstraints, model_validator
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
+from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
+from scipy.stats               import median_abs_deviation
+from typing import Annotated, NamedTuple, Self
+
+from tidemark.sources.storage.store import Store
+
+# `Identifier` opens on a letter, a digit, or an underscore, so a key that names a
+# directory under `data/` is never `.` or `..`.
+type Days       = Annotated[Span, AfterValidator(Span.ordered)]
+type Identifier = Annotated[str, StringConstraints(
+    pattern = r"^[A-Za-z0-9_][A-Za-z0-9_.]*$"
+)]
+type Latitude  = Annotated[float, Field(ge=-90, le=90)]
+type Longitude = Annotated[float, Field(ge=-180, le=180)]
+type Meters    = Annotated[int, Field(ge=0)]
+type Names     = Annotated[list[Identifier], AfterValidator(ordered)]
+type Surfaces  = Annotated[list[Surface], AfterValidator(ordered)]
+
+
+class Quality(StrEnum):
+    """
+    The quality band a SWOT sample falls in, which JPL D-56407 reads from
+    the integer of the sample's quality flag, whose bits name what lowered
+    the quality rather than the quality itself.
+
+    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, names
+    good, suspect, degraded, and bad as the bands the quality flags of a
+    KaRIn low rate product mark, and a good value as the one a reader would
+    normally use.
+    """
+
+    BAD      = auto()
+    DEGRADED = auto()
+    GOOD     = auto()
+    SUSPECT  = auto()
+
+    @property
+    def admitted(self) -> list[Quality]:
+        """
+        Lists the bands a selection reading this band keeps, meaning this
+        band and every band JPL D-56407 ranks above it, from good down to
+        bad.
+        """
+        return (ranked := Quality.ranked())[: ranked.index(self) + 1]
+
+    @property
+    def meaning(self) -> str:
+        """
+        States which values of the quality flag fall in the band, as
+        `banded` reads them.
+        """
+        match self:
+            case Quality.BAD:
+                return "A flag of 2³¹ or more, which JPL D-56407 reads as bad."
+            case Quality.DEGRADED:
+                return (
+                    "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as "
+                    "degraded."
+                )
+            case Quality.GOOD:
+                return (
+                    "A flag of 0, the band the mission's user handbook, JPL "
+                    "D-109532, names as the one a reader would normally use."
+                )
+            case Quality.SUSPECT:
+                return (
+                    "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as "
+                    "suspect."
+                )
+
+    @classmethod
+    def banded(cls, flag: str) -> Expr:
+        """
+        Reads the quality band each value of the bit mask in `flag` falls
+        in, over the values each band's `meaning` states.
+
+        Returns:
+            The band as text, empty wherever the flag holds nothing.
+        """
+        return col(flag).bin_intervals(
+            [0, 2**30 - 1, 2**31 - 1],
+            labels       = cls.ranked(),
+            right_closed = True
+        ).cast(String)
+
+    @classmethod
+    def ranked(cls) -> list[Self]:
+        """
+        Orders the bands from good to bad, the order the values of the
+        quality flag rise through.
+        """
+        return [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
+
+
+def to_kebab(field: str) -> str:
+    """
+    Replaces each underscore in `field` with a hyphen, which is how every
+    key in the `[tool.tidemark]` table is spelled.
+    """
+    return field.replace("_", "-")
+
+
+# The functional form declares the same class a class body would, and it is what
+# holds `Box`'s edges and `Span`'s days in the order each docstring names, since
+# `unsorted-positionals` reports fields a class body lists out of alphabetical
+# order and reads no skip marker.
+Box = NamedTuple(
+    "Box",
+    [("west", Longitude), ("south", Latitude), ("east", Longitude), ("north", Latitude)]
+)
+Box.__doc__ = """
+The edges of the box a granule search covers, in decimal degrees and in the
+order `earthaccess.search_data` reads them.
+
+A `NamedTuple` names each edge while staying a tuple, so the box unpacks
+positionally into that call and names its own edges wherever a reader would
+otherwise count positions.
+"""
+
+
+# Subclassing the functional form leaves the class body free to add `instants` and
+# `ordered`.
+class Span(NamedTuple("Span", [("start", date), ("end", date)])):
+    """
+    The first and the last day a series is read over, both counted in UTC
+    and both taken whole, so the span runs from the start of the first day
+    to the end of the last.
+
+    `instants` gives the two instants that bound it, and `ordered` checks
+    the span on behalf of any field typed `Days`.
+    """
+
+    # No instance dictionary, so a span holds its two days and nothing else.
+    __slots__ = ()
+
+    @property
+    def instants(self) -> tuple[datetime, datetime]:
+        """
+        Bounds the span in time, from the start of its first day to the
+        start of the day after its last, both in UTC.
+
+        Returns:
+            The first instant inside the span and the first instant after
+            it, so an instant falls inside the span when it sits at or after
+            the first and before the second.
+        """
+        return (
+            datetime.combine(self.start, time(tzinfo=UTC)),
+            datetime.combine(self.end + timedelta(days=1), time(tzinfo=UTC))
+        )
+
+    def ordered(self) -> Self:
+        """
+        Checks that the span ends on or after the day it starts.
+
+        Returns:
+            The span, unchanged.
+
+        Raises:
+            ValueError: When the last day falls before the first.
+        """
+        if self.end < self.start:
+            raise ValueError("a span ends on or after the day it starts")
+        return self
+
+
+class Height(StrEnum):
+    """
+    Names the sea surface height a selection reads from a Level 2 file, each
+    member spelled as the variable JPL D-56407 names.
+
+    JPL D-56407 corrects `ssh_karin` for the wet troposphere with the
+    satellite's radiometer and `ssh_karin_2` with a weather model, which
+    leaves `ssh_karin_2` free of the voids the radiometer leaves near land
+    (§4.1.3). Hay and colleagues read `ssh_karin_2` beside the coast for
+    that reason.
+    """
+
+    SSH_KARIN   = auto()
+    SSH_KARIN_2 = auto()
+
+    @property
+    def band(self) -> str:
+        """
+        Names the column of a samples table holding the quality band of
+        the height.
+        """
+        return f"{self}_quality"
+
+
+class Level(StrEnum):
+    """
+    Names a level of SWOT product, `L2` for PO.DAAC's Level 2 low rate sea
+    surface height and `L3` for AVISO's Level 3 Unsmoothed product, each
+    reached with a login of its own.
+    """
+
+    L2 = "l2"
+    L3 = "l3"
+
+
+class Reduction(StrEnum):
+    """
+    Names how the samples of one pass at one gauge reduce to one height,
+    each member marking the samples it keeps through `kept` and taking their
+    median through `center`.
+
+    Lichtman and colleagues, Rong and colleagues, and Vega-Gimenez and
+    colleagues each take the median of the samples around a gauge on a pass.
+    `CLIPPED` first drops every sample further than two standard deviations
+    from that median, reading the standard deviation through `deviation`, as
+    Bazzi and colleagues filtered each acquisition before comparing it with
+    a gauge.
+    """
+
+    CLIPPED = auto()
+    MEDIAN  = auto()
+
+    def center(self, heights: ndarray) -> ndarray:
+        """
+        Takes the median along the last axis of the heights `kept` keeps.
+        """
+        return nanmedian(where(self.kept(heights), heights, nan), axis=-1)
+
+    @staticmethod
+    def deviation(heights: ndarray) -> ndarray:
+        """
+        Reads the standard deviation of the heights along the last axis as
+        their median absolute deviation scaled by 1/Φ⁻¹(3/4), about 1.4826,
+        the scaling Bazzi and colleagues apply and scipy names `normal`,
+        which equals the standard deviation of normally distributed heights
+        while one outlier barely moves it.
+        """
+        return median_abs_deviation(heights, axis=-1, nan_policy="omit", scale="normal")
+
+    def kept(self, heights: ndarray) -> ndarray:
+        """
+        Marks each height along the last axis the reduction keeps, meaning
+        every height that holds a value, and for `CLIPPED` only those within
+        two standard deviations of their median.
+        """
+        held = isfinite(heights)
+
+        if self is Reduction.MEDIAN:
+            return held
+
+        middle = nanmedian(heights, axis=-1, keepdims=True)
+
+        return held & (abs(heights - middle) <= 2 * self.deviation(heights)[..., None])
+
+
+class Reference(StrEnum):
+    """
+    Names a height reference, whose `meaning` states the surface each one
+    names.
+    """
+
+    ELLIPSOID = auto()
+    NAVD88    = auto()
+
+    @property
+    def column(self) -> str:
+        """
+        Names the column holding a height on the surface the reference
+        names, in the samples a pass reduces from and in the heights table
+        alike.
+        """
+        return f"height_{self}"
+
+    @property
+    def meaning(self) -> str:
+        """
+        States the surface the reference names.
+        """
+        match self:
+            case Reference.ELLIPSOID:
+                return (
+                    "The WGS 84 ellipsoid, which the SWOT product reports its own "
+                    "heights above."
+                )
+            case Reference.NAVD88: return (
+                "NAVD 88, the datum every gauge series reads on, Bar Harbor's "
+                "through the offset the station catalog measures."
+            )
+
+    @property
+    def terms(self) -> tuple[str, ...]:
+        """
+        Names the columns of a sample, beside its height, for which the
+        heights table records the median over the samples a pass keeps,
+        meaning the height above the ellipsoid a conversion to NAVD 88
+        starts from and what each of its steps adds, and none on the
+        ellipsoid itself.
+        """
+        match self:
+            case Reference.ELLIPSOID : return ()
+            case Reference.NAVD88    : return (
+                "frame_shift", "geoid_height", "height_ellipsoid"
+            )
+
+
+class Surface(StrEnum):
+    """
+    Names a surface type JPL D-56407 gives a sample through
+    `ancillary_surface_classification_flag`, read from a map built from
+    MODIS and GlobCover, each member spelled as the flag's `flag_meanings`
+    spell it.
+    """
+
+    AQUATIC_VEGETATION   = auto()
+    CONTINENTAL_ICE_SNOW = auto()
+    CONTINENTAL_WATER    = auto()
+    FLOATING_ICE         = auto()
+    LAND                 = auto()
+    OPEN_OCEAN           = auto()
+    SALTED_BASIN         = auto()
+
+
+class Uncertainty(StrEnum):
+    """
+    Names a way of stating the uncertainty of the height a pass gives at a
+    gauge, each written to the column `column` names.
+
+    JPL D-56407 oversamples the Unsmoothed file, so each pixel of 250
+    meters is a quarter of the resolution cell of 500 meters, and averaging
+    N pixels reduces the random error by about √(N/4) rather than √N
+    (§4.1.3), which every member reads as the count of independent samples.
+    `BOOTSTRAP` resamples the kept samples, `ANALYTIC` reads the spread of
+    the kept samples in closed form, and `SWOT` reads the random error the
+    product states for each sample, which Level 3 does not carry.
+    """
+
+    ANALYTIC  = auto()
+    BOOTSTRAP = auto()
+    SWOT      = auto()
+
+    @property
+    def column(self) -> str:
+        """
+        Names the column of the heights table holding this uncertainty.
+        """
+        return f"uncertainty_{self}"
+
+
+class Variant(StrEnum):
+    """
+    Names the file a SWOT Level 2 low rate sea surface height collection
+    holds for each pass, spelled as the file's own name spells it after
+    `SWOT_L2_LR_SSH_`.
+
+    JPL's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Product
+    Description`, JPL D-56407, describes four files for every pass, meaning
+    Basic and WindWave on a grid of 2 km, Expert on the same grid holding
+    everything the other two hold beside the terms of each correction, and
+    Unsmoothed on a grid of about 250 meters. `SPACING` holds the 2 km in
+    meters.
+    """
+
+    BASIC      = "Basic"
+    EXPERT     = "Expert"
+    SPACING    = nonmember(2_000)
+    UNSMOOTHED = "Unsmoothed"
+    WINDWAVE   = "WindWave"
+
+    @property
+    def fixed(self) -> bool:
+        """
+        Tells whether every pass on one track holds the same lines in a
+        file of this kind. JPL D-56407 samples the files on the 2 km grid
+        on a geographically fixed grid aligned to the reference ground track
+        (§3.4.2), whereas it ties the Unsmoothed file's grid to KaRIn's
+        timing and the spacecraft's ephemeris, which vary from one pass to
+        another, and leaves out the gaps at a granule's ends (§3.4.3), so
+        the line crossing one place shifts from one cycle to the next, by a
+        few lines on most tracks and by 247 between cycles 52 and 53 of pass
+        285.
+        """
+        return self is not Variant.UNSMOOTHED
+
+    @property
+    def granules(self) -> str:
+        """
+        Spells the pattern the name of every file of this kind matches,
+        which opens on `SWOT_L2_LR_SSH_` and this kind's own spelling, so a
+        search of a collection holding all four kinds lists this one alone.
+        """
+        return f"SWOT_L2_LR_SSH_{self}_*"
+
+    @property
+    def groups(self) -> tuple[str, ...]:
+        """
+        Names the path of each group a file of this kind holds its variables
+        in, joined to a variable's name with `/` to give the variable's
+        own path. JPL D-56407 lays the Unsmoothed file out as the two half
+        swaths, `left` and `right`, each on a grid of its own that can
+        differ slightly from the other's (§3.2, §3.4.3), and the other three
+        files hold every variable at the root, whose path is empty.
+        """
+        return ("/left", "/right") if self is Variant.UNSMOOTHED else ("",)
+
+    @property
+    def stride(self) -> int:
+        """
+        Counts the lines and the pixels of a file of this kind that span
+        the 2 km of the coarser grid, which is one on that grid and eight on
+        the Unsmoothed file's grid of 250 meters, so that a fetch reads the
+        positions of every pass on the same 2 km spacing.
+        """
+        return 8 if self is Variant.UNSMOOTHED else 1
+
+
+class PipelineConfig(
+    BaseSettings,
+    alias_generator             = to_kebab,
+    extra                       = "forbid",
+    frozen                      = True,
+    validate_by_name            = True,
+    pyproject_toml_table_header = ("tool", "tidemark"),
+    use_attribute_docstrings    = True
+):
+    """
+    Holds the settings the SWOT fetch and every analysis step after it read.
+
+    A value passed on the command line takes precedence over the same
+    setting in `pyproject.toml`, so a single run can change one setting
+    without editing the file. The model is frozen, so a step reading the
+    settings cannot move a value another step has already read.
+    """
+
+    collection_short_name: Identifier = "SWOT_L2_LR_SSH_D"
+    """
+    The Earthdata name of the SWOT data collection every pass is taken
+    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
+    Surface Height Data Product, Version D`, which holds all four files the
+    mission writes for each pass and lists passes that the collection of
+    each file alone leaves out.
+    """
+
+    collection_variant: Variant = Variant.EXPERT
+    """
+    The file of the four the collection holds that a Level 2 fetch reads
+    for every pass ahead of the Unsmoothed file, or the Unsmoothed file
+    alone where this setting names it, and from whose parts the `tracks`
+    step reads each nadir track. The default is the Expert file, which
+    carries every variable of the Basic and WindWave files beside the
+    terms of each correction applied to it.
+    """
+
+    collection_version: Identifier = "D"
+    """
+    The version of the collection that Earthdata publishes, which the granule
+    search sends beside the collection's name. PO.DAAC ends each Version D
+    collection's short name with the same letter this setting carries.
+    """
+
+    gnss_radius_m: Meters = 25_000
+    """
+    The distance in meters from a gauge within which its land motion is
+    read from the GNSS station whose vertical rate NGL measures with the
+    smallest uncertainty, 25,000 meters by default, among the stations whose
+    series spans `gnss_span_years`. A gauge with no such station inside the
+    distance reads the nearest one beyond it. NGL's long-running stations
+    along the Maine coast agree on one vertical rate within their
+    uncertainties, so the most certain station near a gauge stands for the
+    land beneath it as well as the nearest does.
+    """
+
+    gnss_span_years: Annotated[float, Field(ge=0)] = 3.0
+    """
+    The fewest years a GNSS station's series spans for its vertical rate to
+    be read, 3 by default, the shortest span over which the MIDAS estimator
+    NGL computes each rate with tolerates one step in the series, such as
+    an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552,
+    derive, whereas a step in a shorter series can bias the rate without
+    bound, a figure derived for a series without gaps. MIDAS pairs readings
+    a year apart wherever the series allows, so a signal repeating each year
+    leaves the rate unbiased.
+    """
+
+    height: Height = Height.SSH_KARIN_2
+    """
+    The sea surface height a selection reads from a Level 2 file, by
+    default `ssh_karin_2`, whose weather model leaves no void where the
+    radiometer reads land, the height Hay and colleagues read beside the
+    coast.
+    """
+
+    min_coast_distance_m: Meters = 0
+    """
+    A distance in meters out to sea from the OpenStreetMap coastline that a
+    usable sample keeps, zero by default, which keeps every sample and
+    leaves to the Level 3 editing and the surface map the samples nearest
+    the coast.
+    """
+
+    min_samples: Annotated[int, Field(ge=2)] = 5
+    """
+    The fewest usable samples a level keeps of one pass at one gauge for
+    that pass to give a height, by default 5 and at least 2, since one
+    sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
+    three give an unstable one. A pass whose Level 3
+    samples fall short takes its Level 2 samples, and one whose Level 2
+    samples fall short as well gives no height.
+    """
+
+    quality_flag: Quality = Quality.GOOD
+    """
+    A quality band of a SWOT sample's height, `good` by default, which the
+    mission's user handbook, JPL D-109532, names as the band a reader would
+    normally use.
+    """
+
+    radius_m: Meters = 5000
+    """
+    A search radius in meters around a gauge, 5,000 meters by default.
+    """
+
+    reach_m: Meters = 50_000
+    """
+    The distance in meters from a gauge within which a fetch keeps the SWOT
+    samples of a file on the 2 km grid, bounding `radius_m`. The default of
+    50,000 meters is the radius Vega-Gimenez and colleagues kept after
+    testing radii out to 100 km, since the smallest differences from the
+    gauges fell between 40 and 60 km.
+    """
+
+    reduction: Reduction = Reduction.MEDIAN
+    """
+    How the samples of one pass at one gauge reduce to one height, by
+    default their median, which the closest comparisons with gauges take.
+    """
+
+    reference: Reference = Reference.NAVD88
+    """
+    A height reference, NAVD 88 by default, the datum every gauge series
+    reads on, Bar Harbor's through the offset the station catalog measures
+    from mean lower low water.
+    """
+
+    resamples: Annotated[int, Field(ge=2)] = 1000
+    """
+    The resamples the bootstrap draws of each pass's samples, 1,000 by
+    default and at least 2, since the standard error of one resample is
+    undefined.
+    """
+
+    seed: Annotated[int, Field(ge=0)] = 0
+    """
+    The seed the bootstrap's random draws start from, so a run draws the
+    same resamples every time.
+    """
+
+    surfaces: Surfaces = [
+        Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN
+    ]
+    """
+    The surface types a selection keeps a Level 2 sample over, by default
+    open ocean and continental water.
+    """
+
+    uncertainty: Uncertainty = Uncertainty.BOOTSTRAP
+    """
+    The uncertainty the heights table names as each pass's own, by default
+    the bootstrap's, which reads any reduction the same way.
+    """
+
+    unsmoothed_reach_m: Meters = 50_000
+    """
+    The distance in meters from a gauge within which a fetch keeps the SWOT
+    samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2
+    Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding
+    `radius_m` as well. The default of 50,000 meters is the radius
+    Vega-Gimenez and colleagues took their median within for this product
+    as for the 2 km one, counting a pass only where it held valid data
+    within 10 km.
+    """
+
+    window_minutes: Annotated[int, Field(ge=1)] = 30
+    """
+    The most minutes apart the gauge readings on either side of a pass may
+    sit for the pass to take the level interpolated between them, as Fan
+    and colleagues interpolate a gauge's level to the instant of a pass,
+    by default 30. Across the NOAA and USGS series, interpolating over a gap
+    of up to 30 minutes misses the reading it skips by about a centimeter at
+    the median, and a wider window keeps almost no more passes, since a gap
+    longer than that is most often an outage lasting days.
+    """
+
+    def drawn(self, cycle: int, number: int, station: str) -> Generator:
+        """
+        Starts the generator the bootstrap of one pass at one gauge draws
+        from, seeded with `seed`, the cycle, the pass, and the gauge's key,
+        so a run draws the same resamples for every pass whatever other
+        passes it reduces.
+        """
+        return default_rng([self.seed, cycle, number, *station.encode()])
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls  : type[BaseSettings],
+        *,
+        init_settings : PydanticBaseSettingsSource,
+        **_
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """
+        Orders the places a setting is read from, the command line first and
+        `pyproject.toml` second, leaving out the environment variables and
+        `.env` file that pydantic-settings reads by default.
+
+        The `pyproject.toml` this reads is the one in the clone the package
+        was installed from rather than one in the current working directory,
+        which is where pydantic-settings looks by default. The clone is the
+        one `Store.repository` resolves through the `direct_url.json` that
+        PEP 610 defines, the same file that locates `data/`. A path carrying
+        no `pyproject.toml` leaves every setting on its own default.
+        """
+        return (
+            init_settings,
+            PyprojectTomlConfigSettingsSource(
+                settings_cls,
+                Store.repository() / "pyproject.toml"
+            )
+        )
+
+    @model_validator(mode="after")
+    def the_coast_distance_sits_inside_the_radius(self) -> Self:
+        """
+        Raises where the coast distance reaches the search radius, since
+        a gauge sits at the shoreline in a harbor or a river mouth, so no
+        point within the radius of it lies further from the coast than the
+        radius.
+        """
+        if self.min_coast_distance_m >= self.radius_m:
+            raise ValueError(
+                f"a coast distance of {self.min_coast_distance_m} m reaches the "
+                f"{self.radius_m} m search radius, so no sample can satisfy both"
+            )
+
+        return self
+
+    @model_validator(mode="after")
+    def the_radius_sits_inside_the_reach(self) -> Self:
+        """
+        Raises where the search radius reaches past the distance the fetch
+        keeps a sample within, since the fetch keeps no sample beyond it.
+        """
+        if self.radius_m > (reach := min(self.reach_m, self.unsmoothed_reach_m)):
+            raise ValueError(
+                f"a search radius of {self.radius_m} m reaches past the "
+                f"{reach} m a fetch keeps around each gauge"
+            )
+
+        return self
+
+
+def ordered[T: str](names: list[T]) -> list[T]:
+    """
+    Checks that `names` holds each name once and in sorted order, which is
+    how `sorted(...)` hands back the names of a set.
+
+    Returns:
+        `names`, unchanged.
+
+    Raises:
+        ValueError: When a name repeats or the names are out of order, as a
+                    list made from a set usually is.
+    """
+    if names != sorted(set(names)):
+        raise ValueError("a list of names holds each name once, in sorted order")
+    return names

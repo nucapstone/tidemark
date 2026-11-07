@@ -25,7 +25,7 @@ The team runs agent sessions on this repository independently, and the drift thi
 
 Open the adjudication presuming the content in scope was written without reading what the repository already says, because the session that wrote it had its own task in view and not the corpus. The job is to locate where a new claim and an established claim pull apart, so read every statement asking what the project has already said about it instead of scanning for whatever stands out. A sweep that returns nothing is a claim about the search rather than a fact about the content, so re-run it once against a freshly gathered corpus before reporting empty.
 
-Any prose this skill produces follows `.claude/docs/writing-style.md` → Talking to the User, whereas a sentence it proposes for a page or a docstring is published prose and takes the full conventions.
+Any prose this skill produces follows `.claude/rules/writing-style.md` → Talking to the User, whereas a sentence it proposes for a page or a docstring is published prose and takes the full conventions.
 
 Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure.
 
@@ -49,7 +49,7 @@ Precedent is read out of what the repository already carries rather than out of 
 
 | **Source** | **Read It With** |
 |---|---|
-| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/pipeline/config.py`, since `use_attribute_docstrings` makes each one the field's description |
+| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/analysis/pipeline/config.py`, since `use_attribute_docstrings` makes each one the field's description |
 | The pages under `docs/` | `git ls-files 'docs/*.md'` and read each in full |
 | The docstrings under `src/tidemark/` | `grep -rn '"""' src/tidemark/`, then read the module |
 | The bibliography annotations in `docs/references.bib` | The `annote` field of each entry, which states what a study did and how far it can guide the method |

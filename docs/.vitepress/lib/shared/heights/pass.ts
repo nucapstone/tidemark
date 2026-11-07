@@ -10,7 +10,7 @@ import { median, spread } from './statistics.ts'
 
 /**
  * How the samples of a pass reduce to one height, as `Reduction` in
- * `tidemark.pipeline.config` names each.
+ * `tidemark.analysis.pipeline.config` names each.
  */
 export type Reduction = 'clipped' | 'median'
 
@@ -35,11 +35,11 @@ export interface Reduced {
  * One sample of the pass, meaning where it sits east and north of the gauge,
  * its distance from the gauge, and its distance across the swath, all in
  * meters, the line it was measured on, its height above the ellipsoid and its
- * random error in meters, its surface type, its distance to the coast, and how
- * far its cell reaches toward each neighbor along its line.
+ * random error in meters, its surface type, its distance to the OpenStreetMap
+ * coastline, and how far its cell reaches toward each neighbor along its line.
  */
 export interface Sample {
-  coast    : number | null
+  coast    : number
   cross    : number
   distance : number
   east     : number
@@ -89,7 +89,7 @@ export const HELD = 128
 const OVERSAMPLED = 4
 
 /**
- * The pass the page draws, as `Example.document` in `tidemark.swot.example`
+ * The pass the page draws, as `Example.document` in `tidemark.sources.swot.example`
  * gathers it, without its samples.
  */
 export const PASS = {
@@ -189,7 +189,7 @@ export function kept(heights: readonly number[], reduction: Reduction): boolean[
 
 /**
  * Reduces the usable samples of the pass to one height, by the rules
- * `Gathered.reduced` in `tidemark.swot.heights` keeps. Every uncertainty reads
+ * `Gathered.reduced` in `tidemark.sources.swot.heights` keeps. Every uncertainty reads
  * a quarter of the samples as independent, as `OVERSAMPLED` sets out. The analytic
  * and the product's own scale a spread by √(π/2) over the root of the
  * independent samples. The bootstrap takes the standard error of the reduction
@@ -232,15 +232,14 @@ export function reduced(usable: readonly Sample[], reduction: Reduction, resampl
 /**
  * Separates out the samples within the radius `settings` names, then those
  * among them over a surface it admits and at least its coast distance out to
- * sea, where a coast distance of zero keeps every sample, and a sample whose
- * file states no coast distance is kept, as `Samples.nearby` in
- * `tidemark.swot.samples` keeps one.
+ * sea, where a coast distance of zero keeps every sample, as `Samples.nearby`
+ * in `tidemark.sources.swot.samples` keeps one.
  */
 export function selected({ coast, radius, surfaces }: Settings): Selected {
   const within = SAMPLES.filter(sample => sample.distance <= radius)
   const usable = within.filter(sample =>
     surfaces.includes(sample.surface)
-    && (!coast || sample.coast === null || sample.coast >= coast))
+    && (!coast || sample.coast >= coast))
   return { usable, within }
 }
 
@@ -251,7 +250,7 @@ export function selected({ coast, radius, surfaces }: Settings): Selected {
 function celled(): Sample[] {
   const { samples } = shipped
   const all: Sample[] = samples.height.map((height, at) => ({
-    coast    : samples.coast[at] ?? null,
+    coast    : samples.coast[at]!,
     cross    : samples.cross[at]!,
     distance : samples.distance[at]!,
     east     : samples.east[at]!,

@@ -1,7 +1,7 @@
 import source from '../../rendered/faces.json' with { type: 'json' }
 
 /**
- * One face the site sets, as `Faces` in `tidemark.identity.values` declares it
+ * One face the site sets, as `Faces` in `tidemark.site.identity.values` declares it
  * and `docs:render` writes it out.
  */
 export interface Face {
@@ -13,6 +13,7 @@ export interface Face {
   listing   : string
   package   : string
   preloaded : boolean
+  property  : string
   sets      : string
   specimen  : string
 }
@@ -42,15 +43,6 @@ export const FONTS = {
   mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
   serif : 'Georgia, "Times New Roman", serif'
 } as const
-/**
- * The custom property each kind of face is set through, the default theme's
- * own for the words and the code, and the site's for its display face.
- */
-const PROPERTIES: Readonly<Record<Kind, string>> = {
-  numerals : '--vp-font-family-mono',
-  text     : '--vp-font-family-base',
-  title    : '--tm-font-display'
-}
 export const FACES = Object.fromEntries(ORDER.map(kind => [kind, source[kind] as Face])) as Record<Kind, Face>
 
 /**
@@ -69,8 +61,8 @@ const latinOf = (face: Face): string =>
 export function facesCss(faces: Readonly<Record<Kind, Face>> = FACES): string {
   const imports = Object.values(faces).flatMap(face =>
     face.entries.map(entry => `@import '${face.package}/${entry}';`))
-  const lines = (Object.entries(faces) as [Kind, Face][]).map(([kind, face]) =>
-    `  ${PROPERTIES[kind]}: '${face.css}', var(--tm-font-${face.fallback});`)
+  const lines = Object.values(faces).map(face =>
+    `  ${face.property}: '${face.css}', var(--tm-font-${face.fallback});`)
   return `${imports.join('\n')}\n\n:root {\n${lines.join('\n')}\n}\n`
 }
 
@@ -79,7 +71,7 @@ export function facesCss(faces: Readonly<Record<Kind, Face>> = FACES): string {
  * site sets that kind through, so a widget setting words in one face falls back
  * as the page does.
  */
-export const familyOf = (kind: Kind): string => `var(${PROPERTIES[kind]})`
+export const familyOf = (kind: Kind): string => `var(${FACES[kind].property})`
 
 /**
  * Matches the latin file of each face a page sets above the fold, as the

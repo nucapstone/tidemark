@@ -4,19 +4,22 @@ import type { PaletteName, RoleName, Side } from './palette.ts'
  * The contrast curve the palette widget draws for the picked color's ramp
  * steps. The curve stands `height` tall with its plot `inset` from each edge,
  * and it labels the ratios `ticks` up its side, each label standing `gap` off
- * what it names. A point is drawn `point` across and the ramp step picked is
- * ringed at `halo`. The key naming each line runs `key.line` long and sits
- * `key.gap` past the line's last point where `key.room` is left before the
- * plot's edge, and otherwise `key.back` before the point and `key.rise` above
- * or below it.
+ * what it names, inside a plot rounded `round` at its corners. A point is
+ * drawn `point` across, and `hot` across while the pointer rests on it, and
+ * the ramp step picked is ringed at `halo`. The key naming each line runs
+ * `key.line` long and sits `key.gap` past the line's last point where
+ * `key.room` is left before the plot's edge, and otherwise `key.back` before
+ * the point and `key.rise` above or below it.
  */
 interface Curve {
   gap    : number
   halo   : number
   height : number
+  hot    : number
   inset  : { bottom: number, left: number, right: number, top: number }
   key    : { back: number, gap: number, line: number, rise: number, room: number }
   point  : number
+  round  : number
   ticks  : readonly number[]
 }
 
@@ -67,13 +70,11 @@ interface Resizing {
 
 /**
  * The Roles widget, meaning the marker it lays on whatever the role a reader
- * points at colors on its mock page, in `marker.hue` at the percentage of it
- * laid behind words, across a surface, into a card, and along a rule, and the
- * seam between the light page and the dark one, which opens `seam.at` percent
+ * points at colors on its mock page, in `marker.hue`, and the seam between the light page and the dark one, which opens `seam.at` percent
  * of the way across and moves `seam.step` at a key.
  */
 interface Roles {
-  marker : { card: number, hue: RoleName, rule: number, surface: number, words: number }
+  marker : { hue: RoleName }
   seam   : { at: number, step: number }
 }
 
@@ -168,15 +169,17 @@ export const WIDGETS: Widgets = {
       gap    : 6,
       halo   : 9.5,
       height : 250,
+      hot    : 7,
       inset  : { bottom: 30, left: 40, right: 14, top: 14 },
       key    : { back: 88, gap: 12, line: 14, rise: 15, room: 104 },
       point  : 5,
+      round  : 4,
       ticks  : [1, 3, 7, 21]
     }
   },
 
   roles: {
-    marker : { card: 16, hue: 'celadon-shown', rule: 100, surface: 14, words: 17 },
+    marker : { hue: 'celadon-shown' },
     seam   : { at: 50, step: 5 }
   },
 

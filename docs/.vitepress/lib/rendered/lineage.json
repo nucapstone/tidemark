@@ -1,0 +1,56 @@
+{
+    "example.json": {
+        "command"   : "excerpt",
+        "release"   : "1.2.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 1, "l2/unsmoothed": 1},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "residuals.json": {
+        "command"   : "compare",
+        "release"   : "1.2.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
+
+        "steps": [
+            "catalog", "crossings", "geoid", "gnss", "heights", "pairs", "parts",
+            "ratings", "residuals", "samples", "screens", "series", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/matchup/tables/residuals.parquet",
+            "src/tidemark/analysis/matchup/tables/screens.parquet"
+        ]
+    },
+
+    "schedule.json": {
+        "command"   : "schedule",
+        "release"   : "1.2.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 889},
+
+        "steps": [
+            "catalog", "counts", "crossings", "cycles", "distances",
+            "ground_tracks", "looks", "parts", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/sources/swot/tables/counts.parquet",
+            "src/tidemark/sources/swot/tables/cycles.parquet",
+            "src/tidemark/sources/swot/tables/distances.parquet",
+            "src/tidemark/sources/swot/tables/ground_tracks.parquet",
+            "src/tidemark/sources/swot/tables/looks.parquet"
+        ]
+    },
+
+    "stations.json": {
+        "command"   : "catalog",
+        "release"   : "1.2.0",
+        "responses" : 48,
+        "parts"     : {},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/gauges/tables/stations.parquet"]
+    }
+}

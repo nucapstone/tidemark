@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { PLAN, Plan }           from '../../../../lib/shared/gauges/lanes/plan.ts'
-import { LANES }                from '../../../../lib/shared/gauges/lanes/schemas.ts'
-import { EVERYDAY, Situation }  from '../../../../lib/shared/gauges/lanes/situation.ts'
-import { STEPS, type StepName } from '../../../../lib/shared/gauges/lanes/steps.ts'
+import { PLAN, Plan }                         from '../../../../lib/shared/gauges/lanes/plan.ts'
+import { LANES }                              from '../../../../lib/shared/gauges/lanes/schemas.ts'
+import { EVERYDAY, Situation }                from '../../../../lib/shared/gauges/lanes/situation.ts'
+import { NAMED, STEPS, type StepName, WHERE } from '../../../../lib/shared/gauges/lanes/steps.ts'
 
 const EVERYDAY_ROUTE = new Situation().route
 
@@ -112,4 +112,14 @@ describe('a step seated more than once', () => {
     step => {
       expect([...PLAN.seats.values()].filter(seat => seat.step === step).length).toBeGreaterThan(1)
     })
+})
+
+describe('a lane’s head', () => {
+  it.each(WHERE)('centers the %s lane’s icon and name together on its middle, each to a tenth', where => {
+    const { advance, gap, icon } = LANES.heads
+    const { name, icon: drawn }  = PLAN.head(where)
+    const middle                 = Number(name) - gap + (gap + NAMED[where].length * advance) / 2
+    expect([Math.abs(middle) <= 0.05, Math.abs(Number(drawn) - Number(name) + gap - icon) < 0.11, /^-?\d+(\.\d)?$/u.test(name)])
+      .toStrictEqual([true, true, true])
+  })
 })

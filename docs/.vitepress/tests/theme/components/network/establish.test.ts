@@ -5,7 +5,7 @@ import { nextTick }               from 'vue'
 
 import { faceOf }                           from '../../../../lib/shared/drawing/schemas.ts'
 import * as network                         from '../../../../lib/shared/network/schemas.ts'
-import { EstablishZ }                       from '../../../../theme/components/network/establish.ts'
+import { EstablishZ }                       from '../../../../theme/components/network/establish.tsx'
 import { optionsIn, pick, pressOn, stepOn } from '../../../common/harness/controls.ts'
 import { asking, frames, test }             from '../../../common/harness/mounting.ts'
 
@@ -31,7 +31,7 @@ const seaShift = (switched: VueWrapper): number => {
  * Each bar of the upright gauge by its letter, beside the height it stands.
  */
 const barred = (switched: VueWrapper): string[] =>
-  switched.findAll('.tm-establish-bar').map(bar => `${bar.attributes('data-bar')} ${(bar.element as HTMLElement).style.height}`)
+  switched.findAll('[data-bar]').map(bar => `${bar.attributes('data-bar')} ${(bar.element as HTMLElement).style.height}`)
 
 describe('the switch between the two ways', () => {
   test('sets a crew fixing z beside a pass reading h, the crew picked first', () => {
@@ -46,7 +46,7 @@ describe('the switch between the two ways', () => {
   ])('moves the choice to the $way on $key, saying it has been used', async ({ key, way }) => {
     const switched = placed()
     await pressOn(switched, key)
-    expect(switched.get('.tm-establish-switch').attributes('data-at')).toBe(way)
+    expect(switched.get('[data-at]').attributes('data-at')).toBe(way)
     expect(switched.emitted('used')).toStrictEqual([[way]])
   })
 
@@ -54,15 +54,29 @@ describe('the switch between the two ways', () => {
     'shows the caption of %s beneath its drawing alone', async ([, caption, index]) => {
     const switched = placed()
     await pick(optionsIn(switched)[index]!)
-    expect(switched.get('.tm-establish-caption .tm-stack-now').text()).toBe(caption)
+    expect(switched.get(':scope > :last-child > .tm-stack-now').text()).toBe(caption)
   })
 
   test('sets each length a way leaves to follow from the other two hatched on the gauge', async () => {
     const switched = placed()
-    const follows  = () => switched.findAll('.tm-establish-bar').map(bar => bar.classes('tm-establish-follows'))
+    const follows  = () => switched.findAll('[data-bar]').map(bar => bar.classes('before:opacity-100'))
     const crew     = follows()
     await pick(optionsIn(switched)[1]!)
     expect([crew, follows()]).toStrictEqual([[false, false, true], [true, false, false]])
+  })
+})
+
+describe('the widget on the page', () => {
+  test('lets no drag of its grip select the words around it', () => {
+    expect(placed().classes()).toContain('select-none')
+  })
+
+  test.each([
+    { windowed: false, stands: 'my-24', wide: 'basis-480' },
+    { windowed: true,  stands: 'my-0',  wide: 'basis-304' }
+  ])('stands on its own margin and its drawing at its own width unless windowed is $windowed', ({ windowed, stands, wide }) => {
+    const switched = placed({ windowed })
+    expect([switched.classes(stands), switched.get('[data-at] + div > div').classes(wide)]).toStrictEqual([true, true])
   })
 })
 
@@ -91,10 +105,10 @@ describe('the water’s grip', () => {
 
   test('names itself until a reader first moves the water', async () => {
     const switched = placed()
-    const named    = () => switched.get('[role="slider"]').classes('tm-establish-moved')
-    const before   = named()
+    const hidden   = () => switched.get('[role="slider"] > span').classes('hidden')
+    const before   = hidden()
     await stepOn(switched.get('[role="slider"]'), 'ArrowUp')
-    expect([before, named()]).toStrictEqual([false, true])
+    expect([before, hidden()]).toStrictEqual([false, true])
   })
 })
 

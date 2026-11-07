@@ -5,7 +5,7 @@ import { describe, expect }  from 'vitest'
 
 import * as plate               from '../../../../lib/shared/analysis/plate.ts'
 import * as analysis            from '../../../../lib/shared/analysis/graph.ts'
-import { AnalysisGraph, light } from '../../../../theme/components/analysis/graph.ts'
+import { AnalysisGraph, light } from '../../../../theme/components/analysis/graph.tsx'
 import { after, test }          from '../../../common/harness/mounting.ts'
 
 const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
@@ -24,7 +24,7 @@ const flagged = (marks: SVGElement[], flag: 'near' | 'on'): SVGElement[] =>
  * whether it is lit.
  */
 const graph = () => {
-  const face = mount(AnalysisGraph).find('.tm-dag-plate')
+  const face = mount(AnalysisGraph).find('div:has(> svg.tr-dag)')
   return {
     face : face,
     lit  : () => face.find('svg').attributes('data-lit'),
@@ -55,10 +55,10 @@ function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   const drawn             = document.body.querySelector('svg')!
   return {
     drawn  : drawn,
-    edges  : [...drawn.querySelectorAll<SVGElement>('.tm-dag-edge')],
+    edges  : [...drawn.querySelectorAll<SVGElement>('.tr-dag-edge')],
     hold   : name => { light(drawn, name, plan) },
     steps  : [...drawn.querySelectorAll<SVGElement>('[data-step]')],
-    washed : () => [plate.WASH, plate.OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
+    washed : () => [plate.WASH, plate.OVER].map(pane => drawn.querySelector(`[data-tide="${pane}"]`)!.innerHTML)
   }
 }
 
@@ -95,8 +95,8 @@ describe('reaching for a step', () => {
     const { hold, washed } = plated()
     hold(ROOT)
     const [under, over] = washed()
-    expect(under).toContain('tm-dag-tint')
-    expect(over).toContain('tm-dag-waterline')
+    expect(under).toContain('tr-dag-tint')
+    expect(over).toContain('tr-dag-waterline')
   })
 })
 
@@ -131,7 +131,7 @@ describe('the key the drawing carries', () => {
   })
 
   test('draws the graph itself beside the key', () => {
-    expect(graph().face.find('.tm-dag-box').exists()).toBe(true)
+    expect(graph().face.find('.tr-dag-box').exists()).toBe(true)
   })
 })
 
@@ -162,9 +162,9 @@ describe('reaching a step with the keyboard', () => {
 describe('a run the command line plays', () => {
   test('rests the drawing once it has held its last step, and hands the lighting back', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    const face  = drawn.find('.tm-dag-plate')
-    await drawn.find('.tm-dag-line-field').setValue('catalog')
-    await drawn.find('.tm-dag-line-return').trigger('click')
+    const face  = drawn.find('div:has(> svg.tr-dag)')
+    await drawn.find('input').setValue('catalog')
+    await drawn.find('button[aria-label="Run the command"]').trigger('click')
     expect(face.find('svg').attributes('data-run')).toBe('1')
     await after(DURATIONS.compute + PAUSES.run)
     expect(face.find('svg').attributes('data-run')).toBe('0')
@@ -174,35 +174,35 @@ describe('a run the command line plays', () => {
 
   test('sets aside the lighting of a step reached before it, letting the tide back out', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    const face  = drawn.find('.tm-dag-plate')
+    const face  = drawn.find('div:has(> svg.tr-dag)')
     await face.find(`[data-step="${ROOT}"]`).trigger('pointermove')
     expect(face.find('svg').attributes('data-lit')).toBe('1')
-    await drawn.find('.tm-dag-line-return').trigger('click')
+    await drawn.find('button[aria-label="Run the command"]').trigger('click')
     expect(face.find('svg').attributes('data-lit')).toBe('0')
-    expect(face.find(`.${plate.WASH}`).element.innerHTML).toBe('')
+    expect(face.find(`[data-tide="${plate.WASH}"]`).element.innerHTML).toBe('')
   })
 
   test('lights no step a pointer reaches while the run plays', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    const face  = drawn.find('.tm-dag-plate')
-    await drawn.find('.tm-dag-line-return').trigger('click')
+    const face  = drawn.find('div:has(> svg.tr-dag)')
+    await drawn.find('button[aria-label="Run the command"]').trigger('click')
     await face.find(`[data-step="${ROOT}"]`).trigger('pointermove')
     expect(face.find('svg').attributes('data-lit')).not.toBe('1')
   })
 
   test('rests a run still playing once a step is pressed', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    const face  = drawn.find('.tm-dag-plate')
-    await drawn.find('.tm-dag-line-return').trigger('click')
-    await face.find(`[data-step="${ROOT}"] .tm-dag-reach`).trigger('pointerdown')
+    const face  = drawn.find('div:has(> svg.tr-dag)')
+    await drawn.find('button[aria-label="Run the command"]').trigger('click')
+    await face.find(`[data-step="${ROOT}"] .tr-dag-reach`).trigger('pointerdown')
     expect(face.find('svg').attributes('data-run')).toBe('0')
   })
 
   test('types nothing onto the line for a press that lands between the steps', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await drawn.find('.tm-dag-plate').trigger('pointerdown')
+    await drawn.find('div:has(> svg.tr-dag)').trigger('pointerdown')
     await after(DURATIONS.type * 20)
-    expect(drawn.find<HTMLInputElement>('.tm-dag-line-field').element.value).toBe('')
+    expect(drawn.find<HTMLInputElement>('input').element.value).toBe('')
   })
 })
 
@@ -211,7 +211,7 @@ describe('a graph standing where no card opens', () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { cards: false } })
     await drawn.find(`[data-step="${ROOT}"]`).trigger('pointermove')
     await after(PAUSES.step)
-    expect(drawn.find('.tm-dag-plate svg').attributes('data-lit')).toBe('1')
+    expect(drawn.find('svg.tr-dag').attributes('data-lit')).toBe('1')
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
     expect(drawn.find(`[data-step="${ROOT}"]`).attributes('aria-describedby')).toBeUndefined()
   })
@@ -225,7 +225,7 @@ describe('a graph standing where no card opens', () => {
 
   test('says which step a reader presses', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { cards: false } })
-    await drawn.find(`[data-step="${LEAF}"] .tm-dag-reach`).trigger('pointerdown')
+    await drawn.find(`[data-step="${LEAF}"] .tr-dag-reach`).trigger('pointerdown')
     expect(drawn.emitted('pressed')).toStrictEqual([[LEAF]])
   })
 })
@@ -239,6 +239,6 @@ describe('a page opened at a step', () => {
     window.history.replaceState(null, '', `/methods/graph${search}`)
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     await after(DURATIONS.type * (LEAF.length + 2))
-    expect(drawn.find<HTMLInputElement>('.tm-dag-line-field').element.value).toBe(typed)
+    expect(drawn.find<HTMLInputElement>('input').element.value).toBe(typed)
   })
 })

@@ -11,112 +11,64 @@
 
 ## 🌊 About
 
-***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures only the distance from its sensor down to the water, so turning that distance into a water surface elevation needs the elevation of the sensor itself, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so every pass over an existing gauge is a second reading of the same water surface.
+***Tidemark*** checks the sea surface heights the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures along the Maine coast against the water surface elevations the coast's tide gauges record. The NOAA stations and the USGS gauges are its anchors, since an agency has already established the vertical reference of each. A low-cost gauge in the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate measures only the distance from its sensor down to the water, so its readings become elevations once a survey has set the sensor's own. *Tidemark* estimates that elevation for each low-cost gauge from the passes over it, judges each estimate against the gauge's own survey wherever it has one, and tests whether enough passes settle on an answer inside the **five centimeters** of vertical uncertainty the network's survey protocol is designed to stay under[^baranes2026]. **[Background](https://tidemark.fyi/background/)** sets out the rest.
 
-*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the data, and how the analysis is computed.
-
-> [!NOTE]
-> Each week's release gathers every change merged since the one before it, beside the data each source held when it was cut, which a fresh clone's first fetch starts from.
+![Every gauge on the Maine coast, ringed once for each pass whose swath covers it, beneath the satellite flying along the cycle’s days, each pass’s two half swaths unrolled along the track as light over the water alone, over tinted steps of depth and height, a line running from each pass’s pin to each gauge it covers and going on to draw that gauge’s ring](../docs/assets/reel.gif)
 
 ---
 
-## 🛰️ Aims
+## 🗺️ The Site
 
-SWOT measures a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation, once the two readings are matched in time and place. A pass that also crosses an anchor, meaning a NOAA station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* asks, in order:
+Each page of the [site](https://tidemark.fyi/) answers the question beside it, in the order the site lists them.
 
-1. Whether the water height a satellite pass reports beside an anchor matches the water surface elevation that anchor records at the same instant, closely enough for the comparison to be worth making, once both are brought onto one vertical datum
-2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
-3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
-
-The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design goal is the figure an estimate from orbit has to meet. **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** sets out where the number comes from.
-
----
-
-## 🚤 Quickstart
-
-[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs every tool that file pins, meaning the Python interpreter, `uv`, the Bun and Node.js the site under `docs/` builds with, and the `gh`, lychee, and zizmor the GitHub tasks, the link check, and the workflow audit run, each at its pinned version, so one `mise install` sets up every tool. *Tidemark* runs on macOS 15 or later and Linux, including the Linux that WSL 2 runs on Windows, which **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** walks through setting up. [mise's installer](https://mise.jdx.dev/installing-mise.html) for each shell installs mise and appends the line activating it to that shell's startup file, and activation is what puts the clone's commands on the path. On macOS, whose default shell is zsh, run:
-
-```bash
-curl -fsSL https://mise.run/zsh | sh
-```
-
-On Linux, WSL included, whose default shell is bash, run:
-
-```bash
-curl -fsSL https://mise.run/bash | sh
-```
-
-Where mise is already installed, such as through Homebrew, append the activation alone instead, each line reaching only the shell whose startup file it names:
-
-```bash
-echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
-echo 'eval "$(mise activate bash)"' >> ~/.bashrc
-```
-
-Then open a new terminal, since activation reaches only a shell started after the line is written, and run:
-
-```bash
-git clone https://github.com/nucapstone/tidemark.git
-mise trust tidemark
-mise -C tidemark install
-cd tidemark
-tidemark
-mise doctor project
-```
-
-`mise trust tidemark` marks the clone's own `.mise/config.toml` as a file mise may read, and `mise -C tidemark install` installs the tools it pins, before the shell enters the clone, so mise puts every tool's folder and the `tidemark` script under `.mise/bin` on the path as soon as `cd` runs, even when the block is pasted whole. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login:earthdata` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login. The [AVISO+](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) login for the SWOT Level 3 products, which `mise run data:login:aviso` saves, is optional, since only `mise run data:fetch:swot l3` reads it.
-
-**[Data](https://tidemark.fyi/data/)** names where each kind of data lands, and **[The Data Directory](https://tidemark.fyi/data/#the-data-directory)** on that page sets out what a clone keeps under `data/`. A fetch of every SWOT pass from nothing downloads about 9 GB and holds about 9 GB under `data/` once its samples table is filled, and `mise run data:fetch:swot` asks before a fetch that large and refuses to write into a folder iCloud Drive syncs, as **[The Local Machine](https://tidemark.fyi/data/swot#the-local-machine)** sets out. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check and how to save the logins.
-
-`tidemark run` computes every step of the analysis, reading back each result an earlier run computed from the same code, data, and settings. A flag changes one setting for that run. Each run records its settings and the revision of the code that computed it, and saves each table derived from another, under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, what each result is kept under, where each setting is written down, and what each run records. Among those steps, `heights` reduces each pass at each gauge to one height on NAVD 88 beside its uncertainty, and `selection` reports what the choice of samples behind those heights keeps, as **[From Samples to One Height](https://tidemark.fyi/methods/heights)** sets out. The `pairs`, `screens`, and `residuals` steps then pair each pass with the gauge's level at its instant and summarize each gauge's residuals, as **[SWOT Against the Gauges](https://tidemark.fyi/methods/residuals)** sets out.
-
----
-
-## ⛵ Development
-
-`mise tasks` lists every task a reader runs, and `mise verify` runs on your machine every check GitHub Actions runs on a pull request. The table below names the tasks used most often.
-
-| **Command** | **What It Does** |
-|---|---|
-| `mise test` | *Runs the test suite across the machine's cores* |
-| `mise lint` | *Reports every rewrite the formatter would make and every lint finding* |
-| `mise cover` | *Runs the suite under coverage, fails when the project total falls below **95%**, and writes the HTML report to `.cache/coverage/py/`* |
-| `mise format` | *Rewrites the Python source to the house style* |
-| `mise serve` | *Serves the site, reloading a page as it is edited* |
-| `mise build` | *Builds the site exactly as the deployment serves it* |
-| `mise present -- 1.0` | *Plays the 1.0 talk in the browser, slide by slide and beat by beat with each speaker in the corner, building it first wherever a file it reads has changed* |
-| `mise audit` | *Reports every place two files state one value differently, and every install a task or a script under `.mise/bin` runs without its lockfile* |
-
-`mise lint`, `mise cover`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reproduce/commands)** names each `tidemark` subcommand and what its options accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
-
-
----
-
-## 📚 Documentation
-
-Each section of the [site](https://tidemark.fyi/) answers the question beside it.
-
-| **Section** | **What It Covers** |
+| **Page** | **What It Answers** |
 |---|---|
 | **[Background](https://tidemark.fyi/background/)** | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
+| **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** | *How far Maine's flood forecasts reach, how a survey sets a gauge's sensor elevation, and how a height from orbit could stand in for it* |
 | **[Data](https://tidemark.fyi/data/)** | *Where each kind of data the comparison reads comes from, how the project fetches and keeps it, and what each column it keeps holds* |
+| **[Inside the Station Catalog](https://tidemark.fyi/data/stations)** | *Which gauges the comparison reads, where each sits, which it holds as anchors and which as targets, and how the table is rebuilt* |
+| **[The Gauge Series](https://tidemark.fyi/data/series)** | *Which service publishes each gauge's water levels, what a reading's flags say, and how the fetch keeps each series* |
+| **[The Satellite Passes](https://tidemark.fyi/data/swot)** | *Which SWOT passes and products the project keeps, how the fetch reaches each, and what the samples table holds* |
+| **[The Service Records](https://tidemark.fyi/data/records)** | *Which record each public service answers in, for a reader adding a source* |
 | **[Studies](https://tidemark.fyi/studies/)** | *How other teams have measured and worked around each place an error can enter the comparison* |
+| **[The Four Error Sources](https://tidemark.fyi/studies/errors)** | *Where an error can enter the comparison, and how the four places add up* |
+| **[The Gauge's Reading](https://tidemark.fyi/studies/gauge)** | *What a tide gauge itself gets wrong, how large that error measures, and how other teams work around it* |
+| **[The Satellite's Reading](https://tidemark.fyi/studies/satellite)** | *What a SWOT height carries from the spacecraft before it reaches a gauge, how large that error measures, and how other teams work around it* |
+| **[The Sensor's Height](https://tidemark.fyi/studies/height)** | *How far the elevation a sensor was installed at can be off, how large that error measures, and how other teams work around it* |
+| **[The Moving Water](https://tidemark.fyi/studies/water)** | *How the water moves between the two readings, how large that error measures, and how other teams work around it* |
 | **[Methods](https://tidemark.fyi/methods/)** | *What the project computes from the data, the pass schedule included, and why each step is built the way it is* |
+| **[The Analysis Graph](https://tidemark.fyi/methods/graph)** | *How a step is declared, which gauges the first steps hold as anchors and as targets, and how a run is set, recorded, and checked* |
+| **[From Samples to One Height](https://tidemark.fyi/methods/heights)** | *Which samples around a gauge count toward a pass, which level of product it reads, and how it reduces to one height on NAVD 88 beside its uncertainty* |
+| **[SWOT Against the Gauges](https://tidemark.fyi/methods/residuals)** | *How each pass pairs with a gauge's level, which readings each screen removes, and how far SWOT's heights fall from each gauge's* |
+| **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** | *Which passes cover each gauge, how often and how far across the swath, and which of the looks due the fetched passes hold* |
 | **[Reproduce](https://tidemark.fyi/reproduce/)** | *How a reader gets from an empty directory to a machine that fetches the data and runs the comparison, and what a change passes before it reaches the main branch* |
+| **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** | *How to install the toolchain, check the machine, and save the logins the data needs* |
+| **[The Command Line](https://tidemark.fyi/reproduce/commands)** | *What each `tidemark` subcommand does and what each of its options accepts* |
+| **[The Tasks](https://tidemark.fyi/reproduce/tasks)** | *What each `mise` task runs, the alias it answers to, and what each group of tasks is for* |
+| **[Before a Change Lands](https://tidemark.fyi/reproduce/gates)** | *What a change passes before it reaches the main branch, and which totals each run publishes* |
+| **[The Sandbox](https://tidemark.fyi/reproduce/sandbox/)** | *Which visuals on the site read data, what each one reads, and how a release's replay rebuilds and compares them* |
 | **[Identity](https://tidemark.fyi/identity/)** | *Which colors, faces, and marks the site and its charts set, and where each one belongs* |
+| **[The Kit](https://tidemark.fyi/identity/kit)** | *Which pieces every widget on the site is built from, and when to reach for each* |
 
----
-
-## 🧭 Results
-
-**[Passes per Cycle](https://tidemark.fyi/methods/schedule#passes-per-cycle)** counts how often a SWOT swath covers each gauge, from 0.9 to 3.8 times a 21-day cycle outside the Kennebec, whereas the seven gauges up the Kennebec sit in the gap beneath the satellite, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** sets out.
+[CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release.
 
 ---
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-bogden/). The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab, where [Dr. Baranes](https://www.researchgate.net/profile/Hannah-Baranes) is the project's stakeholder, holds the surveyed sensor elevations and shares them.
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-bogden/). The Coastal Dynamics Lab at the Gulf of Maine Research Institute runs the low-cost gauge network with NERACOOS and publishes the water levels its gauges record.
 
-SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). The SWOT Level 3 Unsmoothed product (*[doi:10.24400/527896/A01-2024.003](https://doi.org/10.24400/527896/A01-2024.003)*) is produced by AVISO and licensed by CNES under the [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf), and the subsets each weekly release carries, like the figures and statistics *Tidemark* computes from it, modify it, each tar crediting it as the license asks, with no endorsement by CNES or AVISO implied. Tide gauge series come from the GMRI and NERACOOS coastal flood forecasting network and the Brown University gauges the NERACOOS ERDDAP also serves, from the U.S. Geological Survey's [Water Data API](https://api.waterdata.usgs.gov/), and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). Geoid heights come from the National Geodetic Survey's [GEOID18](https://geodesy.noaa.gov/GEOID/GEOID18/) model as PROJ serves it, and each gauge's land motion from the GNSS station velocities the [Nevada Geodetic Laboratory](https://geodesy.unr.edu/) publishes (*Blewitt, Hammond, and Kreemer 2018, [doi:10.1029/2018EO104623](https://doi.org/10.1029/2018EO104623)*). The code is released under the MIT License in `LICENSE.md`, the faces the site's preview cards and the title are set in ship under the SIL Open Font License each one carries beside it in `src/tidemark/identity/fonts/`, and `CITATION.cff` carries the citation.
+<!-- tidemark-licenses -->
+
+The licenses are MIT, OFL-1.1, [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/), [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), ISC, BSD-3-Clause, and [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- Gauge water levels come from [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/disclaimers.html), [USGS](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits), and [NERACOOS](https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html).
+- Satellite heights come from [PO.DAAC](https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy) and [AVISO](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf).
+- Datums, survey marks, and GNSS stations come from [NGS Data Explorer](https://www.usa.gov/government-copyright), [GEOID18](https://cdn.proj.org/us_noaa_README.txt), [VDatum](https://www.usa.gov/government-copyright), [HTDP](https://www.usa.gov/government-copyright), and [Nevada Geodetic Laboratory](https://geodesy.unr.edu/).
+- Maps and relief come from [U.S. Census Bureau](https://www.usa.gov/government-copyright), [Statistics Canada](https://www.statcan.gc.ca/en/reference/licence), [OpenStreetMap](https://www.openstreetmap.org/copyright), [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), [ETOPO1](https://www.usa.gov/government-copyright), and [GMRT](https://www.gmrt.org/about/terms_of_use.php).
+
+<!-- /tidemark-licenses -->
+
+Each data source's notice stands in full on **[Credits](https://tidemark.fyi/data/#credits)**, and the citation is in `CITATION.cff`.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

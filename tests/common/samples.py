@@ -16,11 +16,11 @@ from polars          import DataFrame, lit
 from pstats          import Stats
 from sys             import modules
 
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Level, Variant
-from tidemark.swot.frames     import SampleSchema
-from tidemark.swot.samples    import Samples
-from tidemark.swot.schemas    import Reach
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.sources.swot.frames      import SampleSchema
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Reach
 
 SHARED = ("cycle_number", "latitude", "longitude", "pass_number", "time")
 """
@@ -81,21 +81,23 @@ def sample(
     A Level 3 sample carries `height` as its mean sea surface beside no
     anomaly and no correction, and takes `quality` as its `quality_flag`.
     Either level carries `load` as its load tide, which it takes out of
-    `height`. A Level 2 sample carries `height` as both of its heights
-    beside no crossover correction and no tide, and takes `quality` as the
-    band of both, `error` as its random error, `coast` as its distance to
-    the coast, and `surface` as its surface type.
+    `height`, and `coast` as its distance to the OpenStreetMap coastline.
+    A Level 2 sample carries `height` as both of its heights beside no
+    crossover correction and no tide, and takes `quality` as the band of
+    both, `error` as its random error, `coast` as the distance to the coast
+    its file gives as well, and `surface` as its surface type.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     shared = {
-        "cycle_number"  : cycle_number,
-        "file"          : Variant.UNSMOOTHED,
-        "latitude"      : float(placed.latitude),
-        "level"         : level,
-        "load_tide_fes" : load,
-        "longitude"     : float(placed.longitude),
-        "pass_number"   : pass_number,
-        "time"          : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
+        "coastline_distance" : coast,
+        "cycle_number"       : cycle_number,
+        "file"               : Variant.UNSMOOTHED,
+        "latitude"           : float(placed.latitude),
+        "level"              : level,
+        "load_tide_fes"      : load,
+        "longitude"          : float(placed.longitude),
+        "pass_number"        : pass_number,
+        "time"               : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
     }
 
     if level is Level.L3:

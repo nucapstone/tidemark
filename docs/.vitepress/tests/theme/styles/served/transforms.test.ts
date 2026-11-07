@@ -1,12 +1,13 @@
 import { Window }               from 'happy-dom'
 import { describe, expect, it } from 'vitest'
 
-import { FIGURES }   from '../../../../lib/config/figures.ts'
-import * as paint    from '../../../../lib/shared/drawing/paint.ts'
-import { themedCss } from '../../../../lib/shared/drawing/sheet.ts'
-import * as coast    from '../../../../lib/shared/gauges/map/coast.ts'
-import { KEY }       from '../../../../lib/shared/gauges/map/stations.ts'
-import { flattened } from '../../../common/sheet/sheet.ts'
+import { FIGURES }         from '../../../../lib/config/figures.ts'
+import * as paint          from '../../../../lib/shared/drawing/paint.ts'
+import { themedCss }       from '../../../../lib/shared/drawing/sheet.ts'
+import * as coast          from '../../../../lib/shared/gauges/map/coast.ts'
+import { keyMark, markAt } from '../../../../lib/shared/gauges/map/pins.ts'
+import { KEY }             from '../../../../lib/shared/gauges/map/stations.ts'
+import { flattened }       from '../../../common/sheet/sheet.ts'
 
 import { WRITTEN, foldedIn } from '../../../common/sheet/written.ts'
 
@@ -21,10 +22,10 @@ const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)]
  * and each drawing a page embeds.
  */
 const SET = {
-  chart   : `<div class="tm-coast-plate">${coast.coastChart()}</div>`,
+  chart   : `<div>${coast.coastChart()}</div>`,
   figures : Object.values(FIGURES).map(({ draw }) => paint.embedded(draw(), '')).join(''),
-  keys    : KEY.map(({ mark }) => coast.keyMark(mark)).join(''),
-  plate   : `<svg>${KEY.map(({ mark }) => coast.markAt(mark, [0, 0])).join('')}</svg>`
+  keys    : KEY.map(({ mark }) => keyMark(mark)).join(''),
+  plate   : `<svg>${KEY.map(({ mark }) => markAt(mark, [0, 0])).join('')}</svg>`
 }
 
 describe('the moves the sheets set', () => {
@@ -46,9 +47,9 @@ describe('the moves the sheets set', () => {
     const { document, getComputedStyle } = new Window()
     document.head.innerHTML = `<style>${SERVED}</style>`
     document.body.innerHTML = markup
-    for (const pin of document.querySelectorAll('.tm-pin')) {
+    for (const pin of document.querySelectorAll('.tr-gauge')) {
       pin.toggleAttribute('data-open', true)
-      pin.classList.add('tm-cycle-held')
+      pin.classList.add('tr-cycle-held')
     }
     expect([...document.querySelectorAll('[transform]')]
       .filter(one => getComputedStyle(one).transformBox === 'fill-box')

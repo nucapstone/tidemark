@@ -1,19 +1,19 @@
-import { listed }                          from '../../common/listed.ts'
-import { nameOf, type Mark }               from '../../gauges/map/stations.ts'
-import { type Place, sitting }             from '../../schedule/schedule.ts'
-import type { Cycle }                      from './cycle.ts'
-import type { Flight }                     from './flight.ts'
-import { arrow, ringsGlyph, strip, ticks } from './marks.ts'
-import { CYCLE_SAID, type Network }        from './network.ts'
-import { type Card, SETTLING }             from './schemas.ts'
+import { listed }                   from '../../common/listed.ts'
+import { nameOf, type Mark }        from '../../gauges/map/stations.ts'
+import { type Place, sitting }      from '../../schedule/schedule.ts'
+import type { Cycle }               from './cycle.ts'
+import type { Flight }              from './flight.ts'
+import { type Stripped, arrow, ringsGlyph, stripped, ticked } from './marks.ts'
+import { CYCLE_SAID, type Network } from './network.ts'
+import { type Card, SETTLING }      from './schemas.ts'
 
 /**
- * One place in a card's strip, meaning whether it is an anchor and whether the
- * strip lights it.
+ * One place in a card's strip, meaning whether it is an anchor and how lit its
+ * ring stands, from 0 to 1, the strip lighting it wherever that is above 0.
  */
 export interface Cell {
   anchor : boolean
-  on     : boolean
+  lit    : number
 }
 
 /**
@@ -31,10 +31,10 @@ export interface Counted {
  * coast and the line told under it, then the card's band, the pass's number
  * beside its label, the way it flies and its day, the strip of its places and
  * the count beneath it, the place last reached beside its rings, the pass
- * named after it, and the cycle's tally over a tick for each ring, how lit
- * each tick stands in `lit`, from 0 to 1, in the order the cycle flies its
- * passes and each pass reaches its places, beside the sentence a screen reader
- * hears of the moment.
+ * named after it, and the cycle's tally over a tick for each ring, how lit each
+ * tick stands in `lit`, from 0 to 1, in the order the cycle flies its passes
+ * and each pass reaches its places, beside the sentence a screen reader hears
+ * of the moment.
  */
 export interface Words {
   band      : string
@@ -66,7 +66,7 @@ const FIGURE_SPACE = '\u2007'
 const ORDINAL      = new Intl.PluralRules('en-US', { type: 'ordinal' })
 const SUFFIXES     = { few: 'rd', many: 'th', one: 'st', other: 'th', two: 'nd', zero: 'th' }
 
-const cellOf = (place: Place, on: boolean): Cell => ({ anchor: place.kind === 'anchor', on })
+const cellOf = (place: Place, lit: number): Cell => ({ anchor: place.kind === 'anchor', lit })
 
 /**
  * The places of a pass lit so far, beside the anchors among them, the places
@@ -75,11 +75,11 @@ const cellOf = (place: Place, on: boolean): Cell => ({ anchor: place.kind === 'a
  */
 function counted(cells: readonly Cell[], slots: number): Counted {
   const anchors = cells.filter(cell => cell.anchor)
-  const lit     = anchors.filter(cell => cell.on).length
+  const lit     = anchors.filter(cell => cell.lit > 0).length
   return {
     of    : ` of ${padded(cells.length, slots)} · anchors `
           + `${padded(lit, anchors.length)} of ${anchors.length}`,
-    value : padded(cells.filter(cell => cell.on).length, slots)
+    value : padded(cells.filter(cell => cell.lit > 0).length, slots)
   }
 }
 
@@ -166,18 +166,17 @@ export class Said {
 
   /**
    * What the card says as the cycle runs: the pass flying, the places it has
-   * reached, the place a ring last landed on, the pass after it, and the rings
-   * settled so far, each ring's tick lit fully as it lands and settling over a
-   * day.
+   * reached, each lit as its ring stands, the place a ring last landed on, the
+   * pass after it, and the rings settled so far, each ring's tick lit fully as
+   * it lands and settling over a day.
    */
   static moving(cycle: Cycle, spec: Card = SETTLING.card): Said {
     const { flying, latest, leave, network, time } = cycle
-    const reached = new Set(cycle.reachedBy(flying))
-    const cells   = network.coveredBy(flying).map(place => cellOf(place, reached.has(place)))
+    const settled = (age: number): number =>
+      age < 0 ? 0 : (1 - leave) * Math.max(spec.settled, 1 - (1 - spec.settled) * age)
+    const cells   = cycle.ringsOf(flying).map(ring => cellOf(ring.place, settled(ring.age)))
     const rings   = latest ? cycle.count(latest) : 0
     const since   = time - flying.day
-    const settled = (age: number): number =>
-      (1 - leave) * Math.max(spec.settled, 1 - (1 - spec.settled) * age)
     return new Said(network, {
       ...whole(network),
       band      : cycle.closes ? 'The cycle closes' : since < spec.settling ? 'Now settling' : 'Last settled',
@@ -186,7 +185,7 @@ export class Said {
       label     : 'Pass',
       last      : latest?.title ?? 'None yet this cycle',
       lastAs    : latest ? `Last reached · ${ordinal(rings)} ring` : 'Last reached',
-      lit       : cycle.rings.map(({ age }) => age < 0 ? 0 : settled(age)),
+      lit       : cycle.rings.map(({ age }) => settled(age)),
       next      : flown(cycle.next, network),
       nextAs    : 'Next pass',
       north     : flying.north,
@@ -207,7 +206,7 @@ export class Said {
   static pointing(network: Network, place: Place, spec: Card = SETTLING.card): Said {
     const flights = network.flightsOver(place)
     const rings   = flights.length
-    const sharing = network.sharing(place).map(other => cellOf(other, true))
+    const sharing = network.sharing(place).map(other => cellOf(other, 1))
     const anchors = sharing.filter(cell => cell.anchor).length
     const [first] = flights
     return new Said(network, {
@@ -239,7 +238,7 @@ export class Said {
    * and every ring.
    */
   static resting(network: Network, spec: Card = SETTLING.card): Said {
-    const cells  = network.coveredBy(network.widest).map(place => cellOf(place, true))
+    const cells  = network.coveredBy(network.widest).map(place => cellOf(place, spec.settled))
     const [most] = network.most as [Place, ...Place[]]
     return new Said(network, {
       ...whole(network),
@@ -279,16 +278,17 @@ export class Said {
   }
 
   /**
-   * The strip of the card's places, a slot for as many as any moment names.
+   * How high the card's ticks stand, beside the attributes of each ring's tick.
    */
-  get strip(): string {
-    return strip(this.words.cells, this.#network.slots, this.#spec)
+  get ticked(): { height: number, marks: ReturnType<typeof ticked> } {
+    return { height: this.#spec.ticks, marks: ticked(this.words.lit, this.#network.flights, this.#spec) }
   }
 
   /**
-   * A tick for every ring of the cycle, each lit as the moment lights it.
+   * The strip of the card's places as the attributes of its marks, a slot for as
+   * many as any moment names, inside the ids under `id`.
    */
-  get ticks(): string {
-    return ticks(this.words.lit, this.#network.flights, this.#spec)
+  stripped(id: string): Stripped {
+    return stripped(this.words.cells, this.#network.slots, id, this.#spec)
   }
 }

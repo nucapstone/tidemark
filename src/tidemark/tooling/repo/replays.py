@@ -1,0 +1,517 @@
+"""
+Holds `Replay`, one replay of a release's data and site in a clone of its
+tag, or of the working tree's changes in a clone over the local store, which
+the `site:replay` task and each step it runs read, the clone kept under
+`.cache/replay/` so a step whose outputs are current is skipped on a second
+run.
+"""
+
+from collections.abc import Sequence
+from filecmp         import cmpfiles
+from json            import dumps, loads
+from os              import environ
+from pathlib         import Path
+from polars          import read_parquet
+from pydantic        import BaseModel
+from shlex           import join
+from subprocess      import Popen, run
+from tarfile         import open as opened
+from typing          import ClassVar, Literal, Self
+
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Pack, Release
+from tidemark.sources.storage.shipped    import Shipped
+from tidemark.sources.storage.store      import Store
+from tidemark.sources.swot.schemas       import Parts
+from tidemark.tooling.repo.clones        import Clone
+
+type Checked = Literal["compare", "excerpt", "render", "schedule", "snapshots"]
+
+
+class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One check a replay runs inside the clone, by the command it runs,
+    whether it passed, and each line it printed.
+    """
+
+    command: str
+    """
+    The command the check runs inside the clone.
+    """
+
+    lines: list[str]
+    """
+    Each line the command printed, which names what a rebuild reads
+    differently where the check fails.
+    """
+
+    passed: bool
+    """
+    Whether the command exited 0.
+    """
+
+    @classmethod
+    def ran(cls, clone: Clone, command: Sequence[str]) -> Self:
+        """
+        Runs `command` inside `clone` under its environment and reads what
+        it printed and how it exited.
+        """
+        ran = run(
+            command,
+            capture_output = True,
+            cwd            = clone.path,
+            encoding       = "utf-8",
+            env            = clone.environment
+        )
+
+        return cls(
+            command = join(command),
+            lines   = [line for line in ran.stdout.splitlines() if line.strip()],
+            passed  = ran.returncode == 0
+        )
+
+
+class Differing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One file that differs between the rebuild and the release's own site,
+    beside each visual it feeds.
+    """
+
+    file: str
+    """
+    The file's path below the site's root.
+    """
+
+    held: Literal["both", "rebuilt", "released"]
+    """
+    Which sites hold the file, so a chunk whose data changed, which takes a
+    new name beside its new hash, reads as the release's chunk and the
+    rebuild's chunk each held alone.
+    """
+
+    visuals: list[str]
+    """
+    The key of each visual the file feeds, as the `visuals.json` of each site
+    holding it names them, so a file the release's site holds alone takes its
+    visuals from the release's own `visuals.json` where that site carries
+    one, and a file neither names feeds none.
+    """
+
+
+class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    How the rebuild's files compare with the release's site, file by file,
+    hidden files left out as `actions/upload-pages-artifact` leaves them
+    out.
+    """
+
+    differ: list[Differing]
+    """
+    Each file that differs, whether both sites hold it or one holds it alone,
+    such as the coverage totals the `🌊 Pages` workflow writes from its own
+    suites.
+    """
+
+    same: int
+    """
+    How many files both sites hold byte for byte alike.
+    """
+
+    @classmethod
+    def read(cls, *, rebuilt: Path, released: Path) -> Self:
+        """
+        Compares the site under `released` with the one under `rebuilt`,
+        naming the visuals each differing file feeds as the `visuals.json`
+        of each site holding it names them.
+        """
+        roots = {"rebuilt": rebuilt, "released": released}
+        files = {
+            side: {
+                path.relative_to(root).as_posix()
+                for path in root.rglob("*")
+                if path.is_file() and not any(
+                    part.startswith(".") for part in path.relative_to(root).parts
+                )
+            }
+            for side, root in roots.items()
+        }
+        same, differ, _ = cmpfiles(
+            released,
+            rebuilt,
+            sorted(files["released"] & files["rebuilt"]),
+            shallow = False
+        )
+        weighed = {
+            side: loads((root / "visuals.json").read_text(encoding="utf-8"))
+            if (root / "visuals.json").is_file() else {}
+            for side, root in roots.items()
+        }
+        held = {
+            file: "both" if file in files["released"] & files["rebuilt"]
+            else "rebuilt" if file in files["rebuilt"] else "released"
+            for file in sorted(set(differ) | files["released"] ^ files["rebuilt"])
+        }
+
+        return cls(
+            differ = [
+                Differing(
+                    file    = file,
+                    held    = sides,
+                    visuals = sorted(
+                        {
+                            key
+                            for side, names in weighed.items()
+                            if file in files[side]
+                            for key, kept in names.items()
+                            if file in kept["files"]
+                        }
+                    )
+                )
+                for file, sides in held.items()
+            ],
+            same = len(same)
+        )
+
+
+class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One replay, of the release `tag` names in a clone of that tag, or of the
+    working tree's changes in a clone over the local store where it names
+    none.
+    """
+
+    caches: ClassVar[tuple[str, ...]] = ("bun", "releases")
+    """
+    The folders under `.cache/` a clone shares with the checkout, meaning the
+    packages `bun` keeps and the files a seed downloads under their SHA-256,
+    whereas `mise` and `uv` keep the tools and the packages they install in
+    one place for every checkout.
+    """
+
+    checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
+        "compare"   : ("mise", "run", "data:compare", "--", "--check"),
+        "excerpt"   : ("mise", "run", "data:excerpt", "--", "--check"),
+        "render"    : ("mise", "run", "docs:render", "--", "--check"),
+        "schedule"  : ("mise", "run", "data:schedule", "--", "--check"),
+        "snapshots" : (
+            "mise", "run", "site:test", "--", "--update=none", "figures.test.ts"
+        )
+    }
+    """
+    Each check a replay runs inside the clone, under its name.
+    """
+
+    ports: ClassVar[tuple[int, int]] = (4173, 4174)
+    """
+    The ports `vite preview` serves the release's site and the rebuild on,
+    in that order.
+    """
+
+    tabled: ClassVar[dict[str, str]] = {
+        "1.0.0": (
+            "from tidemark.gauges.catalog import Catalog\n"
+            "from tidemark.identity.logs import pool\n"
+            "from tidemark.pipeline.config import PipelineConfig, Variant\n"
+            "from tidemark.swot.schemas import Subset\n"
+            "with pool() as cores:\n"
+            "    Subset.over(\n"
+            "        Catalog.shipped(), PipelineConfig(), Variant.UNSMOOTHED\n"
+            "    ).write(cores)\n"
+        )
+    }
+    """
+    What the code of a tag runs, importing each module from where that tag
+    keeps it, to write a samples table only its fetch writes, under the tag,
+    which `seed` runs once the tars move in.
+    """
+
+    tag: str | None
+    """
+    The release replayed, by its tag, or none for the working tree.
+    """
+
+    @property
+    def clone(self) -> Clone:
+        """
+        Reads the clone the replay runs in.
+        """
+        return Clone(path=self.directory / "repo")
+
+    @property
+    def compared_with(self) -> Release | None:
+        """
+        Reads the release the rebuild is compared with, the tag replayed,
+        or for the working tree the newest release the repository has
+        published, wherever it carries the site, or `None` where none does.
+        """
+        tags = (
+            (listed.tag for listed in Release.listed())
+            if self.tag is None
+            else (self.tag,)
+        )
+
+        return next(
+            (
+                release
+                for release in map(Release.tagged, tags)
+                if Release.site in release.carried
+            ),
+            None
+        )
+
+    @property
+    def directory(self) -> Path:
+        """
+        Locates the directory under `.cache/replay/` the replay keeps its
+        clone, the release's site, and what it found in, one per tag and one
+        for the working tree.
+        """
+        return Store.cache("replay") / (self.tag or "working")
+
+    @property
+    def found(self) -> Path:
+        """
+        Locates `replay.json` beside the rebuild, which the sandbox reads.
+        """
+        return self.rebuilt / "replay.json"
+
+    @property
+    def rebuilt(self) -> Path:
+        """
+        Locates the site the clone builds.
+        """
+        return self.clone.path / "docs" / ".vitepress" / "dist"
+
+    @property
+    def released(self) -> Path:
+        """
+        Locates the directory the release's `site.tar` unpacks into.
+        """
+        return self.directory / "released"
+
+    @property
+    def results(self) -> Path:
+        """
+        Locates `checks.json` beside the clone, holding what each check
+        found.
+        """
+        return self.directory / "checks.json"
+
+    def check(self) -> dict[Checked, Check]:
+        """
+        Runs each of `checks` inside the clone, one after another whatever
+        each finds, and writes what each found into `checks.json` beside
+        the clone.
+
+        Returns:
+            Each check under its name.
+        """
+        checked = {
+            name: Check.ran(self.clone, argv) for name, argv in self.checks.items()
+        }
+
+        self.results.write_text(
+            dumps({name: each.model_dump() for name, each in checked.items()}),
+            encoding = "utf-8"
+        )
+        return checked
+
+    def compare(self) -> Compared | None:
+        """
+        Unpacks the `site.tar` of the release `compared_with` names beside
+        the clone, taking it from the download cache or downloading it
+        there, drops the `replay.json` an earlier comparison wrote beside
+        a rebuild the build step skipped, compares the rebuild with the
+        release's site file by file, and writes `replay.json` beside the
+        rebuild, holding the tag, the commit the clone holds, the release,
+        each check `checks.json` holds, and the comparison, which holds
+        nothing where `compared_with` names no release.
+
+        Returns:
+            The comparison, or `None` where `compared_with` names no release.
+        """
+        release  = self.compared_with
+        compared = None
+        self.found.unlink(missing_ok=True)
+
+        if release is not None:
+            if not self.released.is_dir():
+                (site,) = release.downloaded([Release.site])
+                self.released.mkdir(parents=True)
+
+                with opened(site) as tar:
+                    tar.extractall(self.released, filter="data")
+
+            compared = Compared.read(rebuilt=self.rebuilt, released=self.released)
+
+        self.found.write_text(
+            dumps(
+                {
+                    "checks"   : loads(self.results.read_text("utf-8")),
+                    "commit"   : self.clone.head,
+                    "compared" : compared and compared.model_dump(),
+                    "release"  : release and release.tag,
+                    "tag"      : self.tag
+                }
+            ),
+            encoding = "utf-8"
+        )
+        return compared
+
+    @classmethod
+    def from_environment(cls) -> Self:
+        """
+        Reads the replay a step of `site:replay` runs for, off the
+        `REPLAYED_TAG` variable the task sets to the tag, empty for the
+        working tree.
+        """
+        return cls(tag=environ.get("REPLAYED_TAG") or None)
+
+    def prepare(self) -> Clone:
+        """
+        Clones the tag into `directory`, or the working tree with its
+        changes laid over it, linking each entry of the checkout's `data/`
+        into the clone's, so the working tree replays over the local store,
+        then shares each of `caches` with the checkout and installs the
+        clone's own toolchain and locked packages from them, offline, under
+        the clone's environment.
+
+        Returns:
+            The clone.
+        """
+        self.directory.mkdir(exist_ok=True, parents=True)
+
+        if self.tag is not None:
+            clone = Clone.tagged(self.clone.path, self.tag)
+        else:
+            clone = Clone.checkout(self.clone.path)
+
+            for kept in Store().root.iterdir():
+                if not (linked := clone.path / "data" / kept.name).exists():
+                    linked.symlink_to(kept, target_is_directory=kept.is_dir())
+
+        clone.shared(*self.caches)
+        offline = clone.environment | {"MISE_OFFLINE": "1", "UV_OFFLINE": "1"}
+
+        for step in (
+            ["mise", "install", "--quiet"],
+            ["mise", "x", "--", "uv", "sync", "--quiet"],
+            ["mise", "run", "site:install"]
+        ):
+            run(step, check=True, cwd=clone.path, env=offline)
+
+        return clone
+
+    def seed(self) -> int:
+        """
+        Seeds the clone's `data/` with every tar the tag's own release
+        carries, as `Release.restored` moves each, through the code running
+        the replay, so a tag written before any change to how a seed reads
+        a tar is seeded all the same, and the tag's own code then reads the
+        store as the release packed it. It fetches nothing from any source,
+        and seeds nothing for the working tree, which reads the local store.
+        A tag holding no `parts.json` then keeps only the parts `trim`
+        leaves, and the code of a tag `tabled` names writes the samples
+        table its fetch alone writes.
+
+        Returns:
+            The exit status, 1 where `gh` cannot read the release or a tar
+            after a line naming why, the status of what `tabled` runs for
+            the tag, and 0 otherwise.
+        """
+        if self.tag is None:
+            return 0
+
+        try:
+            release = Release.tagged(self.tag)
+
+            for each in filter(release.carries, Pack):
+                release.restored(each, self.clone.path / "data")
+                print(f"Seeded {each.asset} from {release.named}", flush=True)
+        except Unseeded as why:
+            print(f"{self.tag} seeded no store, since {why}", flush=True)
+            return 1
+
+        self.trim()
+
+        if (written := self.tabled.get(self.tag)) is None:
+            return 0
+
+        return run(
+            ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", written],
+            cwd = self.clone.path,
+            env = self.clone.environment
+        ).returncode
+
+    def serve(self) -> Sequence[str]:
+        """
+        Serves the rebuild through the clone's own `vite preview` on
+        127.0.0.1, beside the release's site where `compare` unpacked one,
+        each at its port of `ports`, until the reader stops it.
+
+        Returns:
+            The address of each site served, the release's first.
+        """
+        sites = {
+            port: site
+            for site, port in zip(
+                (self.released, self.rebuilt),
+                self.ports,
+                strict = True
+            )
+            if site.is_dir()
+        }
+        addresses = [f"http://127.0.0.1:{port}/" for port in sites]
+        served    = [
+            Popen(
+                [
+                    "node_modules/.bin/vite", "preview", "--host",
+                    "127.0.0.1", "--outDir",
+                    str(site),
+                    "--port",
+                    str(port),
+                    "--strictPort"
+                ],
+                cwd = self.clone.path / "docs",
+                env = self.clone.environment
+            )
+            for port, site in sites.items()
+        ]
+        print(
+            f"The release's site at {addresses[0]}, the rebuild at {addresses[-1]}"
+            if self.released in sites.values()
+            else (
+                f"The rebuild at {addresses[-1]}, since this replay has no release's "
+                "site to serve beside it"
+            ),
+            flush = True
+        )
+
+        try:
+            for each in served:
+                each.wait()
+        except KeyboardInterrupt:
+            for each in served:
+                each.terminate()
+
+        return addresses
+
+    def trim(self):
+        """
+        Drops from the clone each Level 2 part of a pass beginning after
+        the last look the tag's shipped schedule saw, where the tag holds no
+        `parts.json` naming the parts its tables read, so its schedule reads
+        the store those tables were built from rather than the later one
+        its release packed. Each file is found wherever the tag keeps it,
+        through `Shipped`. A tag shipping no schedule keeps every part.
+        """
+        shipped = Shipped(checkout=self.clone.path).paths
+
+        if "parts.json" in shipped or (looks := shipped.get("looks.parquet")) is None:
+            return
+
+        last = read_parquet(self.clone.path / looks).filter("seen")["time"].max()
+
+        for part in (self.clone.path / "data" / "swot").rglob("SWOT_L2_*.nc"):
+            if Parts.started(part) > last:
+                part.unlink()

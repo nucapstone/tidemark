@@ -6,10 +6,18 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import './shapes.css';
 @import '@tidemark/kit/styles.css';
+@import './motion.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
-@source '../components/identity/faces/faces.ts';
-@source '../components/identity/kit/*.ts';
-@source '../components/offset/*.ts';
+@source '../components/**/*.tsx';
 @source '../../lib/shared/offset/*.ts';
-@source '../shared/marks.ts';
+@source '../shared/*.tsx';
+@source '../components/gauges/throttle/painter.ts';
+@source '../components/heights/parts.ts';
+@source '../components/pairing/parts.ts';
+@source '../components/residuals/parts.ts';
+@source '../components/schedule/lattice/holding.ts';
+@source '../components/studies/sources/shapes.ts';
+@source '../components/swot/window/parts.ts';
+@source '../../lib/markdown/citing.ts';
+@source '../../lib/markdown/swatch.ts';

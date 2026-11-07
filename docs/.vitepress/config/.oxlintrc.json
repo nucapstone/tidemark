@@ -11,19 +11,25 @@
     "overrides"  : [
         {
             "files" : [
-                "**/kit/**/*.tsx",
-                "**/lib/shared/offset/*.ts",
-                "**/theme/components/identity/faces/faces.ts",
-                "**/theme/components/identity/kit/{card,chrome,controls,count,drawing,kit,motion,parts,pieces,scenes}.ts",
-                "**/theme/components/offset/{offset,playing}.ts",
-                "**/theme/shared/marks.ts"
+                "**/kit/**/*.tsx", "**/theme/components/**/*.tsx",
+                "**/theme/shared/*.tsx",
+                "**/theme/components/gauges/throttle/painter.ts",
+                "**/theme/components/heights/parts.ts",
+                "**/theme/components/pairing/parts.ts",
+                "**/theme/components/residuals/parts.ts",
+                "**/theme/components/schedule/lattice/holding.ts",
+                "**/theme/components/studies/sources/shapes.ts",
+                "**/theme/components/swot/window/parts.ts",
+                "**/lib/markdown/citing.ts",
+                "**/lib/markdown/swatch.ts",
+                "**/lib/shared/offset/*.ts"
             ],
             "rules" : {
                 "better-tailwindcss/enforce-canonical-classes" : "error",
                 "better-tailwindcss/no-concatenated-classes"   : "error",
                 "better-tailwindcss/no-unknown-classes"        : [
                     "error",
-                    {"ignore": ["^tm-", "^tr$"]}
+                    {"ignore": ["^tm-", "^tr$", "^VP[A-Z]"]}
                 ]
             }
         },
@@ -88,7 +94,8 @@
         {
             "files" : [
                 "**/theme/components/front/**", "**/theme/components/identity/kit/**",
-                "**/theme/components/layout/**", "**/theme/components/openings/**"
+                "**/theme/components/layout/**", "**/theme/components/openings/**",
+                "**/theme/components/provenance/**", "**/theme/components/sandbox/**"
             ],
             "rules" : {
                 "no-restricted-imports": [

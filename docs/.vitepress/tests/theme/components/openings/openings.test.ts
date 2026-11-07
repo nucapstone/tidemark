@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount }   from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick }                 from 'vue'
+import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
+const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ frontmatter: {}, sidebar: {} }))
 /**
  * The tables the Data pages set out, read where the mocked page and a plate
  * need one.
@@ -16,25 +15,26 @@ const { TABLES } = await import('../../../../lib/shared/data/holdings.ts')
  */
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
+  dataSymbol : Symbol('data'),
   useData  : () => ({
     frontmatter : { value: site.frontmatter },
     page        : { value: { relativePath: TABLES.at(-1)!.page } },
-    theme       : { value: { sidebar: site.sidebar } }
+    params      : { value: {} },
+    theme       : { value: { provenance: site.provenance, sidebar: site.sidebar } }
   }),
   withBase : (path: string) => `/under${path}`
 }))
 
-import { SOURCES }                    from '../../../../lib/config/sources.ts'
-import { KIT_KEY, OPENINGS }          from '../../../../lib/shared/site/content-schemas.ts'
-import * as paint                     from '../../../../lib/shared/drawing/paint.ts'
-import { opening }                    from '../../../../theme/components/openings/openings.ts'
-import { THEMED }                     from '../../../common/drawing/drawn.ts'
-import { type Site, built, overview } from '../../../common/front/front.ts'
-import { reloading, test }            from '../../../common/harness/mounting.ts'
+import { SOURCES }                         from '../../../../lib/config/sources.ts'
+import { HERO, KIT_KEY, OPENINGS }         from '../../../../lib/shared/site/content-schemas.ts'
+import * as paint                          from '../../../../lib/shared/drawing/paint.ts'
+import { opening }                         from '../../../../theme/components/openings/openings.tsx'
+import { THEMED }                          from '../../../common/drawing/drawn.ts'
+import { type Site, built, overview }      from '../../../common/front/front.ts'
+import { test }                            from '../../../common/harness/mounting.ts'
+import { built as provenance, staticData } from '../../../common/sandbox/built.ts'
 
-reloading()
-
-Object.assign(site, await built())
+Object.assign(site, await built(), { provenance })
 // The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.
 Object.assign(site.frontmatter, overview)
 // The kit's catalog reads the modules reading each piece, which the configuration sets on its page alone.
@@ -42,13 +42,30 @@ Object.assign(site.frontmatter, { [KIT_KEY]: {} })
 
 const drawn = (named: string): VueWrapper => mount({ render: () => opening(named, { of: TABLES[0]!.anchor }) })
 
+/**
+ * Draws the opening `named` once the chunk holding it and every chunk it loads
+ * have settled, since each drawing but the source rail loads apart from the
+ * theme.
+ */
+const settled = async (named: string): Promise<VueWrapper> => {
+  const opened = drawn(named)
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  return opened
+}
+
+// The sandbox's cabinet reads the replay's results and each visual's page, which no server here serves.
+beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 }))) })
+
+describe('what the openings load on every page', () => {
+  it('reaches no page-only drawing or its data through a static import, only the palette’s roles every page shares', () => {
+    expect(staticData('theme/components/openings/openings.tsx')).toStrictEqual(['roles.json'])
+  })
+})
+
 describe('a page that opens on a drawing', () => {
-  // The graph loads its own chunk, so the page it opens is drawn once that import settles.
   test.each(OPENINGS)('draws %s', async named => {
-    const opened = drawn(named)
-    await vi.dynamicImportSettled()
-    await nextTick()
-    expect(opened.element.childElementCount).toBeGreaterThan(0)
+    expect((await settled(named)).element.childElementCount).toBeGreaterThan(0)
   })
 
   it.each([undefined, '', 'a drawing nothing defines', 7])('draws nothing for %s', named => {
@@ -56,8 +73,8 @@ describe('a page that opens on a drawing', () => {
   })
 })
 
-describe('the two ways', () => {
-  const ways = drawn('two-ways')
+describe('the two ways', async () => {
+  const ways = await settled('two-ways')
 
   it('leads on the line the splash turns on, stated rather than asked', () => {
     expect(ways.text()).toContain('Two ways to establish an elevation.')
@@ -65,13 +82,19 @@ describe('the two ways', () => {
   })
 
   it('sets the two answers apart, one for today and one for what the project asks', () => {
-    expect(ways.find('.tm-way.tm-way-now').exists()).toBe(true)
-    expect(ways.find('.tm-way.tm-way-asks').exists()).toBe(true)
+    const sides = ways.findAll('p + div > div')
+    expect(sides.map(side => side.get('span').text())).toStrictEqual(['Today', 'This project asks'])
+    expect(new Set(sides.map(side => side.classes().find(name => /^border-t-[a-z]/u.test(name))))).toHaveProperty('size', 2)
   })
 
   it('names who does the measuring on each side', () => {
     expect(ways.text()).toContain('A crew, when one can come')
     expect(ways.text()).toContain('A satellite, every 21 days')
+  })
+
+  it('stands as the front page’s own drawing, asking the question first, then setting the two ways side by side', () => {
+    expect([HERO, ways.element.firstElementChild?.tagName, [...ways.element.children[1]!.children].map(side => side.firstElementChild?.textContent)])
+      .toStrictEqual(['two-ways', 'P', ['Today', 'This project asks']])
   })
 })
 
@@ -83,14 +106,14 @@ describe('the source rail', () => {
       .toStrictEqual(SOURCES.map(source => `/under${source.page}`))
   })
 
-  it('numbers them as the drawing numbers its own pips', () => {
-    expect(rail.findAll('.tm-source-number').map(number => number.text()))
+  it('numbers them as the table numbers its rows', () => {
+    expect(rail.findAll('a > span:first-child').map(number => number.text()))
       .toStrictEqual(['01', '02', '03', '04'])
   })
 })
 
-describe('the identity', () => {
-  const sum = drawn('identity')
+describe('the identity', async () => {
+  const sum = await settled('identity')
 
   it('reads as one sum for anyone who cannot see it', () => {
     expect(sum.get('[role="img"]').attributes('aria-label')).toBe('z equals h plus d')
@@ -99,7 +122,7 @@ describe('the identity', () => {
   it.each(Object.entries(paint.LENGTHS))('draws the sum’s %s in the %s the drawings paint it in',
     (letter, slot) => {
       const tone = paint.tone(letter as paint.Length)
-      expect(sum.findAll(`.tm-sum .${tone}`).map(one => one.text())).toStrictEqual([letter])
+      expect(sum.findAll(`[role="img"] .${tone}`).map(one => one.text())).toStrictEqual([letter])
       expect(THEMED.declaredFor(tone).color?.reads).toStrictEqual([paint.slotted(slot)])
     })
 

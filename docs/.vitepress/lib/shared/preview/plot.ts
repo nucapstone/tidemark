@@ -2,6 +2,7 @@ import * as svg            from '@tidemark/kit/drawing'
 import type { JSXElement } from 'satori/jsx'
 
 import * as coast                     from '../gauges/map/coast.ts'
+import { kindOf }                     from '../gauges/map/pins.ts'
 import { STATIONS, sites }            from '../gauges/map/stations.ts'
 import { PALETTE }                    from '../identity/palette.ts'
 import { at, box, mix, mono, ruled }  from './elements.ts'
@@ -122,7 +123,7 @@ export class Plot {
     const { land, pale } = TONES
     return sites().map(site => {
       const stands = this.#place(site[0]!)
-      return coast.kindOf(site) === 'retired'
+      return kindOf(site) === 'retired'
         ? cross(stands, arm, { opacity: 0.55, stroke: pale, 'stroke-dasharray': '2 2', 'stroke-width': 1.4 })
         : cross(stands, arm, { stroke: land, 'stroke-width': 4.4 })
         + cross(stands, arm, { stroke: pale, 'stroke-width': 1.6 })

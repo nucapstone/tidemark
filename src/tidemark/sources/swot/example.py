@@ -1,0 +1,260 @@
+"""
+Holds the one Level 2 Unsmoothed pass the methods page draws, shipped as
+a Parquet file beside the pass schedule. `Example` reads that file back
+and copies the pass again out of the samples `tidemark fetch swot` kept,
+which is what `tidemark excerpt` and the `data:excerpt` task run, and
+`docs:render` writes what the page's widget draws from it.
+"""
+
+from importlib.resources import files
+from numpy               import column_stack, ones
+from numpy.linalg        import lstsq
+from pathlib             import Path
+from polars              import Int64, col, read_parquet, scan_parquet
+from pydantic            import BaseModel
+from typing              import ClassVar, Self
+
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface, Variant
+from tidemark.site.identity.terminal   import Item, Sheet
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.storage.tables   import unmatched
+from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Parts, Reach, Subset
+
+
+class Example(BaseModel, extra="forbid"):
+    """
+    The samples within 10 km of the Bar Harbor gauge on pass 520 of cycle
+    11, which flew on 2024-03-04 with the gauge 57.9 km right of its track,
+    so the swath's outer edge crosses the search radius. Among the Level 2
+    passes, it keeps the most usable samples within 5 km of that gauge.
+
+    Constructing one validates the table against `ExampleSchema`.
+    """
+
+    CYCLE   : ClassVar[int] = 11
+    PASS    : ClassVar[int] = 520
+    RADIUS  : ClassVar[int] = 10_000
+    STATION : ClassVar[str] = "NWLON_8413320"
+
+    samples: ExampleFrame
+
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists the example as the ledger `tidemark excerpt` closes on, naming
+        its file, how many samples it holds, and the pass they were copied
+        from.
+        """
+        return Sheet.tables(
+            [
+                Item(
+                    count = len(self.samples),
+                    label = self.destination().name,
+                    link  = self.destination(),
+                    rest  = ("sample", f"pass {self.PASS} of cycle {self.CYCLE}")
+                )
+            ]
+        )
+
+    @classmethod
+    def computed(cls, catalog: Catalog | None = None) -> Self:
+        """
+        Copies the pass out of the Level 2 Unsmoothed samples of the samples
+        table, kept around the gauges `catalog` holds, or the catalog the
+        package ships, reading each height and its quality band as the
+        default settings read them.
+
+        Returns:
+            The example, holding no row where the fetch kept no sample of
+            the pass.
+        """
+        catalog  = catalog or Catalog.shipped()
+        config   = PipelineConfig()
+        table    = Samples.over(catalog, config)
+        selected = {
+            expression.meta.output_name(): expression
+            for expression in SampleSchema.selected(config, Level.L2)
+        }
+
+        return cls(
+            samples = table.near(
+                cls.RADIUS,
+                catalog.stations.filter(col(KEY) == cls.STATION),
+                table.tables
+            ).filter(
+                table.unsmoothed.rows,
+                cycle_number = cls.CYCLE,
+                pass_number  = cls.PASS
+            ).with_columns(
+                selected["height_ellipsoid"],
+                selected["sample_uncertainty"],
+                col(config.height.band).alias("quality")
+            ).select(
+                ExampleSchema.columns()
+            ).sort(
+                "time",
+                "cross_track_distance"
+            ).collect(
+                engine = "streaming"
+            )
+        )
+
+    @classmethod
+    def destination(cls) -> Path:
+        """
+        Locates the Parquet file the package ships the example in, resolving
+        it through the installed package.
+        """
+        return files("tidemark.sources.swot") / "tables" / "example.parquet"
+
+    def document(self, catalog: Catalog) -> dict[str, object]:
+        """
+        Gathers the samples the example holds the way the methods page's
+        widget reads them, as `drawn` reads them, leaving out each one the
+        surface map classifies as land, which the widget never draws.
+
+        Each sample sits east and north of the gauge in meters, measured
+        along and across true north as `Position.track_offsets` splits the
+        angle toward it, on the sphere's radius. Its line is the rank of
+        its instant among the pass's lines, land's included. The grid is the
+        least-squares fit of those offsets to the line and the cross-track
+        distance, which places any line and any distance across the swath on
+        the page.
+
+        Returns:
+            The pass's cycle, its number, its day, the gauge's name and key,
+            the radius the samples were kept within and the swath's outer
+            edge, both in meters, the grid as the offset of line 0 at the
+            nadir track beside the shift one line and one meter across the
+            swath each make, the default of each setting the widget offers,
+            and each sample's columns, every distance to a tenth of a meter
+            and every height and error to a tenth of a millimeter.
+        """
+        config = PipelineConfig()
+        gauge  = catalog.stations.filter(col(KEY) == self.STATION).row(0, named=True)
+        kept   = self.samples.with_columns(
+            line = col("time").rank("dense").cast(Int64) - 1
+        ).filter(
+            col("ancillary_surface_classification_flag") != Surface.LAND
+        )
+        north, east = (
+            Reach.RADIUS * angle
+            for angle in Position(gauge["latitude"], gauge["longitude"]).track_offsets(
+                0.0,
+                Position(kept["latitude"].to_numpy(), kept["longitude"].to_numpy())
+            )
+        )
+        design = column_stack(
+            [ones(len(kept)), *kept.select("line", "cross_track_distance").to_numpy().T]
+        )
+        fitted = lstsq(design, column_stack([east, north]), rcond=None)[0]
+
+        return {
+            "cycle": self.CYCLE,
+
+            "day": (
+                kept["time"].min()
+                            .date()
+                            .isoformat()
+            ),
+
+            "edge"    : Half.OUTER,
+            "gauge"   : gauge["name"],
+            "number"  : self.PASS,
+            "radius"  : self.RADIUS,
+            "station" : self.STATION,
+            "grid": dict(zip(("origin", "line", "cross"), fitted.round(6).tolist())),
+
+            "defaults": {
+                "coast"     : config.min_coast_distance_m,
+                "fewest"    : config.min_samples,
+                "radius"    : config.radius_m,
+                "reduction" : config.reduction,
+                "resamples" : config.resamples,
+                "surfaces"  : config.surfaces
+            },
+
+            "samples": {
+                "coast"    : kept["coastline_distance"].round(1).to_list(),
+                "cross"    : kept["cross_track_distance"].round(1).to_list(),
+                "distance" : kept["distance"].round(1).to_list(),
+                "east"     : east.round(1).tolist(),
+                "error"    : kept["sample_uncertainty"].round(4).to_list(),
+                "height"   : kept["height_ellipsoid"].round(4).to_list(),
+                "line"     : kept["line"].to_list(),
+                "north"    : north.round(1).tolist(),
+                "surface"  : kept["ancillary_surface_classification_flag"].to_list()
+            }
+        }
+
+    @classmethod
+    def drawn(cls) -> Self:
+        """
+        Reads the samples of the shipped example the methods page's widget
+        draws from, each carrying a height in a quality band the default
+        settings admit, through a scan of the file that filters each row as
+        it reads.
+        """
+        return cls(
+            samples = scan_parquet(cls.destination()).filter(
+                col("height_ellipsoid").is_not_null(),
+                col("quality").is_in(PipelineConfig().quality_flag.admitted)
+            ).collect()
+        )
+
+    def drift(self, live: Self) -> list[str]:
+        """
+        Compares the shipped example against `live`.
+
+        Returns:
+            One line naming how many samples each holds and how many of
+            them the two share where the two differ, and an empty list
+            where they agree.
+        """
+        return [] if self.samples.equals(live.samples) else [
+            f"The example holds {len(self.samples)} samples in the package and "
+            f"{len(live.samples)} in a copy from the fetch, the two sharing "
+            f"{len(self.samples) - len(unmatched(self.samples, live.samples))}"
+        ]
+
+    @classmethod
+    def parts(cls) -> dict[Parts, list[Path]]:
+        """
+        Finds the parts the example is copied out of, the Level 2 Unsmoothed
+        part of the pass beside the Expert part its samples take their
+        corrections from, as `Subset.joined` finds it.
+
+        Returns:
+            Each part under the manifest of the fetch keeping it, holding
+            nothing where the fetch kept no part of the pass.
+        """
+        unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
+        found      = [
+            path
+            for path in unsmoothed.passes
+            if unsmoothed.numbered(path) == (f"{cls.CYCLE:03}", f"{cls.PASS:03}")
+        ]
+
+        return {
+            unsmoothed        : found,
+            unsmoothed.expert : [
+                joined for path in found if (joined := unsmoothed.joined(path))
+            ]
+        }
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Reads the example the package ships.
+        """
+        return cls(samples=read_parquet(cls.destination()))
+
+    def write(self):
+        """
+        Writes the example to the Parquet file the package ships it in.
+        """
+        self.samples.write_parquet(self.destination())

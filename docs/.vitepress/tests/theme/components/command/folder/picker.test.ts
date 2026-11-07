@@ -3,9 +3,9 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 import { nextTick }               from 'vue'
 
-import type { Reading } from '../../../../../lib/shared/command/readings.ts'
-import { CommandPicker }       from '../../../../../theme/components/command/folder/picker.ts'
-import { test }         from '../../../../common/harness/mounting.ts'
+import type { Reading }  from '../../../../../lib/shared/command/readings.ts'
+import { CommandPicker } from '../../../../../theme/components/command/folder/picker.tsx'
+import { test }          from '../../../../common/harness/mounting.ts'
 
 const PLACES: readonly Reading[] = [
   { names: ['Portland'], readings: ['The city on the harbor.'], value: 'portland' },
@@ -34,7 +34,7 @@ const focused = (): string | undefined => (document.activeElement as HTMLElement
 const searched = (): Promise<VueWrapper> => opened({ noun: 'place', picked: ['bath', 'machias'] })
 
 const typed = (rows: VueWrapper, query: string): Promise<void> =>
-  rows.find('.tm-command-picker-query').setValue(query)
+  rows.find('[role="combobox"]').setValue(query)
 
 const pointed = (rows: VueWrapper): (string | null)[] =>
   (rows.emitted('point') ?? []).map(([value]) => value as string | null)
@@ -43,7 +43,7 @@ describe('a menu', () => {
   test('takes the keyboard to the picked row and reads that row at the foot', async () => {
     const rows = await opened()
     expect(focused()).toBe('bath')
-    expect(rows.find('.tm-command-picker-foot').text()).toBe('The town the ships are built in.')
+    expect(rows.find('p[aria-hidden]').text()).toBe('The town the ships are built in.')
     expect(rows.find('[data-value="bath"]').attributes('aria-selected')).toBe('true')
   })
 
@@ -56,7 +56,7 @@ describe('a menu', () => {
     const rows = mount(CommandPicker, {
       props: { help: 'Pick a place.', label: 'Places', picked: [], readings: PLACES }
     })
-    expect(rows.find('.tm-command-picker-foot').text()).toBe('Pick a place.')
+    expect(rows.find('p[aria-hidden]').text()).toBe('Pick a place.')
   })
 
   test.for([
@@ -74,8 +74,8 @@ describe('a menu', () => {
   test('points at a row the pointer reaches, and back at the focused row as the pointer leaves', async () => {
     const rows = await opened()
     await rows.find('[data-value="machias"]').trigger('pointerenter')
-    expect(rows.find('[data-value="machias"]').classes()).toContain('tm-command-picker-pointed')
-    await rows.find('.tm-command-picker-rows').trigger('pointerleave')
+    expect(rows.find('[data-value="machias"]').attributes('data-pointed')).toBe('')
+    await rows.find('[role="listbox"]').trigger('pointerleave')
     expect(pointed(rows).at(-1)).toBe('bath')
   })
 
@@ -92,9 +92,9 @@ describe('a menu of numbers', () => {
   test('marks the value the option rests at, and draws each number its share of the largest', async () => {
     const counts = [4, 8, 32].map(count => ({ names: [String(count)], readings: [], value: String(count) }))
     const rows   = await opened({ bars: true, fallback: '8', picked: ['8'], readings: counts })
-    expect(rows.findAll('.tm-command-picker-default').map(tag => tag.element.parentElement!.dataset.value))
+    expect(rows.findAll<HTMLElement>('[data-value]').filter(row => row.text().endsWith('default')).map(row => row.element.dataset.value))
       .toStrictEqual(['8'])
-    expect(rows.findAll('.tm-command-picker-bar i').map(bar => (bar.element as HTMLElement).style.width))
+    expect(rows.findAll('[data-value] i').map(bar => (bar.element as HTMLElement).style.width))
       .toStrictEqual(['12.5%', '25.0%', '100.0%'])
   })
 
@@ -102,7 +102,7 @@ describe('a menu of numbers', () => {
     const meters = [1000, 50_000].map(count =>
       ({ names: [String(count)], readings: [], value: String(count) }))
     const rows = await opened({ bars: true, picked: [], readings: meters })
-    expect(rows.findAll('.tm-command-picker-bar i').map(bar => (bar.element as HTMLElement).style.width))
+    expect(rows.findAll('[data-value] i').map(bar => (bar.element as HTMLElement).style.width))
       .toStrictEqual(['15.1%', '100.0%'])
   })
 })
@@ -110,8 +110,8 @@ describe('a menu of numbers', () => {
 describe('a search', () => {
   test('takes the keyboard to the search row and counts the words named', async () => {
     const rows = await searched()
-    expect(document.activeElement).toBe(rows.find('.tm-command-picker-query').element)
-    expect(rows.find('.tm-command-picker-count').text()).toBe('2 named')
+    expect(document.activeElement).toBe(rows.find('[role="combobox"]').element)
+    expect(rows.find('label > :last-child').text()).toBe('2 named')
     expect(rows.find('[role="listbox"]').attributes('aria-multiselectable')).toBe('true')
   })
 
@@ -119,18 +119,18 @@ describe('a search', () => {
      + 'marking the words', async () => {
     const rows = await searched()
     await typed(rows, 'harbor')
-    expect(rows.findAll('.tm-command-picker-row').map(row => row.text())).toStrictEqual(['Portland'])
-    expect(rows.find('.tm-command-picker-count').text()).toBe('1 found')
+    expect(rows.findAll('[role="option"]').map(row => row.text())).toStrictEqual(['Portland'])
+    expect(rows.find('label > :last-child').text()).toBe('1 found')
     expect(pointed(rows).at(-1)).toBe('portland')
-    expect(rows.find('.tm-command-picker-query').attributes('aria-activedescendant')).toMatch(/-portland$/u)
+    expect(rows.find('[role="combobox"]').attributes('aria-activedescendant')).toMatch(/-portland$/u)
   })
 
   test('says so where nothing matches, and points at nothing', async () => {
     const rows = await searched()
     await typed(rows, 'boston')
-    expect(rows.find('.tm-command-picker-none').text()).toBe('No place matches “boston”.')
+    expect(rows.find('[role="listbox"] p').text()).toBe('No place matches “boston”.')
     expect(pointed(rows).at(-1)).toBeNull()
-    await rows.find('.tm-command-picker-query').trigger('keydown', { key: 'ArrowDown' })
+    await rows.find('[role="combobox"]').trigger('keydown', { key: 'ArrowDown' })
     expect(pointed(rows).at(-1)).toBeNull()
   })
 
@@ -140,7 +140,7 @@ describe('the keys in a search', () => {
   test('moves the pointer on the arrows while the caret stays, and names the row pointed at '
      + 'on Enter', async () => {
     const rows  = await searched()
-    const query = rows.find('.tm-command-picker-query')
+    const query = rows.find('[role="combobox"]')
     await query.trigger('keydown', { key: 'Enter' })
     await query.trigger('keydown', { key: 'ArrowDown' })
     await query.trigger('keydown', { key: 'Home' })
@@ -152,7 +152,7 @@ describe('the keys in a search', () => {
 
   test('drops the last word named on Backspace in an empty search, once per press', async () => {
     const rows  = await searched()
-    const query = rows.find('.tm-command-picker-query')
+    const query = rows.find('[role="combobox"]')
     await query.trigger('keydown', { key: 'Backspace', repeat: true })
     await query.trigger('keydown', { key: 'Backspace' })
     await typed(rows, 'b')
@@ -166,7 +166,7 @@ describe('the keys in a search', () => {
     const pressed = new MouseEvent('mousedown', { cancelable: true })
     rows.find('[data-value="portland"]').element.dispatchEvent(pressed)
     expect(pressed.defaultPrevented).toBe(true)
-    await rows.find('.tm-command-picker-rows').trigger('pointerleave')
+    await rows.find('[role="listbox"]').trigger('pointerleave')
     expect(pointed(rows).at(-1)).toBeNull()
   })
 })

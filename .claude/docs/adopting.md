@@ -5,16 +5,16 @@ This reference holds the steps a teammate takes to stand `.claude/` up in anothe
 ## The Steps
 
 1. Install [mise](https://mise.jdx.dev), which provisions the interpreter and uv the hooks read
-2. Copy `.claude/` to the root of the receiving project, add `tree-sitter` and `tree-sitter-bash` to that project's dev group and `pydantic` and `pyyaml` to its dependencies, since the Bash hook reads the draft lint, point `[tool.pytest].pythonpath` and hatch's `dev-mode-dirs` at `.claude`, and rewrite `.claude/drafts/schemas.py`, which reads the label registry through `tidemark.repo.schemas`
+2. Copy `.claude/` to the root of the receiving project, add `tree-sitter` and `tree-sitter-bash` to that project's dev group and `pydantic` and `pyyaml` to its dependencies, since the Bash hook reads the draft lint, point `[tool.pytest].pythonpath` and hatch's `dev-mode-dirs` at `.claude`, and rewrite `.claude/drafts/schemas.py`, which reads the label registry through `tidemark.tooling.repo.schemas`
 3. Copy `tests/hooks/` and `tests/common/hooks.py`, then run the suite to confirm the hooks resolve their paths against the new location
 4. Rewrite the project-specific material the table below names
-5. Open a session and run `/context` to confirm `CLAUDE.md` and its imports appear under Memory files
+5. Open a session and run `/context` to confirm `CLAUDE.md` appears under Memory files
 
 ## Parts to Keep or Rewrite
 
 | **Portable As Written** | **Rewrite for the Receiving Project** |
 |---|---|
-| *`.claude/docs/writing-style.md` and `.claude/docs/code-comments.md`, which are prose and comment conventions rather than project facts* | `.claude/CLAUDE.md`, whose Project Overview, Directory Layout, and Tooling sections describe *Tidemark* alone, and `.claude/rules/kit.md`, whose paths and rules name *Tidemark*'s design kit |
+| *`.claude/rules/writing-style.md` and `.claude/rules/code-comments.md`, which are prose and comment conventions rather than project facts* | `.claude/CLAUDE.md`, whose Project Overview, Directory Layout, and Tooling sections describe *Tidemark* alone, and `.claude/rules/kit.md`, whose paths and rules name *Tidemark*'s design kit |
 | *The hooks' module layout, its routing table, and its test layout* | The `[[rules]]` and `[[workspace]]` tables in `.claude/hooks/advice.toml`, whose patterns match this repository's directory names |
 | *The shape of each skill, meaning its rounds, its gates, and its approval modal* | Every skill's description and argument hint, each naming `tidemark` and its worktree layout |
 | *The advisory protocol, which shows each advisory once per session and agent* | The `[context]` and `[deny]` tables in `.claude/hooks/advice.toml`, whose text names this project's tasks, labels, and CI rows |

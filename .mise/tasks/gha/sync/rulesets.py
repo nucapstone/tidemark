@@ -15,7 +15,7 @@ from pydantic  import BaseModel
 from task_io   import GhCall
 from typing    import ClassVar, Self
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 
 class ListedRuleset(BaseModel, extra="ignore", frozen=True):
@@ -88,10 +88,10 @@ class Settings(BaseModel, extra="forbid", frozen=True):
     file: ClassVar[Path] = Path(".github/settings.toml")
 
     actions    : dict
-    dependabot : dict[str, bool]
     domain     : str
     pages      : dict
     repository : dict
+    switches   : dict[str, bool]
     topics     : list[str]
     workflow   : dict
 
@@ -102,8 +102,9 @@ class Settings(BaseModel, extra="forbid", frozen=True):
         - The `repository` body to the repository itself, with the domain as
           its homepage
         - The topics, which replace every topic the repository carries
-        - Each `dependabot` endpoint, turned on through `PUT` where its value
-          is true and off through `DELETE` where it is false
+        - Each endpoint `switches` names, meaning Dependabot's alerts and
+          security updates and immutable releases, turned on through `PUT`
+          where its value is true and off through `DELETE` where it is false
         - The `actions` body to the Actions permissions and the `workflow`
           body to the workflow token's permissions
         - The `pages` body, through `configure_pages`
@@ -114,7 +115,7 @@ class Settings(BaseModel, extra="forbid", frozen=True):
             method = "PATCH"
         ).output()
         GhCall.api("topics", body={"names": self.topics}, method="PUT").output()
-        for path, enabled in self.dependabot.items():
+        for path, enabled in self.switches.items():
             GhCall.api(path, method="PUT" if enabled else "DELETE").output()
         GhCall.api("actions/permissions", body=self.actions, method="PUT").output()
         GhCall.api(

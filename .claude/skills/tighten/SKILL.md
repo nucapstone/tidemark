@@ -1,7 +1,7 @@
 ---
 name: tighten
 description: Adversarial, exhaustive compaction review of Python source in a tidemark worktree, existing above all to replace hand-rolled code with the primitive the installed stack already provides, presuming missed compactions until a second clean round proves otherwise.
-argument-hint: <scope, e.g. "src/tidemark/matchup/" or "everything uncommitted on 12/gauge-catalog">
+argument-hint: <scope, e.g. "src/tidemark/analysis/matchup/" or "everything uncommitted on 12/gauge-catalog">
 ---
 
 You are performing an adversarial, exhaustive compaction review on `tidemark` Python source. The scope is the non-flag portion of: **$ARGUMENTS**
@@ -10,7 +10,7 @@ Open the review presuming the code in scope was written at speed, so that it han
 
 Above everything else, this review exists to catch reinvention, reading like a graybeard who has seen each of these wheels built many times before. Assume the author wrote their bespoke block unaware that a single idiomatic line collapses it, and unaware that a library already installed in this worktree provides the exact behavior.
 
-Any prose this skill produces (*finding descriptions, category labels, summary count*) follows `.claude/docs/writing-style.md` → Talking to the User.
+Any prose this skill produces (*finding descriptions, category labels, summary count*) follows `.claude/rules/writing-style.md` → Talking to the User.
 
 Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure, and never treat a single broad search as a substitute for the staged rounds.
 
@@ -70,7 +70,7 @@ Hunt every transform below, presuming several apply:
 
 Beyond the per-line transforms, look across the modules in scope:
 
-- **Two modules loading the same product or station** with their own read call collapse to one function in `src/tidemark/swot` or `src/tidemark/gauges`
+- **Two modules loading the same product or station** with their own read call collapse to one function in `src/tidemark/sources/swot` or `src/tidemark/sources/gauges`
 - **A value repeated inline across modules** (*a seed, a search radius, a station list, a vertical reference*) moves to one definition, with a field of `PipelineConfig` ahead of a bare constant, per `.claude/docs/python-style.md` → Naming Conventions
 - **A task that duplicates another's fetch** collapses to one task both depend on through `depends` in its frontmatter
 
@@ -80,7 +80,7 @@ Review the tests under `tests/` presuming gaps hide in the branches the author c
 
 ### Style Guide Adherence
 
-Cross-check against `.claude/docs/python-style.md`, presuming at least one of the compaction transforms above introduces a style violation. Doc-comment and docstring rules live at `.claude/docs/code-comments.md`.
+Cross-check against `.claude/docs/python-style.md`, presuming at least one of the compaction transforms above introduces a style violation. Doc-comment and docstring rules live at `.claude/rules/code-comments.md`.
 
 ## Step 3: Output
 

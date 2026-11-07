@@ -10,12 +10,13 @@ from loguru          import logger
 from pydantic        import BaseModel
 from pytest          import raises
 
-from tidemark.cli               import app, terminal
-from tidemark.identity.terminal import Unit
-from tidemark.storage.shipped   import Shipped
+from tidemark.site.identity.terminal import Unit
+from tidemark.sources.storage.tables import Tables
+from tidemark.sources.swot.origins   import Origins
+from tidemark.tooling.cli            import app, terminal
 
 type Drawn      = Callable[..., str]
-type Rebuilding = Callable[[Shipped], None]
+type Rebuilding = Callable[[Tables], list[Origins | None]]
 type Step       = tuple[str, float | None, Unit | None]
 
 

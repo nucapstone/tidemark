@@ -1,6 +1,6 @@
 import { easeCubicInOut, easeCubicOut, easePolyOut, easeSinInOut } from 'd3-ease'
 
-import values    from '../manifest/values.json' with { type: 'json' }
+import values    from '../manifest/paged.json' with { type: 'json' }
 import { clamp } from './svg.ts'
 
 /**
@@ -10,7 +10,7 @@ import { clamp } from './svg.ts'
 export const CURVE     = values.glide as [number, number, number, number]
 /**
  * How long each kind of motion on the site runs, in milliseconds, as
- * `Durations` in `tidemark.identity.values` declares and describes each.
+ * `Durations` in `tidemark.site.identity.values` declares and describes each.
  */
 export const DURATIONS = values.durations
 /**
@@ -20,9 +20,15 @@ export const DURATIONS = values.durations
 export const EASED     = values.properties.glide
 /**
  * How long the site waits before it acts, in milliseconds, as `Pauses` in
- * `tidemark.identity.values` declares and describes each.
+ * `tidemark.site.identity.values` declares and describes each.
  */
 export const PAUSES    = values.pauses
+/**
+ * The half cosine a calm reveal eases along, written as the timing function the
+ * sheets and the Web Animations API read, which the sheets read as
+ * `--tm-sine`.
+ */
+export const SINE      = values.properties.sine
 
 /**
  * How far a motion easing in and out along the cube has come a share `u` of

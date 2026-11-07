@@ -1,0 +1,127 @@
+"""
+Declares the comparison of SWOT with the gauges as steps of the analysis
+graph, which `tidemark run` computes. The steps set each gauge's series
+beside the passes over it, pair each pass over a gauge the lab keeps with
+the gauge's level at the pass's instant, count the readings each screen
+removes, and summarize each gauge's residuals beside the lab's rating of it.
+"""
+
+from polars import DataFrame, Int64, col, concat
+
+from tidemark.analysis.matchup.frames  import PairFrame, PairSchema, ResidualFrame, ResidualSchema, ScreenFrame
+from tidemark.analysis.matchup.frames  import ScreenSchema
+from tidemark.analysis.matchup.pairing import Pairing
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.graph  import checked
+from tidemark.sources.gauges.frames    import KEY, StationFrame
+from tidemark.sources.gauges.ratings   import Ratings
+from tidemark.sources.gauges.series    import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.storage.store    import Snapshot
+from tidemark.sources.swot.frames      import PassHeightFrame
+
+
+@checked
+def pairs(
+    config  : PipelineConfig,
+    heights : PassHeightFrame,
+    ratings : Ratings,
+    series  : list[Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]]
+) -> PairFrame:
+    """
+    Pairs each pass over every gauge the lab keeps with the gauge's level at
+    the pass's instant, leaving out each gauge the lab does not trust.
+
+    Args:
+        config  : The settings naming the window between two readings.
+        heights : The height each pass gives at each gauge.
+        ratings : The lab's rating of each gauge.
+        series  : The snapshot of each gauge's series.
+    """
+    return (
+        concat(
+            [
+                PairSchema.empty(),
+                *(
+                    pairing.pairs
+                    for pairing in Pairing.over(config, heights, series)
+                    if pairing.station not in ratings.dropped
+                )
+            ],
+            how = "diagonal_relaxed"
+        )
+        .select(PairSchema.columns())
+        .sort(KEY, "time")
+    )
+
+
+@checked
+def residuals(
+    pairs    : PairFrame,
+    ratings  : Ratings,
+    stations : StationFrame
+) -> ResidualFrame:
+    """
+    Summarizes each gauge's residuals by their median, their median absolute
+    deviation, and the passes behind them, beside whether the gauge is an
+    anchor, the tier the lab rates it in, and whether the uncertainty of
+    an anchor's NAVD 88 offset exceeds the spread of its residuals, as the
+    ±1.31 m USGS gives the gage datum at Camp Ellis does.
+
+    Args:
+        pairs    : Each pass paired with the gauge's level at its instant.
+        ratings  : The lab's rating of each gauge.
+        stations : Every gauge the catalog covers.
+    """
+    residual = col("residual")
+
+    return (
+        pairs.group_by(KEY)
+        .agg(
+            mad    = (residual - residual.median()).abs().median(),
+            median = residual.median(),
+            passes = residual.len().cast(Int64)
+        )
+        .join(stations.select(KEY, "anchor", "navd88_offset_uncertainty_m"), on=KEY)
+        .join(ratings.frame.select(KEY, "tier"), on=KEY)
+        .with_columns(
+            uncertain = col("anchor")
+            & (col("navd88_offset_uncertainty_m").fill_null(0) > col("mad"))
+        )
+        .select(ResidualSchema.columns())
+        .sort(KEY)
+    )
+
+
+@checked
+def screens(
+    config  : PipelineConfig,
+    heights : PassHeightFrame,
+    ratings : Ratings,
+    series  : list[Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]]
+) -> ScreenFrame:
+    """
+    Counts the readings each screen removes from each gauge's series over
+    the days its passes span, every reading of a gauge the lab does not
+    trust and, at every other gauge, each reading a QARTOD test failed.
+
+    Args:
+        config  : The settings naming the window between two readings.
+        heights : The height each pass gives at each gauge.
+        ratings : The lab's rating of each gauge.
+        series  : The snapshot of each gauge's series.
+    """
+    return DataFrame(
+        [
+            {
+                "removed": (
+                    pairing.readings.height
+                    if (dropped := pairing.station in ratings.dropped)
+                    else pairing.failed
+                ),
+                "screen" : "dropped" if dropped else "qartod",
+                KEY      : pairing.station
+            }
+            for pairing in Pairing.over(config, heights, series)
+        ],
+        schema = ScreenSchema.empty().schema
+    ).select(ScreenSchema.columns()).sort(KEY, "screen")

@@ -1,73 +1,38 @@
 import './tailwind/site.css'
 
-import type { Theme }      from 'vitepress'
-import DefaultTheme        from 'vitepress/theme-without-fonts'
-import { defineComponent } from 'vue'
+import type { Theme }           from 'vitepress'
+import DefaultTheme             from 'vitepress/theme-without-fonts'
+import { defineAsyncComponent } from 'vue'
 
-import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
 import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
-import './styles/layout/tokens.css'
-import './styles/layout/page.css'
-import './styles/layout/links.css'
-import './styles/front/contours.css'
-import './styles/front/hero.css'
-import './styles/front/strip.css'
-import './styles/front/cycle.css'
-import './styles/front/first-soundings.css'
-import './styles/front/inputs.css'
-import './styles/front/team.css'
-import './styles/openings/openings.css'
-import './styles/network/ways.css'
-import './styles/network/anchors.css'
-import './styles/network/establish.css'
-import './styles/glossary/term.css'
-import './styles/gauges/coast-map.css'
-import './styles/gauges/lanes.css'
-import './styles/analysis/graph.css'
-import './styles/analysis/promises.css'
-import './styles/command/line.css'
-import './styles/common/glyphs.css'
-import './styles/layout/motion.css'
-import './styles/heights/pass.css'
-import './styles/pairing/pairing.css'
-import './styles/residuals/residuals.css'
-import './styles/identity/palette.css'
-import './styles/identity/roles.css'
-import './styles/identity/series.css'
-import './styles/identity/emblems.css'
-import './styles/identity/title.css'
-import './styles/schedule/ring.css'
-import './styles/schedule/calendar.css'
-import './styles/catalog/catalog.css'
-import './styles/tables/keyed.css'
-import './styles/tables/tables.css'
-import './styles/tables/flags.css'
-import './styles/data/clone.css'
-import './styles/install/terminal.css'
-import './styles/orbit/not-found.css'
+import './styles/doc/tokens.css'
+import './styles/doc/prose.css'
+import './styles/doc/sources.css'
+import './styles/doc/links.css'
 
-import { FIGURE }       from '../lib/config/placements.ts'
-import { useCitations } from './components/citing/citations.ts'
-import { GlossaryTerm } from './components/glossary/term.ts'
-import { Home }         from './components/layout/home.ts'
-import { Layout }       from './components/layout/layout.ts'
-import { useOctober }   from './components/layout/season.ts'
-import { opening }      from './components/openings/openings.ts'
+import { FIGURE, HOME, STAMP } from '../lib/shared/site/constants.ts'
+import { useCitations }        from './components/citing/citations.ts'
+import { GlossaryTerm }        from './components/glossary/term.tsx'
+import { Layout }              from './components/layout/layout.tsx'
+import { useOctober }          from './components/layout/season.ts'
+import * as stamp              from './components/provenance/stamp.tsx'
 
-const figure = defineComponent({
-  props : { name: { required: true, type: String }, of: { default: undefined, type: String } },
-  setup : (props, { slots }) => () => opening(props.name, { of: props.of, words: slots.default })
-})
+/**
+ * The front page, loaded as a chunk of its own, since only the front page
+ * draws it, so no other page loads its hero, its strip, or its water.
+ */
+const Home = defineAsyncComponent(async () => (await import('./components/layout/home.tsx')).Home)
 
 export default {
   Layout     : Layout,
   extends    : DefaultTheme,
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
-    app.component(FIGURE, figure)
-    app.component(Home.name!, Home)
+    app.component(FIGURE, stamp.Figure)
+    app.component(STAMP, stamp.StampLine)
+    app.component(HOME, Home)
     useCitations()
   },
 

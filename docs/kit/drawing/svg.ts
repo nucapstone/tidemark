@@ -46,6 +46,13 @@ export const TAU                      = Math.PI * 2
 const XMLNS                           = 'http://www.w3.org/2000/svg'
 
 /**
+ * What an element takes to mark a state it is in, an attribute with no value
+ * that a variant of its classes or a rule of the drawings' sheet reads, or
+ * nothing where it is not in it.
+ */
+export const flag = (on: boolean): '' | undefined => on ? '' : undefined
+
+/**
  * Writes each of `attributes` onto `element` as written, unrounded, since a
  * live element's fractions, such as a stop's offset or a mark's opacity, keep
  * every place, and leaves unset each whose value is null, undefined, or false.
@@ -57,6 +64,12 @@ export function assign(element: Element, attributes: Live): void {
     else element.setAttribute(key, String(value))
   }
 }
+
+/**
+ * The point `share` of the way from `from` to `to`.
+ */
+export const between = ([fromX, fromY]: Point, [toX, toY]: Point, share: number): Point =>
+  [lerp(fromX, toX, share), lerp(fromY, toY, share)]
 
 export const circle = ([cx, cy]: Point, r: number, attributes: Attributes = {}): string =>
   el('circle', { ...attributes, cx, cy, r })
@@ -137,6 +150,14 @@ export function fixed(value: Value, places: number): string {
 export const fmt = (value: Value): string => fixed(value, 1)
 
 /**
+ * Rounds every value of an element's attributes to a tenth, as `fmt` rounds
+ * one, so a widget's element renders the same byte for byte wherever it is
+ * built.
+ */
+export const formatted = (attributes: Attributes): Record<string, string> =>
+  Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, fmt(value)]))
+
+/**
  * Sets `markup`, as the functions here write it, into `parent` as live
  * elements, handing back the first of them.
  */
@@ -170,6 +191,14 @@ export function node<Name extends keyof SVGElementTagNameMap>(
   parent?.append(made)
   return made
 }
+
+/**
+ * A flat run of coordinates, `x` then `y`, as its points.
+ */
+export const pairsOf = (values: readonly number[]): Point[] => Array.from(
+  { length: Math.floor(values.length / 2) },
+  (_, index) => [values[2 * index]!, values[2 * index + 1]!]
+)
 
 /**
  * Writes `share` as a percentage to thousandths, as a style places a part by a

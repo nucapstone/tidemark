@@ -16,7 +16,7 @@ GitHub holds every published asset, so the spec is read back with `gh` rather th
 
 Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure, and never skip a gate or approval it specifies.
 
-This skill writes for both audiences `.claude/docs/writing-style.md` separates. The PR body is published prose and takes the full conventions, whereas a summary to the user takes the narrower set at Talking to the User. Never shorten the body because a summary runs short.
+This skill writes for both audiences `.claude/rules/writing-style.md` separates. The PR body is published prose and takes the full conventions, whereas a summary to the user takes the narrower set at Talking to the User. Never shorten the body because a summary runs short.
 
 The skill's checks run adversarially, presuming the implementation departed from the spec somewhere, the clone will not reproduce, and the draft carries a citation or style violation the mechanical lint misses, so Step 2's comparison, Step 3's clone, and Step 6's cross-check exist to prove otherwise rather than to confirm the delivery is ready.
 
@@ -31,7 +31,7 @@ Read these in parallel:
 1. The issue spec, which is the filed issue body, via `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
 2. The PR body already on GitHub if this issue's PR is open, via `gh pr list --repo nucapstone/tidemark --state all --search "$ARGUMENTS in:title" --json number,title,body`
 3. The two most recent merged PR bodies, read for section order and bullet shape alone, via `gh pr list --repo nucapstone/tidemark --state merged --limit 2 --json number,title,body -q '.[] | .body'`. Their Implementation Notes are not a reference, because a merged corpus tends to carry behavior-summary sections that the bar in Step 4 rules out, so reading them as a model is what produces the drafted note that has to be cut
-4. `CLAUDE.md` sections covering Hard Rules and Git Workflow (*specifically PR title format*), `.claude/docs/writing-style.md`, `.claude/docs/git-workflow.md` for Documentation Ceremony and Opening the PR, `.claude/docs/pr-template.md` for the body template, and `.claude/docs/reproducibility.md` for the six-month rule
+4. `CLAUDE.md` sections covering Hard Rules and Git Workflow (*specifically PR title format*), `.claude/rules/writing-style.md`, `.claude/docs/git-workflow.md` for Documentation Ceremony and Opening the PR, `.claude/docs/pr-template.md` for the body template, and `.claude/docs/reproducibility.md` for the six-month rule
 
 Then, inside the issue's worktree:
 
@@ -66,7 +66,7 @@ Each returned disagreement then faces one further judgment this skill owns. A di
 
 ## Step 3: Prove the Six-Month Rule
 
-Before a single word of the body is drafted, clone the branch into a fresh temporary directory outside the workspace and run the README's quickstart under `mise x --` with `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` unset and `TERM=dumb`, per `.claude/docs/reproducibility.md` → The Six-Month Rule. The reproducibility claim then rests on a tree the grader could have cloned rather than on the worktree this session edited:
+Before a single word of the body is drafted, clone the branch into a fresh temporary directory outside the workspace and run the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives under `mise x --` with `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` unset and `TERM=dumb`, per `.claude/docs/reproducibility.md` → The Six-Month Rule. The reproducibility claim then rests on a tree the grader could have cloned rather than on the worktree this session edited:
 
 ```bash
 scratch=$(mktemp -d /tmp/tidemark-$ARGUMENTS-repro.XXXXXX)
@@ -75,13 +75,13 @@ cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
 mise trust && mise install && mise x -- tidemark && mise verify
 ```
 
-The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces, and the block runs again against the pushed branch after Step 7's push, with `https://github.com/nucapstone/tidemark.git` in place of the bare-clone path. Where the branch adds a fetch task or a figure builder, run the task the README names for it and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`.
+The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces. Where the branch adds a fetch task or a figure builder, run that task and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. Once the clone reproduces, rename it by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. This clone runs once, before the push, and never again after the push or the merge.
 
 ## Step 4: Choose What the Notes Carry
 
 A note faces two tests in order and survives only by passing both. First, does a reviewer have to know the point before reading the diff. Second, can a Key Changes bullet carry it neatly, wherein a yes folds what the note holds into that bullet and drops the note, a test run by writing the note as one clause of the bullet nearest it and keeping the note only when that clause will not fit, per `.claude/docs/pr-template.md` → Keeping a Note. Failing either deletes it rather than shortening it, however interesting the fact it carries. Where a note does survive, fold it into the PR body's 🔭 Implementation Notes when drafting in Step 5, with one `####` subsection in Title Case. Write it as a self-contained account of the code and never cite the spec, the issue, or what was asked for, because the reviewer reads the body against the diff rather than against a document they cannot open. Vary the phrasing note to note and never repeat an opener across two notes in one body, since leading with the current reality (*"The ERDDAP client never reaches the stakeholder's stations, because..."*) reads as well as any other opening. Lead with what changed, then name the tradeoff it makes or the boundary it draws around what the code guarantees. If nothing survives, the Implementation Notes section is omitted entirely.
 
-The one note that reliably earns its place here is a data-access constraint the grader has to know before the quickstart runs, such as a file the stakeholder provides by hand or a credential the fetch task reads from `~/.netrc`.
+The one note that reliably earns its place here is a data-access constraint the grader has to know before running the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives, such as a file the stakeholder provides by hand or a credential the fetch task reads from `~/.netrc`.
 
 ## Step 5: Draft the PR
 
@@ -98,7 +98,7 @@ Every other PR body is drafted in this conversation following the template at `.
 - Quick Summary opener varies the verb. Prefer the verb from the issue-spec title (*`Stand up` becomes "Stands up", `Build` becomes "Builds", `Wire` becomes "Wires"*). If the issue verb doesn't fit, reach for *"Introduces"*, *"Ships"*, *"Delivers"*, *"Establishes"*, or *"Brings online"*
 - Writing style carries no em-dashes, no colons or semicolons as clause connectives (*use "meaning", "in that", "whereas", "because", "resulting in", "such that", "wherein"*), no *"namely"* as a connective, and no anthropomorphized code or tools (*nothing "wants", "asks for", or "cares"*). Italicize parenthetical asides as `(*like this*)`. Italicize *Tidemark* (*the project*) in body prose, while `tidemark` the package and command stays as code. Inline code for identifiers, file paths, type names
 - Register fails in two opposite directions and both disqualify, per the paragraph below and the worked example at `.claude/docs/pr-template.md` → Plain Sentences Carrying Real Names
-- Wherever the body names a choice the build's log records, it states that choice as the change's own (*"The reader stays hand-written, since the parser adds a dependency"*), crediting it neither to the build nor to the user, per `.claude/docs/writing-style.md` → The Process Stays Out
+- Wherever the body names a choice the build's log records, it states that choice as the change's own (*"The reader stays hand-written, since the parser adds a dependency"*), crediting it neither to the build nor to the user, per `.claude/rules/writing-style.md` → The Process Stays Out
 
 **Compressed jargon** stacks three or four modifiers into a name for something the sentence never introduced (*"the pre-interpolation datum-shift residual"*), abbreviating a paragraph the reader never got. **Going vague to escape it** is the more damaging failure because it reads smooth, wherein *"improves how the matchup handles gaps"* and *"a fix to the height logic"* tell a reviewer nothing checkable against the diff and leave them asking which function and which column. Symbol names, type names, column names, task names, and file paths all stay, since naming `load_station`, `sel(method="nearest")`, and `py:cover` is precision rather than jargon. Write the sentence you would say aloud to another engineer, which stays fully technical while sounding like speech
 
@@ -141,7 +141,7 @@ mise run drafts:lint /tmp/tidemark-$ARGUMENTS-pr-body.<suffix>
 
 The same lint reads an unfiled spec (*`docs/unfiled/<slug>.md`*) as a spec and adds the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, which `/file` runs before filing it, and `-` reads a draft from stdin where no file exists yet.
 
-2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
+2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/sources/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
 
 ```bash
 git ls-files | grep -F <path>
@@ -149,7 +149,7 @@ git ls-files | grep -F <path>
 
 3. If any path is not in `git ls-files`, either inline the content the citation was carrying or rewrite the sentence to not need the citation.
 
-The lint already covers every local path `.claude/docs/pr-template.md` → The Lint lists, skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
+The lint already covers every local path `.claude/docs/pr-template.md` → The Lint lists, skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/tooling/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
 
 ## Step 7: Present the Publish Recipe
 
@@ -184,7 +184,7 @@ The title is single-quoted, because it backticks its code tokens and a double-qu
 
 The milestone passes by its title through `--milestone`, which resolves open milestones alone, and the one an open issue carries is always open, because `mise run gha:roll` moves every open issue and pull request into the next milestone before it closes the released one.
 
-Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build running as a subagent ends its run on the message this step presents, the body, the log, and the recipe together, as its report in place of the modal. The session that launched it raises the modal, runs the recipe's commands itself on **Push and open the PR**, and sends the build the pull request's number, from which the build carries on with the verification and the clone below, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build under `--no-user` has stopped at its commit by this point, so the session supervising it runs this skill and raises the modal, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees` and report the returned PR URL. Rename every other scratch directory this delivery made the way Step 3 renames its clone. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
 The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge:
 

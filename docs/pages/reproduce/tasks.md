@@ -22,7 +22,9 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:compare` | `data:compare` | *Rebuild the comparison of SWOT with the gauges the package ships from the passes and series under `data/`* |
+| `mise run data:downloads` | `data:downloads` | *Print how many times GitHub has served the AVISO tar each release carries* |
 | `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
+| `mise run data:fetch:coast` | `data:fetch:coast` | *Seed the OpenStreetMap coastline osmdata derives from the newest release carrying it, or fetch it and cut it to the box around every gauge, into `data/coast/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations and the USGS gauges from the newest release carrying each, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
@@ -109,26 +111,11 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
+| `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 
 <!-- /tidemark-tasks-repo -->
-
-### Shipyard
-
-The `shipyard:` group serves every workflow's jobs from a developer's machine while the repository variable `SHIPYARD` reads `true`, each job on a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) in a fresh [Podman](https://podman.io/) container of an image built on GitHub's runner image, holding nothing of the machine's. `shipyard:install` turns on the pre-push hook, which starts `shipyard:serve` in the background with each push, and `shipyard:uninstall` turns it off. `shipyard:serve` polls the repository and mints a runner for each job it takes, at once for a run its own user started and after about 2 minutes for any other, inside a podman machine on macOS and a pod on Linux and WSL 2. It removes every runner and container it started however it stops, and it stops on its own once it has had nothing of its own to serve for 30 minutes or once git no longer reads the checkout it serves from. `shipyard:stop` drains the machine's serve, letting its runners finish their jobs, then holds the machine's lock while any command given after it runs, starting the drained serve again where its checkout remains, and `shipyard:retire` turns the hook off, drains the serve, and removes the variable and every runner the shipyard registered before the repository turns public. None takes an alias, since each acts on the repository on GitHub or on the machine.
-
-<!-- tidemark-tasks-shipyard -->
-
-| **Run** | **Task** | **What It Does** |
-|---|---|---|
-| `mise run shipyard:install` | `shipyard:install` | *Start shipyard:serve with each push from this clone* |
-| `mise run shipyard:retire` | `shipyard:retire` | *Stop serving, then delete SHIPYARD and every shipyard runner* |
-| `mise run shipyard:serve` | `shipyard:serve` | *Mint a just-in-time runner for each job queued for the shipyard* |
-| `mise run shipyard:stop` | `shipyard:stop` | *Drain shipyard:serve, holding its lock through any command given* |
-| `mise run shipyard:uninstall` | `shipyard:uninstall` | *Stop starting shipyard:serve with each push from this clone* |
-
-<!-- /tidemark-tasks-shipyard -->
 
 ### Site
 
@@ -138,20 +125,27 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` in a headless Chromium, which the task installs under .cache/playwright/* |
-| `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys* |
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` under Playwright Test* |
+| `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out* |
+| `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
-| `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
+| `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ and the terrain's levels to docs/public/terrain/ from the modules that draw them* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
-| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, a curve, or a color no declared value supplies* |
+| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, an opacity, a curve, or a color no declared value supplies* |
+| `mise reel` | `site:reel` | *Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it* |
+| `mise run site:replay` | `site:replay` | *Replay a release's data and site, or the working tree's* |
+| `mise run site:replay:build` | `site:replay:build` | *Build a replay's site inside its clone* |
+| `mise run site:replay:check` | `site:replay:check` | *Run a replay's checks inside its clone* |
+| `mise run site:replay:compare` | `site:replay:compare` | *Compare a replay's rebuild with its release's site file by file* |
+| `mise run site:replay:seed` | `site:replay:seed` | *Seed a replay's clone from its release's tars alone* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
 | `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
-| `mise weigh` | `site:weigh` | *Weigh the built site's JavaScript and CSS against the budget they are held to* |
+| `mise weigh` | `site:weigh` | *Weigh the theme, the CSS, the sheet KaTeX ships, the entry every page loads, each page's first load, and each visual's data against their budgets* |
 
 <!-- /tidemark-tasks-site -->
 
@@ -163,6 +157,6 @@ The `workspace:` group reaches the directory that holds every worktree, which is
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, rules, and skills into the `.claude` directory above the worktrees* |
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
 
 <!-- /tidemark-tasks-workspace -->

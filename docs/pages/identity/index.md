@@ -1,6 +1,6 @@
 # Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color. Every piece the site's widgets are built from, set out at work beside its source, sits on [The Kit](kit.md).
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.site.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color. Every piece the site's widgets are built from, set out at work beside its source, sits on [The Kit](kit.md).
 
 ## Color
 
@@ -74,7 +74,7 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 
 | **Role** | **Meaning** | **Light** | **Dark** |
 |---|---|---|---|
-| `cite` | *The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the rule a list of sources opens on and the arrow back to the citation a reader followed* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
+| `cite` | *The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the staff a list of sources flies from and the arrow back to the citation a reader followed* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
 | `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |
@@ -83,7 +83,7 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 | `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a5a5a5` |
 | `raised` | *A surface set one step off the page, such as a header band or a card's face* | `ground-lift` `#f8f8f6` | `dark-lift` `#232323` |
 | `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
-| `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
+| `sheer` | *The surface each widget and the list of sources on the front page lay over the water, which lets the water show through beneath their words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
 | `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#37497b` at 14% | `link` `#9babd3` at 16% |
 | `apricot-shown` | *A pin, a trace, or another shape set in Apricot* | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
@@ -119,10 +119,10 @@ A chart colors its series in the order below and leaves out the two state colors
 
 ## Typefaces
 
-The site sets the faces `Faces` in `tidemark.identity.values` declares once.
+The site sets the faces `Faces` in `tidemark.site.identity.values` declares once.
 
 - **A page** loads each face through its [Fontsource](https://fontsource.org/) package.
-- **A preview card and the title** set their words in the Regular file `tidemark` ships under `src/tidemark/identity/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
+- **A preview card and the title** set their words in the Regular file `tidemark` ships under `src/tidemark/site/identity/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
 
 <!-- tidemark-identity-faces -->
 
@@ -149,7 +149,7 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 
 <!-- /tidemark-identity-emblems -->
 
-The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast[^statcan2021][^census2024] and its gauges[^gmri2026][^usgs1994][^coops2026]. `tidemark.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
+The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast[^statcan2021][^census2024] and its gauges[^gmri2026][^usgs1994][^coops2026], whereas a page the [sandbox](../reproduce/sandbox/index.md) builds for one visual takes that visual's own card. `tidemark.site.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
 
 - **The title** splits the monogram at the middle of its stem span, its left half beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. It stands the monogram on a fine horizon along the letters' foot, with the dashes and their pale glints beneath the monogram alone. The base preview card sets the title in its own tones, whereas the team's disk stamps the name in its own two with the monogram alone as its m.
 - **The logo** draws the monogram 96 units tall in Toronto, centered in a box 144 units tall, which the navigation bar sets at its logo height.

@@ -1,8 +1,9 @@
 import { PAUSES }                                            from '@tidemark/kit/drawing'
 import { useMotion }                                         from '@tidemark/kit/motion'
+import { noop }                                              from '@vueuse/core'
 import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 import type { DetachedWindowAPI }                            from 'happy-dom'
-import { afterAll, onTestFinished, test as base, vi }        from 'vitest'
+import { onTestFinished, test as base, vi }                  from 'vitest'
 import { effectScope, nextTick }                             from 'vue'
 
 import { OCTOBER } from '../../../theme/components/layout/season.ts'
@@ -49,6 +50,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
       await asking('no-preference')
       vi.useRealTimers()
     })
+    // happy-dom, unlike a browser, leaves the rejection of a canceled animation's `finished` unhandled.
+    vi.spyOn(Animation.prototype, 'cancel').mockImplementation(noop)
     enableAutoUnmount(finished)
     await use()
   }, { auto: true }]
@@ -73,6 +76,12 @@ export function frames(seconds: number): void {
     vi.mocked(requestAnimationFrame).mock.lastCall![0](at * 1000 / 60)
   }
 }
+
+/**
+ * How many frames the page has asked the browser for, on a page whose frames
+ * never fire of themselves.
+ */
+export const asked = (): number => vi.mocked(requestAnimationFrame).mock.calls.length
 
 /**
  * Sets whether the reader prefers reduced motion, and waits for the page to
@@ -131,15 +140,6 @@ export async function pointing(selector: string, kind = 'mouse'): Promise<void> 
 export async function holding(held = true): Promise<void> {
   useMotion().choice.value = held ? 'paused' : 'playing'
   await nextTick()
-}
-
-/**
- * Has every later file load each module afresh once this file's last test
- * ends, since a worker keeps the modules it loads from one file to the next,
- * so no module this file loaded under its own mocks reaches another file.
- */
-export function reloading(): void {
-  afterAll(() => { vi.resetModules() })
 }
 
 /**

@@ -7,7 +7,7 @@ import { h }                                     from 'vue'
 import { contrast }               from '../../../../../lib/shared/identity/color.ts'
 import * as palette               from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }                from '../../../../../lib/shared/identity/schemas.ts'
-import { Palette }                from '../../../../../theme/components/identity/palette/palette.ts'
+import { Palette }                from '../../../../../theme/components/identity/palette/palette.tsx'
 import { asking, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -20,24 +20,24 @@ const WIDE = 400
  * tick writes.
  */
 const along = (token: palette.PaletteName): string =>
-  `--tm-palette-at: ${Math.round(palette.ALONG[token] / 100 * WIDE)}px;`
+  `--tm-along: ${Math.round(palette.ALONG[token] / 100 * WIDE)}px;`
 
 /**
  * The words the card shows, leaving out those on their way out.
  */
 const card = (widget: VueWrapper): string =>
-  widget.findAll('.tm-palette-card .tm-palette-slot span:not([aria-hidden])').map(slot => slot.text()).join(' | ')
+  widget.findAll('[data-card] [data-slot] span:not([aria-hidden])').map(slot => slot.text()).join(' | ')
 
 /**
  * The words of the one note the card's foot shows, the rest being inert.
  */
-const note = (widget: VueWrapper): string => widget.get('.tm-palette-card .tm-stack-now').text()
+const note = (widget: VueWrapper): string => widget.get('[data-card] .tm-stack-now').text()
 
 /**
  * Picks a shade of the open row by the name it goes by.
  */
 const pick = (widget: VueWrapper, token: palette.PaletteName): Promise<void> =>
-  widget.get(`.tm-picker-picked .tm-picker-shade input[aria-label="${palette.NAMES[token]}"]`).trigger('click')
+  widget.get(`[data-picked] [data-shade] input[aria-label="${palette.NAMES[token]}"]`).trigger('click')
 
 /**
  * The palette's widget over a table standing for the region's own, on a page
@@ -58,7 +58,7 @@ async function opened(stubs = true): Promise<VueWrapper> {
  * paints over any begun before it.
  */
 function repainted(widget: VueWrapper): { frames: string[], length: unknown, offsets: unknown[] } {
-  const running = widget.get('.tm-palette-swatch').element.getAnimations().at(-1)
+  const running = widget.get('[data-swatch]').element.getAnimations().at(-1)
   const effect  = running!.effect as KeyframeEffect
   return {
     frames  : effect.getKeyframes().map(frame => String(frame.backgroundColor)),
@@ -77,16 +77,16 @@ describe('the palette’s card', () => {
       palette.NAMES[start],
       palette.RECIPES[start]
     ].join(' | '))
-    expect(widget.get('.tm-picker-picked .tm-picker-shade[data-state=checked] input').attributes('aria-label'))
+    expect(widget.get('[data-picked] [data-shade][data-state=checked] input').attributes('aria-label'))
       .toBe(palette.NAMES[start])
   })
 
   test('gives a meter the contrast the ramp step keeps on each scheme’s page', async () => {
     const widget = await opened()
     const hex    = palette.PALETTE[WIDGETS.palette.start]
-    const meters = widget.findAll('.tm-palette-card [role=meter]')
+    const meters = widget.findAll('[data-card] [role=meter]')
     expect(meters.map(meter => Number(meter.attributes('aria-valuenow'))))
-      .toStrictEqual(palette.SCHEMES.map(scheme => contrast(hex, palette.shadeOf('page', scheme)).ratio))
+      .toStrictEqual(palette.SCHEMES.map(scheme => Number(contrast(hex, palette.shadeOf('page', scheme)).ratio.toFixed(2))))
   })
 
   test('takes the card to a shade picked in the open row, a declared color as declared', async () => {
@@ -97,7 +97,7 @@ describe('the palette’s card', () => {
 
   test('takes the card to a ramp step picked by its point on the curve', async () => {
     const widget = await opened()
-    await widget.findAll('.tm-curve-point')[0]!.trigger('click')
+    await widget.findAll('[data-point]')[0]!.trigger('click')
     expect(card(widget)).toContain(palette.NAMES[palette.LADDERS.toronto[0]!])
   })
 
@@ -107,7 +107,7 @@ describe('a reader of the palette’s card', () => {
   test('hides the words on their way out from a screen reader while the new ones settle', async () => {
     const widget = await opened(false)
     await pick(widget, 'toronto')
-    const named  = widget.findAll('.tm-palette-name > span')
+    const named  = widget.findAll('[data-slot="name"] > span')
     expect(named.map(words => [words.text(), words.attributes('aria-hidden')]))
       .toStrictEqual([[palette.NAMES[WIDGETS.palette.start], 'true'], ['Toronto', undefined]])
   })
@@ -119,10 +119,10 @@ describe('a reader of the palette’s card', () => {
     const widget = await opened()
     await pick(widget, token)
     await flushPromises()
-    await widget.get('.tm-palette-copy').trigger('click')
+    await widget.get('[data-copy]').trigger('click')
     await flushPromises()
     expect(await navigator.clipboard.readText()).toBe(copied)
-    expect(widget.get('.tm-palette-copy').text()).toBe('Copied')
+    expect(widget.get('[data-copy]').text()).toBe('Copied')
   })
 })
 
@@ -148,24 +148,24 @@ describe('the palette’s repaint', () => {
     await asking('reduce')
     const widget = await opened()
     await pick(widget, 'toronto-pale')
-    expect(widget.get('.tm-palette-swatch').element.getAnimations()).toStrictEqual([])
+    expect(widget.get('[data-swatch]').element.getAnimations()).toStrictEqual([])
   })
 })
 
 describe('the palette’s bar', () => {
   test('sets the knot and each tick at its ramp step’s place along the bar, in whole pixels', async () => {
     const widget = await opened()
-    expect(widget.get('.tm-palette-knot').attributes('style')).toContain(along(WIDGETS.palette.start))
-    expect(widget.findAll('.tm-palette-tick:not(.tm-palette-gone)').map(tick => tick.attributes('style')))
+    expect(widget.get('[data-knot]').attributes('style')).toContain(along(WIDGETS.palette.start))
+    expect(widget.findAll('[data-tick]:not([data-gone])').map(tick => tick.attributes('style')))
       .toStrictEqual(palette.LADDERS.toronto.map(token => expect.stringContaining(along(token))))
   })
 
   test('rings the tick of the color itself and fades those past the end of a shorter ladder', async () => {
     const widget = await opened()
-    await widget.get('.tm-picker-color input[aria-label="Celadon"]').trigger('click')
-    expect(widget.findAll('.tm-palette-tick:not(.tm-palette-gone)')).toHaveLength(palette.LADDERS.celadon.length)
-    expect(widget.findAll('.tm-palette-root')).toHaveLength(1)
-    expect(widget.get('.tm-palette-rule').attributes('style')).toContain(palette.swatch('celadon'))
+    await widget.get('[data-color] input[aria-label="Celadon"]').trigger('click')
+    expect(widget.findAll('[data-tick]:not([data-gone])')).toHaveLength(palette.LADDERS.celadon.length)
+    expect(widget.findAll('[data-root]')).toHaveLength(1)
+    expect(widget.get('[data-rule]').attributes('style')).toContain(palette.swatch('celadon'))
   })
 
   test('holds the knot and the ticks still as the page lays the bar out anew', async () => {
@@ -173,15 +173,15 @@ describe('the palette’s bar', () => {
     const widget = mount(Palette, { attachTo: document.body })
     await resize(WIDE)
     await pick(widget, 'toronto-pale')
-    expect(widget.find('.tm-palette-still').exists()).toBe(false)
+    expect(widget.find('[data-still]').exists()).toBe(false)
     await resize(WIDE / 2)
-    expect(widget.find('.tm-palette-still').exists()).toBe(true)
+    expect(widget.find('[data-still]').exists()).toBe(true)
   })
 })
 
 describe('the palette’s widget over its table', () => {
   test('folds the region’s table shut beneath the widget', async () => {
-    const details = (await opened()).get('.tm-palette > details')
+    const details = (await opened()).get('[data-palette] > details')
     expect([details.attributes('open'), details.get('summary').text(), details.find('table.tabled').exists()])
       .toStrictEqual([undefined, 'Every value as a table', true])
   })
@@ -199,17 +199,17 @@ describe('the foot of the palette’s card', () => {
 
   test('lists where the palette sets a declared color once a reader picks it', async () => {
     const widget = await opened()
-    await widget.get('.tm-picker-color input[aria-label="Toronto"]').trigger('click')
+    await widget.get('[data-color] input[aria-label="Toronto"]').trigger('click')
     expect(note(widget)).toBe(['Set in', ...palette.USES.toronto].join(''))
   })
 
   test('says so where no role, mark, or series takes a color', async () => {
     const widget = await opened()
-    await widget.get('.tm-picker-color input[aria-label="Eureka"]').trigger('click')
+    await widget.get('[data-color] input[aria-label="Eureka"]').trigger('click')
     expect(note(widget)).toContain('No role, mark, or series takes it.')
   })
 
   test('keeps a note for every color and ramp step in one stack, so the card stands still', async () => {
-    expect((await opened()).findAll('.tm-palette-card .tm-stack-layer')).toHaveLength(Object.keys(palette.PALETTE).length)
+    expect((await opened()).findAll('[data-card] .tm-stack-layer')).toHaveLength(Object.keys(palette.PALETTE).length)
   })
 })

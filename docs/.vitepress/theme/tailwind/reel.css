@@ -1,0 +1,14 @@
+/* The words a reel sets on the cycle's ruler, each in the slots the drawings' sheet maps onto colors,
+   in plain figures and words where the widget sets its small capitals, beside the halo each pass's
+   number takes in the reel's ground, which the craft's half swaths pass behind. */
+@utility tr-cycle-day {
+  @apply fill-faint font-mono font-400 text-11;
+  letter-spacing : normal;
+  text-transform : none;
+}
+
+@utility tr-cycle-number {
+  @apply tr-cycle-day fill-ink stroke-ground stroke-3;
+  stroke-linejoin : round;
+  paint-order     : stroke;
+}

@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
 import { Course }       from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { RouteStrip }   from '../../../../../theme/components/gauges/lanes/strip.ts'
+import { RouteStrip }   from '../../../../../theme/components/gauges/lanes/strip.tsx'
 import { newReading }   from '../../../../common/gauges/lanes.ts'
 import { stepOn }       from '../../../../common/harness/controls.ts'
 import { frames, test } from '../../../../common/harness/mounting.ts'
@@ -17,7 +17,7 @@ function stripped() {
   const reading = newReading()
   reading.laid(Course.even(reading.route.value, 100))
   const strip   = mount(RouteStrip, { attachTo: document.body, props: { reading } })
-  const track   = strip.find('.tm-lanes-track')
+  const track   = strip.find('[data-track]')
   track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 34, width: 528, x: 0, y: 0 })
   return { reading, slider: strip.find('[role="slider"]'), strip, track }
 }
@@ -25,18 +25,14 @@ function stripped() {
 describe('the strip over the route', () => {
   test('marks each step, a diamond in the answer’s color for a question and a tick for any other', () => {
     const { strip } = stripped()
-    const ticks     = strip.findAll('.tm-lanes-tick')
-    expect([ticks.length, ticks[1]!.classes(), ticks[2]!.classes(), ticks[4]!.classes()]).toStrictEqual([
-      11,
-      ['tm-lanes-tick', 'tm-lanes-diamond', 'tm-lanes-yes'],
-      ['tm-lanes-tick', 'tm-lanes-diamond', 'tm-lanes-no'],
-      ['tm-lanes-tick', 'tm-lanes-erddap']
-    ])
+    const ticks     = strip.findAll('[data-tick]')
+    expect([ticks.length, ...[1, 2, 4, 0].map(at => ticks[at]!.attributes('data-tick'))])
+      .toStrictEqual([11, 'yes', 'no', 'erddap', 'step'])
   })
 
   test('counts the step the dot stands at, and names it for a screen reader', () => {
     const { slider, strip } = stripped()
-    expect([strip.find('.tm-lanes-count').text(), slider.attributes('aria-valuetext')])
+    expect([strip.find('[data-count]').text(), slider.attributes('aria-valuetext')])
       .toStrictEqual(['Step 11 of 11', 'Step 11 of 11, Save what came back into the gauge’s files'])
   })
 
@@ -45,7 +41,7 @@ describe('the strip over the route', () => {
 describe('playing and scrubbing the dot', () => {
   test('replays a route that has landed, pauses it playing, and plays on from where it paused', async () => {
     const { reading, strip } = stripped()
-    const play               = strip.find('.tm-lanes-play')
+    const play               = strip.find('[data-play]')
     const said               = [play.text()]
     await play.trigger('click')
     said.push(play.text())

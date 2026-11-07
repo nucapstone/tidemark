@@ -17,7 +17,7 @@ export function docsDir(metaUrl: string): string {
  * the preview cards set their words from.
  */
 export function fontsDir(metaUrl: string): string {
-  return path.join(repoRoot(metaUrl), 'src', 'tidemark', 'identity', 'fonts')
+  return path.join(repoRoot(metaUrl), 'src', 'tidemark', 'site', 'identity', 'fonts')
 }
 
 export function pagesDir(metaUrl: string): string {
@@ -36,4 +36,11 @@ export function repoRoot(metaUrl: string): string {
     directory = parent
   }
   return directory
+}
+
+/**
+ * The folder `.vitepress` holding the configuration, the theme, and the suite.
+ */
+export function siteDir(metaUrl: string): string {
+  return path.join(docsDir(metaUrl), '.vitepress')
 }

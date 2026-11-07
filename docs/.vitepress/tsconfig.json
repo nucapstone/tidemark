@@ -7,7 +7,7 @@
         "types" : ["node", "vite/client"]
     },
     "include"         : [
-        "**/*.ts", "**/*.vue", "../classroom/presentations/**/*.ts",
-        "../kit/**/*.ts", "../kit/**/*.tsx"
+        "**/*.ts", "**/*.tsx", "**/*.vue", "../classroom/presentations/**/*.ts",
+        "../kit/**/*.ts", "../kit/**/*.tsx", "../pages/**/*.paths.ts"
     ]
 }

@@ -1,15 +1,18 @@
 """
 Holds `cloned`, which makes a directory a git clone of its own, so a run
-recorded there reads its revision from that clone, `RecordedRun`, one run
-of the steps the package ships recorded in such a clone, and `tided`, which
-saves the water levels at Bar Harbor that run pairs its passes with.
+recorded there reads its revision from that clone, `tagging`, which commits
+files to a repository under a tag, `RecordedRun`, one run of the steps the
+package ships recorded in such a clone, and `tided`, which saves the water
+levels at Bar Harbor that run pairs its passes with.
 """
 
+from collections.abc import Mapping
 from common.geodesy  import converting
 from common.granules import revisit
 from common.samples  import surrounding
 from common.series   import saved_levels, whole_month
 from common.services import Answering
+from common.tasks    import IDENTITY
 from functools       import partial
 from pathlib         import Path
 from pydantic        import BaseModel
@@ -17,11 +20,11 @@ from pytest          import MonkeyPatch
 from subprocess      import run
 from typing          import Self
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import Level
-from tidemark.pipeline.graph  import Graph
-from tidemark.storage.store   import Store
-from tidemark.swot.samples    import Samples
+from tidemark.analysis.pipeline.config import Level
+from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.samples     import Samples
 
 
 class RecordedRun(BaseModel, extra="forbid", frozen=True):
@@ -73,12 +76,27 @@ def cloned(directory: Path, gitignore: Path):
 
     git(["git", "init"])
     git(["git", "add", "--all"])
-    git(
-        [
-            "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",
-            "-c", "user.name=Tidemark", "commit", "--message", "Clone a revision"
-        ]
-    )
+    git(["git", *IDENTITY, "commit", "--message", "Clone a revision"])
+
+
+def tagging(directory: Path, files: Mapping[str, bytes], tag: str):
+    """
+    Commits exactly `files`, each under its path below `directory`, to
+    the git repository there, starting one where none stands, and tags the
+    commit.
+    """
+    git = partial(run, capture_output=True, check=True, cwd=directory)
+    directory.mkdir(exist_ok=True, parents=True)
+    git(["git", "init"])
+    git(["git", "read-tree", "--empty"])
+
+    for path, held in files.items():
+        (directory / path).parent.mkdir(exist_ok=True, parents=True)
+        (directory / path).write_bytes(held)
+
+    git(["git", "add", *files])
+    git(["git", *IDENTITY, "commit", "--message", f"Hold {tag}"])
+    git(["git", "tag", tag])
 
 
 def tided(patch: MonkeyPatch):

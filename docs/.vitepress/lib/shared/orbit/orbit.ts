@@ -37,7 +37,7 @@ function inked(spec: Orbit): svg.Point {
 const station = (at: svg.Point, index: number, name: string, { halo }: Orbit): string =>
   svg.el('g', {
     'aria-label'   : `${index + 1}, ${name}`,
-    class          : 'tr-pip tm-orbit-station',
+    class          : `tr-pip ${of('station')}`,
     'data-station' : index,
     role           : 'button',
     tabindex       : 0,
@@ -66,7 +66,7 @@ export const hook = (name: Hook): string => `tm-orbit-${name}`
  * as near as the inner band's edge comes to it.
  */
 export const miss = (spec: Orbit = ORBIT): string =>
-  svg.circle(address(spec), bands(spec)[0] - spec.swath / 2 - spec.here, { class: 'tm-orbit-miss' })
+  svg.circle(address(spec), bands(spec)[0] - spec.swath / 2 - spec.here, { class: of('miss') })
 
 /**
  * The orbit at rest, where every circle shares the one middle: the two bands
@@ -88,10 +88,10 @@ export function orbitPlate(names: readonly string[], label: string, spec: Orbit 
   const radii          = bands(spec)
   const rest           = rotation(resting(names.length), spec)
   return svg.root([0, 0, size, size], { 'aria-label': label, class: 'tr', role: 'group' }, [
-    ...radii.map(radius => svg.circle([x, y], radius, { ...arc, class: 'tm-orbit-band' })),
+    ...radii.map(radius => svg.circle([x, y], radius, { ...arc, class: of('orbit-band') })),
     svg.el('g', { class: hook('under'), transform: rest }, radii.map(radius => svg.circle([x, y], radius, {
       ...arc,
-      class               : 'tm-orbit-swath',
+      class               : of('orbit-swath'),
       'stroke-dasharray'  : `${sector} ${360 - sector}`,
       // Chromium notches a dash starting where its circle closes, so this one is centered half a turn on.
       'stroke-dashoffset' : 180 + sector / 2,
@@ -99,13 +99,13 @@ export function orbitPlate(names: readonly string[], label: string, spec: Orbit 
     }))),
     svg.circle([x, y], track, { class: of('track') }),
     svg.words('404', {
-      class       : 'tm-orbit-numeral',
+      class       : of('numeral'),
       'font-size' : numeral,
       x           : svg.fixed(across, 2),
       y           : svg.fixed(down, 2)
     }),
-    svg.circle(address(spec), spec.mark, { class: 'tm-orbit-here-ring', pathLength: 24 }),
-    svg.circle(address(spec), 2.5, { class: 'tm-orbit-here-dot' }),
+    svg.circle(address(spec), spec.mark, { class: of('here'), pathLength: 24 }),
+    svg.circle(address(spec), 2.5, { class: of('here-dot') }),
     svg.el('g', { class: hook('rings') }),
     ...stations(names.length, spec).map((point, index) => station(point, index, names[index]!, spec)),
     svg.el('g', { class: hook('craft'), transform: rest }, [marks.craft([x + track, y])])
@@ -117,7 +117,7 @@ export function orbitPlate(names: readonly string[], label: string, spec: Orbit 
  * `count`.
  */
 export const pulse = (index: number, count: number, spec: Orbit = ORBIT): string =>
-  svg.circle(stations(count, spec)[index]!, spec.halo, { class: 'tm-orbit-pulse' })
+  svg.circle(stations(count, spec)[index]!, spec.halo, { class: of('pulse') })
 
 /**
  * The turn of `degrees` about the middle, as a transform writes it.

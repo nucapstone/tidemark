@@ -6,7 +6,7 @@ import { type VNode, h }           from 'vue'
 
 import * as parts     from '../../../../lib/shared/offset/parts.ts'
 import { WAITS }      from '../../../../lib/shared/offset/plays.ts'
-import { NavdOffset } from '../../../../theme/components/offset/offset.ts'
+import { NavdOffset } from '../../../../theme/components/offset/offset.tsx'
 import { after, asking, holding, seeing, test } from '../../../common/harness/mounting.ts'
 
 /**

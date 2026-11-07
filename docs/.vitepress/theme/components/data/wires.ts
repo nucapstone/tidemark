@@ -8,6 +8,18 @@ import type { Chain }                  from '../../../lib/shared/data/clone.ts'
 export type Box = DOMRect | null
 
 /**
+ * Where the stage finds the clone itself, whose top edge the wires into a
+ * place on a phone land on.
+ */
+const SHELF = '[data-shelf]'
+
+/**
+ * Where the stage finds the row of tiles, each a place the clone keeps its
+ * data in.
+ */
+export const TILES = '[data-tiles]'
+
+/**
  * One wire of the clone, a path from where a place's data starts to where it
  * lands, beside the place or the service it feeds, where it starts, the side
  * it belongs to, and the port it lands on, where it lands on a tile's edge.
@@ -26,7 +38,7 @@ export interface Wire {
  * side's row of chips on a phone, where its wires leave together.
  */
 const serviceAt = (compact: boolean, key: string, side: string): string =>
-  compact ? `.tm-clone-top[data-side="${side}"] .tm-clone-chips` : `[data-node="${key}"]`
+  compact ? `[data-chips="${side}"]` : `[data-node="${key}"]`
 
 /**
  * The wires into the place `key` names, one from each service it is built from,
@@ -38,7 +50,7 @@ export function fed(key: string, at: (selector: string) => Box, compact: boolean
   const holding = holdingOf(key)
   const placed  = at(tileOf(key))
   if (!placed) return []
-  const edgeOf   = at('.tm-clone-shelf')!.y
+  const edgeOf   = at(SHELF)!.y
   const services = servicesOf(holding).map(publisher => publisher.key)
   const served   = services.flatMap((from, index): Wire[] => {
     const node = at(serviceAt(compact, from, holding.side))
@@ -50,7 +62,7 @@ export function fed(key: string, at: (selector: string) => Box, compact: boolean
     return [{ d: `M${sx} ${sy} C${sx} ${sy + bend}, ${ex} ${ey - bend}, ${ex} ${ey}`, from, id: `${key}-${from}`, kind: key, port: [ex, ey], side: holding.side }]
   })
   const built = holding.built.filter(name => KEPT.has(name)).flatMap((from): Wire[] => {
-    const [node, well] = [at(tileOf(from)), at(`${tileOf(from)} .tm-clone-well`)]
+    const [node, well] = [at(tileOf(from)), at(`${tileOf(from)} [data-well]`)]
     if (!node || !well) return []
     const [x, y] = [node.x + node.width / 2, well.y + well.height / 2]
     return [{
@@ -84,4 +96,4 @@ export function traced(chain: Chain, at: (selector: string) => Box, compact: boo
 /**
  * Where the clone stands the tile of the place `key`.
  */
-export const tileOf = (key: string): string => `.tm-clone-tile[data-node="${key}"]`
+export const tileOf = (key: string): string => `${TILES} > [data-node="${key}"]`

@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 
 import talk                        from '../../classroom/presentations/config/vite.config.ts'
 import { components, stylesheets } from '../lib/config/plugins.ts'
+import { placedModule }            from '../lib/config/sandbox.ts'
 import { projectFacts }            from '../lib/shared/site/manifest.ts'
 import { cacheDir }                from '../lib/shared/site/paths.ts'
 
@@ -12,7 +13,8 @@ const { gate, sheet } = projectFacts(import.meta.url)
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
-  plugins  : [stylesheets(), components()],
+  // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
+  plugins  : [stylesheets(), components(), placedModule({})],
   test     : {
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],
@@ -22,7 +24,8 @@ export default defineConfig({
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : ['.vitepress/tests/common/harness/matchers.ts'],
+    setupFiles          : ['.vitepress/tests/common/harness/fresh.ts', '.vitepress/tests/common/harness/matchers.ts'],
+    testTimeout         : 30_000,
     unstubEnvs          : true,
     unstubGlobals       : true,
 

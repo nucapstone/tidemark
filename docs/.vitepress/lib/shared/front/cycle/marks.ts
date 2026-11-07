@@ -1,8 +1,9 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { of }                              from '../../drawing/paint.ts'
+import { type Mark, of }                   from '../../drawing/paint.ts'
 import { CHART, type Chart }               from '../../drawing/schemas.ts'
 import * as gauges                         from '../../gauges/map/stations.ts'
+import { stopped }                         from '../aloft/swaths.ts'
 import type { Flight }                     from './flight.ts'
 import type { Cell }                       from './said.ts'
 import { type Card, type Marks, SETTLING } from './schemas.ts'
@@ -23,7 +24,7 @@ const keyed = (marks: readonly string[]): string => svg.root([0, 0, 18, 18], { '
  */
 export function arrow(north: boolean): string {
   const corners = north ? POINTED : POINTED.map(([x, y]) => [x, 12 - y] as const)
-  const path    = svg.el('path', { class: 'tm-cycle-arrow', d: svg.polygon(corners) })
+  const path    = svg.el('path', { class: of('cycle-arrow'), d: svg.polygon(corners) })
   return svg.root([0, 0, 12, 12], { 'aria-hidden': 'true' }, [path])
 }
 
@@ -73,7 +74,7 @@ export const ringAt = (at: svg.Point, radius: number, attributes: svg.Attributes
  */
 export function ringsGlyph(kind: gauges.Mark, count: number, fresh = false): string {
   const rings = Array.from({ length: count }, (_, order) => ringAt([13, 13], 5.4 + 2.4 * order, {
-    class: fresh && order === count - 1 ? `${of('pass-ring')} tm-cycle-fresh` : of('pass-ring')
+    class: of(fresh && order === count - 1 ? 'cycle-fresh' : 'pass-ring')
   }))
   return svg.root([0, 0, 26, 26], { 'aria-hidden': 'true' }, [dot(kind, [13, 13], 2.6), ...rings])
 }
@@ -90,86 +91,132 @@ export function ringsGlyph(kind: gauges.Mark, count: number, fresh = false): str
  *   pin    : The gauge map's pin, whose seat and mark set the seat's width.
  */
 export const seated = (at: svg.Point, mark: string, radius: number, pin: Chart['pin'] = CHART.pin): string =>
-  svg.el('g', { class: 'tm-cycle-held' }, [
-    svg.circle(at, radius * pin.seat / pin.mark, { class: 'tm-pin-seat' }),
+  svg.el('g', { class: of('cycle-held') }, [
+    svg.circle(at, radius * pin.seat / pin.mark, { class: of('cycle-seat') }),
     mark
   ])
 
 /**
- * A strip of places in `slots` slots, each place's cell filled where it is lit
- * and an anchor's cell under a dot, and a short rule in each slot left over.
+ * The gradient `id` down a drawing `height` high in the light's own hue, clear
+ * at its top and its foot and full halfway down.
  */
-export function strip(
-  cells                           : readonly Cell[],
-  slots                           : number,
-  { anchor, cell, strip: across } : Card = SETTLING.card
-): string {
-  const step  = across / slots
-  const drawn = Array.from({ length: slots }, (_, index) => {
-    const middle = (index + 0.5) * step
-    const one    = cells[index]
-    const spare  = svg.level(8 + cell / 2, middle - 3, middle + 3)
-    if (!one) return svg.el('path', { class: 'tm-cycle-spare', d: spare })
-    const lit = one.on ? ' tm-cycle-on' : ''
-    const box = svg.el('rect', {
-      class  : `tm-cycle-cell${lit}`,
-      height : cell,
-      rx     : 1.5,
-      width  : svg.fixed(step - 3, 2),
-      x      : svg.fixed(middle - step / 2 + 1.5, 2),
-      y      : 8
-    })
-    return one.anchor ? box + svg.circle([middle, 3], anchor, { class: `tm-cycle-anchor${lit}` }) : box
+function feathered(id: string, height: number): string {
+  return svg.el('linearGradient', {
+    class         : of('cycle-swath'),
+    gradientUnits : 'userSpaceOnUse',
+    id            : id,
+    x1            : 0,
+    x2            : 0,
+    y1            : 0,
+    y2            : height
+  }, stopped('currentColor', [[0, 0], [0.5, 1], [1, 0]]))
+}
+
+/**
+ * A strip as the attributes of its marks, the gradient feathering its stretch of
+ * light, its height, the dots of its places, and, where they stand, the rail
+ * joining them and the stretch of light.
+ */
+export interface Stripped {
+  dots    : svg.Attributes[]
+  feather : string
+  height  : number
+  rail?   : svg.Attributes
+  reach?  : svg.Attributes
+}
+
+/**
+ * The strip of a pass's places in `slots` slots across the card, each place a
+ * dot on one line from the first to the last, an anchor's dot filled, each dot
+ * grown as its ring lights it, under a stretch of light from the first place
+ * to the last one lit, inked deeper the fresher the freshest ring stands above
+ * the light a ring settles to, inside the ids under `id`.
+ */
+export function stripped(cells: readonly Cell[], slots: number, id: string, spec: Card = SETTLING.card): Stripped {
+  const { dot: radius, glow, reach, settled, strip: height } = spec
+  const fresh  = Math.max(0, ...cells.map(cell => (cell.lit - settled) / (1 - settled)))
+  const middle = height / 2
+  const at     = (index: number): string => svg.percent((index + 0.5) / slots)
+  const lit    = cells.findLastIndex(cell => cell.lit > 0)
+  const line   = (mark: Mark, to: number, attributes: svg.Attributes = {}): svg.Attributes =>
+    ({ class: of(mark), ...attributes, x1: at(0), x2: at(to), y1: middle, y2: middle })
+  return {
+    feather : feathered(id, height),
+    height  : height,
+    dots    : cells.map((cell, index) => ({
+      'class' : of('cycle-cell'),
+      'cx'    : at(index),
+      'cy'    : middle,
+      'r'     : svg.fixed(radius * svg.lerp(glow.least, glow.most, cell.lit), 2),
+      ...cell.anchor ? { 'data-anchor': '' } : {}
+    })),
+    ...cells.length > 1 ? { rail: line('cycle-rail', cells.length - 1) } : {},
+    ...lit < 0 ? {} : {
+      reach: line('cycle-reach', lit, {
+        'stroke'         : `url(#${id})`,
+        'stroke-opacity' : svg.fixed(svg.lerp(reach.least, reach.most, fresh), 3)
+      })
+    }
+  }
+}
+
+/**
+ * A stem for every ring of the cycle across the card, as the attributes of each,
+ * gathered by pass in the order `flights` flies them and by place in the order
+ * each pass reaches them, each standing taller and inked deeper the more `lit`
+ * lights it, from 0 to 1.
+ */
+export function ticked(lit: readonly number[], flights: readonly Flight[], spec: Card = SETTLING.card): svg.Attributes[] {
+  const { gap, inked, stem, ticks: height } = spec
+  const step = (1 - gap * (flights.length - 1)) / lit.length
+  const gaps = flights.flatMap((flight, index) => flight.covers.map(() => index * gap))
+  return lit.map((on, ring) => {
+    const x = svg.percent(ring * step + gaps[ring]! + step / 2)
+    return {
+      'class'          : of('cycle-tick'),
+      'stroke-opacity' : svg.fixed(svg.lerp(inked.least, inked.most, on), 3),
+      'x1'             : x,
+      'x2'             : x,
+      'y1'             : svg.fixed(height * (1 - svg.lerp(stem.least, stem.most, on)), 2),
+      'y2'             : height
+    }
   })
-  return svg.root([0, 0, across, cell + 10], { 'aria-hidden': 'true' }, drawn)
 }
 
 /**
- * A tick for every ring of the cycle, gathered by pass in the order `flights`
- * flies them and by place in the order each pass reaches them, each standing
- * taller and darker the more `lit` lights it, from 0 to 1.
+ * The palette steps each hue of the key inks a row in, the step its mark takes
+ * and the step its name takes, the gauges' celadon, the passes' apricot, and the
+ * gap's gray beside the page's quieter words.
  */
-export function ticks(
-  lit                    : readonly number[],
-  flights                : readonly Flight[],
-  { gap, ticks: across } : Card = SETTLING.card
-): string {
-  const step  = (across - gap * (flights.length - 1)) / lit.length
-  const gaps  = flights.flatMap((flight, index) => flight.covers.map(() => index * gap))
-  const drawn = lit.map((on, ring) => svg.el('rect', {
-    class  : on > 0.5 ? 'tm-cycle-tick tm-cycle-on' : 'tm-cycle-tick',
-    height : svg.fixed(6 + 10 * on, 2),
-    rx     : 1,
-    width  : svg.fixed(step - 1.6, 2),
-    x      : svg.fixed(ring * step + gaps[ring]!, 2),
-    y      : svg.fixed(12 - 10 * on, 2)
-  }))
-  return svg.root([0, 0, across, 20], { 'aria-hidden': 'true' }, drawn)
-}
+const INKED = {
+  apricot : { ink: 'apricot-shown', word: 'apricot-text' },
+  celadon : { ink: 'celadon-shown', word: 'celadon-text' },
+  muted   : { ink: 'muted-shown', word: 'quiet' }
+} as const
 
 /**
- * Each mark the plate draws, as its key names it, beside the hue its name
- * takes.
+ * Each mark the plate draws, as its key names it, beside the palette steps its
+ * row is inked in.
  */
-export const KEY: readonly { hue: 'apricot' | 'celadon' | 'muted', mark: string, name: string }[] = [
+export const KEY: readonly { inked: (typeof INKED)[keyof typeof INKED], mark: string, name: string }[] = [
   ...(['anchor', 'target'] as const).map(kind => ({
-    hue  : 'celadon' as const,
-    mark : keyed([dot(kind, [9, 9], 3.6)]),
-    name : gauges.nameOf(kind)
+    inked : INKED.celadon,
+    mark  : keyed([dot(kind, [9, 9], 3.6)]),
+    name  : gauges.nameOf(kind)
   })),
   {
-    hue  : 'apricot',
-    mark : keyed([dot('target', [9, 9], 2.2), ringAt([9, 9], 5.2), ringAt([9, 9], 7.8)]),
-    name : 'Ring per pass'
+    inked : INKED.apricot,
+    mark  : keyed([dot('target', [9, 9], 2.2), ringAt([9, 9], 5.2), ringAt([9, 9], 7.8)]),
+    name  : 'Ring per pass'
   },
   {
-    hue  : 'muted',
-    mark : keyed([dot('target', [9, 9], 2.2), gapAt([9, 9], 6.6)]),
-    name : 'In the gap of every pass'
+    inked : INKED.muted,
+    mark  : keyed([dot('target', [9, 9], 2.2), gapAt([9, 9], 6.6)]),
+    name  : 'In the gap of every pass'
   },
   {
-    hue  : 'apricot',
-    mark : keyed([svg.el('path', { class: 'tm-cycle-key-line', d: 'M3 15 Q3 5 15 3' })]),
-    name : 'Pass reaching a gauge'
+    inked : INKED.apricot,
+    mark  : keyed([svg.el('path', { class: of('cycle-key-line'), d: 'M3 15 Q3 5 15 3' })]),
+    name  : 'Pass reaching a gauge'
   }
 ]

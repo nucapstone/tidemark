@@ -3,7 +3,7 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
 import * as residuals                from '../../../../lib/shared/residuals/residuals.ts'
-import { GaugeResiduals }            from '../../../../theme/components/residuals/residuals.ts'
+import { GaugeResiduals }            from '../../../../theme/components/residuals/residuals.tsx'
 import { optionsIn, pick, pickedIn } from '../../../common/harness/controls.ts'
 import { test }                      from '../../../common/harness/mounting.ts'
 
@@ -11,16 +11,16 @@ describe('the residuals figure', () => {
   test('opens at ±1 m, one row for each gauge under the anchors and the targets', () => {
     const widget = mount(GaugeResiduals)
     expect(pickedIn(widget).text()).toBe('±1 m')
-    expect(widget.findAll('.tm-residuals-section').map(section => section.text())).toStrictEqual(['Anchors', 'Targets'])
-    expect(widget.findAll('.tm-residuals-row')).toHaveLength(residuals.GAUGES.length)
+    expect(widget.findAll('[data-part=section]').map(section => section.text())).toStrictEqual(['Anchors', 'Targets'])
+    expect(widget.findAll('[data-part=row]')).toHaveLength(residuals.GAUGES.length)
   })
 
   test('marks a gauge the lab rates other than high hollow, and an uncertain anchor\'s offset', () => {
     const widget = mount(GaugeResiduals)
     const scale  = residuals.scaleOf(residuals.OPENS)
     const shown  = residuals.GAUGES.filter(gauge => !scale.past(gauge.median))
-    expect(widget.findAll('.tm-residuals-hollow')).toHaveLength(shown.filter(gauge => gauge.tier !== 'high').length)
-    expect(widget.findAll('.tm-residuals-offset')).toHaveLength(residuals.GAUGES.filter(gauge => gauge.uncertain).length)
+    expect(widget.findAll('[data-part=hollow]')).toHaveLength(shown.filter(gauge => gauge.tier !== 'high').length)
+    expect(widget.findAll('[data-part=offset]')).toHaveLength(residuals.GAUGES.filter(gauge => gauge.uncertain).length)
   })
 
   test('names an uncertain anchor\'s median, spread, passes, and offset to a screen reader', () => {
@@ -33,7 +33,7 @@ describe('the residuals figure', () => {
   test('sets the tier word beside a lower quality gauge', () => {
     const widget = mount(GaugeResiduals)
     const lower  = residuals.GAUGES.find(gauge => gauge.tier === 'lower')!
-    expect(widget.find(`[aria-label^="${lower.name}."]`).findAll('.tm-residuals-label').map(label => label.text()))
+    expect(widget.find(`[aria-label^="${lower.name}."]`).findAll('[data-part=label]').map(label => label.text()))
       .toContain('lower quality')
   })
 
@@ -41,8 +41,8 @@ describe('the residuals figure', () => {
     const widget = mount(GaugeResiduals)
     const past   = residuals.GAUGES.filter(gauge => residuals.scaleOf('25').past(gauge.median)).length
     await pick(optionsIn(widget)[0]!)
-    expect(widget.findAll('.tm-residuals-past')).toHaveLength(past)
+    expect(widget.findAll('[data-part=past]')).toHaveLength(past)
     await pick(optionsIn(widget).at(-1)!)
-    expect(widget.findAll('.tm-residuals-past')).toHaveLength(0)
+    expect(widget.findAll('[data-part=past]')).toHaveLength(0)
   })
 })

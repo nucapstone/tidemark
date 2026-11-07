@@ -2,6 +2,7 @@ import type { Point }      from '@tidemark/kit/drawing'
 import type { JSXElement } from 'satori/jsx'
 
 import title                                  from '../../rendered/title.json' with { type: 'json' }
+import { figures }                            from '../common/listed.ts'
 import { at, box, card, fillsIn, mark, mono } from './elements.ts'
 import type { Kit }                           from './kit.ts'
 import { Night }                              from './night.ts'
@@ -19,10 +20,6 @@ export interface Section {
   total : number
 }
 
-/**
- * A number written with two figures, as the breadcrumb counts the sections.
- */
-const figures = (count: number): string => String(count).padStart(2, '0')
 
 /**
  * The section card, the monogram lit on a night horizon in the section's color

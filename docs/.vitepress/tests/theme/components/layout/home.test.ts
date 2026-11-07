@@ -1,11 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
-import { type VNode }               from 'vue'
+// @vitest-environment happy-dom
+import { describe, expect, it, vi }    from 'vitest'
+import { type StyleValue, type VNode } from 'vue'
 
-import { HOME }     from '../../../../lib/shared/site/constants.ts'
-import { Contours } from '../../../../theme/components/front/contours/contours.ts'
-import { Marquee }  from '../../../../theme/components/front/strip/marquee.ts'
-import { Home }     from '../../../../theme/components/layout/home.ts'
-import { Wordmark } from '../../../../theme/shared/marks.ts'
+import { HOME }       from '../../../../lib/shared/site/constants.ts'
+import { Contours }   from '../../../../theme/components/front/contours/contours.tsx'
+import { Marquee }    from '../../../../theme/components/front/strip/marquee.tsx'
+import { Home }       from '../../../../theme/components/layout/home.tsx'
+import { Figure }     from '../../../../theme/components/provenance/stamp.tsx'
+import { Wordmark }   from '../../../../theme/shared/marks.tsx'
+import { declaredBy } from '../../../common/sheet/declared.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({
@@ -39,7 +42,7 @@ describe('the front page', () => {
 
   it('sets every part of the page inside its main landmark', () => {
     const { root } = page()
-    expect([root.type, classOf(root)]).toStrictEqual(['main', 'VPHome'])
+    expect([root.type, String(classOf(root)).split(' ')[0]]).toStrictEqual(['main', 'VPHome'])
   })
 
   it('lays the water behind the hero, which is what the splash opens on', () => {
@@ -58,17 +61,8 @@ describe('the front page', () => {
   })
 
   it('opens on the question itself, then carries the strip beneath it', () => {
-    const [opening, strip] = page().parts[2]!.children as VNode[]
-    expect(classOf(opening)).toBe('tm-opening tm-two-ways')
-    expect(strip!.type).toBe(Marquee)
-  })
-
-  it('asks the question first, then sets the two ways of answering it side by side', () => {
-    const [opening]   = page().parts[2]!.children as VNode[]
-    const [ask, ways] = opening!.children as VNode[]
-    expect(classOf(ask)).toBe('tm-ask')
-    const sides = (ways!.children as VNode[]).map(classOf)
-    expect(sides).toStrictEqual(['tm-way tm-way-now', 'tm-way tm-way-asks'])
+    const [figure, strip] = page().parts[2]!.children as VNode[]
+    expect([figure!.type, figure!.props!.name, strip!.type]).toStrictEqual([Figure, 'two-ways', Marquee])
   })
 
   it('closes on the page’s own words, set as the default theme sets a home page’s', () => {
@@ -76,5 +70,25 @@ describe('the front page', () => {
     const words   = (content.children as Slots).default!()
     expect([(content.type as { name: string }).name, (words.type as { name: string }).name])
       .toStrictEqual(['VPHomeContent', 'Content'])
+  })
+})
+
+/**
+ * What the question lays beneath its words, as its own style declares it.
+ */
+const laid = (): ReturnType<typeof declaredBy> =>
+  declaredBy(((page().parts[2]!.children as VNode[])[0]!.props!.style) as StyleValue)
+
+describe('the ground the question lays', () => {
+  it('sets the question on the page’s own ground rather than on the sheer surface', async () => {
+    const [ground] = (await laid())['border-image-source']!.reads
+    expect(ground).toBe('--vp-c-bg')
+  })
+
+  it('eases the page’s own ground out past the question’s last line, filling the ground it lays', async () => {
+    const laying = await laid()
+    const eased  = laying['border-image-outset']!.reads.at(-1)
+    expect([laying['border-image-source']!.reads.at(-1), laying['border-image-slice']!.values])
+      .toStrictEqual([eased, ['fill']])
   })
 })

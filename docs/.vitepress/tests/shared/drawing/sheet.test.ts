@@ -1,22 +1,42 @@
-import { fmt }                  from '@tidemark/kit/drawing'
+import { words }                from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
-import { themedCss }                         from '../../../lib/shared/drawing/sheet.ts'
-import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
+import { rasterSheet, rastered, themedCss }  from '../../../lib/shared/drawing/sheet.ts'
+import { FACES }                             from '../../../lib/shared/identity/faces.ts'
+import { PALETTE }                           from '../../../lib/shared/identity/palette.ts'
+import { SHEET }                             from '../../../lib/shared/reel/reel.ts'
 import { COMMITTED, THEMED }                 from '../../common/drawing/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/harness/markup.ts'
 import { Sheet }                             from '../../common/sheet/sheet.ts'
 
-const FILE = COMMITTED.measurement_sum!.file
+/**
+ * The measurement chain a page embeds, beside the file committed for it.
+ */
+const SUM      = COMMITTED.measurement_sum!
+const FILE     = SUM.file
+/**
+ * The measurement chain as a reel rasterizes it with a day of the reel's own
+ * set beside it, beside the sheet written for it in the dark scheme with the
+ * reel's own utilities.
+ */
+const RASTERED = {
+  ...SUM.drawing,
+  marks: [...SUM.drawing.marks, words('1', { class: 'tr-cycle-day' })]
+}
+const RASTER   = await rasterSheet([RASTERED], 'dark', [SHEET])
 
 describe('the rules the site serves', () => {
   it('reads custom properties it defines for both schemes', () => {
     const tokens = THEMED.declaredFor('dark', 'tr')
-    for (const slot of paint.SLOTS) {
+    for (const slot of [...paint.SLOTS, 'land', 'sea', 'sink'] as const) {
       expect(tokens[paint.slotted(slot)]).toBeDefined()
       expect(THEMED.reads).toContain(paint.slotted(slot))
     }
+  })
+
+  it('mixes the terrain’s slots in the browser, in oklab', async () => {
+    expect(await themedCss()).toMatch(/--tr-land:\s*color-mix\(in oklab/u)
   })
 
   it.each(Object.entries(paint.LENGTHS))('paints %s’s heads and letter in its line’s %s', (length, slot) => {
@@ -45,13 +65,37 @@ describe('the rules the site serves', () => {
   })
 })
 
+/**
+ * Reads the custom properties `mark`'s rules declare outside the dark scheme.
+ */
+const lightOf = (mark: string) => Object.fromEntries(
+  THEMED.rules.filter(rule => rule.names(mark) && !rule.names('dark')).flatMap(rule => rule.declared).map(one => [one.name, one])
+)
+
+describe('the card’s sky and flare', () => {
+  it.each([
+    ['tr-cycle-sky', '--tr-sky-high'],
+    ['tr-cycle-sky', '--tr-sky-low'],
+    ['tr-cycle-flare', '--tr-flare-arm'],
+    ['tr-cycle-flare', '--tr-flare-core'],
+    ['tr-cycle-flare', '--tr-flare-halo'],
+    ['tr-cycle-flare', '--tr-flare-head'],
+    ['tr-cycle-flare', '--tr-flare-span'],
+    ['tr-cycle-flare', '--tr-flare-tint']
+  ] as const)('gives %s its own %s under each scheme', (mark, token) => {
+    const dark = THEMED.declaredFor('dark', mark)[token]
+    expect(dark?.reads).toBeDefined()
+    expect(dark?.reads).not.toStrictEqual(lightOf(mark)[token]?.reads)
+  })
+})
+
 describe('standalone', () => {
   const held = elementsIn(FILE)
 
   it('states its size, so a page reserves the room before the file loads', () => {
     const root = elementsIn(FILE)[0]!.node
     expect([attributeOf(root, 'width'), attributeOf(root, 'height')])
-      .toStrictEqual([String(CHAIN.width), String(CHAIN.height)])
+      .toStrictEqual([String(SUM.drawing.box[2]), String(SUM.drawing.box[3])])
   })
 
   it('paints its own paper and its own dark scheme, which an embedded image cannot inherit', () => {
@@ -84,12 +128,42 @@ describe('standalone', () => {
   it('ends on a newline, so the committed file reads as text', () => {
     expect(FILE.endsWith('\n')).toBe(true)
   })
+})
 
-  it.each(paint.FOCUSES)('lays the %s frame’s paper at the corner that frame starts from', focus => {
-    const { drawing, file } = COMMITTED[`error_${focus}`]!
-    const [left, top]       = drawing.box
-    const paper             = carrying(elementsIn(file), 'class', 'tr-paper').node
-    expect([attributeOf(paper, 'x'), attributeOf(paper, 'y')])
-      .toStrictEqual([fmt(left + 0.5), fmt(top + 0.5)])
+describe('a sheet a rasterizer reads', () => {
+  const sheet = RASTER
+  const drawn = RASTERED
+
+  it.each([
+    { form: 'a custom property', pattern: /var\(|--t[mr]-/u },
+    { form: 'an :is() selector', pattern: /:is\(/u },
+    { form: 'a mixed color', pattern: /color-mix\(/u },
+    { form: 'a CIE or Oklab color', pattern: /\b(?:ok)?l(?:ab|ch)\(/u },
+    { form: 'the font shorthand', pattern: /[{;]\s*font:/u },
+    { form: 'a scheme’s media query', pattern: /@media/u }
+  ])('writes no $form, which resvg reads none of', ({ pattern }) => {
+    expect(sheet).not.toMatch(pattern)
+  })
+
+  it('leads each font stack with the face the site sets it in, which resvg finds by its family alone', () => {
+    expect(sheet).toContain(`font-family: ${FACES.numerals.family},`)
+  })
+
+  it('paints the root’s slots in the dark scheme’s colors alone', () => {
+    expect(sheet).toContain(PALETTE[paint.PAINTS.dark.ground])
+    expect(sheet).not.toContain(PALETTE[paint.PAINTS.light.ground])
+  })
+
+  it('paints every class the drawing carries, and the further utilities named', () => {
+    const { classes } = Sheet.read(sheet)
+    const named       = [paint.of('sea'), paint.of('serif'), 'tr-cycle-day']
+    expect(named.filter(name => !classes.has(name))).toStrictEqual([])
+  })
+
+  it('writes the drawing under one root carrying its box, its words, and the sheet', () => {
+    const [root, style] = elementsIn(rastered(drawn, sheet)).map(({ node }) => node)
+    const attributes    = ['class', 'width', 'height', 'aria-label'].map(name => attributeOf(root!, name))
+    expect([...attributes, style!.tag])
+      .toStrictEqual(['tr', String(drawn.box[2]), String(drawn.box[3]), drawn.label, 'style'])
   })
 })

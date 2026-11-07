@@ -15,7 +15,7 @@ from pytest_subprocess import FakeProcess
 from task_io           import GhCall
 from types             import ModuleType
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 
 @fixture
@@ -44,9 +44,9 @@ def written(manifest: ManifestWriter, rulesets: ModuleType) -> Path:
     settings.parent.mkdir()
     settings.write_text(
         "[actions]\nenabled = true\n\n"
-        "[dependabot]\nvulnerability-alerts = true\n\n"
         '[pages]\nbuild_type = "workflow"\n\n'
         "[repository]\nhas_wiki = false\n\n"
+        "[switches]\nvulnerability-alerts = true\n\n"
         '[workflow]\ndefault_workflow_permissions = "read"\n',
         encoding = "utf-8"
     )
@@ -117,7 +117,7 @@ def test_settings_send_every_setting_in_order(
 ):
     """
     Asserts that the task sends, in this order, the repository body with
-    the domain as its homepage, the topics, each Dependabot endpoint as a
+    the domain as its homepage, the topics, each switched endpoint as a
     `PUT` where it is on and a `DELETE` where it is off, and the Actions and
     workflow token bodies, then updates the Pages site with its whole body
     and the domain where the probe of it succeeds and creates it from its
@@ -129,6 +129,7 @@ def test_settings_send_every_setting_in_order(
         ["gh", "api", repository, "--method", "PATCH", "--input", "-"],
         ["gh", "api", f"{repository}/topics", "--method", "PUT", "--input", "-"],
         ["gh", "api", f"{repository}/automated-security-fixes", "--method", "DELETE"],
+        ["gh", "api", f"{repository}/immutable-releases", "--method", "PUT"],
         ["gh", "api", f"{repository}/vulnerability-alerts", "--method", "PUT"],
         [
             "gh", "api",
@@ -153,12 +154,16 @@ def test_settings_send_every_setting_in_order(
 
     rulesets.Settings(
         actions    = {"enabled": True},
-        dependabot = {"automated-security-fixes": False, "vulnerability-alerts": True},
         domain     = "tidemark.fyi",
         pages      = {"build_type": "workflow", "https_enforced": True},
         repository = {"has_wiki": False},
-        topics     = ["tides", "swot"],
-        workflow   = {"default_workflow_permissions": "read"}
+        switches   = {
+            "automated-security-fixes" : False,
+            "immutable-releases"       : True,
+            "vulnerability-alerts"     : True
+        },
+        topics   = ["tides", "swot"],
+        workflow = {"default_workflow_permissions": "read"}
     ).apply()
 
     assert list(fp.calls) == commands
@@ -204,9 +209,9 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
     assert rulesets.Settings.read(Tree()).model_dump() == {
         "domain"     : "tidemark.fyi",
         "actions"    : {"enabled": True},
-        "dependabot" : {"vulnerability-alerts": True},
         "pages"      : {"build_type": "workflow"},
         "repository" : {"has_wiki": False},
+        "switches"   : {"vulnerability-alerts": True},
         "topics"     : ["tides", "swot"],
         "workflow"   : {"default_workflow_permissions": "read"}
     }
@@ -221,9 +226,9 @@ def test_read_refuses_a_table_the_settings_do_not_declare(
     one, fails the read rather than being dropped unsent.
     """
     with written.open("a", encoding="utf-8") as file:
-        file.write("\n[dependabots]\nvulnerability-alerts = true\n")
+        file.write("\n[switch]\nvulnerability-alerts = true\n")
 
-    with raises(ValidationError, match="dependabots"):
+    with raises(ValidationError, match="switch"):
         rulesets.Settings.read(Tree())
 
 

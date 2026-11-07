@@ -71,7 +71,7 @@ export interface Tuning {
 
 /**
  * The words the figure sets beside a gauge for each tier the lab rates it in
- * other than high, as `Tier` in `tidemark.gauges.ratings` names each.
+ * other than high, as `Tier` in `tidemark.sources.gauges.ratings` names each.
  */
 const BESIDE: Readonly<Record<string, string>> = { lower: 'lower quality', pending: 'pending' }
 

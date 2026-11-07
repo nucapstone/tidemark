@@ -11,14 +11,16 @@ milestone, and a `Description` for each milestone it changes. Where the
 draft is unpublished, it records the commit `main` heads, runs `gha:attach`
 to put the week's data on the draft, under `--refresh` where it is given,
 and publishes the draft only once it carries exactly the files of each tar
-`data/packs/` holds and `main` still heads that commit. It then opens the
-next minor release's milestone or the one `--next` names, moves every open
-issue and pull request into it, and closes the released one, skipping each
-step an earlier run already took.
+`data/packs/` holds, beside the site whole, and `main` still heads that
+commit. It then opens the next minor release's milestone or the one `--next`
+names, moves every open issue and pull request into it, and closes the
+released one, skipping each step an earlier run already took. Every run also
+starts `🌊 Pages` on `main` for the published release.
 """
 
 from cyclopts          import App, Parameter
-from datetime          import date, datetime, timedelta
+from datetime          import date
+from itertools         import chain
 from operator          import attrgetter
 from packaging.version import Version
 from pathlib           import Path
@@ -29,9 +31,9 @@ from sys               import stderr
 from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
-from drafts.lint               import Body
-from tidemark.storage.releases import Asset, Compared, Pack
-from tidemark.storage.store    import Fingerprint, Store
+from drafts.lint import Body
+from tidemark.sources.storage.releases import Asset, Compared, Milestone, Pack, Release
+from tidemark.sources.storage.store    import Fingerprint, Store
 
 type Refreshing = Annotated[
     bool,
@@ -41,7 +43,6 @@ type Refreshing = Annotated[
         "reaches the release."
     )
 ]
-
 app = App(
     default_parameter = Parameter(negative=()),
     name              = "gha:roll",
@@ -102,56 +103,6 @@ class Description(BaseModel, extra="forbid", frozen=True):
             )
 
 
-class Milestone(BaseModel, extra="ignore", frozen=True):
-    """
-    One milestone as GitHub's REST API describes it.
-    """
-
-    description : str | None
-    due_on      : datetime | None
-    number      : int
-    title       : str
-
-    @property
-    def due(self) -> date | None:
-        """
-        Reads the calendar date of `due_on`, the one part of it GitHub
-        keeps.
-        """
-        return self.due_on and self.due_on.date()
-
-    @property
-    def following(self) -> date | None:
-        """
-        Dates the day a week after the milestone's due date, where it has
-        one.
-        """
-        return self.due and self.due + timedelta(weeks=1)
-
-    @property
-    def line(self) -> Version:
-        """
-        Reads the version the title names, which orders the milestones, so
-        `0.10` follows `0.9` and `1.0.1` follows `1.0`.
-        """
-        return Version(self.title)
-
-    @property
-    def successor(self) -> str:
-        """
-        Names the next minor release's milestone, such as `0.5` after `0.4`.
-        """
-        return f"{self.line.major}.{self.line.minor + 1}"
-
-    @property
-    def version(self) -> str:
-        """
-        Names the release the milestone ships by padding its title to three
-        parts, such as `0.4.0` for `0.4` and `1.0.1` for `1.0.1`.
-        """
-        return f"{self.line.major}.{self.line.minor}.{self.line.micro}"
-
-
 class Item(BaseModel, extra="ignore", frozen=True):
     """
     One open issue or pull request as GitHub's REST API lists it.
@@ -184,17 +135,12 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
     released   : Milestone
 
     @property
-    def compared(self) -> dict[Pack, Compared]:
+    def carried(self) -> dict[str, Asset]:
         """
-        Compares the files of each tar a `Pack` names that the draft carries
-        with the files `data/packs/` holds for it, as `Pack.compared`
-        reads them. Each file there is hashed on a pool of threads, as
-        `Fingerprint.read` hashes, and a shipment with no draft left carries
-        no file.
+        Reads each file the draft carries under its name, where a shipment
+        with no draft left carries no file.
         """
-        packs   = Store().packs
-        digests = Fingerprint.read(packs, packs.glob("*")).digests
-        carried = {
+        return {
             asset.name: asset
             for asset in map(
                 Asset.model_validate,
@@ -202,15 +148,49 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
             )
         }
 
-        return {pack: pack.compared(carried, digests) for pack in Pack}
+    @property
+    def compared(self) -> dict[Pack, Compared]:
+        """
+        Compares the files of each tar a `Pack` names that the draft carries
+        with the files `data/packs/` holds for it, as `Pack.compared`
+        reads them. Each file there is hashed on a pool of threads, as
+        `Fingerprint.read` hashes.
+        """
+        packs   = Store().packs
+        digests = Fingerprint.read(packs, packs.glob("*")).digests
+
+        return {pack: pack.compared(self.carried, digests) for pack in Pack}
 
     @property
     def differing(self) -> list[str]:
         """
-        Names each file the draft and `data/packs/` hold otherwise, tar by
-        tar, as `Compared.differing` names them.
+        Names each file the draft and `data/packs/` hold otherwise,
+        tar by tar, as `Compared.differing` names them, the notice,
+        `Release.notice`, where the draft carries another, and the site's
+        file, `Release.site`, where the draft does not carry it whole.
         """
-        return [*compared.differing for compared in self.compared.values()]
+        site = self.carried.get(Release.site)
+
+        return [
+            *chain.from_iterable(each.differing for each in self.compared.values()),
+            *([] if self.noticed else [Release.notice]),
+            *([] if site and site.whole else [Release.site])
+        ]
+
+    @property
+    def noticed(self) -> bool:
+        """
+        Reads whether the draft carries the notice `data/packs/` holds,
+        whole and under its digest.
+        """
+        carried = self.carried.get(Release.notice)
+        written = Store().packs / Release.notice
+
+        return (
+            carried is not None
+            and written.exists()
+            and carried.holds(Fingerprint.digest(written))
+        )
 
     @staticmethod
     def head() -> str:
@@ -235,10 +215,9 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
                         command that sent nothing.
         """
         milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
-        if not milestones:
+        if (released := Milestone.earliest(milestones)) is None:
             raise SystemExit(f"No milestone is open, so mise run {task} sent nothing.")
 
-        released = min(milestones, key=attrgetter("line"))
         if not (releases := ListedRelease.tagged(released.version)):
             raise SystemExit(
                 f"No release carries {released.version}, so mise run {task} sent "
@@ -299,16 +278,18 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def publishing(self) -> str:
         """
         Writes the step publishing the release, after `gha:attach` puts the
-        week's data on it, or that the release is published already.
+        week's data on it, or that the release is published already, beside
+        the deploy that follows either.
         """
         version = self.released.version
 
         if self.draft is None:
-            return f"{version} is published"
+            return f"{version} is published, deploy the site again"
 
         return (
             f"put the week's data on {version} through "
-            f"{join(['gha:attach', *self.refreshing])}, then publish it"
+            f"{join(['gha:attach', *self.refreshing])}, publish it, and deploy "
+            "the site again"
         )
 
     @property
@@ -339,12 +320,23 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def apply(self):
         """
         Publishes the draft with the week's data on it, as `publish` sets
-        out, opens the next milestone where no earlier run did, moves every
-        open issue and pull request outside it into it by number, and closes
-        the released milestone.
+        out, runs `🌊 Pages` on `main` for that release on every run,
+        opens the next milestone where no earlier run did, moves every open
+        issue and pull request outside it into it by number, and closes the
+        released milestone.
         """
         if self.draft is not None:
             self.publish()
+
+        GhCall.of(
+            "workflow",
+            "run",
+            "pages.yml",
+            "--ref",
+            "main",
+            "--raw-field",
+            f"published={self.released.version}"
+        ).call()
 
         opened = self.opened or self.open()
         for number in self.items:
@@ -396,10 +388,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         Records the commit `main` heads, runs `gha:attach` to put the week's
         data on the draft from it, under `--refresh` where the rollover sets
         `refresh`, reads the draft again, and publishes it once it carries,
-        for every tar a `Pack` names, exactly the files `data/packs/`
-        holds, each uploaded with the digest of the file there, as
-        `Shipment.differing` reads them, and `main` still heads that commit,
-        which the tag is then written at.
+        for every tar a `Pack` names, exactly the files `data/packs/` holds,
+        each uploaded with the digest of the file there, beside the site
+        whole, as `Shipment.differing` reads them, and `main` still heads
+        that commit, which the tag is then written at.
 
         Raises:
             SystemExit: Where `gha:attach` fails, the release is published

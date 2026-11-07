@@ -2,13 +2,13 @@
 # MISE alias       = "audit"
 # MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
-Audits the repository invariants no other gate covers, as the `repo:audit`
-task the `🦈 Audit` row runs, through the checks `Audit` in `tidemark.repo`
-lists. Each finding prints as an annotation, and the task exits nonzero
-where any is an error.
+Audits the repository invariants no other gate covers, as the
+`repo:audit` task the `🦈 Audit` row runs, through the checks `Audit` in
+`tidemark.tooling.repo` lists. Each finding prints as an annotation, and the
+task exits nonzero where any is an error.
 """
 
-from tidemark.repo.audit import Audit
+from tidemark.tooling.repo.audit import Audit
 
 if __name__ == "__main__":
 

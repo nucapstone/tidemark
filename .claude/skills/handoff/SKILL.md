@@ -12,7 +12,7 @@ You are carrying this session's open work across a clear. The argument is **$ARG
 3. The user types `/clear`
 4. The user types `/handoff` again, which reads the file back into the fresh context
 
-Every message to the user while this skill runs follows `.claude/docs/writing-style.md` → Talking to the User.
+Every message to the user while this skill runs follows `.claude/rules/writing-style.md` → Talking to the User.
 
 ## Mode Selection
 
@@ -122,7 +122,7 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
 
 A clear made before this session wrote any handoff file leaves no file to read back, so `.claude/hooks/session.py` adds `handoff-lost`, while the previous transcript the hooks name still holds the open work. The session opens the run by telling the user plainly that no handoff file was written before the clear, then asks through one single-select `AskUserQuestion` modal, following the message-then-modal sequence `.claude/CLAUDE.md` → The Approval Modal sets, whether to rebuild the open work from that transcript or to write the file from live state alone, which runs Write above from step 2. The rebuild option comes first as the recommended one and names the transcript's full path, so the user confirms the transcript is this session's before anything is read from it, since every session started in the same directory writes its transcript to the same folder. Where the hooks name no previous transcript, the session runs Write above from step 2 without the modal, and the message Write step 8 sets states, before its last line, that no handoff file was written before the clear and no previous transcript was recorded. Once the user picks the rebuild, the session runs these steps:
 
-1. Read that transcript back from its end, covering its main-conversation messages, the reports subagents return inside its task notifications, and its `AskUserQuestion` modals beside the answers given, until every open item is accounted for
+1. Read that transcript back from its end, covering its main-conversation messages, each prompt typed mid-turn, which it records as a `queue-operation` entry rather than a user message, the reports subagents return inside its task notifications, and its `AskUserQuestion` modals beside the answers given, until every open item is accounted for
 2. Check each recovered item against its live source as Read step 1 does, and turn an item that cannot be checked into a question for the user, as Read step 2 does
 3. Carry on through Write steps 2 to 8, so the file holds the checked items and the run ends on the line Write step 8 sets
 

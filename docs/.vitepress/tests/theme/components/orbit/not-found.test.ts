@@ -3,13 +3,13 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
-import { FLIGHT }                          from '../../../../lib/shared/orbit/schemas.ts'
-import { SECTIONS }                        from '../../../../lib/shared/site/registries.ts'
-import * as routes                         from '../../../../lib/shared/site/routes.ts'
-import { NotFound }                        from '../../../../theme/components/orbit/not-found.ts'
-import { OrbitPlate }                      from '../../../../theme/components/orbit/orbit.ts'
-import { asking, frames, reloading, test } from '../../../common/harness/mounting.ts'
-import { PAGES }                           from '../../../common/site/pages.ts'
+import { FLIGHT }               from '../../../../lib/shared/orbit/schemas.ts'
+import { SECTIONS }             from '../../../../lib/shared/site/registries.ts'
+import * as routes              from '../../../../lib/shared/site/routes.ts'
+import { NotFound }             from '../../../../theme/components/orbit/not-found.tsx'
+import { OrbitPlate }           from '../../../../theme/components/orbit/orbit.tsx'
+import { asking, frames, test } from '../../../common/harness/mounting.ts'
+import { PAGES }                from '../../../common/site/pages.ts'
 
 /**
  * A section the registry might gain later, which no page answers to.
@@ -22,8 +22,6 @@ const BASE  = vi.hoisted(() => '/under')
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `${BASE}${path}` }))
 
-reloading()
-
 /**
  * The page as a reader meets it, on a page whose reader prefers reduced motion,
  * so the pass reads whichever station they choose at once.
@@ -31,7 +29,7 @@ reloading()
 const page = async () => {
   await asking('reduce')
   const shown = mount(NotFound, { attachTo: document.body })
-  const card  = () => shown.get('.tm-not-found-card')
+  const card  = () => shown.get('[data-kind]')
 
   return {
     card   : card,
@@ -60,7 +58,7 @@ describe('the page a reader meets at an address the site carries no page for', (
 
   test('asks a reader to choose a number before the pass has read anything', async () => {
     const { card } = await page()
-    expect(card().classes()).toContain('tm-not-found-idle')
+    expect(card().attributes('data-kind')).toBe('idle')
     expect(card().get('strong').text()).toBe('Choose a number')
   })
 
@@ -69,17 +67,18 @@ describe('the page a reader meets at an address the site carries no page for', (
     async ({ asks, index, label, slug }) => {
       const { card, choose } = await page()
       await choose(index)
-      expect(card().get('.tm-not-found-mark').text()).toBe(`${index + 1}`)
+      expect(card().get('span').text()).toBe(`${index + 1}`)
       expect(card().get('a').text()).toBe(`${label} →`)
       expect(card().get('p').text()).toBe(asks)
       expect(card().get('a').attributes('href')).toBe(`${BASE}${routes.sectionRoute(slug)}`)
+      expect(card().get('a').attributes()).toHaveProperty('data-water')
     })
 
   test('says the pass never reads this address once a lap ends on it', async () => {
     const { card, shown } = await page()
     shown.getComponent(OrbitPlate).vm.$emit('read', 'here')
     await nextTick()
-    expect(card().classes()).toContain('tm-not-found-miss')
+    expect(card().attributes('data-kind')).toBe('miss')
     expect(card().get('strong').text()).toBe('This address')
   })
 
@@ -91,12 +90,12 @@ describe('a reader on the page', () => {
     await shown.get('[data-station="2"]').trigger('click')
     frames(2)
     await nextTick()
-    const link = shown.get<HTMLElement>('.tm-not-found-card a')
+    const link = shown.get<HTMLElement>('[data-kind] a')
     link.element.focus()
     await nextTick()
     frames(FLIGHT.hold + 5)
     await nextTick()
-    expect(shown.get('.tm-not-found-card a').text()).toBe(`${SECTIONS[2]!.label} →`)
+    expect(shown.get('[data-kind] a').text()).toBe(`${SECTIONS[2]!.label} →`)
     expect(document.activeElement).toBe(link.element)
   })
 
@@ -109,14 +108,14 @@ describe('a reader on the page', () => {
     await station.trigger('click')
     frames(FLIGHT.hold + FLIGHT.lap / 4)
     await nextTick()
-    expect(shown.get('.tm-not-found-card a').text()).toBe(`${SECTIONS[3]!.label} →`)
-    expect(shown.get('.tm-not-found-card').attributes('aria-live')).toBe('off')
+    expect(shown.get('[data-kind] a').text()).toBe(`${SECTIONS[3]!.label} →`)
+    expect(shown.get('[data-kind]').attributes('aria-live')).toBe('off')
     expect(document.activeElement).toBe(station.element)
   })
 
   test('hears the card only while the page shows their focus', async () => {
     const shown = mount(NotFound, { attachTo: document.body })
-    const live  = () => shown.get('.tm-not-found-card').attributes('aria-live')
+    const live  = () => shown.get('[data-kind]').attributes('aria-live')
     const home  = shown.findAll<HTMLElement>('a').find(link => link.text() === 'the front page')!.element
     const heard = [live()]
     home.focus()
@@ -158,7 +157,7 @@ describe('the sections the page stands on the orbit', () => {
     vi.doMock('../../../../lib/shared/site/registries.ts', async original =>
       ({ SECTIONS: [...(await original<{ SECTIONS: readonly object[] }>()).SECTIONS, ADDED] }))
     vi.resetModules()
-    const later = mount((await import('../../../../theme/components/orbit/not-found.ts')).NotFound)
+    const later = mount((await import('../../../../theme/components/orbit/not-found.tsx')).NotFound)
     expect(later.findAll('[data-station]').at(-1)!.attributes('aria-label'))
       .toBe(`${SECTIONS.length + 1}, ${ADDED.label}`)
     vi.doUnmock('../../../../lib/shared/site/registries.ts')

@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
 import { Course }     from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { RouteSpine } from '../../../../../theme/components/gauges/lanes/spine.ts'
+import { RouteSpine } from '../../../../../theme/components/gauges/lanes/spine.tsx'
 import { newReading } from '../../../../common/gauges/lanes.ts'
 import { test }       from '../../../../common/harness/mounting.ts'
 
@@ -14,15 +14,15 @@ import { test }       from '../../../../common/harness/mounting.ts'
 function listed() {
   const reading = newReading()
   const spine   = mount(RouteSpine, { props: { reading } })
-  return { reading, spine, stop: (index: number) => spine.findAll('.tm-lanes-stop')[index]! }
+  return { reading, spine, stop: (index: number) => spine.findAll('li')[index]! }
 }
 
 describe('the route listed alone', () => {
   test('lists every step of the route under the name of its lane', () => {
     const { reading, spine, stop } = listed()
-    const where                    = (index: number) => stop(index).find('.tm-lanes-where')
-    const lanes                    = expect.arrayContaining(['tm-lanes-erddap'])
-    expect([spine.findAll('.tm-lanes-stop').length, where(0).text(), where(4).classes()])
+    const where                    = (index: number) => stop(index).find('[data-where]')
+    const lanes                    = 'erddap'
+    expect([spine.findAll('li').length, where(0).text(), where(4).attributes('data-where')])
       .toStrictEqual([reading.route.value.stops.length, 'On disk', lanes])
   })
 
@@ -33,10 +33,7 @@ describe('the route listed alone', () => {
 
   test('tones each step by the answer that led into it', () => {
     const { stop } = listed()
-    expect([stop(0).classes(), stop(3).classes()]).toStrictEqual([
-      expect.arrayContaining(['tm-lanes-plain']),
-      expect.arrayContaining(['tm-lanes-no'])
-    ])
+    expect([stop(0).attributes('data-tone'), stop(3).attributes('data-tone')]).toStrictEqual(['plain', 'no'])
   })
 
   test('fades every step ahead of the one the run has reached', async () => {
@@ -44,10 +41,7 @@ describe('the route listed alone', () => {
     reading.laid(Course.even(reading.route.value, 100))
     reading.run.seek(3, false)
     await nextTick()
-    expect([stop(3).classes(), stop(4).classes()]).toStrictEqual([
-      expect.arrayContaining(['tm-lanes-current']),
-      expect.arrayContaining(['tm-lanes-ahead'])
-    ])
+    expect([stop(3).attributes('data-current'), stop(4).attributes('data-ahead')]).toStrictEqual(['', ''])
   })
 })
 
@@ -64,7 +58,7 @@ describe('a question’s answers in the list', () => {
     const { reading, spine } = listed()
     reading.take('returned')
     await nextTick()
-    const earlier = spine.findAll('.tm-lanes-stop').find(item => item.text().includes('an earlier fetch'))!
+    const earlier = spine.findAll('li').find(item => item.text().includes('an earlier fetch'))!
     expect(earlier.findAll('button').map(button => button.attributes('disabled'))).toStrictEqual(['', ''])
   })
 })

@@ -12,9 +12,16 @@ export type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['afte
 export type Piece = Core['tokens'][number]
 
 /**
+ * A block of markup the renderer writes into the page as it stands, such as a
+ * component's tag, minted for the document `state`.
+ */
+export const htmlBlock = (state: Core, content: string): Piece =>
+  Object.assign(new state.Token('html_block', '', 0), { content })
+
+/**
  * The comment opening a region `docs:render` writes whose name opens on
  * `name`, or the one closing it where `closing` is set, through the end of the
- * name, as `Region.marker` in `tidemark.docs.outputs` writes it.
+ * name, as `Region.marker` in `tidemark.site.docs.outputs` writes it.
  */
 export const marker = (name: string, closing = false): string => `<!-- ${closing ? '/' : ''}tidemark-${name}`
 
@@ -47,7 +54,10 @@ function divide(
   return pieces
 }
 
-const text = (content: string, level: number, mint: Core['Token']): Piece =>
+/**
+ * A run of plain text at `level`, as a rule mints one beside the tokens it sets.
+ */
+export const text = (content: string, level: number, mint: Core['Token']): Piece =>
   Object.assign(new mint('text', '', 0), { content, level })
 
 /**

@@ -6,7 +6,7 @@ declares at collection without building the graph again in every case.
 
 from functools import cache
 
-from tidemark.pipeline.graph import Graph
+from tidemark.analysis.pipeline.graph import Graph
 
 
 @cache

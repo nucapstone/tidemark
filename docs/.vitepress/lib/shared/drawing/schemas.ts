@@ -1,4 +1,4 @@
-import values from '@tidemark/kit/manifest.json' with { type: 'json' }
+import values from '@tidemark/kit/paged.json' with { type: 'json' }
 
 import type { Length, Mark } from './paint.ts'
 
@@ -12,19 +12,6 @@ export interface Arrow {
   half    : number
   length  : number
   overrun : number
-}
-
-/**
- * Where the section's callouts stand, meaning the height of the rule over the
- * pier's known length, where the satellite's height is taken, how far outboard
- * of the sensor its own height is dimensioned, and the one leader length every
- * numbered pin keeps.
- */
-interface Callout {
-  lead    : number
-  rule    : number
-  sample  : number
-  witness : number
 }
 
 /**
@@ -56,7 +43,7 @@ export interface Chain extends Plate {
  * nearer than the width of their seat fan out `fanned` from their place, and
  * `pin` sizes the mark, the seat behind it, the area a reader may reach for,
  * the dot a leader ends on, and the square the key draws a mark in, which
- * `Shapes.mark` in `tidemark.identity.values` declares.
+ * `Shapes.mark` in `tidemark.site.identity.values` declares.
  */
 export interface Chart {
   fanned : number
@@ -66,35 +53,6 @@ export interface Chart {
   pin    : { dot: number, key: number, mark: number, reach: number, seat: number }
   tick   : number
   width  : number
-}
-
-/**
- * The coast in section, where the land's shelf runs `shelf` inland of the foot
- * of the shore at `shoreline`, and the pier's deck comes in onto it.
- */
-export interface Coast extends Swath {
-  apex      : number
-  callout   : Callout
-  datum     : number
-  deck      : number
-  offshore  : number
-  orbit     : number
-  sensor    : number
-  shelf     : number
-  shoreline : number
-  standoff  : number
-  swell     : { level: number, waves: readonly Wave[] }
-}
-
-/**
- * The shape every framed detail takes, and the closest any of them is cut. One
- * shape across the four reads as four details of one drawing, and the limit
- * keeps a source whose marks cover little ground from magnifying the paper.
- */
-export interface Framing {
-  closest : number
-  margin  : number
-  shape   : number
 }
 
 /**
@@ -149,26 +107,7 @@ export const CHART: Chart = {
   tick   : 7,
   width  : 720
 }
-export const COAST: Coast = {
-  apex      : 330,
-  callout   : { lead: 40, rule: 290, sample: 470, witness: 96 },
-  datum     : 370,
-  deck      : 200,
-  nadir     : 50,
-  offshore  : 40,
-  orbit     : 56,
-  reach     : 180,
-  sensor    : 650,
-  shelf     : 44,
-  shoreline : 760,
-  standoff  : 90,
-  swell     : {
-    level : 122,
-    waves : [{ height: 5, lag: 0, length: 140 }, { height: 1.5, lag: 0.8, length: 47 }]
-  }
-}
-export const FRAMING: Framing = { closest: 2.4, margin: 26, shape: 16 / 9 }
-export const GAUGE: Gauge     = {
+export const GAUGE: Gauge = {
   cone     : { flare: 12, neck: 5, past: 10 },
   face     : 21,
   hang     : 5,
@@ -177,7 +116,7 @@ export const GAUGE: Gauge     = {
 }
 /**
  * How much of what lies beneath it a half swath covers, as `Shapes.half` in
- * `tidemark.identity.values` declares it.
+ * `tidemark.site.identity.values` declares it.
  */
 export const HALF = values.shapes.half
 export const PLATE: Plate = {
@@ -209,7 +148,6 @@ export const CHAIN: Chain = {
   water   : 380,
   width   : 600
 }
-export const SECTION: Plate = { ...PLATE, height: 410 }
 
 /**
  * Where the sensor's face sits under a deck standing at `deck`.

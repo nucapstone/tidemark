@@ -10,12 +10,10 @@ import { h }                      from 'vue'
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
 import { JOINS, TABLES, TOLD, holdersOf, routeOf } from '../../../../lib/shared/data/holdings.ts'
-import { listed }                    from '../../../../lib/shared/common/listed.ts'
-import { JOINED }                    from '../../../../lib/shared/tables/drawings.ts'
-import { DataKey }                   from '../../../../theme/components/tables/keyed.ts'
-import { pointing, reloading, test } from '../../../common/harness/mounting.ts'
-
-reloading()
+import { listed }                                  from '../../../../lib/shared/common/listed.ts'
+import { JOINED }                                  from '../../../../lib/shared/tables/drawings.ts'
+import { DataKey }                                 from '../../../../theme/components/tables/keyed.tsx'
+import { pointing, test }                          from '../../../common/harness/mounting.ts'
 
 /**
  * The key on the page itself, where a press anywhere reaches the window,
@@ -55,22 +53,22 @@ describe('the key of the columns the tables join on', () => {
   })
 
   test('sets out a row for every table, each going to its section under its own page\'s title', () => {
-    expect(placed().findAll('.tm-keyed-row').map(row => row.attributes('href')))
+    expect(placed().findAll('nav a').map(row => row.attributes('href')))
       .toStrictEqual(TABLES.map(table => `/under${routeOf(table)}`))
   })
 
   test('counts each table\'s columns and marks the column of each shared key it holds', () => {
-    expect(placed().findAll('.tm-keyed-row').map(row => [
-      row.get('.tm-keyed-count').text(),
-      row.findAll('.tm-keyed-cell').map(cell => cell.find('[role="img"]').exists())
+    expect(placed().findAll('nav a').map(row => [
+      row.get('.caps').text(),
+      [...row.element.children].slice(3).map(cell => cell.querySelector('[role="img"]') !== null)
     ])).toStrictEqual(TABLES.map(table => [`${table.columns} columns`, JOINS.map(key => table.keys.includes(key))]))
   })
 
   test.each(JOINS)('lights the tables holding %s once a reader reaches its tile, and names them', async join => {
     const key = placed()
     await pointing(`.tm-key-tile[data-entry="${join}"]`)
-    expect(key.findAll('.tm-keyed-row').map(row => row.classes('tm-keyed-dim')))
+    expect(key.findAll('nav a').map(row => row.classes('opacity-30')))
       .toStrictEqual(TABLES.map(table => !holdersOf(join).includes(table)))
-    expect(key.get('.tm-keyed-named .tm-stack-now').text()).toBe(`${join} joins ${listed(holdersOf(join).map(table => table.title))}.`)
+    expect(key.get('[aria-live="polite"] .tm-stack-now').text()).toBe(`${join} joins ${listed(holdersOf(join).map(table => table.title))}.`)
   })
 })
