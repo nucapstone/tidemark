@@ -4,7 +4,7 @@ description : Use mise to install the tools that `.mise/config.toml` pins, all o
 inputs:
   caches:
     default     : ''
-    description : The caches to restore, from `bun`, holding the packages Bun downloaded, and `chromium`, holding the headless shell Playwright installs, or nothing for a job that reads neither. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
+    description : The caches to restore, from `bun`, holding the packages Bun downloaded, `chromium`, holding the headless shell Playwright installs, and `uv`, holding the wheels uv built from a source distribution because no wheel on the index fits the pinned Python, or nothing for a job that reads none of them.
 
   save:
     default     : 'false'
@@ -67,6 +67,37 @@ runs:
         key          : ${{ steps.entry.outputs.key }}
         path         : ${{ steps.entry.outputs.path }}
         restore-keys : ${{ steps.entry.outputs.fallback }}
+
+    - name  : Build the key and path of uv's cache
+      env   : { LOCK: "${{ hashFiles('uv.lock') }}" }
+      id    : wheels
+      if    : ${{ contains(inputs.caches, 'uv') }}
+      shell : bash
+      run   : |
+        [[ -n "$LOCK" ]] || { echo "::error::uv.lock is missing, and the cache key is built from its hash"; exit 1; }
+        python=$(mise x -- python -c 'import platform; print(platform.python_version())')
+        wheels=$(mise x -- uv cache dir)
+        {
+          echo "key=uv-$RUNNER_OS-$python-$LOCK"
+          echo "fallback=uv-$RUNNER_OS-$python-"
+          echo "path=$wheels"
+        } >> "$GITHUB_OUTPUT"
+
+    - name : Restore uv's cache
+      if   : ${{ steps.wheels.outputs.key != '' && inputs.save != 'true' }}
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key          : ${{ steps.wheels.outputs.key }}
+        path         : ${{ steps.wheels.outputs.path }}
+        restore-keys : ${{ steps.wheels.outputs.fallback }}
+
+    - name : Restore uv's cache and save it at the end of the job
+      if   : ${{ steps.wheels.outputs.key != '' && inputs.save == 'true' }}
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key          : ${{ steps.wheels.outputs.key }}
+        path         : ${{ steps.wheels.outputs.path }}
+        restore-keys : ${{ steps.wheels.outputs.fallback }}
 
     - name  : Build the key of Chromium's cache
       id    : chromium

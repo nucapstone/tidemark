@@ -46,7 +46,14 @@ jobs:
       - &provision
         name : Provision the tools and caches the job reads
         uses : $/.github/actions/provision
-        with : { caches: "${{ !matrix.tools && env.CACHES || '' }}", tools: "${{ matrix.tools || env.TOOLS }}" }
+        with : { caches: "${{ matrix.caches || !matrix.tools && env.CACHES || '' }}", tools: "${{ matrix.tools || env.TOOLS }}" }
+
+      - name : Restore the preview cards an earlier build of the pull request drew, and save them at the end of the job
+        uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key          : previews-${{ runner.os }}-${{ env.COMMIT }}
+          path         : .cache/previews
+          restore-keys : previews-${{ runner.os }}-
 
       - &command
         name : ${{ matrix.command }}
@@ -68,7 +75,8 @@ jobs:
 
       matrix:
         include:
-          - command : mise run repo:audit
+          - caches  : uv
+            command : mise run repo:audit
             name    : 🦈 Audit
             tools   : &package-tools python uv
           - command : mise run site:lint
@@ -94,7 +102,7 @@ jobs:
 
   built:
     name            : ${{ matrix.name }}
-    env             : { CACHES: "${{ matrix.caches || 'bun' }}", SITE_BUILT: "true", TOOLS: *tools }
+    env             : { CACHES: bun, SITE_BUILT: "true", TOOLS: *tools }
     needs           : build
     runs-on         : *runner
     timeout-minutes : *timeout
@@ -108,9 +116,12 @@ jobs:
             name    : ⛓️ Links
           - command : mise run site:proof
             name    : 🪟 Served
-          - caches  : bun chromium
-            command : mise run site:axe
-            name    : 🛟 Access
+          - caches  : &browser bun chromium
+            command : mise run site:axe -- --shard 1/2
+            name    : 🛟 Access 1/2
+          - caches  : *browser
+            command : mise run site:axe -- --shard 2/2
+            name    : 🛟 Access 2/2
           - command : mise run site:weigh
             name    : 🪨 Ballast
 

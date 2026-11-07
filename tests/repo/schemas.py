@@ -179,3 +179,19 @@ def test_a_job_starts_one_run_for_each_row_of_its_matrix(runs: int, strategy: di
     assert Job.model_validate({"strategy": strategy}).runs == runs
 
 
+@mark.parametrize(
+    "command",
+    [
+        param("mise run site:axe", id="bare"),
+        param("mise run site:axe -- --shard 1/2", id="with arguments")
+    ]
+)
+def test_a_row_names_the_task_it_runs_without_its_arguments(command: str):
+    """
+    Asserts that a matrix row names the task its command runs, whatever
+    arguments the command passes the task.
+    """
+    job = Job.model_validate(
+        {"strategy": {"matrix": {"include": [{"command": command}]}}}
+    )
+    assert job.tasks == ["site:axe"]

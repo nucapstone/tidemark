@@ -556,8 +556,8 @@ DRIFTS = [
             check       = ProvisionCheck,
             message     = "passes the provisioning action undeclared inputs: cache",
             path        = ".github/workflows/pages.yml",
-            pattern     = r"with : \{ caches: bun \}",
-            replacement = "with : { cache: bun }"
+            pattern     = r"with : \{ caches: bun uv \}",
+            replacement = "with : { cache: bun uv }"
         ),
         id = "provisions-input-undeclared"
     ),
@@ -591,6 +591,27 @@ DRIFTS = [
             replacement = ""
         ),
         id = "rows-dropped-from-the-sweep"
+    ),
+    param(
+        Altered(
+            check       = RowCheck,
+            message     = "no row runs these shards: site:axe 2/2",
+            path        = ".github/workflows/site.yml",
+            pattern     = r" +- caches +: \*browser\n.+--shard 2/2\n.+\n",
+            replacement = ""
+        ),
+        id = "rows-dropped-a-shard"
+    ),
+    param(
+        Altered(
+            check   = ProvisionCheck,
+            message = "the push filter omits files a cache key hashes: "
+            "uv.lock",
+            path        = ".github/workflows/warm.yml",
+            pattern     = r"      - uv\.lock\n",
+            replacement = ""
+        ),
+        id = "provisions-uv-lock-unwatched"
     ),
     param(
         Altered(

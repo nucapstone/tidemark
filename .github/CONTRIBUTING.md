@@ -173,7 +173,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪣 Cruft` | `mise scour` | knip reports no unused file, export, or dependency in the site, and no import cycle |
 | `⛓️ Links` | `mise linkcheck` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, opacity, curve, and color from a declared value, a length placing or sizing a box and an opacity in a style aside |
-| `🛟 Access` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each one an annotation on the page's Markdown source |
+| `🛟 Access 1/2`, `🛟 Access 2/2` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, the two rows splitting the pages between them, each violation an annotation on the page's Markdown source |
 | `🪨 Ballast` | `mise weigh` | The theme chunk, the CSS, the sheet KaTeX ships, the entry every page loads, and each page's first load each stay within the budget `docs/.vitepress/config/size-limit.ts` sets for it just above what the build weighs, brotlied, and each visual's data within the budget it sets, gzipped |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 

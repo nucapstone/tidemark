@@ -11,6 +11,7 @@ on:
       - .mise/config.toml
       - .mise/mise.lock
       - docs/bun.lock
+      - uv.lock
 
   workflow_dispatch:
 
@@ -32,10 +33,15 @@ jobs:
 
       - name : Provision the toolchain
         uses : $/.github/actions/provision
-        with : { caches: bun chromium, save: 'true' }
+        with : { caches: bun chromium uv, save: 'true' }
 
       - name : Install the site's packages and Chromium so each cache holds them
         run  : mise run site:chromium
+
+      - name : Build the package's environment and keep only the wheels built from source in uv's cache
+        run  : |
+          mise x -- uv sync
+          mise x -- uv cache prune --ci
 
   kits:
     name            : ${{ matrix.name }}
