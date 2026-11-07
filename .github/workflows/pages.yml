@@ -8,6 +8,8 @@ on:
     branches : [main]
 
   workflow_dispatch:
+    inputs:
+      published : { description: "The release gha:roll has just published", required: false, type: string }
 
 concurrency:
   cancel-in-progress : false
@@ -65,6 +67,7 @@ jobs:
         run  : mise run repo:tally -- --publish-to docs/public --reused "$RUNNER_TEMP/reused"
 
       - name : Build the site
+        env  : { PUBLISHED: "${{ inputs.published }}" }
         run  : mise run site:build
 
       - name : Upload the site

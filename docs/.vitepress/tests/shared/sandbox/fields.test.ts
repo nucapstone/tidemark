@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import * as fields                          from '../../../lib/shared/sandbox/fields.ts'
-import { DATA }                             from '../../../lib/shared/sandbox/schemas.ts'
-import { LATER, built, listed, stationsAt } from '../../common/sandbox/built.ts'
+import * as fields                                                        from '../../../lib/shared/sandbox/fields.ts'
+import { DATA }                                                           from '../../../lib/shared/sandbox/schemas.ts'
+import { DRAFTING, LATER, MIDWEEK, PUBLISHED, built, listed, stationsAt } from '../../common/sandbox/built.ts'
 
 /**
  * The visual reading data the build records under `key`.
@@ -10,38 +10,32 @@ import { LATER, built, listed, stationsAt } from '../../common/sandbox/built.ts'
 const visual = (key: string) => listed.find(each => each.key === key)!
 
 /**
- * A build whose version has moved past every release a file records, as
- * `[project].version` does once the week's bump merges.
+ * Each file a release's parts rebuild, beside a visual reading it.
  */
-const MIDWEEK = { ...built, release: '99.0.0' }
+const FED = [
+  { file: 'example.json',  key: 'pass' },
+  { file: 'schedule.json', key: 'ring' }
+] as const
+
+/**
+ * The address of the milestone search `version` ships from.
+ */
+const milestoneLink = (version: string): string =>
+  `${built.repository}/issues?q=milestone%3A%22${fields.milestoneOf(version)}%22`
 
 describe('the fields a stamp opens on', () => {
   it('names the commit, the file, and the release its file records', () => {
-    expect(fields.fieldsOf(built, visual('catalog')).map(field => field.word)).toStrictEqual(['Commit', 'Data', 'Release'])
+    expect(fields.fieldsOf(MIDWEEK, visual('catalog')).map(field => field.word)).toStrictEqual(['Commit', 'Data', 'Release'])
   })
 
   it('links the commit’s tree and the file it holds at the commit the build read, and the release the file records', () => {
-    const [commit, data, release] = fields.fieldsOf(built, visual('ring'))
+    const [commit, data, release] = fields.fieldsOf(MIDWEEK, visual('ring'))
     expect([commit!.href, data!.href, release!.href, commit!.label]).toStrictEqual([
       `${built.repository}/tree/${built.commit}`,
       `${built.repository}/blob/${built.commit}/docs/.vitepress/lib/rendered/schedule.json`,
       `${built.repository}/releases/tag/${DATA['schedule.json'].release}`,
       built.commit.slice(0, 7)
     ])
-  })
-
-  it.each([
-    { file: 'example.json',  key: 'pass' },
-    { file: 'schedule.json', key: 'ring' }
-  ] as const)('names the release $file records while the build’s version has moved past it', ({ file, key }) => {
-    stationsAt(LATER)
-    const { release } = DATA[file]
-    expect(fields.fieldsOf(MIDWEEK, visual(key))[2]).toStrictEqual({
-      href  : `${built.repository}/releases/tag/${release}`,
-      label : release,
-      title : `Release ${release}, whose tars carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} is rebuilt from`,
-      word  : 'Release'
-    })
   })
 
   it('names the service responses a file fed by no parts is rebuilt from', () => {
@@ -66,7 +60,7 @@ describe('the releases a visual’s two files name', () => {
   it('names each file’s release where a visual’s two files differ', () => {
     stationsAt(LATER)
     const { release } = DATA['schedule.json']
-    expect(fields.fieldsOf(built, visual('ring')).slice(2)).toStrictEqual([
+    expect(fields.fieldsOf(MIDWEEK, visual('ring')).slice(2)).toStrictEqual([
       {
         href  : `${built.repository}/releases/tag/${release}`,
         label : release,
@@ -82,24 +76,93 @@ describe('the releases a visual’s two files name', () => {
     ])
   })
 
-  it('sets a visual’s two releases under one word', () => {
+  it.each([
+    { build: MIDWEEK,  name: 'one word over two published releases',                            words: [['Commit', 1], ['Data', 1], ['Release', 2]]                  },
+    { build: DRAFTING, name: 'its own word over each of an unreleased and a published release', words: [['Commit', 1], ['Data', 1], ['Unreleased', 1], ['Release', 1]] }
+  ])('sets $name', ({ build, words }) => {
     stationsAt(LATER)
-    expect(fields.worded(built, visual('ring')).map(([word, held]) => [word, held.length])).toStrictEqual([
-      ['Commit', 1],
-      ['Data', 1],
-      ['Release', 2]
-    ])
+    expect(fields.worded(build, visual('ring')).map(([word, held]) => [word, held.length])).toStrictEqual(words)
   })
 
   it('collapses to one release naming both files where a visual’s two files match', () => {
     const { release } = DATA['schedule.json']
     stationsAt(release)
-    expect(fields.fieldsOf(built, visual('ring')).slice(2)).toStrictEqual([{
+    expect(fields.fieldsOf(MIDWEEK, visual('ring')).slice(2)).toStrictEqual([{
       href  : `${built.repository}/releases/tag/${release}`,
       label : release,
       title : `Release ${release}, whose tars carry the ${fields.partsOf('schedule.json').toLocaleString('en-US')} SWOT parts schedule.json is rebuilt from and the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
       word  : 'Release'
     }])
+  })
+})
+
+describe('the unreleased release among a visual’s two files', () => {
+  it('collapses to one unreleased field naming both files where they share the drafted release', () => {
+    const { release } = DATA['schedule.json']
+    stationsAt(release)
+    expect(fields.fieldsOf(DRAFTING, visual('ring')).slice(2)).toStrictEqual([{
+      href  : milestoneLink(release),
+      label : release,
+      title : `Milestone ${fields.milestoneOf(release)}, whose release ${release} is not yet published and will carry the ${fields.partsOf('schedule.json').toLocaleString('en-US')} SWOT parts schedule.json is rebuilt from and the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
+      word  : 'Unreleased'
+    }])
+  })
+
+  it('links the drafted release’s milestone beside the published release’s tag page', () => {
+    stationsAt(LATER)
+    expect(fields.fieldsOf(DRAFTING, visual('ring')).slice(2).map(({ href, word }) => [word, href])).toStrictEqual([
+      ['Unreleased', milestoneLink(DATA['schedule.json'].release)],
+      ['Release', `${built.repository}/releases/tag/${LATER}`]
+    ])
+  })
+})
+
+describe('the release a stamp names', () => {
+  it.each(FED)('names the release $file records while the build’s version has moved past it', ({ file, key }) => {
+    stationsAt(LATER)
+    const { release } = DATA[file]
+    expect(fields.fieldsOf(MIDWEEK, visual(key))[2]).toStrictEqual({
+      href  : `${built.repository}/releases/tag/${release}`,
+      label : release,
+      title : `Release ${release}, whose tars carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} is rebuilt from`,
+      word  : 'Release'
+    })
+  })
+
+  it.each(FED)('names the release $file records as unreleased while the build’s version drafts it', ({ file, key }) => {
+    stationsAt(LATER)
+    const { release } = DATA[file]
+    expect(fields.fieldsOf(DRAFTING, visual(key))[2]).toStrictEqual({
+      href  : milestoneLink(release),
+      label : release,
+      title : `Milestone ${fields.milestoneOf(release)}, whose release ${release} is not yet published and will carry the `
+            + `${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} is rebuilt from`,
+      word  : 'Unreleased'
+    })
+  })
+
+  it.each(listed.map(each => each.key))('links no tag page of the drafted release from the stamp of %s', key => {
+    expect(fields.fieldsOf(DRAFTING, visual(key)).map(field => field.href))
+      .not.toContain(`${built.repository}/releases/tag/${DRAFTING.unreleased}`)
+  })
+
+  it('links the release’s tag page once the build deploys it after its publication', () => {
+    const { release } = DATA['schedule.json']
+    expect(fields.fieldsOf(PUBLISHED, visual('ring')).at(-1)).toMatchObject({
+      href: `${built.repository}/releases/tag/${release}`, word: 'Release'
+    })
+  })
+})
+
+describe('the milestone a release ships from', () => {
+  it.each([
+    { milestone: '1.2',    version: '1.2.0'  },
+    { milestone: '0.10',   version: '0.10.0' },
+    { milestone: '1.0',    version: '1.0.0'  },
+    { milestone: '1.0.1',  version: '1.0.1'  },
+    { milestone: '2.0.10', version: '2.0.10' }
+  ])('ships $version from milestone $milestone', ({ milestone, version }) => {
+    expect(fields.milestoneOf(version)).toBe(milestone)
   })
 })
 

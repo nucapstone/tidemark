@@ -14,7 +14,8 @@ and publishes the draft only once it carries exactly the files of each tar
 `data/packs/` holds, beside the site whole, and `main` still heads that
 commit. It then opens the next minor release's milestone or the one `--next`
 names, moves every open issue and pull request into it, and closes the
-released one, skipping each step an earlier run already took.
+released one, skipping each step an earlier run already took. Every run also
+starts `🌊 Pages` on `main` for the published release.
 """
 
 from cyclopts          import App, Parameter
@@ -260,16 +261,18 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def publishing(self) -> str:
         """
         Writes the step publishing the release, after `gha:attach` puts the
-        week's data on it, or that the release is published already.
+        week's data on it, or that the release is published already, beside
+        the deploy that follows either.
         """
         version = self.released.version
 
         if self.draft is None:
-            return f"{version} is published"
+            return f"{version} is published, deploy the site again"
 
         return (
             f"put the week's data on {version} through "
-            f"{join(['gha:attach', *self.refreshing])}, then publish it"
+            f"{join(['gha:attach', *self.refreshing])}, publish it, and deploy "
+            "the site again"
         )
 
     @property
@@ -300,12 +303,23 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def apply(self):
         """
         Publishes the draft with the week's data on it, as `publish` sets
-        out, opens the next milestone where no earlier run did, moves every
-        open issue and pull request outside it into it by number, and closes
-        the released milestone.
+        out, runs `🌊 Pages` on `main` for that release on every run,
+        opens the next milestone where no earlier run did, moves every open
+        issue and pull request outside it into it by number, and closes the
+        released milestone.
         """
         if self.draft is not None:
             self.publish()
+
+        GhCall.of(
+            "workflow",
+            "run",
+            "pages.yml",
+            "--ref",
+            "main",
+            "--raw-field",
+            f"published={self.released.version}"
+        ).call()
 
         opened = self.opened or self.open()
         for number in self.items:

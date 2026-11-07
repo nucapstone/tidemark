@@ -19,6 +19,21 @@ export const { built, scan, weighed } = await provenance(import.meta.url, sideba
  */
 export const listed = readingData(built.visuals)
 /**
+ * A build at a commit whose version the release `schedule.json` records is
+ * drafted under, which `gha:roll` has not yet published.
+ */
+export const DRAFTING = { ...built, unreleased: DATA['schedule.json'].release }
+/**
+ * A build `gha:roll` runs once it has published the release the commit's
+ * version names.
+ */
+export const PUBLISHED = { ...built, unreleased: null }
+/**
+ * A build whose version has moved past every release a file records, as
+ * `[project].version` does once the week's bump merges.
+ */
+export const MIDWEEK = { ...built, unreleased: '99.0.0' }
+/**
  * The name of each data file the site holds, meaning those `docs:render`
  * writes and the coastline, that the module at the end of `end` reaches
  * through its static imports alone, which a build sets in the chunk loading

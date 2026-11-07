@@ -2,6 +2,7 @@ import * as paint                            from '../../drawing/paint.ts'
 import * as svg                              from '@tidemark/kit/drawing'
 import { PALETTE }                           from '../../identity/palette.ts'
 import { mix }                               from '../../preview/elements.ts'
+import { PREVIEW }                           from '../../preview/schemas.ts'
 import { type Field, fedBy, markOf, worded } from '../../sandbox/fields.ts'
 import { type Column, FOOT, ROOM }           from './column.ts'
 import { NIGHT }                             from './ink.ts'
@@ -30,7 +31,9 @@ function settingOf(held: readonly Field[], start: number, size: number, context:
  * under the column: the commit, the data file the visual reads led by the mark
  * of the source that file is read from, and the release of each file it reads,
  * each word in small capitals over its values, hairlines between them,
- * and the benchmark disk the stamp strikes, all in the card's Apricot.
+ * and the benchmark disk the stamp strikes, all in the card's Apricot. The gap
+ * beside each hairline narrows where its full width would take the stamp past
+ * `ROOM.edge`.
  */
 export function stamp(shown: Shown, column: Column, context: Context): string[] {
   const { letters: { caps, widthOf, words } } = context
@@ -42,14 +45,17 @@ export function stamp(shown: Shown, column: Column, context: Context): string[] 
   const lead   = (each: Field['word']): number => each === 'Data' ? value * 0.9 : 0
   const across = fields.map(([each, held]) => Math.max(widthOf(each.toUpperCase(), 'numerals', word, 0.1),
     lead(each) + settingOf(held, 0, value, context).width))
-  const total  = across.reduce((sum, one) => sum + one, 0) + ROOM.field * 2 * (fields.length - 1) + ROOM.disk + disk
+  const filled = across.reduce((sum, one) => sum + one, 0) + ROOM.disk + disk
+  const most   = (PREVIEW.width - ROOM.edge - column.middle) * 2
+  const gap    = Math.min(ROOM.field, (most - filled) / (2 * (fields.length - 1)))
+  const total  = filled + gap * 2 * (fields.length - 1)
   let x        = column.middle - total / 2
   const row    = fields.flatMap(([each, held], at) => {
     const start = x
-    x += across[at]! + ROOM.field * 2
+    x += across[at]! + gap * 2
     return [
       at > 0 ? svg.el('path', {
-        'd'              : svg.plumb(start - ROOM.field, FOOT - ROOM.word - 10, FOOT + 3),
+        'd'              : svg.plumb(start - gap, FOOT - ROOM.word - 10, FOOT + 3),
         'stroke'         : PALETTE['toronto-pale'],
         'stroke-opacity' : 0.35
       }) : '',
@@ -60,7 +66,7 @@ export function stamp(shown: Shown, column: Column, context: Context): string[] 
         .map(([label, along]) => words(label, [along, FOOT], { face: 'numerals', fill: PALETTE.apricot, size: value })).join('')
     ]
   })
-  const center: svg.Point = [x - ROOM.field * 2 + ROOM.disk + disk / 2, FOOT - 11]
+  const center: svg.Point = [x - gap * 2 + ROOM.disk + disk / 2, FOOT - 11]
   const k                 = disk / 32
   const at                = (u: number, v: number): svg.Point => [center[0] + (u - 16) * k, center[1] + (v - 16) * k]
   const arms              = [[16, 3.4, 16, 9.4], [16, 22.6, 16, 28.6], [3.4, 16, 9.4, 16], [22.6, 16, 28.6, 16]] as const

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { mount }                                 from '@vue/test-utils'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 import { type VNode, defineComponent, h, nextTick } from 'vue'
 
 import type { Provenance } from '../../../../lib/shared/sandbox/schemas.ts'
@@ -24,10 +24,10 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
 
-import { DATA }                     from '../../../../lib/shared/sandbox/schemas.ts'
-import { Figure, StampLine }        from '../../../../theme/components/provenance/stamp.tsx'
-import { resizing, test }           from '../../../common/harness/mounting.ts'
-import { LATER, built, stationsAt } from '../../../common/sandbox/built.ts'
+import { DATA }                                        from '../../../../lib/shared/sandbox/schemas.ts'
+import { Figure, StampLine }                           from '../../../../theme/components/provenance/stamp.tsx'
+import { resizing, test }                              from '../../../common/harness/mounting.ts'
+import { DRAFTING, LATER, MIDWEEK, built, stationsAt } from '../../../common/sandbox/built.ts'
 
 site.provenance = built
 
@@ -117,10 +117,14 @@ describe('a visual’s stamp against the words of its line', () => {
 })
 
 describe('a stamp over two releases', () => {
-  test('sets one word over each release a visual’s files name', () => {
+  test.each([
+    { provenance: MIDWEEK,  sets: [['Release', [DATA['schedule.json'].release, LATER]]]                   },
+    { provenance: DRAFTING, sets: [['Unreleased', [DATA['schedule.json'].release]], ['Release', [LATER]]] }
+  ])('sets the word each release’s state takes over that release', ({ provenance, sets }) => {
     stationsAt(LATER)
-    const last = figured('ring', table).findAll('[data-stamp] [role=group] > span').at(-1)!
-    expect([last.find('span').text(), last.findAll('a').map(link => link.text())])
-      .toStrictEqual(['Release', [DATA['schedule.json'].release, LATER]])
+    site.provenance = provenance
+    onTestFinished(() => { site.provenance = built })
+    const shown = figured('ring', table).findAll('[data-stamp] [role=group] > span').slice(2)
+    expect(shown.map(each => [each.find('span').text(), each.findAll('a').map(link => link.text())])).toStrictEqual(sets)
   })
 })

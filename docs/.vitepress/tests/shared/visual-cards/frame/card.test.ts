@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import * as svg                             from '@tidemark/kit/drawing'
-import { themedCss }                        from '../../../../lib/shared/drawing/sheet.ts'
-import { PREVIEW }                          from '../../../../lib/shared/preview/schemas.ts'
-import { DRAWN }                            from '../../../../lib/shared/visual-cards/drawings/drawn.ts'
-import { cardsOf, shownOf }                 from '../../../../lib/shared/visual-cards/frame/shown.ts'
-import { KIT }                              from '../../../common/preview/preview.ts'
-import { LATER, built, listed, stationsAt } from '../../../common/sandbox/built.ts'
-import { SIDEBAR }                          from '../../../common/site/sidebar.ts'
+import * as svg                                                from '@tidemark/kit/drawing'
+import { themedCss }                                           from '../../../../lib/shared/drawing/sheet.ts'
+import { PREVIEW }                                             from '../../../../lib/shared/preview/schemas.ts'
+import { DRAWN }                                               from '../../../../lib/shared/visual-cards/drawings/drawn.ts'
+import { cardsOf, shownOf }                                    from '../../../../lib/shared/visual-cards/frame/shown.ts'
+import { KIT }                                                 from '../../../common/preview/preview.ts'
+import { DRAFTING, LATER, MIDWEEK, built, listed, stationsAt } from '../../../common/sandbox/built.ts'
+import { SIDEBAR }                                             from '../../../common/site/sidebar.ts'
 
 const SHEET = await themedCss()
 const SHOWN = shownOf(built, SIDEBAR)
@@ -61,9 +61,12 @@ const rimOf = (drawn: string): number => {
 }
 
 describe('the stamp a card strikes', () => {
-  it('widens for a visual’s second release and holds its disk inside the card', async () => {
+  it.each([
+    { provenance: MIDWEEK,  words: 'one word'  },
+    { provenance: DRAFTING, words: 'two words' }
+  ])('widens for a visual’s second release under $words and holds its disk inside the card', async ({ provenance }) => {
     stationsAt(LATER)
-    const rim = rimOf(await cardsOf(built, SIDEBAR).get('ring')!.drawn(KIT, SHEET))
+    const rim = rimOf(await cardsOf(provenance, SIDEBAR).get('ring')!.drawn(KIT, SHEET))
     expect([rim > rimOf(CARDS.find(({ key }) => key === 'ring')!.drawn), rim < PREVIEW.width]).toStrictEqual([true, true])
   })
 })

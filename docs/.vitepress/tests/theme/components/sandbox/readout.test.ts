@@ -6,15 +6,15 @@ import { h }                        from 'vue'
 // VitePress resolves an address against the site's base only inside a running site.
 vi.mock('vitepress', async original => ({ ...await original<object>(), withBase: (path: string) => path }))
 
-import { DATA }                             from '../../../../lib/shared/sandbox/schemas.ts'
-import { readout }                          from '../../../../theme/components/sandbox/readout.tsx'
-import { LATER, built, listed, stationsAt } from '../../../common/sandbox/built.ts'
+import { DATA, type Provenance }                               from '../../../../lib/shared/sandbox/schemas.ts'
+import { readout }                                             from '../../../../theme/components/sandbox/readout.tsx'
+import { DRAFTING, LATER, MIDWEEK, built, listed, stationsAt } from '../../../common/sandbox/built.ts'
 
 /**
  * The glass as it names the ring visual, with no replay read.
  */
-const glassOf = () => mount(() => h('div', readout(listed.find(each => each.key === 'ring')!, {
-  built,
+const glassOf = (standing: Provenance = MIDWEEK) => mount(() => h('div', readout(listed.find(each => each.key === 'ring')!, {
+  built    : standing,
   replayed : null,
   titles   : new Map(),
   visuals  : listed
@@ -32,5 +32,12 @@ describe('what the glass names of a visual', () => {
     const rows = glassOf().findAll('[data-row]').filter(row => row.find('[data-word]').text() === 'Release')
     expect(rows.map(row => row.findAll('[data-chip=release]').map(chip => chip.text())))
       .toStrictEqual([[DATA['schedule.json'].release, LATER]])
+  })
+
+  it('sets a row of its own for an unreleased release beside a published one, each a release chip', () => {
+    stationsAt(LATER)
+    const rows = glassOf(DRAFTING).findAll('[data-row]').slice(2, 4)
+    expect(rows.map(row => [row.find('[data-word]').text(), row.findAll('[data-chip=release]').map(chip => chip.text())]))
+      .toStrictEqual([['Unreleased', [DATA['schedule.json'].release]], ['Release', [LATER]]])
   })
 })
