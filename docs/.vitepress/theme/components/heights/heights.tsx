@@ -3,11 +3,10 @@ import { lerp }                                                                 
 import { refDebounced }                                                          from '@vueuse/core'
 import { type Ref, type VNode, computed, defineComponent, reactive, ref, toRef } from 'vue'
 
-import * as pass                 from '../../../lib/shared/heights/pass.ts'
-import { HEIGHTS }               from '../../../lib/shared/heights/schemas.ts'
-import { pixelGrid }             from './grid.tsx'
-import { PARTS }                 from './parts.ts'
-import { heightAgainstDistance } from './scatter.tsx'
+import * as pass       from '../../../lib/shared/heights/pass.ts'
+import { HEIGHTS }     from '../../../lib/shared/heights/schemas.ts'
+import { PassDrawing } from './drawing.tsx'
+import { PARTS }       from './parts.ts'
 
 /**
  * One setting a reader drags, as its name, its bounds, its step, and the way
@@ -124,12 +123,15 @@ function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduct
 
 /**
  * The widget on the heights page, one Level 2 pass at its gauge reduced to one
- * height under the settings a reader moves, drawn as the pixel grid map around
- * the gauge above the height against distance and its uncertainties, with the
- * height and the samples it rests on read out beneath. The settings open on the default each takes in
+ * height under the settings a reader moves, drawn as the pass's cells around
+ * the gauge above the usable samples stacked in centimeter bins about the
+ * height and its uncertainties, with the height and the samples it rests on
+ * read out beneath. The settings open on the default each takes in
  * `tidemark run`, and a beat after a setting stops moving the widget reads
  * the reduction under the new settings, which `pass.reductionOf` makes once
- * for each.
+ * for each, while the reach ring glides to the new radius and each sample the
+ * change takes or gives goes or comes at its moment, its bead flying between
+ * its cell and its bin.
  */
 export const PassHeights = defineComponent({
   name: 'PassHeights',
@@ -171,12 +173,7 @@ export const PassHeights = defineComponent({
                       </Switch>)}
           </div>
         </div>
-        <div class={PARTS.plate()}>{pixelGrid(selected.value, reduced.value, settled.value.radius)}</div>
-        {reduced.value
-        ? <div class={PARTS.plate()}>
-                    {heightAgainstDistance(selected.value.usable, reduced.value, settled.value.radius, settled.value.reduction === 'clipped')}
-                  </div>
-        : null}
+        <PassDrawing reduced={reduced.value} selected={selected.value} settings={settled.value} />
         {readout(selected.value, reduced.value, settled.value)}
       </div>
     )

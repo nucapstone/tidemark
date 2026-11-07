@@ -1,4 +1,5 @@
 import {
+  type EasingFunction,
   type MaybeComputedElementRef,
   type RemovableRef,
   createGlobalState,
@@ -128,18 +129,19 @@ export function useFolding(): Folding {
 
 /**
  * A value that settles on `source` each time it changes, over `duration` and
- * along the site's glide, landing at once for a reader who prefers reduced
- * motion and wherever `gliding` reads false.
+ * along `easing`, the site's glide unless named, landing at once for a reader
+ * who prefers reduced motion and wherever `gliding` reads false.
  */
 export function useSettled<T>(
   source   : MaybeRefOrGetter<T>,
   gliding  : () => boolean = () => true,
-  duration : number = DURATIONS.settle
+  duration : number = DURATIONS.settle,
+  easing   : EasingFunction | typeof CURVE = CURVE
 ): ComputedRef<T> {
   const motion = usePreferredReducedMotion()
   return useTransition(source, {
     disabled : computed(() => motion.value === 'reduce' || !gliding()),
     duration,
-    easing   : CURVE
+    easing
   })
 }

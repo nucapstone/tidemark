@@ -16,12 +16,13 @@
 import * as svg       from '@tidemark/kit/drawing'
 import { smoothstep } from '@tidemark/kit/drawing'
 
-import * as pass                    from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import type { Scene, Slide }        from '../../beats/scene.ts'
-import { opacityTo }                from '../../stage/svg.ts'
-import { heading }                  from '../../stage/type.ts'
-import { readout }                  from './readout.ts'
-import { PACE, type State, states } from './reductions.ts'
+import { PACE }                from '../../../../.vitepress/lib/shared/heights/pace.ts'
+import * as pass               from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import type { Scene, Slide }   from '../../beats/scene.ts'
+import { opacityTo }           from '../../stage/svg.ts'
+import { heading }             from '../../stage/type.ts'
+import { readout }             from './readout.ts'
+import { type State, states }  from './reductions.ts'
 
 /**
  * The map's middle and radius where it stands at the left, and how much larger

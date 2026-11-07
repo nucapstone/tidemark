@@ -5,11 +5,12 @@
 import { clamp, cubicOut, lerp, smoothstep } from '@tidemark/kit/drawing'
 import { bisectRight }                       from 'd3-array'
 
-import * as pass            from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import type { Scene }       from '../../beats/scene.ts'
-import { opacityTo }        from '../../stage/svg.ts'
-import { COUNT }            from '../../stage/type.ts'
-import { PACE, type State } from './reductions.ts'
+import { PACE }       from '../../../../.vitepress/lib/shared/heights/pace.ts'
+import * as pass      from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { opacityTo }  from '../../stage/svg.ts'
+import { COUNT }      from '../../stage/type.ts'
+import type { State } from './reductions.ts'
 
 /**
  * How long a change of words on the readout takes, the old going out and then

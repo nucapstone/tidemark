@@ -3,6 +3,7 @@ import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }               from 'vitest'
 import { nextTick }                           from 'vue'
 
+import { PACE }                                      from '../../../../lib/shared/heights/pace.ts'
 import * as pass                                      from '../../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }                                    from '../../../../lib/shared/heights/schemas.ts'
 import { median }                                     from '../../../../lib/shared/heights/statistics.ts'
@@ -49,15 +50,16 @@ describe('the pass heights widget', () => {
       ]))
   })
 
-  test('draws the grid map and the scatter, a dropped sample outlined once the clipped reduction is picked', async () => {
+  test('draws one drawing, each bead the clipping drops falling out of its bin once the clipped reduction is picked', async () => {
     const widget = mount(PassHeights)
-    expect(widget.findAll('svg[aria-label]')).toHaveLength(2)
-    expect(widget.findAll('[data-dropped]')).toHaveLength(0)
+    expect(widget.findAll('svg[aria-label]')).toHaveLength(1)
+    expect(widget.findAll('circle[data-state=out]')).toHaveLength(0)
+    expect(widget.get('g.opacity-0').attributes('data-shown')).toBeUndefined()
     await pick(optionsIn(widget)[1]!)
     await reducing()
-    expect(widget.findAll('svg[aria-label]').map(drawing => drawing.find('[data-dropped]').exists()))
-      .toStrictEqual([true, true])
-    expect(widget.find('.veil-toronto-shown\\/16').exists()).toBe(true)
+    expect(widget.findAll('circle[data-state=out]').length).toBeGreaterThan(0)
+    expect(widget.findAll('path[data-state=clip]').length).toBeGreaterThan(0)
+    expect(widget.get('g.opacity-0').attributes('data-shown')).toBe('')
   })
 
   test(
@@ -77,6 +79,20 @@ describe('the pass heights widget', () => {
   )
 })
 
+describe('the motion of a change', () => {
+  test('sets a wait on each cell a change takes away, and on nothing it leaves', async () => {
+    const widget = mount(PassHeights)
+    const waits  = (): number[] => widget.findAll('path.pass-cell')
+      .map(cell => (cell.element as SVGElement).style.transitionDelay).filter(Boolean).map(Number.parseFloat)
+    expect(waits()).toStrictEqual([])
+    await stepped(widget, 'Radius', 'ArrowLeft')
+    const changed = pass.selected(pass.DEFAULTS).within.length
+      - pass.selected({ ...pass.DEFAULTS, radius: pass.DEFAULTS.radius - HEIGHTS.settings.radius.step }).within.length
+    expect(waits()).toHaveLength(changed)
+    expect(Math.max(...waits())).toBeLessThanOrEqual(PACE.ring * 1000)
+  })
+})
+
 describe('a pass without a height', () => {
   test('gives no height once the fewest samples outnumber the usable ones', async () => {
     const widget = mount(PassHeights)
@@ -86,7 +102,8 @@ describe('a pass without a height', () => {
     await reducing()
     expect(widget.find('p[aria-live]').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
     expect(widget.find('p[aria-live]').classes()).toContain('my-16')
-    expect(widget.findAll('svg[aria-label]')).toHaveLength(1)
+    expect(widget.findAll('[data-interval]')).toHaveLength(0)
+    expect(new Set(widget.findAll('circle.pass-bead').map(bead => bead.attributes('data-state')))).toStrictEqual(new Set(['cell']))
   })
 })
 
@@ -111,14 +128,17 @@ describe('the reduction the widget reads', () => {
   })
 })
 
-describe('the height against distance', () => {
-  test('draws each sample past the height scale as an arrow at its edge, and one row for the spread and each uncertainty', () => {
+describe('the bins', () => {
+  test('names the count past the bins on either side, and draws one row for the spread and each uncertainty', () => {
     const widget = mount(PassHeights)
     const usable = pass.selected(pass.DEFAULTS).usable
     const height = median(usable.map(sample => sample.height))
-    const past   = usable.filter(sample => Math.abs(sample.height - height) > HEIGHTS.scatter.reach)
-    expect(past.length).toBeGreaterThan(0)
-    expect(widget.findAll('path.fill-quiet')).toHaveLength(past.length)
+    const off    = usable.map(sample => Math.round((sample.height - height) / 0.01))
+    const [below, above] = [off.filter(bin => bin < -HEIGHTS.figure.reach).length, off.filter(bin => bin > HEIGHTS.figure.reach).length]
+    expect(below * above).toBeGreaterThan(0)
+    expect(widget.text()).toContain(`◂ ${below} below`)
+    expect(widget.text()).toContain(`${above} above ▸`)
+    expect(widget.findAll('circle.pass-bead:not([data-state])')).toHaveLength(usable.length - below - above)
     expect(widget.findAll('[data-interval]')).toHaveLength(4)
   })
 
