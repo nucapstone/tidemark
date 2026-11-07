@@ -107,7 +107,8 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/config/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
-| The headless Chromium `site:axe` runs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in `.mise/tasks/site/axe` |
+| The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
+| Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | Each release file a seed or a replay downloads, under its SHA-256 | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
 | The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |

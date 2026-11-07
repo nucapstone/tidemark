@@ -27,7 +27,7 @@ concurrency:
 jobs:
   check:
     name            : ${{ matrix.name }}
-    env             : { CACHES: bun, TOOLS: "aqua:lycheeverse/lychee bun node" }
+    env             : { CACHES: "${{ matrix.caches || 'bun' }}", TOOLS: "aqua:lycheeverse/lychee bun node" }
     outputs         : { site-coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
@@ -55,7 +55,8 @@ jobs:
             name    : ⛓️ Links
           - command : mise run site:proof
             name    : 🪟 Served
-          - command : mise run site:axe
+          - caches  : bun chromium
+            command : mise run site:axe
             name    : 🛟 Access
           - command : mise run site:weigh
             name    : 🪨 Ballast
