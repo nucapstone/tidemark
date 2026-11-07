@@ -150,6 +150,12 @@ class DataSource(Covering):
     where a license covers them.
     """
 
+    modified: str | None = None
+    """
+    Each modification the project makes to the data before a copy is shared,
+    where the terms ask a share to state them.
+    """
+
     quoted: tuple[str, ...] = ()
     """
     Each passage of the terms a copy shared onward keeps, quoted as the terms
@@ -181,8 +187,9 @@ class DataSource(Covering):
         """
         Writes the source's item on the data page, its name beside the
         footnote marker citing the entry `key`, above who produced the
-        data, the acknowledgment in italics where the terms ask one, and the
-        terms' address beside each passage they quote.
+        data, the acknowledgment in italics where the terms ask one, each
+        modification where the terms ask them stated, and the terms' address
+        beside each passage they quote.
         """
         located = (
             f"The terms at <{self.terms}> read, in part, "
@@ -194,6 +201,7 @@ class DataSource(Covering):
             [
                 f"- **{self.name}**[^{key}]. {self.producer}",
                 *(f"*{each}*" for each in filter(None, [self.acknowledgment])),
+                *filter(None, [self.modified]),
                 *([located] if self.established else [])
             ]
         )
@@ -202,7 +210,8 @@ class DataSource(Covering):
         """
         Lists the paragraphs a copy of the data keeps, meaning who produced
         them, the citation `reference` holds, the acknowledgment where the
-        terms ask one, and the terms' address above each passage they quote.
+        terms ask one, each modification where the terms ask them stated,
+        and the terms' address above each passage they quote.
         """
         located = (
             f"The terms at <{self.terms}> read, in part:"
@@ -211,7 +220,7 @@ class DataSource(Covering):
         )
         return [
             self.producer, reference,
-            *filter(None, [self.acknowledgment]),
+            *filter(None, [self.acknowledgment, self.modified]),
             *([located] if self.established else []),
             *(f"> {passage}" for passage in self.quoted)
         ]

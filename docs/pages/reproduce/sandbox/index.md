@@ -20,14 +20,14 @@ Every visual on the site that reads data carries a benchmark disk on the line be
 
 ## Replaying a Release
 
-`mise run site:replay -- <tag>` replays the release a tag names in a clone of that tag, from the release's own tars and the code they were packed beside:
+`mise run site:replay -- <tag>` runs from a checkout of `main` or of any tag from 1.2.0 on, since tags 1.0.0 and 1.1.0 hold no such task and their own fetch reads the newest release carrying its tar. It replays the release a tag names in a clone of that tag, from the release's own tars and the code they were packed beside:
 
-1. Seeds the clone through the tag's own [`tidemark fetch swot --release <tag>`](../commands.md#tidemark-fetch-swot) and [`tidemark fetch gauges --release <tag>`](../commands.md#tidemark-fetch-gauges), which fetch nothing from any source, and stops where either fails, leaving the ERDDAP and USGS tars the release carries unread
-2. Runs the tag's own `tidemark schedule --check` and `tidemark excerpt --check`, which rebuild the shipped tables from exactly the parts `parts.json` records, then `docs:render --check` and the drawings' snapshots
+1. Seeds the clone through the code running the replay, which moves in every tar the tag's release carries as that release packed it, fetches nothing from any source, and stops where `gh` cannot read the release or a tar. A tag holding no `src/tidemark/swot/parts.json` then keeps only the Level 2 parts its schedule saw, and 1.0.0 writes its samples table through its own code
+2. Runs the tag's own `tidemark schedule --check` and `tidemark excerpt --check`, which rebuild the shipped tables, from exactly the parts `src/tidemark/swot/parts.json` records wherever the tag holds that file, then `docs:render --check` and the drawings' snapshots
 3. Builds the tag's site and compares it with the release's `site.tar` file by file, naming each file that differs and each visual it feeds
 4. Writes what it found to `replay.json` beside the rebuild, which this page reads, and serves the release's site and the rebuild side by side
 
-A replay reaches a release whose tag holds `src/tidemark/swot/parts.json`, and refuses any other before cloning anything. A release carrying no `site.tar` leaves no site to compare, so the replay still seeds, checks, and builds, and serves the rebuild alone.
+A tag holding no `parts.json`, as 1.0.0 and 1.1.0 do, records no list of the parts its tables read, and the tars of its release hold later passes than those tables saw. The replay therefore drops from its own clone each Level 2 part of a pass beginning after the last pass the tag's schedule saw, so `tidemark schedule --check` rebuilds the tables from the store they were built from. The excerpt of 1.0.0 reads a samples table its fetch alone writes, so the replay writes that table through the tag's own code once the tars move in. A release carrying no `site.tar`, as 1.0.0 and 1.1.0 do, leaves no site to compare, so the replay still seeds, checks, and builds, and serves the rebuild alone.
 
 With no tag, `mise run site:replay` replays the working tree's changes in a clone over the local store instead, comparing the rebuild with the newest release that carries a site and serving the rebuild alone where none does, while the tables and rendered files the working tree tracks stay as they stand. A step whose outputs are current is skipped on a second run, and the deployed site carries no `replay.json`, so its cabinet names no replay.
 

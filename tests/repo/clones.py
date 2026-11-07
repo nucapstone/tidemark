@@ -228,3 +228,4 @@ def test_each_step_runs_under_the_environment_mise_gave_the_task(
     assert step.kwargs["cwd"] == tmp_path
     assert step.kwargs["env"].get(name) == expected
     assert step.kwargs["env"]["MISE_TRUSTED_CONFIG_PATHS"] == str(tmp_path)
+    assert step.kwargs["env"]["MISE_CEILING_PATHS"] == str(tmp_path.parent)

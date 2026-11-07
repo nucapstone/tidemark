@@ -3,34 +3,38 @@ Reads a release the project's repository has published through `gh`, as
 `Release`, beside `Asset`, one file it carries, `Milestone`, one milestone
 whose title names the release it ships, and `Pack`, the Zstandard tar one
 source's files or one SWOT file's travel in, which seeds a store from the
-newest release carrying it, printing what it seeded as `Seeded`, carries
-the `Credit` of its source, travels in `Pieces` wherever it is too large for
-one release file, is written again only where `Packed` reads otherwise, and
-is sent to a draft only where `Compared` reads otherwise. `tidemark pack`,
-which the `data:pack` task runs, writes the tars `gha:attach` puts on each
-weekly draft release, and `tidemark fetch` seeds from them.
+release `Release.carrying` reads, printing what it seeded as `Seeded`,
+carries the `Credit` of its source, travels in `Pieces` wherever it is
+too large for one release file, is written again only where `Packed` reads
+otherwise, and is sent to a draft only where `Compared` reads otherwise.
+`tidemark pack`, which the `data:pack` task runs, writes the tars
+`gha:attach` puts on each weekly draft release, and `tidemark fetch` seeds
+from them.
 """
 
-from collections.abc   import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from compression.zstd  import CompressionParameter, ZstdError, ZstdFile, zstd_version_info
-from contextlib        import contextmanager
-from datetime          import UTC, date, datetime, time, timedelta
-from enum              import StrEnum, auto
-from io                import BytesIO, RawIOBase
-from itertools         import chain, count, takewhile
-from more_itertools    import partition
-from operator          import attrgetter
-from packaging.version import Version
-from pathlib           import Path
-from pydantic          import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
-from re                import escape, fullmatch
-from rich.table        import Table
-from rich.text         import Text
-from subprocess        import run
-from tarfile           import ReadError, TarInfo, open as opened
-from tempfile          import TemporaryDirectory
-from typing            import BinaryIO, ClassVar, Self
-from urllib.parse      import urlparse
+from collections.abc    import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from compression.zstd   import CompressionParameter, ZstdError, ZstdFile, zstd_version_info
+from contextlib         import contextmanager
+from datetime           import UTC, date, datetime, time, timedelta
+from enum               import StrEnum, auto
+from importlib.metadata import version
+from io                 import BytesIO, RawIOBase
+from itertools          import chain, count, takewhile
+from more_itertools     import partition
+from operator           import attrgetter
+from os                 import replace
+from packaging.version  import InvalidVersion, Version
+from pathlib            import Path
+from pydantic           import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
+from re                 import escape, fullmatch
+from rich.table         import Table
+from rich.text          import Text
+from shutil             import copytree, ignore_patterns
+from subprocess         import run
+from tarfile            import ReadError, TarInfo, open as opened
+from tempfile           import TemporaryDirectory
+from typing             import BinaryIO, ClassVar, Self
+from urllib.parse       import urlparse
 
 from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
@@ -46,12 +50,14 @@ class Asset(BaseModel, extra="ignore", frozen=True):
     release listing give it, beside the SHA-256 digest GitHub lists for it,
     such as `sha256:4f2a...`, which an asset uploaded before GitHub recorded
     digests carries none of. Its `state` reads `uploaded` once GitHub holds
-    the whole file.
+    the whole file, and `downloads` counts how many times GitHub has served
+    it, which `gh release view` alone lists.
     """
 
-    digest : str | None
-    name   : str
-    state  : str
+    digest    : str | None
+    name      : str
+    state     : str
+    downloads : int = Field(0, alias="downloadCount")
 
     @property
     def hexdigest(self) -> str | None:
@@ -295,12 +301,14 @@ class Pack(StrEnum):
     AVISO's Level 3 Unsmoothed file, each holding the file's manifest and
     its parts, since a fetch reads each part's samples again from the part.
 
-    A Level 3 part holds only the lines and the pixels of a pass within
-    reach of a gauge and the variables the tables read, which the project
-    reads as a Value-Added Product, modified from the product while keeping
-    its data structure (§1c of the AVISO License). §3.2 restricts sharing
-    the original, unmodified files alone, so a release carries the parts,
-    credited as §3.1 asks.
+    A Level 3 part holds the lines and the pixels of a pass within reach
+    of a gauge, the variables the tables read beside `ssha_unedited`, and
+    what `AvisoSubset.added` names, which makes it a Value-Added Product,
+    modified from the product while keeping its data structure (§1c of the
+    AVISO License). §3.2 bars sharing the original, unmodified files through
+    a platform for onward mass distribution, so a release carries only such
+    parts, credited as §3.1 asks, and `tidemark pack` refuses a tar holding
+    any other.
 
     `CATALOG` holds the service answers the station catalog was last rebuilt
     from.
@@ -500,12 +508,11 @@ class Pack(StrEnum):
         release : Release | None = None
     ) -> Seeded | None:
         """
-        Seeds what a store lacks from the tar of this pack the newest
-        release carrying it holds, as `Release.carrying` reads it, or the
-        tar `release` carries, downloading the tar only where `lagging`
-        names any record given the instant the release was published,
-        and handing `take` those records beside the directory the tar is
-        unpacked in under `data/`.
+        Seeds what a store lacks from the tar of this pack the release
+        `Release.carrying` reads holds, or the tar `release` carries,
+        downloading the tar only where `lagging` names any record given the
+        instant the release was published, and handing `take` those records
+        beside the directory the tar is unpacked in under `data/`.
 
         Args:
             lagging : Names the records lacking what a release published at
@@ -709,6 +716,27 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         return f"release {self.tag}, published {ago}"
 
+    @property
+    def reached(self) -> bool:
+        """
+        Reads whether the version of the package running is this release's
+        or a later one, as a checkout of its tag or of any commit after it
+        reads, which a tag reading as no version, as one published from the
+        browser can, is not.
+        """
+        try:
+            return self.versioned <= Version(version("tidemark"))
+        except InvalidVersion:
+            return False
+
+    @property
+    def versioned(self) -> Version:
+        """
+        Reads the release's tag as a version, which orders a patch of an
+        earlier release ahead of a later release whenever it was published.
+        """
+        return Version(self.tag)
+
     @staticmethod
     def answered(*arguments: str) -> str:
         """
@@ -752,17 +780,24 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @classmethod
     def carrying(cls, pack: Pack) -> Self:
         """
-        Reads the newest release the repository has published that carries
-        the tar of `pack`, whole or in pieces, through `gh release view` on
-        each release `listed` names, so a release published without the tar
-        is passed over.
+        Reads the release of the highest version the repository has
+        published that carries the tar of `pack`, whole or in pieces,
+        through `gh release view` on each release `listed` names, so a
+        release published without the tar is passed over, as is each one
+        `reached` reads as later than this code, which a checkout of a tag
+        from 1.2.0 on therefore seeds from that tag's own tar whatever is
+        published after it.
 
         Raises:
             Unseeded: When `gh` cannot read a release, as `gh` sets out,
                       or no release the repository has published carries
                       the tar.
         """
-        for listed in cls.listed():
+        for listed in sorted(
+            filter(attrgetter("reached"), cls.listed()),
+            key     = attrgetter("versioned"),
+            reverse = True
+        ):
             release = cls.tagged(listed.tag)
 
             if release.carries(pack):
@@ -867,6 +902,8 @@ class Release(BaseModel, extra="ignore", frozen=True):
                 "list",
                 "--exclude-drafts",
                 "--exclude-pre-releases",
+                "--limit",
+                "1000",
                 "--json",
                 "publishedAt,tagName"
             )
@@ -879,6 +916,36 @@ class Release(BaseModel, extra="ignore", frozen=True):
         `[project.urls]` names, such as `nucapstone/tidemark`.
         """
         return urlparse(Fetched.addresses()["Repository"]).path.strip("/")
+
+    def restored(self, pack: Pack, root: Path):
+        """
+        Moves each file of the release's tar of `pack`, its manifests among
+        them, to its path below `root`, whichever code wrote the tar and
+        whichever manifest it records, leaving out the `Credit.path` it
+        opens on, as `unpacked` reads it.
+
+        Raises:
+            Unseeded: When the tar cannot be read, as `unpacked` sets out.
+        """
+        with self.unpacked(pack, root) as staged:
+            copytree(
+                staged,
+                root,
+                copy_function = replace,
+                dirs_exist_ok = True,
+                ignore        = ignore_patterns(Credit.path)
+            )
+
+    def served(self, pack: Pack) -> int:
+        """
+        Counts how many times GitHub has served the tar of `pack`, taken
+        from its most served piece, since a whole download reads every piece
+        once.
+        """
+        return max(
+            (self.carried[name].downloads for name in pack.pieces(self.carried)),
+            default = 0
+        )
 
     @classmethod
     def tagged(cls, tag: str) -> Self:

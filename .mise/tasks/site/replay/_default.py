@@ -31,26 +31,12 @@ def replay(tag: str | None = None) -> int:
     names none, and serves the rebuild beside the release's site, where a
     release carries one.
 
-    Prints a failure line and exits 1 before cloning anything where the
-    tag's code carries no `parts.json`, which a replay seeds and checks
-    against, and exits 1 where a step fails.
+    Exits 1 where a step fails.
 
     Args:
         tag: The release to replay, by its tag.
     """
     replayed = Replay(tag=tag)
-
-    if tag is not None and run(
-        ["git", "cat-file", "-e", f"{tag}:src/tidemark/swot/parts.json"],
-        capture_output = True
-    ).returncode:
-        print(
-            f"{tag} predates src/tidemark/swot/parts.json, which a replay seeds "
-            "and checks against, so mise run site:replay replays only a release "
-            "carrying it."
-        )
-        return 1
-
     replayed.prepare()
     stepping = environ | {
         "REPLAYED"     : str(replayed.directory),

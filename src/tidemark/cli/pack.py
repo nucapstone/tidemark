@@ -1,12 +1,18 @@
 """
-Packs what each source's fetch keeps under `data/` into the Zstandard
-tars a release carries for it, in `data/packs/`. The `data:pack` task runs
-`tidemark pack`, which `gha:attach` runs before it puts the tars on the
-week's draft release.
+Packs what each source's fetch keeps under `data/` into the Zstandard tars
+a release carries for it, in `data/packs/`, and writes the Level 3 tar an
+earlier release carries as the modified product every release carries. The
+`data:pack` task runs `tidemark pack`, which `gha:attach` runs before it
+puts the tars on the week's draft release.
 """
+
+from collections.abc import Iterable, Sequence
+from pathlib         import Path
+from shutil          import rmtree
 
 from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
+from tidemark.cli.fetch          import published
 from tidemark.cli.screen         import screen
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.responses   import Responses
@@ -14,7 +20,9 @@ from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.coast      import Coastline
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
-from tidemark.identity.terminal  import Failure, Guide, Item, Sheet, documented, relative
+from tidemark.identity.logs      import pool
+from tidemark.identity.terminal  import Failure, Guide, Item, Screen, Sheet, documented, relative
+from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.releases   import Pack, Packed, Release
 from tidemark.storage.store      import Store
 from tidemark.swot.aviso         import AvisoSubset
@@ -56,7 +64,57 @@ def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     return {each: [holder for holder in held if holder.pack is each] for each in Pack}
 
 
-def pack() -> int:
+def ledgered(
+    each  : Pack,
+    files : int,
+    paths : Sequence[Path],
+    *,
+    kept  : bool = False
+) -> Item:
+    """
+    Writes the ledger's row for the tar of `each`, naming how many `files`
+    it holds and its size in bytes across `paths`, beside how many pieces it
+    takes where it takes more than one and whether a pack `kept` it.
+    """
+    size = f"{sum(path.stat().st_size for path in paths):,} bytes"
+    note = f"{size} in {len(paths)} pieces" if paths[1:] else size
+
+    return Item(
+        count = files,
+        label = each.asset,
+        link  = paths[0],
+        rest  = ("file", f"{note}, kept" if kept else note)
+    )
+
+
+def modified(paths: Iterable[Path], shown: Screen) -> bool:
+    """
+    Reads the Level 3 tar at `paths`, or its pieces, for any part a release
+    would carry as the fetch cut it, as `AvisoSubset.unmodified` reads them,
+    printing a failure line for each.
+
+    Returns:
+        Whether every part holds what `AvisoSubset.added` names.
+    """
+    with shown.waiting("Checking"):
+        lacking = AvisoSubset.unmodified(paths)
+
+    shown.errors.print(
+        *(
+            Failure(
+                item    = name,
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = "a release would carry this part as the fetch cut it",
+                remedy  = "mise run data:pack"
+            )
+            for name in lacking
+        )
+    )
+
+    return not lacking
+
+
+def pack(*, release: str | None = None) -> int:
     """
     Packs the files each source's fetch keeps under `data/` into the
     Zstandard tars a release carries, one for each source and one for each
@@ -85,6 +143,18 @@ def pack() -> int:
     `revisions.json` its fetches wrote, wherever they replaced a range or a
     pass once its source revised it.
 
+    Ahead of packing, it adds to each Level 3 part what the pipeline works
+    out from the pass, which makes the part a Value-Added Product rather
+    than a copy of AVISO's file, leaving every variable the fetch kept as
+    it stood:
+
+    - `correction`, the sum of `mss`, `ocean_tide`, `dac`, and `internal_tide`
+    - `height`, `ssha_unfiltered` plus `correction`, ahead of taking out the
+      load tide the Level 2 Expert file supplies
+    - `gauge_distance`, each sample's distance to the nearest gauge
+    - `coastline_distance`, each sample's distance to the OpenStreetMap
+      coastline, for each sample within reach of a gauge
+
     Each tar opens on `CREDITS.md`, the notice of every source and license
     `licenses.toml` names it under, which no seed moves into `data/`, and
     `NOTICE.md` beside the tars holds the notice of every source whose
@@ -111,7 +181,20 @@ def pack() -> int:
     is written, and closes on the folder it packed into beside the time the
     command took, over a ledger naming each tar, how many files it holds,
     and its size in bytes, beside how many pieces it takes where it takes
-    more than one and `kept` where it kept the tar.
+    more than one and `kept` where it kept the tar. Should the Level 3
+    tar, read back, hold a part lacking what the pipeline adds, it prints a
+    failure line for each and exits 1.
+
+    Under `--release`, it packs nothing under `data/packs/`,
+    and instead writes the Level 3 tar that release carries into
+    `.cache/repacked/<tag>/` as a tar of parts holding those additions,
+    measured from the coastline `data/coast/` holds, keeping that tar's
+    manifest and every variable, so the tag's own code reads the new tar's
+    parts as it read the old tar's.
+
+    Args:
+        release: The release whose Level 3 tar to write again, by its tag or
+                 by a day written as `2026-10-29`.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -119,9 +202,20 @@ def pack() -> int:
         ```bash
         mise run data:pack
         ```
+
+        Write the Level 3 tar release 1.1.0 carries as a modified product:
+
+        ```bash
+        mise run data:pack -- --release 1.1.0
+        ```
     """
-    shown = screen()
-    held  = holders(Catalog.shipped())
+    shown   = screen()
+    catalog = Catalog.shipped()
+
+    if release is not None:
+        return repacked(catalog, release, shown)
+
+    held  = holders(catalog)
     store = Store()
 
     if empty := [
@@ -170,6 +264,13 @@ def pack() -> int:
         shown.errors.print(*failures)
         return 1
 
+    coastline = Coastline.over(catalog)
+    level3    = AvisoSubset.over(catalog)
+
+    if parts := level3.underived(coastline):
+        with shown.waiting("Deriving"), pool() as cores:
+            level3.derive(coastline, cores, parts)
+
     bibliography = Bibliography.shipped()
     packed       = {
         each: Packed(
@@ -209,14 +310,15 @@ def pack() -> int:
                 )
             packed[each].write(store.packs, each)
 
-        size = f"{sum(path.stat().st_size for path in paths):,} bytes"
-        note = f"{size} in {len(paths)} pieces" if paths[1:] else size
+        if each is level3.pack and not modified(paths, shown):
+            return 1
+
         written.append(
-            Item(
-                count = len(files),
-                label = each.asset,
-                link  = paths[0],
-                rest  = ("file", f"{note}, kept" if each in kept else note)
+            ledgered(
+                each  = each,
+                files = len(files),
+                kept  = each in kept,
+                paths = paths
             )
         )
 
@@ -226,6 +328,80 @@ def pack() -> int:
         guide = Guide(read="data/#the-weekly-release"),
         sheet = Sheet.counts(written),
         where = store.packs,
+        word  = "Packed"
+    )
+
+    return 0
+
+
+def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
+    """
+    Writes the Level 3 tar the release `named` names carries
+    into `.cache/repacked/<tag>/` as a tar of parts holding what
+    `AvisoSubset.added` names, measured from the coastline `data/coast/`
+    holds, beside the manifest and the record of revisions the release's own
+    tar holds, under the credits the package declares.
+
+    Returns:
+        The exit status, 1 where `gh` cannot read the release, it carries
+        no whole tar, or the new tar fails `modified`, after a failure line,
+        and 0 otherwise.
+
+    Raises:
+        FileNotFoundError: When `data/coast/` holds no coastline, naming the
+                           task that fetches it.
+    """
+    if (release := published(named, shown)) is None:
+        return 1
+
+    each      = Pack.SWOT_L3_UNSMOOTHED
+    coastline = Coastline.over(catalog)
+    subset    = AvisoSubset.over(catalog)
+    cache     = Store.cache("repacked")
+
+    coastline.held()
+
+    try:
+        with (
+            shown.waiting("Repacking"),
+            release.unpacked(each, cache) as staged,
+            pool() as cores
+        ):
+            directory = subset.unpacked(staged)
+            parts     = sorted(directory.glob("*.nc"))
+            files     = [*Store.records(directory), *parts]
+
+            subset.derive(coastline, cores, parts)
+            rmtree(cache / release.tag, ignore_errors=True)
+
+            paths = each.write(
+                files,
+                credits = subset.credit.text(
+                    each.asset,
+                    Bibliography.shipped(),
+                    Licensing.shipped()
+                ),
+                directory = cache / release.tag,
+                root      = staged
+            )
+    except Unseeded as why:
+        shown.errors.print(
+            Failure(
+                item    = release.tag,
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = str(why),
+                remedy  = "gh release list"
+            )
+        )
+        return 1
+
+    if not modified(paths, shown):
+        return 1
+
+    shown.closed(
+        guide = Guide(read="data/#the-weekly-release"),
+        sheet = Sheet.counts([ledgered(each, len(files), paths)]),
+        where = paths[0].parent,
         word  = "Packed"
     )
 
