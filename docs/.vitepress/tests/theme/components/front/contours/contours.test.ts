@@ -33,6 +33,11 @@ describe('the water at the foot of the splash', () => {
     expect(second!.attributes('stroke')).toBe('var(--tm-toronto-pale)')
   })
 
+  test('sets every line on a declared opacity', async () => {
+    expect((await water()).paths.filter(one => !one.attributes('opacity')!.startsWith('var(--tm-opacity-')))
+      .toStrictEqual([])
+  })
+
   test('draws the resting frame before anything moves, so the water is there on first paint', async () => {
     expect((await water('reduce')).paths.every(one => one.attributes('d')!.startsWith('M'))).toBe(true)
   })

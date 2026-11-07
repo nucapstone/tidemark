@@ -82,9 +82,9 @@ export function arc(index: number): string {
   const { gap, r, size } = CATALOG.ring
   const step             = 360 / GAUGES
   const middle           = size / 2
-  const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2].map(degrees => (degrees - 90) * Math.PI / 180) as [number, number]
-  const at               = (angle: number): string => `${svg.fmt(middle + r * Math.cos(angle))} ${svg.fmt(middle + r * Math.sin(angle))}`
-  return `M${at(from)}A${r} ${r} 0 0 1 ${at(to)}`
+  const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2]
+    .map(degrees => svg.xy(svg.polar([middle, middle], r, degrees - 90)))
+  return `M${from}A${r} ${r} 0 0 1 ${to}`
 }
 /**
  * Every gauge the ERDDAP lists, and every station CO-OPS lists, which the card

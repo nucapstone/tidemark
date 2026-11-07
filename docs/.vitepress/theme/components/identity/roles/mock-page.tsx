@@ -2,6 +2,7 @@ import { flag }       from '@tidemark/kit/drawing'
 import { tv }         from 'tailwind-variants/lite'
 import type { VNode } from 'vue'
 
+import { opacityOf }         from '../../../../lib/shared/drawing/paint.ts'
 import { contoursAt, inkAt } from '../../../../lib/shared/front/contours/contours.ts'
 import { DEPTHS }            from '../../../../lib/shared/front/contours/schemas.ts'
 import * as palette          from '../../../../lib/shared/identity/palette.ts'
@@ -136,7 +137,7 @@ const body = ({ ground, words }: Painter): VNode => {
 function inked(index: number): Record<string, string> {
   const ink = inkAt(index)
   return {
-    opacity     : String(ink.opacity),
+    opacity     : opacityOf(ink.opacity),
     stroke      : palette.swatch(ink.stroke),
     strokeWidth : palette.declared(`stroke-${ink.width}`)
   }

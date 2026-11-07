@@ -275,7 +275,7 @@ export const SETTLING: Settling = {
     dated    : 108,
     height   : 110,
     least    : 260,
-    lit      : { fades: 1.2, flown: 0.55, rest: 0.7, rise: 0.15, waiting: 0.06 },
+    lit      : { fades: 1.2, flown: 0.55, rest: 0.7, rise: 0.15, waiting: 0.1 },
     named    : { cap: 7, far: 23, near: 11 },
     north    : 26,
     nudge    : 4,

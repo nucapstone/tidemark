@@ -61,7 +61,7 @@ describe('the swath’s switches and sliders', () => {
     await toggle.trigger('click')
     const off = [stateOf(widget, 'curve'), widget.find('[data-row="curve"] > div:last-child').attributes('style')]
     await toggle.trigger('click')
-    expect([off, stateOf(widget, 'curve')]).toStrictEqual([['unchecked', expect.stringContaining('opacity: 0.38')], 'checked'])
+    expect([off, stateOf(widget, 'curve')]).toStrictEqual([['unchecked', expect.stringContaining('opacity: var(--tm-opacity-38)')], 'checked'])
   })
 
   test('drain the strips of their tint once every setting is off', async () => {
@@ -73,7 +73,7 @@ describe('the swath’s switches and sliders', () => {
   })
 
   test('hatch only the strips where the shape lowers the water', () => {
-    const hatched = mount(SwathShape).findAll('path[fill^="url("]').map(strip => strip.attributes('style')!.includes('opacity: 1'))
+    const hatched = mount(SwathShape).findAll('path[fill^="url("]').map(strip => strip.classes('opacity-100'))
     expect(hatched).toStrictEqual(STRIPS.get(BUSIEST)!.map(({ km }) => errorAt(km, OPENING) < -0.02))
   })
 

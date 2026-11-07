@@ -1,12 +1,18 @@
-import { PAUSES }                                            from '@tidemark/kit/drawing'
-import { useMotion }                                         from '@tidemark/kit/motion'
-import { noop }                                              from '@vueuse/core'
-import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
-import type { DetachedWindowAPI }                            from 'happy-dom'
-import { onTestFinished, test as base, vi }                  from 'vitest'
-import { effectScope, nextTick }                             from 'vue'
+import { PAUSES }                                                             from '@tidemark/kit/drawing'
+import { useMotion }                                                          from '@tidemark/kit/motion'
+import { noop }                                                               from '@vueuse/core'
+import { DOMWrapper, type VueWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
+import type { DetachedWindowAPI }                                             from 'happy-dom'
+import { onTestFinished, test as base, vi }                                   from 'vitest'
+import { effectScope, nextTick }                                              from 'vue'
 
-import { OCTOBER } from '../../../theme/components/layout/season.ts'
+import { overfineIn } from './markup.ts'
+import { OCTOBER }    from '../../../theme/components/layout/season.ts'
+
+/**
+ * Every coordinate a mounted widget writes past the places a drawing rounds to.
+ */
+export const overfineOn = (widget: VueWrapper): string[] => overfineIn(widget.html())
 
 /**
  * The milliseconds between two frames of the stopped clock, the step at

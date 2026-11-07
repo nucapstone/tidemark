@@ -121,6 +121,21 @@ export function badge(stamping: Stamping, spec: schemas.Disk = schemas.DISK): st
 }
 
 /**
+ * Writes the box a name's row takes as the attributes a `rect` carries.
+ */
+export function rowOf({ row: [x, y, width, height] }: Call): Record<string, string> {
+  return { height: svg.fmt(height), width: svg.fmt(width), x: svg.fmt(x), y: svg.fmt(y) }
+}
+
+/**
+ * Writes where a name stands, at the `size` its column sets, as the attributes
+ * a `text` carries.
+ */
+export function calledAt({ x, y }: Call, size: number): Record<string, string> {
+  return { 'font-size': svg.fixed(size, 2), 'x': svg.fixed(x, 2), 'y': svg.fixed(y, 2) }
+}
+
+/**
  * The column of names laid over the badge on `side` of its plumb line, each
  * set flush to the line with a rule beneath it as wide as its letters run. The
  * names stand one pitch apart, as `rows` names would from the column's top to

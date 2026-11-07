@@ -1,4 +1,5 @@
 import { Reach } from '@tidemark/kit/chrome'
+import { fixed, xy } from '@tidemark/kit/drawing'
 import { useSettled } from '@tidemark/kit/motion'
 import { type ComputedRef, type Ref, type VNode, computed, ref, shallowRef } from 'vue'
 
@@ -45,30 +46,29 @@ export function useCoast(across: ComputedRef<number>, { foot, tall }: { foot: Co
  */
 export function coastOf(coast: Coast, wide: number, painted: (zoom: number) => VNode[]): VNode {
   const { framed, number, pass, picture, reached } = coast
-  const box  = framed.value
-  const zoom = wide / box[2]
+  const zoom = wide / framed.value[2]
+  const box  = framed.value.map(side => fixed(side, 2))
   return (
     <div class={PLATE.frame()}>
       <svg aria-label={`The swath of pass ${number.value} over the coast, tinted by the known shape`} class={['tr', PLATE.drawing()]} height={picture.value} role='img' viewBox={box.join(' ')} width={wide}>
         <rect class='fill-sunken' height={box[3]} width={box[2]} x={box[0]} y={box[1]} />
         {painted(zoom)}
         <path class='tr-land stroke-none' d={RING.shore} />
-        <path class='pen-muted-shown' d={RING.shore} stroke-width={0.6 / zoom} />
+        <path class='pen-muted-shown' d={RING.shore} stroke-width={fixed(0.6 / zoom, 3)} />
         {COVERED.map(one => (
           <g class='group/track cursor-pointer' data-track={one.number} onClick={() => { number.value = one.number }}>
-            <path d={TRACKS.get(one.number)!} fill='none' pointer-events='stroke' stroke='transparent' stroke-width={16 / zoom} />
-            <path class={one.number === number.value ? 'pen-ink' : 'pen-muted-shown dash-dotted group-hover/track:stroke-ink'} d={TRACKS.get(one.number)!} stroke-width={(one.number === number.value ? 2 : 1) / zoom} />
+            <path d={TRACKS.get(one.number)!} fill='none' pointer-events='stroke' stroke='transparent' stroke-width={fixed(16 / zoom, 3)} />
+            <path class={one.number === number.value ? 'pen-ink' : 'pen-muted-shown dash-dotted group-hover/track:stroke-ink'} d={TRACKS.get(one.number)!} stroke-width={fixed((one.number === number.value ? 2 : 1) / zoom, 3)} />
           </g>
         ))}
         {pass.value.seats.map(seat => {
-          const [x, y] = RING.place(seat.place)
           return (
             <g
               class='cursor-pointer'
               data-seat=''
               onPointerenter={() => { reached.hold(seat) }}
               onPointerleave={reached.release}
-              transform={`translate(${x} ${y}) scale(${1 / zoom})`}
+              transform={`translate(${xy(RING.place(seat.place))}) scale(${fixed(1 / zoom, 3)})`}
             >
               <circle fill='none' pointer-events='all' r={11} />
               <g innerHTML={PINS.get(seat.place.station)!} />

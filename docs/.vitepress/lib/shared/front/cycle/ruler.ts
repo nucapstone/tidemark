@@ -1,11 +1,11 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { of }           from '../../drawing/paint.ts'
-import type { Cycle }   from './cycle.ts'
-import type { Flight }  from './flight.ts'
-import type { Moment }  from './frame.ts'
-import type { Network } from './network.ts'
-import * as schemas     from './schemas.ts'
+import { of, opacityOf } from '../../drawing/paint.ts'
+import type { Cycle }    from './cycle.ts'
+import type { Flight }   from './flight.ts'
+import type { Moment }   from './frame.ts'
+import type { Network }  from './network.ts'
+import * as schemas      from './schemas.ts'
 
 /**
  * One pass's pin at one moment, as the attributes of the marks drawing it: the
@@ -92,9 +92,9 @@ export class Ruler {
       return [{
         'class'          : `${of('cycle-burst')} ${flight.hue}`,
         'stroke-opacity' : svg.fixed((1 - share) * svg.smoothstep(share * 6), 3),
-        'cx'             : cx,
-        'cy'             : cy,
-        'r'              : from + grow * svg.easeOut(share)
+        'cx'             : svg.fmt(cx),
+        'cy'             : svg.fmt(cy),
+        'r'              : svg.fmt(from + grow * svg.easeOut(share))
       }]
     })
   }
@@ -139,17 +139,17 @@ export class Ruler {
       return {
         number : flight.number,
         group  : { 'class': flight.hue, 'data-pass': flight.number },
-        stem   : { class: of('cycle-stem'), d: svg.plumb(at, from, to), opacity: svg.fixed(0.35 + 0.65 * shown, 3) },
+        stem   : { class: of('cycle-stem'), d: svg.plumb(at, from, to), opacity: opacityOf((1 + 2 * shown) / 3) },
         dot    : {
           'class'        : of('cycle-pin'),
-          'fill-opacity' : svg.fixed(shown, 3),
-          'cx'           : at,
-          'cy'           : y,
-          'r'            : pin.radius + pin.grow * shown
+          'fill-opacity' : opacityOf(shown),
+          'cx'           : svg.fmt(at),
+          'cy'           : svg.fmt(y),
+          'r'            : svg.fmt(pin.radius + pin.grow * shown)
         },
         word: {
           'class'       : of('cycle-number'),
-          'opacity'     : svg.fixed(0.5 + 0.5 * shown, 3),
+          'opacity'     : opacityOf(0.5 + 0.5 * shown),
           'text-anchor' : 'middle',
           'x'           : svg.fmt(at),
           'y'           : svg.fmt(flight.north ? north - out : south + out + named.cap)

@@ -109,4 +109,4 @@ export function driving(
 export const inkAt = (index: number, spec: schemas.Depths = schemas.DEPTHS): schemas.Ink =>
   index === 0
     ? spec.ink.lead
-    : { ...spec.ink.rest, opacity: spec.ink.rest.opacity - (index - 1) * spec.ink.fade }
+    : { ...spec.ink.rest, opacity: spec.ink.fades[index - 1]! }

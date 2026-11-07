@@ -1,5 +1,5 @@
 import { written }        from '@tidemark/kit/controls'
-import { flag }           from '@tidemark/kit/drawing'
+import { flag, fmt, xy }  from '@tidemark/kit/drawing'
 import { useSettled }     from '@tidemark/kit/motion'
 import { useElementSize } from '@vueuse/core'
 import { tv }             from 'tailwind-variants/lite'
@@ -65,11 +65,13 @@ function drawing(glided: readonly number[], painted: Painted, width: number): VN
       <polyline
         class={PARTS({ scheme }).line()}
         data-line={scheme}
-        points={lines[at]!.points.map(point => `${point.x},${point.y}`).join(' ')}
+        points={lines[at]!.points.map(point => `${fmt(point.x)},${fmt(point.y)}`).join(' ')}
       />
     )),
     ...palette.SCHEMES.flatMap((scheme, at) => points(lines[at]!, painted, scheme)),
-    ...lines.map(({ halo }) => <circle class={PARTS().halo()} cx={halo.x} cy={halo.y} data-halo='' r={halo.r} />),
+    ...lines.map(({ halo }) => (
+      <circle class={PARTS().halo()} cx={fmt(halo.x)} cy={fmt(halo.y)} data-halo='' r={fmt(halo.r)} />
+    )),
     ...palette.SCHEMES.map((scheme, at) =>
       key(lines[at]!.points.at(-1)!, lines[1 - at]!.points.at(-1)!, scheme, width))
   ]
@@ -94,7 +96,13 @@ function frame(width: number): VNode[] {
     />,
     ...Object.entries(palette.CONTRASTS).flatMap(([kind, ratio]) => guide(kind, ratio, width)),
     ...ticks.map(ratio => (
-      <text class={PARTS().tick()} dominant-baseline='central' text-anchor='end' x={inset.left - gap} y={pixel(0, rise(ratio), width).y}>
+      <text
+        class={PARTS().tick()}
+        dominant-baseline='central'
+        text-anchor='end'
+        x={inset.left - gap}
+        y={fmt(pixel(0, rise(ratio), width).y)}
+      >
         {String(ratio)}
       </text>
     )),
@@ -113,8 +121,17 @@ function guide(kind: string, ratio: number, width: number): VNode[] {
   const right          = width - inset.right
   const y              = pixel(0, rise(ratio), width).y
   return [
-    <line class={PARTS().guide()} data-guide='' x1={inset.left} x2={right} y1={y + 0.5} y2={y + 0.5} />,
-    <text class={PARTS().said()} data-said='' text-anchor='end' x={right - gap} y={y - gap}>{`${ratio}:1 ${kind}`}</text>
+    <line
+      class={PARTS().guide()}
+      data-guide=''
+      x1={inset.left}
+      x2={fmt(right)}
+      y1={fmt(y + 0.5)}
+      y2={fmt(y + 0.5)}
+    />,
+    <text class={PARTS().said()} data-said='' text-anchor='end' x={fmt(right - gap)} y={fmt(y - gap)}>
+      {`${ratio}:1 ${kind}`}
+    </text>
   ]
 }
 
@@ -130,7 +147,7 @@ function key(end: Drawn, peer: Drawn, scheme: palette.Scheme, width: number): VN
     : [end.x - placing.back, end.y + (above ? -placing.rise : placing.rise)]
   const parts                        = PARTS({ scheme })
   return (
-    <g class={parts.key()} data-key={scheme} transform={`translate(${x} ${y})`}>
+    <g class={parts.key()} data-key={scheme} transform={`translate(${xy([x, y])})`}>
       <line class={parts.rule()} x1={0} x2={placing.line} y1={0} y2={0} />
       <text
         class={parts.named()}
@@ -157,15 +174,15 @@ function points(line: Line, painted: Painted, scheme: palette.Scheme): VNode[] {
     return (
       <circle
         class={PARTS().point()}
-        cx={point.x}
-        cy={point.y}
+        cx={fmt(point.x)}
+        cy={fmt(point.y)}
         data-hot={flag(token === painted.hot.value)}
         data-point={slot}
         key={`${scheme}-${slot}`}
         onClick={() => { painted.pick(token) }}
         onPointerenter={() => { painted.hot.value = token }}
         onPointerleave={() => { painted.hot.value = undefined }}
-        r={token === painted.hot.value ? WIDGETS.palette.curve.hot : point.r}
+        r={token === painted.hot.value ? WIDGETS.palette.curve.hot : fmt(point.r)}
         style={{
           fill          : palette.swatch(token),
           pointerEvents : slot < ladder.length ? 'auto' : 'none',

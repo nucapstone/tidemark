@@ -127,6 +127,11 @@ describe('the strip in motion', () => {
 })
 
 describe('the strip at rest', () => {
+  it.each(['beam', 'chain', 'lit'] as const)('draws its %s on a declared opacity', name => {
+    const [part] = markup.partsOf(DRAWN, strip.hook(name))
+    expect(markup.attributeOf(part!, 'opacity')).toMatch(/^var\(--tm-opacity-\d+\)$/u)
+  })
+
   it('reaches the same frame by advancing the readings alone as by drawing every moment', () => {
     const held = strip.readings()
     const was  = TIMES.slice(0, -1).reduce((stood, time) => strip.advance(held, time, stood), 0)

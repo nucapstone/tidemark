@@ -32,7 +32,7 @@ function callout(
     { end: face, name: 'd', side: 'below', turn: 1  }
   ] as const
 
-  return svg.el('g', { class: strip.hook('chain'), opacity: chain.shown }, [
+  return svg.el('g', { class: strip.hook('chain'), opacity: paint.opacityOf(chain.shown, 1) }, [
     ...legs.map((leg, index) => svg.el('g', { class: paint.tone(leg.name), ...answering([leg.name]) }, [
       svg.el('path', { class: marked('dotted', leg.side), d: chain[leg.side] }),
       svg.el('path', { class: marked('arrow', `${leg.side}-at`), d: chain[`${leg.side}At`] }),
@@ -55,7 +55,11 @@ function callout(
  * and gathered under the pass's entry.
  */
 const beamOf = (first: strip.Frame): string =>
-  svg.el('g', { class: strip.hook('beam'), 'clip-path': 'url(#tr-sky)', opacity: first.shown }, [
+  svg.el('g', {
+    'class'     : strip.hook('beam'),
+    'clip-path' : 'url(#tr-sky)',
+    'opacity'   : paint.opacityOf(first.shown, 1)
+  }, [
     gathered(['pass'], [
       ...first.wedges.map(d =>
         svg.el('path', { class: marked('swath', 'wedge'), d, fill: paint.filled('beam') })),
@@ -150,7 +154,7 @@ export function heroStrip(
       svg.el('path', { class: marked('depth', 'body'), d: first.body, fill: paint.filled('depth') }),
       beamOf(first),
       svg.el('path', { class: marked('trace', 'trace'), d: first.trace }),
-      svg.el('g', { class: strip.hook('lit'), opacity: first.shown }, [
+      svg.el('g', { class: strip.hook('lit'), opacity: paint.opacityOf(first.shown, 1) }, [
         gathered(['pass'], first.lit.map(d => svg.el('path', { class: marked('edge', 'edge'), d })))
       ]),
       gathered(['place'], first.pins.flatMap((pin, index) => standing(pin, places[index]!, layout))),

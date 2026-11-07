@@ -42,7 +42,7 @@ const PARTS = tv({
  */
 const CARD = {
   '--tm-card-hue' : 'var(--tm-celadon-shown)',
-  'maxWidth'      : 'min(var(--tm-space-368), calc(100vw - var(--tm-space-24)))'
+  'maxWidth'      : 'min(var(--tm-space-368), calc(var(--tm-window) - var(--tm-space-24)))'
 }
 
 /**

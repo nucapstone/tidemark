@@ -1,6 +1,7 @@
-import { clamp, level } from '@tidemark/kit/drawing'
+import { clamp, fmt, formatted, level, plumb } from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
+import { declared } from '../../../../lib/shared/identity/declared.ts'
 import { LOOK } from '../../../shared/drawn.tsx'
 import type { Coast } from './coast.tsx'
 import type { Moves } from './moves.tsx'
@@ -39,11 +40,11 @@ const laneOf = (coast: Coast, { before, switched }: Moves, seat: Seat, wide: num
       onPointerenter={() => { coast.reached.hold(seat) }}
       onPointerleave={coast.reached.release}
     >
-      <rect fill='transparent' height={pitch} width={wide} y={y - pitch / 2} />
-      {lit ? <path class='pen-quiet stroke-1' d={`M4 ${y}H${wide - 4}`} /> : null}
-      <path d={level(y, a, b)} stroke-linecap='round' stroke-width={4} style={{ stroke: before.hue.value, strokeOpacity: 0.55, transition: EASE }} />
-      <circle class='fill-raised stroke-quiet stroke-1' cx={a} cy={y} r={2.5} style={{ transition: EASE }} />
-      <circle cx={b} cy={y} r={lit ? 4 : 3.2} style={{ fill: switched.leadAt(seat.km), transition: EASE }} />
+      <rect {...formatted({ height: pitch, width: wide, y: y - pitch / 2 })} fill='transparent' />
+      {lit ? <path class='pen-quiet stroke-1' d={level(y, 4, wide - 4)} /> : null}
+      <path d={level(y, a, b)} stroke-linecap='round' stroke-width={4} style={{ stroke: before.hue.value, strokeOpacity: declared('opacity-55'), transition: EASE }} />
+      <circle class='fill-raised stroke-quiet stroke-1' cx={fmt(a)} cy={fmt(y)} r={2.5} style={{ transition: EASE }} />
+      <circle cx={fmt(b)} cy={fmt(y)} r={lit ? 4 : 3.2} style={{ fill: switched.leadAt(seat.km), transition: EASE }} />
     </g>
   )
 }
@@ -59,10 +60,10 @@ export function lanesOf(coast: Coast, moves: Moves, wide: number, tall: number):
   return (
     <svg class='tr block overflow-visible' data-lanes='' height={tall} width={wide}>
       <rect class='fill-sunken' height={panel} rx={6} width={wide} />
-      <path class='pen-rule stroke-1' d={`M${wide / 2} 4V${panel - 4}`} />
+      <path class='pen-rule stroke-1' d={plumb(wide / 2, 4, panel - 4)} />
       {moves.pass.value.seats.map((seat, at) => laneOf(coast, moves, seat, wide, pitch, 10 + at * pitch + pitch / 2))}
       <text class={LOOK.label()} text-anchor='start' x={0} y={tall - 5}>Lowers the water</text>
-      <text class={LOOK.label()} text-anchor='middle' x={wide / 2} y={tall - 5}>0</text>
+      <text class={LOOK.label()} text-anchor='middle' x={fmt(wide / 2)} y={tall - 5}>0</text>
       <text class={LOOK.label()} text-anchor='end' x={wide} y={tall - 5}>Raises it</text>
     </svg>
   )

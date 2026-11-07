@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import values                                  from '@tidemark/kit/manifest.json' with { type: 'json' }
 import { type Point, range }                   from '@tidemark/kit/drawing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -69,6 +70,11 @@ describe('the weight the contours carry', () => {
     const drawn = LINES.map(index => contours.inkAt(index).opacity)
     expect(Math.max(...drawn)).toBeLessThanOrEqual(0.4)
     expect(Math.min(...drawn)).toBeGreaterThan(0)
+  })
+
+  it('draws every line at a declared opacity', () => {
+    expect(new Set(LINES.map(index => Math.round(contours.inkAt(index).opacity * 100)))
+      .difference(new Set(values.opacities))).toStrictEqual(new Set())
   })
 
   it('sinks each contour further back than the one above it', () => {

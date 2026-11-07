@@ -46,6 +46,13 @@ describe('the water beneath a role’s page', () => {
     expect(widths).toStrictEqual(contoursAt(0, 0).map((_, index) => palette.declared(`stroke-${inkAt(index).width}`)))
   })
 
+  test('sets each line on a declared opacity', () => {
+    const shown = mount({ render: () => mockPage('page', 'light') }).get('[data-water]').findAll('path')
+      .map(line => line.element.style.getPropertyValue('opacity'))
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown.filter(one => !one.startsWith('var(--tm-opacity-'))).toStrictEqual([])
+  })
+
   test('draws the water from stroke weights the site declares', () => {
     expect(values.strokes).toEqual(expect.arrayContaining([DEPTHS.ink.lead.width, DEPTHS.ink.rest.width]))
   })

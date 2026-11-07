@@ -8,7 +8,7 @@ import { HEIGHTS }                                    from '../../../../lib/shar
 import { median }                                     from '../../../../lib/shared/heights/statistics.ts'
 import { PassHeights }                                from '../../../../theme/components/heights/heights.tsx'
 import { optionsIn, pick, pickedIn, stateOf, stepOn } from '../../../common/harness/controls.ts'
-import { test }                                       from '../../../common/harness/mounting.ts'
+import { overfineOn, test }                           from '../../../common/harness/mounting.ts'
 
 /**
  * The readout's value under `term`.
@@ -52,10 +52,11 @@ describe('the pass heights widget', () => {
   test('draws the grid map and the scatter, a dropped sample outlined once the clipped reduction is picked', async () => {
     const widget = mount(PassHeights)
     expect(widget.findAll('svg[aria-label]')).toHaveLength(2)
-    expect(widget.findAll('.fill-raised')).toHaveLength(0)
+    expect(widget.findAll('[data-dropped]')).toHaveLength(0)
     await pick(optionsIn(widget)[1]!)
     await reducing()
-    expect(widget.findAll('.fill-raised').length).toBeGreaterThan(0)
+    expect(widget.findAll('svg[aria-label]').map(drawing => drawing.find('[data-dropped]').exists()))
+      .toStrictEqual([true, true])
     expect(widget.find('.veil-toronto-shown\\/16').exists()).toBe(true)
   })
 
@@ -119,5 +120,9 @@ describe('the height against distance', () => {
     expect(past.length).toBeGreaterThan(0)
     expect(widget.findAll('path.fill-quiet')).toHaveLength(past.length)
     expect(widget.findAll('[data-interval]')).toHaveLength(4)
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(mount(PassHeights))).toStrictEqual([])
   })
 })

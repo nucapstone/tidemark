@@ -162,7 +162,7 @@ function axes(frame: Frame, radius: number): VNode[] {
           {meters.toFixed(1)}
         </text>
       )),
-    <text class={PARTS.label()} text-anchor='middle' x={(left + right) / 2} y={axis + 36}>
+    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt((left + right) / 2)} y={axis + 36}>
       Height above the ellipsoid, m
     </text>,
     ...svg.range(0, radius, 1000).map(meters => (
@@ -173,13 +173,15 @@ function axes(frame: Frame, radius: number): VNode[] {
     <text
       class={PARTS.label()}
       text-anchor='middle'
-      transform={`rotate(-90 14 ${middle})`}
+      transform={`rotate(-90 14 ${svg.fmt(middle)})`}
       x={14}
-      y={middle}
+      y={svg.fmt(middle)}
     >
       Distance from the gauge
     </text>,
-    <text class={PARTS.label()} text-anchor='end' x={left - 8} y={bins + histogram / 2 + 4}>count</text>
+    <text class={PARTS.label()} text-anchor='end' x={left - 8} y={svg.fmt(bins + histogram / 2 + 4)}>
+      count
+    </text>
   ]
 }
 
@@ -194,7 +196,7 @@ function beads(frame: Frame, usable: readonly pass.Sample[], reduced: pass.Reduc
   const past  = (side: number): number => usable.filter(sample => side < 0 ? sample.height < frame.low : sample.height > frame.high).length
   const arrow = (side: number, at: number): string => {
     const edge = side < 0 ? left + 9 : right - 9
-    return `M${svg.fmt(edge)} ${svg.fmt(at - 3.5)} L${svg.fmt(edge + 6 * side)} ${svg.fmt(at)} L${svg.fmt(edge)} ${svg.fmt(at + 3.5)} Z`
+    return svg.polygon([[edge, at - 3.5], [edge + 6 * side, at], [edge, at + 3.5]])
   }
   const [below, above] = [past(-1), past(1)]
   return [
@@ -208,6 +210,7 @@ function beads(frame: Frame, usable: readonly pass.Sample[], reduced: pass.Reduc
           class={reduced.kept[place] ? PARTS.kept() : PARTS.dropped()}
           cx={svg.fmt(x(sample.height))}
           cy={svg.fmt(y(sample.distance))}
+          data-dropped={svg.flag(!reduced.kept[place])}
           r={HEIGHTS.scatter.bead}
         />
       )),

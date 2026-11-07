@@ -1,3 +1,4 @@
+import * as svg        from '@tidemark/kit/drawing'
 import { range, sort } from 'd3-array'
 
 import { describe, expect, it } from 'vitest'
@@ -59,7 +60,7 @@ const PARTIES = stage.SIDES.flatMap(side => STAGE.membersOf(side))
  */
 function boxOf(staged: stage.Stage, { column }: Layout): Box {
   const across = column === 'wide' ? staged.boxed['--tm-wide-widest']! : ROLL.narrow.box[0]
-  return [across, across / staged.boxed[`--tm-${column}-aspect`]!]
+  return [across, Number(svg.fmt(across / staged.boxed[`--tm-${column}-aspect`]!))]
 }
 
 /**
@@ -119,9 +120,9 @@ describe('where the badge stands', () => {
     'sizes the section’s box as declared beside $partners partners, the authors the longer side or as long',
     ({ staged }) => {
       expect(staged.boxed).toStrictEqual({
-        '--tm-narrow-aspect' : ROLL.narrow.box[0] / ROLL.narrow.box[1],
+        '--tm-narrow-aspect' : Number(svg.fixed(ROLL.narrow.box[0] / ROLL.narrow.box[1], 4)),
         '--tm-narrow-widest' : ROLL.narrow.widest,
-        '--tm-wide-aspect'   : ROLL.wide.box[0] / ROLL.wide.box[1],
+        '--tm-wide-aspect'   : Number(svg.fixed(ROLL.wide.box[0] / ROLL.wide.box[1], 4)),
         '--tm-wide-widest'   : ROLL.wide.box[0]
       })
     })

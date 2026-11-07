@@ -1,6 +1,6 @@
 import { Reach } from '@tidemark/kit/chrome'
 import { Grip } from '@tidemark/kit/controls'
-import { percent } from '@tidemark/kit/drawing'
+import { fmt, formatted, percent } from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref, shallowRef, useId } from 'vue'
 
 import { useColumn } from '../../../shared/drawn.tsx'
@@ -31,7 +31,7 @@ const bytes = (found: boolean): VNode => (
       <span class={PARTS.quiet()}>{`of about ${SEARCH.read.whole} MB, the whole pass`}</span>
     </div>
     <div class={PARTS.bar()}>
-      <span class={PARTS.barFill()} style={{ opacity: found ? 1 : 0, width: percent(SEARCH.read.found / SEARCH.read.whole) }} />
+      <span class={[PARTS.barFill(), found ? 'opacity-100' : 'opacity-0']} style={{ width: percent(SEARCH.read.found / SEARCH.read.whole) }} />
     </div>
   </div>
 )
@@ -46,15 +46,12 @@ const trackOf = (grip: Grip, width: number, swept: number, now: number): VNode =
     <svg {...grip.track} aria-label='The whole search on one grip' class={[PARTS.plate(), PARTS.sweep()]} height={46} width={width}>
       {READS.map((read, at) => (
         <rect
+          {...formatted({ height: 4, width: run * (read.to - read.from) - 3, x: MARGIN + run * read.from + (at ? 1.5 : 0), y: 21 })}
           class={at < now ? 'fill-quiet' : at === now ? read.track : 'fill-rule'}
-          height={4}
-          width={run * (read.to - read.from) - 3}
-          x={MARGIN + run * read.from + (at ? 1.5 : 0)}
-          y={21}
         />
       ))}
       <g {...grip.slider} class={PARTS.sweep()}>
-        <circle class={PARTS.grip()} cx={MARGIN + run * swept} cy={23} r={10} />
+        <circle class={PARTS.grip()} cx={fmt(MARGIN + run * swept)} cy={23} r={10} />
       </g>
     </svg>
   )
@@ -80,14 +77,14 @@ const keyOf = (pointed: Reach<number | null>, now: number): VNode => {
             onPointerleave={pointed.release}
             tabindex={0}
           >
-            <svg aria-hidden='true' class='block duration-settle motion-safe:transition-opacity' height={16} opacity={at === lit ? 1 : 0.4} width={30}>{sample(read.mark)}</svg>
+            <svg aria-hidden='true' class={['block duration-settle motion-safe:transition-opacity', at === lit ? 'opacity-100' : 'opacity-40']} height={16} width={30}>{sample(read.mark)}</svg>
             <span class={['caps duration-settle motion-safe:transition-colors', at === lit ? 'text-ink' : 'text-quiet']}>{read.word}</span>
           </span>
         ))}
       </div>
       <div class='grid'>
         {READS.map((read, at) => (
-          <p class='col-start-1 row-start-1 m-0 text-15/1.5 text-ink duration-settle motion-safe:transition-opacity' style={{ opacity: at === lit ? 1 : 0 }}>{read.rule}</p>
+          <p class={['col-start-1 row-start-1 m-0 text-15/1.5 text-ink duration-settle motion-safe:transition-opacity', at === lit ? 'opacity-100' : 'opacity-0']}>{read.rule}</p>
         ))}
       </div>
     </div>

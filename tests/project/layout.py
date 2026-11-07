@@ -1,12 +1,16 @@
 """
 Pins how the package lays its files out, with each subpackage inside a group
 that `tests/` mirrors, its modules at its top, and every other file in a
-folder named for its kind.
+folder named for its kind, and that `tests/` holds no module at its top
+but `conftest.py`.
 """
 
-from collections import Counter
-from pathlib     import Path
-from pytest      import Config, fixture
+from collections  import Counter
+from common.hooks import ROOT
+from pathlib      import Path
+from pytest       import Config, fixture
+
+TESTS = ROOT / "tests"
 
 
 @fixture(scope="module")
@@ -66,5 +70,13 @@ def test_the_tests_mirror_each_group_and_subpackage(held: list[Path]):
     assert [
         subpackage
         for subpackage in {Path(*path.parts[:2]) for path in held}
-        if not (Path(__file__).parent / subpackage).is_dir()
+        if not (TESTS / subpackage).is_dir()
     ] == []
+
+
+def test_the_top_of_the_tests_holds_conftest_alone():
+    """
+    Asserts that `conftest.py` is the one module at the top of `tests/`, so
+    a test checking the whole project sits in `tests/project/`.
+    """
+    assert [path.name for path in TESTS.glob("*.py")] == ["conftest.py"]

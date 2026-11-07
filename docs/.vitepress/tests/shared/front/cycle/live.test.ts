@@ -89,7 +89,7 @@ describe('the rings the widget keeps', () => {
 
   it.each([
     { chosen: (station: unknown) => station === POINTED.station, name: 'the place pointed at', opacity: undefined },
-    { chosen: (station: unknown) => station !== POINTED.station, name: 'every other place', opacity: fixed(SETTLING.marks.dim, 2) }
+    { chosen: (station: unknown) => station !== POINTED.station, name: 'every other place', opacity: 'var(--tm-opacity-22)' }
   ])('sets $name at opacity $opacity', ({ chosen, opacity }) => {
     const kept = HELD.filter(ring => chosen(ring['data-station']))
     expect(new Set(kept.map(ring => ring.opacity))).toStrictEqual(new Set([opacity]))

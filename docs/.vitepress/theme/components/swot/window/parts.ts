@@ -31,7 +31,7 @@ export const PARTS = tv({
     probeKey : 'pen-quiet stroke-5',
     quiet    : 'text-quiet tabular-nums',
     reading  : 'flex items-baseline justify-between gap-12 text-14 text-ink @max-600:flex-col @max-600:gap-0',
-    ring     : 'pen-quiet stroke-0.75',
+    ring     : 'pen-quiet stroke-0.75 opacity-45',
     sea      : 'fill-sunken',
     swath    : 'veil-muted-shown/10 stroke-none',
     sweep    : 'cursor-ew-resize outline-none',

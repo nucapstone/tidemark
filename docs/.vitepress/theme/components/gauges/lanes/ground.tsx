@@ -1,5 +1,5 @@
-import { flag }       from '@tidemark/kit/drawing'
-import { tv }         from 'tailwind-variants/lite'
+import { flag, fmt } from '@tidemark/kit/drawing'
+import { tv }       from 'tailwind-variants/lite'
 import type { VNode } from 'vue'
 
 import { LANED }        from '../../../../lib/shared/gauges/lanes/icons.ts'
@@ -62,7 +62,7 @@ export function bands(): VNode[] {
       height={PLAN.height - band.inset * 2}
       rx={box.round}
       width={band.half * 2}
-      x={across[where] - band.half}
+      x={fmt(across[where] - band.half)}
       y={band.inset}
     />
   ))

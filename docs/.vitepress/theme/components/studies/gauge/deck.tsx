@@ -60,8 +60,8 @@ export function scene(stage: Stage, down: number, warm: number, rings: Ref<SVGEl
   const beam = (x: number): string => svg.polygon([[x - 4, FACE], [x - flare * 0.6, foot + 8], [x + flare * 0.6, foot + 8], [x + 4, FACE]])
   return (
     <g>
-      <rect class='fill-toronto-shown' height={water - FACE} opacity={(1 - warm) * 0.2} width={across} x={0} y={FACE} />
-      <rect class='fill-october-shown' height={water - FACE} opacity={warm * 0.26} width={across} x={0} y={FACE} />
+      <rect class='fill-toronto-shown' height={water - FACE} style={{ opacity: `calc(${svg.fixed(1 - warm, 2)} * var(--tm-opacity-20))` }} width={across} x={0} y={FACE} />
+      <rect class='fill-october-shown' height={water - FACE} style={{ opacity: `calc(${svg.fixed(warm, 2)} * var(--tm-opacity-26))` }} width={across} x={0} y={FACE} />
       <rect class='veil-toronto-shown/22 stroke-none' height={down - water} width={across} x={0} y={water} />
       <path class='pen-toronto-shown stroke-2' d={svg.level(water, 0, across)} />
       <path class='pen-ink stroke-3' d={svg.level(DECK, 16, across - 16)} stroke-linecap='round' />

@@ -3,13 +3,13 @@ import type { VueWrapper }      from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
-import { Cycle }               from '../../../../../lib/shared/front/cycle/cycle.ts'
-import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
-import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
-import { SCHEDULE }            from '../../../../../lib/shared/schedule/schemas.ts'
-import { PLATE, cycled, mounted } from '../../../../common/front/widget.ts'
-import { asking, clicked, focusing, holding, resizing, test } from '../../../../common/harness/mounting.ts'
+import { Cycle }                                                          from '../../../../../lib/shared/front/cycle/cycle.ts'
+import { CYCLE_SAID, Network }                                            from '../../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }                                                       from '../../../../../lib/shared/front/cycle/schemas.ts'
+import * as schedule                                                      from '../../../../../lib/shared/schedule/schedule.ts'
+import { SCHEDULE }                                                       from '../../../../../lib/shared/schedule/schemas.ts'
+import { PLATE, cycled, mounted }                                         from '../../../../common/front/widget.ts'
+import { asking, clicked, focusing, holding, overfineOn, resizing, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const BAR     = schedule.placeOf('NWLON_8413320')
@@ -252,5 +252,9 @@ describe('the layout the cycle takes from its own width', () => {
     const [plate, side] = widget.element.children
     expect([widget.classes('@container'), plate!.classList.contains('@max-784:col-span-full'), side!.classList.contains('@max-784:col-span-full')])
       .toStrictEqual([true, true, true])
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(overfineOn(cycled().widget)).toStrictEqual([])
   })
 })

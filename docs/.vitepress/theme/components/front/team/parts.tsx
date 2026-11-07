@@ -4,7 +4,7 @@ import { type CSSProperties, type VNode, type VNodeChild } from 'vue'
 import type { Calling }                 from './calling.ts'
 import * as parties                     from './parties.ts'
 import { joined, listed }               from '../../../../lib/shared/common/listed.ts'
-import { column }                       from '../../../../lib/shared/front/team/badge.ts'
+import { calledAt, column, rowOf }      from '../../../../lib/shared/front/team/badge.ts'
 import { face }                         from '../../../../lib/shared/front/team/disk.ts'
 import { legged, transition, turning } from '../../../../lib/shared/front/team/moves.ts'
 import * as stage                       from '../../../../lib/shared/front/team/stage.ts'
@@ -162,19 +162,16 @@ function roster(calling: Calling, side: stage.Side): VNode {
   const name                    = PARTS.name({ dimmed: open !== 'rest' && open !== side })
   const [style, moves]          = placed(calling)
   const names                   = laid.calls.map((call, at) => {
-    const [x, y, width, height] = call.row
     return (
       <g class='group/call' {...calling.call(members[at]!)}>
-        <rect class={PARTS.row()} height={height} width={width} x={x} y={y} />
+        <rect class={PARTS.row()} {...rowOf(call)} />
         <path {...call.rule} />
         <text
           class={name}
-          font-size={laid.size}
           letter-spacing={`${laid.spacing}em`}
           style={{ transition: NAMED }}
           text-anchor={laid.anchor}
-          x={call.x}
-          y={call.y}
+          {...calledAt(call, laid.size)}
         >
           {call.name.toUpperCase()}
         </text>
