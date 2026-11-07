@@ -25,7 +25,6 @@ const NETWORK = ['statcan2021', 'census2024', 'gmri2026', 'usgs1994', 'coops2026
  * `mise draw` and the renderer draw from.
  */
 export const FIGURES: Readonly<Record<string, Figure>> = {
-  error_sources   : { draw: drawings.coastSection },
   measurement_sum : { draw: drawings.measurementChain },
   network_cycle   : { cites: [...NETWORK, 'ryan2009'], draw: networkCycle },
   network_map     : { cites: NETWORK, draw: networkAtRest }

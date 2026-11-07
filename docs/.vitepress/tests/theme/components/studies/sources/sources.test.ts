@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
-import { nextTick }         from 'vue'
+import { h, nextTick }   from 'vue'
 
 import { SHAPES }      from '../../../../../theme/components/studies/sources/shapes.ts'
 import { FourSources } from '../../../../../theme/components/studies/sources/sources.tsx'
@@ -11,20 +11,24 @@ import { test }        from '../../../../common/harness/mounting.ts'
 const NAMES = ['Water moving', 'The satellite', 'The gauge', 'The sensor height']
 
 /**
- * The page's table of the four sources under its title, each cell naming its
- * row, an anchor in the first cell of each row.
+ * The section's table of the four sources, each cell naming its row, an anchor
+ * in the first cell of each row.
  */
-function paged(): void {
-  const rows = NAMES.map((name, at) => `<tr><td>${at + 1}</td><td><a id="r${at}">${name}</a></td><td>shows ${at}</td><td>handles ${at}</td><td>studies ${at}</td></tr>`)
-  document.body.innerHTML = `<div class="vp-doc"><h1>Errors</h1><table><thead><tr><th></th><th>Source</th><th>Shows</th><th>Handles</th><th>Studies</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-}
+const TABLE = [
+  '<thead><tr><th></th><th>Source</th><th>Shows</th><th>Handles</th><th>Studies</th></tr></thead><tbody>',
+  ...NAMES.map((name, at) => `<tr><td>${at + 1}</td><td><a id="r${at}">${name}</a></td><td>shows ${at}</td><td>handles ${at}</td><td>studies ${at}</td></tr>`),
+  '</tbody>'
+].join('')
 
 /**
- * The faders on a page carrying the table.
+ * The faders over the section's words, its table between what stands before it
+ * and after it.
  */
 function shown() {
-  paged()
-  return mount(FourSources, { attachTo: document.body })
+  return mount(FourSources, {
+    attachTo : document.body,
+    slots    : { default: () => [h('p', 'before'), h('table', { innerHTML: TABLE }), h('p', 'after')] }
+  })
 }
 
 describe('the four faders', () => {
@@ -44,7 +48,7 @@ describe('the four faders', () => {
 
   test('copy the table’s cells onto the card without the ids the table keeps', () => {
     const widget = shown()
-    expect(widget.findAll('[id^="r"]')).toHaveLength(0)
+    expect(widget.findAll('figure [id^="r"]')).toHaveLength(0)
   })
 
   test('raise a source as its knob moves, holding it and drawing its share on the chart', async () => {
@@ -62,10 +66,24 @@ describe('the four faders', () => {
     await new DOMWrapper(track).trigger('pointerdown', { button: 0, clientX: 100, pointerId: 1 })
     expect(widget.findAll('[role=slider]')[0]!.attributes('aria-valuetext')).toBe('50 percent of its share')
   })
+})
+
+describe('the faders in their section', () => {
+  test('stand between the section’s words, with the table folded shut beneath them', () => {
+    const widget = shown()
+    const placed = [...widget.element.children].map(child => child.tagName)
+    expect([placed, widget.find('details.tm-values:not([open]) table').exists()])
+      .toStrictEqual([['P', 'FIGURE', 'DETAILS', 'P'], true])
+  })
+
+  test('keep the note that the drawing is illustrative, not measured', () => {
+    expect(shown().find('figure').text()).toContain('Illustrative, not measured.')
+  })
 
   test('draw nothing on the card on a page carrying no table', () => {
     const widget = mount(FourSources, { attachTo: document.body })
     expect(widget.findAll('button').map(tab => tab.text())).toStrictEqual(['', '', '', ''])
+    expect(widget.find('details').exists()).toBe(false)
   })
 })
 

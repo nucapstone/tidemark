@@ -17,122 +17,11 @@ interface Span {
   x      : number
 }
 
-const grounds = (coast: schemas.Coast, spec: schemas.Plate, sea: (x: number) => number) => {
-  const shore = recorder.shoreline(coast, spec.width)
-  const water = svg.sampled(coast.offshore, coast.shoreline, 4, sea)
-  const bed   = shore.filter(([x]) => x <= coast.shoreline)
-  return {
-    body  : svg.polygon([...water, ...bed, [coast.offshore, bed.at(-1)![1]]]),
-    shore : shore,
-    water : water,
-    land  : svg.polygon([
-      ...shore,
-      [coast.offshore, shore.at(-1)![1]],
-      [coast.offshore, spec.height],
-      [spec.width, spec.height]
-    ])
-  }
-}
-
-const heightOf = (coast: schemas.Coast): string[] => {
-  const [face, out] = [schemas.faceOf(coast.deck), coast.sensor + coast.callout.witness]
-  return [
-    marks.witness(coast.sensor, out, face),
-    ...marks.dimension({ from: coast.datum, known: false, to: face, x: out })
-  ]
-}
-
-const knownOf = (coast: schemas.Coast): string => {
-  const { rule } = coast.callout
-  const near     = coast.sensor - coast.standoff
-  const tick     = schemas.ARROW.overrun
-  const d        = [
-    ...[near, coast.sensor].map(x => svg.plumb(x, rule - tick, rule + tick)),
-    svg.level(rule, near, coast.sensor)
-  ]
-  return svg.el('path', { class: paint.of('known'), d: d.join(' ') })
-}
-
 /**
  * A length's letter, set beside the middle of the length it names.
  */
 const named = (name: string, x: number, from: number, to: number): string =>
   svg.words(name, { class: paint.of('serif'), dy: '0.32em', x, y: (from + to) / 2 })
-
-/**
- * Where each numbered pin stands and the mark its leader runs to, every leader
- * the same length and each pin standing clear of the marks around its own.
- */
-const pins = (
-  coast : schemas.Coast,
-  sea   : (x: number) => number
-): Record<paint.Focus, readonly [svg.Point, svg.Point]> => {
-  const { lead, rule, sample, witness } = coast.callout
-  const led = ([x, y]: svg.Point, [across, down]: svg.Point): [svg.Point, svg.Point] => {
-    const step = lead / Math.hypot(across, down)
-    return [[x + across * step, y + down * step], [x, y]]
-  }
-  const middle = coast.sensor - coast.standoff / 2
-  return {
-    gauge     : led([coast.sensor, coast.deck + (schemas.GAUGE.face + schemas.GAUGE.hang) / 2], [-3, -1]),
-    height    : led([coast.sensor + witness, rule], [1, 0]),
-    satellite : led([sample, (coast.datum + sea(sample)) / 2], [-1, 0]),
-    water     : led([middle, rule], [-1, 1])
-  }
-}
-
-const whole = ({ height, width }: schemas.Plate): svg.Box => [0, 0, width, height]
-
-/**
- * The coast in section, where each of four errors enters the comparison. The
- * swath stops short of the shore, which is both truer and what clears the space
- * around the gauge, and the pier runs in to meet the land's shelf.
- */
-export function coastSection(coast: schemas.Coast = schemas.COAST): paint.Drawing {
-  const spec   = schemas.SECTION
-  const sea    = (x: number) => recorder.swell(x, coast)
-  const near   = coast.sensor - coast.standoff
-  const orbit  = [coast.apex, coast.orbit] as svg.Point
-  const pinned = pins(coast, sea)
-
-  const { body, land, shore, water } = grounds(coast, spec, sea)
-
-  const [fade, built, cone, sensor] = marks.gauge({
-    deck  : coast.deck,
-    reach : coast.shoreline + coast.shelf - coast.sensor,
-    water : sea(coast.sensor),
-    x     : coast.sensor
-  })
-
-  return {
-    box   : whole(spec),
-    label : 'A satellite images the sea in two swaths that stop short of a pier, where a sensor '
-          + 'reads the distance down to the same water, with the water’s height drawn solid and '
-          + 'the sensor’s height dashed from a datum',
-    marks : [
-      ...recorder.staff(coast.datum, spec),
-      svg.el('path', { class: paint.of('sea'), d: body }),
-      svg.el('path', { class: paint.of('land'), d: land }),
-      ...marks.swath(orbit, sea, coast, near),
-      svg.el('path', { class: paint.of('ground'), d: svg.trail(shore) }),
-      svg.el('path', { class: paint.of('trace'), d: svg.trail(water) }),
-      svg.el('path', { class: paint.of('datum'), d: svg.level(coast.datum, coast.offshore, spec.width) }),
-      fade!,
-      built!,
-      cone!,
-      sensor!,
-      marks.craft(orbit),
-      svg.el('g', { class: paint.tone('h') }, marks.dimension({
-        from : coast.datum,
-        to   : sea(coast.callout.sample),
-        x    : coast.callout.sample
-      })),
-      knownOf(coast),
-      ...heightOf(coast),
-      ...paint.FOCUSES.map((name, at) => marks.pip(at + 1, ...pinned[name]))
-    ]
-  }
-}
 
 /**
  * The three lengths the comparison rests on, stacked on one vertical so the sum
@@ -175,7 +64,7 @@ export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Dr
   }
 
   return {
-    box   : whole(chain),
+    box   : [0, 0, chain.width, chain.height],
     label : 'A satellite above a stretch of water and a sensor on a dock, with the water’s height '
           + 'and the sensor’s reading stacked beside the dashed height the two of them add up to',
     marks : [

@@ -200,44 +200,23 @@ export function key(mark: Swatch): string {
 }
 
 /**
- * A number beside the mark it names, on its own paper so no stroke runs under
- * the digit.
- *
- * Args:
- *   number : Which source the number stands for.
- *   at     : Where the number sits.
- *   to     : The mark its leader runs to.
- */
-export function pip(number: number, at: svg.Point, to: svg.Point): string {
-  return svg.el('g', { class: 'tr-pip' }, [
-    ...(['lead-edge', 'lead'] as const).flatMap(mark => [
-      svg.el('line', { class: paint.of(mark), x1: at[0], x2: to[0], y1: at[1], y2: to[1] }),
-      svg.circle(to, 1.25, { class: paint.of(mark) })
-    ]),
-    svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
-  ])
-}
-
-/**
  * The two swaths the satellite reads through, opening from just under the craft
  * onto the water with the gap at nadir between them, and the strip each one
  * lands on.
  *
  * Args:
- *   at    : Where the craft sits, which the beam leaves a fixed drop below.
- *   limit : The furthest a swath reaches, for a shore that cuts one short.
+ *   at : Where the craft sits, which the beam leaves a fixed drop below.
  */
 export function swath(
-  at    : svg.Point,
-  sea   : (x: number) => number,
-  spec  : schemas.Swath,
-  limit : number = Infinity
+  at   : svg.Point,
+  sea  : (x: number) => number,
+  spec : schemas.Swath
 ): string[] {
   const [apex, rise] = at
   const crown        = rise + CROWN
   return [
     svg.el('defs', {}, [beamWash(crown, sea(apex))]),
-    ...swaths(apex, crown, spec, sea, limit).flatMap(({ edge, wedge }) => [
+    ...swaths(apex, crown, spec, sea).flatMap(({ edge, wedge }) => [
       svg.el('path', { class: paint.of('swath'), d: wedge, fill: paint.filled('beam') }),
       svg.el('path', { class: paint.of('footprint'), d: svg.trail(edge) })
     ])
@@ -251,19 +230,17 @@ export function swath(
  *
  * Args:
  *   crown : The height the beam leaves, a fixed drop under the craft.
- *   limit : The furthest a swath reaches, for a shore that cuts one short.
  */
 export function swaths(
   apex  : number,
   crown : number,
   spec  : schemas.Swath,
-  sea   : (x: number) => number,
-  limit : number = Infinity
+  sea   : (x: number) => number
 ): { edge: svg.Point[], wedge: string }[] {
   const { nadir, reach } = spec
   const spans            = [
     [-1, apex - nadir - reach, apex - nadir],
-    [1, apex + nadir, Math.min(apex + nadir + reach, limit)]
+    [1, apex + nadir, apex + nadir + reach]
   ] as const
   return spans.map(([side, from, to]) => {
     const edge = svg.sampled(from, to, 4, sea)

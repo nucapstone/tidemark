@@ -1,10 +1,10 @@
-import { type ShallowRef, onMounted, shallowRef } from 'vue'
+import { type Ref, type ShallowRef, onMounted, shallowRef } from 'vue'
 
 import { FOCUSES, type Focus } from '../../../../lib/shared/drawing/paint.ts'
 
 /**
- * One row of the page's table, the source and what its other cells hold as the
- * page renders them, read from the table itself, so the words stay
+ * One row of the section's table, the source and what its other cells hold as
+ * the page renders them, read from the table itself, so the words stay
  * declared once.
  */
 export interface Row {
@@ -16,7 +16,7 @@ export interface Row {
 }
 
 /**
- * A cell's markup with every id taken out, since the table on the page keeps
+ * A cell's markup with every id taken out, since the table folded beneath keeps
  * its own.
  */
 function bare(cell: Element | undefined): string {
@@ -26,7 +26,7 @@ function bare(cell: Element | undefined): string {
 }
 
 /**
- * What the page's table says over its columns, read with its rows.
+ * What the section's table says over its columns, read with its rows.
  */
 interface Columns {
   handles : string
@@ -42,12 +42,13 @@ export interface Table {
 const NOTHING: Table = { columns: { handles: '', shows: '', studies: '' }, rows: [] }
 
 /**
- * The rows of the page's first table, in the order the drawing numbers them.
+ * The rows of the table `section` holds, in the order `FOCUSES` lists the
+ * sources.
  */
-export function useTable(): ShallowRef<Table> {
+export function useTable(section: Readonly<Ref<HTMLElement | undefined>>): ShallowRef<Table> {
   const table = shallowRef(NOTHING)
   onMounted(() => {
-    const found = document.querySelector('.vp-doc h1 ~ table')
+    const found = section.value?.querySelector('table')
     if (!found) return
     const [, , shows, handles, studies] = [...found.querySelectorAll('thead th')].map(cell => cell.textContent)
     table.value = {

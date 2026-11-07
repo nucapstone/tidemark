@@ -2,8 +2,8 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { PassAveraging } from '../../../../../theme/components/studies/averaging/averaging.tsx'
-import { test }          from '../../../../common/harness/mounting.ts'
+import { PassAveraging }    from '../../../../../theme/components/studies/averaging/averaging.tsx'
+import { resizing, test } from '../../../../common/harness/mounting.ts'
 
 /** How tall the offset's bracket stands in pixels, negative above the level, with every pass counted. */
 const BRACKET = -42.879
@@ -66,6 +66,13 @@ describe('the scatter and the offset as the passes count', () => {
     const { slider, widget } = shown()
     await Promise.all(Array.from({ length: 8 }, () => slider.trigger('keydown', { key: 'ArrowRight' })))
     expect([slider.attributes('aria-valuetext'), scaled(widget)[0]]).toStrictEqual(['4 passes', expect.stringContaining('scaleY(0.5)')])
+  })
+
+  test('the scatter’s band closes to no width in a column too narrow to draw it', async () => {
+    const resize = resizing()
+    const { widget } = shown()
+    await resize(96)
+    expect(widget.find('rect').attributes('width')).toBe('0')
   })
 
   test('the offset’s bracket stays on the gauge’s level at every count, about the 40 pixels of the offset once every pass is in', async () => {

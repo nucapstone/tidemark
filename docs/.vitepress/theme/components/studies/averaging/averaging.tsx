@@ -81,7 +81,7 @@ const passesOf = (scene: Scene, aim: number, span: number, count: number, was: n
  */
 const drawingOf = (scene: Scene, count: number, was: number, sea: string): VNode[] => {
   const { left, level, right } = scene
-  const end     = right - ROOM.right
+  const end     = Math.max(left, right - ROOM.right)
   const aim     = level - OFFSET
   const average = averageOf(scene, aim, count)
   const share   = leftOf(count)

@@ -227,7 +227,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
   establish       : () => <loaded.EstablishZ />,
   faces           : ({ words }) => <Faces>{{ default: words }}</Faces>,
-  'four-sources'  : () => <FourSources />,
+  'four-sources'  : ({ words }) => <FourSources>{{ default: words }}</FourSources>,
   flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
   graph           : () => <loaded.AnalysisGraph />,
   held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,

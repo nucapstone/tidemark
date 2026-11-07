@@ -2,11 +2,7 @@
 
 A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, as [The Height From Orbit](../background/network.md#the-height-from-orbit) sets out, and checks each pass against the [anchors](../data/stations.md#anchors-and-targets), meaning [NOAA's stations](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings, and this page sets the four side by side as published studies measured and handled them, none of it a *Tidemark* result.
 
-One schematic holds all four, numbered as the table below numbers them, and it is illustrative, not measured. [`mise draw`](../reproduce/tasks.md#site) writes it from its module.
-
-![A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water. The water’s height is drawn solid and the sensor’s height dashed from a datum, numbered 1 to 4 where each error in the table below enters.](../figures/error_sources.svg)
-
-Each row of the table links the page that takes its source in full.
+One table holds all four, and each of its rows links the page that takes its source in full.
 
 | **#** | **Error Source** | **How It Shows Up in the Data** | **How Studies Handle It** | **Studies** |
 |---|---|---|---|---|
@@ -17,19 +13,19 @@ Each row of the table links the page that takes its source in full.
 
 ## One Study's Budget
 
-Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing most figures from earlier work, and their list falls into the same four rows[^lichtman2025]. The gauge's own scatter is the one row it leaves out.
+Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing most figures from earlier work, and their list falls under the same four sources[^lichtman2025]. The gauge's own scatter is the one source it leaves out.
 
-| **Source** | **Their Estimate** | **Row** |
+| **Source** | **Their Estimate** | **Falls Under** |
 |---|---|---|
-| The satellite's orbit | *About 1 cm* | 2 |
-| Residual error in the spacecraft's roll, the length of its antenna mast, and the drift between its two radar channels | *A few cm* | 2 |
-| The dry and wet troposphere corrections | *A few cm to tens of cm* | 2 |
-| Currents and waves moving the water during the measurement | *Under 1 cm* | 2 |
-| The leveling of each gauge and the motion of the structure it stands on | *0.1 m* | 3 |
-| The EGM2008 geoid that both series are moved onto | *5 to 10 cm* | 3 |
-| Land moving under the gauges | *About 1 cm over ten years* | 3 |
-| Shallow water, waves, wind, tides trapped against the coast, intertidal flats, and river outflow | *Up to tens of cm* | 4 |
-| The sea state bias correction, from an algorithm not tuned to the coast | *A few cm, since the waves there are small* | 4 |
+| The satellite's orbit | *About 1 cm* | The satellite's measurement |
+| Residual error in the spacecraft's roll, the length of its antenna mast, and the drift between its two radar channels | *A few cm* | The satellite's measurement |
+| The dry and wet troposphere corrections | *A few cm to tens of cm* | The satellite's measurement |
+| Currents and waves moving the water during the measurement | *Under 1 cm* | The satellite's measurement |
+| The leveling of each gauge and the motion of the structure it stands on | *0.1 m* | The sensor's installed height |
+| The EGM2008 geoid that both series are moved onto | *5 to 10 cm* | The sensor's installed height |
+| Land moving under the gauges | *About 1 cm over ten years* | The sensor's installed height |
+| Shallow water, waves, wind, tides trapped against the coast, intertidal flats, and river outflow | *Up to tens of cm* | Water moving between the readings |
+| The sea state bias correction, from an algorithm not tuned to the coast | *A few cm, since the waves there are small* | Water moving between the readings |
 
 ## Taking the Sources Together
 

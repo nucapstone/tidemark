@@ -45,7 +45,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('studies', 'errors')]: [
-    { after: 'The Four Error Sources',      draw: 'four-sources' },
+    { after: 'The Four Error Sources',      draw: 'four-sources', wraps: true },
     { after: 'Taking the Sources Together', draw: 'averaging'    }
   ],
 

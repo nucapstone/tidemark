@@ -758,16 +758,6 @@
 
 @utility tr-lanterns { @apply hidden october:inline; }
 
-@utility tr-lead {
-  @apply pen-ink stroke-1;
-  stroke-opacity: var(--tm-opacity-85);
-}
-
-@utility tr-lead-edge {
-  @apply pen-faint stroke-2;
-  stroke-opacity: var(--tm-opacity-20);
-}
-
 @utility tr-leader {
   @apply pen-deep stroke-0.75;
   stroke-opacity: var(--tm-opacity-75);

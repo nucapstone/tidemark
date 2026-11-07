@@ -23,7 +23,7 @@ const root = (src: string, alt: string): markup.Held['node'] =>
 
 describe('drawing each figure into the page that embeds it', () => {
   it('draws the figure itself where a page names one', () => {
-    const drawn = root('../figures/error_sources.svg', 'All four sources')
+    const drawn = root('../figures/measurement_sum.svg', 'The measurement chain')
     expect(drawn.tag).toBe('svg')
     expect(markup.classesOf(drawn)).toStrictEqual([PLATE_MARK, 'tr'])
   })
@@ -41,7 +41,7 @@ describe('drawing each figure into the page that embeds it', () => {
   })
 
   it('carries no stylesheet of its own, since the site serves the one that paints it', () => {
-    const drawn = render('../figures/error_sources.svg', 'All four sources')
+    const drawn = render('../figures/measurement_sum.svg', 'The measurement chain')
     expect(markup.elementsIn(drawn).map(one => one.node.tag)).not.toContain('style')
   })
 
@@ -52,8 +52,8 @@ describe('drawing each figure into the page that embeds it', () => {
   })
 
   it('keeps the drawing its own label where the page supplies none', () => {
-    expect(markup.attributeOf(root('../figures/error_sources.svg', ''), 'aria-label'))
-      .toContain('A satellite images')
+    expect(markup.attributeOf(root('../figures/measurement_sum.svg', ''), 'aria-label'))
+      .toContain('A satellite above')
   })
 
   it('leaves an image naming no drawing to the rule it wrapped', () => {
