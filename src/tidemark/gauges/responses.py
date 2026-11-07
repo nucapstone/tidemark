@@ -27,8 +27,8 @@ class Responses(Request):
     The answers the catalog's services gave its last rebuild, as a `Tape`
     keeps them.
 
-    `hosts` keeps the answers of each service whose terms `credit` quotes,
-    so an answer from any other service stays out of the tar.
+    `hosts` keeps the answers of each service `licenses.toml` lists the tar
+    under, so an answer from any other service stays out of the tar.
     """
 
     credit: ClassVar[Credit] = Credit(

@@ -68,6 +68,6 @@ The licenses are MIT, OFL-1.1, [ODbL-1.0](https://opendatacommons.org/licenses/o
 
 <!-- /tidemark-licenses -->
 
-Every notice stands in full on **[Credits](https://tidemark.fyi/data/#credits)**, and the citation is in `CITATION.cff`.
+Each data source's notice stands in full on **[Credits](https://tidemark.fyi/data/#credits)**, and the citation is in `CITATION.cff`.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

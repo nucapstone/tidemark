@@ -192,7 +192,7 @@ class DataSource(Covering):
         )
         return " ".join(
             [
-                f"- **{self.name}**[^{key}], {self.producer}",
+                f"- **{self.name}**[^{key}]. {self.producer}",
                 *(f"*{each}*" for each in filter(None, [self.acknowledgment])),
                 *([located] if self.established else [])
             ]

@@ -429,19 +429,45 @@ def test_each_page_reading_the_coastline_links_the_command_making_it(
     ).read_text()
 
 
+@mark.parametrize(
+    "key",
+    [
+        key
+        for key, source in Licensing.shipped().sources.items()
+        if source.acknowledgment
+    ]
+)
+def test_each_source_s_acknowledgment_stands_in_the_data_page_s_credits(
+    key     : str,
+    shipped : Licensing
+):
+    """
+    Asserts that the data page's credits carry the acknowledgment of each
+    source whose terms ask one.
+    """
+    assert shipped.sources[key].acknowledgment in shipped.credits
+
+
 def test_each_tar_carries_the_notice_of_every_source_it_holds(
     references : Bibliography,
     shipped    : Licensing
 ):
     """
-    Asserts that the site's sections include Statistics Canada's notice, and
-    that the coast tar's carry the Open Database License's address.
+    Asserts that the coast tar's sections carry the Open Database License's
+    address.
     """
-    site  = "\n".join(shipped.notices(Release.site, references))
     coast = "\n".join(shipped.notices(Pack.COAST.asset, references))
 
-    assert shipped.sources["statcan2021"].acknowledgment in site
     assert shipped.licenses["ODbL-1.0"].address in coast
+
+
+@mark.parametrize("pack", [*Pack])
+def test_each_tar_falls_under_a_source(pack: Pack, shipped: Licensing):
+    """
+    Asserts that the declaration lists a source under each tar, which
+    `tidemark pack` refuses a tar for lacking.
+    """
+    assert shipped.holding(pack.asset)
 
 
 def test_the_attribution_names_each_license_above_the_sources_by_what_each_provides(
@@ -481,10 +507,10 @@ def test_the_credits_set_every_source_s_notice_in_the_order_of_its_key(
     each passage quoted where it has them.
     """
     assert declared.credits.splitlines() == [
-        "- **AVISO**[^aviso2024], AVISO makes them. *Credit: AVISO.* The terms are at "
+        "- **AVISO**[^aviso2024]. AVISO makes them. *Credit: AVISO.* The terms are at "
         "<https://example.org/aviso>.",
-        "- **Unknown**[^coops2026], Someone makes them.",
-        "- **USGS**[^usgs1994], USGS makes them. *Credit: USGS.* The terms at "
+        "- **Unknown**[^coops2026]. Someone makes them.",
+        "- **USGS**[^usgs1994]. USGS makes them. *Credit: USGS.* The terms at "
         '<https://example.org/usgs> read, in part, *"Public domain."*'
     ]
 
