@@ -135,6 +135,22 @@ Empty `data/` of everything but the files the stakeholder shared by hand and the
 mise run data:clean
 ```
 
+### `tidemark downloads`
+
+Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.
+
+```console
+tidemark downloads
+```
+
+It takes no options.
+
+Print the record of each release's Level 3 tar:
+
+```bash
+mise run data:downloads
+```
+
 ### `tidemark excerpt`
 
 Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.
@@ -329,7 +345,7 @@ Closes each file it fetched on the folder it fetched into beside the time the co
 
 An answer of no at the prompt fetches nothing and exits 0.
 
-Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256, which is how a replay seeds a clone of a tag. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
+Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256. A tar recording another manifest, as an earlier release's does, takes the whole directory under that manifest, at the path this code reads, and no part is checked. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
 
 ```console
 tidemark fetch swot [OPTIONS] [ARGS...]
@@ -519,22 +535,39 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 
 The directory of each gauge and of each SWOT file travels with the `revisions.json` its fetches wrote, wherever they replaced a range or a pass once its source revised it.
 
+Ahead of packing, it adds to each Level 3 part what the pipeline works out from the pass, which makes the part a Value-Added Product rather than a copy of AVISO's file, leaving every variable the fetch kept as it stood:
+
+- `correction`, the sum of `mss`, `ocean_tide`, `dac`, and `internal_tide`
+- `height`, `ssha_unfiltered` plus `correction`, ahead of taking out the load tide the Level 2 Expert file supplies
+- `gauge_distance`, each sample's distance to the nearest gauge
+- `coastline_distance`, each sample's distance to the OpenStreetMap coastline, for each sample within reach of a gauge
+
 Each tar opens on `CREDITS.md`, the notice of every source and license `licenses.toml` names it under, which no seed moves into `data/`, and `NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
 Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, meaning the fingerprint of each record whose files it holds, the text of its credits, the digest of the code writing it, and the version of zstd. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
 
-Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar.
+Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
+
+Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so the tag's own code reads the new tar's parts as it read the old tar's.
 
 ```console
-tidemark pack
+tidemark pack [OPTIONS]
 ```
 
-It takes no options.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--release` | Text | Optional | *The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`* |
 
 Pack every source's files into `data/packs/`:
 
 ```bash
 mise run data:pack
+```
+
+Write the Level 3 tar release 1.1.0 carries as a modified product:
+
+```bash
+mise run data:pack -- --release 1.1.0
 ```
 
 ### `tidemark present`
@@ -650,6 +683,12 @@ mise run data:schedule -- --check
 ```
 
 <!-- /tidemark-commands -->
+
+<!-- tidemark-offer -->
+
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+
+<!-- /tidemark-offer -->
 
 [^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
 

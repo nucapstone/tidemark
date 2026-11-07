@@ -12,6 +12,7 @@ from re       import M, findall, search
 from tidemark.citations.licenses import Family, Holder, License, Licensing
 from tidemark.citations.schemas  import Bibliography
 from tidemark.storage.releases   import Pack, Release
+from tidemark.swot.aviso         import AvisoSubset
 
 TEXT = """[licenses.MIT]
 asks           = "Keep the notice."
@@ -461,15 +462,6 @@ def test_each_tar_carries_the_notice_of_every_source_it_holds(
     assert shipped.licenses["ODbL-1.0"].address in coast
 
 
-@mark.parametrize("pack", [*Pack])
-def test_each_tar_falls_under_a_source(pack: Pack, shipped: Licensing):
-    """
-    Asserts that the declaration lists a source under each tar, which
-    `tidemark pack` refuses a tar for lacking.
-    """
-    assert shipped.holding(pack.asset)
-
-
 def test_the_attribution_names_each_license_above_the_sources_by_what_each_provides(
     declared: Licensing
 ):
@@ -483,6 +475,15 @@ def test_the_attribution_names_each_license_above_the_sources_by_what_each_provi
         "- Water levels come from [USGS](https://example.org/usgs) and Unknown.",
         "- Heights come from [AVISO](https://example.org/aviso)."
     ]
+
+
+@mark.parametrize("pack", [*Pack])
+def test_each_tar_falls_under_a_source(pack: Pack, shipped: Licensing):
+    """
+    Asserts that the declaration lists a source under each tar, which
+    `tidemark pack` refuses a tar for lacking.
+    """
+    assert shipped.holding(pack.asset)
 
 
 def test_the_catalog_tar_falls_under_each_service_whose_answers_it_holds(
@@ -525,6 +526,31 @@ def test_the_expression_names_each_license_covering_a_shipped_file(declared: Lic
     assert declared.expression(["data/a.svg", "src/a.py"]) == "MIT AND BY"
     assert declared.texts(["src/a.py"]) == ["LICENSE.md"]
     assert declared.code == "MIT"
+
+
+def test_the_level_3_tar_carries_each_modification_beside_the_coastline_s_license(
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that the Level 3 tar falls under the AVISO License and the Open
+    Database License, and that its sections state each variable a pack adds
+    beside the share-alike terms over `coastline_distance`, as the data
+    page's credits and the release's notice do.
+    """
+    asset    = Pack.SWOT_L3_UNSMOOTHED.asset
+    sections = "\n".join(shipped.notices(asset, references))
+
+    assert [*shipped.holding(asset)] == ["aviso2024", "osm2026"]
+    assert shipped.licenses["ODbL-1.0"].carries(asset)
+
+    for written in (sections, shipped.credits, shipped.notice(references)):
+        assert shipped.sources["aviso2024"].modified in written
+        assert "Open Database License" in written
+        assert "under the same license" in written
+        assert all(f"`{name}`" in written for name in AvisoSubset.added)
+
+    assert shipped.licenses["ODbL-1.0"].address in sections
 
 
 def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):

@@ -7,9 +7,11 @@ with every command answered by `pytest-subprocess`, so no test reaches
 GitHub or clones anything.
 """
 
-from common.releases   import viewed
+from common.releases   import Releasing, tarred, viewed
+from datetime          import UTC, datetime
 from json              import dumps, loads
 from pathlib           import Path
+from polars            import DataFrame
 from pytest            import CaptureFixture, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 from shlex             import join
@@ -250,38 +252,155 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
     }
 
 
+@mark.usefixtures("data")
+def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
+    capsys   : CaptureFixture[str],
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a replay of a tag moves each file of every tar its release
+    carries beneath the clone's `data/`, under whichever manifest it records
+    and through no command of the tag's own.
+    """
+    root   = tmp_path / "root"
+    folder = root / "gauges" / "noaa"
+    folder.mkdir(parents=True)
+    Store.manifest(folder).write_text('{"recorded": "by the tag"}')
+    (root / "swot").mkdir()
+    (root / "swot" / "pass.nc").write_bytes(b"part")
+
+    released(
+        carried = {
+            Pack.COOPS              : tarred(
+                Pack.COOPS,
+                folder,
+                directory = tmp_path / "tars",
+                root      = root
+            ),
+            Pack.SWOT_L3_UNSMOOTHED : tarred(
+                Pack.SWOT_L3_UNSMOOTHED,
+                root / "swot",
+                directory = tmp_path / "tars",
+                root      = root
+            )
+        }
+    )
+    replay = Replay(tag="0.4.0")
+
+    assert replay.seed() == 0
+
+    data = replay.clone.path / "data"
+
+    assert Store.manifest(data / "gauges" / "noaa").read_text() == (
+        '{"recorded": "by the tag"}'
+    )
+    assert (data / "swot" / "pass.nc").read_bytes() == b"part"
+    assert not any(call[:2] == ["mise", "run"] for call in released.calls)
+    assert "Seeded coops.tar.zst from release 0.4.0" in capsys.readouterr().out
+
+
 @mark.parametrize(
-    "tag, failing, fetched",
+    "recorded, kept",
     [
-        param("1.1.0", None, ["swot", "gauges"], id="seeded"),
-        param("1.1.0", "swot", ["swot"], id="swot failing"),
-        param(None, None, [], id="working tree")
+        param(False, ["20261010T000000"], id="no record of parts"),
+        param(True, ["20261010T000000", "20261011T000000"], id="a record of parts")
     ]
 )
 @mark.usefixtures("data")
-def test_a_replay_seeds_its_clone_through_the_tag_s_own_fetches(
-    failing : str | None,
-    fetched : list[str],
-    fp      : FakeProcess,
-    tag     : str | None
+def test_a_tag_holding_no_record_of_parts_drops_each_part_past_its_schedule(
+    kept     : list[str],
+    recorded : bool
 ):
     """
-    Asserts that a replay of a tag seeds its clone through the tag's own
-    fetches under `--release`, stopping at the first that fails with its
-    status, and that a replay of the working tree seeds nothing.
+    Asserts that a replay of a tag holding no `parts.json` drops each
+    Level 2 part of a pass beginning after the last pass its schedule saw,
+    whichever directory the tag keeps them in, and that a tag holding it
+    drops none.
     """
-    for source in ("swot", "gauges"):
-        fp.register(
-            ["mise", "run", f"data:fetch:{source}", "--", "--release", fp.any()],
-            returncode = 3 * (source == failing)
-        )
+    replay  = Replay(tag="1.1.0")
+    shipped = replay.clone.path / "src" / "tidemark" / "swot"
+    shipped.mkdir(parents=True)
+    DataFrame(
+        {
+            "seen" : [True, False],
+            "time" : [
+                datetime(2026, 10, 10, 6, tzinfo=UTC),
+                datetime(2026, 10, 31, 6, tzinfo=UTC)
+            ]
+        }
+    ).write_parquet(shipped / "looks.parquet")
+    if recorded:
+        (shipped / "parts.json").write_text("{}")
+    folder = replay.clone.path / "data" / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    folder.mkdir(parents=True)
+    for began in ("20261010T000000", "20261011T000000"):
+        (
+            folder / f"SWOT_L2_LR_SSH_Expert_057_009_{began}_{began}_PGD0_01.nc"
+        ).write_bytes(b"part")
 
-    status = Replay(tag=tag).seed()
+    replay.trim()
 
-    assert (status, [call[2].removeprefix("data:fetch:") for call in fp.calls]) == (
-        3 * (failing is not None),
-        fetched
+    assert sorted(path.name.split("_")[7] for path in folder.iterdir()) == kept
+
+
+@mark.usefixtures("data")
+def test_a_replay_writes_the_samples_table_of_a_tag_whose_fetch_alone_writes_it(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that a replay of a tag `tabled` names runs the tag's own code
+    once the tars move in, and exits with its status.
+    """
+    root   = tmp_path / "root"
+    folder = root / "gauges"
+    folder.mkdir(parents=True)
+    Store.manifest(folder).write_text("{}")
+    released(
+        carried = {
+            Pack.COOPS: tarred(
+                Pack.COOPS,
+                folder,
+                directory = tmp_path / "tars",
+                root      = root
+            )
+        }
     )
+    monkeypatch.setattr(Replay, "tabled", {"0.4.0": "written"})
+    monkeypatch.setattr(Replay, "trim", lambda self: None)
+    released.fp.register(
+        ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", "written"],
+        returncode = 3
+    )
+
+    assert Replay(tag="0.4.0").seed() == 3
+
+
+@mark.usefixtures("data")
+def test_a_replay_of_a_release_it_cannot_read_exits_1_naming_why(
+    capsys   : CaptureFixture[str],
+    released : Releasing
+):
+    """
+    Asserts that a replay of a tag `gh` cannot read fails on a line naming
+    the tag and why, seeding nothing.
+    """
+    released(refused="HTTP 404")
+
+    assert Replay(tag="9.9.9").seed() == 1
+    assert "9.9.9 seeded no store" in capsys.readouterr().out
+
+
+@mark.usefixtures("data")
+def test_a_replay_of_the_working_tree_seeds_nothing(fp: FakeProcess):
+    """
+    Asserts that a replay of the working tree reads the local store, asking
+    `gh` for nothing.
+    """
+    assert Replay(tag=None).seed() == 0
+    assert not fp.calls
 
 
 @mark.usefixtures("data")

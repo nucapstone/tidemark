@@ -19,7 +19,7 @@ from functools          import cache
 from importlib          import import_module
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
-from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
+from numpy              import array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
@@ -737,10 +737,10 @@ class Reach(Request):
             & (east <= box.east)
         )
 
-    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+    def distances(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """
-        Marks each position within `meters` of a gauge, reading the
-        longitude and a position filled with nothing as `covers` does.
+        Measures how far each position lies from the nearest gauge, reading
+        the longitude and a position filled with nothing as `covers` does.
 
         The distance is measured only for a position `covers` marks, since
         no position outside the box can sit within reach of a gauge, and
@@ -752,18 +752,33 @@ class Reach(Request):
             longitude : Longitudes in decimal degrees, in the same shape.
 
         Returns:
-            One boolean per position, in the shape of `latitude`.
+            One distance in meters per position, in the shape of `latitude`,
+            NaN outside the box.
         """
-        inside = self.covers(latitude, longitude)
-        near   = zeros(latitude.shape, dtype=bool)
-        apart  = Position(
+        inside   = self.covers(latitude, longitude)
+        measured = full(latitude.shape, nan)
+        apart    = Position(
             latitude[inside][:, None],
             self.centered(longitude)[inside][:, None]
         ).separation(Position(*array(self.gauges).T))
 
-        near[inside] = (self.RADIUS * apart).min(axis=1) <= self.meters
+        measured[inside] = (self.RADIUS * apart).min(axis=1)
 
-        return near
+        return measured
+
+    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Marks each position within `meters` of a gauge, as `distances`
+        measures it.
+
+        Args:
+            latitude  : Latitudes in decimal degrees, in any shape.
+            longitude : Longitudes in decimal degrees, in the same shape.
+
+        Returns:
+            One boolean per position, in the shape of `latitude`.
+        """
+        return self.distances(latitude, longitude) <= self.meters
 
     @staticmethod
     def run(marked: ndarray) -> range:
@@ -1357,9 +1372,7 @@ class Parts(Request):
         Seeds every part the tar of `pack` that `release` carries holds of
         a pass the fetch's directory lacks, as `Pack.seed` reads a chosen
         release, with no listing of the passes, so nothing is asked of any
-        service but `gh`. A directory recording another manifest is emptied
-        first where the release's `manifest.json` records this one, as
-        `seed` sets out.
+        service but `gh`, as `taken` moves them.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the
@@ -1371,13 +1384,7 @@ class Parts(Request):
         return self.pack.seed(
             lagging = lambda instant: [self],
             release = release,
-            take    = lambda chosen, staged: self.seed(
-                self.absent(
-                    Packed(name=path.name)
-                    for path in sorted(self.unpacked(staged).glob("*.nc"))
-                ),
-                staged
-            )
+            take    = lambda chosen, staged: self.taken(staged)
         )
 
     def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
@@ -1558,6 +1565,16 @@ class Parts(Request):
 
         return samples.height
 
+    @staticmethod
+    def started(path: Path) -> datetime:
+        """
+        Reads the first instant the pass covers, in UTC, out of the name of
+        a file of either level.
+        """
+        return datetime.strptime(path.name.split("_")[7], "%Y%m%dT%H%M%S").replace(
+            tzinfo = UTC
+        )
+
     @abstractmethod
     def submitted(
         self,
@@ -1572,6 +1589,34 @@ class Parts(Request):
         Returns:
             Each pass's request beside the pass.
         """
+
+    def taken(self, staged: Path) -> int:
+        """
+        Moves in the parts a release's tar unpacked under `staged` holds.
+        Where the tar's `manifest.json` records this manifest, each part of
+        a pass the directory lacks moves in as `seed` sets out, emptying a
+        directory recording another first. Where it records another, as the
+        tar of an earlier release does, its whole directory takes the place
+        of the fetch's, under that manifest, at the path this code reads.
+
+        Returns:
+            How many parts it moved.
+        """
+        unpacked = self.unpacked(staged)
+
+        if Store.matches(unpacked, self) or not Store.manifest(unpacked).is_file():
+            return self.seed(
+                self.absent(
+                    Packed(name=path.name) for path in sorted(unpacked.glob("*.nc"))
+                ),
+                staged
+            )
+
+        rmtree(self.directory, ignore_errors=True)
+        self.directory.parent.mkdir(exist_ok=True, parents=True)
+        unpacked.replace(self.directory)
+
+        return len([*self.directory.glob("*.nc")])
 
     @staticmethod
     def unpacked(staged: Path) -> Path:
