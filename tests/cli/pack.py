@@ -319,7 +319,7 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
         param(Pack.SWOT_EXPERT, "SWOT Level 2 at PO.DAAC", id="swot-expert"),
         param(
             Pack.SWOT_L3_UNSMOOTHED,
-            "SWOT Level 3 at AVISO",
+            "SWOT Level 3 at AVISO, OpenStreetMap coastline",
             id = "swot-l3-unsmoothed"
         ),
         param(Pack.SWOT_UNSMOOTHED, "SWOT Level 2 at PO.DAAC", id="swot-unsmoothed"),

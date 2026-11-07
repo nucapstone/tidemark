@@ -141,7 +141,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Open Database License 1.0
 
-The Open Database License 1.0, <https://opendatacommons.org/licenses/odbl/1-0/>, covers the cut of the OpenStreetMap coastline in each release and each sample's distance to the coast in the example pass. A copy publicly conveyed names this license or its address and keeps every notice (§4.2). A derivative database stays under this license (§4.4), and public use of one or of a work produced from it offers a free machine-readable copy of it, or of the method making it (§4.6).
+The Open Database License 1.0, <https://opendatacommons.org/licenses/odbl/1-0/>, covers the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the example pass, and the `coastline_distance` each Level 3 part a release carries holds. A copy publicly conveyed names this license or its address and keeps every notice (§4.2). A derivative database stays under this license (§4.4), and public use of one or of a work produced from it offers a free machine-readable copy of it, or of the method making it (§4.6).
 
 ## Creative Commons Attribution 4.0 International
 

@@ -146,7 +146,7 @@ family    = "Young Serif"
 [licenses."ODbL-1.0"]
 address        = "https://opendatacommons.org/licenses/odbl/1-0/"
 asks           = "A copy publicly conveyed names this license or its address and keeps every notice (§4.2). A derivative database stays under this license (§4.4), and public use of one or of a work produced from it offers a free machine-readable copy of it, or of the method making it (§4.6)."
-assets         = ["coast.tar.zst", "site.tar"]
+assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "src/tidemark/swot/ODbL.txt",
@@ -155,7 +155,7 @@ files          = [
 name           = "Open Database License 1.0"
 offer          = "The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut."
 redistribution = "Permitted under this license, offering the derivative database or the method making it."
-scope          = "the cut of the OpenStreetMap coastline in each release and each sample's distance to the coast in the example pass"
+scope          = "the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the example pass, and the `coastline_distance` each Level 3 part a release carries holds"
 text           = ["src/tidemark/swot/ODbL.txt"]
 
 [licenses."CC-BY-4.0"]
@@ -410,8 +410,8 @@ short          = "Statistics Canada"
 terms          = "https://www.statcan.gc.ca/en/reference/licence"
 
 [sources.osm2026]
-acknowledgment = "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The package and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the example pass, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut."
-assets         = ["coast.tar.zst", "site.tar"]
+acknowledgment = "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The package and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the example pass, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut."
+assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "src/tidemark/swot/example.parquet"
