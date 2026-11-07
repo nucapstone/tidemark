@@ -1,12 +1,13 @@
 import { DEGREE, type Point, between, fixed } from '@tidemark/kit/drawing'
-import { describe, expect, it }              from 'vitest'
+import { describe, expect, it }               from 'vitest'
 
-import { Ground }             from '../../../../lib/shared/front/aloft/ground.ts'
-import { Backdrop }           from '../../../../lib/shared/front/cycle/backdrop.ts'
-import type { Flight }        from '../../../../lib/shared/front/cycle/flight.ts'
-import { SETTLING }           from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as cycle             from '../../../common/front/cycle.ts'
-import * as markup            from '../../../common/harness/markup.ts'
+import { Ground }      from '../../../../lib/shared/front/aloft/ground.ts'
+import { Backdrop }    from '../../../../lib/shared/front/cycle/backdrop.ts'
+import type { Flight } from '../../../../lib/shared/front/cycle/flight.ts'
+import { SETTLING }    from '../../../../lib/shared/front/cycle/schemas.ts'
+import * as cycle      from '../../../common/front/cycle.ts'
+import { drawnUnder }  from '../../../common/front/drawn.ts'
+import * as markup     from '../../../common/harness/markup.ts'
 
 const { NETWORK } = cycle
 const { light }   = SETTLING.card
@@ -32,7 +33,7 @@ function leaning([x1, y1]: Point, [x2, y2]: Point): number {
  * part the drawing holds.
  */
 function turnsIn(backdrop: Backdrop): { held: markup.Held[], turns: markup.Held[] } {
-  const held = markup.elementsIn(backdrop.drawn('a-under'))
+  const held = markup.elementsIn(drawnUnder(backdrop, 'a-under'))
   return { held, turns: held.filter(({ node }) => markup.attributeOf(node, 'transform') !== undefined) }
 }
 

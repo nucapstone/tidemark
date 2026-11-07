@@ -31,6 +31,26 @@ const DEEP = {
 }
 
 /**
+ * The box the card's sea is drawn in.
+ */
+const BOX: svg.Box = [0, 0, DEEP.side, DEEP.side]
+
+/**
+ * How the box holding the card's light fills the card, whatever the card's shape.
+ */
+const FITTED = { height: '100%', preserveAspectRatio: 'xMidYMid slice', width: '100%' }
+
+/**
+ * What stands still of the card's drawing, as `Backdrop.standing` sets it out.
+ */
+export interface Standing {
+  box     : svg.Attributes
+  defined : string
+  halves  : string
+  sea     : string
+}
+
+/**
  * The card's sea beneath its words, flat as the plate's with two deeper tints
  * across its foot, under the light of each pass in `passes`, each leaning as
  * the pass's track leans on the plate, which `Ground.lean` measures from the
@@ -64,37 +84,42 @@ export class Backdrop {
   }
 
   /**
-   * The sea stretched to the card's own box, under each pass's two half swaths
-   * lit across each half as `light` lights the plate's, in a box that keeps
-   * its angles whatever the card's shape, inside the ids under `id`.
+   * What stands still of the card's drawing inside the ids under `id`: the sea
+   * stretched to the card's own box, the attributes of the box that keeps the
+   * light's angles whatever the card's shape, the gradients lighting each half
+   * swath across it as `light` lights the plate's, and those two half swaths.
    */
-  drawn(id: string, light: Light = SETTLING.ruler.playhead.light, spec: Card = SETTLING.card): string {
-    const { at, km, most } = spec.light
-    const kilometers       = (meters: number): number => meters / 1000 * km
-    const inner            = kilometers(schedule.SWATH.inner)
-    const outer            = kilometers(schedule.SWATH.outer)
-    const halves           = [[`${id}-left`, at - outer, false], [`${id}-right`, at + inner, true]] as const
-    const boxed            = (fit: string, marks: readonly string[]): string =>
-      svg.root([0, 0, DEEP.side, DEEP.side], { height: '100%', preserveAspectRatio: fit, width: '100%' }, marks)
-    const passes = this.passes.map(({ bearing, share }) => svg.el('g', {
-      opacity   : svg.fixed(most * share, 3),
-      transform : `rotate(${svg.fixed(bearing, 2)} ${at} ${DEEP.side / 2})`
-    }, halves.map(([half, x]) => svg.el('rect', {
-      fill   : `url(#${half})`,
-      height : 2 * DEEP.side,
-      width  : svg.fixed(outer - inner, 2),
-      x      : svg.fixed(x, 2),
-      y      : -DEEP.side / 2
-    }))))
-    return svg.el('svg', { 'aria-hidden': 'true', height: '100%', width: '100%' }, [
-      boxed('none', [
+  static standing(id: string, light: Light = SETTLING.ruler.playhead.light, spec: Card = SETTLING.card): Standing {
+    const { at, km }   = spec.light
+    const kilometers   = (meters: number): number => meters / 1000 * km
+    const inner        = kilometers(schedule.SWATH.inner)
+    const outer        = kilometers(schedule.SWATH.outer)
+    const halves       = [[`${id}-left`, at - outer, false], [`${id}-right`, at + inner, true]] as const
+    return {
+      box: { ...FITTED, viewBox: BOX.join(' ') },
+      defined: halves.map(([half, , rightward]) => light.half(half, rightward)).join(''),
+      halves: halves.map(([half, x]) => svg.el('rect', {
+        fill   : `url(#${half})`,
+        height : 2 * DEEP.side,
+        width  : svg.fixed(outer - inner, 2),
+        x      : svg.fixed(x, 2),
+        y      : -DEEP.side / 2
+      })).join(''),
+      sea: svg.root(BOX, { height: '100%', preserveAspectRatio: 'none', width: '100%' }, [
         svg.el('rect', { class: of('terrain-sea'), height: DEEP.side, width: DEEP.side }),
         ...DEEP.depths.map(d => svg.el('path', { class: of('cycle-depth'), d }))
-      ]),
-      boxed('xMidYMid slice', [svg.el('g', { class: of('cycle-swath') }, [
-        svg.el('defs', {}, halves.map(([half, , rightward]) => light.half(half, rightward))),
-        ...passes
-      ])])
-    ])
+      ])
+    }
+  }
+
+  /**
+   * Each pass's light beneath the card, as the attributes of the group leaning
+   * its two half swaths as its track leans at its share of the light.
+   */
+  shone({ light: { at, most } }: Card = SETTLING.card): svg.Attributes[] {
+    return this.passes.map(({ bearing, share }) => ({
+      opacity   : svg.fixed(most * share, 3),
+      transform : `rotate(${svg.fixed(bearing, 2)} ${at} ${DEEP.side / 2})`
+    }))
   }
 }

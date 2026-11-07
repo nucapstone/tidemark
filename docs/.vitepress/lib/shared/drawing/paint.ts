@@ -55,7 +55,7 @@ export const MARKS = [
   'cone', 'cone-stop', 'craft', 'cycle-arrow', 'cycle-axis', 'cycle-burst', 'cycle-cell', 'cycle-craft',
   'cycle-day', 'cycle-depth', 'cycle-edge', 'cycle-fresh', 'cycle-glow', 'cycle-held', 'cycle-key-line',
   'cycle-notch', 'cycle-number', 'cycle-pin', 'cycle-rail', 'cycle-reach', 'cycle-seat', 'cycle-stem',
-  'cycle-swath', 'cycle-tick', 'cycle-wash', 'dag', 'dag-box', 'dag-edge', 'dag-name', 'dag-reach',
+  'cycle-swath', 'cycle-tick', 'cycle-trace', 'cycle-trace-north', 'cycle-trace-south', 'cycle-wash', 'dag', 'dag-box', 'dag-edge', 'dag-name', 'dag-reach',
   'dag-ring', 'dag-sill', 'dag-step', 'dag-tint', 'dag-waterline', 'datum', 'depth', 'disc', 'disk',
   'disk-address', 'disk-bob', 'disk-cross', 'disk-dot', 'disk-face', 'disk-frame', 'disk-glide', 'disk-glyph',
   'disk-grow', 'disk-inner', 'disk-leg', 'disk-link', 'disk-lip', 'disk-login', 'disk-mark', 'disk-name',

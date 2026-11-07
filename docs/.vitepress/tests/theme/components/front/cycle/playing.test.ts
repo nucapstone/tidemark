@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
+import { computed }             from 'vue'
 
 import { Cycle }        from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { Network }      from '../../../../../lib/shared/front/cycle/network.ts'
 import { Playing }      from '../../../../../theme/components/front/cycle/playing.ts'
+import { LAYOUT, NAMES } from '../../../../common/front/cycle.ts'
 import { frames, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
@@ -123,5 +125,20 @@ describe('the clock as the cycle plays', () => {
     steps(playing)
     frames(1 / 60)
     expect([playing.moment.cycle, asked()]).toStrictEqual([held, before])
+  })
+})
+
+describe('what stands still of the plate', () => {
+  test('is drawn again when a place is pointed at, and not as the clock runs', () => {
+    const playing = new Playing(NETWORK)
+    const drawn   = vi.fn<() => ReturnType<Playing['standing']>>(() => playing.standing(LAYOUT, NAMES))
+    const held    = computed(drawn)
+    expect(held.value.dots).toBeTruthy()
+    playing.cycle.value = new Cycle(NETWORK, 5)
+    expect(held.value.dots).toBeTruthy()
+    expect(drawn).toHaveBeenCalledOnce()
+    playing.point(PLACE)
+    expect(held.value.dots).toBeTruthy()
+    expect(drawn).toHaveBeenCalledTimes(2)
   })
 })

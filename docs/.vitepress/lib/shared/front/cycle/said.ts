@@ -1,13 +1,13 @@
-import { listed }                          from '../../common/listed.ts'
-import { nameOf, type Mark }               from '../../gauges/map/stations.ts'
-import { type Place, sitting }             from '../../schedule/schedule.ts'
-import { Backdrop }                        from './backdrop.ts'
-import type { Cycle }                      from './cycle.ts'
-import type { Flight }                     from './flight.ts'
-import type { Lighting }                   from './frame.ts'
-import { arrow, ringsGlyph, strip, ticks } from './marks.ts'
-import { CYCLE_SAID, type Network }        from './network.ts'
-import { type Card, SETTLING }             from './schemas.ts'
+import { listed }                   from '../../common/listed.ts'
+import { nameOf, type Mark }        from '../../gauges/map/stations.ts'
+import { type Place, sitting }      from '../../schedule/schedule.ts'
+import { Backdrop }                 from './backdrop.ts'
+import type { Cycle }               from './cycle.ts'
+import type { Flight }              from './flight.ts'
+import type { Lighting }            from './frame.ts'
+import { type Stripped, arrow, ringsGlyph, stripped, ticked } from './marks.ts'
+import { CYCLE_SAID, type Network } from './network.ts'
+import { type Card, SETTLING }      from './schemas.ts'
 
 /**
  * One place in a card's strip, meaning whether it is an anchor and how lit its
@@ -284,17 +284,17 @@ export class Said {
   }
 
   /**
-   * A tick for every ring of the cycle, each lit as the moment lights it.
+   * How high the card's ticks stand, beside the attributes of each ring's tick.
    */
-  get ticks(): string {
-    return ticks(this.words.lit, this.#network.flights, this.#spec)
+  get ticked(): { height: number, marks: ReturnType<typeof ticked> } {
+    return { height: this.#spec.ticks, marks: ticked(this.words.lit, this.#network.flights, this.#spec) }
   }
 
   /**
-   * The strip of the card's places, a slot for as many as any moment names,
-   * inside the ids under `id`.
+   * The strip of the card's places as the attributes of its marks, a slot for as
+   * many as any moment names, inside the ids under `id`.
    */
-  strip(id: string): string {
-    return strip(this.words.cells, this.#network.slots, id, this.#spec)
+  stripped(id: string): Stripped {
+    return stripped(this.words.cells, this.#network.slots, id, this.#spec)
   }
 }

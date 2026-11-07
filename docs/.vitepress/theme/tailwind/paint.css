@@ -200,6 +200,19 @@
 
 @utility tr-cycle-tick { @apply stroke-accent stroke-2; }
 
+/* The line a pass runs to a ring, in the hue of the way the pass flies until it takes the ring's ink. */
+@utility tr-cycle-trace {
+  --tm-trace-ink : 100%;
+
+  fill           : none;
+  stroke         : color-mix(in srgb, --theme(--color-accent) var(--tm-trace-ink), var(--tm-trace-hue));
+  stroke-linecap : round;
+}
+
+@utility tr-cycle-trace-north { --tm-trace-hue: var(--tm-apricot-shown); }
+
+@utility tr-cycle-trace-south { --tm-trace-hue: var(--tm-seacaller-shown); }
+
 @utility tr-cycle-wash {
   fill         : currentColor;
   fill-opacity : calc(var(--tm-half) * 1.5);

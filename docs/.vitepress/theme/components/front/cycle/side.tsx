@@ -1,6 +1,9 @@
-import { tv }                from 'tailwind-variants/lite'
-import { Transition, type VNode } from 'vue'
+import { tv } from 'tailwind-variants/lite'
+import { type PropType, Transition, type VNode, defineComponent } from 'vue'
 
+import { of }                 from '../../../../lib/shared/drawing/paint.ts'
+import { Backdrop }           from '../../../../lib/shared/front/cycle/backdrop.ts'
+import type { Stripped }      from '../../../../lib/shared/front/cycle/marks.ts'
 import type { Counted, Said } from '../../../../lib/shared/front/cycle/said.ts'
 
 /**
@@ -31,7 +34,7 @@ const PARTS = tv({
     numeral  : 'block h-50 font-title text-46 leading-50 font-400 whitespace-nowrap text-ink tabular-nums',
     pair     : 'flex-none whitespace-pre',
     readout  : 'h-88 overflow-hidden',
-    side     : 'grid min-w-0 content-start gap-14 max-80:order-3 @max-784:order-3 @max-784:col-span-full',
+    side     : 'relative z-2 grid min-w-0 content-start gap-14 max-80:order-3 @max-784:order-3 @max-784:col-span-full',
     slot     : 'mr-8 size-12 flex-none *:block *:size-12 *:max-w-full',
     stack    : 'grid gap-2',
     strip    : 'h-30',
@@ -59,15 +62,57 @@ const PARTS = tv({
  * A count in its slot, its value in heavier figures ahead of the words it is
  * counted against.
  */
-const pairOf = ({ of, value }: Counted): VNode => {
+const pairOf = ({ of: counted, value }: Counted): VNode => {
   const parts = PARTS()
   return (
     <span class={parts.pair()}>
       <b class={[parts.figures(), 'font-500 text-ink']}>{value}</b>
-      <span class={[parts.figures(), 'text-quiet']}>{of}</span>
+      <span class={[parts.figures(), 'text-quiet']}>{counted}</span>
     </span>
   )
 }
+
+/**
+ * The card's sea and each pass's light beneath its words, what stands still of
+ * them set once and each pass's group kept from frame to frame.
+ */
+const Under = defineComponent({
+  name: 'CardUnder',
+
+  props: {
+    backdrop : { required: true, type: Object as PropType<Backdrop> },
+    id       : { required: true, type: String }
+  },
+
+  setup(props) {
+    const { box, defined, halves, sea } = Backdrop.standing(props.id)
+    return (): VNode => (
+      <div class={PARTS().under()}>
+        <svg aria-hidden='true' height='100%' width='100%'>
+          <g innerHTML={sea} />
+          <svg {...box}>
+            <g class={of('cycle-swath')}>
+              <defs innerHTML={defined} />
+              {props.backdrop.shone().map(shone => <g {...shone} innerHTML={halves} />)}
+            </g>
+          </svg>
+        </svg>
+      </div>
+    )
+  }
+})
+
+/**
+ * The strip of the card's places, each mark kept from frame to frame.
+ */
+const stripOf = ({ dots, feather, height, rail, reach }: Stripped): VNode => (
+  <svg aria-hidden='true' height={height} width='100%'>
+    <defs innerHTML={feather} />
+    {rail && <line {...rail} />}
+    {reach && <line {...reach} />}
+    {dots.map(dot => <circle {...dot} />)}
+  </svg>
+)
 
 /**
  * The card beside the plate, every row the same height whatever it holds, over
@@ -80,9 +125,10 @@ const pairOf = ({ of, value }: Counted): VNode => {
 const card = (said: Said, id: string): VNode => {
   const { words } = said
   const parts     = PARTS()
+  const ticked    = said.ticked
   return (
     <div class={parts.card()}>
-      <div class={parts.under()} innerHTML={words.backdrop.drawn(`${id}-light`)} />
+      <Under backdrop={words.backdrop} id={`${id}-light`} />
       <p class={parts.head()}>
         <span class={parts.cut()}>{words.band}</span>
         <span class={[parts.cut(), 'flex-none text-quiet']}>{words.day}</span>
@@ -97,7 +143,7 @@ const card = (said: Said, id: string): VNode => {
           <span class={parts.cut()}>{words.way}</span>
         </span>
       </div>
-      <div class={[parts.drawn(), parts.strip()]} innerHTML={said.strip(`${id}-reach`)} />
+      <div class={[parts.drawn(), parts.strip()]}>{stripOf(said.stripped(`${id}-reach`))}</div>
       <p class={PARTS({ ruled: false }).line()}><span>{words.reachedAs}</span>{pairOf(words.reached)}</p>
       <div class={parts.last()}>
         <div class={parts.glyph()} innerHTML={said.glyph} />
@@ -114,7 +160,11 @@ const card = (said: Said, id: string): VNode => {
         <span class={parts.caps()}>This cycle</span>
         {pairOf(words.tally)}
       </div>
-      <div class={[parts.drawn(), parts.ticks()]} innerHTML={said.ticks} />
+      <div class={[parts.drawn(), parts.ticks()]}>
+        <svg aria-hidden='true' height={ticked.height} width='100%'>
+          {ticked.marks.map(mark => <line {...mark} />)}
+        </svg>
+      </div>
     </div>
   )
 }

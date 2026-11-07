@@ -33,10 +33,12 @@ export interface Card {
 }
 
 /**
- * How the cycle's clock runs, `speed` days of the cycle a second, and `hurry`
- * times as fast wherever no pass flies within `quiet` days of it.
+ * How the cycle's clock runs, on at most `fps` of the browser's frames a second,
+ * `speed` days of the cycle a second, and `hurry` times as fast wherever no pass
+ * flies within `quiet` days of it.
  */
 interface Clock {
+  fps   : number
   hurry : number
   quiet : number
   speed : number
@@ -143,6 +145,22 @@ export interface Ruling {
 }
 
 /**
+ * The line a pass runs from its pin to each ring it lands, which goes on to draw
+ * that ring. Its head sets off `lead` days before the ring lands, `weight` wide,
+ * and arrives slimmed to the ring's own weight, `ringed`, taking the ring's ink
+ * over the last of its run from `inking` of the way along. The head then draws
+ * the ring over `draw` days, the tail following `trail` days behind it.
+ */
+export interface Tracing {
+  draw   : number
+  inking : number
+  lead   : number
+  ringed : number
+  trail  : number
+  weight : number
+}
+
+/**
  * The numbers that tune the network's cycle on the front page, under each part
  * of it.
  */
@@ -154,6 +172,7 @@ export interface Settling {
   plate : Fitting
   rings : Rings
   ruler : Ruling
+  trace : Tracing
 }
 
 /**
@@ -166,10 +185,11 @@ interface Span {
 }
 
 export const SETTLING: Settling = {
-  clock : { hurry: 3.2, quiet: 1.8, speed: 1.6 },
+  clock : { fps: 30, hurry: 3.2, quiet: 1.8, speed: 1.6 },
   front : { lead: 0.55, spread: 1.4 },
   plate : { height: 400, pad: 26, reach: 60, tall: 340, thin: 0.9, width: 640 },
   rings : { arrive: 1.4, carry: 1.3, drift: 0.5, ink: 1.2, leave: 1.1, stagger: 2.2 },
+  trace : { draw: 0.7, inking: 0.45, lead: 1.1, ringed: 1.15, trail: 0.28, weight: 2 },
 
   card: {
     dot      : 4,

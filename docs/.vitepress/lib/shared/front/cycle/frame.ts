@@ -43,12 +43,12 @@ export interface Lighting {
 export class Frame {
   readonly layout  : Layout
   readonly network : Network
+  readonly running : Cycle | undefined
+  readonly spec    : schemas.Settling
 
   readonly #cycle   : Cycle
   readonly #held    : Place | undefined
   readonly #pointed : Place | undefined
-  readonly #running : Cycle | undefined
-  readonly #spec    : schemas.Settling
 
   constructor(
     network                     : Network,
@@ -60,9 +60,9 @@ export class Frame {
     this.network  = network
     this.#held    = focused ? pointed : undefined
     this.#pointed = pointed
-    this.#running = pointed ? undefined : cycle
-    this.#cycle   = this.#running ?? new Cycle(network, 0, 0, spec)
-    this.#spec    = spec
+    this.running = pointed ? undefined : cycle
+    this.#cycle   = this.running ?? new Cycle(network, 0, 0, spec)
+    this.spec    = spec
   }
 
   /**
@@ -72,7 +72,7 @@ export class Frame {
     const { places, plate } = this.network
     return places.map(place => {
       const at   = plate.at(place)
-      const mark = dot(place.kind, at, this.layout.dot, this.#marked(place), this.#spec.marks)
+      const mark = dot(place.kind, at, this.layout.dot, this.marked(place), this.spec.marks)
       return place === this.#held ? seated(at, mark, this.layout.dot) : mark
     }).join('')
   }
@@ -82,14 +82,21 @@ export class Frame {
    */
   get gaps(): string {
     const { gapped, plate } = this.network
-    return gapped.map(place => gapAt(plate.at(place), this.layout.gap, this.#marked(place))).join('')
+    return gapped.map(place => gapAt(plate.at(place), this.layout.gap, this.marked(place))).join('')
+  }
+
+  /**
+   * What the light reads to draw the passes' half swaths at this moment.
+   */
+  get lighting(): Lighting {
+    return { cycle: this.#cycle, layout: this.layout, network: this.network, spec: this.spec }
   }
 
   /**
    * The mark painting the plate's ground, which a drawing of the plate carries.
    */
   get paint(): string {
-    return this.#spec.ruler.playhead.terrain.paint
+    return this.spec.ruler.playhead.terrain.paint
   }
 
   /**
@@ -101,7 +108,7 @@ export class Frame {
       const { lift, opacity } = this.#look(ring)
       if (opacity <= 0.005) return ''
       return ringAt(this.network.plate.at(ring.place), this.layout.ring(ring.order) * lift, {
-        ...this.#marked(ring.place),
+        ...this.marked(ring.place),
         'stroke-opacity': svg.fixed(opacity, 3)
       })
     }).join('')
@@ -112,9 +119,9 @@ export class Frame {
    * cycle runs.
    */
   get said(): Said {
-    const { card } = this.#spec
+    const { card } = this.spec
     if (this.#pointed) return Said.pointing(this.network, this.#pointed, card)
-    return this.#running ? Said.moving(this.#running, this.#lighting, card) : Said.resting(this.network, card)
+    return this.running ? Said.moving(this.running, this.lighting, card) : Said.resting(this.network, card)
   }
 
   /**
@@ -135,7 +142,7 @@ export class Frame {
    * drawing.
    */
   ground(names: Named): string {
-    return this.#spec.ruler.playhead.terrain.laid(this.network.plate.extent, names)
+    return this.spec.ruler.playhead.terrain.laid(this.network.plate.extent, names)
   }
 
   /**
@@ -160,7 +167,7 @@ export class Frame {
    * The ruler's marks for the moment.
    */
   ruled(ruler: Ruler): string {
-    return ruler.marks({ cycle: this.#running, pointed: this.#pointed })
+    return ruler.marks({ cycle: this.running, pointed: this.#pointed })
   }
 
   /**
@@ -169,14 +176,7 @@ export class Frame {
    * drawing.
    */
   swaths(names: Named): string {
-    return this.#spec.ruler.playhead.light.swaths(this.#lighting, names)
-  }
-
-  /**
-   * What the light reads to draw the passes' half swaths at this moment.
-   */
-  get #lighting(): Lighting {
-    return { cycle: this.#cycle, layout: this.layout, network: this.network, spec: this.#spec }
+    return this.spec.ruler.playhead.light.swaths(this.lighting, names)
   }
 
   /**
@@ -185,7 +185,7 @@ export class Frame {
    * closes.
    */
   #look({ age, landing }: Ring): { lift: number, opacity: number } {
-    const spec   = this.#spec.rings
+    const spec   = this.spec.rings
     const landed = Math.min(1, age / spec.arrive)
     const leave  = this.#cycle.leaving(landing)
     return {
@@ -198,8 +198,8 @@ export class Frame {
    * What each of a place's marks carries, meaning the key of the place it marks
    * and, where a reader points at another place, `dim` of its ink.
    */
-  #marked(place: Place): svg.Attributes {
+  marked(place: Place): svg.Attributes {
     const dimmed = this.#pointed && this.#pointed !== place
-    return { 'data-station': place.station, ...dimmed ? { opacity: svg.fixed(this.#spec.marks.dim, 2) } : {} }
+    return { 'data-station': place.station, ...dimmed ? { opacity: svg.fixed(this.spec.marks.dim, 2) } : {} }
   }
 }

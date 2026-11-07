@@ -6,7 +6,7 @@ import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
 
 const NETWORK                 = new Network()
-const { clock, front, rings } = SETTLING
+const { clock, front, rings, trace } = SETTLING
 const FIRST                   = NETWORK.flights[0]!
 const LAST                    = NETWORK.flights.at(-1)!
 const WIDEST                  = NETWORK.widest
@@ -169,5 +169,46 @@ describe('when each ring lands', () => {
     const widest = new Cycle(NETWORK, 0).rings.filter(ring => ring.number === WIDEST.number)
     expect(widest.map(ring => ring.landing)).toStrictEqual(WIDEST.covers.map(station =>
       SETTLING.ruler.playhead.light.landing(NETWORK, WIDEST, station, SETTLING)))
+  })
+})
+
+/**
+ * The first ring's line `time` days into lap `lap`, where it runs.
+ */
+const held = (time: number, lap = 1) =>
+  new Cycle(NETWORK, time, lap).running.find(({ ring }) => ring.number === EARLIEST.number && ring.place === EARLIEST.place)
+
+describe('the lines running', () => {
+  it.each([-trace.lead / 2, 0, trace.draw / 2])('counts a line %d days from its ring’s landing as running', age => {
+    expect(held(EARLIEST.landing + age)?.age).toBeCloseTo(age)
+  })
+
+  it.each([-trace.lead - 0.01, trace.draw + 0.01])('counts a line %d days from its ring’s landing as not running', age => {
+    expect(held(EARLIEST.landing + age)).toBeUndefined()
+  })
+
+  it('sets the next lap’s first line off through this lap’s close, unfaded', () => {
+    const time = NETWORK.length - 0.2
+    expect(held(time)).toMatchObject({ age: time - EARLIEST.landing - NETWORK.length, leave: 0 })
+  })
+
+  it('runs none of the opening lap’s own rings, which stand settled', () => {
+    expect(Cycle.closing(NETWORK).running).toStrictEqual([])
+  })
+
+  it('carries on from the close into the lap’s start without a gap', () => {
+    const before = held(NETWORK.length - 0.001)!
+    const after  = held(0, 2)!
+    expect(after.age - before.age).toBeCloseTo(0.001)
+  })
+})
+
+describe('the latest ring', () => {
+  it('reads the last among those landed by when each landed', () => {
+    expect(new Cycle(NETWORK, LATEST.landing + 0.01).latest).toBe(LATEST.place)
+  })
+
+  it('reads none before any has landed', () => {
+    expect(new Cycle(NETWORK, 0).latest).toBeUndefined()
   })
 })
