@@ -26,7 +26,7 @@ from tidemark.storage.store    import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
-ATTACHED      = (*(pack.asset for pack in Pack), Release.site)
+ATTACHED      = (*(pack.asset for pack in Pack), Release.notice, Release.site)
 ITEMS         = [99, 64]
 NEXT          = {
     "description" : "The release that opens.\n",
@@ -608,6 +608,47 @@ def test_the_shipment_names_each_file_its_draft_and_the_pack_hold_otherwise(
     )
 
     assert shipment.differing == differing
+
+
+@mark.parametrize(
+    "assets, holding, noticed",
+    [
+        param({}, (Release.notice,), False, id="draft carrying none"),
+        param({Release.notice: {}}, (), False, id="pack holding none"),
+        param(
+            {Release.notice: {"digest": "sha256:0000"}},
+            (Release.notice,),
+            False,
+            id = "another digest"
+        ),
+        param({Release.notice: {}}, (Release.notice,), True, id="the pack's own")
+    ]
+)
+def test_the_shipment_reads_whether_the_draft_carries_the_pack_s_notice(
+    assets  : dict[str, dict],
+    data    : Store,
+    holding : tuple[str, ...],
+    noticed : bool,
+    roll    : ModuleType
+):
+    """
+    Asserts that the draft counts as carrying the notice only where the pack
+    holds one and the draft lists its digest.
+    """
+    packed(data, *holding)
+
+    shipment = roll.Shipment(
+        draft = ListedRelease(
+            assets   = [uploaded(name, **asset) for name, asset in assets.items()],
+            draft    = True,
+            html_url = "u",
+            tag_name = "0.4.0"
+        ),
+        milestones = [],
+        released   = roll.Milestone.model_validate(RELEASED)
+    )
+
+    assert shipment.noticed is noticed
 
 
 @mark.parametrize(

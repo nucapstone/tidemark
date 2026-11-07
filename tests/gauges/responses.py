@@ -277,12 +277,10 @@ def test_the_credit_names_each_member_a_tar_leaves_out_of_an_answer():
     Asserts that the credit the catalog's tar opens on names each member a
     recording leaves out of an answer.
     """
-    cut = " ".join(credit.cut for credit in Responses.credit.each)
-
     assert [
         name
         for name in sorted(CoopsRecord.moving | UsgsLocations.moving)
-        if f"`{name}`" not in cut
+        if f"`{name}`" not in Responses.credit.cut
     ] == []
 
 

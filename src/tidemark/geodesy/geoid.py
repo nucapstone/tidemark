@@ -39,25 +39,16 @@ class GeoidGrid(Download):
     EPOCH: ClassVar[float] = 2010.0
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("ngs2019",),
-        cut   = (
+        cut = (
             "This tar holds the GEOID18 grid for the conterminous United States, "
             "`us_noaa_g2018u0.tif`, unmodified, as `tidemark fetch geoid` downloaded "
             "it from PROJ's CDN and checked it against the SHA-256 digest PROJ's "
             "catalog records."
-        ),
-        producer = (
-            "GEOID18 is produced by NOAA's National Geodetic Survey (NGS), which "
-            "publishes it at <https://geodesy.noaa.gov/GEOID/GEOID18/>, and the PROJ "
-            "project serves it converted to GeoTIFF."
-        ),
-        quoted = ("License: Public Domain",),
-        source = "GEOID18 at PROJ's CDN",
-        terms  = "https://cdn.proj.org/us_noaa_README.txt"
+        )
     )
     """
-    The license PROJ's README for the grids converted from NOAA's names for
-    GEOID18, beside NGS as the producer.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     holds                = "GEOID18"

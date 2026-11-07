@@ -204,6 +204,16 @@ class Label(BaseModel, extra="forbid", frozen=True):
         return f"#{self.color}"
 
 
+class Reference(BaseModel, extra="ignore", frozen=True):
+    """
+    One work `CITATION.cff` lists the code as drawing on, beside the license
+    it is under.
+    """
+
+    license : str
+    title   : str
+
+
 class Task(BaseModel, extra="ignore", frozen=True):
     """
     One task the checkout declares, as `mise tasks ls --json` lists it.
@@ -256,7 +266,8 @@ class Task(BaseModel, extra="ignore", frozen=True):
 class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
     """
     The citation `CITATION.cff` declares, meaning the authors it names, the
-    license the code is under, and the repository holding the code.
+    license the code is under, the works it draws on, and the repository
+    holding the code.
     """
 
     file: ClassVar[Path] = Path("CITATION.cff")
@@ -269,6 +280,11 @@ class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
     license: str
     """
     The SPDX identifier of the license the code is under.
+    """
+
+    references: list[Reference] = []
+    """
+    Every work the citation lists the code as drawing on.
     """
 
     repository: str = Field(alias="repository-code")

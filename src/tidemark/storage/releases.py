@@ -32,6 +32,7 @@ from tempfile          import TemporaryDirectory
 from typing            import BinaryIO, ClassVar, Self
 from urllib.parse      import urlparse
 
+from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
 from tidemark.identity.terminal  import Status, Unit, indented
 from tidemark.services.schemas   import Fetched
@@ -135,9 +136,9 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
 class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The credit a tar carries for the source its files come from, which
-    `Pack.write` writes into the tar as `path`, a file no seed moves into
-    `data/`, declared once for each source on the record that fetches it.
+    The credit a tar carries for what it holds, which `Pack.write` writes
+    into the tar as `path`, a file no seed moves into `data/`, declared once
+    for each source on the record that fetches it.
     """
 
     path: ClassVar[str] = "CREDITS.md"
@@ -145,34 +146,6 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     cut: str
     """
     How the fetch cut the files the tar holds from what the source serves.
-    """
-
-    producer: str
-    """
-    Who produced the data and who distributes them, as the source names
-    them.
-    """
-
-    quoted: tuple[str, ...]
-    """
-    Each passage of the source's terms a copy shared onward keeps, quoted
-    as the terms state it.
-    """
-
-    source: str
-    """
-    The source, as the file's heading names it.
-    """
-
-    terms: str
-    """
-    The address the source publishes its terms at.
-    """
-
-    cited: tuple[str, ...] = ()
-    """
-    The key of each entry in `docs/references.bib` citing the data the tar
-    holds, a product's own or the study its producer asks it be cited by.
     """
 
     @classmethod
@@ -188,41 +161,27 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         return info, BytesIO(encoded)
 
-    def text(self, bibliography: Bibliography) -> str:
+    def text(
+        self,
+        asset        : str,
+        bibliography : Bibliography,
+        licensing    : Licensing
+    ) -> str:
         """
-        Writes the credits file as Markdown, its heading naming the source
-        above how the fetch cut the files, who produced them, the citation
-        of each entry `cited` names as its definition in `bibliography`
-        gives it with any acknowledgment the entry's publisher asks for
-        beneath it, and each passage of the terms quoted beneath their
-        address.
+        Writes the credits file of `asset` as Markdown, its heading naming
+        each source `licensing` lists the asset under above how the fetch
+        cut the files and the notice of each of those sources and of every
+        license `licensing` names the asset under.
         """
-        entries = bibliography.entries
+        names = ", ".join(each.name for each in licensing.holding(asset).values())
+
         return "\n\n".join(
             [
-                f"# Credits for {self.source}",
-                self.cut, self.producer,
-                *(passage for key in self.cited for passage in entries[key].credited),
-                f"The terms at <{self.terms}> read, in part:",
-                *(f"> {passage}" for passage in self.quoted)
+                f"# Credits for {names}",
+                self.cut,
+                *licensing.notices(asset, bibliography)
             ]
         ) + "\n"
-
-
-class Credits(BaseModel, extra="forbid", frozen=True):
-    """
-    The credit of each source one tar's files come from, for a tar holding
-    the files of several, which writes one `CREDITS.md` as a `Credit` does.
-    """
-
-    each: tuple[Credit, ...]
-
-    def text(self, bibliography: Bibliography) -> str:
-        """
-        Writes the credits file as Markdown, the text `Credit.text` writes
-        for each source in turn.
-        """
-        return "\n".join(credit.text(bibliography) for credit in self.each)
 
 
 class Milestone(BaseModel, extra="ignore", frozen=True):
@@ -715,6 +674,12 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
     # GitHub takes a release file under 2 GiB.
     largest: ClassVar[int] = 2**31 - 1
+
+    notice: ClassVar[str] = "NOTICE.md"
+    """
+    The file a release carries every source's notice and every license in,
+    as `tidemark pack` writes it beside the tars.
+    """
 
     site: ClassVar[str] = "site.tar"
     """

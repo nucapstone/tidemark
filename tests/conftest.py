@@ -39,6 +39,7 @@ from time          import monotonic
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
+from tidemark.citations.licenses  import Licensing
 from tidemark.citations.schemas   import Bibliography
 from tidemark.cli                 import fetch
 from tidemark.credentials         import logins
@@ -244,14 +245,23 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     """
     Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
     beside a link to the repository's `docs/references.bib`, which a tar's
-    credits read their citations from.
+    credits read their citations from, and to `licenses.toml` and the
+    license texts it names, which they read their notices from.
 
     Returns:
         That store, with `Store.repository` pointed at the same place.
     """
     (tmp_path / "data").mkdir()
     (tmp_path / Bibliography.file).parent.mkdir()
-    (tmp_path / Bibliography.file).symlink_to(pytestconfig.rootpath / Bibliography.file)
+    fonts = Path("src/tidemark/identity/fonts")
+    texts = Path("docs/public/licenses")
+
+    for path in (fonts, texts):
+        (tmp_path / path).parent.mkdir(parents=True)
+
+    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
+        (tmp_path / path).symlink_to(pytestconfig.rootpath / path)
+
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
