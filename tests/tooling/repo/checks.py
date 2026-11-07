@@ -556,8 +556,8 @@ DRIFTS = [
             check       = ProvisionCheck,
             message     = "passes the provisioning action undeclared inputs: cache",
             path        = ".github/workflows/pages.yml",
-            pattern     = r"with : \{ caches: bun uv \}",
-            replacement = "with : { cache: bun uv }"
+            pattern     = r"with : \{ caches: bun previews uv \}",
+            replacement = "with : { cache: bun previews uv }"
         ),
         id = "provisions-input-undeclared"
     ),
