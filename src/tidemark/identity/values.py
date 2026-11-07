@@ -1493,16 +1493,17 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def paged(self) -> dict[str, Any]:
         """
-        Dumps the values the site's theme reads on every page in place of
-        the manifest, meaning the glide, each duration and pause, the timing
-        functions `properties` writes for the glide and the half cosine,
-        and the size of a mark beside how much of the ground a half swath
-        covers.
+        Dumps the values the site's theme reads on every page in place
+        of the manifest, meaning the glide, each duration and pause, each
+        opacity step, the timing functions `properties` writes for the glide
+        and the half cosine, and the size of a mark beside how much of the
+        ground a half swath covers.
         """
         return self.model_dump(
             include = {
                 "durations"  : True,
                 "glide"      : True,
+                "opacities"  : True,
                 "pauses"     : True,
                 "properties" : {"glide", "sine"},
                 "shapes"     : {"half", "mark"}

@@ -1,6 +1,6 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { of }                  from '../../drawing/paint.ts'
+import { of, opacityOf }       from '../../drawing/paint.ts'
 import * as schedule           from '../../schedule/schedule.ts'
 import { Ground }              from '../aloft/ground.ts'
 import type { Light }          from '../aloft/light.ts'
@@ -77,7 +77,7 @@ export class Backdrop {
     const boxed            = (fit: string, marks: readonly string[]): string =>
       svg.root([0, 0, DEEP.side, DEEP.side], { height: '100%', preserveAspectRatio: fit, width: '100%' }, marks)
     const passes = this.passes.map(({ bearing, share }) => svg.el('g', {
-      opacity   : svg.fixed(most * share, 3),
+      opacity   : opacityOf(most * share),
       transform : `rotate(${svg.fixed(bearing, 2)} ${at} ${DEEP.side / 2})`
     }, halves.map(([half, x]) => svg.el('rect', {
       fill   : `url(#${half})`,

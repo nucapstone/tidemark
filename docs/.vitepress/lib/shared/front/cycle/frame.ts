@@ -1,15 +1,14 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { opacityOf }                  from '../../drawing/paint.ts'
-import type { Place }                 from '../../schedule/schedule.ts'
-import { Cycle, type Ring }           from './cycle.ts'
-import type { Layout }                from './layout.ts'
-import { dot, gapAt, ringAt, seated } from './marks.ts'
-import type { Network }               from './network.ts'
-import type { Named }                 from './plate.ts'
-import type { Ruler }                 from './ruler.ts'
-import { Said }                       from './said.ts'
-import * as schemas                   from './schemas.ts'
+import type { Place }                          from '../../schedule/schedule.ts'
+import { Cycle, type Ring }                    from './cycle.ts'
+import type { Layout }                         from './layout.ts'
+import { dot, gapAt, inkedAt, ringAt, seated } from './marks.ts'
+import type { Network }                        from './network.ts'
+import type { Named }                          from './plate.ts'
+import type { Ruler }                          from './ruler.ts'
+import { Said }                                from './said.ts'
+import * as schemas                            from './schemas.ts'
 
 /**
  * What the widget shows: the place a reader points at, and whether the
@@ -210,6 +209,6 @@ export class Frame {
    */
   #marked(place: Place): svg.Attributes {
     const dimmed = this.#pointed && this.#pointed !== place
-    return { 'data-station': place.station, ...dimmed ? { opacity: opacityOf(this.#spec.marks.dim) } : {} }
+    return { 'data-station': place.station, ...dimmed ? inkedAt(this.#spec.marks.dim) : {} }
   }
 }

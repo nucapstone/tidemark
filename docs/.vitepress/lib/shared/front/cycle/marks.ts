@@ -1,6 +1,6 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { type Mark, of }                   from '../../drawing/paint.ts'
+import { type Mark, of, opacityOf }        from '../../drawing/paint.ts'
 import { CHART, type Chart }               from '../../drawing/schemas.ts'
 import * as gauges                         from '../../gauges/map/stations.ts'
 import { stopped }                         from '../aloft/light.ts'
@@ -18,6 +18,11 @@ const POINTED: readonly svg.Point[] = [[6, 1.5], [10.5, 10], [1.5, 10]]
  * A mark of the key, drawn at the size a key sets it.
  */
 const keyed = (marks: readonly string[]): string => svg.root([0, 0, 18, 18], { 'aria-hidden': 'true' }, marks)
+
+/**
+ * The attribute holding a mark at `share` of its ink, on a declared step where one fits.
+ */
+export const inkedAt = (share: number): svg.Attributes => ({ opacity: opacityOf(share) })
 
 /**
  * The arrow beside a pass's number, pointing the way it flies.

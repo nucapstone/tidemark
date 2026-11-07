@@ -176,7 +176,7 @@ export const SETTLING: Settling = {
     gap      : 0.012,
     glow     : { least: 0.85, most: 1.15 },
     inked    : { least: 0.25, most: 0.8 },
-    light    : { at: 270, km: 1.44, most: 0.42, pointed: 0.55, rest: 0.3 },
+    light    : { at: 270, km: 1.44, most: 0.4, pointed: 0.55, rest: 0.3 },
     reach    : { least: 0.35, most: 0.7 },
     settled  : 0.6,
     settling : 2.4,

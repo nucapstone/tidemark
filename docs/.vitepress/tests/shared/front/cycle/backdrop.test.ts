@@ -1,6 +1,7 @@
-import { DEGREE, type Point, between, fixed } from '@tidemark/kit/drawing'
-import { describe, expect, it }              from 'vitest'
+import { DEGREE, type Point, between } from '@tidemark/kit/drawing'
+import { describe, expect, it }       from 'vitest'
 
+import { opacityOf }          from '../../../../lib/shared/drawing/paint.ts'
 import { Ground }             from '../../../../lib/shared/front/aloft/ground.ts'
 import { Backdrop }           from '../../../../lib/shared/front/cycle/backdrop.ts'
 import type { Flight }        from '../../../../lib/shared/front/cycle/flight.ts'
@@ -72,8 +73,8 @@ describe('the sea beneath the card', () => {
     const passes          = [{ bearing: 12.5, share: 1 }, { bearing: -20, share: 0.5 }]
     const { held, turns } = turnsIn(new Backdrop(passes))
     expect(turns.map(({ node }) =>
-      [markup.numbersOf(markup.attributeOf(node, 'transform'))[0], Number(markup.attributeOf(node, 'opacity'))]))
-      .toStrictEqual(passes.map(({ bearing, share }) => [bearing, Number(fixed(light.most * share, 3))]))
+      [markup.numbersOf(markup.attributeOf(node, 'transform'))[0], markup.attributeOf(node, 'opacity')]))
+      .toStrictEqual(passes.map(({ bearing, share }) => [bearing, opacityOf(light.most * share)]))
     expect(held.filter(({ above }) => above.includes(turns[0]!.node))).toHaveLength(2)
   })
 

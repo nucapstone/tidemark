@@ -1,3 +1,4 @@
+import { fixed, fmt, xy }          from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref, useId } from 'vue'
 
 import { Chipped }                    from '../../../../lib/shared/offset/chips.ts'
@@ -66,9 +67,8 @@ const averageOf = (scene: Scene, aim: number, count: number): number =>
  */
 const passesOf = (scene: Scene, aim: number, span: number, count: number, was: number): VNode[] => DRAWS.map((one, index) => (
   <path
-    class='pen-ube-shown stroke-2 ease-glide motion-safe:transition-opacity motion-safe:duration-fade'
-    d={`M${scene.left + (index * 0.618034 % 1) * (span - 14)} ${placed(scene, aim, one)}h14`}
-    opacity={index < count ? 0.45 : 0}
+    class={['pen-ube-shown stroke-2 ease-glide motion-safe:transition-opacity motion-safe:duration-fade', index < count ? 'opacity-45' : 'opacity-0']}
+    d={`M${xy([scene.left + (index * 0.618034 % 1) * (span - 14), placed(scene, aim, one)])}h14`}
     stroke-linecap='round'
     style={{ transitionDelay: index >= was && index < count ? `${Math.min(600, (index - was) * 600 / Math.max(1, count - was))}ms` : '0ms' }}
   />
@@ -89,19 +89,19 @@ const drawingOf = (scene: Scene, count: number, was: number, sea: string): VNode
   return [
     gaugeOf(scene, sea),
     <path class='pen-ink dash-datum stroke-1.5' d={`M${GAUGE_X + 14} ${level}H${right}`} />,
-    <g class={GLIDING} style={{ transform: `translateY(${average}px) scaleY(${share})` }}>
-      <rect class={HUE.scatter.fill} fill-opacity={0.16} height={2 * SCATTER} width={end - left} x={left} y={-SCATTER} />
+    <g class={GLIDING} style={{ transform: `translateY(${fmt(average)}px) scaleY(${fixed(share, 3)})` }}>
+      <rect class='veil-celadon-shown/16 stroke-none' height={2 * SCATTER} width={end - left} x={left} y={-SCATTER} />
       <path class='pen-celadon-shown stroke-1' d={`M${left} ${-SCATTER}H${end}M${left} ${SCATTER}H${end}`} vector-effect='non-scaling-stroke' />
     </g>,
     ...passesOf(scene, aim, end - left, count, was),
-    <g class={GLIDING} style={{ transform: `translateY(${average}px)` }}>
+    <g class={GLIDING} style={{ transform: `translateY(${fmt(average)}px)` }}>
       <path class='pen-ube-shown stroke-4' d={`M${left} 0H${end}`} stroke-linecap='round' />
     </g>,
-    <g class={GLIDING} style={{ transform: `translate(${right - 10}px, ${level}px) scaleY(${(average - level) / 100})` }}>
+    <g class={GLIDING} style={{ transform: `translate(${right - 10}px, ${level}px) scaleY(${fixed((average - level) / 100, 5)})` }}>
       <path class='pen-apricot-shown stroke-2' d='M0 0V100M-5 100h10M-5 0h10' vector-effect='non-scaling-stroke' />
     </g>,
     <g innerHTML={CHIPS.offset.at([end, level + 22], 'end')} />,
-    <g class={GLIDING} style={{ transform: `translateY(${lifted}px)` }} innerHTML={CHIPS.scatter[count - 1]!.at([end, 0], 'end')} />,
+    <g class={GLIDING} style={{ transform: `translateY(${fmt(lifted)}px)` }} innerHTML={CHIPS.scatter[count - 1]!.at([end, 0], 'end')} />,
     // The gauge's chip goes over every pass, so no stroke crosses its words.
     <g innerHTML={CHIPS.gauge.at([GAUGE_X - 18, level + 22])} />
   ]

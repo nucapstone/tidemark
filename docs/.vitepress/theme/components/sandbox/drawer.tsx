@@ -35,7 +35,7 @@ const PARTS = tv({
       'group/front col-span-full m-0 grid cursor-pointer grid-cols-subgrid items-center px-14 py-10 text-left text-ink',
       'focus-visible:rounded-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link'
     ],
-    ghost : 'pointer-events-none absolute z-8 wide-children origin-top-left overflow-hidden rounded-4',
+    ghost : 'pointer-events-none absolute z-10 wide-children origin-top-left overflow-hidden rounded-4',
     label : 'inline-flex items-center rounded-3 border border-muted-shown bg-page px-10 py-6 leading-1.25',
     piece : [
       'relative m-0 grid cursor-pointer content-start gap-8 rounded-4 border border-rule bg-page p-6 text-left text-ink',

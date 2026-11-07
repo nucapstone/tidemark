@@ -69,7 +69,7 @@ describe('the search’s map', () => {
     const mapped = mapOf(688, 500)
     const { from, left, right, to } = WINDOW
     const drawn  = mount(() => mapDrawingOf(mapped, phasesOf(1), 'reach'))
-    expect(drawn.find('path[opacity="1"]').attributes('d'))
+    expect(drawn.find('path[opacity="var(--tm-opacity-100)"]').attributes('d'))
       .toBe(polygon([mapped.place(from, -left), mapped.place(to, -left), mapped.place(to, right), mapped.place(from, right)]))
   })
 

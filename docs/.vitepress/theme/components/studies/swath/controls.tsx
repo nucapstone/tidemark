@@ -1,5 +1,5 @@
 import { Grip } from '@tidemark/kit/controls'
-import { clamp, lerp, level } from '@tidemark/kit/drawing'
+import { clamp, lerp, level, xy } from '@tidemark/kit/drawing'
 import { type Ref, type VNode, ref } from 'vue'
 
 import type { Coast } from './coast.tsx'
@@ -16,7 +16,7 @@ const SWITCH = 140
  * The knob of a slider at `x` and `y`, held through `grip`.
  */
 const knobAt = (grip: Grip, x: number, y: number): VNode => (
-  <g {...grip.slider} class='group/knob cursor-grab outline-none active:cursor-grabbing' transform={`translate(${x} ${y})`}>
+  <g {...grip.slider} class='group/knob cursor-grab outline-none active:cursor-grabbing' transform={`translate(${xy([x, y])})`}>
     <circle fill='none' pointer-events='all' r={20} />
     <circle class='fill-raised stroke-current stroke-2.5 duration-hover group-hover/knob:stroke-3.5 group-focus-visible/knob:stroke-link motion-safe:transition-all' r={9} />
     <circle class='fill-current' r={3} />

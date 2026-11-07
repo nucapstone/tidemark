@@ -49,7 +49,7 @@ export function useMoves(coast: Coast) {
   /** The line itself, two lines tall at most, so nothing below it moves. */
   const readout = (): VNode => (
     <p aria-live='polite' class='m-0 flex h-40 items-start gap-8'>
-      <span class='mt-5 inline-block size-10 flex-none rounded-pill' style={{ background: before.hue.value, opacity: 0.8, transition: 'background var(--tm-time-settle) var(--tm-glide)' }} />
+      <span class='mt-5 inline-block size-10 flex-none rounded-pill opacity-80' style={{ background: before.hue.value, transition: 'background var(--tm-time-settle) var(--tm-glide)' }} />
       <span class='caps text-ink tabular-nums'>{said.value}</span>
     </p>
   )

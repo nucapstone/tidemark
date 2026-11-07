@@ -1,5 +1,5 @@
 import * as svg from '@tidemark/kit/drawing'
-import values   from '@tidemark/kit/manifest.json' with { type: 'json' }
+import values    from '@tidemark/kit/paged.json' with { type: 'json' }
 
 import { declared }                       from '../identity/declared.ts'
 import type { Pair, PaletteName, Scheme } from '../identity/palette.ts'

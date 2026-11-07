@@ -1,7 +1,8 @@
-import { clamp, lerp, level } from '@tidemark/kit/drawing'
+import { clamp, fixed, lerp, level, xy } from '@tidemark/kit/drawing'
 import type { Ref, VNode } from 'vue'
 
 import type { Slot } from '../../../../lib/shared/drawing/paint.ts'
+import { declared } from '../../../../lib/shared/identity/declared.ts'
 import { INNER, OUTER, type Key, type Setting } from '../../../../lib/shared/schedule/swath.ts'
 import type { Coast } from './coast.tsx'
 import { STRIPS } from './plan.ts'
@@ -38,18 +39,18 @@ export interface Paint {
  * state to the next, so a change of hue or strength eases rather than jumps.
  */
 export function strips(coast: Coast, zoom: number, id: string, paint: (km: number) => Paint): VNode[] {
-  const pitch = 7 / zoom
+  const pitch = fixed(7 / zoom, 3)
   return [
     <defs>
       <pattern height={pitch} id={id} patternTransform='rotate(45)' patternUnits='userSpaceOnUse' width={pitch}>
-        <path class='stroke-raised' d={`M0 0V${pitch}`} stroke-width={2.2 / zoom} />
+        <path class='stroke-raised' d={`M0 0V${pitch}`} stroke-width={fixed(2.2 / zoom, 3)} />
       </pattern>
     </defs>,
     ...STRIPS.get(coast.number.value)!.flatMap(strip => {
       const painted = paint(strip.km)
       return [
-        <path d={strip.d} style={{ fill: painted.fill, fillOpacity: painted.share, transition: EASED }} />,
-        <path d={strip.d} fill={`url(#${id})`} style={{ opacity: painted.lowers ? 1 : 0, transition: EASED }} />
+        <path d={strip.d} style={{ fill: painted.fill, fillOpacity: fixed(painted.share, 2), transition: EASED }} />,
+        <path class={painted.lowers ? 'opacity-100' : 'opacity-0'} d={strip.d} fill={`url(#${id})`} style={{ transition: EASED }} />
       ]
     })
   ]
@@ -65,7 +66,7 @@ export const hueOf = (slot: Slot): string => `var(--tr-${slot})`
 export function pictureOf(setting: Setting, value: number, cx: number, cy: number, size = 1): VNode {
   const half = (sign: number): string => Array.from({ length: 6 }, (_, at) => {
     const km = sign * lerp(INNER, OUTER, at / 5)
-    return `${at ? 'L' : 'M'}${cx + km / OUTER * 18 * size} ${cy - setting.only(value, km) * 8 * size}`
+    return `${at ? 'L' : 'M'}${xy([cx + km / OUTER * 18 * size, cy - setting.only(value, km) * 8 * size])}`
   }).join('')
   return (
     <g>
@@ -81,6 +82,6 @@ export function pictureOf(setting: Setting, value: number, cx: number, cy: numbe
  */
 export const receded = (back: boolean): Record<string, string> => ({
   filter     : back ? 'grayscale(1)' : 'grayscale(0)',
-  opacity    : back ? '0.38' : '1',
+  opacity    : declared(back ? 'opacity-38' : 'opacity-100'),
   transition : 'filter var(--tm-time-settle) var(--tm-glide), opacity var(--tm-time-settle) var(--tm-glide)'
 })

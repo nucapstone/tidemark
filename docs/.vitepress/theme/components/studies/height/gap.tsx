@@ -104,7 +104,7 @@ export const passMarks = (passes: Landing[], on: boolean, error: number): VNode 
   return (
     <g class={fade(on)}>
       {passes.map(pass => <path class='pen-ube-shown stroke-2' d={svg.plumb(pass.x, pass.gauge, pass.water)} />)}
-      {passes.map(pass => <circle class='fill-apricot-shown stroke-raised stroke-1.5' cx={pass.x} cy={pass.water} r={5} />)}
+      {passes.map(pass => <circle class='fill-apricot-shown stroke-raised stroke-1.5' cx={svg.fmt(pass.x)} cy={svg.fmt(pass.water)} r={5} />)}
       {bracket(at.x + 14, at.gauge, at.water, error >= 6 ? `${Math.round(error)} mm` : '')}
     </g>
   )
