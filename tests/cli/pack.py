@@ -287,8 +287,8 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
         param(
             Pack.CATALOG,
             (
-                "NOAA CO-OPS, NERACOOS ERDDAP, NGS Data Explorer, VDatum, "
-                "USGS Water Data API"
+                "NOAA CO-OPS, USGS Water Data API, NERACOOS ERDDAP, NGS Data Explorer, "
+                "VDatum"
             ),
             id = "catalog"
         ),

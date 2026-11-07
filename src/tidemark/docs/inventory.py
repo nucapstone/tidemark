@@ -27,6 +27,7 @@ from tidemark.docs.talks         import Talk
 from tidemark.gauges.catalog     import Catalog
 from tidemark.identity.marks     import Marks
 from tidemark.identity.schemas   import Report
+from tidemark.identity.terminal  import documented
 from tidemark.identity.values    import Values
 from tidemark.pipeline.graph     import Graph
 from tidemark.repo.schemas       import Citation
@@ -104,9 +105,13 @@ class Outputs(RootModel[list[Output]]):
             Document(
                 name     = "site-credits",
                 page     = Path("docs/public/CREDITS.md"),
-                rendered = lambda: licensing().written(
-                    title    = "Credits for the Site",
-                    sections = licensing().notices(Release.site, bibliography)
+                rendered = lambda: licensing().pointed(
+                    Release.site,
+                    bibliography,
+                    sources = (
+                        "Each data source's notice stands on **[Credits]"
+                        f"({documented('data/#credits')})**."
+                    )
                 )
             ),
             Document(
@@ -229,7 +234,7 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name     = "credits",
                 page     = holdings.overview,
-                rendered = lambda: licensing().credits(bibliography)
+                rendered = lambda: licensing().credits
             ),
             *(
                 Region(

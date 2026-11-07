@@ -140,7 +140,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 `licenses.toml` at the repository's root declares each license and each source's terms, read through `Licensing` in `tidemark.citations.licenses`. Each tar opens on a `CREDITS.md` naming each source the declaration lists it under and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for each of those sources and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
 
-`tidemark pack` writes `NOTICE.md` beside the tars, holding every source whose terms are established and every license, and `gha:attach` puts it on the draft beside them. `docs:render` writes `docs/public/CREDITS.md`, which carries the same notices into `site.tar`. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
+`tidemark pack` writes `NOTICE.md` beside the tars, holding every source whose terms are established and every license, and `gha:attach` puts it on the draft beside them. `docs:render` writes the Credits section of `docs/pages/data/index.md`, which sets every source's notice in `site.tar`, and `docs/public/CREDITS.md`, which sets every license's. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|

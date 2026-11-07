@@ -6,7 +6,7 @@ packages under a license that share copyright lines, and `DataSource`, one
 source's terms and where its data ship. `tidemark pack` writes each tar's
 notice and the release's `NOTICE.md` through them, `docs:render` writes
 the data page's credits, the README's list of licenses, and the site's
-`CREDITS.md`, and `repo:audit` holds the checkout to them.
+`CREDITS.md`, and `repo:audit` compares the checkout with them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
@@ -16,6 +16,7 @@ from tomllib         import loads
 from typing          import ClassVar, Self
 
 from tidemark.citations.schemas import Bibliography
+from tidemark.repo.checks       import Check
 from tidemark.storage.store     import Store
 
 
@@ -120,9 +121,20 @@ class DataSource(Covering):
     Who produced the data and who distributes them, as the source names them.
     """
 
+    provides: str
+    """
+    What the project reads from the source, as the README's line grouping
+    the sources by it opens.
+    """
+
     redistribution: str
     """
     Whether the source's terms permit redistribution, and on what condition.
+    """
+
+    short: str
+    """
+    The source, as the README's line names it.
     """
 
     acknowledgment: str | None = None
@@ -151,22 +163,40 @@ class DataSource(Covering):
     """
 
     @property
-    def attributed(self) -> str:
-        """
-        Writes the source's item in the README's list, naming it above who
-        produced the data, the acknowledgment where the terms ask one, and
-        the terms' address where they have one.
-        """
-        located = [f"Terms: <{self.terms}>."] if self.established else []
-        kept    = [self.producer, *filter(None, [self.acknowledgment]), *located]
-        return f"- **{self.name}**: {' '.join(kept)}"
-
-    @property
     def established(self) -> bool:
         """
         Tells whether the source's terms are known.
         """
         return self.terms is not None
+
+    @property
+    def linked(self) -> str:
+        """
+        Writes the source's short name, as a link to its terms where it
+        has them.
+        """
+        return f"[{self.short}]({self.terms})" if self.established else self.short
+
+    def credited(self, key: str) -> str:
+        """
+        Writes the source's item on the data page, its name beside the
+        footnote marker citing the entry `key`, above who produced the
+        data, the acknowledgment in italics where the terms ask one, and the
+        terms' address beside each passage they quote.
+        """
+        located = (
+            f"The terms at <{self.terms}> read, in part, "
+            + " ".join(f'*"{passage}"*' for passage in self.quoted)
+            if self.quoted
+            else f"The terms are at <{self.terms}>."
+        )
+        return " ".join(
+            [
+                f"- **{self.name}**[^{key}], {self.producer}",
+                *(f"*{each}*" for each in filter(None, [self.acknowledgment])),
+                *([located] if self.established else [])
+            ]
+        )
 
     def notice(self, reference: str) -> list[str]:
         """
@@ -240,19 +270,12 @@ class License(Covering):
     The pattern of each file holding the license's full text.
     """
 
-    @property
-    def listed(self) -> str:
+    def identified(self, key: str) -> str:
         """
-        Writes the license's item in the README's list, naming it above what
-        it covers and where its terms sit.
+        Writes the license's identifier `key`, as a link to its address
+        where it has one.
         """
-        held = [
-            *(f"`{pattern}`" for pattern in self.text),
-            *([f"<{self.address}>"] if self.address else [])
-        ]
-        located = " and ".join(held)
-
-        return f"- The **{self.name}** covers {self.scope}, its terms in {located}"
+        return f"[{key}]({self.address})" if self.address else key
 
     @model_validator(mode="after")
     def located(self) -> Self:
@@ -332,13 +355,28 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     @property
     def attribution(self) -> str:
         """
-        Writes the README's lists of licenses and of sources, one item for
-        each, in the declaration's order.
+        Writes the README's line naming each license, in the declaration's
+        order, above a line for what the project reads, in the order the
+        declaration first lists each, naming each source it reads that from.
         """
+        provided = {
+            each.provides: [
+                other.linked
+                for other in self.sources.values()
+                if other.provides == each.provides
+            ]
+            for each in self.sources.values()
+        }
+        named = [each.identified(key) for key, each in self.licenses.items()]
+
         return "\n".join(
             [
-                *(each.listed for each in self.licenses.values()),
-                *(each.attributed for each in self.sources.values())
+                f"The licenses are {Check.serial(named)}.",
+                "",
+                *(
+                    f"- {provides} come from {Check.serial(sources)}."
+                    for provides, sources in provided.items()
+                )
             ]
         )
 
@@ -348,6 +386,16 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
         Names the license the code is under, the declaration's first.
         """
         return next(iter(self.licenses))
+
+    @property
+    def credits(self) -> str:
+        """
+        Writes the data page's list of every source, one item for each, in
+        the order of their keys, as `DataSource.credited` writes it.
+        """
+        return "\n".join(
+            source.credited(key) for key, source in sorted(self.sources.items())
+        )
 
     @property
     def entries(self) -> list[Covering]:
@@ -407,21 +455,6 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             for holder in entry.holders
             for package in holder.packages
         }
-
-    def credits(self, bibliography: Bibliography) -> str:
-        """
-        Writes the data page's list of each source whose terms ask work
-        using its data to carry an acknowledgment, in the order of their
-        keys, each item naming the source by the short name its entry in
-        `bibliography` gives beside the footnote marker citing it, ahead of
-        the acknowledgment.
-        """
-        return "\n".join(
-            f"- **{bibliography.datasets[key].shorthand}**[^{key}], "
-            f"*{source.acknowledgment}*"
-            for key, source in sorted(self.sources.items())
-            if source.acknowledgment
-        )
 
     def expression(self, shipped: Collection[str]) -> str:
         """
@@ -503,6 +536,25 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
                 each for each in self.licenses.values() if each.carries(asset)
             ],
             sources = self.holding(asset)
+        )
+
+    def pointed(self, asset: str, bibliography: Bibliography, sources: str) -> str:
+        """
+        Writes the credits file of `asset` with its licenses' notices alone,
+        below the sentence `sources` naming where each source's stands.
+        """
+        return self.written(
+            title    = "Credits for the Site",
+            sections = [
+                sources,
+                *self.sections(
+                    bibliography = bibliography,
+                    licenses     = [
+                        each for each in self.licenses.values() if each.carries(asset)
+                    ],
+                    sources = {}
+                )
+            ]
         )
 
     @classmethod

@@ -7,7 +7,7 @@ refuses, and the shipped declaration's facts about each tar and the site.
 from pathlib  import Path
 from pydantic import ValidationError
 from pytest   import Config, fixture, mark, param, raises
-from re       import search
+from re       import M, findall, search
 
 from tidemark.citations.licenses import Family, Holder, License, Licensing
 from tidemark.citations.schemas  import Bibliography
@@ -36,8 +36,10 @@ acknowledgment = "Credit: USGS."
 assets         = ["a.tar"]
 name           = "USGS"
 producer       = "USGS makes them."
+provides       = "Water levels"
 quoted         = ["Public domain."]
 redistribution = "Permitted."
+short          = "USGS"
 terms          = "https://example.org/usgs"
 
 [sources.aviso2024]
@@ -45,7 +47,9 @@ acknowledgment = "Credit: AVISO."
 assets         = ["site.tar"]
 name           = "AVISO"
 producer       = "AVISO makes them."
+provides       = "Heights"
 redistribution = "Permitted."
+short          = "AVISO"
 terms          = "https://example.org/aviso"
 
 [sources.coops2026]
@@ -53,7 +57,9 @@ assets         = ["site.tar"]
 files          = ["table.parquet"]
 name           = "Unknown"
 producer       = "Someone makes them."
+provides       = "Water levels"
 redistribution = "Not established."
+short          = "Unknown"
 """
 
 
@@ -438,101 +444,19 @@ def test_each_tar_carries_the_notice_of_every_source_it_holds(
     assert shipped.licenses["ODbL-1.0"].address in coast
 
 
-def test_the_attribution_lists_each_license_and_each_source(declared: Licensing):
+def test_the_attribution_names_each_license_above_the_sources_by_what_each_provides(
+    declared: Licensing
+):
     """
-    Asserts that the README's list sets each license above where its terms
-    sit and each source above who produced the data, the acknowledgment, and
-    the terms' address where it holds them.
+    Asserts that the README's region names each license, linking the one
+    with an address, above one line for what the project reads, in the order
+    the declaration first lists it, linking each source with terms.
     """
     assert declared.attribution.splitlines() == [
-        "- The **MIT License** covers the code, its terms in `LICENSE.md`",
-        "- The **Attribution** covers the drawing, its terms in "
-        "<https://example.org/by>",
-        "- **USGS**: USGS makes them. Credit: USGS. Terms: <https://example.org/usgs>.",
-        "- **AVISO**: AVISO makes them. Credit: AVISO. Terms: "
-        "<https://example.org/aviso>.",
-        "- **Unknown**: Someone makes them."
+        "The licenses are MIT and [BY](https://example.org/by).", "",
+        "- Water levels come from [USGS](https://example.org/usgs) and Unknown.",
+        "- Heights come from [AVISO](https://example.org/aviso)."
     ]
-
-
-def test_the_credits_list_each_acknowledgment_once_in_the_order_of_its_key(
-    declared   : Licensing,
-    references : Bibliography
-):
-    """
-    Asserts that `credits` writes one item for each source holding an
-    acknowledgment, in the order of its key, naming the source by its
-    entry's short name beside the marker citing it, and leaves out one
-    holding none.
-    """
-    assert declared.credits(references) == (
-        f"- **{references.datasets['aviso2024'].shorthand}**[^aviso2024], "
-        "*Credit: AVISO.*\n"
-        f"- **{references.entries['usgs1994'].shorthand}**[^usgs1994], *Credit: USGS.*"
-    )
-
-
-def test_the_expression_names_each_license_covering_a_shipped_file(declared: Licensing):
-    """
-    Asserts that the wheel's expression and license texts follow the files
-    it ships, in the declaration's order, leaving out a license covering
-    none.
-    """
-    assert declared.expression(["src/a.py"]) == "MIT"
-    assert declared.expression(["data/a.svg", "src/a.py"]) == "MIT AND BY"
-    assert declared.texts(["src/a.py"]) == ["LICENSE.md"]
-    assert declared.code == "MIT"
-
-
-def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):
-    """
-    Asserts that `opening` reads the first line of each file a text pattern
-    matches, in sorted order.
-    """
-    for name, line in (("b", "Copyright B"), ("a", "Copyright A")):
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "OFL.txt").write_text(f"{line}\nBody\n")
-
-    fonts = License(
-        asks           = "",
-        name           = "OFL",
-        redistribution = "",
-        scope          = "",
-        text           = ("*/OFL.txt",)
-    )
-
-    assert fonts.opening(tmp_path) == ["Copyright A", "Copyright B"]
-
-
-def test_the_release_notice_holds_every_established_source_and_every_license(
-    references : Bibliography,
-    shipped    : Licensing
-):
-    """
-    Asserts that the notice holds a section for each source whose terms
-    are established and each license, each font family's and each bundled
-    package's copyright lines, and one copy of the font license's body.
-    """
-    notice = shipped.notice(references)
-
-    assert all(
-        f"## {source.name}\n" in notice
-        for source in shipped.sources.values()
-        if source.established
-    )
-    assert all(f"## {each.name}\n" in notice for each in shipped.licenses.values())
-    assert all(
-        family.copyright in notice for family in shipped.licenses["OFL-1.1"].families
-    )
-    assert notice.count("PREAMBLE") == 1
-    assert all(
-        line in notice for lines in shipped.packaged.values() for line in lines[1:]
-    )
-    assert "`katex`: Copyright (c) 2013-2020 Khan Academy" in notice
-    assert "with Reserved Font Names KaTeX_AMS" in notice
-    assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice
-    assert "`vitepress`: Copyright (c) 2026 Lucide Icons and Contributors" in notice
-    assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
 
 
 def test_the_catalog_tar_falls_under_each_service_whose_answers_it_holds(
@@ -547,6 +471,24 @@ def test_the_catalog_tar_falls_under_each_service_whose_answers_it_holds(
     ]
 
 
+def test_the_credits_set_every_source_s_notice_in_the_order_of_its_key(
+    declared: Licensing
+):
+    """
+    Asserts that `credits` writes one item for each source, in the order of
+    its key, naming it beside the marker citing it above who produced the
+    data, the acknowledgment where it has one, and the terms' address beside
+    each passage quoted where it has them.
+    """
+    assert declared.credits.splitlines() == [
+        "- **AVISO**[^aviso2024], AVISO makes them. *Credit: AVISO.* The terms are at "
+        "<https://example.org/aviso>.",
+        "- **Unknown**[^coops2026], Someone makes them.",
+        "- **USGS**[^usgs1994], USGS makes them. *Credit: USGS.* The terms at "
+        '<https://example.org/usgs> read, in part, *"Public domain."*'
+    ]
+
+
 def test_the_expression_names_each_license_covering_a_shipped_file(declared: Licensing):
     """
     Asserts that the wheel's expression and license texts follow the files
@@ -608,6 +550,21 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice
     assert "`vitepress`: Copyright (c) 2026 Lucide Icons and Contributors" in notice
     assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
+
+
+def test_the_site_s_credits_file_sets_its_licenses_and_no_source(
+    declared   : Licensing,
+    references : Bibliography
+):
+    """
+    Asserts that the file below the sentence pointing to the sources holds a
+    section for each license the asset falls under, and none for a source.
+    """
+    assert findall(
+        r"^#+ .*$|^Each.*$",
+        declared.pointed("a.tar", references, "Each source stands elsewhere."),
+        flags = M
+    ) == ["# Credits for the Site", "Each source stands elsewhere.", "## Attribution"]
 
 
 @mark.parametrize(
