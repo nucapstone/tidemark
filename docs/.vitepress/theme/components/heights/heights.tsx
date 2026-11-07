@@ -83,30 +83,6 @@ const Slider = defineComponent({
 })
 
 /**
- * The line beneath the drawings naming the height and the samples it rests on,
- * or why the pass gives no height.
- */
-function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings: pass.Settings): VNode {
-  const radius = `${(settings.radius / 1000).toFixed(2)} km`
-  if (!reduced) {
-    return (
-      <p aria-live='polite' class={[PARTS.readout(), 'my-16']}>
-        {`No height, since ${selected.usable.length} of the ${selected.within.length} samples within ${radius} `
-      + `meet every condition, fewer than the ${settings.fewest} a pass needs.`}
-      </p>
-    )
-  }
-  return (
-    <dl aria-live='polite' class={[PARTS.readout(), 'm-0']}>
-      {[
-    ['Height', `${reduced.height.toFixed(3)} m`],
-    ['Kept', `${reduced.count} of ${selected.usable.length} usable, ${selected.within.length} within ${radius}`]
-  ].map(([term, value]) => <div><dt class={PARTS.term()}>{term}</dt><dd class={PARTS.worth()}>{value}</dd></div>)}
-    </dl>
-  )
-}
-
-/**
  * The reduction a reader picks, as a radio group of two.
  */
 function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduction>): VNode {
@@ -124,9 +100,9 @@ function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduct
 /**
  * The widget on the heights page, one Level 2 pass at its gauge reduced to one
  * height under the settings a reader moves, drawn as the pass's cells around
- * the gauge above the usable samples stacked in centimeter bins about the
- * height and its uncertainties, with the height and the samples it rests on
- * read out beneath. The settings open on the default each takes in
+ * the gauge beside the usable samples stacked in centimeter bins about the
+ * height, the height and the samples it rests on read out above them, and its
+ * uncertainties across the foot. The settings open on the default each takes in
  * `tidemark run`, and a beat after a setting stops moving the widget reads
  * the reduction under the new settings, which `pass.reductionOf` makes once
  * for each, while the reach ring glides to the new radius and each sample the
@@ -157,24 +133,25 @@ export const PassHeights = defineComponent({
     return () => (
       <div class={PARTS.base()}>
         <div aria-label="The selection's settings" class={PARTS.settings()} role='group'>
-          {reductionChoice(chosen, choice)}
+          <div class={PARTS.picks()}>
+            {reductionChoice(chosen, choice)}
+            <div aria-label='Surfaces' class={PARTS.surfaces()} role='group'>
+              {pass.SURFACES.map(surface =>
+            <Switch
+                          on={settings.surfaces.includes(surface)}
+                          onUpdate:on={(on: boolean) => { flip(surface, on) }}
+                        >
+                          {{ default: () => spoken(surface) }}
+                        </Switch>)}
+            </div>
+          </div>
           {sliders.map(([name, dragged]) => <Slider
                                              dragged={dragged}
                                              onUpdate:value={(value: number) => { settings[name] = value }}
                                              value={settings[name]}
                                            />)}
-          <div aria-label='Surfaces' class={PARTS.surfaces()} role='group'>
-            {pass.SURFACES.map(surface =>
-          <Switch
-                        on={settings.surfaces.includes(surface)}
-                        onUpdate:on={(on: boolean) => { flip(surface, on) }}
-                      >
-                        {{ default: () => spoken(surface) }}
-                      </Switch>)}
-          </div>
         </div>
         <PassDrawing reduced={reduced.value} selected={selected.value} settings={settled.value} />
-        {readout(selected.value, reduced.value, settled.value)}
       </div>
     )
   }

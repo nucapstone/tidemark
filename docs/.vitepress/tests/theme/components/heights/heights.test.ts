@@ -9,13 +9,12 @@ import { HEIGHTS }                                    from '../../../../lib/shar
 import { median }                                     from '../../../../lib/shared/heights/statistics.ts'
 import { PassHeights }                                from '../../../../theme/components/heights/heights.tsx'
 import { optionsIn, pick, pickedIn, stateOf, stepOn } from '../../../common/harness/controls.ts'
-import { overfineOn, test }                           from '../../../common/harness/mounting.ts'
+import { FRAME, after, overfineOn, test }             from '../../../common/harness/mounting.ts'
 
 /**
- * The readout's value under `term`.
+ * The readout's figure, then the words beneath it.
  */
-const readOf = (widget: VueWrapper, term: string): string =>
-  widget.findAll('dl > div').find(row => row.find('dt').text() === term)!.find('dd').text()
+const readOf = (widget: VueWrapper): string[] => widget.get('[aria-live]').findAll('p').map(line => line.text())
 
 /**
  * Runs every timer the page has set, the widget's wait before it reduces the
@@ -39,9 +38,10 @@ describe('the pass heights widget', () => {
   test('opens on the default settings, reading out the height of the usable samples', () => {
     const widget = mount(PassHeights)
     const usable = pass.selected(pass.DEFAULTS).usable
-    expect(readOf(widget, 'Height')).toBe(`${median(usable.map(sample => sample.height)).toFixed(3)} m`)
-    expect(readOf(widget, 'Kept')).toMatch(new RegExp(`^${usable.length} of ${usable.length} usable`, 'u'))
-    expect(widget.find('dl[aria-live]').classes()).toContain('m-0')
+    expect(readOf(widget)).toStrictEqual([
+      `${median(usable.map(sample => sample.height)).toFixed(3).replace('-', '−')} m`,
+      `The median above the ellipsoid of ${usable.length} usable, ${pass.selected(pass.DEFAULTS).within.length} within 5.00 km`
+    ])
     expect(pickedIn(widget).text()).toBe('Median')
     expect(widget.findAll('[data-switch-root]').map(one => [one.text(), one.attributes('data-state')])).toStrictEqual(
       pass.SURFACES.map(surface => [
@@ -67,14 +67,14 @@ describe('the pass heights widget', () => {
     + 'and widens them as it steps up over continental water alone',
     async () => {
       const widget = mount(PassHeights)
-      const before = readOf(widget, 'Kept')
+      const before = readOf(widget)[1]
       await stepped(widget, 'Radius', 'Home')
-      expect(readOf(widget, 'Kept')).toMatch(/within 1\.00 km$/u)
+      expect(readOf(widget)[1]).toMatch(/within 1\.00 km$/u)
       const ocean = widget.findAll('[data-switch-root]').find(one => one.text() === 'Open ocean')!
       await ocean.get('[role=switch]').trigger('click')
       await stepped(widget, 'Radius', 'End')
-      expect(readOf(widget, 'Kept')).toMatch(/within 10\.00 km$/u)
-      expect(readOf(widget, 'Kept')).not.toBe(before)
+      expect(readOf(widget)[1]).toMatch(/within 10\.00 km$/u)
+      expect(readOf(widget)[1]).not.toBe(before)
     }
   )
 })
@@ -100,8 +100,9 @@ describe('a pass without a height', () => {
     await widget.findAll('[role=switch]').filter(one => (one.element as HTMLInputElement).checked)
       .reduce(async (done, one) => { await done; await one.trigger('click') }, Promise.resolve())
     await reducing()
-    expect(widget.find('p[aria-live]').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
-    expect(widget.find('p[aria-live]').classes()).toContain('my-16')
+    const [figure, words] = readOf(widget)
+    expect(figure).toBe('No height')
+    expect(words).toMatch(/^0 of the \d+ within 1\.00 km meet every condition/u)
     expect(widget.findAll('[data-interval]')).toHaveLength(0)
     expect(new Set(widget.findAll('circle.pass-bead').map(bead => bead.attributes('data-state')))).toStrictEqual(new Set(['cell']))
   })
@@ -144,5 +145,21 @@ describe('the bins', () => {
 
   test('writes no coordinate past the places a drawing rounds to', () => {
     expect(overfineOn(mount(PassHeights))).toStrictEqual([])
+  })
+})
+
+describe('the readout’s figure', () => {
+  test.override({ frame: 'clocked' })
+
+  test('glides to the clipped height, held busy for a screen reader until it lands', async () => {
+    const widget = mount(PassHeights)
+    const busy   = (): string | undefined => widget.get('[aria-live]').attributes('aria-busy')
+    await pick(optionsIn(widget)[1]!)
+    await reducing()
+    await after(PACE.clip * 500)
+    const midway = busy()
+    await after(PACE.clip * 1000 + FRAME)
+    const height = pass.reductionOf({ ...pass.DEFAULTS, reduction: 'clipped' }).height
+    expect([midway, busy(), readOf(widget)[0]]).toStrictEqual(['true', 'false', `${height.toFixed(3).replace('-', '−')} m`])
   })
 })

@@ -2,10 +2,12 @@
  * The drawing of a pass reduced, as wide as its plate: the pass's whole disc
  * of samples around the gauge, reaching at most `ring` pixels from it, with
  * `margin` left clear at each side, the gauge a dot of radius `gauge`, and a
- * scale bar `bar` meters long beneath, then the bins below it, one for each
- * centimeter up to `reach` centimeters either side of the height, `tall`
- * pixels high, each sample a bead of radius at most `bead` stacked in its bin,
- * falling `fall` pixels out of it where the clipping drops it, and each row of the uncertainties beneath `row` pixels tall.
+ * scale bar `bar` meters long beneath, then the bins beside it or below it,
+ * one for each centimeter up to `reach` centimeters either side of the
+ * height, `tall` pixels high where they stand below it, each sample a bead of
+ * radius at most `bead` stacked in its bin, falling `fall` pixels out of it
+ * where the clipping drops it, and each row of the uncertainties beneath `row`
+ * pixels tall.
  */
 export interface Figure {
   bar    : number

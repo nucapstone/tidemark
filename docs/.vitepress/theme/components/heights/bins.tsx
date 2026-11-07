@@ -21,13 +21,13 @@ export interface Binned {
 
 /**
  * Each row beneath the bins, the name it carries, the reach it reads off the
- * height, and the class that dashes its bar.
+ * height, and the class that fills its bar.
  */
 const ROWS = [
-  ['spread', 'spread', PARTS.wide()],
-  ['bootstrap', 'bootstrap', PARTS.interval()],
-  ['analytic', 'analytic', PARTS.analytic()],
-  ['SWOT', 'swot', PARTS.swot()]
+  ['Spread', 'spread', PARTS.spread()],
+  ['Bootstrap', 'bootstrap', PARTS.interval()],
+  ['Analytic', 'analytic', PARTS.interval()],
+  ['SWOT', 'swot', PARTS.interval()]
 ] as const
 
 /**
@@ -112,12 +112,10 @@ function tails(frame: Frame, bins: Binned, stage: Stage, shown: boolean): VNode 
 
 /**
  * The bins' axis named in centimeters off the height, the height standing
- * through the bins with its value above them, and the count past the bins on
- * either side.
+ * through the bins, and the count past the bins on either side.
  */
-function axis(frame: Frame, bins: Binned, height: number): VNode[] {
+function axis(frame: Frame, bins: Binned): VNode[] {
   const { base, left, right, top } = frame
-  const middle = binAt(frame, 0)
   return [
     <path class={PARTS.axis()} d={svg.level(base + 0.5, left, right)} />,
     ...TICKS.map(cm => {
@@ -133,49 +131,32 @@ function axis(frame: Frame, bins: Binned, height: number): VNode[] {
         </text>
       )
     }),
-    <path class={PARTS.height()} d={svg.plumb(middle, top - 4, base)} />,
-    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(middle)} y={top - 10}>
-      {`${height.toFixed(3).replace('-', '−')} m`}
-    </text>,
+    <path class={PARTS.height()} d={svg.plumb(binAt(frame, 0), top - 4, base)} />,
     bins.below ? <text class={PARTS.label()} x={left} y={top - 10}>{`◂ ${bins.below} below`}</text> : null,
     bins.above ? <text class={PARTS.label()} text-anchor='end' x={right} y={top - 10}>{`${bins.above} above ▸`}</text> : null
   ].filter(part => part !== null)
 }
 
 /**
- * The rows beneath the bins, the spread and every uncertainty of the height
- * as a bar either side of it on one scale of their own, the widest reaching
- * across, each named on the left and read out in centimeters on the right.
+ * The spread and every uncertainty of the height beneath the bins, across the
+ * whole drawing, each a bar to one scale of their own, named on the left with its length in centimeters beside its end.
  */
 function rows(frame: Frame, reduced: pass.Reduced): VNode[] {
-  const { row } = HEIGHTS.figure
-  const [left, right] = [frame.left + 76, frame.right - 64]
-  const middle  = (left + right) / 2
-  const widest  = Math.max(...ROWS.map(([, key]) => reduced[key] ?? 0)) || 1
-  const across  = (meters: number): number => meters / widest * (right - left) / 2
-  const centers = ROWS.map((_, place) => frame.rows + 14 + (place + 0.5) * row)
-  return [
-    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(frame.width / 2)} y={frame.rows}>
-      Either side of the height, on a scale of their own
-    </text>,
-    <path class={PARTS.height()} d={svg.plumb(middle, centers[0]! - row / 2, centers.at(-1)! + row / 2)} />,
-    ...ROWS.flatMap(([name, key, kind], place) => {
-      const reach  = reduced[key]
-      const y      = centers[place]!
-      const [a, b] = [middle - across(reach ?? 0), middle + across(reach ?? 0)]
-      return [
-        <text class={PARTS.label()} x={frame.left} y={svg.fmt(y + 4)}>{name}</text>,
-        reach === null ? null : (
-          <path
-            class={kind}
-            d={`${svg.level(y, a, b)} ${svg.plumb(a, y - 5, y + 5)} ${svg.plumb(b, y - 5, y + 5)}`}
-            data-interval={key}
-          />
-        ),
-        <text class={PARTS.label()} text-anchor='end' x={frame.right} y={svg.fmt(y + 4)}>{pass.centimeters(reach)}</text>
-      ].filter(part => part !== null)
-    })
-  ]
+  const { margin, row } = HEIGHTS.figure
+  const [left, right] = [margin + 8 + 92, frame.width - margin - 8 - 72]
+  const widest = Math.max(...ROWS.map(([, key]) => reduced[key] ?? 0)) || 1
+  return ROWS.flatMap(([name, key, kind], place) => {
+    const reach = reduced[key]
+    const y     = frame.rows + (place + 0.5) * row
+    const long  = Math.max(10, (reach ?? 0) / widest * (right - left))
+    return [
+      <text class={PARTS.label()} x={margin + 8} y={svg.fmt(y + 4)}>{name}</text>,
+      reach === null ? null : (
+        <rect class={kind} data-interval={key} {...svg.formatted({ height: 10, rx: 5, width: long, x: left, y: y - 5 })} />
+      ),
+      <text class={PARTS.label()} x={svg.fmt(left + (reach === null ? 0 : long) + 10)} y={svg.fmt(y + 4)}>{pass.centimeters(reach)}</text>
+    ].filter(part => part !== null)
+  })
 }
 
 /**
@@ -202,7 +183,7 @@ export function stacked(
   waits   : ReadonlyMap<pass.Sample, number>
 ): VNode[] {
   return [
-    ...reduced ? [tails(frame, bins, stage, clipped), ...axis(frame, bins, reduced.height), ...rows(frame, reduced)] : [],
+    ...reduced ? [tails(frame, bins, stage, clipped), ...axis(frame, bins), ...rows(frame, reduced)] : [],
     <g>{beads(frame, bins, stage, waits)}</g>
   ]
 }
