@@ -30,10 +30,6 @@ describe('the stage’s own arithmetic', () => {
     expect([svg.share([5, 5], [0, 0], [10, 10]), svg.share([0, 10], [0, 0], [10, 0])]).toStrictEqual([0.5, 0])
   })
 
-  it('reads a flat run of coordinates as its points, a lone value left over', () => {
-    expect(svg.pairsOf([1, 2, 3, 4, 5])).toStrictEqual([[1, 2], [3, 4]])
-  })
-
   it('gives every id once and writes the stage’s units as shares of a layer', () => {
     expect(svg.uid('a')).not.toBe(svg.uid('a'))
     expect([svg.across(800), svg.down(300)]).toStrictEqual(['50.000%', '33.333%'])

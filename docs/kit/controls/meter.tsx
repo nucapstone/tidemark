@@ -2,6 +2,7 @@ import * as meter                         from '@zag-js/meter'
 import { tv }                             from 'tailwind-variants/lite'
 import { type PropType, defineComponent } from 'vue'
 
+import { fixed }        from '../drawing/svg.ts'
 import { useSettled }   from '../motion/motion.ts'
 import { leftAt }       from './grip.ts'
 import { useConnected } from './machine.ts'
@@ -107,7 +108,7 @@ export const Meter = defineComponent({
       max          : WIDEST,
       min          : 1,
       translations : { value: () => written(props.ratio) },
-      value        : props.ratio
+      value        : Number(fixed(props.ratio, 2))
     }))
     return () => {
       const parts = PARTS({ reaches: reaches(props.ratio, props.thresholds) })

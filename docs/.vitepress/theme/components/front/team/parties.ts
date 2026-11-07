@@ -55,8 +55,7 @@ export const PARTNERS: readonly Partner[] = [
     called  : 'Baranes',
     drawing : { href: baranes, shows: 'Dr. Baranes, drawn in graphite' },
     href    : 'https://www.researchgate.net/profile/Hannah-Baranes',
-    label   : 'Dr. Baranes, the project’s stakeholder, of the Coastal Dynamics Lab at GMRI, which holds '
-            + 'the surveyed sensor elevations and shares them',
+    label   : 'Dr. Baranes, the project’s stakeholder, of the Coastal Dynamics Lab at GMRI',
     name    : 'Dr. Baranes',
     place   : 'Coastal Dynamics Lab',
     role    : 'Stakeholder'

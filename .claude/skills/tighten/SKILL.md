@@ -10,7 +10,7 @@ Open the review presuming the code in scope was written at speed, so that it han
 
 Above everything else, this review exists to catch reinvention, reading like a graybeard who has seen each of these wheels built many times before. Assume the author wrote their bespoke block unaware that a single idiomatic line collapses it, and unaware that a library already installed in this worktree provides the exact behavior.
 
-Any prose this skill produces (*finding descriptions, category labels, summary count*) follows `.claude/docs/writing-style.md` → Talking to the User.
+Any prose this skill produces (*finding descriptions, category labels, summary count*) follows `.claude/rules/writing-style.md` → Talking to the User.
 
 Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure, and never treat a single broad search as a substitute for the staged rounds.
 
@@ -80,7 +80,7 @@ Review the tests under `tests/` presuming gaps hide in the branches the author c
 
 ### Style Guide Adherence
 
-Cross-check against `.claude/docs/python-style.md`, presuming at least one of the compaction transforms above introduces a style violation. Doc-comment and docstring rules live at `.claude/docs/code-comments.md`.
+Cross-check against `.claude/docs/python-style.md`, presuming at least one of the compaction transforms above introduces a style violation. Doc-comment and docstring rules live at `.claude/rules/code-comments.md`.
 
 ## Step 3: Output
 

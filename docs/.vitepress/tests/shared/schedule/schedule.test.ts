@@ -26,6 +26,14 @@ describe('the half swaths the schedule outlines', () => {
     expect(schedule.SWATHS).toHaveLength(2 * covering.size)
   })
 
+  it.each([...schedule.HALVES])('sets pass %i’s two halves either side of its track', (number, halves) => {
+    const { track }  = schedule.PASSES.get(number)!
+    const [from, to] = [track[0]!, track.at(-1)!]
+    const side       = ([x, y]: readonly [number, number]): number =>
+      Math.sign((to[0] - from[0]) * (y - from[1]) - (to[1] - from[1]) * (x - from[0]))
+    expect(halves.map(outline => side(outline[0]!)).toSorted()).toStrictEqual([-1, 1])
+  })
+
   it('runs each outline as longitude and latitude pairs over the Gulf of Maine', () => {
     expect(Math.min(...along(0))).toBeGreaterThan(-73)
     expect(Math.max(...along(0))).toBeLessThan(-64)

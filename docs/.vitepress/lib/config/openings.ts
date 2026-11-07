@@ -1,9 +1,8 @@
 import type { PageData } from 'vitepress'
 
-import type { Opening } from '../shared/site/content-schemas.ts'
-import { SOURCES }      from './sources.ts'
+import { CLOSING_KEY, type Opening } from '../shared/site/content-schemas.ts'
+import { SOURCES }                   from './sources.ts'
 
-export const CLOSING_KEY = 'closing'
 /**
  * Which page closes on which drawing, read from the error sources themselves. A
  * drawing either closes a page or sits in a section, which

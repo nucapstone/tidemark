@@ -2,9 +2,8 @@ import { useData }                          from 'vitepress'
 import DefaultTheme                         from 'vitepress/theme-without-fonts'
 import { type VNode, defineAsyncComponent } from 'vue'
 
-import { CLOSING_KEY } from '../../../lib/config/openings.ts'
-import { NotFound }    from '../orbit/not-found.tsx'
-import { opening }     from '../openings/openings.tsx'
+import { CLOSING_KEY } from '../../../lib/shared/site/content-schemas.ts'
+import { Figure }      from '../provenance/stamp.tsx'
 import { MARKS }       from '../../shared/marks.tsx'
 
 /**
@@ -15,10 +14,22 @@ import { MARKS }       from '../../shared/marks.tsx'
  * on every page, whereas this chunk holds the switch's machine alone.
  */
 const MotionSwitch = defineAsyncComponent(async () => (await import('./motion.tsx')).MotionSwitch)
+/**
+ * The page a reader meets at an address the site carries no page for, loaded
+ * as a chunk of its own, since no other page draws its orbit.
+ */
+const NotFound = defineAsyncComponent(async () => (await import('../orbit/not-found.tsx')).NotFound)
 
+/**
+ * The drawing a page's frontmatter closes it on, beside its stamp, in a landmark
+ * of its own, since the slot stands past the page's main landmark.
+ */
 const closes = () => {
   const { frontmatter, page } = useData()
-  return opening(frontmatter.value[CLOSING_KEY], { at: page.value.relativePath })
+  const closing               = frontmatter.value[CLOSING_KEY] as unknown
+  return typeof closing === 'string'
+    ? <section aria-label='Where this page leads'><Figure at={page.value.relativePath} name={closing} /></section>
+    : null
 }
 
 /**

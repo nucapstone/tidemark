@@ -1,5 +1,11 @@
 import source from '../../rendered/palette.json' with { type: 'json' }
 
+import { declared, property } from './declared.ts'
+import type { RoleName }       from './roles.ts'
+
+export { declared, property } from './declared.ts'
+export { ROLES, type RoleName } from './roles.ts'
+
 /**
  * A palette color or a role, as the site names the custom property it declares
  * for either.
@@ -20,8 +26,6 @@ export type EmblemPath = keyof typeof source.emblems
 export type PaletteName = keyof typeof source.colors
 
 type RampStepName = keyof typeof source.ramp_steps
-
-export type RoleName = keyof typeof source.roles.pairs
 
 /**
  * One of the two color schemes each role holds a color for.
@@ -55,14 +59,6 @@ interface Emblem {
 interface Group {
   colors : DeclaredName[]
   label  : string
-}
-
-/**
- * A role holding one palette color per scheme, beside whether it is a ground,
- * a mark, or words, as its type in `tidemark.identity.schemas` declares.
- */
-interface Kinded extends Pair {
-  kind : 'ground' | 'mark' | 'text'
 }
 
 /**
@@ -175,7 +171,6 @@ export const RAMP_STEPS  = source.ramp_steps as Record<RampStepName, Rung>
  * mix in words, under the color.
  */
 export const RECIPES     = source.recipes as Record<PaletteName, string>
-export const ROLES       = source.roles.pairs as Record<RoleName, Kinded>
 /**
  * Each scheme a role holds a color for, the light one first as `light-dark()`
  * takes them.
@@ -194,7 +189,6 @@ export const SERIES      = source.series as readonly DeclaredName[]
  * The hex each role holding one color per scheme takes under each scheme.
  */
 const SHADES             = source.shades as Record<Scheme, Record<RoleName, string>>
-export const SHOWN       = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
 /**
  * The role each color's text ramp step takes, under the color's name.
  */
@@ -205,19 +199,6 @@ export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, M
  * scheme it takes the color under, each mark, and each place in the series.
  */
 export const USES        = source.uses as Record<PaletteName, readonly string[]>
-
-/**
- * A declared value, under its name after `--tm-`, as the custom property the
- * site declares it as, such as `stroke-1.3` for a stroke weight.
- */
-export const declared = (name: string): string => `var(${property(name)})`
-
-/**
- * The custom property the site declares a value as, under the value's name
- * after `--tm-`, each point escaped, since a scale's step is named for the
- * value it holds, as in `1.75`.
- */
-export const property = (name: string): string => `--tm-${name.replaceAll('.', String.raw`\.`)}`
 
 /**
  * Every role's custom property as `scheme` alone sets it, which a part of a

@@ -16,7 +16,7 @@ import { chromium }   from "playwright-core"
 
 const dist   = ".vitepress/dist"
 const origin = "http://tidemark.test"
-const pages  = globSync("**/*.html", { cwd: dist }).sort()
+const pages  = globSync("**/*.html", { cwd: dist, exclude: ["assets/**"] }).sort()
 
 const served = (pathname) => [pathname, `${pathname}.html`, join(pathname, "index.html")]
   .map((name) => join(dist, decodeURIComponent(name)))

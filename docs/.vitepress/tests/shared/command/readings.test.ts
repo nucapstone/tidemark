@@ -31,13 +31,30 @@ describe('the gauges', () => {
   ])('name $station as a reader knows it, longest first', ({ names, station }) => {
     expect(valued(found, station).names).toStrictEqual(names)
   })
+})
 
-  it('read a low-cost gauge by its kind and who runs it, then shorter', () => {
-    expect(valued(found, 'Hohonu_tide_Port_Clyde_ME').readings).toStrictEqual([
-      'Port Clyde, St. George, a Hohonu ultrasonic gauge run by the Gulf of Maine Research Institute.',
-      'Port Clyde, St. George, a Hohonu ultrasonic gauge.',
-      'Port Clyde, St. George.'
-    ])
+describe('what the foot says of a gauge', () => {
+  const found = readings.listed('GAUGES')
+
+  it.each([
+    {
+      readings: [
+        'Machias, a Hohonu radar gauge run by the Gulf of Maine Research Institute.',
+        'Machias, a Hohonu radar gauge.',
+        'Machias.'
+      ],
+      station: 'Hohonu_tide_Machias_radar'
+    },
+    {
+      readings: [
+        'Port Clyde, St. George, a Hohonu gauge run by the Gulf of Maine Research Institute.',
+        'Port Clyde, St. George, a Hohonu gauge.',
+        'Port Clyde, St. George.'
+      ],
+      station: 'Hohonu_tide_Port_Clyde_ME'
+    }
+  ])('read the low-cost gauge $station by what the catalog holds of its kind and who runs it, then shorter', ({ readings: said, station }) => {
+    expect(valued(found, station).readings).toStrictEqual(said)
   })
 
   it('read a gauge its vendor runs by the vendor alone', () => {
@@ -55,7 +72,7 @@ describe('the gauges', () => {
       station: 'USGS_tide_Gardiner_ME'
     },
     {
-      readings : [`Portland, a NOAA CO-OPS gauge. ${gauges.STANDING.anchor}`, 'Portland, a NOAA CO-OPS gauge.', 'Portland.'],
+      readings : [`Portland, a NOAA CO-OPS microwave gauge. ${gauges.STANDING.anchor}`, 'Portland, a NOAA CO-OPS microwave gauge.', 'Portland.'],
       station  : 'NWLON_8418150'
     }
   ])('read $station, an agency’s gauge, with its established reference, naming no one beside '
@@ -116,7 +133,7 @@ describe('the closed sets, the numbers, and the errands', () => {
     expect(found.map(reading => reading.names[0])).toStrictEqual(ANYTIME.map(errand => errand.name))
     expect(valued(found, 'tidemark catalog').readings).toStrictEqual([
         'Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, '
-      + 'the Hohonu dashboard, and the USGS Water Data API.',
+      + 'and the USGS Water Data API.',
       'Rebuilds the station catalog from the NERACOOS ERDDAP.'
     ])
   })

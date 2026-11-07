@@ -88,11 +88,11 @@ describe('keeping a place open', () => {
 
   test('opens a place pressed on its head, and shows a place pointed at ahead of the one open', async () => {
     const figure = placed()
-    const [, coops, hohonu] = figure.findAll('[data-place]')
+    const [, coops, usgs] = figure.findAll('[data-place]')
     await pick(coops!)
-    await hohonu!.trigger('pointerenter')
-    expect(figure.findAll('[data-place][data-lit]').map(head => head.get('span').text())).toStrictEqual(['Hohonu'])
-    await hohonu!.trigger('pointerleave')
+    await usgs!.trigger('pointerenter')
+    expect(figure.findAll('[data-place][data-lit]').map(head => head.get('span').text())).toStrictEqual(['USGS'])
+    await usgs!.trigger('pointerleave')
     expect(figure.findAll('[data-place][data-lit]').map(head => head.get('span').text())).toStrictEqual(['CO-OPS'])
   })
 

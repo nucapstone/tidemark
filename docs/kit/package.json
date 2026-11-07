@@ -24,6 +24,7 @@
         "./drawing"       : "./drawing/index.ts",
         "./manifest.json" : "./manifest/values.json",
         "./motion"        : "./motion/index.ts",
+        "./paged.json"    : "./manifest/paged.json",
         "./pieces"        : "./manifest/pieces.ts",
         "./styles.css"    : "./styles/kit.css",
         "./theme.css"     : "./styles/theme.css"

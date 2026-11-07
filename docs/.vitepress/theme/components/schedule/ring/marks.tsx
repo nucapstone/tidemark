@@ -2,7 +2,7 @@ import * as svg       from '@tidemark/kit/drawing'
 import { tv }         from 'tailwind-variants/lite'
 import type { VNode } from 'vue'
 
-import * as coast              from '../../../../lib/shared/gauges/map/coast.ts'
+import { markAt }              from '../../../../lib/shared/gauges/map/pins.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
 import * as picked             from './picked.tsx'
@@ -44,7 +44,7 @@ const PARTS = tv({
 /**
  * Each place's pin as the gauge map draws it, about the origin.
  */
-const PINS = new Map(schedule.PLACES.map(place => [place.station, coast.markAt(place.kind, [0, 0])]))
+const PINS = new Map(schedule.PLACES.map(place => [place.station, markAt(place.kind, [0, 0])]))
 
 /**
  * A place's dot at its place in `view`, which grows under the pointer and

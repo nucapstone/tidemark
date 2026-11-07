@@ -42,11 +42,11 @@ def pointer(handoff: Handoff, request: Request) -> Verdict:
             details = {"handoff-lost": handoff.recorded(request.session).left}
         )
 
-    key   = f"handoff-{request.source}"
-    label = "This session's handoff file" if request.title else "The unread files"
-    named = ", ".join(f"`{path}`" for path in files)
-
-    return Verdict(advice=(key,), details={key: f"{label}: {named}."})
+    return Verdict.naming(
+        f"handoff-{request.source}",
+        [f"`{path}`" for path in files],
+        "This session's handoff file:" if request.title else "The unread files:"
+    )
 
 
 def run(request: Request) -> Verdict:

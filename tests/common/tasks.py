@@ -16,7 +16,8 @@ it names ahead of the real one on the path and returns the folder holding
 them, and `TreeWriter`, the type of the writer the `tree` fixture returns,
 which puts the text it is given at a path under a scratch checkout, beside
 `transcribed`, which writes the commands a task ran the way a snapshot of
-them reads.
+them reads, and `IDENTITY`, the options a commit in a scratch repository
+gives `git`.
 """
 
 from collections.abc import Callable, Iterable
@@ -34,7 +35,11 @@ type Placer         = Callable[..., Path]
 type TaskLoader     = Callable[[str], ModuleType]
 type TreeWriter     = Callable[[str, str], Path]
 # `HEAD` is the commit a case gives `main`'s head where it names none of its own.
-HEAD = "4f2a9c0d"
+HEAD     = "4f2a9c0d"
+IDENTITY = (
+    "-c", "commit.gpgsign=false", "-c",
+    "user.email=tests@tidemark.fyi", "-c", "user.name=Tidemark"
+)
 
 
 def transcribed(calls: Iterable[list[str]], bodies: Iterable[str] = ()) -> str:

@@ -13,7 +13,7 @@ from pytest       import MonkeyPatch, mark, param, raises
 from time_machine import TimeMachineFixture
 from zoneinfo     import ZoneInfo
 
-from hooks.protocol import Advice, Clear, Handoff, Rule, Verdict
+from hooks.protocol import Advice, Clear, Form, Handoff, Rule, Verdict
 
 
 def test_a_clear_is_recorded_and_read_back(project: Project):
@@ -78,6 +78,7 @@ def test_a_repeated_key_naming_no_advisory_is_rejected():
         "anywhere"  : [],
         "context"   : {"real": "x"},
         "deny"      : {},
+        "form"      : {"scopes": [], "types": []},
         "repeated"  : ["absent"],
         "routes"    : [],
         "rules"     : [],
@@ -103,6 +104,7 @@ def test_a_rule_key_the_table_lacks_is_rejected():
         "anywhere"  : [],
         "context"   : {"real": "x"},
         "deny"      : {},
+        "form"      : {"scopes": [], "types": []},
         "routes"    : [],
         "rules"     : [{"advice": "absent", "patterns": ["a"]}],
         "scratch"   : {
@@ -418,3 +420,86 @@ def test_the_written_time_of_a_file_that_cannot_be_read_is_empty(tmp_path: Path)
     Pins that a missing file reads as carrying no `Written` time.
     """
     assert Handoff.stamp(tmp_path / "absent.md") == ""
+
+
+@mark.parametrize(
+    ("message", "lacks"),
+    [
+        param("fix: add x", [], id="title-alone"),
+        param("feat(cli): add x\n\n- Add y\n- Wire z\n", [], id="scope-and-body"),
+        param("fix: take NAVD 88 as stated", [], id="acronym-opening"),
+        param("chore: take `main` in", [], id="backticked-opening"),
+        param("fix: add x\n\n- `y` holds\n- Add z", [], id="backticked-bullet"),
+        param(
+            "Add x",
+            ["a subject opening on `type: ` or `type(scope): `"],
+            id = "no-prefix"
+        ),
+        param(
+            "style: add x",
+            ["a type from the list `/commit` gives"],
+            id = "unknown-type"
+        ),
+        param(
+            "fix(ui): add x",
+            ["a scope from the list `/commit` gives"],
+            id = "unknown-scope"
+        ),
+        param(
+            "fix: Add x",
+            ["a lowercase description after the prefix"],
+            id = "capitalized-title"
+        ),
+        param("fix: CLI gains x", [], id="acronym-title"),
+        param("fix: `Verdict` gains x", [], id="backticked-title"),
+        param(
+            "fix: add x\n- Add y\n- Add z",
+            ["a blank line after the subject"],
+            id = "no-blank-line"
+        ),
+        param(
+            "fix: add x\n\nAdd y\n- Add z",
+            ["a hyphen opening each body line"],
+            id = "paragraph-body"
+        ),
+        param(
+            "fix: add x\n\n- add y\n- Add z",
+            ["a capital opening each bullet"],
+            id = "lowercase-bullet"
+        ),
+        param(
+            "fix: add x\n\n- Add y",
+            ["a second bullet, or a title carrying the lone one"],
+            id = "lone-bullet"
+        ),
+        param(
+            "style(ui): Add x\n- add y",
+            [
+                "a type from the list `/commit` gives",
+                "a scope from the list `/commit` gives",
+                "a lowercase description after the prefix",
+                "a blank line after the subject",
+                "a capital opening each bullet",
+                "a second bullet, or a title carrying the lone one"
+            ],
+            id = "several-in-reading-order"
+        )
+    ]
+)
+def test_lacks_names_each_part_of_the_form_a_message_lacks(
+    lacks   : list[str],
+    message : str
+):
+    """
+    Pins each part `Form.lacks` names, and none for a message in the form.
+    """
+    assert Form(scopes=("cli",), types=("chore", "feat", "fix")).lacks(message) == lacks
+
+
+@mark.parametrize("key", ["form", "skipped"])
+def test_each_commit_advisory_reaches_every_commit(key: str):
+    """
+    Pins that the two advisories on a commit stay under `repeated`, since
+    each names what this one message or this one log holds.
+    """
+    assert key in Advice.declared().repeated

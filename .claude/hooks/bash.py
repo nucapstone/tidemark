@@ -1,12 +1,14 @@
 """
 Checks each `Bash` tool command against the git and file rules the
-project keeps. It denies a shallow fetch or a pathspec checkout inside the
-workspace, a push to main or a forced push, a stash another session can
-reach, a notebook write, any command that removes a file, and an issue filed
-or edited around `/file`. Otherwise it returns the commit advisory, the
-merge advisory when a command merges `main` into the branch, the PR body
-advisory ahead of a draft lint, a `gh pr create`, or a `gh pr edit`, and the
-advisory the path rules attach to each file the command writes.
+project keeps. It denies a shallow fetch or a pathspec checkout inside
+the workspace, a push to main or a forced push, a stash another session
+can reach, a notebook write, any command that removes a file, and an issue
+filed or edited around `/file`. Otherwise it returns the commit advisory,
+beside the part of the conventional form a commit message lacks and the
+steps its build has not completed, the merge advisory when a command merges
+`main` into the branch, the PR body advisory ahead of a draft lint, a `gh pr
+create`, or a `gh pr edit`, and the advisory the path rules attach to each
+file the command writes.
 """
 
 from collections.abc import Iterator
@@ -20,7 +22,7 @@ from hooks.gh       import Gh
 from hooks.git      import Git
 from hooks.options  import program
 from hooks.paths    import Checkout
-from hooks.protocol import Request, Verdict
+from hooks.protocol import Advice, Request, Verdict
 from hooks.shell    import Script
 
 
@@ -61,6 +63,19 @@ class Place:
             path   = Checkout.resolve(self.path, word),
             unsure = self.unsure and (join == "||" or not anywhere)
         )
+
+
+def committed(call: Git, directory: Path) -> Verdict:
+    """
+    Builds the verdict on the `git commit` `call` running in `directory`,
+    the commit advisory beside the advisory naming each part of the form its
+    message lacks and the one naming each step its build holds open.
+    """
+    return Verdict.merged(
+        Verdict(advice=("commit",)),
+        Advice.declared().form.advisory(call.message),
+        Checkout.holding(directory).build.advisory
+    )
 
 
 def executed(args: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
@@ -174,8 +189,7 @@ def run(request: Request) -> Verdict:
                 calls.append((call, resolve(ran, directory) if directory else ran))
             case _, None if issue := Gh.from_argv(args, here.path): issues.append(issue)
 
-    commits = any(call.subcommand == "commit" for call, _ in calls)
-    drafts  = any(
+    drafts = any(
         args[:3] in {("gh", "pr", "create"), ("gh", "pr", "edit")}
         or (args[:1] == ("mise",) and "drafts:lint" in args)
         for args in script.commands
@@ -188,7 +202,11 @@ def run(request: Request) -> Verdict:
         ),
         Verdict(deny="remove") if any(map(removes, script.commands)) else Verdict(),
         *(Verdict(deny=issue.denial()) for issue in issues),
-        Verdict(advice=("commit",)) if commits else Verdict(),
+        *(
+            committed(call, directory)
+            for call, directory in calls
+            if call.subcommand == "commit"
+        ),
         Verdict(advice=("merge",)) if merges(calls) else Verdict(),
         Verdict(advice=("pr",)) if drafts else Verdict(),
         *(checkout.rule(resolve(here.path, path)) for path in script.writes)

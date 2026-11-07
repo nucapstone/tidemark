@@ -3,8 +3,10 @@ Resolves the checkout a hook matches a written file against, expands
 a written word into the path it names, and maps that file to the rule
 governing it, meaning a denial for any notebook and otherwise the advisory
 of the first pattern its place matches, for the `files` and `bash` hooks.
-It also names the directory each project skill's brief sits under, which the
-`skills` hook reads.
+It also names the directory each project skill's brief sits under, which
+the `skills` hook reads, and reads a build's log for the steps ahead of
+its `/commit` that have not completed, which the `bash` and `skills` hooks
+report.
 
 The patterns sit beside the advisory text in `advice.toml`, under `anywhere`
 for a whole path wherever it sits, under `rules` for a path inside this
@@ -12,12 +14,68 @@ checkout or a worktree beside it, and under `workspace` for one in the
 untracked material that sits beside those worktrees.
 """
 
+from contextlib  import suppress
 from dataclasses import dataclass, field
+from itertools   import takewhile
+from json        import loads
 from os.path     import expandvars
 from pathlib     import Path
+from re          import match
 from typing      import Self
 
 from hooks.protocol import Advice, Verdict
+
+
+@dataclass(frozen=True)
+class Build:
+    """
+    What the log of one build records, where `mode` names how the build
+    runs, or holds `None` where no log could be read, and `tasks` maps each
+    step it keeps to that step's state, in the order the build runs them.
+    """
+
+    mode  : str | None     = None
+    tasks : dict[str, str] = field(default_factory=dict, hash=False)
+
+    @property
+    def advisory(self) -> Verdict:
+        """
+        Builds the advisory naming each step `skipped` names, and an empty
+        verdict where it names none.
+        """
+        return Verdict.naming(
+            "skipped",
+            [f"`{step}`" for step in self.skipped],
+            "The log holds these steps open:"
+        )
+
+    @property
+    def skipped(self) -> list[str]:
+        """
+        Names each step ahead of the one naming `/commit` that a `--no-user`
+        build has not completed, and none for a build under any other mode.
+        """
+        return [
+            task
+            for task in takewhile(lambda task: "/commit" not in task, self.tasks)
+            if self.mode == "no-user" and not self.tasks[task].startswith("completed")
+        ]
+
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        """
+        Reads the log at `path`, or returns a build naming no mode where it
+        is absent, half-written, or not the shape a log takes.
+        """
+        with suppress(AttributeError, KeyError, OSError, TypeError, ValueError):
+            log = loads(path.read_text(encoding="utf-8"))
+
+            return cls(
+                mode  = log.get("mode"),
+                tasks = {each["task"]: each["state"] for each in log.get("tasks", [])}
+            )
+
+        return cls()
 
 
 @dataclass(frozen=True)
@@ -29,6 +87,35 @@ class Checkout:
     """
 
     root: Path = field(default_factory=lambda: Checkout.repository())
+
+    @property
+    def build(self) -> Build:
+        """
+        Reads the log of the issue whose number opens the name of the branch
+        this checkout stands on, or returns a build naming no mode where it
+        stands on no such branch or the issue has no log.
+        """
+        with suppress(OSError):
+            head = (self.directory / "HEAD").read_text(encoding="utf-8")
+
+            if issue := match(r"ref: refs/heads/(\d+)/", head):
+                return Build.read(self.root / ".cache" / "build" / f"{issue[1]}.json")
+
+        return Build()
+
+    @property
+    def directory(self) -> Path:
+        """
+        Locates this checkout's git directory. A worktree's `.git` is a
+        file naming that directory, whereas a plain clone's `.git` is the
+        directory.
+        """
+        dot = self.root / ".git"
+
+        if dot.is_file():
+            return self.root / dot.read_text(encoding="utf-8").partition(":")[2].strip()
+
+        return dot
 
     @property
     def entry(self) -> Path | None:
@@ -45,15 +132,10 @@ class Checkout:
     @property
     def merging(self) -> bool:
         """
-        Tells whether a merge is in progress in this checkout, meaning
-        its git directory holds a `MERGE_HEAD`. A worktree's `.git` is a
-        file naming that directory, whereas a plain clone's `.git` is the
-        directory.
+        Tells whether a merge is in progress in this checkout, meaning its
+        git directory holds a `MERGE_HEAD`.
         """
-        dot = self.root / ".git"
-        if dot.is_file():
-            dot = self.root / dot.read_text(encoding="utf-8").partition(":")[2].strip()
-        return (dot / "MERGE_HEAD").exists()
+        return (self.directory / "MERGE_HEAD").exists()
 
     @property
     def shared(self) -> Path:

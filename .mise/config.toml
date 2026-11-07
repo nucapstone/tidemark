@@ -36,12 +36,6 @@ hint        = "Check https://data.neracoos.org/erddap/status.html for an outage 
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://data.neracoos.org/erddap/index.html"
 timeout     = "15s"
 
-[doctor.checks.hohonu]
-description = "The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position"
-hint        = "Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog`."
-run         = "curl --fail --max-time 10 --output /dev/null --silent https://dashboard.hohonu.io/"
-timeout     = "15s"
-
 [doctor.checks.jq]
 description = "`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through"
 hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
@@ -66,36 +60,6 @@ hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before re
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.swot.podaac.earthdata.nasa.gov/"
 timeout     = "15s"
 
-[doctor.checks."shipyard:cpuset"]
-depends     = "shipyard:engine"
-description = "On Linux and WSL 2, the user's own systemd delegates the `cpuset` and `memory` controllers, so the pod `shipyard:serve` starts can limit both, and a machine without Podman passes"
-hint        = "Write `[Service]` and `Delegate=memory pids cpu cpuset` into `/etc/systemd/system/user@.service.d/delegate.conf` with `sudo`, then log out and back in, as Podman's troubleshooting guide sets out for a rootless container's CPU limits."
-os          = "linux"
-run         = '''! command -v podman || { controllers="/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" && grep -qw cpuset "$controllers" && grep -qw memory "$controllers"; }'''
-timeout     = "5s"
-
-[doctor.checks."shipyard:engine"]
-description = "On Linux and WSL 2, the distro's Podman engine answers, and `/etc/subuid` and `/etc/subgid` each give the user the range of IDs a rootless container maps, and a machine without Podman passes"
-hint        = "Run `sudo apt install -y podman` for Ubuntu's engine, and where either file lists no range for the user, run `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 \"$USER\"`, as Podman's rootless tutorial sets out."
-os          = "linux"
-run         = '''! command -v podman || { podman info > /dev/null && grep -q "^$(id -un):" /etc/subuid && grep -q "^$(id -un):" /etc/subgid; }'''
-timeout     = "30s"
-
-[doctor.checks."shipyard:inhibit"]
-description = "On Linux and WSL 2, `systemd-inhibit` is installed, which `shipyard:serve` holds the distro awake through while it has a job of its own queued or running, and a machine without Podman passes"
-hint        = "Run `sudo apt install -y systemd`, the Ubuntu package that installs `systemd-inhibit`, as Ubuntu's manual page for the command names it."
-os          = "linux"
-run         = "! command -v podman || command -v systemd-inhibit"
-timeout     = "5s"
-
-[doctor.checks."shipyard:wsl"]
-depends     = "shipyard:engine"
-description = "On WSL 2, the distro's `/etc/wsl.conf` turns interop and automount off, so neither a Windows program nor a Windows drive is within reach of the distro a runner's container runs in, and a machine without Podman passes"
-hint        = "Install a distro kept for serving through `wsl.exe --install <Distribution Name>`, write `[interop]` and `[automount]` into its `/etc/wsl.conf` with `sudo`, each holding `enabled = false`, then run `wsl.exe --terminate <Distribution Name>` from Windows and open it again."
-os          = "linux"
-run         = '''! grep -qi microsoft /proc/sys/kernel/osrelease || ! command -v podman || { test "$(git config --file /etc/wsl.conf --type bool interop.enabled)" = false && test "$(git config --file /etc/wsl.conf --type bool automount.enabled)" = false; }'''
-timeout     = "5s"
-
 [doctor.checks.urs]
 description = "Earthdata Login answers, so a fetch can get the token it needs"
 hint        = "Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch."
@@ -115,7 +79,7 @@ run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys
 timeout     = "10s"
 
 [doctor.checks.workspace]
-description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, rules, and skills from"
+description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from"
 hint        = "Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory."
 run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d ../../.claude/skills && test -d ../../.claude/agents; }'''
 timeout     = "5s"
@@ -147,17 +111,6 @@ run         = "uv run --no-sync --quiet python -m hooks.route"
 description = "Clear the scratch one issue left under /tmp, keeping what is busy or cited"
 hide        = true
 run         = "uv run --exact --locked python -m hooks.sweep"
-
-[tasks."lock:lift".tools]
-crane = { lazy = true, version = "0.22.1" }
-
-[tasks."shipyard:serve".env]
-SHIPYARD_IMAGE = "ghcr.io/actions/actions-runner:2.338.2@sha256:759a1d94a15b05941aba5196974ff43fe15b4cbba29b694b35cbc32a1166b232"
-
-[tasks."shipyard:serve".tools]
-"github:containers/gvisor-tap-vsock" = { os = ["macos/arm64"], version = "0.9.0" }
-"github:crc-org/vfkit"               = { os = ["macos/arm64"], version = "0.6.4" }
-podman                               = { os = ["macos/arm64"], version = "6.1.4" }
 
 [tool_config]
 locked = true

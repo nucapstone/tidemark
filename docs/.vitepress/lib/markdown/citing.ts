@@ -1,6 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { type Core, type Piece, enclosed, marker, onInlines, spanned } from './tokens.ts'
+import { sourceMark }                                                             from './sources.ts'
+import { type Core, type Piece, enclosed, htmlBlock, marker, onInlines, spanned } from './tokens.ts'
 
 /**
  * The classes of the inline holding each run of citations a sentence writes
@@ -68,7 +69,7 @@ const captioning = (token: Piece, closing = false): boolean =>
  * inline note (written `^[...]`) carries no label and keeps its number.
  *
  * Every back link after a study's first is joined to the one before it, so the
- * arrows wrap together.
+ * arrows wrap together, and each definition is parted through `sourceMark`.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
@@ -93,6 +94,8 @@ export function citeMark(md: MarkdownRenderer): void {
     const html = returned!(tokens, index, ...rest)
     return Number(tokens[index]!.meta.subId) > 0 ? `\u00A0${html.trimStart()}` : html
   }
+
+  sourceMark(md)
 }
 
 /**
@@ -109,17 +112,15 @@ function sourced(inline: Piece, mint: Core['Token']): void {
 
 /**
  * Sets the caption `docs:render` writes beneath a drawing drawn from data as
- * the line of its sources, which the sheet lays out under the rule the list
- * of sources at the foot of the page opens on: the label in small capitals,
- * then each source in the list beneath it, its number ahead of its name, each
- * number its footnote's own link.
+ * the line of its sources, which the sheet lays out under a short rule in the
+ * citation's hue: the label in small capitals, then each source in the list
+ * beneath it, its number ahead of its name, each number its footnote's own link.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
  */
 export function captionMark(md: MarkdownRenderer): void {
   md.core.ruler.push('tidemark-caption', state => {
-    const tag    = (content: string): Piece => Object.assign(new state.Token('html_block', '', 0), { content })
     const opened = state.tokens.flatMap((token, index) => captioning(token) ? [index] : [])
     for (const opens of opened.toReversed()) {
       const closes = state.tokens.findIndex((token, index) => index > opens && captioning(token, true))
@@ -129,8 +130,8 @@ export function captionMark(md: MarkdownRenderer): void {
         if (token.type === 'list_item_open') token.attrSet('class', CITE_NAMED)
         if (token.type === 'inline' && state.tokens[opens + index - 1]!.hidden) sourced(token, state.Token)
       }
-      state.tokens.splice(closes, 0, tag('</div>\n'))
-      state.tokens.splice(opens + 1, 0, tag('<div class="tm-caption">\n'))
+      state.tokens.splice(closes, 0, htmlBlock(state, '</div>\n'))
+      state.tokens.splice(opens + 1, 0, htmlBlock(state, '<div class="tm-caption">\n'))
     }
     return true
   })

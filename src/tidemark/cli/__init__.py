@@ -18,8 +18,9 @@ from tidemark.cli.cache        import cache
 from tidemark.cli.catalog      import catalog
 from tidemark.cli.cite         import cite
 from tidemark.cli.clean        import clean
+from tidemark.cli.downloads    import downloads
 from tidemark.cli.excerpt      import excerpt
-from tidemark.cli.fetch        import gauges, geoid, gnss, swot
+from tidemark.cli.fetch        import coast, gauges, geoid, gnss, swot
 from tidemark.cli.login        import aviso, earthdata, usgs
 from tidemark.cli.pack         import pack
 from tidemark.cli.present      import present
@@ -41,6 +42,7 @@ app.command(cache)
 app.command(catalog)
 app.command(cite)
 app.command(clean)
+app.command(downloads)
 app.command(excerpt)
 app.command(
     App(
@@ -62,6 +64,7 @@ app.command(present)
 app.command(run)
 app.command(schedule)
 
+app["fetch"].command(coast)
 app["fetch"].command(gauges)
 app["fetch"].command(geoid)
 app["fetch"].command(gnss)

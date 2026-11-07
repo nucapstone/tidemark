@@ -8,13 +8,14 @@
 import * as svg from '@tidemark/kit/drawing'
 
 import measured       from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
-import terrain        from '../data/terrain.json' with { type: 'json' }
+import { SOUNDINGS }  from '../../../../.vitepress/lib/shared/front/aloft/terrain.ts'
+import { ringsOf }    from '../../../../.vitepress/lib/shared/reel/terrain.ts'
+import terrain        from '../../../../.vitepress/lib/shared/terrain/grid.json' with { type: 'json' }
 import type { Scene } from '../../beats/scene.ts'
 import { TITLE }      from '../../stage/defs.ts'
 import * as gauges    from '../../stage/gauges.ts'
 import { H, W }       from '../../stage/schemas.ts'
 import * as site      from '../../stage/site.ts'
-import { pairsOf }    from '../../stage/svg.ts'
 
 /**
  * The terrain's steps of depth and height and its contour lines, the sea's
@@ -32,13 +33,12 @@ function levels(
     made.style.transitionDelay = `${order * 110}ms`
     sc.at(0, made)
   }
-  const runs = [[terrain.deep, depth, 'deep'], [terrain.rise, height, 'rise']] as const
+  const runs = [[SOUNDINGS.sea, depth, 'deep'], [SOUNDINGS.land, height, 'rise']] as const
   for (const [steps, parent, kind] of runs) {
-    steps.forEach(([, rings], index) => {
-      const d = (rings as number[][]).map(ring => traced(ring, true)).join('')
+    steps.forEach((step, index) => {
       arrive(sc.el('path', {
         'class'     : `tk-step tk-${kind}-${index}`,
-        'd'         : d,
+        'd'         : ringsOf(step).map(ring => traced(ring, true)).join(''),
         'fill-rule' : 'evenodd'
       }, parent), index)
     })
@@ -122,7 +122,7 @@ export function terrainMap(
   const [bx, by] = ch.degrees([-65.9, 42.3])
   svg.assign(ch.inner.querySelector('rect.tk-sea')!, { height: by - ay, width: bx - ax, x: ax, y: ay })
   const traced = (flat: readonly number[], close = false): string => {
-    const points = pairsOf(flat).map(ch.degrees)
+    const points = svg.pairsOf(flat).map(ch.degrees)
     return close ? svg.polygon(points) : svg.trail(points)
   }
   const depth = sc.g({ class: 'tk-depth' })

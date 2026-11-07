@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { FORMULAS }                       from '../../lib/config/formulas.ts'
 import { markdownRules }                  from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }                    from '../../lib/markdown/swatch.ts'
 import { LENGTH_ORDER, lettered, tinted } from '../../lib/shared/drawing/letters.ts'
@@ -14,13 +15,13 @@ const rendered = (page: string): markup.Held[] =>
   markup.elementsIn(site.render(markdownOf(page), { relativePath: page }))
 
 describe('the rules the site adds, against a page the site ships', () => {
-  it('sets the drawing inside the page rather than loading it as an image', () => {
-    const page = rendered('studies/gauge.md')
+  it('sets a drawing a page embeds inside the page rather than loading it as an image', () => {
+    const page = markup.elementsIn(site.render('![A drawing](figures/measurement_sum.svg)', { relativePath: 'embedding.md' }))
     expect(page.flatMap(one => markup.classesOf(one.node))).toContain(PLATE_MARK)
     expect(page.filter(markup.figured)).toStrictEqual([])
   })
 
-  it.each(['../figures/error_gauge.svg', '/tidemark/assets/error_gauge.B-zK8eyx.svg'])(
+  it.each(['../figures/measurement_sum.svg', '/tidemark/assets/measurement_sum.B-zK8eyx.svg'])(
     'detects a drawing loaded as an image from %s',
     source => {
       expect(markup.elementsIn(`<img src="${source}">`).filter(markup.figured)).toHaveLength(1)
@@ -41,7 +42,7 @@ describe('the rules the site adds, against a page the site ships', () => {
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.
   it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {
-    expect(rendered('studies/gauge.md').map(one => one.node.tag)).not.toContain('style')
+    expect(rendered('studies/errors.md').map(one => one.node.tag)).not.toContain('style')
   })
 })
 
@@ -69,6 +70,15 @@ describe('the formulas a page writes between dollar signs', () => {
     expect(sum).toContain(`${tinted('z')}" style="margin-right:`)
   })
 
+  it.each([
+    { scripts: [`<script>\nimport '${FORMULAS}'\n</script>`], says: 'imports the sheet’s module on a page setting one', words: 'A pass gives $h + d = z$.' },
+    { scripts: [],                                             says: 'leaves a page setting none as it was written',  words: 'A pass gives \\$75,000.'  }
+  ])('$says', ({ scripts, words }) => {
+    const env: Record<string, unknown> = {}
+    site.render(words, env)
+    expect((env.sfcBlocks as { scripts: { content: string }[] }).scripts.map(script => script.content)).toStrictEqual(scripts)
+  })
+
   it('leaves a dollar amount written with a backslash as text', () => {
     const amounts = site.render('A station costs \\$75,000 to more than \\$1,000,000.')
     expect(amounts).not.toContain('katex')
@@ -77,15 +87,25 @@ describe('the formulas a page writes between dollar signs', () => {
 })
 
 describe('the order the rules walk a page in', () => {
-  it('marks words behind the inline rules, then keeps runs whole, marks shared keys, sets captions, holds runs of citations, flies the list’s numbers, and places drawings last', async () => {
+  it('marks words behind the inline rules, then keeps runs whole, marks shared keys, sets captions, holds runs of citations, flies the list’s numbers, places drawings, and shares the sandbox last', async () => {
     const built = await renderer()
     const after = vi.spyOn(built.core.ruler, 'after')
     const push  = vi.spyOn(built.core.ruler, 'push')
     markdownRules(built)
     expect(after.mock.calls.filter(([anchor]) => anchor === 'inline').map(([, name]) => name))
       .toStrictEqual(['tidemark-glossary', 'tidemark-length', 'tidemark-name', 'tidemark-swatch'])
-    expect(push.mock.calls.map(([name]) => name).slice(-6)).toStrictEqual([
-      'tidemark-whole', 'tidemark-joins', 'tidemark-caption', 'tidemark-cite-run', 'tidemark-cite-list', 'tidemark-figures'
+    expect(push.mock.calls.map(([name]) => name).slice(-7)).toStrictEqual([
+      'tidemark-whole', 'tidemark-joins', 'tidemark-caption', 'tidemark-cite-run', 'tidemark-cite-list', 'tidemark-figures', 'tidemark-sandbox'
     ])
+  })
+
+  it('places the drawings after the rules that mark a word, so a heading is one by the time the placing reads it', async () => {
+    const built = await renderer()
+    const after = vi.spyOn(built.core.ruler, 'after')
+    const push  = vi.spyOn(built.core.ruler, 'push')
+    markdownRules(built)
+    const marked = Math.max(...after.mock.invocationCallOrder)
+    const placing = push.mock.calls.findIndex(([name]) => name === 'tidemark-figures')
+    expect(push.mock.invocationCallOrder[placing]).toBeGreaterThan(marked)
   })
 })

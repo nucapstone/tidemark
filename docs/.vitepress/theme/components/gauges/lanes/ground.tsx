@@ -1,6 +1,6 @@
-import { flag, fmt, xy } from '@tidemark/kit/drawing'
-import { tv }            from 'tailwind-variants/lite'
-import type { VNode }    from 'vue'
+import { flag, fmt } from '@tidemark/kit/drawing'
+import { tv }       from 'tailwind-variants/lite'
+import type { VNode } from 'vue'
 
 import { LANED }        from '../../../../lib/shared/gauges/lanes/icons.ts'
 import type { Link }    from '../../../../lib/shared/gauges/lanes/link.ts'
@@ -91,8 +91,8 @@ export function heads(): VNode[] {
     y      : -head.lift - head.reach / 2
   }
   return steps.WHERE.map(where => {
-    const left  = -(head.gap + steps.NAMED[where].length * head.advance) / 2
-    const parts = PARTS({ lane: where })
+    const placed = PLAN.head(where)
+    const parts  = PARTS({ lane: where })
     return (
       <g class={parts.head()} data-lane={where} transform={`translate(${across[where]} ${head.y})`}>
         <rect class={parts.reach()} {...reach} />
@@ -101,9 +101,9 @@ export function heads(): VNode[] {
           d={LANED[where]}
           stroke-linecap='round'
           stroke-linejoin='round'
-          transform={`translate(${xy([left + head.icon, -head.lift])}) scale(${head.scale})`}
+          transform={`translate(${placed.icon} ${-head.lift}) scale(${head.scale})`}
         />
-        <text class={parts.name()} data-name='' x={fmt(left + head.gap)}>{steps.NAMED[where]}</text>
+        <text class={parts.name()} data-name='' x={placed.name}>{steps.NAMED[where]}</text>
       </g>
     )
   })

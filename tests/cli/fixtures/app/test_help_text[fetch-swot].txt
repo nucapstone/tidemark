@@ -49,7 +49,10 @@ the answer. It then requests the passes every file lacks at once, under one bar
 counting them all, and brings the samples table up to date once they land. A    
 fetch of every file from nothing downloads about 9 GB, most of it the Level 3   
 passes. It refuses outright where a file provider such as iCloud Drive syncs    
-data/, which would upload every pass.                                           
+data/, which would upload every pass, and stops before listing any pass where   
+data/coast/ holds no coastline, which the samples table measures every sample's 
+distance to the coast from, on an error naming the task that fetches it, which  
+data:fetch:swot runs first.                                                     
 
 Closes each file it fetched on the folder it fetched into beside the time the   
 command has taken, over a ledger counting the passes it listed, fetched new,    
@@ -69,7 +72,17 @@ them, and prints a failure line and exits 1 when:
  • A Level 3 pass has to be fetched and no AVISO+ login is saved                
  • A pass fails to fetch, after the table takes the samples of the rest         
 
-An answer of no at the prompt fetches nothing and exits 0.
+An answer of no at the prompt fetches nothing and exits 0.                      
+
+Under --release, it lists nothing and fetches nothing, seeding every part each  
+file's tar in that release holds of a pass the store lacks, printing each seed's
+line, and then prints a failure line and exits 1 for each part parts.json       
+records that the store still lacks or holds under another SHA-256. A tar        
+recording another manifest, as an earlier release's does, takes the whole       
+directory under that manifest, at the path this code reads, and no part is      
+checked. Where gh cannot read the release, as under a login that cannot, or the 
+name matches no release the repository published, it prints one failure line    
+naming it and exits 1 before reading any part.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ LEVELS  The levels to fetch, l2 for PO.DAAC's Level 2 product and l3 for     │
@@ -89,4 +102,13 @@ An answer of no at the prompt fetches nothing and exits 0.
 │ --yes             Fetch without asking first, however large the fetch, which │
 │                   a fetch run without a terminal needs once it comes to a    │
 │                   gigabyte. [default: False]                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Seeding ────────────────────────────────────────────────────────────────────╮
+│ Seed from one named release alone, fetching nothing from a source.           │
+│                                                                              │
+│ --release STR  The release to seed from, by its tag, such as 1.1.0, or by a  │
+│                day written as 2026-10-29 for the newest release the          │
+│                repository published by the end of that day in UTC, which     │
+│                seeds what the store lacks from the tars this fetch reads and │
+│                fetches nothing from any source.                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

@@ -1,5 +1,6 @@
-import rendered       from '../../rendered/holdings.json' with { type: 'json' }
-import { addressOf } from '../site/routes.ts'
+import rendered        from '../../rendered/holdings.json' with { type: 'json' }
+import type { Length } from '../drawing/paint.ts'
+import { addressOf }   from '../site/routes.ts'
 
 /**
  * One code a QARTOD column holds, meaning its number, the word the NERACOOS
@@ -18,12 +19,14 @@ export interface Code {
 
 /**
  * One column of a table the project keeps, meaning its name, what it holds,
- * and the service that fills it wherever the table's schema names one.
+ * the service that fills it wherever the table's schema names one, and how a
+ * granule of each level holds it wherever the schema says.
  */
 export interface Column {
   holds   : string
   name    : string
   filled? : string
+  held?   : { l2?: string, l3?: string }
 }
 
 /**
@@ -125,6 +128,15 @@ export const CODES: readonly Code[] = HOLDINGS.flatMap(({ tables }) => tables.fl
  * from a service one is built from.
  */
 export const KEPT: ReadonlySet<string> = new Set(HOLDINGS.map(holding => holding.key))
+/**
+ * The length each of the two kinds of data the sum adds supplies, under the
+ * kind's key.
+ */
+export const ADDS: Readonly<Record<string, Length>> = { passes: 'h', series: 'd' }
+/**
+ * Every kind of data the project keeps, the two the sum adds first.
+ */
+export const ADDS_FIRST: readonly Holding[] = HOLDINGS.toSorted((one, other) => Number(other.key in ADDS) - Number(one.key in ADDS))
 
 /**
  * The kind of data the site files under `key`.

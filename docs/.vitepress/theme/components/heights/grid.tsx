@@ -106,7 +106,7 @@ export function pixelGrid(selected: pass.Selected, reduced: pass.Reduced | null,
       <path class={PARTS.edge()} clip-path='url(#tm-heights-circle)' d={svg.trail([from!, to!])} />
       <circle class={PARTS.gauge()} cx={center} cy={center} r={gauge} />
       <path class={PARTS.bar()} d={svg.level(size - 8, margin, margin + ring * bar / radius)} />
-      <text class={PARTS.label()} text-anchor='middle' x={margin + ring * bar / radius / 2} y={size - 14}>
+      <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(margin + ring * bar / radius / 2)} y={size - 14}>
         1 km
       </text>
       <text class={PARTS.label()} text-anchor='middle' x={center} y={12}>N</text>

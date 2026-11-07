@@ -1,11 +1,11 @@
 import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
-import { type VNode, isVNode }      from 'vue'
+import { type VNode, h, isVNode }   from 'vue'
 import { renderToString }           from 'vue/server-renderer'
 
-import { Layout }    from '../../../../theme/components/layout/layout.tsx'
-import { NotFound }  from '../../../../theme/components/orbit/not-found.tsx'
-import { reloading } from '../../../common/harness/mounting.ts'
+import { Layout }   from '../../../../theme/components/layout/layout.tsx'
+import { NotFound } from '../../../../theme/components/orbit/not-found.tsx'
+import { Figure }   from '../../../../theme/components/provenance/stamp.tsx'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -19,9 +19,6 @@ vi.mock('vitepress', () => ({
     page        : { value: { relativePath: open.relativePath } }
   })
 }))
-
-reloading()
-
 
 const slots = (): Record<string, () => VNode> =>
   (Layout() as VNode & { children: Record<string, () => VNode> }).children
@@ -49,17 +46,21 @@ describe('the layout', () => {
     expect(await renderToString(slots()['nav-bar-content-after']!())).toContain('aria-label="Moving drawings"')
   })
 
-  it('fills the page a missing address reaches with the site’s own, in place of the default theme’s', () => {
-    expect(slots()['not-found']!().type).toBe(NotFound)
+  it('fills the page a missing address reaches with the site’s own, in place of the default theme’s, which the server '
+   + 'renders whole', async () => {
+    expect(await renderToString(slots()['not-found']!())).toBe(await renderToString(h(NotFound)))
   })
 })
 
 describe('what a page closes on', () => {
-  it('closes a page that takes one error source on a rail of the other three, a landmark of its own', () => {
+  it('closes a page that takes one error source on a rail of the other three, set in a landmark', () => {
     open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'studies/gauge.md'
-    const rail        = slots()['doc-after']!()
-    expect([rail.type, rail.props?.['aria-label']]).toStrictEqual(['nav', 'Error sources'])
+    const landmark    = slots()['doc-after']!()
+    const [rail]      = landmark.children as VNode[]
+    expect([landmark.type, landmark.props, rail!.type, rail!.props]).toStrictEqual([
+      'section', { 'aria-label': 'Where this page leads' }, Figure, { at: 'studies/gauge.md', name: 'sources' }
+    ])
   })
 
   it('closes an ordinary page on nothing', () => {

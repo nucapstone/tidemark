@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import * as openings from '../../lib/config/openings.ts'
-import { PLACED }    from '../../lib/config/placements.ts'
-import { OPENINGS }  from '../../lib/shared/site/content-schemas.ts'
-import { PAGES }     from '../common/site/pages.ts'
+import * as openings             from '../../lib/config/openings.ts'
+import { PLACED }                from '../../lib/config/placements.ts'
+import { CLOSING_KEY, OPENINGS } from '../../lib/shared/site/content-schemas.ts'
+import { PAGES }                 from '../common/site/pages.ts'
 
 const closes = Object.entries(openings.CLOSES)
 
@@ -20,7 +20,7 @@ describe('what a page closes on', () => {
   })
 
   it('marks a page that closes on one', () => {
-    expect(closing('studies/height.md')?.frontmatter?.[openings.CLOSING_KEY]).toBe('sources')
+    expect(closing('studies/height.md')?.frontmatter?.[CLOSING_KEY]).toBe('sources')
   })
 
   it('leaves every other page unmarked, since most pages close on their own last words', () => {
@@ -32,8 +32,7 @@ describe('what a page closes on', () => {
       .toMatchObject({ title: 'Kept' })
   })
 
-  // A drawing above a page's own first heading is what the section placement exists to replace.
-  it('closes a page on a drawing or places one in its sections, never both', () => {
-    expect(closes.filter(([page]) => page in PLACED)).toStrictEqual([])
+  it('never places in a section the drawing a page closes on', () => {
+    expect(closes.filter(([page, named]) => PLACED[page]?.some(placement => placement.draw === named))).toStrictEqual([])
   })
 })

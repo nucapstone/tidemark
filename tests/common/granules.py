@@ -18,7 +18,7 @@ from concurrent.futures import Executor
 from datetime           import datetime, timedelta
 from functools          import cache
 from netCDF4            import Dataset as File
-from numpy              import arange, array, nan
+from numpy              import arange, array, full, int32, nan
 from pathlib            import Path
 from re                 import findall
 from xarray             import DataArray, DataTree, Dataset, open_datatree
@@ -188,8 +188,10 @@ class Service:
     def get(
         self,
         url     : str,
+        headers : dict[str, str] | None = None,
         params  : dict[str, str] | None = None,
-        timeout : int | None            = None
+        stream  : bool       = False,
+        timeout : int | None = None
     ) -> Answered:
         """
         Answers the request for `url`, whose last part names the pass's stem
@@ -502,6 +504,37 @@ def packed(
         )
 
 
+def level3(path: Path) -> Path:
+    """
+    Writes a part of the Level 3 file at `path` as a fetch cuts one, two
+    lines of two pixels around a gauge near Portland, packed as AVISO packs
+    them, with every value made up.
+    """
+    grid   = ("num_lines", "num_pixels")
+    packed = {"add_offset": 0.0, "scale_factor": 1e-4}
+
+    return Parts.written(
+        Dataset(
+            {
+                "latitude"  : (grid, array([[43.65, 43.65], [43.66, 43.66]])),
+                "longitude" : (grid, array([[289.75, 289.76], [289.75, 289.76]])),
+                **{
+                    name: (grid, full((2, 2), value, int32), packed)
+                    for value, name in enumerate(
+                        (
+                            "ssha_unfiltered", "mss", "ocean_tide",
+                            "dac", "internal_tide"
+                        ),
+                        start = 1
+                    )
+                }
+            },
+            attrs = {"cycle_number": 52, "pass_number": 270}
+        ),
+        path
+    )
+
+
 def listed(
     *passes      : int,
     cycle_number : int     = 29,
@@ -555,26 +588,6 @@ def parted(granule: Granule, subset: Subset) -> Path:
     return subset.keep(granule, subset.cut(granule, subset.whole(granule, scratch)))
 
 
-def plan_of(
-    parts   : Parts,
-    passes  : Sequence[Named],
-    *,
-    threads : int | None = None
-) -> Planned:
-    """
-    Builds the plan of a fetch of the file `parts` keeps lacking `passes`,
-    every one of them listed, needing no login of its own, and requested
-    `threads` at once, or one for each pass.
-    """
-    return Planned(
-        absent  = list(passes),
-        listing = passes,
-        login   = None,
-        subset  = parts,
-        threads = threads
-    )
-
-
 @cache
 def served(
     constraint : str,
@@ -625,6 +638,26 @@ def served(
         answer.attrs = stored.attrs
 
         return bytes(answer.to_netcdf(engine="netcdf4"))
+
+
+def plan_of(
+    parts   : Parts,
+    passes  : Sequence[Named],
+    *,
+    threads : int | None = None
+) -> Planned:
+    """
+    Builds the plan of a fetch of the file `parts` keeps lacking `passes`,
+    every one of them listed, needing no login of its own, and requested
+    `threads` at once, or one for each pass.
+    """
+    return Planned(
+        absent  = list(passes),
+        listing = passes,
+        login   = None,
+        subset  = parts,
+        threads = threads
+    )
 
 
 def requested(constraint: str, *, clipped: bool) -> tuple[

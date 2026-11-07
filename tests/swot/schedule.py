@@ -5,34 +5,57 @@ the site's schedule page reads, the tables, the lists, and the sentence its
 regions carry, and the half swaths of the passes that cover a gauge.
 """
 
-from common.clones import RecordedRun
-from math          import pi, radians
-from numpy         import array
-from polars        import col, concat, lit, read_parquet, when
-from pydantic      import ValidationError
-from pytest        import approx, fixture, mark, param, raises
+from collections.abc import Mapping
+from common.clones   import RecordedRun
+from math            import pi, radians
+from numpy           import array
+from polars          import col, concat, lit, read_parquet, when
+from pydantic        import ValidationError
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 
 from tidemark.docs.outputs   import Bullets
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
 from tidemark.geodesy.sphere import Position
 from tidemark.pipeline.graph import Graph
+from tidemark.storage.store  import Fingerprint
 from tidemark.swot.frames    import Half
+from tidemark.swot.origins   import Origins
 from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import Reach
+from tidemark.swot.schemas   import Reach, Subset
 
 
-def cells(name: str, table: str) -> list[str]:
+def answering() -> tuple[Graph, list[tuple[tuple[str, ...], dict[str, object]]]]:
     """
-    Reads the cells of the row whose first cell is `name` in `table`.
-    """
-    (row,) = [
-        line.strip("| ").split(" | ")
-        for line in table.splitlines()
-        if line.startswith(f"| {name} |")
-    ]
+    Builds a graph answering each table from the shipped schedule, recording
+    the tables each computation asks for and the results it is handed in
+    place of a step.
 
-    return row
+    Returns:
+        The graph beside what each computation asked and was handed, in the
+        order they ran.
+    """
+    shipped = Schedule.shipped()
+    asked   = []
+
+    class Answering(Graph):
+        """
+        Records each table asked for and answers it from the shipped
+        schedule.
+        """
+
+        def compute(
+            self,
+            *wanted   : str,
+            overrides : Mapping[str, object] | None = None
+        ) -> dict[str, object]:
+            """
+            Answers each wanted table from the shipped schedule.
+            """
+            asked.append((wanted, dict(overrides or {})))
+            return {table: getattr(shipped, table) for table in wanted}
+
+    return Answering.over(), asked
 
 
 @fixture(scope="module")
@@ -66,6 +89,19 @@ def schedule() -> Schedule:
     it.
     """
     return Schedule.shipped()
+
+
+def cells(name: str, table: str) -> list[str]:
+    """
+    Reads the cells of the row whose first cell is `name` in `table`.
+    """
+    (row,) = [
+        line.strip("| ").split(" | ")
+        for line in table.splitlines()
+        if line.startswith(f"| {name} |")
+    ]
+
+    return row
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():
@@ -116,6 +152,20 @@ def test_a_half_swath_runs_from_ten_to_sixty_km_off_its_track():
     ] == approx([Half.INNER, Half.OUTER])
 
 
+@mark.usefixtures("data")
+def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
+    """
+    Asserts that computing the schedule over a clone that fetched no pass
+    dates no cycle and lists no look, while the counts still list every
+    gauge the catalog holds.
+    """
+    computed = Schedule.computed()
+
+    assert computed.cycles.is_empty()
+    assert computed.looks.is_empty()
+    assert not computed.counts.is_empty()
+
+
 def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     """
     Asserts that a pass the ground tracks hold but no gauge's counts name
@@ -140,44 +190,60 @@ def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     assert len(uncovered.swaths) == len(shipped.swaths)
 
 
-@mark.usefixtures("data")
-def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
-    """
-    Asserts that computing the schedule over a clone that fetched no pass
-    dates no cycle and lists no look, while the counts still list every
-    gauge the catalog holds.
-    """
-    computed = Schedule.computed()
-
-    assert computed.cycles.is_empty()
-    assert computed.looks.is_empty()
-    assert not computed.counts.is_empty()
-
-
 def test_a_schedule_computes_through_the_graph_it_is_handed():
     """
     Asserts that a schedule computed through a graph asks that graph for
     each table, so the command's bar counts the nodes of the graph it hands
     over and its ledger counts the steps that graph computed.
     """
-    shipped = Schedule.shipped()
-    asked   = []
+    graph, asked = answering()
 
-    class Answering(Graph):
-        """
-        Records each table asked for and answers it from the shipped
-        schedule.
-        """
+    assert Schedule.computed(graph).looks.equals(Schedule.shipped().looks)
+    assert asked == [(tuple(Schedule.model_fields), {})]
 
-        def compute(self, *wanted: str) -> dict[str, object]:
-            """
-            Answers each wanted table from the shipped schedule.
-            """
-            asked.extend(wanted)
-            return {table: getattr(shipped, table) for table in wanted}
 
-    assert Schedule.computed(Answering.over()).looks.equals(shipped.looks)
-    assert asked == list(Schedule.model_fields)
+@mark.parametrize(
+    ("named", "overridden"),
+    [({"a.nc", "b.nc"}, {"tracks": frozenset({"a.nc", "b.nc"})}), (None, {})],
+    ids = ["recorded", "unrecorded"]
+)
+@mark.usefixtures("data")
+def test_a_schedule_rebuilt_from_a_record_reads_the_tracks_of_its_parts_alone(
+    monkeypatch : MonkeyPatch,
+    named       : set[str] | None,
+    overridden  : dict[str, object]
+):
+    """
+    Asserts that a rebuild handed a record of the parts the schedule was
+    built from reads the nadir tracks of those parts alone and hands them
+    to every step reading `tracks`, and that a record naming no part of the
+    file the settings name hands nothing.
+    """
+    parts = Schedule.parts()
+    parts.directory.mkdir(parents=True)
+
+    for name in ("a.nc", "b.nc", "later.nc"):
+        (parts.directory / name).touch()
+
+    monkeypatch.setattr(
+        Subset,
+        "tracks",
+        lambda subset, cores, paths: frozenset(path.name for path in paths)
+    )
+    graph, asked = answering()
+    record       = Origins(
+        schedule = frozendict(
+            {} if named is None else {
+                Origins.folder("schedule", parts): Fingerprint(
+                    digests  = frozendict(dict.fromkeys(named, "0" * 64)),
+                    manifest = None
+                )
+            }
+        )
+    )
+    Schedule.computed(graph, record)
+
+    assert asked == [(tuple(Schedule.model_fields), overridden)]
 
 
 @mark.parametrize("table", Schedule.model_fields)

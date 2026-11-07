@@ -1,7 +1,9 @@
 import type { DefaultTheme } from 'vitepress'
 
-import type { SectionSlug } from './registries.ts'
-import { requireString }    from './require-string.ts'
+import { RENDITIONS, type Rendition } from '../preview/renditions.ts'
+import { FRONT_PAGE }                 from './constants.ts'
+import { SECTIONS, type SectionSlug } from './registries.ts'
+import { requireString }              from './require-string.ts'
 
 /**
  * A section's group as the sidebar keys it, under the route every link in it
@@ -31,6 +33,14 @@ export const OVERVIEW = { link: '/', text: 'Overview' } as const satisfies Defau
  */
 export const addressOf = (relativePath: string): string =>
   relativePath.replace(/(^|\/)index\.md$/u, '$1').replace(/\.md$/u, '')
+
+/**
+ * The card beside the page built from `relativePath`, under the page's own
+ * name, in the form `rendition` names, the card itself unless another is
+ * named.
+ */
+export const cardOf = (relativePath: string, { extension }: Rendition = RENDITIONS.card): string =>
+  relativePath.replace(/\.md$/u, extension)
 
 /**
  * The file a page is built from, relative to the pages folder, from the route
@@ -73,6 +83,18 @@ export function pagesOf(sidebar: DefaultTheme.SidebarMulti, section: SectionSlug
   const pages = listed.filter(({ link }) => link !== base)
   return pages.length > 0 ? pages : listed
 }
+
+/**
+ * Every page the site builds in the order its bar and its sidebars list them,
+ * the front page first, then each section's overview ahead of its pages.
+ *
+ * Args:
+ *   sidebar: The sidebar the configuration builds from each page's heading.
+ */
+export const readingOrder = (sidebar: DefaultTheme.SidebarMulti): string[] => [...new Set([
+  FRONT_PAGE,
+  ...SECTIONS.flatMap(({ slug }) => [fileOf(sectionRoute(slug))].concat(pagesOf(sidebar, slug).map(page => fileOf(page.link))))
+])]
 
 export const sectionPage = (section: SectionSlug, page: string): string =>
   `${section}/${page}.md`

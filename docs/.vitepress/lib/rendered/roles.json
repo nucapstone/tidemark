@@ -1,0 +1,48 @@
+{
+    "pairs": {
+        "apricot-shown" : {"dark": "apricot", "kind": "mark", "light": "apricot-ink"},
+        "apricot-text"  : {"dark": "apricot", "kind": "text", "light": "apricot-deep"},
+        "cashmere-shown": {"dark": "cashmere", "kind": "mark", "light": "cashmere-ink"},
+        "cashmere-text": {"dark": "cashmere", "kind": "text", "light": "cashmere-deep"},
+        "celadon-shown" : {"dark": "celadon", "kind": "mark", "light": "celadon-ink"},
+        "celadon-text"  : {"dark": "celadon", "kind": "text", "light": "celadon-deep"},
+        "cite"          : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
+        "deep"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
+        "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
+        "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
+        "link"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
+        "muted-shown"   : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
+        "october-shown" : {"dark": "october", "kind": "mark", "light": "october"},
+        "page"          : {"dark": "dark", "kind": "ground", "light": "ground"},
+        "quiet"         : {"dark": "muted-lift", "kind": "text", "light": "grid"},
+        "raised": {"dark": "dark-lift", "kind": "ground", "light": "ground-lift"},
+
+        "seacaller-shown": {
+            "dark"  : "seacaller-lift",
+            "kind"  : "mark",
+            "light" : "seacaller"
+        },
+
+        "sunken": {"dark": "dark-sink", "kind": "ground", "light": "ground-lift"},
+
+        "toronto-shown": {
+            "dark"  : "toronto-mid",
+            "kind"  : "mark",
+            "light" : "toronto-deep"
+        },
+
+        "ube-shown" : {"dark": "ube-lift", "kind": "mark", "light": "ube-ink"},
+        "ube-text"  : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"}
+    },
+
+    "shown": {
+        "apricot"   : {"dark": "apricot", "kind": "mark", "light": "apricot-ink"},
+        "cashmere"  : {"dark": "cashmere", "kind": "mark", "light": "cashmere-ink"},
+        "celadon"   : {"dark": "celadon", "kind": "mark", "light": "celadon-ink"},
+        "muted"     : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
+        "october"   : {"dark": "october", "kind": "mark", "light": "october"},
+        "seacaller" : {"dark": "seacaller-lift", "kind": "mark", "light": "seacaller"},
+        "toronto"   : {"dark": "toronto-mid", "kind": "mark", "light": "toronto-deep"},
+        "ube"       : {"dark": "ube-lift", "kind": "mark", "light": "ube-ink"}
+    }
+}

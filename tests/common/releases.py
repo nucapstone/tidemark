@@ -1,13 +1,14 @@
 """
 Holds `Releasing`, what the `released` fixture returns, which answers the
-`gh release list`, `gh release view`, and `gh release download` a seed runs
-and reads back the calls it answered, beside `viewed`, the JSON `gh release
-view` prints for a release carrying the tars given, each file uploaded, and
-`tarred`, which packs a store's directories into the tar a release carries
-for them, or its pieces, under the stand-in `CREDIT`, whose text `CREDITS`
-holds. `packed` writes the files `PIECED` names, or any others, into
-`data/packs/` as a pack leaves them, and `uploaded` writes the entry the
-release listing gives a draft's file of the same name.
+`gh release list`, `gh release view`, and `gh release download` a seed
+runs, beside the listing of the open milestones, and reads back the calls it
+answered, beside `viewed`, the JSON `gh release view` prints for a release
+carrying the tars given, each file uploaded, and `tarred`, which packs a
+store's directories into the tar a release carries for them, or its pieces,
+under the stand-in `CREDIT`, whose text `CREDITS` holds. `packed` writes
+the files `PIECED` names, or any others, into `data/packs/` as a pack leaves
+them, and `uploaded` writes the entry the release listing gives a draft's
+file of the same name.
 """
 
 from collections       import deque
@@ -22,22 +23,21 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from shutil import copyfile
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Store
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.schemas  import Bibliography
+from tidemark.storage.releases   import Credit, Pack, Release
+from tidemark.storage.store      import Store
 
-CREDIT = Credit(
-    cut      = "This tar holds what a test packed.",
-    producer = "The data are a test's own.",
-    quoted   = ("Use them freely.",),
-    source   = "a test",
-    terms    = "https://example.org/terms"
-)
+CREDIT = Credit(cut="This tar holds what a test packed.")
 """
 The credit every tar `tarred` writes carries, in place of its source's own.
 """
 
-CREDITS = CREDIT.text(Bibliography.shipped())
+CREDITS = CREDIT.text(
+    Pack.SWOT_EXPERT.asset,
+    Bibliography.shipped(),
+    Licensing.shipped()
+)
 """
 The text of `CREDIT`, which every tar `tarred` writes opens on.
 """
@@ -45,7 +45,8 @@ The text of `CREDIT`, which every tar `tarred` writes opens on.
 PIECED = (
     *(pack.asset for pack in Pack if pack is not Pack.SWOT_UNSMOOTHED),
     f"{Pack.SWOT_UNSMOOTHED.asset}.1",
-    f"{Pack.SWOT_UNSMOOTHED.asset}.2"
+    f"{Pack.SWOT_UNSMOOTHED.asset}.2",
+    Release.notice
 )
 """
 The files `tidemark pack` writes into `data/packs/` with the Unsmoothed tar
@@ -57,10 +58,11 @@ in two pieces and every other tar whole.
 class Releasing:
     """
     Answers the `gh release list`, `gh release view`, and `gh release
-    download` a seed runs through `fp`, each call registering its releases
-    in a context of `stack` stacked over every earlier one, so it answers
-    first, and keeping the context it registered last, whose calls a case
-    reads back through `calls`.
+    download` a seed runs through `fp`, beside the `gh api` listing the
+    open milestones, each call registering its releases in a context of
+    `stack` stacked over every earlier one, so it answers first, and keeping
+    the context it registered last, whose calls a case reads back through
+    `calls`.
     """
 
     fp       : FakeProcess
@@ -73,6 +75,7 @@ class Releasing:
         carried : Mapping[Pack, Sequence[Path]] = {},
         days    : int        = 2,
         digest  : str | None = None,
+        opened  : Sequence[str] | None          = (),
         others  : Mapping[Pack, Sequence[Path]] = {},
         refused : str | None      = None,
         skipped : tuple[str, ...] = ()
@@ -85,7 +88,9 @@ class Releasing:
         as the one given of its name and listed under the digest `digest`
         names or its own, or the listing as one `gh` refuses with the line
         `refused` names, each answering once for every tar a command can
-        seed from.
+        seed from, and the open milestones as titled in `opened`, a page
+        apiece, or their listing as one `gh` refuses where `opened` is
+        `None`.
         """
         process = self.stack.enter_context(self.fp.context())
         process.allow_unregistered(True)
@@ -96,7 +101,12 @@ class Releasing:
             occurrences = len(Pack),
             returncode  = int(refused is not None),
             stderr      = refused or "",
-            stdout      = "".join(f"{tag}\n" for tag in tags)
+            stdout      = dumps(
+                [
+                    {"publishedAt": "2026-10-20T00:00:00Z", "tagName": tag}
+                    for tag in tags
+                ]
+            )
         )
         for tag in tags:
             process.register(
@@ -109,6 +119,29 @@ class Releasing:
                     tag     = tag
                 )
             )
+        process.register(
+            [
+                "gh", "api",
+                f"repos/{Release.repository()}/milestones",
+                "--paginate", "--slurp"
+            ],
+            occurrences = len(Pack),
+            returncode  = int(opened is None),
+            stderr = "error connecting to api.github.com" if opened is None else "",
+            stdout = dumps(
+                [
+                    [
+                        {
+                            "description" : None,
+                            "due_on"      : None,
+                            "number"      : number,
+                            "title"       : title
+                        }
+                    ]
+                    for number, title in enumerate(opened or ())
+                ]
+            )
+        )
         files = {path.name: path for paths in carried.values() for path in paths}
         process.register(
             ["gh", "release", "download", self.fp.any()],

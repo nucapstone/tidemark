@@ -1,6 +1,6 @@
 import { DEGREE, type Point } from '@tidemark/kit/drawing'
 
-import { kindOf }  from '../gauges/map/coast.ts'
+import { kindOf }  from '../gauges/map/pins.ts'
 import shipped     from '../../rendered/schedule.json' with { type: 'json' }
 import * as gauges from '../gauges/map/stations.ts'
 
@@ -118,6 +118,12 @@ const DAY = new Intl.DateTimeFormat('en-CA', {
   timeZone : ZONE,
   year     : 'numeric'
 })
+/**
+ * Each pass's two half swaths under its number, which `SWATHS` lists after one
+ * another in the order `PASSES` runs.
+ */
+export const HALVES: ReadonlyMap<number, readonly (readonly Point[])[]> = new Map([...PASSES.keys()]
+  .map((number, index) => [number, SWATHS.slice(2 * index, 2 * index + 2)]))
 const HOUR = new Intl.DateTimeFormat('en-US', {
   hour         : 'numeric',
   minute       : '2-digit',

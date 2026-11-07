@@ -10,28 +10,32 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.citations.reports import Reports
-from tidemark.citations.schemas import Bibliography
-from tidemark.cli               import app
-from tidemark.docs.captions     import Caption
-from tidemark.docs.commands     import Commands
-from tidemark.docs.holdings     import Holdings
-from tidemark.docs.kit          import Kit
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.docs.records      import Columns, Identity, Records
-from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
-from tidemark.docs.session      import Session
-from tidemark.docs.talks        import Talk
-from tidemark.gauges.catalog    import Catalog
-from tidemark.identity.marks    import Marks
-from tidemark.identity.schemas  import Report
-from tidemark.identity.values   import Values
-from tidemark.pipeline.graph    import Graph
-from tidemark.repo.schemas      import Citation
-from tidemark.repo.tree         import Tree
-from tidemark.swot.example      import Example
-from tidemark.swot.frames       import ExampleSchema
-from tidemark.swot.schedule     import Schedule
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.reports  import Reports
+from tidemark.citations.schemas  import Bibliography
+from tidemark.cli                import app
+from tidemark.docs.captions      import Caption
+from tidemark.docs.commands      import Commands
+from tidemark.docs.holdings      import Holdings
+from tidemark.docs.kit           import Kit
+from tidemark.docs.lineage       import Lineage
+from tidemark.docs.outputs       import Document, Footnotes, Layout, Noted, Output, Region
+from tidemark.docs.records       import Columns, Identity, Records
+from tidemark.docs.repository    import Doctor, Labels, Pins, Tasks
+from tidemark.docs.session       import Session
+from tidemark.docs.talks         import Talk
+from tidemark.gauges.catalog     import Catalog
+from tidemark.identity.marks     import Marks
+from tidemark.identity.schemas   import Report
+from tidemark.identity.terminal  import documented
+from tidemark.identity.values    import Values
+from tidemark.pipeline.graph     import Graph
+from tidemark.repo.schemas       import Citation
+from tidemark.repo.tree          import Tree
+from tidemark.storage.releases   import Release
+from tidemark.swot.example       import Example
+from tidemark.swot.frames        import ExampleSchema
+from tidemark.swot.schedule      import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
 RENDERED = Path("docs/.vitepress/lib/rendered")
@@ -78,6 +82,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         schedule     = cache(Schedule.shipped)
+        licensing    = cache(Licensing.shipped)
         rendered     = [
             *(
                 Document(
@@ -98,6 +103,18 @@ class Outputs(RootModel[list[Output]]):
                 rendered = lambda: marks.stamped
             ),
             Document(
+                name     = "site-credits",
+                page     = Path("docs/public/CREDITS.md"),
+                rendered = lambda: licensing().pointed(
+                    Release.site,
+                    bibliography,
+                    sources = (
+                        "Each data source's notice stands on **[Credits]"
+                        f"({documented('data/#credits')})**."
+                    )
+                )
+            ),
+            Document(
                 name     = "coverage",
                 page     = Path(Coverage().get_option("html:extra_css")),
                 rendered = lambda: Report.shipped().stylesheet
@@ -113,9 +130,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: holdings.document
             ),
             Document.json(
-                name  = "example",
-                page  = RENDERED / "example.json",
-                value = lambda: Example.shipped().document(catalog())
+                command = "excerpt",
+                name    = "example",
+                page    = RENDERED / "example.json",
+                tables  = (Example.destination(),),
+                value   = lambda: Example.drawn().document(catalog())
             ),
             Document.json(
                 name  = "faces",
@@ -131,6 +150,11 @@ class Outputs(RootModel[list[Output]]):
                 name  = "palette",
                 page  = RENDERED / "palette.json",
                 value = lambda: identity.palette.model_dump()
+            ),
+            Document.json(
+                name  = "roles",
+                page  = RENDERED / "roles.json",
+                value = lambda: identity.palette.roles.paged
             ),
             Document(
                 name     = "properties",
@@ -148,9 +172,16 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: values.model_dump()
             ),
             Document.json(
-                name  = "positions",
-                page  = RENDERED / "stations.json",
-                value = lambda: catalog().positions
+                name  = "paged",
+                page  = Kit.root / "manifest" / "paged.json",
+                value = lambda: values.paged
+            ),
+            Document.json(
+                command = "catalog",
+                name    = "positions",
+                page    = RENDERED / "stations.json",
+                tables  = (Catalog.destination(),),
+                value   = lambda: catalog().positions
             ),
             Document.json(
                 name  = "reported",
@@ -158,9 +189,12 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: Reports.shipped().listed
             ),
             Document.json(
-                name  = "schedule",
-                page  = RENDERED / "schedule.json",
-                value = lambda: schedule().document
+                command = "schedule",
+                name    = "schedule",
+                page    = RENDERED / "schedule.json",
+                steps   = tuple(Schedule.model_fields),
+                tables  = tuple(map(Schedule.destination, Schedule.model_fields)),
+                value   = lambda: schedule().document
             ),
             Document.json(
                 name  = "session",
@@ -200,7 +234,24 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name     = "credits",
                 page     = holdings.overview,
-                rendered = lambda: bibliography.credits
+                rendered = lambda: licensing().credits
+            ),
+            *(
+                Region(
+                    name     = "offer",
+                    page     = Path(page),
+                    rendered = lambda: licensing().offered
+                )
+                for page in (
+                    "docs/pages/data/index.md", "docs/pages/data/swot.md",
+                    "docs/pages/methods/heights.md", "docs/pages/reproduce/commands.md",
+                    "docs/pages/reproduce/sandbox/index.md"
+                )
+            ),
+            Region(
+                name     = "licenses",
+                page     = Path(".github/README.md"),
+                rendered = lambda: licensing().attribution
             ),
             *identity.regions(),
             Region(
@@ -262,10 +313,16 @@ class Outputs(RootModel[list[Output]]):
             *tasks.regions(),
             *(*caption.regions(bibliography) for caption in Caption.committed())
         ]
+        lineage = Document.json(
+            name  = "lineage",
+            page  = RENDERED / "lineage.json",
+            value = lambda: Lineage.read(rendered).document
+        )
         return cls(
             [
                 *rendered,
-                *Layout.tracked(rendered),
+                lineage,
+                *Layout.tracked([*rendered, lineage]),
                 *Footnotes.tracked(bibliography)
             ]
         )

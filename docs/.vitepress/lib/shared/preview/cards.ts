@@ -4,23 +4,43 @@ import path           from 'node:path'
 
 import { get, ls, put, rm, verify } from 'cacache'
 
-import manifest     from '../../../../package.json' with { type: 'json' }
-import { cacheDir } from '../site/paths.ts'
-import { Kit }      from './kit.ts'
-import * as preview from './preview.ts'
+import manifest                                  from '../../../../package.json' with { type: 'json' }
+import { cacheDir }                              from '../site/paths.ts'
+import { Kit }                                   from './kit.ts'
+import * as preview                              from './preview.ts'
+import { RENDITIONS, type Rendition, renditionAt } from './renditions.ts'
 
 /**
- * Each renderer's version as the site's manifest pins it, which every card's
- * key in the cache carries, so a renderer moved to a new release draws every
- * card again.
+ * Each renderer's and encoder's version as the site's manifest pins it, which
+ * every card's key in the cache carries, so a renderer moved to a new release
+ * draws every card again.
  */
-const RENDERERS = (['satori', '@resvg/resvg-js'] as const)
+const RENDERERS = (['satori', '@resvg/resvg-js', 'sharp'] as const)
   .map(name => `${name}@${manifest.devDependencies[name]}`)
   .join(' ')
 /**
  * The touch icon's path under the built site.
  */
 export const TOUCH_ICON = 'apple-touch-icon.png'
+
+/**
+ * Rasterizes a card's SVG at the width `rendition` names and encodes it as
+ * the rendition's type.
+ */
+async function encoded(svg: string, { type, width }: Rendition): Promise<Buffer> {
+  const png = await preview.rasterized(svg, { fitTo: { mode: 'width', value: width } })
+  return type === 'image/webp' ? preview.webp(png) : png
+}
+
+/**
+ * One card a page names, which says what it shows for a reader who cannot see
+ * it and draws itself as an SVG from the kit and the stylesheet the site's
+ * build writes.
+ */
+export interface Card {
+  described(kit: Kit): string
+  drawn(kit: Kit, built: string): Promise<string>
+}
 
 /**
  * The cards a build writes into the built site, drawn from one kit, each kept
@@ -50,6 +70,25 @@ export class Cards {
   }
 
   /**
+   * Draws `card` in the form `rendition` names beside the stylesheet `built`,
+   * rasterizing its SVG at the rendition's width and encoding it as the
+   * rendition's type, taking it from the cache wherever one drawn from the
+   * same SVG in the same form by the same renderers is held there and keeping
+   * it there otherwise.
+   *
+   * Returns:
+   *   The image beside the key the cache holds it under.
+   */
+  async drawn(card: Card, built: string, rendition: Rendition = RENDITIONS.card): Promise<{ image: Buffer, key: string }> {
+    const svg   = await card.drawn(this.kit, built)
+    const key   = createHash('sha256').update(svg).update(this.#renderers).update(JSON.stringify(rendition)).digest('hex')
+    const held  = await get.info(this.#cache, key)
+    const image = held ? (await get(this.#cache, key)).data : await encoded(svg, rendition)
+    if (!held) await put(this.#cache, key, image)
+    return { image, key }
+  }
+
+  /**
    * Whether `card` stands in the built site under `outDir`.
    */
   wrote(outDir: string, card: string): boolean {
@@ -57,25 +96,26 @@ export class Cards {
   }
 
   /**
-   * Writes each card into `outDir` under the path it is named by, beside the
-   * touch icon, taking each one from the cache wherever one drawn from the
-   * same SVG by the same renderers is held there and drawing the rest, then
-   * drops from the cache every card the build did not write.
+   * Writes each card into `outDir` under the path it is named by, in the form
+   * its extension names, beside the touch icon, taking each one from the cache
+   * wherever one drawn from the same SVG in the same form by the same renderers
+   * is held there and drawing the rest, then drops from the cache every card
+   * the build did not write. Each card is drawn beside every stylesheet the
+   * build wrote under `outDir`.
    *
    * Args:
    *   outDir : The folder the site is built into.
    *   cards  : Each card the pages named, under its path in the built site.
    */
-  async write(outDir: string, cards: ReadonlyMap<string, preview.Previewed>): Promise<void> {
-    const kept = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
-      const svg  = await shown.drawn(this.kit)
-      const key  = createHash('sha256').update(svg).update(this.#renderers).digest('hex')
-      const held = await get.info(this.#cache, key)
-      const png  = held ? (await get(this.#cache, key)).data : await preview.rasterized(svg)
-      const file = path.join(outDir, card)
-      if (!held) await put(this.#cache, key, png)
+  async write(outDir: string, cards: ReadonlyMap<string, Card>): Promise<void> {
+    const built = fs.globSync('assets/**/*.css', { cwd: outDir }).toSorted()
+      .map(sheet => fs.readFileSync(path.join(outDir, sheet), 'utf8'))
+      .join('\n')
+    const kept  = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
+      const { image, key } = await this.drawn(shown, built, renditionAt(card))
+      const file           = path.join(outDir, card)
       fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, png)
+      fs.writeFileSync(file, image)
       return key
     })))
     fs.writeFileSync(path.join(outDir, TOUCH_ICON), await preview.touchIcon(this.kit))

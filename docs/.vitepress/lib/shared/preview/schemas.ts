@@ -1,6 +1,7 @@
 import type { Box, Point } from '@tidemark/kit/drawing'
 
 import { PALETTE }      from '../identity/palette.ts'
+import { CARD }         from './renditions.ts'
 import type { Fitting } from './type.ts'
 
 /**
@@ -127,9 +128,8 @@ export const TONES = {
   sand : PALETTE.cashmere
 } as const
 export const PREVIEW: Preview = {
-  height : 630,
-  icon   : 180,
-  width  : 1200,
+  ...CARD,
+  icon : 180,
 
   chart: {
     arm       : 7,

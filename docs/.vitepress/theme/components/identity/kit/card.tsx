@@ -2,10 +2,10 @@ import { ring }                          from '@tidemark/kit/chrome'
 import { Stack }                         from '@tidemark/kit/controls'
 import { useElementSize, useWindowSize } from '@vueuse/core'
 import { tv }                            from 'tailwind-variants/lite'
-import { useData }                       from 'vitepress'
+import { useData, withBase }             from 'vitepress'
 import { type Ref, type VNode, defineComponent, h, ref, watchPostEffect } from 'vue'
 
-import { KIT_KEY, type Readers }                         from '../../../../lib/shared/site/content-schemas.ts'
+import { DEFERS, KIT_KEY, type Readers }                 from '../../../../lib/shared/site/content-schemas.ts'
 import { PIECES, type Walked, lineOf, pathsOf, pieceOf } from './pieces.ts'
 import { Count, either }                                 from './count.tsx'
 import { SCENED }                                        from './scenes.ts'
@@ -104,10 +104,18 @@ const examples = (piece: Walked): VNode[] => piece.examples.map(example => (
 
 /**
  * A control that opens and folds what `open` holds, a ring beside the two
- * words it trades between.
+ * words it trades between, calling `reach` as a pointer comes to rest on it or
+ * it takes the focus, as well as when it is pressed.
  */
-const toggle = (open: Ref<boolean>, kind: string, yes: string, no: string): VNode => (
-  <button aria-expanded={open.value} class={kind} onClick={() => { open.value = !open.value }} type='button'>
+const toggle = (open: Ref<boolean>, kind: string, yes: string, no: string, reach: () => void): VNode => (
+  <button
+    aria-expanded={open.value}
+    class={kind}
+    onClick={() => { reach(); open.value = !open.value }}
+    onFocus={reach}
+    onPointerenter={reach}
+    type='button'
+  >
     {ring()}
     {either(open.value, yes, no)}
   </button>
@@ -135,8 +143,9 @@ const face = (piece: Walked, readers: Readers): VNode => (
  * is written in, each file the paragraph naming its path and the code block
  * after it.
  */
-function useShownFiles(files: Ref<HTMLElement | undefined>, shown: () => string): void {
+function useShownFiles(files: Ref<HTMLElement | undefined>, ready: Ref<boolean>, shown: () => string): void {
   watchPostEffect(() => {
+    if (!ready.value) return
     const paths = new Set(pathsOf(pieceOf(shown())))
     let path    = ''
     for (const child of files.value?.children ?? []) {
@@ -144,6 +153,28 @@ function useShownFiles(files: Ref<HTMLElement | undefined>, shown: () => string)
       if (child instanceof HTMLElement) child.hidden = !paths.has(path)
     }
   })
+}
+
+/**
+ * Fetches the markup of the region the page defers in place of the empty block
+ * in `files` naming where the site serves it, once, from the first call of
+ * `reach`, and settles `ready` once the markup stands, or at once where
+ * `files` holds no such block, as the page's own region then stands there. A
+ * fetch that fails is tried again on the next call.
+ */
+function useDeferred(files: Ref<HTMLElement | undefined>): { reach: () => void, ready: Ref<boolean> } {
+  const ready = ref(false)
+  let reached: Promise<void> | undefined
+  const fetched = async (): Promise<void> => {
+    const held = files.value?.querySelector(`[${DEFERS}]`)
+    if (held) {
+      const markup = document.createElement('template')
+      markup.innerHTML = await (await fetch(withBase(`/${held.getAttribute(DEFERS)}`))).text()
+      held.replaceWith(markup.content)
+    }
+    ready.value = true
+  }
+  return { reach: () => { reached ??= fetched().catch(() => { reached = undefined }) }, ready }
 }
 
 /**
@@ -165,14 +196,15 @@ export const PieceCard = defineComponent({
     const files      = ref<HTMLElement>()
     const viewport   = useWindowSize()
     const { height } = useElementSize(inner, { height: 0, width: 0 }, { box: 'border-box' })
-    useShownFiles(files, () => props.shown)
+    const deferred   = useDeferred(files)
+    useShownFiles(files, deferred.ready, () => props.shown)
     return () => {
       const piece = pieceOf(props.shown)
       const parts = PARTS({ open: opened.value })
       return (
         <section aria-label={piece.name} class={SLOTS.base()}>
           {face(piece, readers)}
-          {toggle(opened, parts.more(), 'Fold it away', 'Everything it carries')}
+          {toggle(opened, parts.more(), 'Fold it away', 'Everything it carries', deferred.reach)}
           <div class={SLOTS.fold()} style={{ height: `${opened.value ? height.value : 0}px` }}>
             <div class={parts.inner()} inert={!opened.value} ref={inner}>
               <div class={SLOTS.well()}>
@@ -180,10 +212,10 @@ export const PieceCard = defineComponent({
                 {fact(piece, 'How it behaves', examples(piece))}
                 {fact(piece, 'To take it up', [
                   <pre class={SLOTS.line()}><code class='bg-transparent p-0'>{lineOf(piece)}</code></pre>,
-                  toggle(sourced, SLOTS.toggle(), 'Hide the source', 'Show the source'),
+                  toggle(sourced, SLOTS.toggle(), 'Hide the source', 'Show the source', deferred.reach),
                   <div
                     class={SLOTS.source()}
-                    hidden={!sourced.value}
+                    hidden={!sourced.value || !deferred.ready.value}
                     style={sourced.value ? { maxHeight: `${Math.round(viewport.height.value / 2)}px` } : undefined}
                   >
                     <div class={SLOTS.files()} ref={files}>{slots.default?.()}</div>

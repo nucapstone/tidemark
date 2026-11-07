@@ -11,17 +11,15 @@ shipped under `fonts/` beside its SIL Open Font License.
 """
 
 from collections.abc     import Mapping
-from fontTools.ttLib     import TTFont
-from functools           import cached_property, reduce
+from functools           import reduce
 from importlib.resources import files
-from math                import ceil
 from operator            import or_
 from pathlib             import Path
 from pydantic            import (
     AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
     PositiveInt, computed_field, model_validator
 )
-from typing import Annotated, ClassVar, Literal, NamedTuple, Self
+from typing import Annotated, Any, ClassVar, Literal, NamedTuple, Self
 
 from tidemark.identity.schemas import Palette, Percent
 
@@ -34,6 +32,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     How long each kind of motion on the site runs, in milliseconds, which a
     reader who prefers reduced motion takes as one millisecond each.
+    """
+
+    arrive: PositiveInt = 380
+    """
+    How long each field a visual's stamp opens on takes to fade and rise
+    into place.
     """
 
     compute: PositiveInt = 720
@@ -75,6 +79,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     starts to fade out, so the old words clear before the new ones settle.
     """
 
+    lead: PositiveInt = 220
+    """
+    How long the benchmark disk on a visual's stamp turns before the first
+    field the stamp opens on starts to arrive.
+    """
+
     miss: PositiveInt = 1300
     """
     How long the miss on the orbit a missing address shows takes to draw in
@@ -112,10 +122,23 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     command line.
     """
 
+    stagger: PositiveInt = 120
+    """
+    How much later each field a visual's stamp opens on starts to arrive
+    than the one before it, and each specimen a sandbox drawer holds than
+    the one beside it.
+    """
+
     travel: PositiveInt = 900
     """
     How long the dashes along a lit path of the analysis graph take to
     travel the path once, over and over.
+    """
+
+    turn: PositiveInt = 620
+    """
+    How long the benchmark disk on a visual's stamp takes to turn over, and
+    a drawer of the sandbox takes to draw out or slide shut.
     """
 
     type: PositiveInt = 28
@@ -191,35 +214,11 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
 
     @property
-    def cap(self) -> float:
-        """
-        Measures how tall the face's capitals stand above the baseline, as a
-        share of its em, the cap height the face declares.
-        """
-        outlines = self.outlines
-        return outlines["OS/2"].sCapHeight / outlines["head"].unitsPerEm
-
-    @property
-    def figure(self) -> float:
-        """
-        Measures how far each figure advances, as a share of the face's em,
-        the advance of its zero, which every tabular figure shares.
-        """
-        return self.advance("0")
-
-    @property
     def file(self) -> Path:
         """
         Finds the file `font` names under the package's `fonts/`.
         """
         return files("tidemark.identity") / "fonts" / self.font
-
-    @cached_property
-    def outlines(self) -> TTFont:
-        """
-        Opens `file` as fontTools reads a face, its metrics and its glyphs.
-        """
-        return TTFont(self.file)
 
     @property
     def variable(self) -> bool:
@@ -228,14 +227,6 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         each package under `@fontsource-variable` does.
         """
         return self.package.startswith("@fontsource-variable/")
-
-    def advance(self, character: str) -> float:
-        """
-        Measures how far `character` advances, as a share of the face's em.
-        """
-        outlines = self.outlines
-        glyph    = outlines.getBestCmap()[ord(character)]
-        return outlines["hmtx"][glyph][0] / outlines["head"].unitsPerEm
 
     @computed_field
     @property
@@ -323,12 +314,18 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     pointer crossing the gap onto the card keeps it open.
     """
 
+    grace: PositiveInt = 240
+    """
+    How long a visual's stamp stays open once the pointer leaves it, so a
+    pointer slipping off its edge and back keeps it open.
+    """
+
     hold: PositiveInt = 200
     """
     How long the pointer rests on a party's coin on the front page's team
-    before the coin is held, or on a mark of a turned coin before the mark
-    glides to the coin's middle, so a pointer crossing the coins turns and
-    moves nothing.
+    before the coin is held, on a mark of a turned coin before the mark
+    glides to the coin's middle, or on a visual's stamp before it opens, so
+    a pointer crossing any of them turns, moves, and opens nothing.
     """
 
     key: PositiveInt = 150
@@ -394,6 +391,113 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     leaves it, so a pointer crossing the gap onto the next tile never
     lights the whole drawing between them.
     """
+
+
+class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The measures of the pennant the numbers of a run of citations, the
+    number of each entry in the list of sources, and each source beneath a
+    drawing fly on, a staff of the citation's hue standing beside the words
+    and a cloth at its head holding each number on a panel of its own, every
+    panel cut to a swallowtail, with each entry's cloth flying from the one
+    staff its list stands on. Each measure is a whole number of pixels, one
+    size wherever a pennant stands, so the pennant's outline lands on whole
+    pixels once its corner does, while a panel in a sentence takes the width
+    of its own figures, which the face sets by a part of a pixel at `size`.
+    """
+
+    caption: PositiveInt = 23
+    """
+    How tall the pennant each source beneath a drawing flies stands, its
+    number and its name set on its cloth, which its staff spans.
+    """
+
+    cut: PositiveInt = 5
+    """
+    How deep the swallowtail is cut into the fly of each panel.
+    """
+
+    gap: PositiveInt = 3
+    """
+    The room between the pennant and the word or the mark on either side of
+    it.
+    """
+
+    height: PositiveInt = 16
+    """
+    How tall the staff of a run in a sentence stands, from its foot on the
+    words' baseline to its head at the cloth's top.
+    """
+
+    hoist: PositiveInt = 13
+    """
+    How tall the cloth hangs from the staff's head, its number set in its
+    middle by the face's cap height.
+    """
+
+    pad: PositiveInt = 5
+    """
+    The room on either side of a number on its panel.
+    """
+
+    panel: PositiveInt = 32
+    """
+    How wide the panel of an entry's pennant in the list of sources stands,
+    so a number of one figure and one of two share one width.
+    """
+
+    room: PositiveInt = 12
+    """
+    The room an entry's words in the list of sources hang in from the list's
+    staff, which the entry's pennant stands in.
+    """
+
+    size: PositiveInt = 8
+    """
+    The size a number on a pennant's cloth is set at in a sentence, which
+    an entry in the list of sources raises to the caption's.
+    """
+
+    staff: PositiveInt = 2
+    """
+    How wide the staff stands.
+    """
+
+    @property
+    def written(self) -> dict[str, str]:
+        """
+        Writes each measure as a stylesheet reads it under its name, every
+        length in pixels, then how far below the top of a panel the cap
+        line of its number sits, at the cloth's height and at a caption's,
+        which a stylesheet works out from the face's own cap height in the
+        number's place, and the width a source's number and name beneath
+        a drawing take, their own rounded up to a whole pixel, beside the
+        swallowtail each panel is cut to and the outline of each panel after
+        the first in a run, its hoist pointed to sit in the notch of the
+        panel before it.
+        """
+        cut = f"{self.cut}px"
+        fly = f"100% 0, calc(100% - {cut}) 50%, 100% 100%"
+        return {name: f"{value}px" for name, value in self.model_dump().items()} | {
+            "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
+            "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
+            "pieced"        : f"polygon({cut} 0, {fly}, {cut} 100%, 0 50%)",
+            "swallowtail"   : f"polygon(0 0, {fly}, 0 100%)",
+            "whole"         : "calc-size(max-content, round(up, size, 1px))"
+        }
+
+    @model_validator(mode="after")
+    def flies_above_baseline(self) -> Self:
+        """
+        Raises where the cloth of a run in a sentence would hang to the
+        words' baseline or below it, since the staff stands from that
+        baseline to the cloth's top.
+        """
+        if self.hoist >= self.height:
+            raise ValueError(
+                f"a {self.hoist} px cloth outgrows a {self.height} px staff"
+            )
+        return self
 
 
 class Scaled(NamedTuple):
@@ -838,184 +942,6 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         return ["title", "text", "numerals"]
 
 
-class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The measures of the pennant the numbers of a run of citations, the
-    number of each entry in the list of sources, and each source beneath a
-    drawing fly on, a staff of the citation's hue standing beside the words
-    and a cloth at its head holding each number on a panel of its own, every
-    panel cut to a swallowtail. Each measure is a whole number of pixels,
-    one size wherever a pennant stands, so the pennant's outline lands on
-    whole pixels once its corner does, while a panel in a sentence takes
-    the width of its own figures, which the face sets by a part of a pixel
-    at `size`.
-    """
-
-    caption: PositiveInt = 23
-    """
-    How tall the pennant each source beneath a drawing flies stands, its
-    number and its name set on its cloth, which its staff spans.
-    """
-
-    cut: PositiveInt = 5
-    """
-    How deep the swallowtail is cut into the fly of each panel.
-    """
-
-    figures: PositiveInt = 2
-    """
-    How many figures wide the number on each entry's pennant in the list of
-    sources stands, so a number of one figure and one of two share one width.
-    """
-
-    gap: PositiveInt = 3
-    """
-    The room between the pennant and the word or the mark on either side of
-    it.
-    """
-
-    height: PositiveInt = 16
-    """
-    How tall the staff of a run in a sentence stands, from its foot on the
-    words' baseline to its head at the cloth's top.
-    """
-
-    hoist: PositiveInt = 13
-    """
-    How tall the cloth hangs from the staff's head, its number set in its
-    middle by the face's cap height.
-    """
-
-    pad: PositiveInt = 5
-    """
-    The room on either side of a number on its panel.
-    """
-
-    size: PositiveInt = 8
-    """
-    The size a number on a pennant is set at.
-    """
-
-    staff: PositiveInt = 2
-    """
-    How wide the staff stands.
-    """
-
-    @property
-    def advance(self) -> float:
-        """
-        Measures how far each figure advances at `size`, in pixels.
-        """
-        return self.face.figure * self.size
-
-    @property
-    def cap(self) -> float:
-        """
-        Measures how tall the face's capitals stand at `size`, in pixels,
-        the height its figures rise to from the baseline.
-        """
-        return self.face.cap * self.size
-
-    @cached_property
-    def face(self) -> Face:
-        """
-        Names the face the numbers are set in, read once for the pennant.
-        """
-        return Faces().numerals
-
-    @property
-    def hang(self) -> float:
-        """
-        Measures how far the cloth of an entry's pennant in the list of
-        sources hangs below the entry's baseline, in pixels, where its
-        number stands on that baseline, half what the cloth's hoist leaves
-        beyond the `cap` of its figures.
-        """
-        return (self.hoist - self.cap) / 2
-
-    @property
-    def lengths(self) -> dict[str, float]:
-        """
-        Gathers every length the pennant is drawn at, in pixels, under its
-        name, beside the panel and the room of an entry's pennant.
-        """
-        return self.model_dump(exclude={"figures"}) | {
-            "panel" : self.panel,
-            "room"  : self.room
-        }
-
-    @property
-    def panel(self) -> float:
-        """
-        Measures how wide the panel of an entry's pennant in the list of
-        sources stands, `figures` of the face's figures at `size` between
-        its pads, then its swallowtail, rounded up to a whole pixel so every
-        entry's words start on one.
-        """
-        return ceil(2 * self.pad + self.figures * self.advance + self.cut)
-
-    @property
-    def room(self) -> float:
-        """
-        Measures the room an entry's pennant in the list of sources takes
-        ahead of the entry's words, from its staff through its panel to the
-        gap after it.
-        """
-        return self.staff + self.panel + self.gap
-
-    @property
-    def written(self) -> dict[str, str]:
-        """
-        Writes each measure as a stylesheet reads it under its name,
-        every length in pixels beside the panel and the room of an entry's
-        pennant, then how far below the top of a panel the cap line of
-        its number sits, at the cloth's height and at a caption's, which a
-        stylesheet works out from the face's own cap height in the number's
-        place, and the width a source's number and name beneath a drawing
-        take, their own rounded up to a whole pixel, beside the swallowtail
-        each panel is cut to and the outline of each panel after the first
-        in a run, its hoist pointed to sit in the notch of the panel before
-        it.
-        """
-        cut = f"{self.cut}px"
-        fly = f"100% 0, calc(100% - {cut}) 50%, 100% 100%"
-        return {name: f"{value:g}px" for name, value in self.lengths.items()} | {
-            "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
-            "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
-            "pieced"        : f"polygon({cut} 0, {fly}, {cut} 100%, 0 50%)",
-            "swallowtail"   : f"polygon(0 0, {fly}, 0 100%)",
-            "whole"         : "calc-size(max-content, round(up, size, 1px))"
-        }
-
-    @model_validator(mode="after")
-    def flies_above_baseline(self) -> Self:
-        """
-        Raises where the cloth of a run in a sentence would hang to the
-        words' baseline or below it, since the staff stands from that
-        baseline to the cloth's top.
-        """
-        if self.hoist >= self.height:
-            raise ValueError(
-                f"a {self.hoist} px cloth outgrows a {self.height} px staff"
-            )
-        return self
-
-    @model_validator(mode="after")
-    def hangs_below_baseline(self) -> Self:
-        """
-        Raises where the cloth of an entry's pennant in the list of sources
-        would stand no taller than the cap height of its figures, which
-        would leave its foot on or above the entry's baseline, so the staff
-        spanning the cloth would stop short of that baseline.
-        """
-        if self.hang <= 0:
-            raise ValueError(
-                f"a {self.hoist} px cloth stands no taller than the "
-                f"{self.cap:g} px cap of its figures"
-            )
-        return self
-
-
 class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     Every design value the site reads beside the palette's colors, each
@@ -1043,9 +969,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     enlargements: Annotated[Spacing, Scaled("scale", "%")]
     """
     The sizes in percent a mark takes about its own center, the first of them
-    none at all, such as a grip a pointer reaches, a number a phone's plate
-    would shrink past reading, the half size an icon grows from, or the size
-    a ring closes to or spreads to as it fades.
+    none at all, such as a grip a pointer reaches, the half size an icon grows
+    from, or the size a ring closes to or spreads to as it fades.
     """
 
     leadings: Annotated[Scale, Scaled("leading", "")]
@@ -1158,6 +1083,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     grids: frozendict[str, str] = frozendict(
         banded   = "auto 1fr",
         bar      = "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
+        cabinet  = "max-content minmax(0, 1fr) max-content",
         cards    = "repeat(auto-fit, minmax(var(--tm-space-176), 1fr))",
         compact  = "minmax(0, 1.45fr) minmax(0, 1fr)",
         counted  = "repeat(var(--tm-count), minmax(0, 1fr))",
@@ -1183,12 +1109,15 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         question = "var(--tm-space-16) minmax(0, 1fr) var(--tm-space-54\\.4)",
         ring     = "var(--tm-schedule-side) minmax(0, 1fr)",
         settings = "repeat(auto-fit, minmax(calc(8 * var(--tm-space-24)), 1fr))",
+        shut     = "0fr",
         sampled  = "var(--tm-space-40) var(--tm-space-48) minmax(0, 1fr) auto",
         shelf    =
             "repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr))",
         step     = "var(--tm-space-16) minmax(0, 1fr)",
+        struck   = "1fr",
         swatched = "var(--tm-space-30) 1fr",
         tile     = "minmax(0, 1fr) auto",
+        tray     = "repeat(auto-fill, minmax(min(100%, var(--tm-space-168)), 1fr))",
         week     = "var(--tm-space-36) repeat(7, minmax(0, 1fr))",
         weekly   = "var(--tm-space-24) repeat(7, minmax(0, 1fr))",
         titled   = "var(--tm-space-24) var(--tm-space-16) 1fr",
@@ -1228,8 +1157,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     value, the calendar's year and the year a week opens in beside its seven
     days, the same calendar narrowed, the ring map's list beside its coast,
     a pass's row setting its number beside its bar and its distance, a count
-    of pass numbers beside the places it covers, and a tile setting its well
-    beside its words on a phone.
+    of pass numbers beside the places it covers, a tile setting its well
+    beside its words on a phone, the sandbox's cabinet setting each word and
+    label beside its values and a drawer's pull, a drawer's tray shut to no
+    height and drawn out to what it holds, and that tray's pictures as many
+    abreast as stand at the 168-pixel spacing step.
     """
 
     grows: frozendict[str, str] = frozendict(
@@ -1330,6 +1262,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The parameters of the shape language.
     """
 
+    sine: tuple[float, float, float, float] = (0.37, 0, 0.63, 1)
+    """
+    The half cosine a calm reveal eases along, as the four points of the
+    cubic Bézier closest to the `easeSinInOut` curve `d3-ease` draws with,
+    which a visual's stamp and the sandbox's drawers follow.
+    """
+
     surfaces: Surfaces = Field(default_factory=Surfaces)
     """
     The edges and the shadows a surface is drawn with.
@@ -1370,6 +1309,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "aspect-wide"           : "--tm-wide-aspect",
         "background-image-band" : "--tm-band",
         "color-accent"          : "--tr-accent",
+        "color-cite-band"       : "--tm-cite-band",
+        "color-cite-wash"       : "--tm-cite-wash",
+        "color-disk-face"       : "--tr-disk-face",
+        "color-disk-inner"      : "--tr-disk-inner",
+        "color-disk-stamp"      : "--tr-disk-stamp",
         "color-hue"             : "--tm-hue",
         "color-hue-base"        : "--tm-hue-base",
         "color-hue-ink"         : "--tm-hue-ink",
@@ -1400,17 +1344,19 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     of its own, under the theme variable of Tailwind's each maps onto,
     meaning the shape a drawing holds where its box takes its own height,
     the band of hues a group of entries runs through, the accent a drawing
-    paints its marks in, which the words beside it take, the hue an entry of
-    a widget is drawn in, beside the palette color that hue is shown from
-    and that color's step for words where the entry takes all three, the ink
-    and the pocket a widget mixes from that hue for its words and for a
-    folder it opens, how many columns of a grid a group spans, the row a
-    part is placed in, the share of a bar a part fills or stands past, how
-    far along a bar a part stands, such as a tick on the palette's bar, and,
-    for a widget that places each of its parts itself once in a wide column
-    and once in a narrow one, the shape its box takes, where each part rests
-    inside it and how wide and high it stands there, and how far each part
-    moves across and down from there and the scale it stands at.
+    paints its marks in, which the words beside it take, the two washes the
+    citation's hue lays beneath a name, the three inks of a benchmark disk,
+    the hue an entry of a widget is drawn in, beside the palette color that
+    hue is shown from and that color's step for words where the entry takes
+    all three, the ink and the pocket a widget mixes from that hue for its
+    words and for a folder it opens, how many columns of a grid a group
+    spans, the row a part is placed in, the share of a bar a part fills or
+    stands past, how far along a bar a part stands, such as a tick on the
+    palette's bar, and, for a widget that places each of its parts itself
+    once in a wide column and once in a narrow one, the shape its box takes,
+    where each part rests inside it and how wide and high it stands there,
+    and how far each part moves across and down from there and the scale it
+    stands at.
     """
 
     keywords: ClassVar[dict[str, str]] = {
@@ -1493,11 +1439,15 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     @property
-    def eased(self) -> str:
+    def eased(self) -> dict[str, str]:
         """
-        Writes the glide as the timing function a stylesheet reads.
+        Writes the glide and the sine as the timing function a stylesheet
+        reads, under each curve's name.
         """
-        return f"cubic-bezier({', '.join(f'{point:g}' for point in self.glide)})"
+        return {
+            name: f"cubic-bezier({', '.join(f'{point:g}' for point in curve)})"
+            for name, curve in (("glide", self.glide), ("sine", self.sine))
+        }
 
     @property
     def families(self) -> list[dict[str, str]]:
@@ -1507,8 +1457,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         role as `Palette.properties` writes it, each scale's steps, each
         surface, each keyword, every parameter of the shape language, each
         type size that shrinks with its box, the size of a formula, the
-        glide, each measure of the pennant a citation flies its number on,
-        and each duration and pause.
+        glide and the sine, each measure of the pennant a citation flies its
+        number on, and each duration and pause.
         """
         shapes = self.shapes
         return [
@@ -1528,17 +1478,36 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()},
             {
                 "formula"  : f"{self.formula:g}em",
-                "glide"    : self.eased,
                 "grown"    : f"{shapes.grown:g}",
                 "half"     : f"{shapes.half:g}",
                 "key-mark" : f"{shapes.mark}px",
                 "lifted"   : f"{shapes.lifted:g}",
                 "opened"   : f"{shapes.opened:g}"
             },
+            self.eased,
             {f"pennant-{name}": value for name, value in self.pennant.written.items()},
             {f"time-{name}": f"{ms}ms" for name, ms in self.durations},
             {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
         ]
+
+    @property
+    def paged(self) -> dict[str, Any]:
+        """
+        Dumps the values the site's theme reads on every page in place of
+        the manifest, meaning the glide, each duration and pause, the timing
+        functions `properties` writes for the glide and the half cosine,
+        and the size of a mark beside how much of the ground a half swath
+        covers.
+        """
+        return self.model_dump(
+            include = {
+                "durations"  : True,
+                "glide"      : True,
+                "pauses"     : True,
+                "properties" : {"glide", "sine"},
+                "shapes"     : {"half", "mark"}
+            }
+        )
 
     @property
     def scales(self) -> dict[str, tuple[str, list[float]]]:
@@ -1609,6 +1578,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 ["default-transition-timing-function", "ease-glide"],
                 "glide"
             )
+            | {"ease-sine": "sine"}
             | {
                 f"stroke-width-mark-{mark}": f"stroke-{weight:g}"
                 for mark, weight in self.shapes.weights.items()
@@ -1689,22 +1659,22 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return cls(
             breakpoints = [40, 48, 60, 80],
-            containers  = [380, 460, 480, 520, 600, 640, 660],
+            containers  = [380, 460, 480, 520, 600, 640, 660, 784, 832],
             ems         = [
                 0.04, 0.05, 0.1, 0.2, 0.22, 0.24, 0.28, 0.3,
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
                 0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
             ],
-            enlargements = [0, 15, 40, 50, 55, 100, 108, 110, 125, 130, 170, 180, 240],
+            enlargements = [0, 15, 40, 50, 55, 100, 108, 110, 125, 130, 170, 240],
             leadings     = [
                 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35,
                 1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75
             ],
             opacities = [
-                0, 7, 8, 10, 12, 13, 15, 16,
-                17, 18, 20, 22, 25, 26, 28, 30,
-                32, 35, 38, 40, 45, 50, 55, 60,
-                62, 70, 75, 80, 85, 90, 100
+                0, 7, 7.5, 8, 10, 12, 13, 15,
+                16, 17, 18, 20, 22, 25, 26, 28,
+                30, 32, 35, 38, 40, 45, 50, 55,
+                60, 62, 70, 75, 80, 85, 90, 100
             ],
             radii  = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 18, 20],
             shares = [
@@ -1734,11 +1704,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 26, 27, 28, 28.8, 30, 31, 32, 34,
                 35.2, 36, 38, 40, 42, 43, 44, 45,
                 46, 48, 48.6, 49, 50, 52, 53.6, 54,
-                54.4, 56, 57, 58, 62.4, 64, 66,
-                68, 70, 72, 73, 74, 76, 78,
-                80, 84, 88, 92, 92.8, 96, 104,
-                112, 121, 128, 140, 144, 150, 152,
-                160, 168, 170, 176, 204, 304, 368,
+                54.4, 56, 57, 58, 62.4, 64, 66, 68,
+                70, 72, 73, 74, 76, 78, 80,
+                84, 88, 92, 92.8, 96, 104, 112,
+                121, 128, 140, 144, 150, 152, 160,
+                168, 170, 176, 204, 240, 304, 368,
                 480, 544, 688, 704, 736, 912, 1280
             ],
             stacks  = [0, 1, 2, 3, 4, 5, 10],

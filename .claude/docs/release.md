@@ -22,7 +22,7 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 
    The task writes the live description into each missing file and sends nothing.
 
-2. Rewrite `shipped.md` to what the release shipped, and `next.md` for the next milestone, carrying each tiding whose issues are still open into `next.md`. Each opens on one line saying what the release is, then the Tidings header the file already carries over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/docs/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
+2. Rewrite `shipped.md` to what the release shipped, and `next.md` for the next milestone, carrying each tiding whose issues are still open into `next.md`. Each opens on one line saying what the release is, then the Tidings header the file already carries over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/rules/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
 
 3. Run the same command again, and set the plan it prints and both descriptions before the user in the approval modal. The task refuses a description that fails `drafts:lint` or holds no text, because an empty description sent to GitHub blanks the milestone's. A roll into a major or a patch release adds `--next <title>` to this run, the next, and any run finishing one that stopped partway (*`--next 1.0` after `0.5`, `--next 1.0.1` after `1.0`*), so the plan names that milestone. The title takes a major and a minor version or one with a patch as well, and a patch of zero is left out of the milestone it opens (*`--next 1.0.0` opens `1.0`*), so each release ships from one milestone title. The task refuses a title of any other form and one naming no later version than the released milestone's.
 
@@ -33,25 +33,28 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
 2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
 3. Runs `mise run --yes gha:attach`, with `--refresh` where the roll was given it, which puts the week's data on the draft, as The Data Step below sets out
-4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, as `Shipment.differing` reads them, naming each file that differs
+4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, `NOTICE.md` as the pack wrote it, and `site.tar` whole, as `Shipment.differing` reads them, naming each file that differs
 5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
 6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
-7. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
-8. Moves every open issue and pull request into it by number
-9. Closes the released milestone, which does not close on its own even at 100% completion
+7. Runs `🌊 Pages` on `main` on every run, with the published release as its `published` input, which deploys the site again so each stamp naming that release links its tag page
+8. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
+9. Moves every open issue and pull request into it by number
+10. Closes the released milestone, which does not close on its own even at 100% completion
 
-It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the milestones.
+It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the deploy and the milestones. The deploy runs again on each run, so one whose dispatch failed reaches the site on the next.
 
 ### The Data Step
 
 1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
-3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
-4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
-5. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
-6. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
+3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:catalog -- --check`, which asks no service and takes no `--refresh`, `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
+4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where the catalog's answers, the coastline, a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
+5. Runs `mise run data:schedule -- --check` and `mise run data:excerpt -- --check`, which rebuild the shipped schedule and the example pass from exactly the parts `parts.json` records against the store just packed, and stops where either fails
+6. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
+7. Replaces the draft's `site.tar`, where it carries one, with the `github-pages` artifact of the newest successful `🌊 Pages` run on the commit checked out, refusing before the draft changes where no run kept its site
+8. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
 
-It records nothing beyond the tars, meaning no stamp asset, no label, no text in the body, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
+It records nothing beyond the tars and the site, meaning no stamp asset, no label, no text in the body beyond the line `gha:cut` opens the notes on, which names `mise run site:replay -- <version>`, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
 
 ### The Refusals
 
@@ -68,7 +71,11 @@ Every refusal stops the run before the write it guards and names the command to 
 | `The checkout is at X rather than main's head Y` | `gha:attach` | *Run `git pull --ff-only` in a checkout of `main`* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the data on the next release day* |
 | `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
+| `mise run data:catalog -- --check failed` | `gha:attach` | *Read what the check names. A station rebuilt differently, or an answer named missing, leaves the shipped table behind the recorded answers, so rerun `mise run data:catalog`, commit its table and `parts.json` through a pull request, move the `data/gauges/catalog/` that rebuild wrote into this checkout's `data/gauges/`, and run the task again from the new head* |
+| `mise run data:schedule -- --check failed` or `mise run data:excerpt -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again* |
+| `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
+| `site.tar holds X, whose terms licenses.toml does not list` | `gha:attach` | *List the terms in `licenses.toml`, or take the source's data out of the site and its entry out of `licenses.toml`* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
 | `X was published while the data were packed` | `gha:roll`, `gha:attach` | *Nothing beyond the roll's rerun, which skips the data step and rolls the milestones over* |
 | `X and data/packs/ differ in Y` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |
@@ -85,11 +92,11 @@ The data step fetches from every source on the machine running the roll, so that
 | AVISO+ | `mise run data:login:aviso` | *The SWOT Level 3 fetch, for each pass no release carries* |
 | USGS | `mise run data:login:usgs`, optional | *The USGS gauges' fetch, whose key raises the hourly limit a `--refresh` of every whole record would otherwise spend* |
 
-NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
+osmdata, NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
 ### A Midweek Refresh
 
-`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces each file of the draft's tars that differs from what the sources hold that day and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case. Under `-- --refresh` every fetch seeds from no release and asks its source for every file again, which carries onto the draft a revision the fetches' own checks miss, as Revisions Between Releases below sets out.
+`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces each file of the draft's tars that differs from what the sources hold that day, and the draft's site, and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case. Under `-- --refresh` every fetch seeds from no release and asks its source for every file again, which carries onto the draft a revision the fetches' own checks miss, as Revisions Between Releases below sets out.
 
 ## The Release's Data
 
@@ -99,17 +106,21 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 | **Tar** | **Holds** | **Fetched By** |
 |---|---|---|
+| `catalog.tar.zst` | *The answers the NERACOOS ERDDAP, NOAA's services, and the USGS gave the last catalog rebuild, beside their `manifest.json` and the `answers.json` index* | `mise run data:catalog -- --check` |
+| `coast.tar.zst` | *The cut of the OpenStreetMap coastline beside the `manifest.json` recording the day of the OpenStreetMap data osmdata derived it from* | `mise run data:fetch:coast` |
 | `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, its recorded monthly means, and its `revisions.json`* | `mise run data:fetch:gauges` |
 | `erddap.tar.zst` | *Each gauge's `manifest.json`, ranges, and `revisions.json` the NERACOOS ERDDAP serves* | `mise run data:fetch:gauges` |
 | `geoid.tar.zst` | *The GEOID18 grid beside its `manifest.json`* | `mise run data:fetch:geoid` |
 | `gnss.tar.zst` | *NGL's table of MIDAS velocities beside the `manifest.json` recording the day NGL wrote it* | `mise run data:fetch:gnss --refresh` |
 | `swot-expert.tar.zst` | *The Level 2 Expert file's `manifest.json`, its `revisions.json`, and every pass's part* | `mise run data:fetch:swot --yes` |
 | `swot-unsmoothed.tar.zst` | *The Level 2 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, in numbered pieces* | `mise run data:fetch:swot --yes` |
-| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service* | `mise run data:fetch:swot l3 --yes` |
+| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service and holding what `tidemark pack` adds, in numbered pieces* | `mise run data:fetch:swot l3 --yes` |
 | `usgs.tar.zst` | *Each USGS gauge's `manifest.json`, ranges, and `revisions.json`* | `mise run data:fetch:gauges` |
 
 - `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
-- The Level 3 parts hold only the lines and the pixels of a pass within reach of a gauge and the variables the tables read, which the project reads as a Value-Added Product, so the tar never carries a file as AVISO serves it, per `swot-data.md` → The AVISO License
+- `tidemark pack` adds what `AvisoSubset.added` names to each Level 3 part ahead of packing, leaving every variable and `manifest.json` as the fetch wrote them, so each part is a Value-Added Product, and fails on a tar reading back with a part lacking them, per `swot-data.md` → The AVISO License
+- `mise run data:pack -- --release <tag>` writes the Level 3 tar an earlier release carries into `.cache/repacked/<tag>/` as that modified product, keeping the tar's manifest, so the tag's own code reads it as before, and `mise run data:downloads` prints how many times GitHub has served each release's Level 3 tar
+- A release also carries `site.tar`, the site `🌊 Pages` deployed for the commit the data were packed from, which `Release.site` in `tidemark.storage.releases` names and `mise run site:replay` compares a rebuild with
 - A `revisions.json` travels in a tar wherever a fetch has written one, as Revisions Between Releases below sets out
 
 ### Left Out of Every Tar
@@ -128,16 +139,20 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, with the acknowledgment its publisher's terms ask work using it to carry set beneath that citation wherever they ask one, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+`licenses.toml` at the repository's root declares each license and each source's terms, read through `Licensing` in `tidemark.citations.licenses`. Each tar opens on a `CREDITS.md` naming each source the declaration lists it under and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for each of those sources and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+
+`tidemark pack` writes `NOTICE.md` beside the tars, holding every source whose terms are established and every license, and `gha:attach` puts it on the draft beside them. `docs:render` writes the Credits section of `docs/pages/data/index.md`, which sets every source's notice in `site.tar`, and `docs/public/CREDITS.md`, which sets every license's. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|
+| `catalog.tar.zst` | *The terms `erddap.tar.zst`, `coops.tar.zst`, and `usgs.tar.zst` read, beside those of the NGS Data Explorer and VDatum* | As each of those sources is, one heading naming them above a section apiece |
+| `coast.tar.zst` | *OpenStreetMap's copyright page* | The Open Database License, as © OpenStreetMap contributors, with osmdata as the source |
 | `coops.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution, beside CO-OPS's caution on preliminary readings |
 | `erddap.tar.zst` | *The license each NERACOOS gauge dataset declares* | Free use and redistribution, not for legal use |
 | `geoid.tar.zst` | *PROJ's README for the grids it converted from NOAA's* | Public domain, produced by NGS |
 | `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products, quoted from its terms |
 | `swot-expert.tar.zst`, `swot-unsmoothed.tar.zst` | *NASA's data use policy* | CC0 with the product's citation and DOI |
-| `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, beside §3.2 quoted unmodified |
+| `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, each modification among them, beside §3.2 quoted unmodified and the coastline's Open Database License |
 | `usgs.tar.zst` | *USGS's copyrights and credits policy* | Public domain with credit requested, beside USGS's caution on provisional readings |
 
 ### Packing the Tars
@@ -150,15 +165,16 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 
 ### Seeding a Clone
 
-Where a fetch lacks something a release could hold, and except under `--refresh`, it first reads, through `gh release list` and then `gh release view` on each tag newest first, the newest release the repository has published that carries the tar it seeds from, passing over a release that carries none, as one published from the browser does, so such a release never forces a fetch from nothing.
+Where a fetch lacks something a release could hold, and except under `--refresh`, it first reads, through `gh release list` and then `gh release view` on each tag newest first, the newest release the repository has published that carries the tar it seeds from, passing over a release that carries none, as one published from the browser does, so such a release never forces a fetch from nothing, and over a release later than the package's version, so a checkout of a tag from 1.2.0 on reads the tar of its own release.
 
 - A NOAA station takes each month it lacks wherever it holds no month, records another request, or is still operated with its newest reading from before the release was published, and the gauges the NERACOOS ERDDAP serves, whose whole series fetch in under a minute, stay out of the seed while their tar keeps each release paired with its readings
 - A USGS gauge takes each range it lacks wherever it holds none or records another request, once the fetch has read its monitoring location, and a rerun then asks the USGS Water Data API only for the readings modified since the newest modification the release holds, since fetching a whole record sends the API many requests against its hourly limit on requests without a key
 - A SWOT file takes the part of each pass it lacks that began before the release was published, wherever its directory holds nothing yet or records the same fetch, and the Level 3 seed reads the release alone, needing no AVISO+ login
 - A NOAA station, a USGS gauge, and a SWOT file each add to their `revisions.json` every replacement the release's records that theirs lacks, and a SWOT file takes no part the listed file of its pass revises, as a release packed before AVISO reprocessed the pass holds
-- The GEOID18 grid and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records the same grid or a table from the same address
-- The seed downloads the tar, or each of its pieces once the one before is read, into a staging directory under `data/`, checks each against the SHA-256 digest GitHub lists for it, reads them as one stream, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
-- A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole
+- The OpenStreetMap coastline, the GEOID18 grid, and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records a cut from the same address to the same box, the same grid, or a table from the same address
+- Under `--release`, a fetch of the SWOT files or the NOAA stations seeds from the one release a tag or a day names and fetches nothing, a Level 3 tar recording another manifest taking the place of its directory whole, whereas the ERDDAP and USGS gauges stay out of that seed for the reason **[`tidemark fetch gauges`](https://tidemark.fyi/reproduce/commands#tidemark-fetch-gauges)** gives
+- The seed takes the tar, or each of its pieces once the one before is read, from `.cache/releases/`, downloading there what that folder lacks and checking each against the SHA-256 digest GitHub lists for it, reads them as one stream into a staging directory under `data/`, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
+- A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole, whereas a fetch under `--release` prints one failure line naming the release and exits 1
 
 ### Revisions Between Releases
 

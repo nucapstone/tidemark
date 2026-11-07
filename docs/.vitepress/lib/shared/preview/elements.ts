@@ -1,7 +1,7 @@
-import * as svg                                      from '@tidemark/kit/drawing'
-import { formatHex, formatHex8, interpolate, parse } from 'culori'
-import type { CSSProperties, JSXElement, JSXNode }   from 'satori/jsx'
-import { jsx }                                       from 'satori/jsx/jsx-runtime'
+import * as svg                                    from '@tidemark/kit/drawing'
+import { formatHex, interpolate }                  from 'culori'
+import type { CSSProperties, JSXElement, JSXNode } from 'satori/jsx'
+import { jsx }                                     from 'satori/jsx/jsx-runtime'
 
 import { FACES }          from '../identity/faces.ts'
 import { PREVIEW, TONES } from './schemas.ts'
@@ -25,6 +25,25 @@ export const at = (x: number, y: number, style: CSSProperties = {}): CSSProperti
   ({ left: x, position: 'absolute', top: y, ...style })
 
 /**
+ * A blur `deviation` wide, drawn with room past its element's box on every
+ * side so the blur is not cut off at the box's edge.
+ */
+export const blur = (id: string, deviation: number): string => svg.el('filter', {
+  'color-interpolation-filters' : 'sRGB',
+  height                        : '220%',
+  id                            : id,
+  width                         : '220%',
+  x                             : '-60%',
+  y                             : '-60%'
+}, [svg.el('feGaussianBlur', { stdDeviation: deviation })])
+
+/**
+ * A gradient's stop at `offset` in `color` at `opacity`.
+ */
+export const stop = (offset: number, color: string, opacity = 1): string =>
+  svg.el('stop', { offset, 'stop-color': color, 'stop-opacity': svg.fixed(opacity, 3) })
+
+/**
  * An element laid out as a flexible box, which every card aligns and centers
  * its parts by.
  */
@@ -43,12 +62,6 @@ export function card(drawing: readonly string[], ground: string, ...children: JS
     ...children
   )
 }
-
-/**
- * A color at `opacity`, written as a hex carrying its alpha.
- */
-export const faded = (color: string, opacity: number): string =>
-  formatHex8({ ...parse(color)!, alpha: opacity })
 
 /**
  * A mark redrawn in the colors `fills` gives each class it paints, in place of

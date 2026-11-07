@@ -317,7 +317,7 @@
             "color" : null,
             "role"  : "cite",
             "says"  :
-                "The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the rule a list of sources opens on and the arrow back to the citation a reader followed."
+                "The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the staff a list of sources flies from and the arrow back to the citation a reader followed."
         },
         {
             "color" : null,
@@ -354,7 +354,7 @@
             "color" : null,
             "role"  : "sheer",
             "says"  :
-                "The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks."
+                "The surface each widget and the list of sources on the front page lay over the water, which lets the water show through beneath their words and marks."
         },
         {
             "color" : null,

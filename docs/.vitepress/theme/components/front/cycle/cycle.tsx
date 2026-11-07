@@ -19,30 +19,31 @@ const RULED   = `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
 
 /**
  * The parts of the widget, the plate beside its card with the cycle's ruler
- * beneath both and the fan's lines laid over the whole widget. Below the
- * page's widest step the plate stacks over the ruler over the card, and the
- * ruler holds the one height its drawing sets at every width, so nothing
+ * beneath both. The columns stand side by side only where they leave the plate
+ * a cell no taller than about 0.91 of its width, as far as the terrain's grid
+ * reaches south, and below that the plate stacks over the ruler over the card.
+ * The ruler holds the one height its drawing sets at every width, so nothing
  * beneath it moves as the page lays it out.
  */
 const PARTS = tv({
   slots: {
-    cycle : 'tr tm-bubble relative mt-24 grid grid-cols-cycle gap-28 max-60:grid-cols-1',
-    fans  : 'pointer-events-none absolute inset-0 size-full overflow-visible',
-    foot  : 'col-span-full max-60:order-2',
+    cycle : 'tr tm-bubble @container mt-24 grid grid-cols-cycle gap-28 max-80:grid-cols-1',
+    foot  : 'col-span-full max-80:order-2 @max-784:order-2',
     ruler : 'block w-full overflow-visible'
   }
 })
 
 /**
  * Every gauge on the Maine coast ringed once for each pass whose swath covers
- * it, which the page draws settled and then plays one cycle at a time: a ring
- * drifts in and settles on each place as its pass comes over, a pen line fans
- * from the pass's pin on the ruler beneath to each place it reaches, and the
- * card beside the plate says what the cycle is doing. Pointing at a place,
- * tapping it, or stepping onto it with the keyboard holds the cycle on what the
- * card says of that place, the focus letting the place go once it leaves the
- * plate, and the cycle holds wherever the site's drawings hold, as they do from
- * the start for a reader who prefers reduced motion.
+ * it, which the page draws settled and then plays one cycle at a time: the
+ * satellite flies along the ruler beneath, unrolling each pass's two half
+ * swaths as light over the water of a ground of tinted depths and heights, a
+ * ring drifts in and settles on each place as its pass covers it, and the card
+ * beside the plate says what the cycle is doing. Pointing at a place, tapping
+ * it, or stepping onto it with the keyboard holds the cycle on what the card
+ * says of that place, the focus letting the place go once it leaves the plate,
+ * and the cycle holds wherever the site's drawings hold, as they do from the
+ * start for a reader who prefers reduced motion.
  */
 export const NetworkCycle = defineComponent({
   name: 'NetworkCycle',
@@ -60,11 +61,7 @@ export const NetworkCycle = defineComponent({
     whenever(() => !focused.value, () => { playing.focus() })
     useResizeObserver(box, () => {
       ruler.value  = new Ruler(NETWORK, ruled.value!.getBoundingClientRect().width)
-      layout.value = Layout.measured(NETWORK.plate, ruler.value, {
-        box     : box.value!,
-        drawing : drawing.value!,
-        ruled   : ruled.value!
-      })
+      layout.value = Layout.measured(NETWORK.plate, drawing.value!)
     })
 
     return (): VNode => {
@@ -73,7 +70,7 @@ export const NetworkCycle = defineComponent({
       return (
         <div class={parts.cycle()} ref={box}>
           {plate(frame, names, drawing, playing)}
-          {side(frame.said)}
+          {side(frame.said, names.shore)}
           <div class={parts.foot()}>
             <svg
               aria-label={RULED}
@@ -85,12 +82,6 @@ export const NetworkCycle = defineComponent({
               viewBox={ruler.value.box.join(' ')}
             />
           </div>
-          <svg
-            aria-hidden='true'
-            class={parts.fans()}
-            innerHTML={frame.fan(ruler.value)}
-            viewBox={`0 0 ${layout.value.box.join(' ')}`}
-          />
         </div>
       )
     }

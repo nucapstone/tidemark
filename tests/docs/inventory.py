@@ -93,7 +93,7 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     declared = map_reduce(regions, attrgetter("page"), attrgetter("name"), set)
     opening  = compile(Region.marker(r"([\w-]+)"))
     tracked  = check_output(
-        ["git", "ls-files", "docs/pages/*.md"],
+        ["git", "ls-files", ".github/README.md", "docs/pages/*.md"],
         encoding = "utf-8"
     ).splitlines()
     marked = {
@@ -191,6 +191,7 @@ def test_the_authors_document_names_each_author_beside_their_profile(
         param("faces", "docs/.vitepress/lib/rendered/faces.json", id="faces"),
         param("graph", "docs/.vitepress/lib/rendered/graph.json", id="graph"),
         param("kept", "docs/.vitepress/lib/rendered/holdings.json", id="kept"),
+        param("paged", "docs/kit/manifest/paged.json", id="paged"),
         param("palette", "docs/.vitepress/lib/rendered/palette.json", id="palette"),
         param(
             "positions",
@@ -199,6 +200,7 @@ def test_the_authors_document_names_each_author_beside_their_profile(
         ),
         param("properties", "docs/kit/styles/values.css", id="properties"),
         param("reported", "docs/.vitepress/lib/rendered/reported.json", id="reported"),
+        param("roles", "docs/.vitepress/lib/rendered/roles.json", id="roles"),
         param("studies", "docs/.vitepress/lib/rendered/studies.json", id="studies"),
         param(
             "subcommands",

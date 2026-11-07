@@ -13,6 +13,15 @@
 @theme {
   --transition-delay-midway : calc(var(--tm-time-settle) / 2);
 
+  /* A stamp waits out the lead before its disk turns, its fields arrive one after another past the
+     lead, go in the reverse order, and its commit comes back once they have gone. */
+  --transition-delay-field-arrives : calc(var(--tm-time-lead) + var(--tm-at, 0) * var(--tm-time-stagger));
+  --transition-delay-field-goes    : calc((var(--tm-count, 1) - 1 - var(--tm-at, 0)) * var(--tm-time-stagger));
+  --transition-delay-lead          : var(--tm-time-lead);
+  --transition-delay-rest-returns  : calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
+
+  --perspective-coin : calc(9 * var(--tm-key-mark));
+
   --animate-card-arrives : rises var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag) both,
                            card-arriving var(--tm-time-settle) var(--tm-glide) var(--tm-time-lag) both;
   --animate-card-leaves  : card-hidden var(--tm-time-fade) var(--tm-glide) both,
@@ -137,4 +146,26 @@
   @keyframes wire-flow { from { stroke-dashoffset: 0.24; } }
 
   @keyframes wire-pen { from { stroke-dashoffset: 1; } }
+}
+
+/* A drawer's motions, along the sine over the turn: its tray draws out to the height of what it
+   holds, the room inside opens, and its pull sinks as it deepens under a pointer. Each visual in the
+   tray arrives once the tray has begun to open, one after another, each deepening its edge at the
+   hover's pace, and leaves at once. */
+@utility drawer-tray { transition: grid-template-rows var(--tm-time-turn) var(--tm-sine); }
+
+@utility drawer-room { transition: padding var(--tm-time-turn) var(--tm-sine); }
+
+@utility drawer-pull {
+  transition: translate var(--tm-time-turn) var(--tm-sine), border-color var(--tm-time-hover) var(--tm-sine);
+}
+
+@utility drawer-piece {
+  --tm-arrives : calc(0 * var(--tm-time-lead));
+
+  transition: opacity var(--tm-time-arrive) var(--tm-sine) var(--tm-arrives),
+              translate var(--tm-time-arrive) var(--tm-sine) var(--tm-arrives),
+              border-color var(--tm-time-hover) var(--tm-sine);
+
+  [data-out] & { --tm-arrives: calc(var(--tm-time-lead) + var(--tm-at, 0) * var(--tm-time-stagger)); }
 }

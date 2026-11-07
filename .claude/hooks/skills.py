@@ -5,7 +5,8 @@ Claude Code reports through `UserPromptExpansion` with no tool call. On
 every run of `handoff` it adds the handoff folder beside the session's
 transcript, the session id, what was recorded at the session's last clear,
 and the `Written` time of the file named for the title recorded there, or of
-each current file where no title was recorded.
+each current file where no title was recorded. On every run of `commit` it
+adds each step the build on the session's branch has not completed.
 """
 
 from re             import fullmatch
@@ -68,9 +69,10 @@ def run(request: Request) -> Verdict:
     Adds the skill advisory when the payload runs a project skill, meaning
     one carrying a `SKILL.md` under `.claude/skills/`, and none for
     any other name, adding the facts `facts` gathers when the skill is
-    `handoff`. A name listed under a directory prefix, as a session started
-    above the worktrees lists `worktrees/24-slug:tighten`, reads as the part
-    after its last colon.
+    `handoff` and the advisory `Build.advisory` builds when it is `commit`.
+    A name listed under a directory prefix, as a session started above the
+    worktrees lists `worktrees/24-slug:tighten`, reads as the part after its
+    last colon.
     """
     skill = request.skill.rpartition(":")[2]
 
@@ -81,5 +83,7 @@ def run(request: Request) -> Verdict:
 
     return Verdict.merged(
         Verdict(advice=("skill",)),
-        facts(request) if skill == "handoff" else Verdict()
+        facts(request) if skill == "handoff" else Verdict(),
+        Checkout.holding(request.cwd).build.advisory
+        if skill == "commit" else Verdict()
     )

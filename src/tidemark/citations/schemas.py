@@ -153,14 +153,6 @@ class Cited(BaseModel, extra="ignore", frozen=True):
             case [first, *_]     : return f"{first} et al."
 
     @property
-    def credited(self) -> list[str]:
-        """
-        Lists each passage a credits file sets for the entry, its citation
-        alone.
-        """
-        return [self.reference]
-
-    @property
     def definition(self) -> str:
         """
         Writes the footnote definition citing the entry, its reference under
@@ -284,13 +276,6 @@ class Dataset(Cited):
     `AVISO/DUACS, CNES`.
     """
 
-    addendum: str | None = None
-    """
-    The acknowledgment the publisher's terms ask work using the product to
-    carry, as they word it, or worded from what they ask acknowledged where
-    they give no wording, and `None` where they ask none.
-    """
-
     publisher: str | None = None
     """
     Who publishes the product, where it is not its producer.
@@ -305,14 +290,6 @@ class Dataset(Cited):
     """
     The version of the product, where its producer numbers one.
     """
-
-    @property
-    def credited(self) -> list[str]:
-        """
-        Lists the product's citation followed by the acknowledgment its
-        publisher's terms ask work using it to carry, where they ask one.
-        """
-        return [self.reference, *filter(None, [self.addendum])]
 
     @property
     def marker(self) -> str:
@@ -450,20 +427,6 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     """
     The kind of entry each BibTeX entry type reads as.
     """
-
-    @property
-    def credits(self) -> str:
-        """
-        Writes the list of every data product whose publisher's terms ask
-        work using it to carry an acknowledgment, in the order of their
-        keys, each item naming the product by its short name beside the
-        footnote marker citing it, ahead of the acknowledgment.
-        """
-        return "\n".join(
-            f"- **{dataset.shorthand}**[^{key}], *{dataset.addendum}*"
-            for key, dataset in sorted(self.datasets.items())
-            if dataset.addendum
-        )
 
     @property
     def entries(self) -> frozendict[str, Cited]:

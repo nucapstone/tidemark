@@ -8,15 +8,18 @@ fail, reporting its message over a copy with one file altered.
 """
 
 from common.audit import Altered, Copy
+from pathlib      import Path
 from pytest       import mark, param
 
-from tidemark.repo.audit     import Audit
-from tidemark.repo.checks    import Check
-from tidemark.repo.emblems   import EmblemCheck
-from tidemark.repo.labels    import LabelCheck
-from tidemark.repo.operators import OperatorCheck
-from tidemark.repo.pins      import LockCheck, ParityCheck
-from tidemark.repo.tasks     import RenderCheck, SyncCheck, TaskCheck
+from tidemark.repo.audit      import Audit
+from tidemark.repo.checks     import Check
+from tidemark.repo.docstrings import DocstringCheck
+from tidemark.repo.emblems    import EmblemCheck
+from tidemark.repo.labels     import LabelCheck
+from tidemark.repo.operators  import OperatorCheck
+from tidemark.repo.pins       import LockCheck, ParityCheck
+from tidemark.repo.tasks      import RenderCheck, SyncCheck, TaskCheck
+from tidemark.repo.tree       import Tree
 from tidemark.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
     TemplateCheck
@@ -226,27 +229,6 @@ DRIFTS = [
             replacement = r'\nzig\1= "0.0.0"\nuv\1= "'
         ),
         id = "locked-tool-absent"
-    ),
-    param(
-        Altered(
-            check   = LockCheck,
-            message = ".mise/mise.lock locks no checksum and url for podman on "
-            "macos-arm64",
-            path        = ".mise/mise.lock",
-            pattern     = r'\[tools\.podman\."platforms\.macos-arm64"\]\n(?:.+\n)+',
-            replacement = ""
-        ),
-        id = "locked-task-tool-platform-dropped"
-    ),
-    param(
-        Altered(
-            check   = LockCheck,
-            message = ".mise/mise.lock locks no podman at 0.0.0",
-            path    = ".mise/config.toml",
-            pattern = r'\npodman(\s+)= \{ os = \["macos/arm64"\], version = "[^"]+"',
-            replacement = r'\npodman\1= { os = ["macos/arm64"], version = "0.0.0"'
-        ),
-        id = "locked-task-tool-unlocked"
     ),
     param(
         Altered(
@@ -641,6 +623,16 @@ DRIFTS = [
             replacement = "shorthand = {U.S. Geological Survey}"
         ),
         id = "operators-uncredited"
+    ),
+    param(
+        Altered(
+            check       = DocstringCheck,
+            message     = "`Args` lists `checked`, which `main` does not take",
+            path        = ".mise/tasks/docs/render.py",
+            pattern     = r"check: Write nothing",
+            replacement = "checked: Write nothing"
+        ),
+        id = "docstrings-stale-name"
     )
 ]
 
@@ -662,6 +654,19 @@ def test_serial_joins_names_the_way_english_writes_a_list(
     and separates three or more with commas and an `and` before the last.
     """
     assert Check.serial(names) == joined
+
+
+@mark.parametrize("workflow", ["ci.yml", "site.yml"])
+def test_the_audit_is_a_row_of_each_pull_request_workflow(workflow: str):
+    """
+    Asserts that `🦈 Audit` runs where a change to the site's folders alone
+    starts only `🌊 Site`, on the tools the package's rows install.
+    """
+    rows = Tree().jobs[Path(".github/workflows", workflow)]["check"].matrix
+
+    assert [
+        row["tools"] for row in rows if row["command"] == "mise run repo:audit"
+    ] == ["python uv"]
 
 
 def test_every_check_but_render_has_a_drift():

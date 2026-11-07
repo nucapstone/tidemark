@@ -1,4 +1,4 @@
-import { polar, xy } from '@tidemark/kit/drawing'
+import * as svg from '@tidemark/kit/drawing'
 
 import { type Column, PUBLISHERS, holdingOf } from '../data/holdings.ts'
 import * as gauges                            from '../gauges/map/stations.ts'
@@ -72,6 +72,20 @@ export const COLUMNS: readonly Filled[] = holdingOf('catalog').tables[0]!.column
  * How many gauges the catalog carries.
  */
 export const GAUGES = gauges.STATIONS.length
+
+/**
+ * The arc one gauge takes on the ring, the `index`th clockwise from the top,
+ * with a gap either side of it, each end rounded to a tenth as a drawing is
+ * written.
+ */
+export function arc(index: number): string {
+  const { gap, r, size } = CATALOG.ring
+  const step             = 360 / GAUGES
+  const middle           = size / 2
+  const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2]
+    .map(degrees => svg.xy(svg.polar([middle, middle], r, degrees - 90)))
+  return `M${from}A${r} ${r} 0 0 1 ${to}`
+}
 /**
  * Every gauge the ERDDAP lists, and every station CO-OPS lists, which the card
  * counts apart, each under the key of the service whose `source` its row
@@ -148,19 +162,6 @@ function tallied(name: string): Values {
  */
 const valuesAt = (station: string, name: string): (string | null)[] =>
   [...new Set(siteOf(station).map(one => valueAt(one, name)))]
-
-/**
- * The arc one gauge takes on the ring, the `index`th clockwise from the top,
- * with a gap either side of it.
- */
-export function arcOf(index: number): string {
-  const { gap, r, size } = CATALOG.ring
-  const step             = 360 / GAUGES
-  const middle           = size / 2
-  const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2]
-    .map(degrees => xy(polar([middle, middle], r, degrees - 90)))
-  return `M${from}A${r} ${r} 0 0 1 ${to}`
-}
 
 /**
  * Whether no gauge holds a value in the column `name`, which its chip draws

@@ -8,6 +8,8 @@ on:
     branches : [main]
 
   workflow_dispatch:
+    inputs:
+      published : { description: "The release gha:roll has just published", required: false, type: string }
 
 concurrency:
   cancel-in-progress : false
@@ -17,7 +19,7 @@ jobs:
   build:
     name            : 🪸 Build
     permissions     : { actions: read, contents: read, pull-requests: read }
-    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
+    runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
     outputs:
@@ -65,11 +67,12 @@ jobs:
         run  : mise run repo:tally -- --publish-to docs/public --reused "$RUNNER_TEMP/reused"
 
       - name : Build the site
+        env  : { PUBLISHED: "${{ inputs.published }}" }
         run  : mise run site:build
 
       - name : Upload the site
         uses : actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
-        with : { path: docs/.vitepress/dist }
+        with : { path: docs/.vitepress/dist, retention-days: 14 }
 
   deploy:
     name            : 🚢 Pages

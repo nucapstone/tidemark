@@ -260,46 +260,6 @@ from tidemark.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = ".github/workflows/pages.yml",
-                pattern     = r"ubuntu-26\.04",
-                replacement = "ubuntu-24.04",
-                subject     = "runner image"
-            ),
-            id = "parity-runner-image-alone"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = ".github/workflows/ci.yml",
-                pattern     = r"'shipyard'",
-                replacement = "'self-hosted'",
-                subject     = "runner expression"
-            ),
-            id = "parity-runner-expression-label"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = ".github/workflows/site.yml",
-                pattern     = r"vars\.SHIPYARD",
-                replacement = "vars.RUNNER",
-                subject     = "runner expression"
-            ),
-            id = "parity-runner-expression-variable"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = ".github/workflows/pages.yml",
-                pattern     = r"\$\{\{ vars\.SHIPYARD[^}]+\}\}",
-                replacement = "ubuntu-26.04",
-                subject     = "runner expression"
-            ),
-            id = "parity-runner-expression-missing"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
                 path        = ".github/README.md",
                 pattern     = r"color=5069ad",
                 replacement = "color=7c91c4",
@@ -341,6 +301,116 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "pyproject.toml",
+                pattern     = r"swot/ODbL\.txt",
+                replacement = "swot/LICENSE.txt",
+                subject     = "license file"
+            ),
+            id = "parity-license-file-missing"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
+                pattern     = r"MIT AND OFL-1\.1",
+                replacement = "MIT",
+                subject     = "license"
+            ),
+            id = "license-expression"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
+                pattern     = r'"LICENSE\.md"',
+                replacement = '"NOTICE.md"',
+                subject     = "license file"
+            ),
+            id = "license-files-undeclared"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "CITATION.cff",
+                pattern     = r"license : ODbL-1\.0",
+                replacement = "license : GPL-3.0",
+                subject     = "license"
+            ),
+            id = "citation-reference-license"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r"Copyright 2017 The Literata",
+                replacement = "Copyright 2018 The Literata",
+                subject     = "font copyright"
+            ),
+            id = "font-copyright-drift"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "src/tidemark/identity/fonts/literata/OFL.txt",
+                pattern     = r"\(https://github.com/googlefonts/literata\)",
+                replacement = 'with Reserved Font Name "Literata"',
+                subject     = "Reserved Font Name"
+            ),
+            id = "font-reserved-name"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r'family    = "Young Serif"',
+                replacement = 'family    = "Serif"',
+                subject     = "bundled package license"
+            ),
+            id = "web-font-family-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "docs/bundled.json",
+                pattern     = r'"@fontsource/young-serif"',
+                replacement = '"@fontsource/inter"',
+                subject     = "bundled package license"
+            ),
+            id = "web-font-package-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r'packages   = \["katex"\]',
+                replacement = "packages   = []",
+                subject     = "bundled package license"
+            ),
+            id = "bundled-package-unlisted"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "licenses.toml",
+                pattern     = r"Copyright \(c\) 2013-2020 Khan Academy",
+                replacement = "Copyright (c) 2013 Khan Academy",
+                subject     = "bundled package license"
+            ),
+            id = "bundled-copyright-drift"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "docs/bundled.json",
+                pattern     = r'"license"(\s*): "ISC"',
+                replacement = r'"license"\1: "GPL-3.0"',
+                subject     = "bundled package license"
+            ),
+            id = "bundled-license-drift"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
                 pattern     = r'readme(\s+)= "[^"]+"',
                 replacement = r'readme\1= "LICENSE.md"',
                 subject     = "Python version"
@@ -355,6 +425,154 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
     the case names differ.
     """
     assert altered.subject in altered.differing(audited)
+
+
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: src/tidemark/cli/__init__.py",
+                path        = "licenses.toml",
+                pattern     = r'"src/tidemark/\*\*/\*\.py"',
+                replacement = '"src/none"'
+            ),
+            id = "wheel-file-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: docs/public/favicon.svg",
+                path        = "licenses.toml",
+                pattern     = r'"docs/public/favicon\.svg"',
+                replacement = '"docs/public/none.svg"'
+            ),
+            id = "site-file-uncovered"
+        ),
+        param(
+            Altered(
+                check   = ParityCheck,
+                message = "no license or source: docs/.vitepress/lib/data/land.json",
+                path    = "licenses.toml",
+                pattern = r'"docs/\.vitepress/lib/data/land\.json"',
+                replacement = '"docs/none.json"'
+            ),
+            id = "site-data-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "docs/.vitepress/lib/shared/drawing/schemas.ts",
+                path        = "licenses.toml",
+                pattern     = r'"docs/\.vitepress/lib/shared/\*\*/\*\.ts"',
+                replacement = '"docs/none.ts"'
+            ),
+            id = "site-library-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "docs/.vitepress/theme/tailwind/paint.css",
+                path        = "licenses.toml",
+                pattern     = r'"docs/\.vitepress/theme/\*\*/\*\.css"',
+                replacement = '"docs/none.css"'
+            ),
+            id = "site-theme-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: docs/kit/package.json",
+                path        = "licenses.toml",
+                pattern     = r'"docs/kit/\*\*/\*\.json"',
+                replacement = '"docs/none.json"'
+            ),
+            id = "site-kit-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "packages no bundle carries: ghost",
+                path        = "licenses.toml",
+                pattern     = r'embedded   = true\npackages   = \["culori"\]',
+                replacement = 'embedded   = true\npackages   = ["culori", "ghost"]'
+            ),
+            id = "embedded-package-uncarried"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "docs/pages/figures/network_map.svg under ngs2026",
+                path        = "docs/pages/figures/network_map.svg",
+                pattern     = r'data-cites="',
+                replacement = 'data-cites="ngs2026 '
+            ),
+            id = "drawing-cited-source-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no bundle carries: none",
+                path        = "licenses.toml",
+                pattern     = r'packages   = \["katex"\]',
+                replacement = 'packages   = ["katex", "none"]'
+            ),
+            id = "package-no-bundle-carries"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no license or source: coops.tar.zst",
+                path        = "licenses.toml",
+                pattern     = r'"catalog\.tar\.zst", "coops\.tar\.zst", ',
+                replacement = '"catalog.tar.zst", '
+            ),
+            id = "asset-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no release carries: none.tar.zst",
+                path        = "licenses.toml",
+                pattern     = r'"coops\.tar\.zst", ',
+                replacement = '"none.tar.zst", "coops.tar.zst", '
+            ),
+            id = "asset-no-release-carries"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no source declares: ryan2009",
+                path        = "licenses.toml",
+                pattern     = r"\[sources\.ryan2009\]",
+                replacement = "[sources.ryan2010]"
+            ),
+            id = "data-product-undeclared"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "no entry cites: ryan2010",
+                path        = "licenses.toml",
+                pattern     = r"\[sources\.ryan2009\]",
+                replacement = "[sources.ryan2010]"
+            ),
+            id = "source-uncited"
+        )
+    ]
+)
+def test_a_file_or_an_asset_the_declaration_leaves_out_is_named(
+    altered : Altered,
+    audited : Copy
+):
+    """
+    Asserts that the check names a file or a release asset under no entry
+    of `licenses.toml`, an asset no release carries, a package no bundle
+    carries, a drawing the files of a source it cites leave out, a data
+    product no source declares, and a source no entry cites.
+    """
+    assert altered.message in altered.reported(audited)
 
 
 def test_a_pattern_matching_nothing_reads_as_its_message():

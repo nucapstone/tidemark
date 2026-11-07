@@ -1,6 +1,6 @@
 # TypeScript Style Guide
 
-This guide covers the TypeScript the site under `docs/` carries, meaning the VitePress configuration, the modules under `docs/.vitepress/lib/`, the theme, and the suite. No formatter reads this surface, so where `mise format` settles Python's mechanical form by running a tool, the shapes below are kept by hand and reviewed by eye. Correctness is gated instead, in that `site:lint` runs Oxlint with its correctness, pedantic, performance, and suspicious categories denied, `site:typecheck` runs `tsc` under the strict settings `@vue/tsconfig` sets, and `site:scour` runs knip over unused files, exports, and dependencies. Oxlint's style, restriction, and nursery categories stay off, so no lint sorts a key or an import. The prose conventions at `writing-style.md` and the comment rules at `code-comments.md` bind a docstring and a comment here exactly as they bind one in Python.
+This guide covers the TypeScript the site under `docs/` carries, meaning the VitePress configuration, the modules under `docs/.vitepress/lib/`, the theme, and the suite. No formatter reads this surface, so where `mise format` settles Python's mechanical form by running a tool, the shapes below are kept by hand and reviewed by eye. Correctness is gated instead, in that `site:lint` runs Oxlint with its correctness, pedantic, performance, and suspicious categories denied, `site:typecheck` runs `tsc` under the strict settings `@vue/tsconfig` sets, and `site:scour` runs knip over unused files, exports, and dependencies. Oxlint's style, restriction, and nursery categories stay off, so no lint sorts a key or an import. The prose conventions at `.claude/rules/writing-style.md` and the comment rules at `.claude/rules/code-comments.md` bind a docstring and a comment here exactly as they bind one in Python.
 
 A component in the kit under `docs/kit/` is a `.tsx` module whose `setup` returns JSX, which `components` in `docs/.vitepress/lib/config/plugins.ts` compiles through `@vitejs/plugin-vue-jsx` for the site, the suite, and the talks alike, and which `tsc` checks under the `preserve` mode and the `vue` import source `@vue/tsconfig` sets, so the props a Zag.js machine hands each part spread onto the element they land on where a reader sees them (*`<label {...api.value.getRootProps()}>`*). A component under the theme is a `.tsx` module of the same shape. Neither is a single-file component, and `site:typecheck` stops on a `.vue` file until `vue-tsc` can read one again, so the guide carries no rules for one yet. The catalog page's includes of the kit's sources add the time Shiki takes to highlight them to a site build.
 
@@ -133,9 +133,9 @@ An interface, and an object type written one member per row, lists its required 
 Across a run of consecutive `const` or `let` bindings, plain assignments, or type aliases with no blank line or comment between them, the `=` aligns so every one lands at a shared column, one space past the longest left side, its type annotation included. The cap on that padding is **40 characters**, as it is for an import block, and a run that would push one line past the cap leaves the longest binding at its natural spacing while the rest align together.
 
 ```ts
-const near  = coast.sensor - coast.standoff
-const shore = shoreline(coast)
-const spec  = SECTION
+const face    = schemas.faceOf(chain.deck)
+const sum     = column + apart
+const surface = svg.sampled(shore, width, 4, sea)
 ```
 
 A binding whose value wraps across lines closes the run as its last row, so the statement after it opens a new run, and a binding with no neighbor in its run takes a single space on either side of its `=`.
@@ -239,7 +239,7 @@ const DATUMS = ['MLLW', 'MSL', 'NAVD88'] as const
 
 ## Comments
 
-An inline comment is rare here, reserved for domain context a reader cannot take from the code and for a workaround that names the defect it works around, both stating logic rather than motivation per `code-comments.md`. A sequential narration of steps, a restatement of what the code already shows, and a label above a section of a function body each go, the last of them by extracting a function instead. A public export takes a doc comment where its behavior does not follow from its name and its signature.
+An inline comment is rare here, reserved for domain context a reader cannot take from the code and for a workaround that names the defect it works around, both stating logic rather than motivation per `.claude/rules/code-comments.md`. A sequential narration of steps, a restatement of what the code already shows, and a label above a section of a function body each go, the last of them by extracting a function instead. A public export takes a doc comment where its behavior does not follow from its name and its signature.
 
 ---
 

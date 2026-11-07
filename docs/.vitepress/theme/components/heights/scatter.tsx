@@ -133,10 +133,12 @@ function histogramOf(frame: Frame, usable: readonly pass.Sample[]): VNode[] {
   return counts.map((count, place) => (
     <rect
       class={PARTS.bin()}
-      height={svg.fmt(count / most * histogram)}
-      width={svg.fmt(Math.max(frame.x(frame.low + bin) - frame.x(frame.low) - 1, 0.5))}
-      x={svg.fmt(frame.x(frame.low + place * bin))}
-      y={svg.fmt(frame.axis - count / most * histogram)}
+      {...svg.formatted({
+        height : count / most * histogram,
+        width  : Math.max(frame.x(frame.low + bin) - frame.x(frame.low) - 1, 0.5),
+        x      : frame.x(frame.low + place * bin),
+        y      : frame.axis - count / most * histogram
+      })}
     />
   ))
 }
@@ -156,7 +158,7 @@ function axes(frame: Frame, radius: number): VNode[] {
       d={`${svg.level(axis, left, right)} ${svg.plumb(left, top, base)} ${svg.ticks(ticked.map(x), axis, 4)}`}
     />,
     ...ticked.map(meters => (
-        <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(x(meters))} y={axis + 18}>
+        <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(x(meters))} y={svg.fmt(axis + 18)}>
           {meters.toFixed(1)}
         </text>
       )),
@@ -164,7 +166,7 @@ function axes(frame: Frame, radius: number): VNode[] {
       Height above the ellipsoid, m
     </text>,
     ...svg.range(0, radius, 1000).map(meters => (
-        <text class={PARTS.label()} text-anchor='end' x={left - 8} y={svg.fmt(y(meters) + 4)}>
+        <text class={PARTS.label()} text-anchor='end' x={svg.fmt(left - 8)} y={svg.fmt(y(meters) + 4)}>
           {`${meters / 1000} km`}
         </text>
       )),

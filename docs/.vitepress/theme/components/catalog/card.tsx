@@ -139,7 +139,7 @@ function ring(name: string): VNode {
         <svg class={PARTS().rings()} viewBox={`0 0 ${CATALOG.ring.size} ${CATALOG.ring.size}`}>
           {catalog.ALONG.map((station, index) => {
             const one = values[catalog.indexAt(station, name)]!
-            return <path class={PARTS({ hollow: one.value === null }).arc()} d={catalog.arcOf(index)} style={{ '--tm-hue': one.hue }} />
+            return <path class={PARTS({ hollow: one.value === null }).arc()} d={catalog.arc(index)} style={{ '--tm-hue': one.hue }} />
           })}
         </svg>
         <b class={PARTS().number()}>{String(held)}</b>

@@ -30,6 +30,7 @@ export interface Entry {
 interface Headed {
   after   : string
   draw    : Opening
+  defers? : never
   fence?  : string
   of?     : string
   opens?  : boolean
@@ -84,11 +85,14 @@ export type Placement = Headed | Regioned
  * the region, so the table the page keeps for GitHub is what it holds. Where
  * the page also embeds the committed drawing the widget opens on, `rests`
  * names it, and the renderer drops that image, since the widget draws it.
+ * Where `defers` is set, the page's module leaves the region out, and the
+ * widget fetches its markup once a reader reaches for it.
  */
 interface Regioned {
   draw    : Opening
   region  : string
   after?  : never
+  defers? : true
   fence?  : never
   of?     : never
   opens?  : never
@@ -110,11 +114,30 @@ export interface Source {
 }
 
 export const CLONE_KEY = 'clone'
+/**
+ * The frontmatter a page closing on a drawing carries the drawing's name under.
+ */
+export const CLOSING_KEY = 'closing'
+/**
+ * The attribute naming where the site serves a region a page defers, on the
+ * empty block standing in its place.
+ */
+export const DEFERS    = 'data-deferred'
 export const FRONT_KEY = 'front'
 export const KIT_KEY   = 'kit'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail'
+  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail', 'sandbox', 'tides', 'averaging',
+  'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute'
 ] as const
+/**
+ * The drawing the front page opens on beneath its title.
+ */
+export const HERO = 'two-ways' satisfies Opening
+/**
+ * The drawing the sandbox page closes on, the cabinet of every visual that
+ * reads data, which is itself none of them.
+ */
+export const SANDBOX = 'sandbox' satisfies Opening

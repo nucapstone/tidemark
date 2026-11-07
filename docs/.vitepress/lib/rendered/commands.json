@@ -42,7 +42,7 @@
             "name": "tidemark catalog",
 
             "summary":
-                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data API.",
+                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.",
 
             "usage": "tidemark catalog [OPTIONS]",
 
@@ -51,7 +51,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs.",
+                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -110,6 +110,14 @@
             "task"    : {"forwards": false, "name": "data:clean"}
         },
         {
+            "name"    : "tidemark downloads",
+            "summary" :
+                "Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.",
+            "usage"   : "tidemark downloads",
+            "options" : [],
+            "task"    : {"forwards": true, "name": "data:downloads"}
+        },
+        {
             "name": "tidemark excerpt",
 
             "summary":
@@ -123,7 +131,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does.",
+                        "Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the pass or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the pass has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -147,6 +155,30 @@
             ],
 
             "task": {"forwards": true, "name": "data:excerpt"}
+        },
+        {
+            "name": "tidemark fetch coast",
+
+            "summary":
+                "Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.",
+
+            "usage": "tidemark fetch coast [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Download the newest coastline again, replacing the cut held, or keep the cut when osmdata's data has not changed since.",
+                "left"       : "Off",
+                "name"       : "--refresh",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:fetch:coast"}
         },
         {
             "name": "tidemark fetch gauges",
@@ -178,6 +210,19 @@
                         "Fetch each gauge's whole series again, replacing every range it holds.",
                     "left"       : "Off",
                     "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source.",
+                    "left"       : "Optional",
+                    "name"       : "--release",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -263,6 +308,19 @@
                         "Seed from no release and request every pass again, replacing every part held.",
                     "left"       : "Off",
                     "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The release to seed from, by its tag, such as `1.1.0`, or by a day written as `2026-10-29` for the newest release the repository published by the end of that day in UTC, which seeds what the store lacks from the tars this fetch reads and fetches nothing from any source.",
+                    "left"       : "Optional",
+                    "name"       : "--release",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -384,12 +442,28 @@
             "task": {"forwards": false, "name": "data:login:usgs"}
         },
         {
-            "name"    : "tidemark pack",
-            "summary" :
+            "name": "tidemark pack",
+
+            "summary":
                 "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
-            "usage"   : "tidemark pack",
-            "options" : [],
-            "task"    : {"forwards": true, "name": "data:pack"}
+
+            "usage": "tidemark pack [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "Text",
+                "default"    : null,
+                "flag"       : false,
+                "help"       :
+                    "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
+                "left"       : "Optional",
+                "name"       : "--release",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:pack"}
         },
         {
             "name": "tidemark present",
@@ -548,7 +622,7 @@
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
-                        "A distance in meters from the nearest coast, zero by default.",
+                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast.",
                     "left"       : "Default `0`",
                     "name"       : "--min-coast-distance-m",
                     "positional" : false,
@@ -758,7 +832,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the schedule without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs.",
+                        "Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything. Where the release `parts.json` records for the schedule has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { of }          from '../../../lib/shared/drawing/paint.ts'
 import { CHART, HALF } from '../../../lib/shared/drawing/schemas.ts'
-import { markAt }      from '../../../lib/shared/gauges/map/coast.ts'
+import { markAt }      from '../../../lib/shared/gauges/map/pins.ts'
 import * as network    from '../../../lib/shared/schedule/network.ts'
 import { PLATE }       from '../../../lib/shared/schedule/ring.ts'
 import * as schedule   from '../../../lib/shared/schedule/schedule.ts'
@@ -44,6 +44,12 @@ describe('the whole network at rest', () => {
     expect([classOf(RESTING.marks[1]!), classOf(RESTING.marks[LAND]!)]).toStrictEqual([of('sea'), of('paper')])
     expect(markup.attributeOf(halves[0]!.node, 'filter')).toBe(`url(#${network.FILTER})`)
     expect(markup.partsOf(halves, of('half'))).toHaveLength(schedule.SWATHS.length)
+  })
+
+  it('lays the half swaths it is given over the sea in place of every pass’s', () => {
+    const laid = network.halves(PLATE, network.swathBands(PLATE, schedule.SWATHS.slice(0, 2)))
+    expect([network.networkAtRest(PLATE, laid).marks[2], markup.partsOf(markup.elementsIn(laid), of('half'))])
+      .toStrictEqual([laid, expect.objectContaining({ length: 2 })])
   })
 
   it('sets each half swath’s outline on the plate point by point', () => {

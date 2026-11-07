@@ -2,17 +2,50 @@
 Defines the fixtures the hook tests share, covering the checkout the hooks
 resolve a written file against, the workspace above a posed worktree and the
 linked `.claude` directory it carries, a directory outside every checkout,
-the free space the disk advisory reads, and the project folder holding a
-session's transcript and the handoff folder beside it.
+the free space the disk advisory reads, the project folder holding a
+session's transcript and the handoff folder beside it, and a checkout whose
+branch carries an unfinished build's log.
 """
 
-from common.hooks import Project, SCRATCH
+from common.hooks import Project, ROOT, SCRATCH
+from json         import dumps
 from pathlib      import Path
 from pytest       import FixtureRequest, MonkeyPatch, fixture
 from types        import SimpleNamespace
 
 from hooks       import sweep
-from hooks.paths import Checkout
+from hooks.paths import Build, Checkout
+
+
+@fixture
+def building(tmp_path: Path) -> Path:
+    """
+    Lays out a worktree on the branch of issue 24, whose `--no-user` build
+    has run its first step and left the next one open ahead of `/commit`.
+    """
+    root      = tmp_path / "worktrees" / "24-slug"
+    directory = tmp_path / ".bare" / "worktrees" / "24-slug"
+    log       = root / ".cache" / "build" / "24.json"
+    log.parent.mkdir(parents=True)
+    directory.mkdir(parents=True)
+    (root / ".git").write_text(f"gitdir: {directory}\n", encoding="utf-8")
+    (directory / "HEAD").write_text("ref: refs/heads/24/slug\n", encoding="utf-8")
+    log.write_text(
+        dumps(
+            {
+                "mode"  : "no-user",
+                "tasks" : [
+                    {"state": "completed", "task": "Read context"},
+                    {"state": "pending", "task": "Cruft round 1"},
+                    {"state": "pending", "task": "Proceed → /commit"},
+                    {"state": "pending", "task": "Graybeard review"}
+                ]
+            }
+        ),
+        encoding = "utf-8"
+    )
+
+    return root
 
 
 @fixture
@@ -34,6 +67,20 @@ def free(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     left = getattr(request, "param", 2**50)
     monkeypatch.setattr(sweep, "disk_usage", lambda path: SimpleNamespace(free=left))
+
+
+@fixture(autouse=True)
+def logless(monkeypatch: MonkeyPatch):
+    """
+    Reads no build log inside this checkout, so a build running these tests
+    over its own log leaves every commit verdict unchanged.
+    """
+    read = Build.read
+    monkeypatch.setattr(
+        Build,
+        "read",
+        lambda path: Build() if path.is_relative_to(ROOT) else read(path)
+    )
 
 
 @fixture

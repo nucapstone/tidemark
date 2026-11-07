@@ -15,15 +15,13 @@ vi.mock('vitepress', async original => ({
   useData: () => ({ frontmatter: { value: FRONT } })
 }))
 
-import { NAMED }                       from '../../../../../lib/shared/front/team/schemas.ts'
-import { SIDES, Stage }                from '../../../../../lib/shared/front/team/stage.ts'
-import { FRONT_KEY, type Front }       from '../../../../../lib/shared/site/content-schemas.ts'
-import * as parties                    from '../../../../../theme/components/front/team/parties.ts'
-import { Team }                        from '../../../../../theme/components/front/team/team.tsx'
-import { built }                       from '../../../../common/front/front.ts'
-import { overfineOn, reloading, test } from '../../../../common/harness/mounting.ts'
-
-reloading()
+import { NAMED }                 from '../../../../../lib/shared/front/team/schemas.ts'
+import { SIDES, Stage }          from '../../../../../lib/shared/front/team/stage.ts'
+import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
+import * as parties              from '../../../../../theme/components/front/team/parties.ts'
+import { Team }                  from '../../../../../theme/components/front/team/team.tsx'
+import { built }                 from '../../../../common/front/front.ts'
+import { overfineOn, test }      from '../../../../common/harness/mounting.ts'
 
 Object.assign(FRONT, built().frontmatter)
 

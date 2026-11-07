@@ -12,17 +12,17 @@ the worker hook runs a call naming the paths it tests in one process.
 from collections.abc    import Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
+from common.coast       import coasted
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Releasing
 from common.services    import Answering, responded
-from common.tasks       import Lister, ManifestWriter
+from common.tasks       import ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
-from json               import dumps
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -34,12 +34,12 @@ from requests           import PreparedRequest, Response
 from requests.adapters  import HTTPAdapter
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from task_io       import GhCall
 from tempfile      import mkdtemp
 from time          import monotonic
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
+from tidemark.citations.licenses  import Licensing
 from tidemark.citations.schemas   import Bibliography
 from tidemark.cli                 import fetch
 from tidemark.credentials         import logins
@@ -49,13 +49,16 @@ from tidemark.docs.outputs        import Output, Region
 from tidemark.docs.talks          import Talk
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.schemas      import CoopsInventory
+from tidemark.geodesy.coast       import Coastline
 from tidemark.services            import pacing
 from tidemark.services.pacing     import Pace
 from tidemark.services.schemas    import Fetched
+from tidemark.storage.releases    import Release
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.aviso          import AvisoPass
 from tidemark.swot.example        import Example
+from tidemark.swot.origins        import Origins
 from tidemark.swot.schedule       import Schedule
 from tidemark.swot.schemas        import OpendapPass
 
@@ -242,14 +245,23 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     """
     Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
     beside a link to the repository's `docs/references.bib`, which a tar's
-    credits read their citations from.
+    credits read their citations from, and to `licenses.toml` and the
+    license texts it names, which they read their notices from.
 
     Returns:
         That store, with `Store.repository` pointed at the same place.
     """
     (tmp_path / "data").mkdir()
     (tmp_path / Bibliography.file).parent.mkdir()
-    (tmp_path / Bibliography.file).symlink_to(pytestconfig.rootpath / Bibliography.file)
+    fonts = Path("src/tidemark/identity/fonts")
+    texts = Path("docs/public/licenses")
+
+    for path in (fonts, texts):
+        (tmp_path / path).parent.mkdir(parents=True)
+
+    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
+        (tmp_path / path).symlink_to(pytestconfig.rootpath / path)
+
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
@@ -288,11 +300,12 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
 
 
 @fixture
-def excerpted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def excerpted(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     """
     Points every read and write of the example pass's Parquet file at a copy
     inside `tmp_path` and returns that directory, so a test copies the pass
-    without touching the file the package ships.
+    without touching the file the package ships, nor the record of the parts
+    it was copied out of, which `recorded` points there too.
     """
     Example.destination().copy(tmp_path / "example.parquet")
 
@@ -335,37 +348,6 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
         patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
         patch.setenv("TERM", "dumb")
         yield root
-
-
-@fixture
-def listed(fp: FakeProcess) -> Lister:
-    """
-    Answers the read of every page of a GitHub listing through `fp`.
-
-    Returns:
-        A function that registers the listing at a path as answering with
-        the pages it is given, wrapped in one array as `--slurp` wraps them,
-        and exiting with the status it is given, for as many reads as
-        `occurrences` names.
-    """
-
-    def answer(
-        path        : str,
-        *pages      : list[dict],
-        occurrences : int = 1,
-        returncode  : int = 0
-    ):
-        """
-        Registers the answer `gh` gives for the listing at `path`.
-        """
-        fp.register(
-            GhCall.listing(path).argv,
-            occurrences = occurrences,
-            returncode  = returncode,
-            stdout      = dumps(pages)
-        )
-
-    return answer
 
 
 @fixture
@@ -526,17 +508,23 @@ def recorded_run(
 
 
 @fixture
-def released(fp: FakeProcess) -> Iterator[Releasing]:
+def released(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+) -> Iterator[Releasing]:
     """
     Answers the `gh release list`, `gh release view`, and `gh release
-    download` a seed runs through `fp`, letting every other command run, so
-    no case reaches GitHub.
+    download` a seed runs through `fp`, letting every other command run,
+    so no case reaches GitHub, and keeps each download under a cache of the
+    case's own inside `tmp_path`.
 
     Yields:
         The stand-in registering the releases a case names, as `Releasing`
         sets out, and reading back the calls it answered.
     """
     fp.allow_unregistered(True)
+    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
 
     with ExitStack() as stack:
         yield Releasing(fp=fp, stack=stack)
@@ -607,6 +595,19 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 
 
 @fixture
+def shore(data: Store) -> Coastline:
+    """
+    Writes the cut of a straight shore just west of the Bar Harbor gauge
+    into the test's own data root, as `coasted` writes it, which every
+    staging of a part measures each sample's distance to the coast from.
+
+    Returns:
+        The request the cut was written under.
+    """
+    return coasted()
+
+
+@fixture
 def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     """
     Routes every snapshot through the plain-file extension.
@@ -639,11 +640,28 @@ def stale(tmp_path: Path) -> StaleRegion:
 
 
 @fixture
-def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `parts.json` at a file inside `tmp_path`,
+    which holds no record until a test writes one, and returns its path,
+    so a rebuild records the parts it read without touching the record the
+    package ships, against a repository that has published no release, as
+    `release` answers it, which a case answering otherwise stacks its own
+    releases over.
+    """
+    path = tmp_path / "parts.json"
+    monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))
+
+    return path
+
+
+@fixture
+def scheduled(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     """
     Points every read and write of the pass schedule's Parquet files at
     copies inside `tmp_path` and returns that directory, so a test rebuilds
-    the schedule without touching the files the package ships.
+    the schedule without touching the files the package ships, nor the
+    record of the parts it read, which `recorded` points there too.
     """
     for table in Schedule.model_fields:
         Schedule.destination(table).copy(tmp_path / f"{table}.parquet")

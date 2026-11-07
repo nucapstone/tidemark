@@ -34,7 +34,7 @@ from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item
 from tidemark.pipeline.config   import Level, PipelineConfig, Quality, Variant
 from tidemark.services.schemas  import Fetched
-from tidemark.storage.releases  import Pack, Seeded
+from tidemark.storage.releases  import Pack, Release, Seeded
 from tidemark.storage.store     import Evidence, Replacement, Replacements, Store
 from tidemark.swot              import schemas
 from tidemark.swot.aviso        import AvisoSubset
@@ -446,7 +446,7 @@ def test_a_fetch_fills_a_directory_named_for_its_level_and_its_file(
             [
                 "calibration", "cross_track_distance", "dac", "internal_tide",
                 "latitude", "longitude", "mss", "ocean_tide",
-                "quality_flag", "ssha_unfiltered", "time"
+                "quality_flag", "ssha_unedited", "ssha_unfiltered", "time"
             ],
             id = "Level 3 Unsmoothed"
         )
@@ -1028,6 +1028,34 @@ def test_a_pass_with_no_address_downloads_whole_beside_the_served_ones(
     assert outcomes == {served: None, unserved: None}
     assert archive.asked == [unserved.name]
     assert {name for name, _ in service.asked} == {stem(served)}
+
+
+@mark.parametrize(
+    ("latitude", "meters"),
+    [
+        param(43.0, 0.0, id="on-the-nearer-gauge"),
+        param(43.5, 55_597.5, id="between-the-gauges"),
+        param(44.0, 0.0, id="on-the-further-gauge"),
+        param(42.0, nan, id="outside-the-box"),
+        param(nan, nan, id="filled-with-nothing")
+    ]
+)
+def test_a_distance_reads_the_nearest_gauge_inside_the_box(
+    latitude : float,
+    meters   : float
+):
+    """
+    Asserts that `Reach.distances` measures to the nearest of the gauges on
+    the sphere it declares, and reads NaN outside the box and at a position
+    the product filled with nothing.
+    """
+    reach = Reach(gauges=((43.0, -70.0), (44.0, -70.0)), meters=60_000)
+
+    assert reach.distances(array([latitude]), array([-70.0])) == approx(
+        [meters],
+        abs    = 0.1,
+        nan_ok = True
+    )
 
 
 def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: Subset):
@@ -2248,6 +2276,17 @@ def test_a_scan_finds_the_window_the_whole_strided_read_finds(
     assert [pixels for _, pixels in asked] == [range(7, 8), range(0, 15, 4)]
     assert asked[0][0] == range(0, 900, 4)
     assert south or len(asked[1][0]) < len(asked[0][0]) / 4
+
+
+@mark.parametrize("variant", [Variant.BASIC, Variant.WINDWAVE])
+def test_a_file_no_tar_carries_seeds_nothing_from_a_named_release(variant: Variant):
+    """
+    Asserts that a fetch of a Level 2 file no release's tar carries seeds
+    nothing from a named release and asks `gh` for nothing.
+    """
+    assert Subset.over(variant=variant).restored(
+        Release(publishedAt="2026-10-29T00:00:00Z", tagName="1.1.0")
+    ) is None
 
 
 def test_the_manifest_of_a_fetch_names_only_the_collection_the_file_and_the_reach(
