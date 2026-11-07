@@ -1,14 +1,14 @@
-import { drawn, markKey, reaching, touching } from '@tidemark/kit/chrome'
-import { tv }                                from 'tailwind-variants/lite'
-import type { Ref, VNode }                   from 'vue'
+import { reaching, touching } from '@tidemark/kit/chrome'
+import { tv }                 from 'tailwind-variants/lite'
+import type { Ref, VNode }    from 'vue'
 
-import type { Frame }          from '../../../../lib/shared/front/cycle/frame.ts'
-import { KEY }                 from '../../../../lib/shared/front/cycle/marks.ts'
-import { CYCLE_SAID }          from '../../../../lib/shared/front/cycle/network.ts'
-import type { Named }          from '../../../../lib/shared/front/cycle/plate.ts'
-import { declared }            from '../../../../lib/shared/identity/palette.ts'
-import { type Place, placeOf } from '../../../../lib/shared/schedule/schedule.ts'
-import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
+import type { Frame }                 from '../../../../lib/shared/front/cycle/frame.ts'
+import type { Live, Standing }        from '../../../../lib/shared/front/cycle/live.ts'
+import { CYCLE_SAID }                 from '../../../../lib/shared/front/cycle/network.ts'
+import type { Named }                 from '../../../../lib/shared/front/cycle/plate.ts'
+import { type Place, placeOf }        from '../../../../lib/shared/schedule/schedule.ts'
+import { type Ring, SCHEDULE }        from '../../../../lib/shared/schedule/schemas.ts'
+import { PlateKey, Targets, lightOf } from './plated.tsx'
 
 /**
  * What tells the widget of a place a reader points at or holds with the
@@ -35,18 +35,6 @@ const PARTS = tv({
 })
 
 /**
- * The key in the plate's lower right corner, over open water, on the plate's
- * own ground, so a pass's half swaths run beneath it, naming each mark the plate
- * draws in the hue its row is inked in.
- */
-const key = (): VNode => markKey('right-6.4 bottom-6.4 rounded-8 bg-sheer', KEY.map(one => ({
-  ink  : declared(one.inked.ink),
-  mark : drawn(one.mark),
-  name : one.name,
-  word : declared(one.inked.word)
-})))
-
-/**
  * The place nearest a pointer on the plate, within `spec.touch` of a finger
  * or `spec.reach` of a mouse or a pen, in pixels on the screen.
  */
@@ -62,32 +50,6 @@ function nearest(
 }
 
 /**
- * A mark in the class `target` that the keyboard's focus stops at over each
- * place, from west to east, named for the place it stands over, which draws
- * nothing of its own, since the plate seats the place it holds.
- */
-const targets = (frame: Frame, target: string, spec: Ring = SCHEDULE.ring): VNode => (
-  <g>
-    {frame.network.eastward.map(place => {
-      const [cx, cy] = frame.network.plate.written(place)
-      return (
-        <circle
-          aria-label={place.name}
-          class={target}
-          cx={cx}
-          cy={cy}
-          data-station={place.station}
-          key={place.station}
-          r={spec.reach * frame.layout.unit}
-          role='button'
-          tabindex={0}
-        />
-      )
-    })}
-  </g>
-)
-
-/**
  * The plate in its cell, drawn to the cell's edges with the key in its corner.
  * A mouse or a pen points at the place it stands over and lets it go on
  * leaving the plate, while a finger points at the place it taps and lets it
@@ -96,7 +58,8 @@ const targets = (frame: Frame, target: string, spec: Ring = SCHEDULE.ring): VNod
  * focus.
  *
  * Args:
- *   frame    : What the plate draws at this moment.
+ *   live     : What the plate keeps on the page at this moment.
+ *   standing : What of the plate's drawing stands still at this moment.
  *   names    : The ids the plate's drawing gives its shore, its fade, and the
  *     box its pen line is kept inside.
  *   drawing  : Where the plate's drawing is held once it is on the page.
@@ -104,11 +67,13 @@ const targets = (frame: Frame, target: string, spec: Ring = SCHEDULE.ring): VNod
  *     nothing.
  */
 export function plate(
-  frame    : Frame,
+  live     : Live,
+  standing : Standing,
   names    : Named,
   drawing  : Ref<SVGSVGElement | undefined>,
   pointing : Pointing
 ): VNode {
+  const { frame } = live
   const map   = frame.network.plate
   const parts = PARTS()
   const at    = (event: MouseEvent): void => { pointing.point(nearest(event, frame, drawing.value!)) }
@@ -129,11 +94,16 @@ export function plate(
         role='group'
         viewBox={`0 0 ${map.width} ${map.height}`}
       >
-        <defs innerHTML={map.defined(names, frame.layout.shown)} />
-        {frame.layers(names).map(layer => <g innerHTML={layer} />)}
-        {targets(frame, parts.target())}
+        <defs innerHTML={standing.defined} />
+        <g innerHTML={standing.ground} />
+        {lightOf(live, names, standing)}
+        <g innerHTML={standing.coast} />
+        <g innerHTML={standing.gaps} />
+        <g>{live.rings.map(mark => <circle {...mark} />)}</g>
+        <g innerHTML={standing.dots} />
+        <Targets layout={frame.layout} network={frame.network} target={parts.target()} />
       </svg>
-      {key()}
+      <PlateKey />
     </div>
   )
 }

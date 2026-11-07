@@ -32,6 +32,27 @@ describe('the ruler beneath the plate', () => {
   })
 })
 
+describe('the lines the reel runs', () => {
+  const lines = DRAWN.flatMap(marks => [...marks.matchAll(/<path[^>]*stroke-dasharray="[^"]*"[^>]*>/gu)].map(([line]) => line))
+
+  it('runs a line across the plate and the ruler, above both', () => {
+    const running = DRAWN.find(marks => marks.includes('stroke-linecap="round"'))!
+    expect(running.indexOf('stroke-linecap="round"')).toBeGreaterThan(running.lastIndexOf('tr-cycle-axis'))
+  })
+
+  it('counts each line’s dashes in its own length, since resvg reads no `pathLength`', () => {
+    const gaps = lines.map(line => Number(/stroke-dasharray="\S+ (?<gap>\S+)"/u.exec(line)!.groups!.gap))
+    expect(Math.min(...gaps)).toBeGreaterThan(3)
+  })
+
+  it.each([
+    { hue: PALETTE.apricot, name: 'the north' },
+    { hue: PALETTE['seacaller-lift'], name: 'the south' }
+  ])('sets a line off in the hue of a pass flying $name, written as a color', ({ hue }) => {
+    expect(lines.some(line => line.includes(`stroke="${hue}"`))).toBe(true)
+  })
+})
+
 describe('the box the plate stands in', () => {
   it('keeps the plate’s layers inside its own box, clear of the ruler beneath it', () => {
     const held   = markup.elementsIn(DRAWN[0]!)
