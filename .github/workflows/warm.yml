@@ -32,10 +32,10 @@ jobs:
 
       - name : Provision the toolchain
         uses : $/.github/actions/provision
-        with : { caches: bun, save: 'true' }
+        with : { caches: bun chromium, save: 'true' }
 
-      - name : Install the site's packages so Bun's cache holds them
-        run  : mise run site:install
+      - name : Install the site's packages and Chromium so each cache holds them
+        run  : mise run site:chromium
 
   kits:
     name            : ${{ matrix.name }}
