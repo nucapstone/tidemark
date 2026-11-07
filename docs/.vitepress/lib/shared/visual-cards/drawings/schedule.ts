@@ -4,6 +4,7 @@ import { DAY }           from '../../common/dates.ts'
 import * as svg          from '@tidemark/kit/drawing'
 import { mix }           from '../../preview/elements.ts'
 import { START }         from '../../schedule/calendar.ts'
+import * as net          from '../../schedule/reach.ts'
 import { PLATE, footOf } from '../../schedule/ring.ts'
 import * as schedule     from '../../schedule/schedule.ts'
 import * as kit          from '../frame/kit.ts'
@@ -217,5 +218,80 @@ export const calendar: kit.Drawing = ([x, y, w, h], { letters: { caps, figure, s
   return [
     figure(String(HELD), [`Of ${LOOKS.length} looks held at ${START.title}`, `${MISSING} missing`], [x, y + 74], 84, pen.ink, pen.quiet),
     ...blocks, ...lanes
+  ].join('')
+}
+
+/** What the place the lattice opens on reaches, and the gauges its walks pass through. */
+const OPENED  = net.reachedOf(net.OPENING)
+const THROUGH = new Set<schedule.Place>(OPENED.far.map(({ through }) => through))
+/** Where the trellis stands one place and one pass along, across and down. */
+const STEP = { pass: [28, 15], place: [14, 16] } as const
+
+/** A run of the trellis's straight lines through `points`. */
+const strand = (points: readonly svg.Point[], stroke: string, width: number, opacity = 1): string =>
+  svg.el('path', { 'd': svg.trail(points), 'fill': 'none', stroke, 'stroke-linejoin': 'round', 'stroke-opacity': opacity, 'stroke-width': width })
+
+/**
+ * The knot at `spot` where pass `number` covers `place`, the place held and its
+ * walks' gauges in Apricot, and each anchor a walk ends on ringed in it.
+ */
+function knot({ gauge, ink, pass: walked }: kit.Context['pen'], place: schedule.Place, number: number, spot: svg.Point): string {
+  if (place === net.OPENING) return svg.circle(spot, 7.5, { fill: walked })
+  if (place.kind === 'retired') return svg.circle(spot, 4.5, { 'fill': 'none', 'stroke': gauge, 'stroke-width': 1.5 })
+  if (place.kind === 'anchor') {
+    const ended = OPENED.far.some(({ anchor, onward }) => anchor === place && onward === number)
+    return svg.circle(spot, 6, { 'fill': gauge, 'stroke': ended ? walked : 'none', 'stroke-width': 3 })
+  }
+  return svg.circle(spot, THROUGH.has(place) ? 5 : 3.4, { fill: THROUGH.has(place) ? walked : ink })
+}
+
+/** The key to the trellis, its marks on the line at `kx`, its last baseline at `foot`. */
+function trellisKey({ letters: { caps }, pen }: kit.Context, kx: number, foot: number): string[] {
+  const rows = [
+    ['Anchor', (y: number) => svg.circle([kx, y], 6, { fill: pen.gauge })],
+    ['Retired', (y: number) => svg.circle([kx, y], 4.5, { 'fill': 'none', 'stroke': pen.gauge, 'stroke-width': 1.5 })],
+    ['Target', (y: number) => svg.circle([kx, y], 3.4, { fill: pen.ink })],
+    ['The walk', (y: number) => strand([[kx - 9, y], [kx + 9, y]], pen.pass, 3)]
+  ] as const
+  return rows.map(([word, mark], k) => mark(foot - (3 - k) * 24 - 5) + caps(word, [kx + 20, foot - (3 - k) * 24], pen.quiet, { size: 13 }))
+}
+
+/**
+ * The Anchor Lattice as a trellis turned on its corner: a line for each place
+ * from west to east and a line for each pass crossing it, a knot wherever the
+ * pass covers the place, and in Apricot the walks out from the place one pass
+ * number alone covers, along its pass to a gauge that pass shares, along that
+ * gauge's other pass, and on to the anchors no pass of its own crosses.
+ */
+export const lattice: kit.Drawing = ([x, y, w, h], context) => {
+  const { letters: { figure, said, setting }, pen } = context
+  const { COVERED, NUMBERS, OPENING } = net
+  const ax    = x + (NUMBERS.length - 1) * STEP.pass[0] + 34
+  const at    = (row: number, pass: number): svg.Point =>
+    [ax + row * STEP.place[0] - pass * STEP.pass[0], y + 34 + row * STEP.place[1] + pass * STEP.pass[1]]
+  const row   = (place: schedule.Place): number => COVERED.indexOf(place)
+  const col   = (number: number): number => NUMBERS.indexOf(number)
+  const heads = COVERED.map((place, r) => {
+    const [ex, ey] = at(r, -1)
+    const tone     = place === OPENING ? pen.pass : place.kind === 'target' ? pen.ink : pen.gauge
+    return { at: [ex + 7, ey] as svg.Point, kind: place.kind, name: said(kit.short(place), [ex + 19, ey + 5], tone, 14) }
+  })
+  const told  = setting(net.said(OPENED), 'title', { max: 22, min: 17, most: 5, width: 262 })
+  return [
+    ...COVERED.map((place, r) => strand([at(r, -1), at(r, NUMBERS.length - 1)], place.kind === 'target' ? pen.quiet : pen.gauge, 1, place.kind === 'target' ? 0.42 : 0.7)),
+    ...NUMBERS.map((_, c) => strand([at(-0.6, c), at(COVERED.length - 1, c)], pen.trace, 1, 0.42)),
+    ...OPENED.far.map(({ anchor, onward, pass, through }) => strand([
+      at(row(OPENING), -1), at(row(OPENING), col(pass)), at(row(through), col(pass)), at(row(through), col(onward)), at(row(anchor), col(onward))
+    ], pen.pass, 3)),
+    ...COVERED.flatMap((place, r) => place.numbers.map(number => knot(pen, place, number, at(r, col(number))))),
+    ...NUMBERS.map((number, c) => {
+      const [ex, ey] = at(-0.6, c)
+      return said(String(number), [ex - 5, ey - 3], number === OPENED.passes[0] ? pen.pass : pen.quiet, 14, 'numerals', 'end')
+    }),
+    kit.marked(context, heads.map(head => [head.kind, head.at, 0.6] as const)),
+    ...heads.map(({ name }) => name),
+    figure(String(OPENED.passes[0]), [`${kit.short(OPENING)}’s one pass`, 'Crosses no anchor'], [x + w, y + 66], 78, pen.ink, pen.quiet, { anchor: 'end', hue: pen.pass }),
+    ...told.lines.map((one, k) => said(one, [x, y + h - 6 - (told.lines.length - 1 - k) * told.size * 1.28], pen.ink, told.size, 'title')),
+    ...trellisKey(context, x + w - 142, y + h - 3)
   ].join('')
 }

@@ -15,13 +15,11 @@ const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'
 
 /**
- * The step of the opacity scale the error frames' focus dims every mark it
- * names to, read off the rule that matches any mark carrying a role, whatever
- * the role.
+ * The step of the opacity scale the catalog's map dims a gauge to, read off
+ * the rule that matches a gauge marked as dimmed.
  */
-const FOCUSED = THEMED.rules
-  .filter(rule => rule.names('tr-focus') && rule.attributes.length > 0)
-  .find(rule => rule.attributes.every(({ value }) => value === undefined))!
+const DIMMED = THEMED.rules
+  .find(rule => rule.names('tr-gauge') && rule.attributes.some(({ name }) => name === 'data-dim'))!
   .declared.find(one => one.name === 'opacity')!.reads[0]!.replace('--tm-opacity-', '')
 
 /**
@@ -192,8 +190,8 @@ describe('the sheer surface the strip lays', () => {
 })
 
 describe('lighting an entry of the strip’s key', () => {
-  test('dims every mark the key names by as much as the error frames’ focus dims', () => {
-    expect(mount(Marquee).get('figure > div').classes()).toContain(`**:data-dim:opacity-${FOCUSED}`)
+  test('dims every mark the key names by as much as the catalog’s map dims a gauge', () => {
+    expect(mount(Marquee).get('figure > div').classes()).toContain(`**:data-dim:opacity-${DIMMED}`)
   })
 
   test.for(strip.ENTRIES)('keeps every mark of %s whole while a reader points at it, and dims the rest', async (entry) => {

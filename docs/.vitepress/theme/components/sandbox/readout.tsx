@@ -5,7 +5,7 @@ import type { VNode }                  from 'vue'
 
 import { figures }                                    from '../../../lib/shared/common/listed.ts'
 import * as cabinet                                   from '../../../lib/shared/sandbox/cabinet.ts'
-import { blobOf, fieldsOf, markOf }                   from '../../../lib/shared/sandbox/fields.ts'
+import { blobOf, markOf, worded }                     from '../../../lib/shared/sandbox/fields.ts'
 import { type Replayed, findingsOf }                  from '../../../lib/shared/sandbox/replay.ts'
 import { type Provenance, type Stamped, readingData } from '../../../lib/shared/sandbox/schemas.ts'
 import { chip, mark, sourced }                        from './pieces.tsx'
@@ -65,15 +65,17 @@ const row = (word: string, ...values: VNode[]): VNode => (
 
 /**
  * The commit the build read, then every data file the visual reads, each a
- * chip carrying its source's mark, then the release whose tars feed that
- * file, where the file records one.
+ * chip carrying its source's mark, then each release whose tars feed those
+ * files, each a chip of its own under the word naming whether it is published.
  */
-const facts = (visual: Stamped, built: Provenance): VNode[] => fieldsOf(built, visual).map(each => {
-  if (each.word === 'Commit') {
-    return row(each.word, <a class={PARTS.commit()} href={each.href} title={each.title}>{each.label}</a>)
+const facts = (visual: Stamped, built: Provenance): VNode[] => worded(built, visual).map(([word, held]) => {
+  if (word === 'Commit') {
+    return row(word, ...held.map(each => <a class={PARTS.commit()} href={each.href} title={each.title}>{each.label}</a>))
   }
-  if (each.word === 'Release') return row(each.word, chip(each.label, 'release', each.href))
-  return row(each.word, ...visual.data.map(datum => chip(datum, 'file', blobOf(built, datum), sourced(markOf(datum)))))
+  if (word === 'Data') {
+    return row(word, ...visual.data.map(datum => chip(datum, 'file', blobOf(built, datum), sourced(markOf(datum)))))
+  }
+  return row(word, ...held.map(each => chip(each.label, 'release', each.href)))
 })
 
 /**

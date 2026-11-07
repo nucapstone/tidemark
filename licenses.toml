@@ -1,0 +1,474 @@
+[licenses.MIT]
+asks           = "Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`."
+assets         = ["NOTICE.md", "site.tar"]
+files          = [
+    "docs/.vitepress/lib/config/**/*.ts",
+    "docs/.vitepress/lib/glossary/**/*.ts",
+    "docs/.vitepress/lib/markdown/**/*.ts",
+    "docs/.vitepress/lib/rendered/**",
+    "docs/.vitepress/lib/shared/**/*.ts",
+    "docs/.vitepress/theme/**/*.css",
+    "docs/.vitepress/theme/**/*.ts",
+    "docs/.vitepress/theme/**/*.tsx",
+    "docs/assets/**",
+    "docs/kit/**/*.css",
+    "docs/kit/**/*.json",
+    "docs/kit/**/*.ts",
+    "docs/kit/**/*.tsx",
+    "docs/pages/**",
+    "docs/public/CREDITS.md",
+    "docs/public/coverage*.json",
+    "docs/public/favicon.svg",
+    "src/tidemark/**/*.css",
+    "src/tidemark/**/*.json",
+    "src/tidemark/**/*.parquet",
+    "src/tidemark/**/*.py",
+    "src/tidemark/**/*.svg"
+]
+name           = "MIT License"
+redistribution = "Permitted on that condition, for any use."
+scope          = "the code, the site, the tables the package computes, and the code and the icons the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line"
+text           = ["LICENSE.md"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2012-2014 Chris Pettitt"]
+packages   = ["@dagrejs/dagre"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2021-present Floating UI contributors"]
+packages   = ["@floating-ui/core", "@floating-ui/dom", "@floating-ui/utils"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2018-present, Yuxi (Evan) You"]
+packages   = ["@vue/reactivity", "@vue/runtime-core", "@vue/runtime-dom", "@vue/shared"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"]
+packages   = ["@vueuse/core", "@vueuse/integrations", "@vueuse/shared"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2021 Chakra UI"]
+packages   = [
+    "@zag-js/anatomy",
+    "@zag-js/collection",
+    "@zag-js/core",
+    "@zag-js/dismissable",
+    "@zag-js/dom-query",
+    "@zag-js/focus-visible",
+    "@zag-js/interact-outside",
+    "@zag-js/live-region",
+    "@zag-js/meter",
+    "@zag-js/pagination",
+    "@zag-js/popper",
+    "@zag-js/radio-group",
+    "@zag-js/select",
+    "@zag-js/switch",
+    "@zag-js/types",
+    "@zag-js/utils",
+    "@zag-js/vue"
+]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2018 Dan Burzo"]
+packages   = ["culori"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2021 Björn Ottosson"]
+embedded   = true
+packages   = ["culori"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2015-2016 David Clark"]
+packages   = ["focus-trap"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2013-2020 Khan Academy and other contributors"]
+packages   = ["katex"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2014–2018 Julian Kühnel"]
+packages   = ["mark.js"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright 2022 Luca Ongaro"]
+packages   = ["minisearch"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2015 David Clark"]
+packages   = ["tabbable"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2020 Tailwid Variants"]
+packages   = ["tailwind-variants"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) Tailwind Labs, Inc."]
+packages   = ["tailwindcss"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2019-present, Yuxi (Evan) You"]
+packages   = ["vitepress"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2013-present Cole Bemis"]
+embedded   = true
+packages   = ["vitepress"]
+
+[licenses."OFL-1.1"]
+asks           = "Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name its family declares."
+assets         = ["site.tar"]
+files          = ["src/tidemark/identity/fonts/**"]
+name           = "SIL Open Font License 1.1"
+redistribution = "Permitted bundled with any software, with no font sold by itself and every copy or modified font staying under this license."
+scope          = "the faces the package draws the site's preview cards and its title from, the web fonts the site bundles from each family's Fontsource package, and the math faces the site bundles from `katex`"
+text           = ["src/tidemark/identity/fonts/*/OFL.txt"]
+
+[[licenses."OFL-1.1".holders]]
+copyrights = [
+    "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)",
+    "Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4, KaTeX_Typewriter."
+]
+embedded   = true
+packages   = ["katex"]
+
+[[licenses."OFL-1.1".families]]
+copyright = "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
+family    = "JetBrains Mono"
+
+[[licenses."OFL-1.1".families]]
+copyright = "Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)"
+family    = "Literata"
+
+[[licenses."OFL-1.1".families]]
+copyright = "Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)"
+family    = "Young Serif"
+
+[licenses."ODbL-1.0"]
+address        = "https://opendatacommons.org/licenses/odbl/1-0/"
+asks           = "A copy publicly conveyed names this license or its address and keeps every notice (§4.2). A derivative database stays under this license (§4.4), and public use of one or of a work produced from it offers a free machine-readable copy of it, or of the method making it (§4.6)."
+assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
+files          = [
+    "docs/.vitepress/lib/rendered/example.json",
+    "src/tidemark/swot/ODbL.txt",
+    "src/tidemark/swot/example.parquet"
+]
+name           = "Open Database License 1.0"
+offer          = "The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut."
+redistribution = "Permitted under this license, offering the derivative database or the method making it."
+scope          = "the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the example pass, and the `coastline_distance` each Level 3 part a release carries holds"
+text           = ["src/tidemark/swot/ODbL.txt"]
+
+[licenses."CC-BY-4.0"]
+address        = "https://creativecommons.org/licenses/by/4.0/"
+asks           = "A copy credits the creator, keeps the notices, names this license or its address, and states any change (§3(a))."
+assets         = ["site.tar"]
+files          = [
+    "docs/.vitepress/lib/shared/terrain/grid.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/public/terrain/soundings.svg"
+]
+name           = "Creative Commons Attribution 4.0 International"
+redistribution = "Permitted on that condition, for any use."
+scope          = "the steps of depth and height traced from GMRT beneath the front page's network"
+
+[licenses.ISC]
+asks           = "Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib."
+assets         = ["site.tar"]
+files          = ["docs/public/licenses/isc.txt"]
+name           = "ISC License"
+redistribution = "Permitted on that condition, for any use."
+scope          = "the code and the icons the site's bundle carries from each package `licenses.toml` lists under it"
+text           = ["docs/public/licenses/isc.txt"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright 2010-2023 Mike Bostock"]
+packages   = ["d3-array"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright 2010-2024 Mike Bostock", "Copyright 2008-2012 Charles Karney"]
+packages   = ["d3-geo"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright 2010-2021 Mike Bostock"]
+packages   = ["d3-random"]
+
+[[licenses.ISC.holders]]
+copyrights = ["Copyright (c) 2026 Lucide Icons and Contributors"]
+embedded   = true
+packages   = ["vitepress"]
+
+[licenses."BSD-3-Clause"]
+asks           = "A copy in binary form reproduces the copyright notice, the conditions, and the disclaimer in its documentation, and no name of an author endorses a product without written permission."
+assets         = ["site.tar"]
+files          = ["docs/public/licenses/bsd-3-clause.txt"]
+name           = "BSD 3-Clause License"
+redistribution = "Permitted on those conditions, for any use."
+scope          = "the code the site's bundle carries from each package `licenses.toml` lists under it"
+text           = ["docs/public/licenses/bsd-3-clause.txt"]
+
+[[licenses."BSD-3-Clause".holders]]
+copyrights = ["Copyright 2010-2021 Mike Bostock", "Copyright 2001 Robert Penner"]
+packages   = ["d3-ease"]
+
+[licenses."CC0-1.0"]
+address        = "https://creativecommons.org/publicdomain/zero/1.0/"
+asks           = "A copy keeps no notice, as the dedication waives every right it can."
+assets         = ["site.tar"]
+name           = "Creative Commons Zero 1.0 Universal"
+redistribution = "Permitted for any use."
+scope          = "the glyphs the front page draws from the package `licenses.toml` lists under it"
+
+[[licenses."CC0-1.0".holders]]
+packages   = ["@iconify-json/simple-icons"]
+
+[sources.coops2026]
+assets         = ["catalog.tar.zst", "coops.tar.zst", "site.tar"]
+files          = [
+    "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/pages/figures/network_map.svg",
+    "src/tidemark/gauges/stations.parquet"
+]
+name           = "NOAA CO-OPS"
+producer       = "The data are NOAA's, produced by the National Ocean Service's Center for Operational Oceanographic Products and Services (CO-OPS)."
+provides       = "Gauge water levels"
+quoted         = [
+    "NOS requests that attribution be given whenever NOS material is reproduced and re-disseminated.",
+    "These raw data have not been subjected to the National Ocean Service's quality control or quality assurance procedures and do not meet the criteria and standards of official National Ocean Service data. They are released for limited public use as preliminary data to be used only with appropriate caution."
+]
+redistribution = "Permitted with attribution, each preliminary month keeping NOS's caution."
+short          = "NOAA CO-OPS"
+terms          = "https://tidesandcurrents.noaa.gov/disclaimers.html"
+
+[sources.usgs1994]
+acknowledgment = "Credit: U.S. Geological Survey."
+assets         = ["catalog.tar.zst", "site.tar", "usgs.tar.zst"]
+files          = [
+    "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/pages/figures/network_map.svg",
+    "src/tidemark/gauges/stations.parquet"
+]
+name           = "USGS Water Data API"
+producer       = "The data are produced by the U.S. Geological Survey (USGS), whose provisional data statement at <https://waterdata.usgs.gov/provisional-data-statement/> opens: \"This information is preliminary or provisional and is subject to revision.\""
+provides       = "Gauge water levels"
+quoted         = [
+    "USGS-authored or produced data and information are considered to be in the U.S. Public Domain.",
+    "When using information from USGS information products, publications, or websites, we ask that proper credit be given."
+]
+redistribution = "Permitted, as data in the public domain, with the credit USGS asks."
+short          = "USGS"
+terms          = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+
+[sources.gmri2026]
+acknowledgment = "These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System."
+assets         = ["catalog.tar.zst", "erddap.tar.zst", "site.tar"]
+files          = [
+    "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/pages/figures/network_map.svg",
+    "src/tidemark/gauges/stations.parquet"
+]
+name           = "NERACOOS ERDDAP"
+producer       = "Each dataset names the Gulf of Maine Research Institute (GMRI) or Brown University as its institution and declares the license quoted below on its own page, as the Bath gauge's dataset does, and NERACOOS serves them through its ERDDAP."
+provides       = "Gauge water levels"
+quoted         = [
+    "The data may be used and redistributed for free but is not intended for legal use, since it may contain inaccuracies. Neither the data Contributor, ERD, NOAA, nor the United States Government, nor any of their employees or contractors, makes any warranty, express or implied, including warranties of merchantability and fitness for a particular purpose, or assumes any legal liability for the accuracy, completeness, or usefulness, of this information."
+]
+redistribution = "Permitted for free, not for legal use, and keeping the disclaimer quoted here."
+short          = "NERACOOS"
+terms          = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
+
+[sources.swot2025]
+assets         = ["site.tar", "swot-expert.tar.zst", "swot-unsmoothed.tar.zst"]
+files          = [
+    "docs/.vitepress/lib/rendered/example.json",
+    "docs/.vitepress/lib/rendered/schedule.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/pages/figures/network_map.svg",
+    "src/tidemark/swot/counts.parquet",
+    "src/tidemark/swot/cycles.parquet",
+    "src/tidemark/swot/distances.parquet",
+    "src/tidemark/swot/example.parquet",
+    "src/tidemark/swot/ground_tracks.parquet",
+    "src/tidemark/swot/looks.parquet",
+    "src/tidemark/swot/parts.json"
+]
+name           = "SWOT Level 2 at PO.DAAC"
+producer       = "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through NASA's Physical Oceanography Distributed Active Archive Center (PO.DAAC)."
+provides       = "Satellite heights"
+quoted         = [
+    "Unless the content is marked with a use restriction or license, data provided from a NASA-led mission are licensed as Creative Commons Zero (CC0). While there are no restrictions on the use of these data, data users are very strongly urged to cite the data used in their work products."
+]
+redistribution = "Permitted under NASA's data use policy, which urges a citation."
+short          = "PO.DAAC"
+terms          = "https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy"
+
+[sources.aviso2024]
+acknowledgment = "\"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project.\" CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>."
+assets         = ["site.tar", "swot-l3-unsmoothed.tar.zst"]
+modified       = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part. `correction` sums `mss`, `ocean_tide`, `dac`, and `internal_tide`. `height` adds `ssha_unfiltered` to `correction`. `gauge_distance` holds each sample's distance to the nearest gauge. `coastline_distance` holds each sample's distance to the OpenStreetMap coastline. It also adds global attributes naming these modifications, the producer, the license, and the digest of that coastline."
+name           = "SWOT Level 3 at AVISO"
+producer       = "The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark."
+provides       = "Satellite heights"
+quoted         = [
+    "You must not Share the Licensed Material, in its original, unmodified form, through any operational platform intended for onward mass distribution — including but not limited to a web portal, public API, or cloud data infrastructure — without prior written authorization from CNES."
+]
+redistribution = "Permitted for a modified copy carrying the four items §3.1 asks, whereas §3.2 bars sharing the original product through a platform built for onward mass distribution without CNES's written authorization, so a release from 1.2.0 on carries only the parts `tidemark pack` modified."
+short          = "AVISO"
+terms          = "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf"
+
+[sources.ngs2026]
+assets         = ["catalog.tar.zst", "site.tar"]
+files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
+name           = "NGS Data Explorer"
+producer       = "NOAA's National Geodetic Survey serves each survey mark's datasheet through its Data Explorer API."
+provides       = "Datums, survey marks, and GNSS stations"
+redistribution = "Permitted, as a work of the United States government."
+short          = "NGS Data Explorer"
+terms          = "https://www.usa.gov/government-copyright"
+
+[sources.ngs2019]
+assets         = ["geoid.tar.zst"]
+name           = "GEOID18 at PROJ's CDN"
+producer       = "GEOID18 is produced by NOAA's National Geodetic Survey (NGS), which publishes it at <https://geodesy.noaa.gov/GEOID/GEOID18/>, and the PROJ project serves it converted to GeoTIFF."
+provides       = "Datums, survey marks, and GNSS stations"
+quoted         = ["License: Public Domain"]
+redistribution = "Permitted, as data in the public domain."
+short          = "GEOID18"
+terms          = "https://cdn.proj.org/us_noaa_README.txt"
+
+[sources.noaa2026]
+acknowledgment = "The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS."
+assets         = ["catalog.tar.zst", "site.tar"]
+files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
+name           = "VDatum"
+producer       = "NOAA's National Ocean Service publishes VDatum, whose web service gives each conversion beside its uncertainty."
+provides       = "Datums, survey marks, and GNSS stations"
+redistribution = "Permitted, as a work of the United States government, with the acknowledgment NOAA words."
+short          = "VDatum"
+terms          = "https://www.usa.gov/government-copyright"
+
+[sources.ngs2025]
+name           = "NGS's HTDP"
+producer       = "NOAA's National Geodetic Survey publishes the tool and the velocity model it moves a position through, which the heights page compares against without shipping any of its output."
+provides       = "Datums, survey marks, and GNSS stations"
+redistribution = "Permitted, as a work of the United States government."
+short          = "HTDP"
+terms          = "https://www.usa.gov/government-copyright"
+
+[sources.blewitt2018]
+assets         = ["gnss.tar.zst"]
+name           = "Nevada Geodetic Laboratory"
+producer       = "The table is produced by the Nevada Geodetic Laboratory (NGL) at the University of Nevada, Reno, from the GNSS stations whose data it processes."
+provides       = "Datums, survey marks, and GNSS stations"
+quoted         = [
+    "Henceforth please use the following for citation of our data products: Blewitt, G., W. C. Hammond, and C. Kreemer (2018), Harnessing the GPS data explosion for interdisciplinary science, Eos, 99, https://doi.org/10.1029/2018EO104623.",
+    "Please also note that many stations have an original data citation that should also be referenced."
+]
+redistribution = "NGL's home page asks for the citation it quotes and states no other condition."
+short          = "Nevada Geodetic Laboratory"
+terms          = "https://geodesy.unr.edu/"
+
+[sources.census2024]
+assets         = ["site.tar"]
+files          = [
+    "docs/.vitepress/lib/data/coastline.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/pages/figures/network_map.svg"
+]
+name           = "U.S. Census Bureau's cartographic boundary files"
+producer       = "The U.S. Census Bureau publishes the states' boundaries, simplified for display at 1:500,000 and clipped to the shoreline."
+provides       = "Maps and relief"
+redistribution = "Permitted, as a work of the United States government."
+short          = "U.S. Census Bureau"
+terms          = "https://www.usa.gov/government-copyright"
+
+[sources.statcan2021]
+acknowledgment = "Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product."
+assets         = ["site.tar"]
+files          = [
+    "docs/.vitepress/lib/data/coastline.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/pages/figures/network_map.svg"
+]
+name           = "Statistics Canada's cartographic boundary file"
+producer       = "Statistics Canada publishes the provinces' boundaries as of the census's geographic reference date."
+provides       = "Maps and relief"
+quoted         = [
+    "Where any Information is contained within a Value-added Product, you shall include on such Value-added Product the following notice: Adapted from Statistics Canada, name of product, reference date. This does not constitute an endorsement by Statistics Canada of this product."
+]
+redistribution = "Permitted under Statistics Canada's Open Licence, each value-added product carrying the notice it words."
+short          = "Statistics Canada"
+terms          = "https://www.statcan.gc.ca/en/reference/licence"
+
+[sources.osm2026]
+acknowledgment = "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The package and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the example pass, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut."
+assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
+files          = [
+    "docs/.vitepress/lib/rendered/example.json",
+    "src/tidemark/swot/example.parquet"
+]
+license        = "ODbL-1.0"
+name           = "OpenStreetMap coastline"
+producer       = "The coastline is derived by osmdata.openstreetmap.de, through osmcoastline, from the ways OpenStreetMap's contributors tag `natural=coastline`."
+provides       = "Maps and relief"
+quoted         = [
+    "OpenStreetMap is open data, licensed under the Open Data Commons Open Database License (ODbL) by the OpenStreetMap Foundation (OSMF).",
+    "You are free to copy, distribute, transmit and adapt our data, as long as you credit OpenStreetMap and its contributors. If you alter or build upon our data, you may distribute the result only under the same license."
+]
+redistribution = "Permitted under the Open Database License, as that entry sets out."
+short          = "OpenStreetMap"
+terms          = "https://www.openstreetmap.org/copyright"
+
+[sources.naturalearth2022]
+acknowledgment = "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain."
+assets         = ["site.tar"]
+files          = ["docs/.vitepress/lib/data/land.json"]
+name           = "Natural Earth"
+producer       = "Natural Earth publishes the land, the minor islands, and the lakes the site's cards draw beyond the Gulf of Maine."
+provides       = "Maps and relief"
+quoted         = [
+    "All versions of Natural Earth raster + vector map data found on this website are in the public domain."
+]
+redistribution = "Permitted, as data in the public domain."
+short          = "Natural Earth"
+terms          = "https://www.naturalearthdata.com/about/terms-of-use/"
+
+[sources.ngdc2009]
+acknowledgment = "Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M."
+assets         = ["site.tar"]
+files          = ["docs/.vitepress/lib/data/depths.json"]
+name           = "NOAA's ETOPO1"
+producer       = "NOAA's National Geophysical Data Center produced the model, which its National Centers for Environmental Information publish."
+provides       = "Maps and relief"
+redistribution = "Permitted, as a work of the United States government, with the citation NOAA gives."
+short          = "ETOPO1"
+terms          = "https://www.usa.gov/government-copyright"
+
+[sources.ryan2009]
+acknowledgment = "Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines."
+assets         = ["site.tar"]
+files          = [
+    "docs/.vitepress/lib/shared/terrain/grid.json",
+    "docs/assets/reel.gif",
+    "docs/pages/figures/network_cycle.svg",
+    "docs/public/terrain/soundings.svg"
+]
+license        = "CC-BY-4.0"
+name           = "GMRT"
+producer       = "The Global Multi-Resolution Topography Synthesis is hosted at the Lamont-Doherty Earth Observatory of Columbia University."
+provides       = "Maps and relief"
+quoted         = [
+    "Appropriate acknowledgment with a byline/credit/link must be given to the Global Multi-Resolution Topography Synthesis (GMRT)."
+]
+redistribution = "Permitted under CC BY 4.0, with the acknowledgment and the citation its terms ask."
+short          = "GMRT"
+terms          = "https://www.gmrt.org/about/terms_of_use.php"

@@ -43,7 +43,7 @@ describe('buildSidebar', () => {
     })
   })
 
-  test('orders the error sources as the drawing numbers them rather than by name', async ({ checkout }) => {
+  test('orders the error sources as their table numbers them rather than by name', async ({ checkout }) => {
     const { metaUrl } = checkout({
       'docs/pages/studies/errors.md' : titled('The Four Error Sources'),
       'docs/pages/studies/index.md'  : titled('Studies'),
@@ -62,7 +62,7 @@ describe('buildSidebar', () => {
     expect(after).not.toBe(before)
   })
 
-  test('orders the site’s own Studies pages as the drawing numbers them', async () => {
+  test('orders the site’s own Studies pages as their table numbers them', async () => {
     expect(listed(await buildSidebar(pages), '/studies/'))
       .toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
   })

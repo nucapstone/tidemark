@@ -23,22 +23,21 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from shutil import copyfile
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.storage.releases  import Credit, Pack, Release
-from tidemark.storage.store     import Store
+from tidemark.citations.licenses import Licensing
+from tidemark.citations.schemas  import Bibliography
+from tidemark.storage.releases   import Credit, Pack, Release
+from tidemark.storage.store      import Store
 
-CREDIT = Credit(
-    cut      = "This tar holds what a test packed.",
-    producer = "The data are a test's own.",
-    quoted   = ("Use them freely.",),
-    source   = "a test",
-    terms    = "https://example.org/terms"
-)
+CREDIT = Credit(cut="This tar holds what a test packed.")
 """
 The credit every tar `tarred` writes carries, in place of its source's own.
 """
 
-CREDITS = CREDIT.text(Bibliography.shipped())
+CREDITS = CREDIT.text(
+    Pack.SWOT_EXPERT.asset,
+    Bibliography.shipped(),
+    Licensing.shipped()
+)
 """
 The text of `CREDIT`, which every tar `tarred` writes opens on.
 """
@@ -46,7 +45,8 @@ The text of `CREDIT`, which every tar `tarred` writes opens on.
 PIECED = (
     *(pack.asset for pack in Pack if pack is not Pack.SWOT_UNSMOOTHED),
     f"{Pack.SWOT_UNSMOOTHED.asset}.1",
-    f"{Pack.SWOT_UNSMOOTHED.asset}.2"
+    f"{Pack.SWOT_UNSMOOTHED.asset}.2",
+    Release.notice
 )
 """
 The files `tidemark pack` writes into `data/packs/` with the Unsmoothed tar

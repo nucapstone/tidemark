@@ -27,6 +27,12 @@ A sample counts toward a pass's height where it sits within `radius-m` of the ga
 
 Level 3 carries no surface type, since the editing that set its `quality_flag` already read it (§2.5), so that condition keeps every Level 3 sample, whereas the coast condition reads both levels alike, from the source AVISO builds the Level 3 land-sea mask from (§4.6.1.3), so a sweep of `min-coast-distance-m` reads one definition at both levels, while its default of zero keeps every Level 3 sample the editing kept. The `selection` table reports, for every gauge and each level holding a sample within the radius, the passes and the samples there, the share of them each condition removes, and the passes left with enough usable samples beside those the heights table reads from that level.
 
+<!-- tidemark-offer -->
+
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+
+<!-- /tidemark-offer -->
+
 ### Two Coastlines Compared
 
 The `coasts` table compares, at every gauge holding a Level 2 Unsmoothed sample within the radius, each sample's `coastline_distance` with the `distance_to_coast` the Level 2 file gives it, which the Expert file measures for the 2 km pixel holding the sample and signs negative on the land side, although JPL D-56407 describes it as zero over land (§4.1.5). Each row carries the median of the first less the second, the 90th percentile of that difference's absolute value, which reads a difference of either sign alike, and the share of the samples the two place on opposite sides of the coast, so a reader sees where the two coastlines disagree before the selection reads either.

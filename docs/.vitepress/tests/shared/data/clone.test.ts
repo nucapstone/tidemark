@@ -24,7 +24,7 @@ describe('the sides of the comparison', () => {
 
   it.each([
     ['catalog', 'gauge'], ['series', 'gauge'], ['passes', 'satellite'], ['schedule', 'satellite'],
-    ['ERDDAP', 'gauge'], ['CO-OPS', 'gauge'], ['Hohonu', 'gauge'], ['PO.DAAC', 'satellite']
+    ['ERDDAP', 'gauge'], ['CO-OPS', 'gauge'], ['USGS', 'gauge'], ['PO.DAAC', 'satellite']
   ])(
     'stands %s on the %s side',
     (key, side) => {
@@ -36,7 +36,7 @@ describe('what a service feeds', () => {
   it.each([
     { key: 'ERDDAP',  said: 'A fetch reads each gauge\'s series from it, and a rebuild of the station catalog reads it.' },
     { key: 'CO-OPS',  said: 'A fetch reads each gauge\'s series from it, and a rebuild of the station catalog reads it.' },
-    { key: 'Hohonu',  said: 'A rebuild of the station catalog reads it.' },
+    { key: 'USGS',    said: 'A fetch reads each gauge\'s series from it, and a rebuild of the station catalog reads it.' },
     { key: 'PO.DAAC', said: 'A fetch reads the SWOT passes from it.' },
     { key: 'AVISO',   said: 'A fetch reads the SWOT passes from it.' }
   ])('says what $key feeds as “$said”', ({ key, said }) => {

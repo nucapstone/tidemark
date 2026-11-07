@@ -11,10 +11,10 @@ from common.services     import (
     Answering,
     CAMP_ELLIS,
     coops_listing,
+    coops_sensors,
     coops_station,
     erddap_dataset,
     erddap_info,
-    hohonu_page,
     usgs_feature,
     vdatum_answer
 )
@@ -33,11 +33,11 @@ from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema,
 from tidemark.gauges.ranges  import Range
 from tidemark.gauges.schemas import (
     CoopsRoster,
+    CoopsSensors,
     CoopsStation,
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
-    HohonuStation,
     UsgsLocations
 )
 from tidemark.gauges.series     import ErddapSeries, UsgsSeries
@@ -107,6 +107,15 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     return point
 
 
+@fixture(autouse=True)
+def sensed(answering: Answering):
+    """
+    Answers each NOAA station's sensor listing a rebuild asks for with one
+    acoustic gauge.
+    """
+    answering(CoopsSensors, *(coops_sensors("Acoustic WL") for _ in range(2)))
+
+
 @fixture(scope="module")
 def reordered(catalog: Catalog) -> DataFrame:
     """
@@ -149,14 +158,6 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     satellite pass can be matched against a gauge, and that the row records
     the datum in the spelling `Datum` declares, or none.
     """
-    answering(
-        HohonuStation,
-        hohonu_page(
-            latitude  = 43.8943,
-            longitude = -69.8148,
-            sensors   = [{"sensor_type": "Radar"}]
-        )
-    )
     answering(ErddapVariables, erddap_info(datum=datum))
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
     built = Catalog.assembled()
@@ -175,52 +176,14 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
     """
     Asserts that a gauge the ERDDAP publishes and the shipped table has
     never carried joins the rebuilt table with every column no service
-    publishes left empty, and that the rebuild names it as mapping to no
-    Hohonu station.
+    publishes left empty, naming nothing about it.
     """
     answering(ErddapVariables, erddap_info())
     publishing(erddap_dataset("Hohonu_tide_Castine_ME", "Castine, ME"))
     built = Catalog.assembled()
 
-    assert cell(built.stations, "Hohonu_tide_Castine_ME", "hohonu") is None
-    assert built.notices == [
-        Notice(item="Hohonu_tide_Castine_ME", reason="no Hohonu station, sensor unread")
-    ]
-
-
-@mark.usefixtures("rostered", "shipped")
-def test_assembled_notices_a_gauge_the_two_services_place_apart(
-    answering  : Answering,
-    publishing : Callable
-):
-    """
-    Asserts that a gauge the dashboard places more than a thousandth of
-    a degree from where the ERDDAP does reports both positions, since the
-    comparison against a satellite pass rests on the gauge sitting where the
-    catalog says it does.
-    """
-    answering(HohonuStation, hohonu_page(latitude=43.8445, longitude=-69.6409))
-    answering(ErddapVariables, erddap_info())
-
-    publishing(
-        erddap_dataset(
-            identifier = "Hohonu_tide_Boothbay_Harbor_ME",
-            latitude   = 43.8423,
-            longitude  = -69.64,
-            title      = "Boothbay Harbor, ME"
-        )
-    )
-
-    assert Catalog.assembled().notices == [
-        Notice(
-            item   = "Hohonu_tide_Boothbay_Harbor_ME",
-            reason = "no sensor type from hohonu-169"
-        ),
-        Notice(
-            item   = "Hohonu_tide_Boothbay_Harbor_ME",
-            reason = "hohonu-169 places it at 43.8445,-69.6409, not 43.8423,-69.6400"
-        )
-    ]
+    assert cell(built.stations, "Hohonu_tide_Castine_ME", "sensor") is None
+    assert built.notices == []
 
 
 @mark.usefixtures("rostered")
@@ -267,10 +230,6 @@ def test_assembled_sets_aside_a_gauge_no_vendor_is_declared_for(
     assert built.undeclared == ["acme_tide_ME_X"]
     assert built.notices == [
         Notice(
-            item   = "Hohonu_tide_Castine_ME",
-            reason = "no Hohonu station, sensor unread"
-        ),
-        Notice(
             item   = "acme_tide_ME_X",
             reason = (
                 "opens on 'acme', which no vendor is declared under, so the table "
@@ -281,24 +240,30 @@ def test_assembled_sets_aside_a_gauge_no_vendor_is_declared_for(
 
 
 @mark.usefixtures("rostered", "shipped")
+@mark.parametrize(
+    "held",
+    [param("radar", id="sensor"), param(None, id="no-sensor")]
+)
 def test_assembled_reads_the_catalog_it_is_given(
     answering  : Answering,
+    held       : str | None,
     publishing : Callable
 ):
     """
     Asserts that a rebuild handed a catalog carries that catalog's supplied
-    columns forward rather than reading the shipped file again, which is the
-    path `tidemark catalog` takes when it compares the live answer against
-    the table it already read.
+    columns forward, the sensor type among them, rather than reading the
+    shipped file again, which is the path `tidemark catalog` takes when it
+    compares the live answer against the table it already read, and that it
+    names nothing about a gauge holding no sensor type.
     """
     answering(ErddapVariables, erddap_info())
-    answering(HohonuStation, hohonu_page(sensors=[{"sensor_type": "Radar"}]))
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
 
-    carried = Catalog(stations=one_station("Hohonu_tide_Bath_ME", hohonu="hohonu-999"))
+    carried = Catalog(stations=one_station("Hohonu_tide_Bath_ME", sensor=held))
     built   = Catalog.assembled(carried)
 
-    assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-999"
+    assert cell(built.stations, "Hohonu_tide_Bath_ME", "sensor") == held
+    assert built.notices == []
 
 
 @mark.usefixtures("shipped")
@@ -355,7 +320,6 @@ def test_assembled_reads_every_gauge_and_every_station_at_once(
         coops_station(identifier="8418150", name="Portland"),
         coops_station(name="Wells", removed="2022-08-03 00:00:00")
     )
-    answering(HohonuStation, hohonu_page(latitude=43.8943, longitude=-69.8148))
     answering(ErddapVariables, erddap_info(), erddap_info())
     publishing(
         erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"),
@@ -378,13 +342,12 @@ def test_assembled_reconciles_every_service_into_one_table(
     publishing : Callable
 ):
     """
-    Asserts that a rebuild reads all three services, carries each gauge's
-    Hohonu station forward out of the shipped table, reads the sensor off
-    the dashboard, files the NOAA stations beside the low-cost gauges, each
-    on the datum its own table or attribute names, measures the NAVD 88
-    offset of the station whose table lists no NAVD 88 through VDatum where
-    no mark reaches it, and notices only the gauge whose sensor type it
-    could not read.
+    Asserts that a rebuild reads every service, carries each gauge's
+    supplied columns forward out of the shipped table, files the NOAA
+    stations beside the low-cost gauges, each on the datum its own table or
+    attribute names, measures the NAVD 88 offset of the station whose table
+    lists no NAVD 88 through VDatum where no mark reaches it, and raises
+    no notice.
     """
     answering(CoopsRoster, coops_listing(("8418150", "ME")))
     answering(
@@ -397,14 +360,6 @@ def test_assembled_reconciles_every_service_into_one_table(
             name       = "Portland"
         ),
         coops_station(name="Wells", removed="2022-08-03 00:00:00")
-    )
-    answering(
-        HohonuStation,
-        hohonu_page(
-            latitude  = 43.8943,
-            longitude = -69.8148,
-            sensors   = [{"sensor_type": "Ultrasonic"}]
-        )
     )
     answering(ErddapVariables, erddap_info(), erddap_info())
     publishing(
@@ -419,8 +374,6 @@ def test_assembled_reconciles_every_service_into_one_table(
     assert built.stations[KEY].to_list() == [
         "8419317", "Greenstream_tide_ME_BKS", "Hohonu_tide_Bath_ME", "NWLON_8418150"
     ]
-    assert cell(built.stations, "Hohonu_tide_Bath_ME", "sensor") == "ultrasonic"
-    assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-118"
     assert cell(built.stations, "8419317", "retired") == "2022-08-03"
     assert built.stations.select(KEY, "datum").rows() == [
         ("8419317", "navd"),
@@ -433,12 +386,40 @@ def test_assembled_reconciles_every_service_into_one_table(
         "navd88_offset_route",
         "vdatum_offset_m"
     ).rows() == [(-1.812, Route.VDATUM, -1.812)]
-    assert built.notices == [
-        Notice(
-            item   = "Greenstream_tide_ME_BKS",
-            reason = "no Hohonu station, sensor unread"
+    assert built.notices == []
+    assert cell(built.stations, "NWLON_8418150", "sensor") == "acoustic"
+
+
+@mark.parametrize(
+    "listed, sensor, notices",
+    [
+        param(["Tsunami WL", "Microwave WL"], "microwave", [], id="tsunami-first"),
+        param(
+            [],
+            None,
+            ["NWLON_8419317"],
+            id = "null"
         )
     ]
+)
+def test_read_coops_joins_the_listing_to_the_row(
+    answering : Answering,
+    listed    : list[str],
+    notices   : list[str],
+    sensor    : str | None
+):
+    """
+    Asserts that a NOAA station's row takes the instrument its sensor
+    listing names, and that a listing naming none raises a notice and leaves
+    the column empty.
+    """
+    answering(CoopsStation, coops_station())
+    answering(CoopsSensors, coops_sensors(*listed))
+
+    row, raised = Catalog.read_coops("8419317")
+
+    assert row["sensor"] == sensor
+    assert [notice.item for notice in raised] == notices
 
 
 @mark.usefixtures("shipped")
@@ -718,14 +699,14 @@ def test_the_positions_name_no_vendor_where_the_table_files_none():
 
 def test_the_positions_read_an_empty_or_blank_text_cell_and_no_datum_as_null():
     """
-    Asserts that an empty Hohonu station, a removal date holding only
-    spaces, and a datum the row leaves empty are each read as null in the
-    positions the site reads. The shipped table holds no such cell, so the
-    case builds its own.
+    Asserts that an empty USGS id, a removal date holding only spaces, and
+    a datum the row leaves empty are each read as null in the positions the
+    site reads. The shipped table holds no such cell, so the case builds
+    its own.
     """
-    [gauge] = Catalog(stations=one_station("x", hohonu="", retired="  ")).positions
+    [gauge] = Catalog(stations=one_station("x", retired="  ", usgs_id="")).positions
 
-    assert (gauge["datum"], gauge["hohonu"], gauge["retired"]) == (None, None, None)
+    assert (gauge["datum"], gauge["usgs_id"], gauge["retired"]) == (None, None, None)
 
 
 def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text(catalog: Catalog):
@@ -796,9 +777,8 @@ def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
 def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     """
     Asserts that the committed table still matches what the NERACOOS ERDDAP,
-    the CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data
-    API report today, which is what `tidemark catalog --check` runs by hand
-    before a release.
+    the CO-OPS metadata API, and the USGS Water Data API report today, which
+    is what `tidemark catalog --check` runs by hand before a release.
     """
     assert catalog.drift(Catalog.assembled()) == []
 

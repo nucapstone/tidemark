@@ -711,33 +711,15 @@ class ErddapSeries(Series):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("gmri2026",),
-        cut   = (
+        cut = (
             "This tar holds the water levels Tidemark's fetch kept for each gauge "
             "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
             "requested from it."
-        ),
-        producer = (
-            "Each dataset names the Gulf of Maine Research Institute (GMRI) or Brown "
-            "University as its institution and declares the license quoted below on "
-            "its own page, as the Bath gauge's dataset does, and NERACOOS serves them "
-            "through its ERDDAP."
-        ),
-        quoted = (
-            "The data may be used and redistributed for free but is not intended for "
-            "legal use, since it may contain inaccuracies. Neither the data "
-            "Contributor, ERD, NOAA, nor the United States Government, nor any of "
-            "their employees or contractors, makes any warranty, express or implied, "
-            "including warranties of merchantability and fitness for a particular "
-            "purpose, or assumes any legal liability for the accuracy, completeness, "
-            "or usefulness, of this information.",
-        ),
-        source = "the NERACOOS ERDDAP",
-        terms  = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
+        )
     )
     """
-    The `license` attribute every gauge's dataset declares alike, beside
-    the institution each names.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     pack: ClassVar[Pack] = Pack.ERDDAP
@@ -1016,32 +998,16 @@ class CoopsSeries(RequestedSeries):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("coops2026",),
-        cut   = (
+        cut = (
             "This tar holds the water levels Tidemark's fetch kept for each NOAA "
             "station, a month to a file on the station datum, beside the verified "
             "monthly means the station records, as `tidemark fetch gauges` requested "
             "them from the CO-OPS Data API."
-        ),
-        producer = (
-            "The data are NOAA's, produced by the National Ocean Service's Center for "
-            "Operational Oceanographic Products and Services (CO-OPS)."
-        ),
-        quoted = (
-            "NOS requests that attribution be given whenever NOS material is "
-            "reproduced and re-disseminated.",
-            "These raw data have not been subjected to the National Ocean Service's "
-            "quality control or quality assurance procedures and do not meet the "
-            "criteria and standards of official National Ocean Service data. They "
-            "are released for limited public use as preliminary data to be used only "
-            "with appropriate caution."
-        ),
-        source = "NOAA CO-OPS",
-        terms  = "https://tidesandcurrents.noaa.gov/disclaimers.html"
+        )
     )
     """
-    NOS's request for attribution of re-disseminated data, beside CO-OPS's
-    caution on raw data, which covers each preliminary reading a month holds.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     means_name: ClassVar[str] = "means.parquet"
@@ -1376,36 +1342,15 @@ class UsgsSeries(RequestedSeries):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("usgs1994",),
-        cut   = (
+        cut = (
             "This tar holds the gage heights Tidemark's fetch kept for each USGS "
             "gauge, beside each one's elevation above NAVD 88, in the ranges `tidemark "
             "fetch gauges` requested from the USGS Water Data API."
-        ),
-        producer = (
-            "The data are produced by the U.S. Geological Survey (USGS), whose "
-            "provisional data statement at "
-            "<https://waterdata.usgs.gov/provisional-data-statement/> opens: "
-            '"This information is preliminary or provisional and is subject to '
-            'revision."'
-        ),
-        quoted = (
-            "USGS-authored or produced data and information are considered to be "
-            "in the U.S. Public Domain.",
-            "When using information from USGS information products, publications, "
-            "or websites, we ask that proper credit be given."
-        ),
-        source = "the USGS Water Data API",
-        terms  = (
-            "https://www.usgs.gov/information-policies-and-instructions/"
-            "copyrights-and-credits"
         )
     )
     """
-    USGS's statement that its data are in the public domain and its request
-    for credit, both from its copyrights and credits page, beside the opening
-    of its provisional data statement, which covers each reading USGS has yet
-    to approve.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     pack: ClassVar[Pack] = Pack.USGS

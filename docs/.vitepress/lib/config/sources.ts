@@ -25,8 +25,8 @@ const SAID: Readonly<Record<Focus, Pick<Source, 'says' | 'title'>>> = {
   }
 }
 /**
- * The four sources in the order the drawing numbers its pips, so the number
- * beside a page and the number on the figure are one fact.
+ * The four sources in the order the table on The Four Error Sources numbers
+ * them, so the number beside a page and the number in that table are one fact.
  */
 export const SOURCES: readonly Source[] = FOCUSES.map((focus, index) => Object.assign({
   file   : sectionPage('studies', focus),

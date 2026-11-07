@@ -48,11 +48,6 @@ const CARDS = {
  */
 export const RENDERED = path.join('lib', 'rendered')
 /**
- * The key what a spread into a registry reaches stands under, which every key
- * the spread writes takes, since the registry names none of them.
- */
-const SPREAD = '...'
-/**
  * Every file a scan reads, by its id, meaning each TypeScript or TSX module and
  * JSON file a relative import names, whereas a package, a virtual module, and
  * an asset or a query Vite resolves are left for the site's own build.
@@ -193,8 +188,7 @@ async function reaching(context: PluginContext, id: string, name: string, seen: 
 
 /**
  * The modules the value under each key of the object literal `table` reaches,
- * in the module `id`, where what a spread into the literal reaches stands under
- * `SPREAD` for every key the spread writes, which the literal names nowhere.
+ * in the module `id`.
  */
 async function registered(context: PluginContext, id: string, table: string): Promise<Record<string, string[]>> {
   const declaration = statements(context.getModuleInfo(id)!)
@@ -204,10 +198,9 @@ async function registered(context: PluginContext, id: string, table: string): Pr
   while (literal && literal.type !== 'ObjectExpression') literal = literal.expression as Node | undefined
   if (!literal) throw new Error(`no object literal named ${table} in ${id}`)
   return Object.fromEntries(await Promise.all((literal.properties as Node[]).map(async property => {
-    const key   = property.key as Node | undefined
-    const value = property.type === 'Property' ? property.value : property.argument
-    return [property.type === 'Property' ? (key!.name ?? key!.value) as string : SPREAD, [...new Set((await Promise.all(
-      [...bindings(value)].map(each => reaching(context, id, each, new Set())))).flat())]]
+    const key = property.key as Node
+    return [(key.name ?? key.value) as string, [...new Set((await Promise.all(
+      [...bindings(property.value)].map(each => reaching(context, id, each, new Set())))).flat())]]
   })))
 }
 
@@ -254,15 +247,13 @@ export async function scanned(site: string): Promise<Scanned> {
 }
 
 /**
- * The modules the value under a registry's key reaches, or what a spread into
- * its registry reaches where it names no such key.
+ * The modules the value under a registry's key reaches.
  */
-export const drawn = (scan: Scanned, key: string): readonly string[] => scan.reached[key] ?? scan.reached[SPREAD] ?? []
+export const drawn = (scan: Scanned, key: string): readonly string[] => scan.reached[key] ?? []
 
 /**
  * The data each registry's key reads, meaning every file of `DATA` the modules
- * its value reaches import, or a spread into its registry where it names no
- * such key, beside whether the modules drawing it set the
+ * its value reaches import, beside whether the modules drawing it set the
  * region's table beneath the visual through `everyValue`.
  *
  * Args:

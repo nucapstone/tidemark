@@ -53,7 +53,7 @@ const PARTS = tv({
       'col-span-full grid min-h-0 grid-cols-tray gap-12 overflow-hidden border-t border-rule bg-sunken px-14',
       'motion-safe:drawer-room'
     ],
-    tag  : 'flex items-start gap-6 text-14 leading-1.25 *:first:mt-1',
+    tag  : 'flex items-start gap-6 text-14/1.25 *:first:mt-1',
     tray : 'col-span-full grid motion-safe:drawer-tray'
   },
 

@@ -3,27 +3,34 @@ Pins the records a fetch of AVISO's SWOT Level 3 Unsmoothed product reads
 and keeps, covering which passes the THREDDS catalog listing keeps, the run
 of lines a pass keeps, each answer cut short being sent again, what a part
 holds as the product stores it, the samples a part holds, the seed of each
-pass a release carries, and what `tidemark fetch swot l3` prints.
+pass a release carries, what `tidemark fetch swot l3` prints, and what the
+pipeline adds to each part ahead of a release.
 """
 
 from collections.abc      import Iterator, Sequence
 from common.cli           import invoke
-from common.granules      import aviso_path, fetched, kin, ledger, listed, whole
+from common.coast         import coasted
+from common.granules      import aviso_path, fetched, kin, ledger, level3, listed, whole
 from common.releases      import Releasing, tarred
 from common.samples       import traced
 from common.services      import Answered, Answering
 from concurrent.futures   import ThreadPoolExecutor
 from contextlib           import AbstractContextManager, nullcontext
 from datetime             import UTC, datetime
-from numpy                import arange, array, asarray, full, int32, repeat, tile, uint8
+from filecmp              import cmp
+from netCDF4              import Dataset as File
+from numpy                import arange, array, asarray, full, int32, isnan, nan, ndarray, repeat, tile, uint8
+from numpy.testing        import assert_array_equal
 from pathlib              import Path
-from polars               import read_parquet
+from polars               import DataFrame, read_parquet
+from polars.testing       import assert_frame_equal
 from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
 from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
 from re            import findall
 from requests      import ConnectionError as Unreachable, HTTPError
+from shutil        import copy
 from tenacity      import wait
 from threading     import Barrier, Event, current_thread, main_thread
 from time_machine  import TimeMachineFixture
@@ -34,15 +41,15 @@ from xarray        import Dataset, open_dataset
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.geodesy.coast      import Coastline
 from tidemark.pipeline.config    import Level, Variant
-from tidemark.storage.releases   import Credit, Pack
+from tidemark.storage.releases   import Credit, Pack, Release
 from tidemark.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.exceptions    import Truncated
-from tidemark.swot.frames        import SampleSchema
+from tidemark.swot.frames        import RESTORED, SampleSchema
 from tidemark.swot.samples       import Footer, Samples, Sampling
 from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Reach, Subset, Window
+from tidemark.swot.schemas       import Parts, Reach, Subset, Window
 
 GAUGE = (43.65, -70.25)
 
@@ -163,7 +170,8 @@ def remote(
     )
 
     for name in (
-        "calibration", "dac", "internal_tide", "mss", "ocean_tide", "ssha_unfiltered"
+        "calibration", "dac", "internal_tide", "mss",
+        "ocean_tide", "ssha_unedited", "ssha_unfiltered"
     ):
         dataset[name] = BaseType(
             name,
@@ -341,48 +349,24 @@ def test_the_box_holds_every_sample_within_reach(
     assert len(window.lines) * len(window.pixels[""]) < near.size / 2
 
 
-def test_the_box_reads_the_middle_pixel_and_then_the_lines_it_finds_alone(
-    monkeypatch : MonkeyPatch,
-    reach       : Reach,
-    served      : dict[str, DatasetType]
+def test_a_part_holding_some_of_the_additions_reads_as_plain(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
 ):
     """
-    Asserts that the lines and the pixels a pass keeps are found from one
-    request for the position of the middle pixel on every eighth line, and
-    then one for every eighth pixel on a small share of those lines alone,
-    on a pass of 700 lines running north over the gauge.
+    Asserts that a part holding only some of what `added` names reads as
+    plain, and one holding all of them does not.
     """
-    found                 = AvisoPass.named(aviso_path(52, 270))
-    served[found.address] = remote(
-        latitudes = list(40.0 + 0.01 * arange(700)),
-        longitude = -70.37,
-        pixels    = 24
-    )
-    asked     = []
-    requested = AvisoPass.requested
+    with File(derivable, "a") as part:
+        part.createVariable(next(iter(AvisoSubset.added)), "f4")
 
-    def recorded(
-        self    : AvisoPass,
-        clauses : list[str],
-        remote  : DatasetType
-    ) -> DatasetType:
-        """
-        Records the clauses each request names before sending it.
-        """
-        asked.append(clauses)
+        assert AvisoSubset.plain(part)
 
-        return requested(self, clauses, remote)
+    AvisoSubset(reach=reach).derived(shore, level3(derivable.with_name("whole.nc")))
 
-    monkeypatch.setattr(AvisoPass, "requested", recorded)
-    found.boxed(reach, served[found.address])
-    (first, second) = (
-        [findall(r"\[(\d+):(\d+):(\d+)\]", clause) for clause in clauses]
-        for clauses in asked
-    )
-
-    assert first == [[("0", "8", "696"), ("12", "1", "12")]] * 2
-    assert second[0][1] == ("0", "8", "16")
-    assert len(range(*map(int, second[0][0][::2]))) < 700 / 5
+    with File(derivable.with_name("whole.nc")) as part:
+        assert not AvisoSubset.plain(part)
 
 
 @mark.usefixtures("served")
@@ -899,93 +883,50 @@ def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     assert read_parquet(Samples.over().tables).height == 9
 
 
-def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
-    monkeypatch: MonkeyPatch
+def test_a_part_is_added_to_again_only_for_another_coastline(
+    data     : Store,
+    reach    : Reach,
+    tmp_path : Path
 ):
     """
-    Asserts that the listing keeps only the passes on the tracks it is
-    given, leaves out the daily orbit, whose pass numbers name other tracks,
-    a catalog that is not a cycle's, and a dataset that is not a NetCDF
-    file, and takes a pass's `reproc` file over its `forward` file.
+    Asserts that a part lacking what `added` names, or read against another
+    coastline, is listed to add to, and one read against this one is not.
     """
-    answers = {
-        "forward": catalog(
-            "cycle_052/catalog.xml",
-            "cycle_577/catalog.xml",
-            "latest/catalog.xml"
-        ),
+    subset = AvisoSubset(reach=reach)
+    subset.prepare()
+    level3(subset.directory / "pass.nc")
+    coastline = coasted()
 
-        "forward/cycle_052": catalog(
-            datasets = (
-                aviso_path(52, 270),
-                aviso_path(52, 313),
-                aviso_path(52, 99),
-                aviso_path(52, 270).replace(".nc", ".nc.md5")
-            )
-        ),
+    assert subset.underived(coastline) == [subset.directory / "pass.nc"]
 
-        "forward/cycle_577" : catalog(datasets=(aviso_path(577, 270),)),
-        "reproc"            : catalog("cycle_052/catalog.xml"),
-        "reproc/cycle_052"  : catalog(datasets=(aviso_path(52, 313, "reproc"),))
-    }
-    monkeypatch.setattr(
-        AvisoPass,
-        "answered",
-        classmethod(
-            lambda cls, url: answers[url.split(f"{cls.folder}/")[1].rsplit("/", 1)[0]]
-        )
-    )
+    subset.derived(coastline, subset.directory / "pass.nc")
 
-    listing = AvisoPass.listed([270, 313])
+    assert subset.underived(coastline) == []
 
-    assert [(p.cycle_number, p.pass_number, p.stream) for p in listing] == [
-        (52, 270, "forward"),
-        (52, 313, "reproc")
-    ]
+    other = coasted(((-70.0, 45.0), (-70.0, 44.0)))
+
+    assert subset.underived(other) == [subset.directory / "pass.nc"]
 
 
-def test_the_listing_reads_every_catalog_of_a_level_at_once(
-    monkeypatch : MonkeyPatch,
-    pools       : Mock
-):
+def test_a_part_keeps_every_term_and_flag_the_comparisons_weigh(reach: Reach):
     """
-    Asserts that the listing reads the catalog of both directories at once,
-    and then the catalog of every cycle they list at once, each on a pool of
-    one thread for each catalog, so no catalog waits on another.
+    Asserts that each part keeps each term a Level 3 height restores, the
+    quality flag, the calibration, the cross-track distance, and the anomaly
+    no flag has edited, which the choice of corrections, the tuning of a
+    height, and a sweep of the flag from no flags each read, and that a read
+    decodes every one of them but the last.
     """
-    cycles  = ("forward/cycle_052", "forward/cycle_053", "reproc/cycle_052")
-    meeting = Barrier(len(cycles), timeout=5)
-    opening = Barrier(2, timeout=5)
-    answers = {
-        "forward" : catalog("cycle_052/catalog.xml", "cycle_053/catalog.xml"),
-        "reproc"  : catalog("cycle_052/catalog.xml")
-    }
+    subset = AvisoSubset(reach=reach)
 
-    def answered(cls: type[AvisoPass], url: str) -> Answered:
-        """
-        Answers each directory's catalog only once both directories' have
-        been asked for, and each cycle's only once every cycle's has.
-        """
-        folder = url.split(f"{cls.folder}/")[1].rsplit("/", 1)[0]
-
-        if folder in answers:
-            opening.wait()
-
-            return answers[folder]
-
-        meeting.wait()
-
-        return catalog(
-            datasets = (aviso_path(int(folder[-3:]), 270, folder.split("/")[0]),)
-        )
-
-    monkeypatch.setattr(AvisoPass, "answered", classmethod(answered))
-
-    assert [(p.cycle_number, p.stream) for p in AvisoPass.listed([270])] == [
-        (52, "reproc"),
-        (53, "forward")
-    ]
-    assert pools.call_args_list == [call(2), call(len(cycles))]
+    assert {
+        *RESTORED,
+        "calibration",
+        "cross_track_distance",
+        "quality_flag",
+        "ssha_unedited",
+        "ssha_unfiltered"
+    } <= {*subset.variables}
+    assert {*subset.variables} - {*subset.stored} == {"ssha_unedited"}
 
 
 @mark.usefixtures("catalogued", "shore")
@@ -1102,15 +1043,27 @@ def test_the_fetch_requests_as_many_passes_at_once_as_threads_names(
     assert pools.call_args_list == [call(3)]
 
 
-def test_the_manifest_records_the_global_attributes_each_part_keeps(reach: Reach):
+def test_a_part_of_no_lines_gains_each_variable_empty(
+    reach    : Reach,
+    served   : dict[str, DatasetType],
+    shore    : Coastline,
+    tmp_path : Path
+):
     """
-    Asserts that the manifest of a Level 3 fetch records the global
-    attributes each part keeps beside its variables, so a part written
-    before another attribute joined them is fetched again.
+    Asserts that a part holding no line, which a pass within reach of no
+    gauge writes, still gains each variable, so no tar counts it as a copy.
     """
-    assert AvisoSubset(reach=reach).model_dump()["attributes"] == [
-        "cycle_number", "pass_number", "product_version", "temporality"
-    ]
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([10.0, 10.1])
+    empty                 = AvisoSubset.written(
+        found.subset(SampleSchema.stored(Level.L3), reach),
+        tmp_path / found.name
+    )
+
+    AvisoSubset(reach=reach).derived(shore, empty)
+
+    with File(empty) as part:
+        assert all(part[name].shape[0] == 0 for name in AvisoSubset.added)
 
 
 @mark.parametrize(
@@ -1144,12 +1097,29 @@ def test_a_reproc_file_revises_a_part_reading_forward(
     assert found.revises(part) == evidence
 
 
-def test_the_tracks_are_the_ones_the_schedule_covers():
+def test_a_part_states_its_modifications_producer_and_license(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
+):
     """
-    Asserts that the fetch keeps the pass numbers whose swath covers a gauge
-    in the pass schedule the package ships.
+    Asserts that a part names the statement of its modifications, its
+    producer, its license, and its coastline in global attributes, and that
+    the statement names each variable added, the declaration reading the
+    same.
     """
-    assert tracks() == sorted(Schedule.shipped().covering.to_list())
+    subset = AvisoSubset(reach=reach)
+    subset.derived(shore, derivable)
+    declared = subset.declared
+
+    with File(derivable) as part:
+        assert part.history == declared.modified
+        assert part.license == declared.terms
+        assert part.source == declared.producer
+        assert part.coastline_digest == Fingerprint.digest(shore.held())
+
+    for name in AvisoSubset.added:
+        assert f"`{name}`" in declared.modified
 
 
 @mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
@@ -1233,3 +1203,424 @@ def test_a_refresh_requests_every_pass_and_reads_no_release(
         refreshed = refreshed,
         samples   = 9
     ) in result.unwrapped
+
+
+@fixture
+def derivable(
+    reach     : Reach,
+    served    : dict[str, DatasetType],
+    tmp_path  : Path,
+    unstrided : None
+) -> Path:
+    """
+    Writes one part a fetch cuts of a pass crossing the reach around the
+    gauge, three lines of three pixels, with a line far past the reach.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.63, 43.65, 43.67])
+
+    return AvisoSubset.written(
+        found.subset(AvisoSubset(reach=reach).variables, reach),
+        tmp_path / found.name
+    )
+
+
+@mark.parametrize(
+    ("name", "value"),
+    [
+        param("correction", 4 * 0.1234, id="correction"),
+        param("height", 5 * 0.1234, id="height")
+    ]
+)
+def test_a_part_gains_each_sum_of_the_terms_it_holds(
+    derivable : Path,
+    name      : str,
+    reach     : Reach,
+    shore     : Coastline,
+    value     : float
+):
+    """
+    Asserts that `correction` adds the four terms a Level 3 height restores
+    and `height` adds `ssha_unfiltered` to them, in meters.
+    """
+    AvisoSubset(reach=reach).derived(shore, derivable)
+
+    with File(derivable) as part:
+        assert part[name].units == "m"
+        assert part[name][...].filled(nan) == approx(full((3, 3), value), rel=1e-6)
+
+
+@mark.usefixtures("unstrided")
+def test_a_part_gains_each_samples_distance_to_the_gauge_and_the_coast(
+    reach    : Reach,
+    served   : dict[str, DatasetType],
+    shore    : Coastline,
+    tmp_path : Path
+):
+    """
+    Asserts that `gauge_distance` reads what `Reach.distances` measures and
+    `coastline_distance` what `Coastline.measured` does, each in the shape
+    of the part, and that a corner of the window past the reach holds no
+    coast distance.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.65, 43.69], pixels=6)
+    derivable             = AvisoSubset.written(
+        found.subset(SampleSchema.stored(Level.L3), reach),
+        tmp_path / found.name
+    )
+    subset              = AvisoSubset(reach=reach)
+    before              = subset.decoded(["latitude", "longitude"], derivable)
+    latitude, longitude = before["latitude"].values, before["longitude"].values
+    gauges              = reach.distances(latitude, longitude)
+    within              = gauges <= reach.meters
+
+    subset.derived(shore, derivable)
+
+    with File(derivable) as part:
+        added = part["gauge_distance"][...].filled(nan)
+        coast = part["coastline_distance"][...].filled(nan)
+
+    measured = shore.measured(
+        DataFrame(
+            {
+                "latitude"  : latitude[within],
+                "longitude" : Reach.centered(longitude[within])
+            }
+        )
+    )["coastline_distance"].to_numpy()
+
+    assert within.any() and not within.all()
+    assert added == approx(gauges, nan_ok=True, rel=1e-6)
+    assert coast[within] == approx(measured, rel=1e-6)
+    assert isnan(coast[~within]).all()
+
+
+def test_a_part_stating_another_wording_of_the_modifications_is_added_to_again(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    reach       : Reach
+):
+    """
+    Asserts that a part whose `history` reads otherwise than the statement
+    `licenses.toml` declares is listed to add to, and takes that statement
+    once added to again, so a tar's parts and its `CREDITS.md` read the
+    same.
+    """
+    subset = AvisoSubset(reach=reach)
+    subset.prepare()
+    part      = level3(subset.directory / "pass.nc")
+    coastline = coasted()
+    subset.derived(coastline, part)
+
+    monkeypatch.setattr(
+        AvisoSubset,
+        "declared",
+        subset.declared.model_copy(update={"modified": "Another wording."})
+    )
+    reworded = AvisoSubset(reach=reach)
+
+    assert reworded.underived(coastline) == [part]
+
+    reworded.derived(coastline, part)
+
+    assert reworded.underived(coastline) == []
+
+    with File(part) as read:
+        assert read.history == "Another wording."
+
+
+def test_a_part_stays_as_it_stood_where_the_additions_fail_to_write(
+    derivable   : Path,
+    monkeypatch : MonkeyPatch,
+    reach       : Reach,
+    shore       : Coastline,
+    tmp_path    : Path
+):
+    """
+    Asserts that a part whose additions fail partway through the writing
+    stays byte for byte as it stood, beside no copy, so a part never holds
+    some of them alone.
+    """
+
+    def failing(dataset: Dataset, path: Path, **given: object):
+        """
+        Writes the first variable of `dataset` to `path` and then fails.
+        """
+        with File(path, "a") as part:
+            part.createVariable(next(iter(dataset)), "f4")
+
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Dataset, "to_netcdf", failing)
+
+    held = tmp_path / "held.nc"
+
+    copy(derivable, held)
+
+    with raises(OSError, match="disk full"):
+        AvisoSubset(reach=reach).derived(shore, derivable)
+
+    assert cmp(derivable, held, shallow=False)
+    assert not list(derivable.parent.glob(".deriving-*"))
+
+
+def test_a_tar_names_every_part_a_fetch_cut(tmp_path: Path):
+    """
+    Asserts that `unmodified` names each part lacking what `added` names,
+    rather than stopping at the first.
+    """
+    folder = tmp_path / "root" / "swot"
+    folder.mkdir(parents=True)
+
+    assert AvisoSubset.unmodified(
+        Pack.SWOT_L3_UNSMOOTHED.write(
+            [level3(folder / "a.nc"), level3(folder / "b.nc")],
+            credits   = "credits",
+            directory = tmp_path / "packs",
+            root      = tmp_path / "root"
+        )
+    ) == ["swot/a.nc", "swot/b.nc"]
+
+
+def test_adding_to_a_part_leaves_every_value_and_sample_it_held(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
+):
+    """
+    Asserts that what the pipeline adds leaves each variable a fetch kept
+    holding the numbers it stored, so the samples a table reads from the
+    part read the same, and that the global attributes a read takes stay.
+    """
+    subset = AvisoSubset(reach=reach)
+
+    def stored() -> dict[str, ndarray]:
+        """
+        Reads each variable the part keeps as the numbers it stores.
+        """
+        with Parts.opened(derivable) as part:
+            return {name: part[name][...] for name in subset.variables}
+
+    held = stored()
+    cut  = derivable.copy(derivable.with_name(f"cut-{derivable.name}"))
+
+    subset.derived(shore, derivable)
+
+    for name, values in stored().items():
+        assert_array_equal(values, held[name])
+
+    assert_frame_equal(subset.read(derivable), subset.read(cut))
+    assert not list(derivable.parent.glob(".deriving-*"))
+
+
+def test_each_addition_is_a_compressed_32_bit_float_stating_what_it_holds(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
+):
+    """
+    Asserts that each variable `added` names is written as a 32-bit float
+    under deflate and the byte shuffle, in meters, beside its `long_name`,
+    and that the `long_name` of `height` states it stops ahead of the load
+    tide.
+    """
+    AvisoSubset(reach=reach).derived(shore, derivable)
+
+    with File(derivable) as part:
+        for name, stated in AvisoSubset.added.items():
+            variable = part[name]
+
+            assert (variable.dtype, variable.long_name, variable.units) == (
+                "f4", stated, "m"
+            )
+            assert variable.filters() | {"complevel": 4} == variable.filters()
+            assert variable.filters()["zlib"] and variable.filters()["shuffle"]
+
+        assert "ahead of taking out the load tide" in part["height"].long_name
+
+
+@mark.parametrize(
+    "pieces",
+    [param(False, id="whole"), param(True, id="in-pieces")]
+)
+def test_a_tar_is_read_for_any_part_a_fetch_cut(
+    monkeypatch : MonkeyPatch,
+    pieces      : bool,
+    shore       : Coastline,
+    tmp_path    : Path
+):
+    """
+    Asserts that `unmodified` names only the part lacking what `added`
+    names, reading a tar whole or across the pieces `Pack.write` numbers.
+    """
+    root   = tmp_path / "root"
+    folder = root / "swot"
+    folder.mkdir(parents=True)
+    plain, added = level3(folder / "a.nc"), level3(folder / "b.nc")
+    AvisoSubset(reach=Reach(gauges=(GAUGE,), meters=5000)).derived(shore, added)
+
+    if pieces:
+        monkeypatch.setattr(Release, "largest", 64)
+
+    paths = Pack.SWOT_L3_UNSMOOTHED.write(
+        [plain, added],
+        credits   = "credits",
+        directory = tmp_path / "packs",
+        root      = root
+    )
+
+    assert bool(paths[1:]) is pieces
+    assert AvisoSubset.unmodified(paths) == ["swot/a.nc"]
+
+
+def test_the_box_reads_the_middle_pixel_and_then_the_lines_it_finds_alone(
+    monkeypatch : MonkeyPatch,
+    reach       : Reach,
+    served      : dict[str, DatasetType]
+):
+    """
+    Asserts that the lines and the pixels a pass keeps are found from one
+    request for the position of the middle pixel on every eighth line, and
+    then one for every eighth pixel on a small share of those lines alone,
+    on a pass of 700 lines running north over the gauge.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote(
+        latitudes = list(40.0 + 0.01 * arange(700)),
+        longitude = -70.37,
+        pixels    = 24
+    )
+    asked     = []
+    requested = AvisoPass.requested
+
+    def recorded(
+        self    : AvisoPass,
+        clauses : list[str],
+        remote  : DatasetType
+    ) -> DatasetType:
+        """
+        Records the clauses each request names before sending it.
+        """
+        asked.append(clauses)
+
+        return requested(self, clauses, remote)
+
+    monkeypatch.setattr(AvisoPass, "requested", recorded)
+    found.boxed(reach, served[found.address])
+    (first, second) = (
+        [findall(r"\[(\d+):(\d+):(\d+)\]", clause) for clause in clauses]
+        for clauses in asked
+    )
+
+    assert first == [[("0", "8", "696"), ("12", "1", "12")]] * 2
+    assert second[0][1] == ("0", "8", "16")
+    assert len(range(*map(int, second[0][0][::2]))) < 700 / 5
+
+
+def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the listing keeps only the passes on the tracks it is
+    given, leaves out the daily orbit, whose pass numbers name other tracks,
+    a catalog that is not a cycle's, and a dataset that is not a NetCDF
+    file, and takes a pass's `reproc` file over its `forward` file.
+    """
+    answers = {
+        "forward": catalog(
+            "cycle_052/catalog.xml",
+            "cycle_577/catalog.xml",
+            "latest/catalog.xml"
+        ),
+
+        "forward/cycle_052": catalog(
+            datasets = (
+                aviso_path(52, 270),
+                aviso_path(52, 313),
+                aviso_path(52, 99),
+                aviso_path(52, 270).replace(".nc", ".nc.md5")
+            )
+        ),
+
+        "forward/cycle_577" : catalog(datasets=(aviso_path(577, 270),)),
+        "reproc"            : catalog("cycle_052/catalog.xml"),
+        "reproc/cycle_052"  : catalog(datasets=(aviso_path(52, 313, "reproc"),))
+    }
+    monkeypatch.setattr(
+        AvisoPass,
+        "answered",
+        classmethod(
+            lambda cls, url: answers[url.split(f"{cls.folder}/")[1].rsplit("/", 1)[0]]
+        )
+    )
+
+    listing = AvisoPass.listed([270, 313])
+
+    assert [(p.cycle_number, p.pass_number, p.stream) for p in listing] == [
+        (52, 270, "forward"),
+        (52, 313, "reproc")
+    ]
+
+
+def test_the_listing_reads_every_catalog_of_a_level_at_once(
+    monkeypatch : MonkeyPatch,
+    pools       : Mock
+):
+    """
+    Asserts that the listing reads the catalog of both directories at once,
+    and then the catalog of every cycle they list at once, each on a pool of
+    one thread for each catalog, so no catalog waits on another.
+    """
+    cycles  = ("forward/cycle_052", "forward/cycle_053", "reproc/cycle_052")
+    meeting = Barrier(len(cycles), timeout=5)
+    opening = Barrier(2, timeout=5)
+    answers = {
+        "forward" : catalog("cycle_052/catalog.xml", "cycle_053/catalog.xml"),
+        "reproc"  : catalog("cycle_052/catalog.xml")
+    }
+
+    def answered(cls: type[AvisoPass], url: str) -> Answered:
+        """
+        Answers each directory's catalog only once both directories' have
+        been asked for, and each cycle's only once every cycle's has.
+        """
+        folder = url.split(f"{cls.folder}/")[1].rsplit("/", 1)[0]
+
+        if folder in answers:
+            opening.wait()
+
+            return answers[folder]
+
+        meeting.wait()
+
+        return catalog(
+            datasets = (aviso_path(int(folder[-3:]), 270, folder.split("/")[0]),)
+        )
+
+    monkeypatch.setattr(AvisoPass, "answered", classmethod(answered))
+
+    assert [(p.cycle_number, p.stream) for p in AvisoPass.listed([270])] == [
+        (52, "reproc"),
+        (53, "forward")
+    ]
+    assert pools.call_args_list == [call(2), call(len(cycles))]
+
+
+def test_the_manifest_records_the_global_attributes_each_part_keeps(reach: Reach):
+    """
+    Asserts that the manifest of a Level 3 fetch records the global
+    attributes each part keeps beside its variables, so a part written
+    before another attribute joined them is fetched again.
+    """
+    assert AvisoSubset(reach=reach).model_dump()["attributes"] == [
+        "cycle_number", "pass_number", "product_version", "temporality"
+    ]
+
+
+def test_the_tracks_are_the_ones_the_schedule_covers():
+    """
+    Asserts that the fetch keeps the pass numbers whose swath covers a gauge
+    in the pass schedule the package ships.
+    """
+    assert tracks() == sorted(Schedule.shipped().covering.to_list())

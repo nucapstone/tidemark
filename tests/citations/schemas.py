@@ -348,7 +348,6 @@ def test_the_check_resolves_each_entry_carrying_a_doi_or_those_named(
         ),
         param(
             {
-                "addendum"  : "Credit: NOAA.",
                 "doi"       : "10.1000/levels",
                 "publisher" : "NOAA",
                 "url"       : "",
@@ -356,7 +355,7 @@ def test_the_check_resolves_each_entry_carrying_a_doi_or_those_named(
             },
             '[^noaa2024]: NOAA CO-OPS 2026. "Water Levels." Version 3. *NOAA*. '
             "<https://doi.org/10.1000/levels>.",
-            id = "doi-version-publisher-acknowledgment-left-out"
+            id = "doi-version-publisher"
         ),
         param(
             {"author": "{U.S. Census Bureau} and {Brown University}"},
@@ -382,70 +381,6 @@ def test_each_form_of_data_product_takes_the_definition_citing_a_study_sets_out(
     read = bibliography(dataset(**fields), tmp_path)
 
     assert (read.datasets["noaa2024"].definition, read.studies) == (cited, {})
-
-
-@mark.parametrize(
-    ("text", "credited"),
-    [
-        param(
-            dataset(addendum="Credit: NOAA."),
-            [
-                'NOAA CO-OPS 2026. "Water Levels." <https://example.org/api>.',
-                "Credit: NOAA."
-            ],
-            id = "product-with-acknowledgment"
-        ),
-        param(
-            dataset(),
-            ['NOAA CO-OPS 2026. "Water Levels." <https://example.org/api>.'],
-            id = "product-without"
-        ),
-        param(
-            entry("Smith, Anna").replace("smith2024", "noaa2024"),
-            [
-                'Smith 2024. "Tides Along a Coast." *Ocean Science* 4: 1–9. '
-                "<https://doi.org/10.1000/example>"
-            ],
-            id = "study"
-        )
-    ]
-)
-def test_a_credits_file_sets_each_entry_s_acknowledgment_beneath_its_citation(
-    credited : list[str],
-    text     : str,
-    tmp_path : Path
-):
-    """
-    Asserts that `credited` lists an entry's citation, followed by the
-    acknowledgment its publisher's terms ask for where the entry holds one,
-    a study and a data product holding none giving the citation alone.
-    """
-    assert bibliography(text, tmp_path).entries["noaa2024"].credited == credited
-
-
-def test_the_credits_list_each_acknowledgment_once_in_the_order_of_its_key(
-    tmp_path: Path
-):
-    """
-    Asserts that `credits` writes one item for each data product holding an
-    acknowledgment, in the order of its key, naming the product by its short
-    name beside the marker citing it ahead of the acknowledgment in italics,
-    and leaves out a product holding none and every study.
-    """
-    text = (
-        dataset(addendum="Credit: NOAA.")
-        + dataset(addendum="Credit: USGS.", shorthand="USGS").replace(
-            "noaa2024",
-            "aaa2024"
-        )
-        + dataset().replace("noaa2024", "zzz2024")
-        + entry("Smith, Anna")
-    )
-
-    assert bibliography(text, tmp_path).credits == (
-        "- **USGS**[^aaa2024], *Credit: USGS.*\n"
-        "- **NOAA CO-OPS**[^noaa2024], *Credit: NOAA.*"
-    )
 
 
 @mark.parametrize(

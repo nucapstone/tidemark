@@ -13,9 +13,6 @@ const SWATCH: svg.Box = [0, 0, 30, 32]
 const called = (length: paint.Length): string =>
   svg.el('g', { class: paint.tone(length) }, dimension({ from: 31, line: 'dotted', to: 1, x: 15 }))
 
-const scaledAbout = ([x, y]: svg.Point, share: number): string =>
-  `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})`
-
 /**
  * A gradient running down `span`, each step an offset along it beside how much
  * of the mark's color shows there.
@@ -203,51 +200,23 @@ export function key(mark: Swatch): string {
 }
 
 /**
- * A number beside the mark it names, on its own paper so no stroke runs under
- * the digit.
- *
- * Args:
- *   number : Which source the number stands for.
- *   at     : Where the number sits.
- *   to     : The mark its leader runs to.
- *   share  : How much of the whole plate the drawing shows, which the number
- *     takes as its own scale, so it reads the same size in a detail cut close
- *     as it does in the scene that detail came from. The face inside that
- *     scale is a group of its own, which the page grows about its center where
- *     the plate is drawn too small to read the digit.
- */
-export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): string {
-  return svg.el('g', { class: 'tr-pip' }, [
-    ...(['lead-edge', 'lead'] as const).flatMap(mark => [
-      svg.el('line', { class: paint.of(mark), x1: at[0], x2: to[0], y1: at[1], y2: to[1] }),
-      svg.circle(to, 1.25 * share, { class: paint.of(mark) })
-    ]),
-    svg.el('g', { transform: scaledAbout(at, share) }, [
-      svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
-    ])
-  ])
-}
-
-/**
  * The two swaths the satellite reads through, opening from just under the craft
  * onto the water with the gap at nadir between them, and the strip each one
  * lands on.
  *
  * Args:
- *   at    : Where the craft sits, which the beam leaves a fixed drop below.
- *   limit : The furthest a swath reaches, for a shore that cuts one short.
+ *   at : Where the craft sits, which the beam leaves a fixed drop below.
  */
 export function swath(
-  at    : svg.Point,
-  sea   : (x: number) => number,
-  spec  : schemas.Swath,
-  limit : number = Infinity
+  at   : svg.Point,
+  sea  : (x: number) => number,
+  spec : schemas.Swath
 ): string[] {
   const [apex, rise] = at
   const crown        = rise + CROWN
   return [
     svg.el('defs', {}, [beamWash(crown, sea(apex))]),
-    ...swaths(apex, crown, spec, sea, limit).flatMap(({ edge, wedge }) => [
+    ...swaths(apex, crown, spec, sea).flatMap(({ edge, wedge }) => [
       svg.el('path', { class: paint.of('swath'), d: wedge, fill: paint.filled('beam') }),
       svg.el('path', { class: paint.of('footprint'), d: svg.trail(edge) })
     ])
@@ -261,19 +230,17 @@ export function swath(
  *
  * Args:
  *   crown : The height the beam leaves, a fixed drop under the craft.
- *   limit : The furthest a swath reaches, for a shore that cuts one short.
  */
 export function swaths(
   apex  : number,
   crown : number,
   spec  : schemas.Swath,
-  sea   : (x: number) => number,
-  limit : number = Infinity
+  sea   : (x: number) => number
 ): { edge: svg.Point[], wedge: string }[] {
   const { nadir, reach } = spec
   const spans            = [
     [-1, apex - nadir - reach, apex - nadir],
-    [1, apex + nadir, Math.min(apex + nadir + reach, limit)]
+    [1, apex + nadir, apex + nadir + reach]
   ] as const
   return spans.map(([side, from, to]) => {
     const edge = svg.sampled(from, to, 4, sea)

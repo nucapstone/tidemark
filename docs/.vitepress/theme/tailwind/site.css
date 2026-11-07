@@ -12,6 +12,10 @@
 @source '../components/**/*.tsx';
 @source '../../lib/shared/offset/*.ts';
 @source '../shared/*.tsx';
+@source '../components/gauges/throttle/painter.ts';
 @source '../components/heights/parts.ts';
+@source '../components/schedule/lattice/holding.ts';
+@source '../components/studies/sources/shapes.ts';
+@source '../components/swot/window/parts.ts';
 @source '../../lib/markdown/citing.ts';
 @source '../../lib/markdown/swatch.ts';
