@@ -209,6 +209,22 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         ) + "\n"
 
 
+class Credits(BaseModel, extra="forbid", frozen=True):
+    """
+    The credit of each source one tar's files come from, for a tar holding
+    the files of several, which writes one `CREDITS.md` as a `Credit` does.
+    """
+
+    each: tuple[Credit, ...]
+
+    def text(self, bibliography: Bibliography) -> str:
+        """
+        Writes the credits file as Markdown, the text `Credit.text` writes
+        for each source in turn.
+        """
+        return "\n".join(credit.text(bibliography) for credit in self.each)
+
+
 class Milestone(BaseModel, extra="ignore", frozen=True):
     """
     One milestone of the project's repository as GitHub's REST API describes
@@ -326,8 +342,12 @@ class Pack(StrEnum):
     its data structure (§1c of the AVISO License). §3.2 restricts sharing
     the original, unmodified files alone, so a release carries the parts,
     credited as §3.1 asks.
+
+    `CATALOG` holds the service answers the station catalog was last rebuilt
+    from.
     """
 
+    CATALOG            = auto()
     COAST              = auto()
     COOPS              = auto()
     ERDDAP             = auto()
@@ -361,6 +381,7 @@ class Pack(StrEnum):
         it counts in, such as `NOAA` beside `Unit.MONTH`.
         """
         return {
+            Pack.CATALOG            : ("catalog", Unit.RESPONSE),
             Pack.COAST              : ("OpenStreetMap", Unit.COASTLINE),
             Pack.COOPS              : ("NOAA", Unit.MONTH),
             Pack.ERDDAP             : ("ERDDAP", Unit.RANGE),
@@ -417,9 +438,15 @@ class Pack(StrEnum):
         Writes the command that fetches the files the tar holds into
         `data/` from their source, which `gha:attach` runs before it packs
         and a pack finding none of them names, answering the SWOT fetch's
-        prompt ahead of time and asking NGL for its newest table, and under
-        `refresh` asking every other source for every file again.
+        prompt ahead of time and asking NGL for its newest table, and
+        under `refresh` asking every other source for every file again. The
+        catalog's answers come from the catalog's check, which seeds and
+        replays what the last rebuild recorded, asking no service, and takes
+        no `refresh`.
         """
+        if self is Pack.CATALOG:
+            return "mise run data:catalog -- --check"
+
         task = {
             Pack.COAST              : "data:fetch:coast",
             Pack.COOPS              : "data:fetch:gauges",

@@ -8,6 +8,7 @@ week's draft release.
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli.screen        import screen
 from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.responses  import Responses
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.coast     import Coastline
 from tidemark.geodesy.geoid     import GeoidGrid
@@ -26,6 +27,7 @@ type Holder = (
     | UsgsSeries
     | GeoidGrid
     | MidasTable
+    | Responses
     | Subset
     | AvisoSubset
 )
@@ -34,12 +36,14 @@ type Holder = (
 def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
     Groups every record whose files a tar packs under the tar's `Pack`, in
-    the order `Pack` declares them, meaning the OpenStreetMap coastline,
-    each gauge's series, the GEOID18 grid, NGL's table, the fetch of each
-    SWOT Level 2 file `Subset.packs` names a tar for, and the fetch of the
-    Level 3 file, around every gauge `catalog` holds.
+    the order `Pack` declares them, meaning the station catalog's recorded
+    service answers, the OpenStreetMap coastline, each gauge's series,
+    the GEOID18 grid, NGL's table, the fetch of each SWOT Level 2 file
+    `Subset.packs` names a tar for, and the fetch of the Level 3 file,
+    around every gauge `catalog` holds.
     """
     held = [
+        Responses(),
         Coastline.over(catalog),
         *catalog.series(),
         GeoidGrid(),
@@ -58,6 +62,9 @@ def pack() -> int:
     SWOT file, in `data/packs/`, each file under its path below `data/`, in
     the order of those paths and with no time, owner, or group of its own:
 
+    - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS
+      gave the last rebuild of the station catalog, beside their manifest
+      and their index, from which `tidemark catalog --check` rebuilds it
     - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its
       manifest
     - `coops.tar.zst`, every NOAA station's manifest, months, and recorded
@@ -89,17 +96,17 @@ def pack() -> int:
     pack and whose files are whole is kept as it stands, and every other tar
     is written again.
 
-    Where any gauge, the grid, the table, or a SWOT file holds no file under
-    `data/` beyond its `manifest.json` and `revisions.json`, it prints a
-    failure line for each, naming its directory and the fetch that fills
-    it, and exits 1 writing no tar. Otherwise it keeps each tar whose
-    record reads the same beside that record, removes every other file in
-    `data/packs/`, such as a piece past a count that shrank, then draws a
-    bar with no count while each other tar is written, and closes on the
-    folder it packed into beside the time the command took, over a ledger
-    naming each tar, how many files it holds, and its size in bytes, beside
-    how many pieces it takes where it takes more than one and `kept` where
-    it kept the tar.
+    Where the catalog's answers, any gauge, the grid, the table, or a
+    SWOT file holds no file under `data/` beyond its `manifest.json`
+    and `revisions.json`, it prints a failure line for each, naming its
+    directory and the fetch that fills it, and exits 1 writing no tar.
+    Otherwise it keeps each tar whose record reads the same beside that
+    record, removes every other file in `data/packs/`, such as a piece past
+    a count that shrank, then draws a bar with no count while each other tar
+    is written, and closes on the folder it packed into beside the time the
+    command took, over a ledger naming each tar, how many files it holds,
+    and its size in bytes, beside how many pieces it takes where it takes
+    more than one and `kept` where it kept the tar.
 
     Examples:
         Pack every source's files into `data/packs/`:

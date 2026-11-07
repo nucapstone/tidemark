@@ -5,7 +5,7 @@ import { TEXT, swatch } from '../identity/palette.ts'
 const LETTER = 'tm-length'
 /**
  * Each length in the order the drawings and the pages set them out, the two
- * `z = h + d` adds and then their sum.
+ * `h + d = z` adds and then their sum.
  */
 export const LENGTH_ORDER = ['h', 'd', 'z'] as const satisfies readonly paint.Length[]
 /**
@@ -15,7 +15,7 @@ export const LENGTH_ORDER = ['h', 'd', 'z'] as const satisfies readonly paint.Le
 export const LETTER_TAG = 'var'
 
 /**
- * Whether `text` is the letter of one of the lengths of `z = h + d`.
+ * Whether `text` is the letter of one of the lengths of `h + d = z`.
  */
 export const isLength = (text: string): text is paint.Length => Object.hasOwn(paint.LENGTHS, text)
 

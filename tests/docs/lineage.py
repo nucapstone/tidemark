@@ -12,6 +12,7 @@ from pytest  import MonkeyPatch, mark
 from tidemark.docs.lineage   import Lineage
 from tidemark.docs.outputs   import Document
 from tidemark.pipeline.graph import Graph
+from tidemark.services.tapes import Tape
 from tidemark.storage.store  import Fingerprint, Store
 from tidemark.swot.origins   import Origins
 
@@ -94,6 +95,41 @@ def test_each_file_names_the_release_its_own_command_recorded():
 
 
 @mark.usefixtures("recorded")
+def test_a_file_the_catalog_writes_counts_the_answers_its_release_carries():
+    """
+    Asserts that a file written from the catalog names the release its
+    rebuild recorded and counts each answer, leaving out the index filing
+    them.
+    """
+    Origins(
+        catalog = frozendict(
+            {
+                "gauges/catalog": Fingerprint(
+                    digests = frozendict(
+                        {"answer.json": "1" * 64, Tape.index: "0" * 64}
+                    ),
+                    manifest = None
+                )
+            }
+        ),
+        releases = frozendict({"catalog": "0.0.1"})
+    ).write()
+    lineage = Lineage.read(
+        [
+            Document.json(
+                command = "catalog",
+                name    = "stations",
+                page    = Path("rendered/stations.json"),
+                value   = dict
+            )
+        ]
+    )
+    stations = lineage.document["stations.json"]
+
+    assert (stations["release"], stations["responses"]) == ("0.0.1", 1)
+
+
+@mark.usefixtures("recorded")
 def test_reading_the_lineage_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path: Path):
     """
     Asserts that reading the steps upstream of a file's tables writes
@@ -144,9 +180,10 @@ def test_the_lineage_of_a_file_no_step_computes_names_no_step_and_no_part():
     )
 
     assert lineage.document["stations.json"] == {
-        "command" : "catalog",
-        "release" : None,
-        "parts"   : {},
-        "steps"   : [],
-        "tables"  : ["src/tidemark/gauges/stations.parquet"]
+        "command"   : "catalog",
+        "release"   : None,
+        "responses" : 0,
+        "parts"     : {},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/gauges/stations.parquet"]
     }

@@ -36,18 +36,19 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, and `site.tar` whole, as `Shipment.differing` reads them, naming each file that differs
 5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
 6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
-7. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
-8. Moves every open issue and pull request into it by number
-9. Closes the released milestone, which does not close on its own even at 100% completion
+7. Runs `🌊 Pages` on `main` on every run, with the published release as its `published` input, which deploys the site again so each stamp naming that release links its tag page
+8. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
+9. Moves every open issue and pull request into it by number
+10. Closes the released milestone, which does not close on its own even at 100% completion
 
-It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the milestones.
+It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the deploy and the milestones. The deploy runs again on each run, so one whose dispatch failed reaches the site on the next.
 
 ### The Data Step
 
 1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
-3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
-4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where the coastline, a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
+3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:catalog -- --check`, which asks no service and takes no `--refresh`, `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
+4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where the catalog's answers, the coastline, a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
 5. Runs `mise run data:schedule -- --check` and `mise run data:excerpt -- --check`, which rebuild the shipped schedule and the example pass from exactly the parts `parts.json` records against the store just packed, and stops where either fails
 6. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
 7. Replaces the draft's `site.tar`, where it carries one, with the `github-pages` artifact of the newest successful `🌊 Pages` run on the commit checked out, refusing before the draft changes where no run kept its site
@@ -70,6 +71,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `The checkout is at X rather than main's head Y` | `gha:attach` | *Run `git pull --ff-only` in a checkout of `main`* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the data on the next release day* |
 | `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
+| `mise run data:catalog -- --check failed` | `gha:attach` | *Read what the check names. A station rebuilt differently, or an answer named missing, leaves the shipped table behind the recorded answers, so rerun `mise run data:catalog`, commit its table and `parts.json` through a pull request, move the `data/gauges/catalog/` that rebuild wrote into this checkout's `data/gauges/`, and run the task again from the new head* |
 | `mise run data:schedule -- --check failed` or `mise run data:excerpt -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
@@ -103,6 +105,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 | **Tar** | **Holds** | **Fetched By** |
 |---|---|---|
+| `catalog.tar.zst` | *The answers the NERACOOS ERDDAP, NOAA's services, and the USGS gave the last catalog rebuild, beside their `manifest.json` and the `answers.json` index* | `mise run data:catalog -- --check` |
 | `coast.tar.zst` | *The cut of the OpenStreetMap coastline beside the `manifest.json` recording the day of the OpenStreetMap data osmdata derived it from* | `mise run data:fetch:coast` |
 | `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, its recorded monthly means, and its `revisions.json`* | `mise run data:fetch:gauges` |
 | `erddap.tar.zst` | *Each gauge's `manifest.json`, ranges, and `revisions.json` the NERACOOS ERDDAP serves* | `mise run data:fetch:gauges` |
@@ -138,6 +141,7 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|
+| `catalog.tar.zst` | *The terms `erddap.tar.zst`, `coops.tar.zst`, and `usgs.tar.zst` read, one `Credit` each in `Credits`, NOAA's naming CO-OPS, NGS, and VDatum* | As those three tars are, each under its own heading |
 | `coast.tar.zst` | *OpenStreetMap's copyright page* | The Open Database License, as © OpenStreetMap contributors, with osmdata as the source |
 | `coops.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution, beside CO-OPS's caution on preliminary readings |
 | `erddap.tar.zst` | *The license each NERACOOS gauge dataset declares* | Free use and redistribution, not for legal use |

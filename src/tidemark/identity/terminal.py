@@ -439,6 +439,7 @@ class Unit(Enum):
     NODE      = ("node", "nodes")
     PASS      = ("pass", "passes")
     RANGE     = ("range", "ranges")
+    RESPONSE  = ("response", "responses")
     STATION   = ("station", "stations")
     TABLE     = ("table", "tables")
 

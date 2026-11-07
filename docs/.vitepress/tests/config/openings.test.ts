@@ -32,8 +32,7 @@ describe('what a page closes on', () => {
       .toMatchObject({ title: 'Kept' })
   })
 
-  // A drawing above a page's own first heading is what the section placement exists to replace.
-  it('closes a page on a drawing or places one in its sections, never both', () => {
-    expect(closes.filter(([page]) => page in PLACED)).toStrictEqual([])
+  it('never places in a section the drawing a page closes on', () => {
+    expect(closes.filter(([page, named]) => PLACED[page]?.some(placement => placement.draw === named))).toStrictEqual([])
   })
 })

@@ -9,9 +9,11 @@ on:
       - .github/CONTRIBUTING.md
       - .github/README.md
       - .github/actions/provision/**
+      - .github/workflows/pages.yml
       - .github/workflows/site.yml
       - .mise/config.toml
       - .mise/mise.lock
+      - .mise/tasks/gha/roll.py
       - .mise/tasks/site/**
       - docs/**
       - src/tidemark/identity/fonts/**

@@ -4,6 +4,7 @@ git fetch --quiet origin main
 git rev-parse origin/main
 gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
+mise run data:catalog -- --check
 mise run data:fetch:coast
 mise run data:fetch:gauges
 mise run data:fetch:geoid
@@ -19,6 +20,7 @@ gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status s
 gh run download 41 --dir landing --name github-pages
 gh release upload 0.4.0 landing/site.tar
 attached site.tar to 0.4.0
+kept catalog.tar.zst on 0.4.0
 kept coast.tar.zst on 0.4.0
 kept coops.tar.zst on 0.4.0
 kept erddap.tar.zst on 0.4.0

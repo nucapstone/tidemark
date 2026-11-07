@@ -4,15 +4,6 @@ import { of }            from './paint.ts'
 import * as schemas      from './schemas.ts'
 import { SEA, type Sea } from '../front/strip/schemas.ts'
 
-const bend = (...controls: readonly svg.Point[]): svg.Point[] =>
-  svg.range(0, 1, 0.1).map(t => {
-    const u       = 1 - t
-    const weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3]
-    const along   = (axis: 0 | 1): number =>
-      weights.reduce((sum, weight, index) => sum + weight * controls[index]![axis], 0)
-    return [along(0), along(1)]
-  })
-
 const rateOf = (length: number, sea: Sea): number =>
   svg.TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
 
@@ -85,25 +76,6 @@ export const railPair = (spec: { height: number, inset: number, width: number })
   })
 
 /**
- * The land in section, from the plate's far edge down to the foot of the shore.
- * Its shelf runs `shelf` inland of the shoreline, its lip a unit under the
- * pier's deck, which comes in to rest on it, and the sea floor runs out along
- * the datum.
- */
-export function shoreline(
-  coast : schemas.Coast = schemas.COAST,
-  width : number        = schemas.SECTION.width
-): svg.Point[] {
-  const [edge, toe] = [coast.shoreline + coast.shelf, coast.shoreline]
-  const controls    = ([
-    [width, -14], [900, -10], [850, -4], [edge, 1], [790, 8], [776, 28], [toe, 50],
-    [744, 82], [716, 106], [676, 122], [620, 144], [560, 156], [480, coast.datum - coast.deck]
-  ] as const).map(([x, rise]) => [x, coast.deck + rise] as svg.Point)
-
-  return svg.range(0, controls.length - 4, 3).flatMap(start => bend(...controls.slice(start, start + 4)))
-}
-
-/**
  * How far apart the places stand, which the run from the first of them to the
  * gauge sets, so the gauge is the last of the row and the lengths called out
  * beside it stand one interval on from it.
@@ -136,9 +108,6 @@ export function surfaceAt(x: number, time: number, sea: Sea = SEA): number {
   return sea.mid + sea.runs.reduce((sum, run) => sum + run.reach * shallow
     * Math.sin(reached(x, run.length, sea) - rateOf(run.length, sea) * time + run.turn), 0)
 }
-
-export const swell = (x: number, { datum, swell: sea }: schemas.Coast = schemas.COAST): number =>
-  datum - sea.level + sea.waves.reduce((sum, one) => sum + wave(x, one), 0)
 
 export const sweptTo = (time: number, sea: Sea = SEA): number => time / sea.sweep % 1 * sea.span
 
