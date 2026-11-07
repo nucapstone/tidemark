@@ -2,17 +2,18 @@
 # MISE alias       = "render"
 # MISE description = "Render the tables, footnotes, and marks the declarations describe"
 """
-Rewrites each part of a page that a declaration in the repository already
-describes, as the `docs:render` task. `Outputs` in `tidemark.docs.inventory`
-lists every file the task renders, and the task writes each one that has
-drifted. Run with `--check`, it writes nothing, prints the lines that have
-drifted, and exits nonzero where any file has. The `🦈 Audit` row checks the
-same files by reading `Outputs` in its own process.
+Rewrites each part of a page that a declaration in the repository
+already describes, as the `docs:render` task. `Outputs` in
+`tidemark.site.docs.inventory` lists every file the task renders, and
+the task writes each one that has drifted. Run with `--check`, it writes
+nothing, prints the lines that have drifted, and exits nonzero where any
+file has. The `🦈 Audit` row checks the same files by reading `Outputs` in
+its own process.
 """
 
 from cyclopts import App, Parameter
 
-from tidemark.docs.inventory import Outputs
+from tidemark.site.docs.inventory import Outputs
 
 app = App(
     default_parameter = Parameter(negative=()),

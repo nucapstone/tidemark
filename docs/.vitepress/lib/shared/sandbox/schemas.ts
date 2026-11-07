@@ -9,7 +9,7 @@ export type Datum = keyof typeof lineage
 
 /**
  * What a file a visual reads is built from, as `Lineal` in
- * `tidemark.docs.lineage` writes it into `lib/rendered/lineage.json`.
+ * `tidemark.site.docs.lineage` writes it into `lib/rendered/lineage.json`.
  */
 export type Lineal = (typeof lineage)[Datum]
 

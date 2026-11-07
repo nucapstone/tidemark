@@ -45,7 +45,7 @@ export const lightness = (color: string): number => oklch(color)!.l
  * Mixes `base` toward black or white at the share a ramp step gives, as a
  * browser computes `color-mix(in oklch, <base>, <toward> <share>%)`, with the
  * mix's chroma scaled by the ramp step's `chroma`, as the relative color
- * `RampStep.expression` in `tidemark.identity.schemas` writes scales it.
+ * `RampStep.expression` in `tidemark.site.identity.schemas` writes scales it.
  */
 export function mixed(
   base                      : string,

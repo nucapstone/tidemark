@@ -1,0 +1,454 @@
+"""
+Pins `Origins`, the record of the SWOT parts each shipped table was built
+from, covering what a command records reading, the release it records those
+parts were rebuilt for, the parts it names back, the part the store lacks or
+holds in other bytes, the failure line naming each, the published release a
+rebuild declines to record or a check finds lacking the parts, the record a
+tag holds, and the file the record is written to and read back from.
+"""
+
+from common.clones      import tagging
+from common.releases    import Releasing
+from common.services    import taped
+from importlib.metadata import version
+from packaging.version  import Version
+from pathlib            import Path
+from pytest             import MonkeyPatch, mark, param
+from typing             import get_args
+
+from tidemark.site.identity.terminal   import Failure, Notice
+from tidemark.sources.gauges.responses import Responses
+from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.origins     import Command, Origins
+from tidemark.sources.swot.schemas     import Subset
+
+SWOT = tuple(command for command in get_args(Command.__value__) if command != "catalog")
+"""
+Each command reading SWOT parts, which `parts` writes the parts of.
+"""
+
+CURRENT = version("tidemark")
+"""
+The version the package carries, which a rebuild records as its release.
+"""
+
+
+def parts(names: tuple[str, ...]) -> tuple[Subset, list[Path]]:
+    """
+    Writes the manifest of the Expert fetch and a part under each name in
+    `names` into its directory, each holding its own name as its bytes.
+
+    Returns:
+        The fetch and the path of each part.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+    (
+        Store.manifest(subset.directory)
+             .write_text('{"fetch": "expert"}\n', encoding="utf-8")
+    )
+    paths = [subset.directory / name for name in names]
+
+    for path in paths:
+        path.write_bytes(path.name.encode())
+
+    return subset, paths
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_names_the_parts_a_command_read_under_their_directory():
+    """
+    Asserts that a record of what `tidemark schedule` read names each
+    part under the directory below `data/swot/` holding it, beside that
+    directory's manifest, names nothing for another command, and that a
+    record written and read back holds the same parts.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept("schedule", {subset: paths})
+    kept.write()
+
+    assert (Origins.folder("schedule", subset), kept.named("schedule", subset)) == (
+        "l2/expert",
+        frozenset({"a.nc", "b.nc"})
+    )
+    assert kept.schedule["l2/expert"].manifest == '{"fetch": "expert"}\n'
+    assert (kept.named("excerpt", subset), Origins.shipped()) == (None, kept)
+
+
+@mark.parametrize(
+    "command, before",
+    [
+        param("schedule", {}, id="first"),
+        param("schedule", {"excerpt": "0.0.1"}, id="keeps-excerpt"),
+        param("excerpt", {"schedule": "0.0.1"}, id="keeps-schedule"),
+        param("schedule", {"schedule": "0.0.1"}, id="replaces-its-own")
+    ]
+)
+@mark.usefixtures("data", "recorded")
+def test_a_rebuild_records_the_version_under_its_own_command_alone(
+    command : str,
+    before  : dict[str, str]
+):
+    """
+    Asserts that a rebuild records the version the package carries as the
+    release its parts were rebuilt for, under its own command, leaving the
+    other command's release as it stood, and that a record written and read
+    back holds the same releases.
+    """
+    subset, paths = parts(("a.nc",))
+    Origins(releases=frozendict(before)).kept(command, {subset: paths}).write()
+
+    assert Origins.shipped().releases == before | {command: version("tidemark")}
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_compares_its_parts_alone_at_a_later_version_than_it_records():
+    """
+    Asserts that a record naming a release older than the version the
+    package carries reports nothing against a store holding every part as
+    recorded, for its own command and for every command at once.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins(
+        releases = frozendict({"schedule": "0.0.1"}),
+        schedule = Origins().kept("schedule", {subset: paths}).schedule
+    )
+
+    assert (kept.lacking("schedule"), kept.failures()) == ({}, [])
+
+
+@mark.usefixtures("recorded")
+def test_a_package_shipping_no_record_reads_as_one_naming_no_part():
+    """
+    Asserts that a package shipping no `parts.json` reads as a record naming
+    no part for either command.
+    """
+    assert Origins.shipped() == Origins()
+
+
+@mark.parametrize(
+    "changed, problem",
+    [
+        param(None, None, id="intact"),
+        param(lambda path: path.unlink(), "is missing", id="missing"),
+        param(
+            lambda path: path.write_bytes(b"other"),
+            "differs from the part recorded",
+            id = "changed"
+        )
+    ]
+)
+@mark.parametrize("command", SWOT)
+@mark.usefixtures("data", "recorded")
+def test_a_record_names_each_part_the_store_lacks_or_holds_in_other_bytes(
+    changed : object,
+    command : Command,
+    problem : str | None
+):
+    """
+    Asserts that a record compared with the store names nothing where the
+    store holds every part as recorded, and otherwise names the part gone
+    from the store or holding other bytes, in a failure line naming the
+    fetch that seeds it again, then the command rerun, which records a part
+    its source revised.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept(command, {subset: paths})
+
+    if changed is not None:
+        changed(paths[1])
+
+    failures = kept.failures(command)
+
+    assert kept.lacking(command) == ({} if problem is None else {paths[1]: problem})
+    assert [(failure.problem, failure.remedy) for failure in failures] == (
+        []
+        if problem is None else
+        [(problem, f"mise run data:fetch:swot, then mise run data:{command}")]
+    )
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_names_what_every_command_lacks_where_none_is_named():
+    """
+    Asserts that a record asked for the failures of no command in particular
+    names the parts every command recorded that the store lacks.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = (
+        Origins().kept("schedule", {subset: paths[:1]})
+                 .kept("excerpt", {subset: paths[1:]})
+    )
+    paths[0].unlink()
+    paths[1].unlink()
+
+    assert sorted(failure.problem for failure in kept.failures()) == [
+        "is missing", "is missing"
+    ]
+    assert len(kept.failures("excerpt")) == 1
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_of_the_catalog_files_its_answers_below_the_gauges():
+    """
+    Asserts that the answers the catalog recorded file under their directory
+    below `data/gauges/`, read back as no SWOT part but as many responses
+    as the record names beside its index, and that one gone from the store
+    names the rebuild alone, whereas a fetch's restored check names no such
+    thing.
+    """
+    responses = Responses()
+    Store.prepare(responses.directory, responses)
+    taped(
+        responses.directory,
+        ("https://data.neracoos.org/a", b"a"),
+        ("https://data.neracoos.org/b", b"b")
+    )
+    kept = Origins().kept("catalog", {responses: responses.files})
+
+    assert list(kept.catalog) == ["catalog"]
+    assert (
+        kept.parts("catalog"),
+        kept.responses("catalog"),
+        kept.responses("schedule")
+    ) == (
+        {},
+        2, 0
+    )
+
+    (responses.directory / Tape.index).unlink()
+    (failure,) = kept.failures("catalog")
+
+    assert (failure.remedy, kept.failures("excerpt", "schedule")) == (
+        "mise run data:catalog",
+        []
+    )
+
+
+LINE = Version(CURRENT)
+"""
+The version the package carries, read into its parts.
+"""
+
+SUCCESSOR = f"{LINE.major}.{LINE.minor + 1}"
+"""
+The title of the milestone of the next minor version after `CURRENT`.
+"""
+
+FOLLOWING = f"{SUCCESSOR}.0"
+"""
+The release the milestone `SUCCESSOR` titles ships, which `mise run bump`
+moves the package to from `CURRENT`.
+"""
+
+
+UNNAMED = (
+    "mise run bump, then mise run data:schedule, so the release the next open "
+    "milestone names carries them"
+)
+"""
+The remedy a rebuild names where no open milestone it can read ships a
+release after `CURRENT`.
+"""
+
+
+@mark.parametrize(
+    "check, published, named, carried, said",
+    [
+        param(False, (), None, False, None, id="rebuild-unpublished"),
+        param(
+            False,
+            (CURRENT,),
+            None,
+            False,
+            (
+                f"would record release {CURRENT}, published",
+                f"mise run bump, then mise run data:{{}}, so release {FOLLOWING} "
+                "carries them"
+            ),
+            id = "rebuild-published"
+        ),
+        param(True, ("0.0.1",), CURRENT, False, None, id="check-unpublished"),
+        param(True, ("0.0.1",), "0.0.1", True, None, id="check-carried"),
+        param(
+            True,
+            ("0.0.1",),
+            "0.0.1",
+            False,
+            (
+                "records release 0.0.1, published",
+                f"mise run data:{{}}, so release {CURRENT} carries them"
+            ),
+            id = "check-uncarried"
+        ),
+        param(True, (), None, False, None, id="check-unrecorded")
+    ]
+)
+@mark.parametrize("command", SWOT)
+@mark.usefixtures("data", "recorded")
+def test_a_record_fails_on_a_published_release_its_parts_cannot_reach(
+    carried     : bool,
+    check       : bool,
+    command     : Command,
+    monkeypatch : MonkeyPatch,
+    named       : str | None,
+    published   : tuple[str, ...],
+    released    : Releasing,
+    said        : tuple[str, str] | None
+):
+    """
+    Asserts that a rebuild fails where the release of the version the
+    package carries has published, naming the release `mise run bump` moves
+    it to, and that a check fails where the release `command` recorded has
+    published and its tag records other parts, naming the version to record
+    in its place, and that neither fails otherwise.
+    """
+    subset, paths = parts(("a.nc",))
+    kept          = Origins().kept(command, {subset: paths}).model_copy(
+        update = {"releases": frozendict({command: named} if named else {})}
+    )
+    monkeypatch.setattr(
+        Origins,
+        "tagged",
+        classmethod(lambda cls, tag: kept if carried else cls())
+    )
+    released(opened=(SUCCESSOR,), skipped=published)
+    line = kept.released(command, check=check)
+
+    assert (
+        None
+        if line is None else
+        (type(line), line.problem.startswith(said[0]), line.remedy)
+    ) == (None if said is None else (Failure, True, said[1].format(command)))
+
+
+@mark.parametrize(
+    "opened, remedy",
+    [
+        param(
+            (SUCCESSOR,),
+            f"mise run bump, then mise run data:schedule, so release {FOLLOWING} "
+            "carries them",
+            id = "minor"
+        ),
+        param(
+            (f"{LINE.major}.{LINE.minor}.{LINE.micro + 1}",),
+            "mise run bump -- --patch, then mise run data:schedule, so release "
+            f"{LINE.major}.{LINE.minor}.{LINE.micro + 1} carries them",
+            id = "patch"
+        ),
+        param(
+            (f"{LINE.major + 1}.0", CURRENT),
+            f"mise run bump -- --major, then mise run data:schedule, so release "
+            f"{LINE.major + 1}.0.0 carries them",
+            id = "major-past-the-released"
+        ),
+        param(
+            (f"{LINE.major + 1}.0", SUCCESSOR),
+            f"mise run bump, then mise run data:schedule, so release {FOLLOWING} "
+            "carries them",
+            id = "lowest-later"
+        ),
+        param(
+            (CURRENT,),
+            UNNAMED,
+            id = "none-later"
+        ),
+        param(
+            None,
+            UNNAMED,
+            id = "unlisted"
+        )
+    ]
+)
+@mark.usefixtures("recorded")
+def test_a_rebuild_names_the_release_the_next_open_milestone_ships(
+    opened   : tuple[str, ...] | None,
+    released : Releasing,
+    remedy   : str
+):
+    """
+    Asserts that a rebuild declining a published release names the release
+    the open milestone of the lowest version after the package's ships,
+    beside the `mise run bump` moving the package to it, and names that
+    milestone alone where none open ships a later release or `gh` cannot
+    list them.
+    """
+    released(opened=opened, skipped=(CURRENT,))
+    line = Origins().released("schedule", check=False)
+
+    assert (type(line), line and line.remedy) == (Failure, remedy)
+
+
+@mark.parametrize("check", [False, True], ids=["rebuild", "check"])
+@mark.usefixtures("recorded")
+def test_a_record_notes_a_release_listing_gh_cannot_read(
+    check    : bool,
+    released : Releasing
+):
+    """
+    Asserts that a rebuild and a check alike go on past a release listing
+    `gh` refuses, with a notice naming the release and what `gh` answered,
+    and that a check of a record naming no release reads no listing.
+    """
+    released(refused="HTTP 401: Bad credentials")
+    kept = Origins(releases=frozendict({"schedule": CURRENT}))
+
+    assert kept.released("schedule", check=check) == Notice(
+        item   = f"release {CURRENT}",
+        reason = "is taken as unpublished, since gh answered HTTP 401: Bad credentials"
+    )
+    assert Origins().released("schedule", check=True) is None
+
+
+HELD = Origins(releases=frozendict({"schedule": "0.0.1"}))
+"""
+The record a tag holds where git reads one there.
+"""
+
+
+@mark.parametrize(
+    "folder",
+    [
+        param("src/tidemark/swot", id="before the subpackages moved"),
+        param("src/tidemark/sources/swot/manifests", id="after they moved")
+    ]
+)
+@mark.parametrize(
+    "written, held",
+    [
+        param(HELD.model_dump_json().encode(), HELD, id="held"),
+        param(b'{"gone": {}}', Origins(), id="reshaped")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_tag_reads_as_the_record_its_commit_holds(
+    folder  : str,
+    held    : Origins,
+    written : bytes
+):
+    """
+    Asserts that the record a tag names is read from the commit wherever
+    that commit keeps it, and reads as an empty one where it holds another
+    shape.
+    """
+    tagging(Store.repository(), {f"{folder}/parts.json": written}, "0.0.1")
+    tagging(Store.repository(), {"src/tidemark/later.txt": b"later"}, "0.0.2")
+
+    assert Origins.tagged("0.0.1") == held
+
+
+@mark.parametrize(
+    "tag",
+    [param("0.0.1", id="older than the record"), param("9.9.9", id="unfetched")]
+)
+@mark.usefixtures("data")
+def test_a_tag_holding_no_record_reads_as_an_empty_one(tag: str):
+    """
+    Asserts that a tag older than the record, and a tag the clone has not
+    fetched, each read as an empty record.
+    """
+    tagging(Store.repository(), {"src/tidemark/swot/looks.parquet": b"table"}, "0.0.1")
+
+    assert Origins.tagged(tag) == Origins()

@@ -1,6 +1,6 @@
 # Inside the Station Catalog
 
-Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and ***Tidemark*** holds both in a table the package ships, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page follows that table from the services it is built from, through the filters and the keys that decide which gauges reach it, to its columns.
+Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and ***Tidemark*** holds both in a table the package ships, `src/tidemark/sources/gauges/tables/stations.parquet`, carrying every gauge the comparison reads. This page follows that table from the services it is built from, through the filters and the keys that decide which gauges reach it, to its columns.
 
 ## The Services
 
@@ -10,7 +10,7 @@ The stations NOAA operates come from its Center for Operational Oceanographic Pr
 
 ### The Vendors
 
-Each dataset id opens on the name of the gauge's maker or of the network running it, and the vendor the catalog declares under that name sets whether the gauge arrives as an [anchor or a target](#anchors-and-targets). [`mise run docs:render`](../reproduce/tasks.md#docs) writes the table below from `Vendor.known` in `src/tidemark/gauges/vendors.py` and from the station catalog.
+Each dataset id opens on the name of the gauge's maker or of the network running it, and the vendor the catalog declares under that name sets whether the gauge arrives as an [anchor or a target](#anchors-and-targets). [`mise run docs:render`](../reproduce/tasks.md#docs) writes the table below from `Vendor.known` in `src/tidemark/sources/gauges/vendors.py` and from the station catalog.
 
 <!-- tidemark-vendors -->
 

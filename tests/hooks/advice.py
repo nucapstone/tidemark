@@ -44,7 +44,7 @@ REPOSITORY = {
     "merge"        : Payload.bash("git merge origin/main", ROOT),
     "pr"           : Payload.bash("gh pr edit 55 --body-file body.md", ROOT),
     "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
-    "python"       : Payload.edit(ROOT / "src/tidemark/storage/store.py"),
+    "python"       : Payload.edit(ROOT / "src/tidemark/sources/storage/store.py"),
     "session"      : Payload.session(),
     "skill"        : Payload.skill("build"),
     "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test"),

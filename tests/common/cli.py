@@ -9,8 +9,8 @@ from loguru          import logger
 from pydantic        import BaseModel
 from pytest          import raises
 
-from tidemark.cli               import app, terminal
-from tidemark.identity.terminal import Unit
+from tidemark.site.identity.terminal import Unit
+from tidemark.tooling.cli            import app, terminal
 
 type Drawn = Callable[..., str]
 type Step  = tuple[str, float | None, Unit | None]

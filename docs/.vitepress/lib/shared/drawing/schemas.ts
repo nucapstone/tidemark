@@ -43,7 +43,7 @@ export interface Chain extends Plate {
  * nearer than the width of their seat fan out `fanned` from their place, and
  * `pin` sizes the mark, the seat behind it, the area a reader may reach for,
  * the dot a leader ends on, and the square the key draws a mark in, which
- * `Shapes.mark` in `tidemark.identity.values` declares.
+ * `Shapes.mark` in `tidemark.site.identity.values` declares.
  */
 export interface Chart {
   fanned : number
@@ -116,7 +116,7 @@ export const GAUGE: Gauge = {
 }
 /**
  * How much of what lies beneath it a half swath covers, as `Shapes.half` in
- * `tidemark.identity.values` declares it.
+ * `tidemark.site.identity.values` declares it.
  */
 export const HALF = values.shapes.half
 export const PLATE: Plate = {

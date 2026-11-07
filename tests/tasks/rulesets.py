@@ -15,7 +15,7 @@ from pytest_subprocess import FakeProcess
 from task_io           import GhCall
 from types             import ModuleType
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 
 @fixture

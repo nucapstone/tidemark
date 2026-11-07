@@ -117,11 +117,11 @@ packages   = ["vitepress"]
 [licenses."OFL-1.1"]
 asks           = "Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name its family declares."
 assets         = ["site.tar"]
-files          = ["src/tidemark/identity/fonts/**"]
+files          = ["src/tidemark/site/identity/fonts/**"]
 name           = "SIL Open Font License 1.1"
 redistribution = "Permitted bundled with any software, with no font sold by itself and every copy or modified font staying under this license."
 scope          = "the faces the package draws the site's preview cards and its title from, the web fonts the site bundles from each family's Fontsource package, and the math faces the site bundles from `katex`"
-text           = ["src/tidemark/identity/fonts/*/OFL.txt"]
+text           = ["src/tidemark/site/identity/fonts/*/OFL.txt"]
 
 [[licenses."OFL-1.1".holders]]
 copyrights = [
@@ -149,14 +149,14 @@ asks           = "A copy publicly conveyed names this license or its address and
 assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
-    "src/tidemark/swot/ODbL.txt",
-    "src/tidemark/swot/example.parquet"
+    "src/tidemark/sources/swot/licenses/ODbL.txt",
+    "src/tidemark/sources/swot/tables/example.parquet"
 ]
 name           = "Open Database License 1.0"
 offer          = "The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut."
 redistribution = "Permitted under this license, offering the derivative database or the method making it."
 scope          = "the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the example pass, and the `coastline_distance` each Level 3 part a release carries holds"
-text           = ["src/tidemark/swot/ODbL.txt"]
+text           = ["src/tidemark/sources/swot/licenses/ODbL.txt"]
 
 [licenses."CC-BY-4.0"]
 address        = "https://creativecommons.org/licenses/by/4.0/"
@@ -229,7 +229,7 @@ files          = [
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
-    "src/tidemark/gauges/stations.parquet"
+    "src/tidemark/sources/gauges/tables/stations.parquet"
 ]
 name           = "NOAA CO-OPS"
 producer       = "The data are NOAA's, produced by the National Ocean Service's Center for Operational Oceanographic Products and Services (CO-OPS)."
@@ -250,7 +250,7 @@ files          = [
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
-    "src/tidemark/gauges/stations.parquet"
+    "src/tidemark/sources/gauges/tables/stations.parquet"
 ]
 name           = "USGS Water Data API"
 producer       = "The data are produced by the U.S. Geological Survey (USGS), whose provisional data statement at <https://waterdata.usgs.gov/provisional-data-statement/> opens: \"This information is preliminary or provisional and is subject to revision.\""
@@ -271,7 +271,7 @@ files          = [
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
-    "src/tidemark/gauges/stations.parquet"
+    "src/tidemark/sources/gauges/tables/stations.parquet"
 ]
 name           = "NERACOOS ERDDAP"
 producer       = "Each dataset names the Gulf of Maine Research Institute (GMRI) or Brown University as its institution and declares the license quoted below on its own page, as the Bath gauge's dataset does, and NERACOOS serves them through its ERDDAP."
@@ -291,13 +291,13 @@ files          = [
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
-    "src/tidemark/swot/counts.parquet",
-    "src/tidemark/swot/cycles.parquet",
-    "src/tidemark/swot/distances.parquet",
-    "src/tidemark/swot/example.parquet",
-    "src/tidemark/swot/ground_tracks.parquet",
-    "src/tidemark/swot/looks.parquet",
-    "src/tidemark/swot/parts.json"
+    "src/tidemark/sources/swot/tables/counts.parquet",
+    "src/tidemark/sources/swot/tables/cycles.parquet",
+    "src/tidemark/sources/swot/tables/distances.parquet",
+    "src/tidemark/sources/swot/tables/example.parquet",
+    "src/tidemark/sources/swot/tables/ground_tracks.parquet",
+    "src/tidemark/sources/swot/tables/looks.parquet",
+    "src/tidemark/sources/swot/manifests/parts.json"
 ]
 name           = "SWOT Level 2 at PO.DAAC"
 producer       = "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through NASA's Physical Oceanography Distributed Active Archive Center (PO.DAAC)."
@@ -325,7 +325,7 @@ terms          = "https://www.aviso.altimetry.fr/fileadmin/documents/data/Licens
 
 [sources.ngs2026]
 assets         = ["catalog.tar.zst", "site.tar"]
-files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
+files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/sources/gauges/tables/stations.parquet"]
 name           = "NGS Data Explorer"
 producer       = "NOAA's National Geodetic Survey serves each survey mark's datasheet through its Data Explorer API."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -346,7 +346,7 @@ terms          = "https://cdn.proj.org/us_noaa_README.txt"
 [sources.noaa2026]
 acknowledgment = "The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS."
 assets         = ["catalog.tar.zst", "site.tar"]
-files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
+files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/sources/gauges/tables/stations.parquet"]
 name           = "VDatum"
 producer       = "NOAA's National Ocean Service publishes VDatum, whose web service gives each conversion beside its uncertainty."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -414,7 +414,7 @@ acknowledgment = "© OpenStreetMap contributors, available under the Open Databa
 assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
-    "src/tidemark/swot/example.parquet"
+    "src/tidemark/sources/swot/tables/example.parquet"
 ]
 license        = "ODbL-1.0"
 name           = "OpenStreetMap coastline"

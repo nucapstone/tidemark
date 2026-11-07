@@ -4,7 +4,7 @@ the table those lines make, shared by the tests of `MidasTable`, of
 `tidemark fetch gnss`, and of the steps that convert each pass's height.
 """
 
-from tidemark.geodesy.motion import MidasTable
+from tidemark.analysis.geodesy.motion import MidasTable
 
 
 def line(

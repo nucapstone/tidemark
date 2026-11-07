@@ -12,7 +12,7 @@ from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, par
 from task_io      import Result
 from types        import ModuleType
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 ATTACHED = "https://github.com/nucapstone/tidemark/actions/runs/1/artifacts/2"
 

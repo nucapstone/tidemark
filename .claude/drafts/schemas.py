@@ -7,7 +7,7 @@ validated against the fields `spec-writing.md` sets out and the labels
 from pydantic import AfterValidator, BaseModel, PositiveInt, Strict, StringConstraints
 from typing   import Annotated
 
-from tidemark.repo.schemas import Registry
+from tidemark.tooling.repo.schemas import Registry
 
 type LabelName = Annotated[str, AfterValidator(Registry.admits)]
 type Number    = Annotated[PositiveInt, Strict()]

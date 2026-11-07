@@ -98,7 +98,7 @@ export interface Table {
 
 /**
  * Every kind of data the project keeps, the gauge's side first, as
- * `Holdings.shipped` in `tidemark.docs.holdings` declares them.
+ * `Holdings.shipped` in `tidemark.site.docs.holdings` declares them.
  */
 export const HOLDINGS: readonly Holding[] = rendered.holdings
 /**

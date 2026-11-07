@@ -6,7 +6,7 @@ export type RoleName = keyof typeof roles.pairs
 
 /**
  * A role holding one palette color per scheme, beside whether it is a ground,
- * a mark, or words, as its type in `tidemark.identity.schemas` declares.
+ * a mark, or words, as its type in `tidemark.site.identity.schemas` declares.
  */
 interface Kinded extends Pair {
   kind : 'ground' | 'mark' | 'text'

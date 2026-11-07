@@ -13,7 +13,7 @@ from io              import BytesIO
 from shapefile       import POLYLINE, Writer
 from zipfile         import ZipFile
 
-from tidemark.geodesy.coast import Coastline
+from tidemark.analysis.geodesy.coast import Coastline
 
 type Line = Sequence[tuple[float, float]]
 """

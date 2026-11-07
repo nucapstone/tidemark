@@ -16,11 +16,11 @@ from polars          import DataFrame, lit
 from pstats          import Stats
 from sys             import modules
 
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Level, Variant
-from tidemark.swot.frames     import SampleSchema
-from tidemark.swot.samples    import Samples
-from tidemark.swot.schemas    import Reach
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.sources.swot.frames      import SampleSchema
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Reach
 
 SHARED = ("cycle_number", "latitude", "longitude", "pass_number", "time")
 """

@@ -1,7 +1,7 @@
 import source from '../../rendered/faces.json' with { type: 'json' }
 
 /**
- * One face the site sets, as `Faces` in `tidemark.identity.values` declares it
+ * One face the site sets, as `Faces` in `tidemark.site.identity.values` declares it
  * and `docs:render` writes it out.
  */
 export interface Face {
