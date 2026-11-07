@@ -4,7 +4,7 @@ import { standalone, themedCss } from '../../../lib/shared/drawing/sheet.ts'
 import { heroStrip }             from '../../../lib/shared/front/strip/hero.ts'
 import { coastChart }            from '../../../lib/shared/gauges/map/coast.ts'
 import * as orbit                from '../../../lib/shared/orbit/orbit.ts'
-import { JOINED }                from '../../../lib/shared/tables/drawings.ts'
+import { JOINED, ROWS }          from '../../../lib/shared/tables/drawings.ts'
 import { cycled }                from '../front/cycled.ts'
 import { teamed }                from '../front/team.ts'
 import { Sheet }                 from '../sheet/sheet.ts'
@@ -32,8 +32,8 @@ export const COMMITTED: Readonly<Record<string, Committed>> = Object.fromEntries
  * beneath the splash, the network's cycle as a pass flies with the keyboard's
  * focus holding a place beside its key, the chart of the network, the orbit the missing page
  * sets with a reading's ring and a lap's miss, the mark of each column the
- * tables join on, the team's badge and coins, and the fresh clone's scenes
- * and what each of its places holds.
+ * tables join on and the thumbnail of each table, the team's badge and coins,
+ * and the fresh clone's scenes and what each of its places holds.
  */
 export const ON_PAGES: readonly string[] = [
   heroStrip(),
@@ -43,6 +43,7 @@ export const ON_PAGES: readonly string[] = [
   orbit.pulse(0, 1),
   orbit.miss(),
   ...Object.values(JOINED),
+  ...Object.values(ROWS),
   ...teamed(),
   ...Object.values(SCENES),
   ...Object.values(INSIDE)
