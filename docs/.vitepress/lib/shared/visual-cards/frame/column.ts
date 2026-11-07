@@ -34,10 +34,10 @@ const MARGIN = 36
  * stamp's fields, the name's leading as a share of its size, the page's
  * baseline above the foot, the name's last baseline above the page's or above
  * the foot where no page is set, the stamp's words above its values, the room
- * between the struck part and the visual's place in the sandbox, and the room
- * before the stamp's disk.
+ * between the struck part and the visual's place in the sandbox, the room
+ * between two values under one word, and the room before the stamp's disk.
  */
-export const ROOM = { bare: 40, brow: 24, disk: 16, field: 14, lead: 1.1, page: 34, place: 16, title: 42, word: 19 }
+export const ROOM = { bare: 40, brow: 24, disk: 16, field: 14, lead: 1.1, page: 34, place: 16, set: 8, title: 42, word: 19 }
 export const WIDTH = 320
 /**
  * The card's foot and its right edge inside the margin, and the foot the name

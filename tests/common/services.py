@@ -20,7 +20,8 @@ from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from http            import HTTPStatus
 from io              import BytesIO
-from json            import dumps
+from json            import dumps, loads
+from pathlib         import Path
 from polars          import DataFrame, Float64, Int32, col
 from pydantic        import BaseModel
 from pytest          import MonkeyPatch
@@ -31,6 +32,7 @@ from types               import MappingProxyType
 from tidemark.gauges.ranges   import Tally
 from tidemark.gauges.schemas  import ErddapDataset
 from tidemark.geodesy.offsets import Offset, Route
+from tidemark.services.tapes  import Tape
 
 type CoopsReading = tuple[str, float | None, str]
 type UsgsReading  = tuple[str, float, str, list[str] | None, str]
@@ -109,14 +111,15 @@ class Answered:
             for start in range(0, len(self.content), chunk_size)
         )
 
-    def json(self) -> object:
+    def json(self, **options: object) -> object:
         """
-        Reads the body as the record's own parser would.
+        Reads the body as the record's own parser would, through the decoder
+        `options` configure where a caller passes any, as `requests` does.
 
         Returns:
             What the service answered with.
         """
-        return self.body
+        return loads(dumps(self.body), **options) if options else self.body
 
     def raise_for_status(self):
         """
@@ -320,6 +323,24 @@ def responded(
     return response
 
 
+def taped(directory: Path, *answers: tuple[str, bytes]) -> Tape:
+    """
+    Writes a tape holding each of `answers`, an address beside a body, as a
+    JSON answer, into `directory`.
+
+    Returns:
+        The tape it wrote.
+    """
+    tape = Tape(
+        bodies    = dict(answers),
+        directory = directory,
+        kinds     = dict.fromkeys(dict(answers), "application/json")
+    )
+    tape.write()
+
+    return tape
+
+
 def usgs_feature(
     identifier : str                    = "USGS-01049505",
     *,
@@ -432,6 +453,31 @@ def coops_means(*months: tuple[int, int, float]) -> Answered:
             "9.7,2.2,0"
             for year, month, msl in months
         ]
+    )
+
+
+def coops_sensors(*names: str | tuple[str, int]) -> Answered:
+    """
+    Builds the response the CO-OPS sensor listing gives for a station, one
+    entry per name, enabled unless a pair gives its status, and null where
+    `names` is empty.
+
+    Returns:
+        The response carrying that listing.
+    """
+    return Answered(
+        body = {
+            "sensors" : [
+                dict(
+                    zip(
+                        ("name", "status"),
+                        (name, 1) if isinstance(name, str) else name
+                    )
+                )
+                for name in names
+            ] or None,
+            "units"   : "feet"
+        }
     )
 
 
@@ -679,37 +725,6 @@ def erddap_tally(readings: DataFrame, every: Tally = Tally.MONTH) -> list[Answer
         answers.append(Answered(content="\n".join([header, *rows, ""]).encode()))
 
     return answers
-
-
-def hohonu_page(
-    embedded  : bool  = True,
-    latitude  : float = 44.154,
-    longitude : float = -68.6629,
-    sensors   : Sequence[dict[str, str]] = ()
-) -> Answered:
-    """
-    Builds the page the Hohonu dashboard renders.
-
-    Returns:
-        That page, carrying no `__NEXT_DATA__` element where `embedded`
-        is false.
-    """
-    payload = dumps(
-        {
-            "props": {
-                "pageProps": {
-                    "station": {
-                        "installation_sensors" : sensors,
-                        "latitude"             : latitude,
-                        "longitude"            : longitude
-                    }
-                }
-            }
-        }
-    )
-    element = f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
-
-    return Answered(text=element if embedded else "<html>not a station page</html>")
 
 
 def usgs_page(*readings: UsgsReading, following: str | None = None) -> Answered:

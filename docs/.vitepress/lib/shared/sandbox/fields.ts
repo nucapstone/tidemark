@@ -13,6 +13,16 @@ export interface Field {
 }
 
 /**
+ * Joins a list as a sentence writes it, with a comma before its last `and`.
+ */
+export const LISTED = new Intl.ListFormat('en-US', { type: 'conjunction' })
+
+/**
+ * Writes `value` as a sentence writes a count.
+ */
+export const number = (value: number): string => value.toLocaleString('en-US')
+
+/**
  * Where the rendered files sit in the repository, which a link to one of them
  * at a commit names.
  */
@@ -30,8 +40,7 @@ export const blobOf = (built: Provenance, datum: Datum): string =>
 
 /**
  * The data file a visual's stamp names, the one a release's parts rebuild where
- * it reads one, since a release's data feeds that file alone, and its first
- * otherwise.
+ * it reads one, and its first otherwise.
  */
 export const fedBy = (visual: Stamped): Datum =>
   visual.data.find(name => Object.keys(DATA[name].parts).length > 0) ?? visual.data[0]
@@ -51,10 +60,20 @@ export const partsOf = (datum: Datum): number =>
   Object.values<number>(DATA[datum].parts).reduce((sum, count) => sum + count, 0)
 
 /**
+ * What a release's tars carry that `datum` is rebuilt from, as a sentence names
+ * it.
+ */
+const carriedFor = (datum: Datum): string => {
+  const { responses } = DATA[datum]
+  const carried = responses > 0 ? `${number(responses)} service responses` : `${number(partsOf(datum))} SWOT parts`
+  return `the ${carried} ${datum} is rebuilt from`
+}
+
+/**
  * The fields a visual's stamp opens on, meaning the commit the build read,
- * then the data file it reads at that commit, then the release `lineage.json`
- * records for that file, whose tars carry the parts it is rebuilt from, where
- * the file records one.
+ * then the data file it reads at that commit, then each release `lineage.json`
+ * records for the files it reads, one field for files sharing a release, whose
+ * tars carry the parts or the service responses each is rebuilt from.
  *
  * Args:
  *   built  : Where the site's build stands.
@@ -75,12 +94,22 @@ export function fieldsOf(built: Provenance, visual: Stamped): Field[] {
     title : `${RENDERED}/${fed} as commit ${short} holds it`,
     word  : 'Data'
   } as const
-  const { release } = DATA[fed]
-  return release === null ? [commit, data] : [commit, data, {
+  const releases = [...Map.groupBy(visual.data, datum => DATA[datum].release)].map(([release, files]) => ({
     href  : `${built.repository}/releases/tag/${release}`,
     label : release,
-    title : `Release ${release}, whose tars carry the ${partsOf(fed).toLocaleString('en-US')} SWOT parts `
-          + `${fed} is rebuilt from`,
+    title : `Release ${release}, whose tars carry ${LISTED.format(files.map(carriedFor))}`,
     word  : 'Release'
-  }]
+  } as const))
+  return [commit, data, ...releases]
 }
+
+/**
+ * The fields of `fieldsOf` under the word each stands under, in the order they
+ * arrive, so a visual's releases read as one word over each release.
+ *
+ * Args:
+ *   built  : Where the site's build stands.
+ *   visual : The visual the stamp stands beneath.
+ */
+export const worded = (built: Provenance, visual: Stamped): [Field['word'], Field[]][] =>
+  [...Map.groupBy(fieldsOf(built, visual), each => each.word)]

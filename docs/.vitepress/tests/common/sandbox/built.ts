@@ -1,9 +1,10 @@
-import path from 'node:path'
+import path   from 'node:path'
+import { vi } from 'vitest'
 
-import { closure }     from '../../../lib/config/lineage.ts'
-import { provenance }  from '../../../lib/config/visuals.ts'
-import { readingData } from '../../../lib/shared/sandbox/schemas.ts'
-import { sidebar }     from '../front/front.ts'
+import { closure }           from '../../../lib/config/lineage.ts'
+import { provenance }        from '../../../lib/config/visuals.ts'
+import { DATA, readingData } from '../../../lib/shared/sandbox/schemas.ts'
+import { sidebar }           from '../front/front.ts'
 
 /**
  * Where the site's build stands, every visual it places among it, the module
@@ -27,4 +28,16 @@ export const staticData = (end: string): string[] => {
   const statically = new Map([...scan.graph].map(([id, info]) => [id, { dynamicallyImportedIds: [], importedIds: info.importedIds }]))
   return [...closure(statically, [...scan.graph.keys()].filter(id => id.endsWith(end)))]
     .filter(id => /\/lib\/(?:rendered|data)\/[^/]+\.json$/u.test(id)).map(id => path.basename(id)).toSorted()
+}
+/**
+ * A release no file records, which a test holds the station catalog at to read
+ * a visual whose two files name different releases.
+ */
+export const LATER = '99.1.0'
+/**
+ * Holds the station catalog at `release` for the one test calling it.
+ */
+export const stationsAt = (release: string): void => {
+  const stations = { ...DATA['stations.json'], release }
+  vi.spyOn(DATA, 'stations.json', 'get').mockReturnValue(stations)
 }

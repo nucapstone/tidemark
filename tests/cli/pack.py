@@ -13,7 +13,7 @@ from common.cli      import CliRun, invoke
 from common.coast    import coasted
 from common.releases import CREDIT
 from common.series   import saved, saved_levels, whole_month
-from common.services import Answering, erddap_readings
+from common.services import Answering, erddap_readings, taped
 from hashlib         import sha256
 from importlib       import import_module
 from json            import dumps, loads
@@ -29,6 +29,8 @@ from tidemark.citations.schemas import Bibliography
 from tidemark.cli.pack          import holders
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
+from tidemark.gauges.responses  import Responses
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.storage.releases  import Credit, Pack, Packed, Release
@@ -37,9 +39,21 @@ from tidemark.swot.aviso        import AvisoSubset
 from tidemark.swot.samples      import Samples
 from tidemark.swot.schemas      import Subset
 
+ANSWERED = "https://data.neracoos.org/erddap/info"
+"""
+The one address `filled` records an answer for.
+"""
+
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
 # data root, beneath the `CREDITS.md` each opens on.
 PACKED = {
+    "catalog.tar.zst": sorted(
+        [
+            f"gauges/catalog/{sha256(ANSWERED.encode()).hexdigest()}",
+            "gauges/catalog/answers.json", "gauges/catalog/manifest.json"
+        ]
+    ),
+
     "coast.tar.zst": ["coast/coastline.parquet", "coast/manifest.json"],
 
     "coops.tar.zst": [
@@ -83,18 +97,21 @@ def filled(
     monkeypatch : MonkeyPatch
 ) -> Store:
     """
-    Fills the data root with the cut of the OpenStreetMap coastline, one
-    month of the NOAA station at Portland, one range of the Hohonu gauge
-    at Bath and one of the USGS gauge at Gardiner, the GEOID18 grid, NGL's
-    table, and the manifest and one part of the fetch of each Level 2 file
-    and of the Level 3 file, the files each source's tar packs, beside one
-    file of the samples table, which no tar packs, with the station catalog
-    narrowed to those three gauges and the command run from the folder
-    holding it.
+    Fills the data root with one recorded answer of the station catalog,
+    the cut of the OpenStreetMap coastline, one month of the NOAA station
+    at Portland, one range of the Hohonu gauge at Bath and one of the USGS
+    gauge at Gardiner, the GEOID18 grid, NGL's table, and the manifest and
+    one part of the fetch of each Level 2 file and of the Level 3 file, the
+    files each source's tar packs, beside one file of the samples table,
+    which no tar packs, with the station catalog narrowed to those three
+    gauges and the command run from the folder holding it.
 
     Returns:
         The store holding them.
     """
+    responses = Responses()
+    Store.prepare(responses.directory, responses)
+    taped(responses.directory, (ANSWERED, b"{}"))
     portland, bath, gardiner = catalog.series(
         "NWLON_8418150",
         "Hohonu_tide_Bath_ME",
@@ -199,7 +216,7 @@ def stamps(store: Store) -> dict[str, tuple[int, int]]:
 
 @mark.parametrize(
     "largest",
-    [param(Release.largest, id="whole"), param(64, id="in pieces")]
+    [param(Release.largest, id="whole"), param(61, id="in pieces")]
 )
 def test_a_second_pack_keeps_every_tar_as_it_stands(
     filled      : Store,
@@ -209,7 +226,9 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     """
     Asserts that a pack finding every tar beside a record reading the same
     as what it would pack the tar from writes no tar again, keeping each tar
-    whole or in pieces as it stands, on a ledger row noting each kept.
+    whole or in pieces as it stands, on a ledger row noting each kept, at
+    a piece size no tar here fills exactly, since `Pack.held` reads a last
+    piece of that full size as one with more to follow.
     """
     monkeypatch.setattr(Release, "largest", largest)
     invoke("pack")
@@ -471,6 +490,21 @@ def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store
     )
 
 
+def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark pack` reads `docs/references.bib` once, however
+    many tars it writes the credits of.
+    """
+    read = Mock(wraps=Bibliography.read)
+    monkeypatch.setattr(Bibliography, "read", read)
+    invoke("pack")
+
+    assert read.call_args_list == [call(Bibliography.located())]
+
+
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -557,16 +591,20 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
 
 
-def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
+def test_the_catalog_tar_credits_each_service_whose_answers_it_holds(
+    catalog    : Catalog,
+    references : Bibliography
 ):
     """
-    Asserts that `tidemark pack` reads `docs/references.bib` once, however
-    many tars it writes the credits of.
+    Asserts that the catalog's tar credits the ERDDAP, each NOAA service
+    behind the National Ocean Service's terms, and the USGS, in that order,
+    each under the terms its gauges' own tar quotes.
     """
-    read = Mock(wraps=Bibliography.read)
-    monkeypatch.setattr(Bibliography, "read", read)
-    invoke("pack")
+    (holder,) = holders(catalog)[Pack.CATALOG]
 
-    assert read.call_args_list == [call(Bibliography.located())]
+    assert [(credit.cited, credit.terms) for credit in holder.credit.each] == [
+        (ErddapSeries.credit.cited, ErddapSeries.credit.terms),
+        (("coops2026", "ngs2026", "noaa2026"), CoopsSeries.credit.terms),
+        (UsgsSeries.credit.cited, UsgsSeries.credit.terms)
+    ]
+    assert holder.credit.text(references).count("# Credits for") == 3
