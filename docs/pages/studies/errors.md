@@ -13,7 +13,7 @@ One table holds all four, and each of its rows links the page that takes its sou
 
 ## One Study's Budget
 
-Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing most figures from earlier work, and their list falls under the same four sources[^lichtman2025]. The gauge's own scatter is the one source it leaves out.
+Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing most figures from earlier work, and their list falls under three of the same four sources[^lichtman2025], leaving out the gauge's own scatter.
 
 | **Source** | **Their Estimate** | **Falls Under** |
 |---|---|---|

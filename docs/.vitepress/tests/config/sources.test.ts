@@ -7,12 +7,12 @@ import { fileOf }           from '../../lib/shared/site/routes.ts'
 import { markdownOf }       from '../common/site/pages.ts'
 
 describe('the four sources', () => {
-  it('holds one for each source the drawing numbers', () => {
+  it('holds one for each source the table numbers', () => {
     expect(SOURCES).toHaveLength(FOCUSES.length)
   })
 
-  // The number beside a page and the number on the figure are one fact, not two.
-  it.each(FOCUSES)('numbers %s as the drawing numbers its own pip', focus => {
+  // The number beside a page and the number in the table are one fact, not two.
+  it.each(FOCUSES)('numbers %s as the table numbers its row', focus => {
     const source = SOURCES.find(one => one.page.endsWith(`/${focus}`))!
     expect(source.number).toBe(FOCUSES.indexOf(focus) + 1)
   })

@@ -133,9 +133,9 @@ An interface, and an object type written one member per row, lists its required 
 Across a run of consecutive `const` or `let` bindings, plain assignments, or type aliases with no blank line or comment between them, the `=` aligns so every one lands at a shared column, one space past the longest left side, its type annotation included. The cap on that padding is **40 characters**, as it is for an import block, and a run that would push one line past the cap leaves the longest binding at its natural spacing while the rest align together.
 
 ```ts
-const near  = coast.sensor - coast.standoff
-const shore = shoreline(coast)
-const spec  = SECTION
+const face    = schemas.faceOf(chain.deck)
+const sum     = column + apart
+const surface = svg.sampled(shore, width, 4, sea)
 ```
 
 A binding whose value wraps across lines closes the run as its last row, so the statement after it opens a new run, and a binding with no neighbor in its run takes a single space on either side of its `=`.

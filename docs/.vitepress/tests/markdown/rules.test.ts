@@ -4,6 +4,7 @@ import { FORMULAS }                       from '../../lib/config/formulas.ts'
 import { markdownRules }                  from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }                    from '../../lib/markdown/swatch.ts'
 import { LENGTH_ORDER, lettered, tinted } from '../../lib/shared/drawing/letters.ts'
+import { PLATE_MARK }                     from '../../lib/shared/drawing/paint.ts'
 import * as markup                        from '../common/harness/markup.ts'
 import { markdownOf }                     from '../common/site/pages.ts'
 import { renderer }                       from '../common/site/renderer.ts'
@@ -14,8 +15,10 @@ const rendered = (page: string): markup.Held[] =>
   markup.elementsIn(site.render(markdownOf(page), { relativePath: page }))
 
 describe('the rules the site adds, against a page the site ships', () => {
-  it('loads no drawing as an image on a page embedding one', () => {
-    expect(rendered('background/network.md').filter(markup.figured)).toStrictEqual([])
+  it('sets a drawing a page embeds inside the page rather than loading it as an image', () => {
+    const page = markup.elementsIn(site.render('![A drawing](figures/measurement_sum.svg)', { relativePath: 'embedding.md' }))
+    expect(page.flatMap(one => markup.classesOf(one.node))).toContain(PLATE_MARK)
+    expect(page.filter(markup.figured)).toStrictEqual([])
   })
 
   it.each(['../figures/measurement_sum.svg', '/tidemark/assets/measurement_sum.B-zK8eyx.svg'])(

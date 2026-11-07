@@ -1,13 +1,13 @@
 import { WORDS, aroundTable, everyValue } from '@tidemark/kit/chrome'
 import { Stack } from '@tidemark/kit/controls'
-import { type VNode, defineComponent, ref } from 'vue'
+import { type FunctionalComponent, type VNode, defineComponent } from 'vue'
 
 import { FOCUSES } from '../../../../lib/shared/drawing/paint.ts'
 import { LOOK, useColumn } from '../../../shared/drawn.tsx'
 import { PLATE, SKETCHED } from '../common/plate.tsx'
 import { chartOf, faderOf } from './faders.tsx'
 import { Mixer } from './mixer.ts'
-import { type Row, useTable } from './table.ts'
+import { type Columns, type Row, type Table, tableOf } from './table.ts'
 import { Equation, MOVES } from './terms.tsx'
 
 const SAID = 'm-0 font-text text-16/1.6 text-pretty text-ink [&_a]:text-link'
@@ -25,14 +25,17 @@ const line = (label: string, said: VNode): VNode => (
 
 /**
  * What the section's table says of one source, under the table's own column
- * heads, the lit equation leading the words.
+ * heads, the lit equation leading the words and the source's name linking the
+ * page that takes it in full. A component of its own, so a moving knob leaves
+ * the card undrawn.
  */
-const card = (row: Row, columns: { handles: string, shows: string, studies: string }): VNode => (
-  <div class='grid gap-18' key={row.focus}>
+const Card: FunctionalComponent<{ columns: Columns, row: Row }> = ({ columns, row }) => (
+  <div class='grid gap-18'>
     {line('', <div class='text-18 [&>p]:justify-start'><Equation lit={MOVES[row.focus]} /></div>)}
-    {line(columns.shows, <p class={SAID} innerHTML={row.shows} />)}
-    {line(columns.handles, <p class={SAID} innerHTML={row.handles} />)}
-    {line(columns.studies, <p class='m-0 flex flex-wrap items-center gap-x-10 gap-y-6 font-text text-14/1.5' innerHTML={row.studies} />)}
+    {line(columns.source, <p class={SAID}>{row.source}</p>)}
+    {line(columns.shows, <p class={SAID}>{row.shows}</p>)}
+    {line(columns.handles, <p class={SAID}>{row.handles}</p>)}
+    {line(columns.studies, <p class='m-0 flex flex-wrap items-center gap-x-10 gap-y-6 font-text text-14/1.5'>{row.studies}</p>)}
   </div>
 )
 
@@ -42,9 +45,10 @@ const card = (row: Row, columns: { handles: string, shows: string, studies: stri
  * its source, its knob is the quantity the source enters, and its
  * track is drawn in the shape it adds, each raised source's share drawn
  * beneath the line in its hue. The card beneath sets the section's table for
- * the source held, layered so the card stays as tall as its longest. The widget
- * stands where the table stands, between the section's words before it and
- * after it, with the table folded shut beneath it.
+ * the source held, layered so the card stays as tall as its longest. The tabs
+ * and the card read the table in the render, so the server sets them at the
+ * size they keep. The widget stands where the table stands, between the
+ * section's words before it and after it, with the table folded shut beneath it.
  */
 export const FourSources = defineComponent({
   name  : 'FourSources',
@@ -52,24 +56,25 @@ export const FourSources = defineComponent({
 
   setup(_, { slots }) {
     const { across, box } = useColumn()
-    const section = ref<HTMLElement>()
-    const read    = useTable(section)
-    const mixer   = new Mixer()
+    const mixer = new Mixer()
+    let read: Table | undefined
 
     return (): VNode => {
       const { after, before, table } = aroundTable(slots.default)
+      read ??= tableOf(table?.()[0])
+      const { columns, rows } = read
       return (
-        <div ref={section}>
+        <div>
           {before}
           <figure class={PLATE.base()} ref={box}>
             <div class={PLATE.frame()}>
               {chartOf(mixer, across.value)}
               <div class='grid gap-16 border-t border-t-rule px-20 pt-16 pb-20'>
-                {FOCUSES.map((focus, at) => faderOf(mixer, focus, read.value.rows[at]?.name ?? '', across.value))}
+                {FOCUSES.map((focus, at) => faderOf(mixer, focus, rows[at]?.name ?? '', across.value))}
               </div>
               <div class='border-t border-t-rule px-20 pt-20 pb-24'>
                 <Stack aria-live='polite' shown={mixer.held.value}>
-                  {{ default: () => read.value.rows.map(row => card(row, read.value.columns)) }}
+                  {{ default: () => rows.map(row => <Card columns={columns} key={row.focus} row={row} />) }}
                 </Stack>
               </div>
             </div>

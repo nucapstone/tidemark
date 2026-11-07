@@ -18,6 +18,12 @@ describe('the window’s card', () => {
     ]))
   })
 
+  it('fills the foot’s bar to 0.2 of the 2.3 MB across the pass', () => {
+    const context = contextOf(KIT)
+    const bars    = search([0, 0, 800, 600], context).match(/<rect[^>]*height="26"[^>]*>/gu)!
+    expect(bars.map(bar => /width="([\d.]+)"/u.exec(bar)![1])).toStrictEqual(['800', '69.57'])
+  })
+
   it('boxes the window rather than the run, 164 km of the 410 drawn', () => {
     const drawn = search([0, 0, 800, 600], contextOf(KIT))
     expect(drawn).toMatch(/<rect[^>]*stroke-width="2\.4"[^>]*width="320"|<rect[^>]*width="320"[^>]*stroke-width="2\.4"/u)
