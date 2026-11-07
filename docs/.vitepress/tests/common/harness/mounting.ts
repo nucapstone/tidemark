@@ -1,5 +1,6 @@
 import { PAUSES }                                                             from '@tidemark/kit/drawing'
 import { useMotion }                                                          from '@tidemark/kit/motion'
+import { noop }                                                               from '@vueuse/core'
 import { DOMWrapper, type VueWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 import type { DetachedWindowAPI }                                             from 'happy-dom'
 import { onTestFinished, test as base, vi }                                   from 'vitest'
@@ -55,6 +56,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
       await asking('no-preference')
       vi.useRealTimers()
     })
+    // happy-dom, unlike a browser, leaves the rejection of a canceled animation's `finished` unhandled.
+    vi.spyOn(Animation.prototype, 'cancel').mockImplementation(noop)
     enableAutoUnmount(finished)
     await use()
   }, { auto: true }]
@@ -79,6 +82,12 @@ export function frames(seconds: number): void {
     vi.mocked(requestAnimationFrame).mock.lastCall![0](at * 1000 / 60)
   }
 }
+
+/**
+ * How many frames the page has asked the browser for, on a page whose frames
+ * never fire of themselves.
+ */
+export const asked = (): number => vi.mocked(requestAnimationFrame).mock.calls.length
 
 /**
  * Sets whether the reader prefers reduced motion, and waits for the page to

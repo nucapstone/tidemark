@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }   from 'vitest'
-import { nextTick }               from 'vue'
+import type { VueWrapper }      from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
+import { nextTick }             from 'vue'
 
 import { Cycle }                                                          from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { CYCLE_SAID, Network }                                            from '../../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING }                                                       from '../../../../../lib/shared/front/cycle/schemas.ts'
 import * as schedule                                                      from '../../../../../lib/shared/schedule/schedule.ts'
 import { SCHEDULE }                                                       from '../../../../../lib/shared/schedule/schemas.ts'
-import { NetworkCycle }                                                   from '../../../../../theme/components/front/cycle/cycle.tsx'
+import { PLATE, cycled, mounted }                                         from '../../../../common/front/widget.ts'
 import { asking, clicked, focusing, holding, overfineOn, resizing, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
@@ -22,33 +22,11 @@ const BAR     = schedule.placeOf('NWLON_8413320')
 const AT = {
   band    : 'p > span:first-child',
   numeral : 'p + div > div:first-child > span + span',
-  plate   : 'svg[role=group]',
+  plate   : PLATE,
   readout : 'div:nth-child(2) > div:first-child div',
   ruler   : 'svg[role=img]',
   title   : 'div:nth-child(2) > div:first-child div > span:first-child'
 } as const
-
-/**
- * The widget on the page, its plate laid out one pixel to a unit of the plate
- * from the window's corner, since happy-dom lays out nothing, beside what runs
- * the browser's clock on for `seconds` at sixty frames a second, carrying on
- * from wherever the last run left it.
- */
-function cycled(): { run: (seconds: number) => Promise<void>, widget: VueWrapper } {
-  const widget = mount(NetworkCycle, { attachTo: document.body })
-  let now      = 0
-  widget.get<SVGSVGElement>(AT.plate).element.getScreenCTM = () => new DOMMatrix()
-  return {
-    run: async seconds => {
-      for (let at = 0; at < seconds * 60; at += 1) {
-        now += 1000 / 60
-        vi.mocked(requestAnimationFrame).mock.lastCall![0](now)
-      }
-      await nextTick()
-    },
-    widget
-  }
-}
 
 /**
  * A pointer of `kind` acting on the plate at `at`, in the plate's own units.
@@ -68,14 +46,14 @@ const band = (widget: VueWrapper): string => widget.get(AT.band).text()
 
 describe('the widget as the page draws it', () => {
   test('lays the ground first on the plate, beneath its light, under the mark that paints it', () => {
-    const plate     = mount(NetworkCycle).get(AT.plate)
+    const plate     = mounted().get(AT.plate)
     const [, first] = plate.element.children
     expect([plate.classes('tr-terrain'), first!.firstElementChild!.getAttribute('class')])
       .toStrictEqual([true, 'tr-terrain-sea'])
   })
 
   test('rests on every ring settled, the card counting the whole cycle', () => {
-    const widget = mount(NetworkCycle)
+    const widget = mounted()
     expect([band(widget), widget.findAll('.tr-pass-ring').length > NETWORK.ringed.length])
       .toStrictEqual(['One cycle of 21 days', true])
   })
@@ -89,19 +67,19 @@ describe('the widget as the page draws it', () => {
       role    : 'img'
     }
   ])('reads $drawing to a screen reader as a $role named for what it shows', ({ drawing, named, role }) => {
-    const shown = mount(NetworkCycle).get(AT[drawing])
+    const shown = mounted().get(AT[drawing])
     expect([shown.attributes('role'), shown.attributes('aria-label')]).toStrictEqual([role, named])
   })
 
   test('sets the key in the plate’s corner, a row for each mark in the hue its name takes', () => {
-    const rows = mount(NetworkCycle).findAll('[role=listitem]')
+    const rows = mounted().findAll('[role=listitem]')
     expect(rows.map(row => (row.element as HTMLElement).style.getPropertyValue('--tm-mark-ink')))
       .toStrictEqual(['celadon', 'celadon', 'apricot', 'muted', 'apricot'].map(hue => `var(--tm-${hue}-shown)`))
     expect(rows.map(row => row.attributes('tabindex'))).toStrictEqual(rows.map(() => '0'))
   })
 
   test('draws the card’s strip, glyph, and ticks, and the ruler’s pins beneath', () => {
-    const widget = mount(NetworkCycle)
+    const widget = mounted()
     expect([
       widget.findAll('.tr-cycle-cell').length,
       widget.findAll('svg[viewBox="0 0 26 26"] .tr-pass-ring').length,
@@ -193,7 +171,7 @@ const stop = (station: string): string => `circle[role=button][data-station="${s
 describe('the keyboard’s focus on the plate', () => {
   test('stops at every place from west to east, each named for a screen reader as a '
      + 'pointer would find it', () => {
-    const stops = mount(NetworkCycle).findAll('circle[role=button]')
+    const stops = mounted().findAll('circle[role=button]')
     expect(stops.map(one => ['data-station', 'aria-label', 'tabindex'].map(name => one.attributes(name))))
       .toStrictEqual(NETWORK.eastward.map(place => [place.station, place.name, '0']))
   })
@@ -270,7 +248,7 @@ describe('laying the widget out', () => {
 
 describe('the layout the cycle takes from its own width', () => {
   test('stacks the plate over the ruler over the card wherever its box stands narrower than 784 pixels, on the glass as on the front page', () => {
-    const widget        = mount(NetworkCycle)
+    const widget        = mounted()
     const [plate, side] = widget.element.children
     expect([widget.classes('@container'), plate!.classList.contains('@max-784:col-span-full'), side!.classList.contains('@max-784:col-span-full')])
       .toStrictEqual([true, true, true])

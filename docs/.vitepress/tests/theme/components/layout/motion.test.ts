@@ -96,6 +96,11 @@ describe('the switch in the bar beside the scheme switch', () => {
         .map(one => pixels(one?.values[0])))
   })
 
+  test('rounds its thumb whole, as the scheme switch rounds its own', () => {
+    expect([/\.check \{[^}]*border-radius: (?<radius>[^;]+);/u.exec(vpSwitch)?.groups?.radius, mount(MotionSwitch).get('[data-switch-thumb]').classes('rounded-pill')])
+      .toStrictEqual(['50%', true])
+  })
+
   test('moves the thumb along the track as far as its thumb is wide, as the scheme switch moves its own', () => {
     const thumb = mount(MotionSwitch).get('[data-switch-thumb]')
     expect(measured(thumb, 'on:translate-x')).toBe(measured(thumb, 'size'))

@@ -3,7 +3,7 @@ import * as svg from '@tidemark/kit/drawing'
 import { type Mark, of, opacityOf }        from '../../drawing/paint.ts'
 import { CHART, type Chart }               from '../../drawing/schemas.ts'
 import * as gauges                         from '../../gauges/map/stations.ts'
-import { stopped }                         from '../aloft/light.ts'
+import { stopped }                         from '../aloft/swaths.ts'
 import type { Flight }                     from './flight.ts'
 import type { Cell }                       from './said.ts'
 import { type Card, type Marks, SETTLING } from './schemas.ts'
@@ -102,13 +102,6 @@ export const seated = (at: svg.Point, mark: string, radius: number, pin: Chart['
   ])
 
 /**
- * A drawing as wide as the card and `height` high, which places its marks by
- * shares of that width.
- */
-const spanned = (height: number, marks: readonly string[]): string =>
-  svg.el('svg', { 'aria-hidden': 'true', height, width: '100%' }, marks)
-
-/**
  * The gradient `id` down a drawing `height` high in the light's own hue, clear
  * at its top and its foot and full halfway down.
  */
@@ -125,58 +118,74 @@ function feathered(id: string, height: number): string {
 }
 
 /**
+ * A strip as the attributes of its marks, the gradient feathering its stretch of
+ * light, its height, the dots of its places, and, where they stand, the rail
+ * joining them and the stretch of light.
+ */
+export interface Stripped {
+  dots    : svg.Attributes[]
+  feather : string
+  height  : number
+  rail?   : svg.Attributes
+  reach?  : svg.Attributes
+}
+
+/**
  * The strip of a pass's places in `slots` slots across the card, each place a
  * dot on one line from the first to the last, an anchor's dot filled, each dot
  * grown as its ring lights it, under a stretch of light from the first place
  * to the last one lit, inked deeper the fresher the freshest ring stands above
  * the light a ring settles to, inside the ids under `id`.
  */
-export function strip(cells: readonly Cell[], slots: number, id: string, spec: Card = SETTLING.card): string {
+export function stripped(cells: readonly Cell[], slots: number, id: string, spec: Card = SETTLING.card): Stripped {
   const { dot: radius, glow, reach, settled, strip: height } = spec
   const fresh  = Math.max(0, ...cells.map(cell => (cell.lit - settled) / (1 - settled)))
   const middle = height / 2
   const at     = (index: number): string => svg.percent((index + 0.5) / slots)
   const lit    = cells.findLastIndex(cell => cell.lit > 0)
-  const line   = (mark: Mark, to: number, attributes: svg.Attributes = {}): string =>
-    svg.el('line', { class: of(mark), ...attributes, x1: at(0), x2: at(to), y1: middle, y2: middle })
-  const dots   = cells.map((cell, index) => svg.el('circle', {
-    'class'       : of('cycle-cell'),
-    'cx'          : at(index),
-    'cy'          : middle,
-    'r'           : svg.fixed(radius * svg.lerp(glow.least, glow.most, cell.lit), 2),
-    ...cell.anchor ? { 'data-anchor': '' } : {}
-  }))
-  return spanned(height, [
-    svg.el('defs', {}, [feathered(id, height)]),
-    cells.length > 1 ? line('cycle-rail', cells.length - 1) : '',
-    lit < 0 ? '' : line('cycle-reach', lit, {
-      'stroke'         : `url(#${id})`,
-      'stroke-opacity' : svg.fixed(svg.lerp(reach.least, reach.most, fresh), 3)
-    }),
-    ...dots
-  ])
+  const line   = (mark: Mark, to: number, attributes: svg.Attributes = {}): svg.Attributes =>
+    ({ class: of(mark), ...attributes, x1: at(0), x2: at(to), y1: middle, y2: middle })
+  return {
+    feather : feathered(id, height),
+    height  : height,
+    dots    : cells.map((cell, index) => ({
+      'class' : of('cycle-cell'),
+      'cx'    : at(index),
+      'cy'    : middle,
+      'r'     : svg.fixed(radius * svg.lerp(glow.least, glow.most, cell.lit), 2),
+      ...cell.anchor ? { 'data-anchor': '' } : {}
+    })),
+    ...cells.length > 1 ? { rail: line('cycle-rail', cells.length - 1) } : {},
+    ...lit < 0 ? {} : {
+      reach: line('cycle-reach', lit, {
+        'stroke'         : `url(#${id})`,
+        'stroke-opacity' : svg.fixed(svg.lerp(reach.least, reach.most, fresh), 3)
+      })
+    }
+  }
 }
 
 /**
- * A stem for every ring of the cycle across the card, gathered by pass in the
- * order `flights` flies them and by place in the order each pass reaches them,
- * each standing taller and inked deeper the more `lit` lights it, from 0 to 1.
+ * A stem for every ring of the cycle across the card, as the attributes of each,
+ * gathered by pass in the order `flights` flies them and by place in the order
+ * each pass reaches them, each standing taller and inked deeper the more `lit`
+ * lights it, from 0 to 1.
  */
-export function ticks(lit: readonly number[], flights: readonly Flight[], spec: Card = SETTLING.card): string {
+export function ticked(lit: readonly number[], flights: readonly Flight[], spec: Card = SETTLING.card): svg.Attributes[] {
   const { gap, inked, stem, ticks: height } = spec
   const step = (1 - gap * (flights.length - 1)) / lit.length
   const gaps = flights.flatMap((flight, index) => flight.covers.map(() => index * gap))
-  return spanned(height, lit.map((on, ring) => {
+  return lit.map((on, ring) => {
     const x = svg.percent(ring * step + gaps[ring]! + step / 2)
-    return svg.el('line', {
+    return {
       'class'          : of('cycle-tick'),
       'stroke-opacity' : svg.fixed(svg.lerp(inked.least, inked.most, on), 3),
       'x1'             : x,
       'x2'             : x,
       'y1'             : svg.fixed(height * (1 - svg.lerp(stem.least, stem.most, on)), 2),
       'y2'             : height
-    })
-  }))
+    }
+  })
 }
 
 /**

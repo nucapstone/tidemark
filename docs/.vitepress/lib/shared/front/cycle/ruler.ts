@@ -8,6 +8,19 @@ import type { Network }  from './network.ts'
 import * as schemas      from './schemas.ts'
 
 /**
+ * One pass's pin at one moment, as the attributes of the marks drawing it: the
+ * group under the way it flies, its stem, its dot, and its number beside the
+ * number's words.
+ */
+export interface Pinned {
+  dot    : svg.Attributes
+  group  : svg.Attributes
+  number : number
+  stem   : svg.Attributes
+  word   : svg.Attributes
+}
+
+/**
  * The cycle as a ruler of its days, each pass a pin on the day it flies, those
  * flying north above the rule and those flying south below it, drawn `width`
  * pixels wide in pixels of its own, a lane for the craft its playhead flies
@@ -16,8 +29,10 @@ import * as schemas      from './schemas.ts'
 export class Ruler {
   readonly width: number
 
+  readonly #crafts  = new Map<string, string>()
   readonly #network : Network
   readonly #spec    : schemas.Ruling
+  #ruled?           : string
 
   constructor(network: Network, width: number, spec: schemas.Ruling = schemas.SETTLING.ruler) {
     this.width    = Math.max(spec.least, width)
@@ -39,12 +54,108 @@ export class Ruler {
     const { cycle }          = moment
     const { playhead, rule } = this.#spec
     const running            = cycle
-      ? [...this.#bursts(cycle), playhead.head(this.x(cycle.time), cycle, rule)]
+      ? [...this.bursts(cycle).map(burst => svg.el('circle', burst)), playhead.head(this.x(cycle.time), cycle, rule)]
       : []
-    return svg.el('g', {
-      class     : of('cycle-swath'),
-      transform : `translate(0 ${this.#lane})`
-    }, [this.#rule(), ...this.#pins(moment), ...running])
+    return svg.el('g', this.held, [
+      this.rule,
+      ...this.pins(moment).map(({ dot, group, number, stem, word }) => svg.el('g', group, [
+        svg.el('path', stem), svg.el('circle', dot), svg.words(String(number), word)
+      ])),
+      ...running
+    ])
+  }
+
+  /**
+   * The attributes of the group holding the ruler's marks, beneath the lane and
+   * in the paint of the passes' swaths.
+   */
+  get held(): svg.Attributes {
+    return { class: of('cycle-swath'), transform: `translate(0 ${this.#lane})` }
+  }
+
+  /**
+   * The rule across the cycle, which stands still from frame to frame.
+   */
+  get rule(): string {
+    return this.#ruled ??= this.#rule()
+  }
+
+  /**
+   * A ring bursting from each pass's pin as it flies, as the attributes of each.
+   */
+  bursts(cycle: Cycle): svg.Attributes[] {
+    const { days, from, grow } = this.#spec.burst
+    return this.#network.flights.flatMap(flight => {
+      const share = (cycle.time - flight.day) / days
+      if (cycle.opening || share < 0 || share >= 1) return []
+      const [cx, cy] = this.#stood(flight)
+      return [{
+        'class'          : `${of('cycle-burst')} ${flight.hue}`,
+        'stroke-opacity' : svg.fixed((1 - share) * svg.smoothstep(share * 6), 3),
+        'cx'             : svg.fmt(cx),
+        'cy'             : svg.fmt(cy),
+        'r'              : svg.fmt(from + grow * svg.easeOut(share))
+      }]
+    })
+  }
+
+  /**
+   * The craft under the way the pass flying flies, at the rule's start, which a
+   * live ruler carries along it by a transform, drawn once for each way.
+   */
+  craft(cycle: Cycle): string {
+    const { hue } = cycle.flying
+    const known   = this.#crafts.get(hue)
+    if (known !== undefined) return known
+    const drawn = this.#spec.playhead.head(0, cycle, this.#spec.rule)
+    this.#crafts.set(hue, drawn)
+    return drawn
+  }
+
+  /**
+   * Where a pass's pin stands in the ruler's own box, lane included.
+   */
+  pin(flight: Flight): svg.Point {
+    const [x, y] = this.#stood(flight)
+    return [x, y + this.#lane]
+  }
+
+  /**
+   * Each pass's pin on its stem at one moment, as the attributes of its marks,
+   * its number beside it set further out where it stands close to the last pin
+   * on its side and that pin's number stands near, so the two numbers stay apart.
+   */
+  pins(moment: Moment): Pinned[] {
+    const { close, named, north, pin, rule, south } = this.#spec
+    const last = { north: { at: -Infinity, far: false }, south: { at: -Infinity, far: false } }
+    return this.#network.flights.map(flight => {
+      const [at, y]    = this.#stood(flight)
+      const side       = last[flight.way]
+      const far        = at - side.at < close && !side.far
+      const out        = far ? named.far : named.near
+      const shown      = this.#lit(flight, moment)
+      const [from, to] = flight.north ? [north + pin.radius, rule] : [rule, south - pin.radius]
+      Object.assign(side, { at, far })
+      return {
+        number : flight.number,
+        group  : { 'class': flight.hue, 'data-pass': flight.number },
+        stem   : { class: of('cycle-stem'), d: svg.plumb(at, from, to), opacity: opacityOf((1 + 2 * shown) / 3) },
+        dot    : {
+          'class'        : of('cycle-pin'),
+          'fill-opacity' : opacityOf(shown),
+          'cx'           : svg.fmt(at),
+          'cy'           : svg.fmt(y),
+          'r'            : svg.fmt(pin.radius + pin.grow * shown)
+        },
+        word: {
+          'class'       : of('cycle-number'),
+          'opacity'     : opacityOf(0.5 + 0.5 * shown),
+          'text-anchor' : 'middle',
+          'x'           : svg.fmt(at),
+          'y'           : svg.fmt(flight.north ? north - out : south + out + named.cap)
+        }
+      }
+    })
   }
 
   /**
@@ -53,18 +164,6 @@ export class Ruler {
   x(day: number): number {
     const { inset } = this.#spec.playhead.craft
     return inset + day / this.#network.length * (this.width - 2 * inset)
-  }
-
-  #bursts(cycle: Cycle): string[] {
-    const { days, from, grow } = this.#spec.burst
-    return this.#network.flights.flatMap(flight => {
-      const share = (cycle.time - flight.day) / days
-      if (cycle.opening || share < 0 || share >= 1) return []
-      return [svg.circle(this.#stood(flight), from + grow * svg.easeOut(share), {
-        'class'          : `${of('cycle-burst')} ${flight.hue}`,
-        'stroke-opacity' : svg.fixed((1 - share) * svg.smoothstep(share * 6), 3)
-      })]
-    })
   }
 
   /**
@@ -89,43 +188,6 @@ export class Ruler {
     const age = cycle.time - flight.day
     const lit = age < 0 ? svg.smoothstep(1 + age / rise) : flown + (1 - flown) * Math.exp(-age * fades)
     return Math.max(waiting, lit * (1 - cycle.leaving(flight.day)))
-  }
-
-  /**
-   * Each pass's pin on its stem, its number beside it set further out where it
-   * stands close to the last pin on its side and that pin's number stands
-   * near, so the two numbers stay apart.
-   */
-  #pins(moment: Moment): string[] {
-    const { close, named, north, pin, rule, south } = this.#spec
-    const last = { north: { at: -Infinity, far: false }, south: { at: -Infinity, far: false } }
-    return this.#network.flights.map(flight => {
-      const [at, y]    = this.#stood(flight)
-      const side       = last[flight.way]
-      const far        = at - side.at < close && !side.far
-      const out        = far ? named.far : named.near
-      const shown      = this.#lit(flight, moment)
-      const [from, to] = flight.north ? [north + pin.radius, rule] : [rule, south - pin.radius]
-      Object.assign(side, { at, far })
-      return svg.el('g', { 'class': flight.hue, 'data-pass': flight.number }, [
-        svg.el('path', {
-          class   : of('cycle-stem'),
-          d       : svg.plumb(at, from, to),
-          opacity : opacityOf((1 + 2 * shown) / 3)
-        }),
-        svg.circle([at, y], pin.radius + pin.grow * shown, {
-          'class'        : of('cycle-pin'),
-          'fill-opacity' : opacityOf(shown)
-        }),
-        svg.words(String(flight.number), {
-          'class'       : of('cycle-number'),
-          'opacity'     : opacityOf(0.5 + 0.5 * shown),
-          'text-anchor' : 'middle',
-          'x'           : svg.fmt(at),
-          'y'           : svg.fmt(flight.north ? north - out : south + out + named.cap)
-        })
-      ])
-    })
   }
 
   /**
