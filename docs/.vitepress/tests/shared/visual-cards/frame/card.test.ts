@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import * as svg             from '@tidemark/kit/drawing'
-import { themedCss }        from '../../../../lib/shared/drawing/sheet.ts'
-import { DRAWN }            from '../../../../lib/shared/visual-cards/drawings/drawn.ts'
-import { cardsOf, shownOf } from '../../../../lib/shared/visual-cards/frame/shown.ts'
-import { KIT }              from '../../../common/preview/preview.ts'
-import { built, listed }    from '../../../common/sandbox/built.ts'
-import { SIDEBAR }          from '../../../common/site/sidebar.ts'
+import * as svg                             from '@tidemark/kit/drawing'
+import { themedCss }                        from '../../../../lib/shared/drawing/sheet.ts'
+import { PREVIEW }                          from '../../../../lib/shared/preview/schemas.ts'
+import { DRAWN }                            from '../../../../lib/shared/visual-cards/drawings/drawn.ts'
+import { cardsOf, shownOf }                 from '../../../../lib/shared/visual-cards/frame/shown.ts'
+import { KIT }                              from '../../../common/preview/preview.ts'
+import { LATER, built, listed, stationsAt } from '../../../common/sandbox/built.ts'
+import { SIDEBAR }                          from '../../../common/site/sidebar.ts'
 
 const SHEET = await themedCss()
 const SHOWN = shownOf(built, SIDEBAR)
@@ -48,5 +49,21 @@ describe('the card each visual the sandbox lists takes', () => {
     const { name, visual } = card.shown
     expect([card.described().startsWith(name), visual.data.every(file => card.described().includes(file)),
       drawn.includes(`aria-label="${svg.escape(card.described())}"`)]).toStrictEqual([true, true, true])
+  })
+})
+
+/**
+ * Where the rim of the disk `drawn` closes on reaches across the card.
+ */
+const rimOf = (drawn: string): number => {
+  const [, middle, radius] = [...drawn.matchAll(/<circle [^>]*cx="([\d.]+)"[^>]* r="([\d.]+)"\/>/gu)].at(-3)!
+  return Number(middle) + Number(radius)
+}
+
+describe('the stamp a card strikes', () => {
+  it('widens for a visual’s second release and holds its disk inside the card', async () => {
+    stationsAt(LATER)
+    const rim = rimOf(await cardsOf(built, SIDEBAR).get('ring')!.drawn(KIT, SHEET))
+    expect([rim > rimOf(CARDS.find(({ key }) => key === 'ring')!.drawn), rim < PREVIEW.width]).toStrictEqual([true, true])
   })
 })

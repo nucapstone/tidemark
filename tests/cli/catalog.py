@@ -88,9 +88,9 @@ def test_catalog_command_exits_on_whether_the_table_matches(
     "altered, fault",
     [
         param(
-            lambda table: table.with_columns(hohonu=lit("hohonu-69")),
-            "column 'hohonu' not in DataFrameSchema",
-            id = "old-column"
+            lambda table: table.with_columns(extra=lit("extra")),
+            "column 'extra' not in DataFrameSchema",
+            id = "extra-column"
         ),
         param(
             lambda table: table.with_columns(sensor=lit("laser")),

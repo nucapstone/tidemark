@@ -1,6 +1,6 @@
 # The Sandbox
 
-A release of ***Tidemark*** carries the data its visuals were drawn from and the site its build deployed, so a reader can take one release, rebuild its site from its own code and data, and compare the two file by file. This page holds every visual on the site that reads data, beside the file it reads, the commit the site's build read, and the release whose data feeds that file. Only a replay's own rebuild of this page adds what the replay found for each.
+A release of ***Tidemark*** carries the data its visuals were drawn from and the site its build deployed, so a reader can take one release, rebuild its site from its own code and data, and compare the two file by file. This page holds every visual on the site that reads data, beside each file it reads, the commit the site's build read, and the release whose data feeds each file. Only a replay's own rebuild of this page adds what the replay found for each.
 
 ## The Cabinet
 

@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import * as fields       from '../../../lib/shared/sandbox/fields.ts'
-import { DATA }          from '../../../lib/shared/sandbox/schemas.ts'
-import { built, listed } from '../../common/sandbox/built.ts'
+import * as fields                          from '../../../lib/shared/sandbox/fields.ts'
+import { DATA }                             from '../../../lib/shared/sandbox/schemas.ts'
+import { LATER, built, listed, stationsAt } from '../../common/sandbox/built.ts'
 
 /**
  * The visual reading data the build records under `key`.
@@ -14,22 +14,6 @@ const visual = (key: string) => listed.find(each => each.key === key)!
  * `[project].version` does once the week's bump merges.
  */
 const MIDWEEK = { ...built, release: '99.0.0' }
-
-/**
- * A release no file records, which a test holds the station catalog at to read
- * a visual whose two files name different releases.
- */
-const LATER = '99.1.0'
-
-/**
- * Holds the station catalog at `release` for the one test calling it.
- */
-const stationsAt = (release: string): void => {
-  const stations = { ...DATA['stations.json'], release }
-  vi.spyOn(DATA, 'stations.json', 'get').mockReturnValue(stations)
-}
-
-afterEach(() => { vi.restoreAllMocks() })
 
 describe('the fields a stamp opens on', () => {
   it('names the commit, the file, and the release its file records', () => {

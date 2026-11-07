@@ -6,22 +6,31 @@ import { h }                        from 'vue'
 // VitePress resolves an address against the site's base only inside a running site.
 vi.mock('vitepress', async original => ({ ...await original<object>(), withBase: (path: string) => path }))
 
-import { DATA }          from '../../../../lib/shared/sandbox/schemas.ts'
-import { readout }       from '../../../../theme/components/sandbox/readout.tsx'
-import { built, listed } from '../../../common/sandbox/built.ts'
+import { DATA }                             from '../../../../lib/shared/sandbox/schemas.ts'
+import { readout }                          from '../../../../theme/components/sandbox/readout.tsx'
+import { LATER, built, listed, stationsAt } from '../../../common/sandbox/built.ts'
+
+/**
+ * The glass as it names the ring visual, with no replay read.
+ */
+const glassOf = () => mount(() => h('div', readout(listed.find(each => each.key === 'ring')!, {
+  built,
+  replayed : null,
+  titles   : new Map(),
+  visuals  : listed
+})))
 
 describe('what the glass names of a visual', () => {
+  it('sets the commit the build read as one link to its tree', () => {
+    const row = glassOf().findAll('[data-row]').find(each => each.find('[data-word]').text() === 'Commit')!
+    expect(row.findAll('a').map(link => [link.text(), link.attributes('href')]))
+      .toStrictEqual([[built.commit.slice(0, 7), `${built.repository}/tree/${built.commit}`]])
+  })
+
   it('sets one row of the releases a visual’s files name, a chip for each', () => {
-    const stations = { ...DATA['stations.json'], release: '99.1.0' }
-    vi.spyOn(DATA, 'stations.json', 'get').mockReturnValue(stations)
-    const glass = mount(() => h('div', readout(listed.find(each => each.key === 'ring')!, {
-      built,
-      replayed : null,
-      titles   : new Map(),
-      visuals  : listed
-    })))
-    const rows = glass.findAll('[data-row]').filter(row => row.find('[data-word]').text() === 'Release')
+    stationsAt(LATER)
+    const rows = glassOf().findAll('[data-row]').filter(row => row.find('[data-word]').text() === 'Release')
     expect(rows.map(row => row.findAll('[data-chip=release]').map(chip => chip.text())))
-      .toStrictEqual([[DATA['schedule.json'].release, '99.1.0']])
+      .toStrictEqual([[DATA['schedule.json'].release, LATER]])
   })
 })
