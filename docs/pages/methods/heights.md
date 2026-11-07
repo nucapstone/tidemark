@@ -49,6 +49,8 @@ The comparisons with gauges closest to this one take the median of the samples a
 
 The site draws one Level 2 pass, pass 520 of cycle 11 on 4 March 2024[^swot2025], whose track runs 57.9 km from the Bar Harbor gauge[^coops2026], so the swath's outer edge crosses the search radius around it, and reduces that pass in the browser by the rules above as a reader moves each setting, on the ellipsoid since the browser holds no geoid grid, keeping only the samples in the default quality band and leaving out every sample the surface map classifies as land. [`mise run data:excerpt`](../reproduce/tasks.md#data) runs [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), which copies the pass into the package from the samples [`mise run data:fetch:swot`](../reproduce/tasks.md#data) fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
 
+[The Example Pass](../data/swot.md#the-example-pass) lists the samples the package ships for that pass and the columns each one carries.
+
 ## Stating the Uncertainty
 
 The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a quarter of a resolution cell of 500 meters, so averaging *N* pixels narrows the random error by about the square root of *N* over four rather than of *N* (JPL D-56407 §4.1.3), and every uncertainty below reads a quarter of the samples as independent. The `uncertainty` setting names which one the table carries as the height's own, the bootstrap's by default, since it reads any reduction the same way.
@@ -62,27 +64,6 @@ The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a 
 The table also carries the spread excess, the part of the samples' standard deviation that their stated random error leaves unexplained, reading the two as variances that add, which is empty wherever the level states no random error.
 
 Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product[^aviso2024], under the license and with the changes [Credits](../data/index.md#credits) sets out, and implies no endorsement by AVISO or CNES.
-
-## The Example Pass
-
-The package ships the samples of the pass the site draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of the gauge, before any condition removes one. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
-
-<!-- tidemark-example -->
-
-| **Column** | **Holds** |
-|---|---|
-| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
-| `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
-| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
-| `distance` | *The distance in meters of the sample from the gauge* |
-| `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
-| `latitude` | *Where the sample sits in degrees north* |
-| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
-| `quality` | *The quality band of the height* |
-| `sample_uncertainty` | *The one-sigma random error in meters the product states* |
-| `time` | *The instant the sample was measured at, in UTC* |
-
-<!-- /tidemark-example -->
 
 [^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>
 

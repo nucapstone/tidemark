@@ -256,7 +256,7 @@ class Outputs(RootModel[list[Output]]):
             *identity.regions(),
             Region(
                 name     = "example",
-                page     = Path("docs/pages/methods/heights.md"),
+                page     = Path("docs/pages/data/swot.md"),
                 rendered = lambda: Columns(model=ExampleSchema).table
             ),
             Region(
