@@ -1,8 +1,9 @@
 """
-Holds `Origins`, the record of the SWOT parts each table the package
-ships was built from and the release each command rebuilt them for, which
-`tidemark schedule` and `tidemark excerpt` write as `parts.json` beside the
-tables and read back under `--check`, so a rebuild reads exactly the parts
+Holds `Origins`, the record of what each table the package ships was built
+from and the release each command rebuilt it for, meaning the SWOT parts
+`tidemark schedule` and `tidemark excerpt` read and the service answers
+`tidemark catalog` recorded, which each writes as `parts.json` beside the
+tables and reads back under `--check`, so a rebuild reads exactly what
 the shipped tables were built from, and never records a release already
 published.
 """
@@ -14,25 +15,41 @@ from json                import dumps
 from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
 from subprocess          import run
-from typing              import Literal, Self, get_args
+from typing              import ClassVar, Literal, Self, get_args
 
 from tidemark.docs.outputs       import Document
+from tidemark.gauges.responses   import Responses
 from tidemark.identity.terminal  import Failure, Notice, Screen, documented, relative
+from tidemark.services.tapes     import Tape
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.releases   import Milestone, Release
 from tidemark.storage.store      import Fingerprint, Source, Store
 from tidemark.swot.schemas       import Parts
 
-type Command = Literal["excerpt", "schedule"]
+type Command = Literal["catalog", "excerpt", "schedule"]
 
 
 class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The parts each command writing a table the package ships read, under
-    the command's name, each a `Fingerprint` of the parts it read in one
-    directory under `data/swot/`, filed under that directory's path below
-    `data/swot/`, such as `l2/expert`, beside the release each command
-    rebuilt them for.
+    What each command writing a table the package ships read, under the
+    command's name, each a `Fingerprint` of what it read in one directory,
+    filed under that directory's path below the `root` of the command, such
+    as `l2/expert`, beside the release each command rebuilt them for.
+    """
+
+    sources: ClassVar[frozendict[str, Source]] = frozendict(
+        catalog  = Source.GAUGES,
+        excerpt  = Source.SWOT,
+        schedule = Source.SWOT
+    )
+    """
+    The source whose directory under `data/` holds what each command reads.
+    """
+
+    catalog: frozendict[str, Fingerprint] = frozendict()
+    """
+    The service answers `tidemark catalog` last recorded, with the index
+    filing them, as `Responses` keeps them under `data/gauges/`.
     """
 
     excerpt: frozendict[str, Fingerprint] = frozendict()
@@ -69,41 +86,41 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         any command where it names none, recorded that the store lacks or
         holds under another SHA-256, as `lacking` finds them, each naming
         the fetch that seeds or fetches a lost part again, then the command
-        rerun without `--check`, which records a part its source revised.
+        rerun without `--check`, which records a part its source revised, or
+        for `tidemark catalog` naming that rebuild alone.
         """
         return [
-            Failure(
-                item    = relative(path),
-                link    = documented("reproduce/commands#tidemark-fetch-swot"),
-                problem = problem,
-                remedy  = f"mise run data:fetch:swot, then mise run data:{command}"
-            )
+            self.restoring(command, path, problem)
             for command in commands or get_args(Command.__value__)
             for path, problem in self.lacking(command).items()
         ]
 
-    @staticmethod
-    def folder(parts: Parts) -> str:
+    @classmethod
+    def folder(cls, command: Command, parts: Parts | Responses) -> str:
         """
-        Names the directory `parts` keeps its parts in below `data/swot/`,
-        such as `l2/expert`, which the record files that directory's parts
-        under.
+        Names the directory `parts` keeps what `command` read in below the
+        `root` of `command`, such as `l2/expert`, which the record files
+        what that directory holds under.
         """
-        return parts.directory.relative_to(Store().directory(Source.SWOT)).as_posix()
+        return parts.directory.relative_to(cls.root(command)).as_posix()
 
-    def kept(self, command: Command, read: Mapping[Parts, Iterable[Path]]) -> Self:
+    def kept(
+        self,
+        command : Command,
+        read    : Mapping[Parts | Responses, Iterable[Path]]
+    ) -> Self:
         """
-        Records the parts `command` read in place of those it recorded
-        before, as the fingerprint of each directory `read` names beside the
-        parts read there, the directory's `manifest.json` included, and the
-        version of the package in place of the release `command` recorded
-        before, leaving every other command's as it stands.
+        Records what `command` read in place of what it recorded before, as
+        the fingerprint of each directory `read` names beside the files read
+        there, the directory's `manifest.json` included, and the version
+        of the package in place of the release `command` recorded before,
+        leaving every other command's as it stands.
         """
         return self.model_copy(
             update = {
                 command    : frozendict(
                     {
-                        self.folder(parts): Fingerprint.read(
+                        self.folder(command, parts): Fingerprint.read(
                             parts.directory,
                             [Store.manifest(parts.directory), *paths]
                         )
@@ -121,11 +138,11 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Returns:
             Each part the store lacks or holds under another SHA-256 than
-            the recorded one, as its path under `data/swot/`, beside what is
-            wrong with it, and nothing where the store holds every part as
-            recorded.
+            the recorded one, as its path under the `root` of `command`,
+            beside what is wrong with it, and nothing where the store holds
+            every part as recorded.
         """
-        root = Store().directory(Source.SWOT)
+        root = self.root(command)
 
         return {
             path: "differs from the part recorded" if path.is_file() else "is missing"
@@ -144,9 +161,19 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             The part names, or `None` where the record holds nothing for
             that directory, as before the command first records what it read.
         """
-        recorded = getattr(self, command).get(self.folder(parts))
+        recorded = getattr(self, command).get(self.folder(command, parts))
 
         return None if recorded is None else frozenset(recorded.digests)
+
+    def parts(self, command: str) -> Mapping[str, Fingerprint]:
+        """
+        Reads the SWOT parts the command named `command` recorded, under
+        each directory holding them, and none for any command reading no
+        part.
+        """
+        return (
+            getattr(self, command) if self.sources.get(command) is Source.SWOT else {}
+        )
 
     def released(self, command: Command, *, check: bool) -> Failure | Notice | None:
         """
@@ -208,6 +235,51 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             problem = problem,
             remedy  = remedy
         )
+
+    def responses(self, command: str) -> int:
+        """
+        Counts the service answers the command named `command` recorded,
+        leaving out the index filing them.
+        """
+        return sum(
+            name != Tape.index
+            for recorded in (
+                getattr(self, command) if self.sources.get(
+                    command
+                ) is Source.GAUGES else {}
+            ).values()
+            for name in recorded.digests
+        )
+
+    @classmethod
+    def restoring(cls, command: Command, path: Path, problem: str) -> Failure:
+        """
+        Writes the failure line for `path`, which `command` recorded, naming
+        the rebuild alone where `command` recorded service answers and
+        otherwise the fetch that seeds or fetches a part again before it.
+        """
+        anchor, remedy = (
+            (
+                "fetch-swot",
+                f"mise run data:fetch:swot, then mise run data:{command}"
+            )
+            if cls.sources[command] is Source.SWOT
+            else (command, f"mise run data:{command}")
+        )
+
+        return Failure(
+            item    = relative(path),
+            link    = documented(f"reproduce/commands#tidemark-{anchor}"),
+            problem = problem,
+            remedy  = remedy
+        )
+
+    @classmethod
+    def root(cls, command: Command) -> Path:
+        """
+        Locates the directory under `data/` holding what `command` reads.
+        """
+        return Store().directory(cls.sources[command])
 
     @classmethod
     def shipped(cls) -> Self:

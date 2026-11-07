@@ -42,14 +42,14 @@ from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsInventory,
     CoopsRoster,
+    CoopsSensor,
+    CoopsSensors,
     CoopsSheet,
     CoopsStation,
     CoopsStretch,
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
-    HohonuSensor,
-    HohonuStation,
     Retrieved,
     UsgsLocation,
     UsgsLocations,
@@ -772,7 +772,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 )
             return (
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
-                f"with {built}"
+                f"with a rebuild from the answers {built} gave the last one"
             )
         return f"Fetched into {place} " + ", and ".join(
             self.fetched(argument, commanded, holding, served)
@@ -834,15 +834,12 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         Lists the commands a reader runs that read `publisher`, which are
         the login it needs and the fetch given the word that reads from it,
-        for the first kind of data fetched from it, or else the commands of
-        the first kind of data the package builds from it.
+        for the first kind of data fetched from it.
         """
         first = min(
             (holding for holding in self.holdings if publisher.key in holding.built),
             key = attrgetter("ships")
         )
-        if first.ships:
-            return self.runs(first)
         return self.reading(publisher.argument, first, [publisher])
 
     def regions(self) -> list[Region]:
@@ -932,22 +929,11 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 key     = "CO-OPS",
                 name    = "NOAA CO-OPS",
                 records = [
-                    CoopsRoster, CoopsEntry, CoopsStation, CoopsBenchmark,
-                    CoopsSheet, CoopsInventory, CoopsStretch
+                    CoopsRoster, CoopsEntry, CoopsStation, CoopsBenchmark, CoopsSensors,
+                    CoopsSensor, CoopsSheet, CoopsInventory, CoopsStretch
                 ],
                 source = COOPS,
                 stamp  = "Public API"
-            ),
-            Publisher(
-                cited      = ("hohonu2026",),
-                documented = (
-                    "No published interface, since the record reads the data a "
-                    "station's [dashboard page](https://dashboard.hohonu.io/) embeds"
-                ),
-                key     = "Hohonu",
-                name    = "the Hohonu dashboard",
-                records = [HohonuStation, HohonuSensor],
-                stamp   = "Public dashboard"
             ),
             Publisher(
                 cited      = ("usgs1994",),
@@ -999,7 +985,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return cls(
             holdings = [
                 Holding(
-                    built = ["ERDDAP", "CO-OPS", "Hohonu", "USGS"],
+                    built = ["ERDDAP", "CO-OPS", "USGS"],
                     holds = (
                         "Where each gauge sits, who runs it, and what measures the "
                         "water there"

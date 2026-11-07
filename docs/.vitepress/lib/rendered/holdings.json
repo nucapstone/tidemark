@@ -2,7 +2,7 @@
     "holdings": [
         {
             "held":
-                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS Water Data API",
+                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API gave the last one",
 
             "holds":
                 "Where each gauge sits, who runs it, and what measures the water there",
@@ -15,7 +15,7 @@
             "ships" : true,
             "side"  : "gauge",
             "title" : "Inside the Station Catalog",
-            "built" : ["ERDDAP", "CO-OPS", "Hohonu", "USGS"],
+            "built" : ["ERDDAP", "CO-OPS", "USGS"],
             "runs"  : ["mise run data:catalog -- --check"],
 
             "tables": [{
@@ -56,12 +56,6 @@
                         "holds"  :
                             "The years the NOAA station's tidal datums average over, which stays empty on a gauge NOAA does not operate",
                         "name"   : "datum_epoch"
-                    },
-                    {
-                        "filled" : "The previous table",
-                        "holds"  :
-                            "The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none",
-                        "name"   : "hohonu"
                     },
                     {
                         "filled" : "The ERDDAP and CO-OPS",
@@ -128,9 +122,9 @@
                         "name"   : "retired"
                     },
                     {
-                        "filled" : "The Hohonu dashboard",
+                        "filled" : "The previous table and CO-OPS",
                         "holds"  :
-                            "How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor",
+                            "The instrument the gauge measures the water with, in the word its source uses, which stays empty where no source states it",
                         "name"   : "sensor"
                     },
                     {
@@ -769,12 +763,6 @@
             "runs"   : ["mise run data:fetch:gauges"]
         },
         {
-            "key"   : "Hohonu",
-            "name"  : "the Hohonu dashboard",
-            "stamp" : "Public dashboard",
-            "runs"  : ["mise run data:catalog -- --check"]
-        },
-        {
             "key"   : "USGS",
             "name"  : "the USGS Water Data API",
             "stamp" : "Public API",
@@ -798,7 +786,7 @@
         {
             "anchor"  : "the-station-table",
             "code"    : false,
-            "columns" : 30,
+            "columns" : 29,
             "page"    : "data/stations.md",
             "row"     : "gauge",
             "schema"  : "StationSchema",
