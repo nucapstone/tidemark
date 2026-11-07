@@ -12,7 +12,7 @@ import { styled }            from './plugins.ts'
  * Where a replay's rebuild holds `replay.json`, beneath the folder
  * `site:replay` keeps each replay in under `.cache/replay/`, one for each tag
  * and one for the working tree, as `Replay.found` in
- * `src/tidemark/repo/replays.py` places it.
+ * `src/tidemark/tooling/repo/replays.py` places it.
  */
 const FOUND = `*/repo/docs/.vitepress/dist/${REPLAY}`
 

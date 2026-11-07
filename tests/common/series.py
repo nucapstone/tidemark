@@ -11,10 +11,10 @@ from common.services import Answering, CoopsReading, coops_levels
 from datetime        import UTC, datetime, timedelta
 from polars          import DataFrame
 
-from tidemark.gauges.ranges  import Range
-from tidemark.gauges.schemas import CoopsLevels
-from tidemark.gauges.series  import CoopsSeries, ErddapRequest, Month, Series
-from tidemark.storage.store  import Store
+from tidemark.sources.gauges.ranges  import Range
+from tidemark.sources.gauges.schemas import CoopsLevels
+from tidemark.sources.gauges.series  import CoopsSeries, ErddapRequest, Month, Series
+from tidemark.sources.storage.store  import Store
 
 
 def fresh(*covered: Range) -> list[Month]:

@@ -73,9 +73,9 @@ That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis to set the
 
 ## Data and Code
 
-- **Gauges**: The station catalog, `src/tidemark/gauges/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/data/stations)** explains.
+- **Gauges**: The station catalog, `src/tidemark/sources/gauges/tables/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/data/stations)** explains.
 - **Passes**: The passes come from the [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/), fetched into `data/swot/`, which git ignores, so nothing fetched enters the repository.
-- **Schedule**: The pass schedule the package ships under `src/tidemark/swot/` holds each gauge's distance from every pass, and which passes we have and which are missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
+- **Schedule**: The pass schedule the package ships under `src/tidemark/sources/swot/tables/` holds each gauge's distance from every pass, and which passes we have and which are missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
 - **Figure**: `docs/.vitepress/lib/shared/schedule/network.ts` draws the map from the catalog and the schedule.
 
 ## Recreating the Figure

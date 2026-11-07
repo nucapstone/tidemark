@@ -21,7 +21,7 @@ export const htmlBlock = (state: Core, content: string): Piece =>
 /**
  * The comment opening a region `docs:render` writes whose name opens on
  * `name`, or the one closing it where `closing` is set, through the end of the
- * name, as `Region.marker` in `tidemark.docs.outputs` writes it.
+ * name, as `Region.marker` in `tidemark.site.docs.outputs` writes it.
  */
 export const marker = (name: string, closing = false): string => `<!-- ${closing ? '/' : ''}tidemark-${name}`
 

@@ -65,7 +65,7 @@ Every figure or statistic this page or a run computes from Level 3 is computed f
 
 ## The Example Pass
 
-The package ships the samples of the pass the site draws in `src/tidemark/swot/example.parquet`, one row for each sample within 10 km of the gauge, before any condition removes one. The table below lists its columns, written from `ExampleSchema` in `tidemark.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+The package ships the samples of the pass the site draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of the gauge, before any condition removes one. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
 <!-- tidemark-example -->
 

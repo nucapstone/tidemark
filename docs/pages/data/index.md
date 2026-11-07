@@ -4,16 +4,16 @@ A page in this section says where each kind of data the comparison reads comes f
 
 Each of the three lengths [The Unsurveyed Gauge](../background/network.md#the-height-from-orbit) adds up as $h + d = z$ comes from data of its own. The SWOT samples of the Level 2 files give the height of the sea surface above the WGS 84 ellipsoid, the satellite's reading of *h* before it is brought onto NAVD 88, whereas the [Level 3 samples](swot.md#level-3-s-differences) give its anomaly beside the terms that add back to it. Each gauge's series gives the water surface elevation above NAVD 88 its network publishes or, at a USGS gauge, works out from its gage height, or at Bar Harbor above [mean lower low water](series.md#a-noaa-station-s-reading), from which the distance *d* follows at a gauge with a [surveyed elevation](stations.md#the-surveyed-elevation). The station catalog keeps a column for *z*, the elevation a survey establishes for a sensor.
 
-The table below names each kind of data the project keeps, the side of the comparison it serves, and how a clone comes to hold it, written from the declaration in `tidemark.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+The table below names each kind of data the project keeps, the side of the comparison it serves, and how a clone comes to hold it, written from the declaration in `tidemark.site.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
 <!-- tidemark-holdings -->
 
 | **Data** | **Side** | **How a Clone Holds It** |
 |---|---|---|
-| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with a rebuild from the answers the NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] gave the last one* |
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/sources/gauges/tables/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with a rebuild from the answers the NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] gave the last one* |
 | [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
 | [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC[^swot2025] by [`mise run data:fetch:swot`](../reproduce/tasks.md#data), with a free NASA Earthdata login, which [`mise run data:login:earthdata`](../reproduce/tasks.md#data) saves, and from AVISO[^aviso2024] by [`mise run data:fetch:swot l3`](../reproduce/tasks.md#data), with a free AVISO+ login, which [`mise run data:login:aviso`](../reproduce/tasks.md#data) saves* |
-| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps[^swot2025], rebuilt by [`mise run data:schedule`](../reproduce/tasks.md#data), and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) compares them with a rebuild* |
+| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/sources/swot/tables/` as tables computed from the SWOT passes a fetch keeps[^swot2025], rebuilt by [`mise run data:schedule`](../reproduce/tasks.md#data), and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) compares them with a rebuild* |
 
 <!-- /tidemark-holdings -->
 

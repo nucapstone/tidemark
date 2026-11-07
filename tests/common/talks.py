@@ -10,7 +10,7 @@ from json              import dumps
 from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 
-from tidemark.docs.talks import Talk
+from tidemark.site.docs.talks import Talk
 
 
 def building(

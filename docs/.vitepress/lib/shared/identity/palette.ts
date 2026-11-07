@@ -111,7 +111,7 @@ interface Rung {
 /**
  * The sizes the identity page shows one mark at, in CSS pixels along the side
  * that sizes it, from the least a reader can set it to up to the most, and the
- * size it rests at, as `Sizing` in `tidemark.identity.schemas` declares them.
+ * size it rests at, as `Sizing` in `tidemark.site.identity.schemas` declares them.
  */
 interface Sizing {
   least : number

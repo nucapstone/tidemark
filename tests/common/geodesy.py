@@ -15,8 +15,8 @@ from numpy.typing    import ArrayLike
 from polars          import DataFrame
 from pytest          import MonkeyPatch
 
-from tidemark.geodesy.geoid import GeoidGrid
-from tidemark.swot          import steps
+from tidemark.analysis.geodesy.geoid import GeoidGrid
+from tidemark.sources.swot           import steps
 
 
 def converting(patch: MonkeyPatch, rise: float = 0.0):

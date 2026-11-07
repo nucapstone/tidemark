@@ -299,7 +299,7 @@ After a round applies its findings, the build checks only what the round touched
 2. After the edits, run `mise format`, which rewrites only what the round touched, since every other file already holds the house style the `🪻 Prose` row gates
 3. Run the test modules covering the touched files, through `mise test` for the package and `mise run site:test` for the site:
 
-   - `tests/` mirrors the source, so `src/tidemark/gauges/catalog.py` maps to `tests/gauges/catalog.py`, `.claude/hooks/bash.py` to `tests/hooks/bash.py`, and a task under `.mise/tasks/` to its module under `tests/tasks/`
+   - `tests/` mirrors the source, so `src/tidemark/sources/gauges/catalog.py` maps to `tests/sources/gauges/catalog.py`, `.claude/hooks/bash.py` to `tests/hooks/bash.py`, and a task under `.mise/tasks/` to its module under `tests/tasks/`
    - A touched test module runs itself
    - A file a test reads as data (*`advice.toml`, `.mise/config.toml`, a page `docs:render` writes, the label registry*) runs each module `grep -rl <path> tests` names
    - A touch to `tests/conftest.py` or `tests/common/` runs the whole suite

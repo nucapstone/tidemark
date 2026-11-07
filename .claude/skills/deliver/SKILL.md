@@ -141,7 +141,7 @@ mise run drafts:lint /tmp/tidemark-$ARGUMENTS-pr-body.<suffix>
 
 The same lint reads an unfiled spec (*`docs/unfiled/<slug>.md`*) as a spec and adds the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, which `/file` runs before filing it, and `-` reads a draft from stdin where no file exists yet.
 
-2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
+2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/sources/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
 
 ```bash
 git ls-files | grep -F <path>
@@ -149,7 +149,7 @@ git ls-files | grep -F <path>
 
 3. If any path is not in `git ls-files`, either inline the content the citation was carrying or rewrite the sentence to not need the citation.
 
-The lint already covers every local path `.claude/docs/pr-template.md` → The Lint lists, skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
+The lint already covers every local path `.claude/docs/pr-template.md` → The Lint lists, skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/tooling/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
 
 ## Step 7: Present the Publish Recipe
 

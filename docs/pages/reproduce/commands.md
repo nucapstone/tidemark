@@ -70,7 +70,7 @@ A rebuild and a check both refuse a shipped table that fails the schema the pack
 
 A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a datum other than NAVD 88, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
 
-A rebuild records each service's answers under `data/gauges/catalog/` and writes the answers it recorded and the release they ship in to `parts.json` beside the schedule's and the example pass's. It stops first where that release is already published, naming the `mise run bump` moving past it, as `tidemark schedule` does.
+A rebuild records each service's answers under `data/gauges/catalog/` and writes the answers it recorded and the release they ship in to the `parts.json` holding the schedule's and the example pass's. It stops first where that release is already published, naming the `mise run bump` moving past it, as `tidemark schedule` does.
 
 ```console
 tidemark catalog [OPTIONS]
@@ -157,7 +157,7 @@ Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11,
 
 A copy closes on the folder it wrote beside the time the command took, over a ledger naming the file and how many samples it holds. Where the fetch kept no sample of that pass, it prints a failure line saying so and exits 1 without writing anything.
 
-A copy also records in the `parts.json` beside the tables the part of the pass it copied and the Expert part its samples take their corrections from, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry those parts.
+A copy also records in the package's `parts.json` the part of the pass it copied and the Expert part its samples take their corrections from, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry those parts.
 
 Where the repository has already published the release of that version, a copy prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before copying anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
 
@@ -657,7 +657,7 @@ Rebuilds the pass schedule the package ships from the passes `tidemark fetch swo
 
 A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
-A rebuild also writes `parts.json` beside the tables, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
+A rebuild also writes the package's `parts.json`, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
 
 Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
 

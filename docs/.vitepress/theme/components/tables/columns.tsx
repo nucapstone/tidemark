@@ -4,7 +4,7 @@ import type { VNode } from 'vue'
 
 import { HOLDINGS } from '../../../lib/shared/data/holdings.ts'
 
-/** Where a granule of one level holds a column's value, as `Held` in `src/tidemark/swot/frames.py` names it. */
+/** Where a granule of one level holds a column's value, as `Held` in `src/tidemark/sources/swot/frames.py` names it. */
 type Kind = 'attribute' | 'band' | 'coordinate' | 'expert' | 'variable'
 
 /** What a reader holds: a level, or the Expert source. */

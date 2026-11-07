@@ -6,6 +6,6 @@ of date.
 
 from collections.abc import Callable
 
-from tidemark.docs.outputs import Region
+from tidemark.site.docs.outputs import Region
 
 type StaleRegion = Callable[[str], Region]

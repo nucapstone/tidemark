@@ -2,7 +2,7 @@
     "holdings": [
         {
             "held":
-                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API gave the last one",
+                "Ships with the clone in `src/tidemark/sources/gauges/tables/`, and its check compares it with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API gave the last one",
 
             "holds":
                 "Where each gauge sits, who runs it, and what measures the water there",
@@ -11,7 +11,7 @@
             "name"  : "The station catalog",
             "named" : "the station catalog",
             "page"  : "data/stations.md",
-            "place" : "src/tidemark/gauges/",
+            "place" : "src/tidemark/sources/gauges/tables/",
             "ships" : true,
             "side"  : "gauge",
             "title" : "Inside the Station Catalog",
@@ -574,7 +574,7 @@
         },
         {
             "held":
-                "Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, and its check compares them with a rebuild",
+                "Ships with the clone in `src/tidemark/sources/swot/tables/` as tables computed from the SWOT passes a fetch keeps, and its check compares them with a rebuild",
 
             "holds":
                 "Which passes cover each gauge, when, and how far across the swath",
@@ -583,7 +583,7 @@
             "name"  : "The pass schedule",
             "named" : "the pass schedule",
             "page"  : "methods/schedule.md",
-            "place" : "src/tidemark/swot/",
+            "place" : "src/tidemark/sources/swot/tables/",
             "ships" : true,
             "side"  : "satellite",
             "title" : "The Pass Schedule",

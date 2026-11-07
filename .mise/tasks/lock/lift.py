@@ -4,11 +4,12 @@
 """
 Prints one table of every pin the repository carries behind the newest
 release of what it pins, as the `lock:lift` task, through `Lifts` in
-`tidemark.repo.lifts`, each row naming the current and the newest version,
-whether the lift crosses a major version, the newest release's age in days,
-and each advisory the lift clears. Under `--try`, it lifts every pin in a
-scratch clone and runs `mise verify` there, and under `--write`, it writes
-the lift into the checkout, after a passing trial where both are given.
+`tidemark.tooling.repo.lifts`, each row naming the current and the newest
+version, whether the lift crosses a major version, the newest release's age
+in days, and each advisory the lift clears. Under `--try`, it lifts every
+pin in a scratch clone and runs `mise verify` there, and under `--write`,
+it writes the lift into the checkout, after a passing trial where both are
+given.
 """
 
 from cyclopts     import App, Parameter
@@ -17,9 +18,9 @@ from rich.console import Console
 from sys          import maxsize
 from typing       import Annotated
 
-from tidemark.docs.repository import Doctor
-from tidemark.repo.checks     import Check
-from tidemark.repo.lifts      import Lifts
+from tidemark.site.docs.repository import Doctor
+from tidemark.tooling.repo.checks  import Check
+from tidemark.tooling.repo.lifts   import Lifts
 
 app = App(
     default_parameter = Parameter(negative=()),

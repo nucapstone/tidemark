@@ -39,28 +39,28 @@ from time          import monotonic
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
-from tidemark.citations.licenses  import Licensing
-from tidemark.citations.schemas   import Bibliography
-from tidemark.cli                 import fetch
-from tidemark.credentials         import logins
-from tidemark.credentials.prompts import Entered
-from tidemark.docs.inventory      import Outputs
-from tidemark.docs.outputs        import Output, Region
-from tidemark.docs.talks          import Talk
-from tidemark.gauges.catalog      import Catalog
-from tidemark.gauges.schemas      import CoopsInventory
-from tidemark.geodesy.coast       import Coastline
-from tidemark.services            import pacing
-from tidemark.services.pacing     import Pace
-from tidemark.services.schemas    import Fetched
-from tidemark.storage.releases    import Release
-from tidemark.storage.store       import Store
-from tidemark.swot                import schemas
-from tidemark.swot.aviso          import AvisoPass
-from tidemark.swot.example        import Example
-from tidemark.swot.origins        import Origins
-from tidemark.swot.schedule       import Schedule
-from tidemark.swot.schemas        import OpendapPass
+from tidemark.analysis.geodesy.coast      import Coastline
+from tidemark.site.citations.licenses     import Licensing
+from tidemark.site.citations.schemas      import Bibliography
+from tidemark.site.docs.inventory         import Outputs
+from tidemark.site.docs.outputs           import Output, Region
+from tidemark.site.docs.talks             import Talk
+from tidemark.sources.credentials         import logins
+from tidemark.sources.credentials.prompts import Entered
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.schemas      import CoopsInventory
+from tidemark.sources.services            import pacing
+from tidemark.sources.services.pacing     import Pace
+from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.storage.releases    import Release
+from tidemark.sources.storage.store       import Store
+from tidemark.sources.swot                import schemas
+from tidemark.sources.swot.aviso          import AvisoPass
+from tidemark.sources.swot.example        import Example
+from tidemark.sources.swot.origins        import Origins
+from tidemark.sources.swot.schedule       import Schedule
+from tidemark.sources.swot.schemas        import OpendapPass
+from tidemark.tooling.cli                 import fetch
 
 
 class PlainFile(SingleFileSnapshotExtension):
@@ -216,10 +216,10 @@ def catalogued(monkeypatch: MonkeyPatch) -> MagicMock:
 @fixture
 def authenticate() -> Iterator[MagicMock]:
     """
-    Replaces the `authenticate` function `tidemark.credentials.logins`
-    imports from `earthaccess` with a mock built from its signature, and
-    yields the mock, whose return values a test sets and whose calls a test
-    reads.
+    Replaces the `authenticate` function
+    `tidemark.sources.credentials.logins` imports from `earthaccess` with a
+    mock built from its signature, and yields the mock, whose return values
+    a test sets and whose calls a test reads.
     """
     with patch.object(logins, "authenticate", autospec=True) as mock:
         yield mock
@@ -253,7 +253,7 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     """
     (tmp_path / "data").mkdir()
     (tmp_path / Bibliography.file).parent.mkdir()
-    fonts = Path("src/tidemark/identity/fonts")
+    fonts = Path("src/tidemark/site/identity/fonts")
     texts = Path("docs/public/licenses")
 
     for path in (fonts, texts):
@@ -477,9 +477,9 @@ def pytest_xdist_auto_num_workers(config: Config) -> int | None:
 @fixture
 def reads() -> Iterator[MagicMock]:
     """
-    Replaces the `Auth` that `tidemark.credentials.logins` reads a written
-    entry back through, and yields the mock, so a test reads the strategy
-    that read-back asked for.
+    Replaces the `Auth` that `tidemark.sources.credentials.logins` reads
+    a written entry back through, and yields the mock, so a test reads the
+    strategy that read-back asked for.
     """
     with patch.object(logins, "Auth") as auth:
         auth.return_value.login.return_value = account(
@@ -678,9 +678,10 @@ def scheduled(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
 @fixture
 def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
-    Attaches a terminal to the standard input `tidemark.credentials.logins`
-    and `tidemark.cli.fetch` read, or a stream no terminal sits behind where
-    a case names `False` through an indirect parameter.
+    Attaches a terminal to the standard input
+    `tidemark.sources.credentials.logins` and `tidemark.tooling.cli.fetch`
+    read, or a stream no terminal sits behind where a case names `False`
+    through an indirect parameter.
     """
     attached = SimpleNamespace(isatty=lambda: getattr(request, "param", True))
 

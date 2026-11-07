@@ -19,12 +19,12 @@ const SOURCE_WHO   = 'caps tm-source-who'
 
 /**
  * The stop closing the names and the year a definition opens on, which
- * `tidemark.citations` writes ahead of the rest of its words.
+ * `tidemark.site.citations` writes ahead of the rest of its words.
  */
 const YEAR_STOP = /(?<=\s\d{4})\.\s/u
 
 /**
- * The end of a quoted title, its closing mark, which `tidemark.citations` writes
+ * The end of a quoted title, its closing mark, which `tidemark.site.citations` writes
  * after a period unless the title closes on a mark of its own, and the space
  * after it.
  */
@@ -101,7 +101,7 @@ function venued(pieces: Piece[], level: number, mint: Core['Token']): Piece[] {
 
 /**
  * Sets each part of a definition in a span of its own, leaving a definition in
- * any other form than the one `tidemark.citations` writes as it stands.
+ * any other form than the one `tidemark.site.citations` writes as it stands.
  */
 function parted(children: Piece[], mint: Core['Token']): Piece[] {
   const who    = cutAt(children, YEAR_STOP, mint)

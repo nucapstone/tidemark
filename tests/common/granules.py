@@ -23,12 +23,12 @@ from pathlib            import Path
 from re                 import findall
 from xarray             import DataArray, DataTree, Dataset, open_datatree
 
-from tidemark.cli.plans       import Planned
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Level, Variant
-from tidemark.swot.aviso      import AvisoPass
-from tidemark.swot.frames     import Held, SampleSchema, TrackSchema
-from tidemark.swot.schemas    import Granule, Named, Parts, Reach, Subset
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.sources.swot.aviso       import AvisoPass
+from tidemark.sources.swot.frames      import Held, SampleSchema, TrackSchema
+from tidemark.sources.swot.schemas     import Granule, Named, Parts, Reach, Subset
+from tidemark.tooling.cli.plans        import Planned
 
 BAR_HARBOR = Position(44.392193, -68.20428)
 FLAGS      = {
