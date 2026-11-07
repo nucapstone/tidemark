@@ -1,4 +1,5 @@
-import { Choice } from '@tidemark/kit/controls'
+import { Choice }                                            from '@tidemark/kit/controls'
+import { useSettled }                                        from '@tidemark/kit/motion'
 import { type VNode, computed, defineComponent, shallowRef } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
@@ -60,7 +61,7 @@ interface Placed {
 
 const SKETCH = 'One block per computing step, illustrative, not measured. The five steps no key covers compute on every run and are left out, and the steps reading a setting are named by hand.'
 
-const TWEEN = 'duration-settle ease-glide motion-safe:transition-[y,height,transform,opacity,d]'
+const TWEEN = 'duration-settle ease-glide motion-safe:transition-opacity'
 const NAMED = 'fill-ink font-numerals text-11 uppercase tracking-0.1'
 const COMPUTES = 'fill-toronto-shown/25 stroke-toronto-shown stroke-1.5'
 
@@ -80,6 +81,13 @@ const placedOf = (reaches: ReadonlySet<string>, { gap, sliver, tall, top }: Layo
 }
 
 /**
+ * The keyed steps with the next run's places taken from `shown`, the stack's
+ * top and height of each step in turn as they glide.
+ */
+const glidedOf = (placed: readonly Placed[], shown: readonly number[]): Placed[] =>
+  placed.map((one, index) => ({ ...one, height: shown[2 * index + 1]!, next: shown[2 * index]! }))
+
+/**
  * The two runs side by side, every keyed step a block on the first, a block or
  * a sliver on the next, and a ribbon joining each across the two.
  */
@@ -96,8 +104,8 @@ const drawingOf = ({ across, column, gap, pad, tall, top }: Layout, placed: read
       <text class={LOOK.value()} x={right} y={44}>{`${counted} compute`}</text>
       {placed.map(({ computes, first, height, next }) => (
         <path
-          class={[TWEEN, computes ? 'fill-toronto-shown/25' : 'fill-ink/6']}
-          style={{ d: `path('M${left + column} ${first} C${middle} ${first} ${middle} ${next} ${right} ${next} V${next + height} C${middle} ${next + height} ${middle} ${first + tall} ${left + column} ${first + tall} Z')` }}
+          class={computes ? 'fill-toronto-shown/25' : 'fill-ink/6'}
+          d={`M${left + column} ${first} C${middle} ${first} ${middle} ${next} ${right} ${next} V${next + height} C${middle} ${next + height} ${middle} ${first + tall} ${left + column} ${first + tall} Z`}
         />
       ))}
       {placed.map(({ first, name }) => [
@@ -105,10 +113,10 @@ const drawingOf = ({ across, column, gap, pad, tall, top }: Layout, placed: read
         <text class={NAMED} dy='0.35em' x={left + 8} y={first + tall / 2}>{name}</text>
       ])}
       {placed.map(({ computes, height, name, next }) => [
-        <rect class={[TWEEN, computes ? COMPUTES : 'fill-quiet/50 stroke-none']} height={height} rx={computes ? 3 : 2} width={column} x={right} y={next} />,
-        <text class={[TWEEN, NAMED, computes ? 'opacity-100' : 'opacity-0']} dy='0.35em' style={{ transform: `translateY(${next + tall / 2}px)` }} x={right + 8} y={0}>{name}</text>
+        <rect class={computes ? COMPUTES : 'fill-quiet/50 stroke-none'} height={height} rx={computes ? 3 : 2} width={column} x={right} y={next} />,
+        <text class={[TWEEN, NAMED, computes ? 'opacity-100' : 'opacity-0']} dy='0.35em' x={right + 8} y={next + tall / 2}>{name}</text>
       ])}
-      <text class={[TWEEN, LOOK.label()]} style={{ transform: `translateY(${ends.next + ends.height + 18}px)` }} x={right} y={0}>{`${ORDER.length - counted} read back`}</text>
+      <text class={LOOK.label()} x={right} y={ends.next + ends.height + 18}>{`${ORDER.length - counted} read back`}</text>
     </svg>
   )
 }
@@ -143,11 +151,13 @@ export const KeyRecompute = defineComponent({
     const choice = new Choice(picked, CHOICES)
     const layout = useLayout(LAYOUT, narrow)
     const placed = computed(() => placedOf(picked.value.reaches, layout.value))
+    const shown  = useSettled(() => placed.value.flatMap(({ height, next }) => [next, height]))
+    const glided = computed(() => glidedOf(placed.value, shown.value))
 
     return (): VNode => (
       <figure class={LOOK.base()} ref={box}>
         {choicesOf(choice)}
-        <div class={LOOK.plate()}>{drawingOf(layout.value, placed.value)}</div>
+        <div class={LOOK.plate()}>{drawingOf(layout.value, glided.value)}</div>
         <p class={LOOK.sketch()}>{SKETCH}</p>
       </figure>
     )
