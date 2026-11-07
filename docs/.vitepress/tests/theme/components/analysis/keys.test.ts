@@ -3,6 +3,7 @@ import { DURATIONS }        from '@tidemark/kit/drawing'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import { below }                        from '../../../../lib/shared/analysis/graph.ts'
 import { KeyRecompute }                 from '../../../../theme/components/analysis/keys.tsx'
 import { FRAME, after, resizing, test } from '../../../common/harness/mounting.ts'
 
@@ -67,6 +68,29 @@ describe('the keys a change reaches', () => {
     const widget = mount(KeyRecompute, { attachTo: document.body })
     await resize(342)
     expect(widget.find('svg').attributes('viewBox')).toMatch(/^0 0 342 /u)
+  })
+})
+
+describe('a step pressed on the first run', () => {
+  test('recomputes that step and every step built on it, with no choice pressed', async () => {
+    const widget = mount(KeyRecompute)
+    const steps  = widget.findAll('button')
+    await steps.find(step => step.attributes('aria-label') === 'Change heights')!.trigger('click')
+    const pressed = steps.map(step => step.attributes('aria-pressed'))
+    const counted = Number(widget.find('svg').text().match(/Next run(?<count>\d+) compute/u)!.groups!.count)
+    expect(pressed.filter(on => on === 'true')).toHaveLength(1)
+    expect(counted).toBe(below('heights').size)
+    expect(readBack(widget)).toBe(steps.length - counted)
+    expect(widget.findAll('label').map(choice => choice.attributes('data-state'))).not.toContain('checked')
+  })
+
+  test('clears on a second press, nothing changed', async () => {
+    const widget = mount(KeyRecompute)
+    const step   = widget.findAll('button')[0]!
+    await step.trigger('click')
+    await step.trigger('click')
+    expect(step.attributes('aria-pressed')).toBe('false')
+    expect(readBack(widget)).toBe(widget.findAll('button').length)
   })
 })
 
