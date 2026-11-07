@@ -20,12 +20,12 @@ from common.services     import (
     coops_benchmark,
     coops_inventory,
     coops_listing,
+    coops_sensors,
     coops_sheet,
     coops_station,
     coops_throttled,
     erddap_dataset,
     erddap_info,
-    hohonu_page,
     ngs_mark,
     raised,
     usgs_feature,
@@ -59,6 +59,7 @@ from tidemark.gauges.schemas import (
     CoopsInventory,
     CoopsLevels,
     CoopsRoster,
+    CoopsSensors,
     CoopsSheet,
     CoopsStation,
     CoopsStretch,
@@ -66,7 +67,6 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
-    HohonuStation,
     Positioned,
     UsgsFetched,
     UsgsLocation,
@@ -86,22 +86,55 @@ from tidemark.swot.exceptions  import Truncated
 from tidemark.swot.schemas     import OpendapPass
 
 
-@mark.parametrize("block", ["benchmarks", "datums", "details"])
-def test_a_coops_station_without_its_expanded_blocks_refuses_to_validate(
+@mark.parametrize(
+    "listed, word",
+    [
+        param(["Acoustic WL", "Tsunami WL"], "acoustic", id="acoustic-beside-tsunami"),
+        param(
+            ["Tsunami WL", "Microwave WL"],
+            "microwave",
+            id = "microwave-after-tsunami"
+        ),
+        param(["Tsunami WL"], None, id="tsunami-alone"),
+        param(["Wind", "Water Temperature"], None, id="no-water-level"),
+        param([], None, id="null"),
+        param([("Microwave WL", 0)], None, id="disabled"),
+        param([("Acoustic WL", 0), "Microwave WL"], "microwave", id="one-enabled"),
+        param(["Acoustic WL", "Microwave WL"], None, id="two"),
+        param(["Pressure WL"], None, id="undeclared")
+    ]
+)
+def test_a_coops_sensor_listing_picks_the_water_level_instrument(
     answering : Answering,
-    block     : str
+    listed    : list[str | tuple[str, int]],
+    word      : str | None
 ):
     """
-    Asserts that a response fetched without
-    `expand=benchmarks,details,datums` raises rather than reading a station
-    NOAA has removed as one it still operates, which would file Wells under
-    a dataset the ERDDAP does not carry, or a station's bench marks or datum
-    table as listing none.
+    Asserts that a listing gives the word for the one enabled water level
+    instrument it names, in any position beside `Tsunami WL`, and no word
+    where none or more than one remains.
     """
-    answering(CoopsStation, coops_station(details=False))
+    answering(CoopsSensors, coops_sensors(*listed))
 
-    with raises(ValidationError, match=f"stations.0.{block}"):
-        CoopsStation.from_identifier("8419317")
+    assert CoopsSensors.from_station("8418150").water_level == word
+    assert answering.calls(CoopsSensors)[0]["url"].endswith(
+        "/stations/8418150/sensors.json"
+    )
+
+
+def test_a_bench_mark_is_named_by_its_stamping_or_else_its_designation():
+    """
+    Asserts that a mark reads under the name the table of its station's
+    sheet gives it, its stamping where it carries one and its designation
+    otherwise.
+    """
+    assert [
+        CoopsBenchmark.model_validate(mark).named
+        for mark in (
+            coops_benchmark(),
+            coops_benchmark("841 3320 SRM", pid=None, stamping=None)
+        )
+    ] == ["K 22 1934", "841 3320 SRM"]
 
 
 @mark.parametrize(
@@ -199,19 +232,19 @@ def test_a_coops_inventory_names_its_newest_verified_reading(
     assert CoopsInventory(stretches=stretches).newest == newest
 
 
-def test_a_bench_mark_is_named_by_its_stamping_or_else_its_designation():
+def test_a_bench_mark_sheet_reads_every_mark_bar_harbor_publishes(answering: Answering):
     """
-    Asserts that a mark reads under the name the table of its station's
-    sheet gives it, its stamping where it carries one and its designation
-    otherwise.
+    Asserts that the table of the sheet CO-OPS publishes for Bar Harbor,
+    8413320, read from the page holding it as CO-OPS serves it, gives each
+    of its eight marks a height above mean lower low water and mean high
+    water, `K 22` at 18.126 m and 14.790 m.
     """
-    assert [
-        CoopsBenchmark.model_validate(mark).named
-        for mark in (
-            coops_benchmark(),
-            coops_benchmark("841 3320 SRM", pid=None, stamping=None)
-        )
-    ] == ["K 22 1934", "841 3320 SRM"]
+    page = Path(__file__).with_name("fixtures") / "bar-harbor-sheet.html"
+    answering(CoopsSheet, Answered(content=page.read_bytes()))
+    sheet = CoopsSheet.from_station("8413320")
+
+    assert len(sheet.heights) == 8
+    assert sheet.heights["K 22 1934"] == {Datum.MHW: 14.79, Datum.MLLW: 18.126}
 
 
 @mark.parametrize(
@@ -256,19 +289,20 @@ def test_a_coops_inventory_lists_each_month_its_six_minute_stretches_reach(
     assert inventory.months(after) == [utc(year, number, 1) for year, number in months]
 
 
-def test_a_bench_mark_sheet_reads_every_mark_bar_harbor_publishes(answering: Answering):
+def test_a_bench_mark_sheet_without_its_table_raises_naming_its_address(
+    answering: Answering
+):
     """
-    Asserts that the table of the sheet CO-OPS publishes for Bar Harbor,
-    8413320, read from the page holding it as CO-OPS serves it, gives each
-    of its eight marks a height above mean lower low water and mean high
-    water, `K 22` at 18.126 m and 14.790 m.
+    Asserts that a page carrying no table of heights raises rather than
+    reading as a sheet listing no mark.
     """
-    page = Path(__file__).with_name("fixtures") / "bar-harbor-sheet.html"
-    answering(CoopsSheet, Answered(content=page.read_bytes()))
-    sheet = CoopsSheet.from_station("8413320")
+    answering(
+        CoopsSheet,
+        Answered(text="<HTML><BODY><PRE>Page  1 of  7</PRE></BODY></HTML>")
+    )
 
-    assert len(sheet.heights) == 8
-    assert sheet.heights["K 22 1934"] == {Datum.MHW: 14.79, Datum.MLLW: 18.126}
+    with raises(HTTPError, match="service.test/asked carries no table of bench mark"):
+        CoopsSheet.from_station("8413320")
 
 
 @mark.parametrize(
@@ -334,22 +368,6 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     assert waited == approx([5.0] * waits)
 
 
-def test_a_bench_mark_sheet_without_its_table_raises_naming_its_address(
-    answering: Answering
-):
-    """
-    Asserts that a page carrying no table of heights raises rather than
-    reading as a sheet listing no mark.
-    """
-    answering(
-        CoopsSheet,
-        Answered(text="<HTML><BODY><PRE>Page  1 of  7</PRE></BODY></HTML>")
-    )
-
-    with raises(HTTPError, match="service.test/asked carries no table of bench mark"):
-        CoopsSheet.from_station("8413320")
-
-
 def test_a_coops_inventory_listing_no_stretch_is_asked_again(
     answering : Answering,
     waited    : list[float]
@@ -390,22 +408,6 @@ def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Ans
     assert (preliminary.six_minute, hourly.six_minute) == (True, False)
 
 
-@mark.parametrize("status", [param(404, id="missing"), param(400, id="malformed")])
-def test_a_refused_request_raises_before_any_field_is_read(
-    answering : Answering,
-    status    : int
-):
-    """
-    Asserts that a service answering with an error status raises there,
-    naming the status, rather than handing an error page to the record to
-    read.
-    """
-    answering(HohonuStation, Answered(status_code=status, text="<html>error</html>"))
-
-    with raises(HTTPError, match=str(status)):
-        HohonuStation.from_station("hohonu-246")
-
-
 def test_a_coops_station_lists_the_pid_of_each_mark_its_sheet_publishes(
     answering: Answering
 ):
@@ -433,6 +435,22 @@ def test_a_coops_station_lists_the_pid_of_each_mark_its_sheet_publishes(
     assert CoopsStation.from_identifier("8413320").pids == ["PE0281"]
 
 
+@mark.parametrize("status", [param(404, id="missing"), param(400, id="malformed")])
+def test_a_refused_request_raises_before_any_field_is_read(
+    answering : Answering,
+    status    : int
+):
+    """
+    Asserts that a service answering with an error status raises there,
+    naming the status, rather than handing an error page to the record to
+    read.
+    """
+    answering(CoopsStation, Answered(status_code=status, text="<html>error</html>"))
+
+    with raises(HTTPError, match=str(status)):
+        CoopsStation.from_identifier("8419317")
+
+
 def test_a_coops_station_refuses_heights_in_any_unit_but_meters(answering: Answering):
     """
     Asserts that a datums block giving its heights in feet, which a request
@@ -458,6 +476,24 @@ def test_a_coops_station_tied_to_navd_88_measures_no_offset(answering: Answering
     assert answering.calls(CoopsSheet) == answering.calls(VdatumConversion) == []
 
 
+@mark.parametrize("block", ["benchmarks", "datums", "details"])
+def test_a_coops_station_without_its_expanded_blocks_refuses_to_validate(
+    answering : Answering,
+    block     : str
+):
+    """
+    Asserts that a response fetched without
+    `expand=benchmarks,details,datums` raises rather than reading a station
+    NOAA has removed as one it still operates, which would file Wells under
+    a dataset the ERDDAP does not carry, or a station's bench marks or datum
+    table as listing none.
+    """
+    answering(CoopsStation, coops_station(details=False))
+
+    with raises(ValidationError, match=f"stations.0.{block}"):
+        CoopsStation.from_identifier("8419317")
+
+
 @mark.parametrize(
     "record, expected",
     [
@@ -477,11 +513,6 @@ def test_a_coops_station_tied_to_navd_88_measures_no_offset(answering: Answering
             ),
             (-70.24416, 43.658054),
             id = "coops"
-        ),
-        param(
-            HohonuStation.model_validate(HohonuStation.payload(hohonu_page())),
-            (-68.6629, 44.154),
-            id = "hohonu"
         )
     ]
 )
@@ -612,58 +643,6 @@ def test_erddap_dataset_reads_the_one_state_named(
     assert dataset.in_maine == (expected == "ME")
 
 
-@mark.parametrize(
-    "sensors, expected",
-    [
-        param([{"sensor_type": "Ultrasonic"}], "ultrasonic", id="ultrasonic"),
-        param([{"sensor_type": "Radar"}], "radar", id="radar"),
-        param(
-            [{"sensor_type": "Radar"}, {"sensor_type": "Ultrasonic"}],
-            "radar",
-            id = "several"
-        ),
-        param([], None, id="none")
-    ]
-)
-def test_hohonu_station_reads_the_sensor_its_page_lists(
-    answering : Answering,
-    expected  : str | None,
-    sensors   : list[dict[str, str]]
-):
-    """
-    Asserts that a gauge's sensing technology comes out of the page
-    lowercased, that a page listing several sensors reports the first, and
-    that a page listing none reads as none rather than raising.
-    """
-    answering(HohonuStation, hohonu_page(sensors=sensors))
-
-    assert HohonuStation.from_station("hohonu-246").sensed == expected
-
-
-def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
-    """
-    Asserts that the distance between two records is the larger of the two
-    differences in degrees, read record to record rather than off the frame,
-    and that a record sits no distance from itself.
-    """
-    dataset = erddap_dataset(
-        identifier = "Hohonu_tide_X_ME",
-        latitude   = 43.8423,
-        longitude  = -69.64,
-        title      = "X, ME"
-    )
-
-    elsewhere = erddap_dataset(
-        identifier = "Hohonu_tide_X_ME",
-        latitude   = 43.8445,
-        longitude  = -69.6409,
-        title      = "X, ME"
-    )
-
-    assert dataset.apart_from(elsewhere) == approx(0.0022)
-    assert dataset.apart_from(dataset) == 0
-
-
 def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     """
     Asserts that a dataset whose information table names no water level is
@@ -689,7 +668,7 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     [
         param(CoopsLevels, coops_throttled(), id="the coops throttle"),
         param(ErddapRecord, Answered(status_code=429), id="an erddap 429"),
-        param(HohonuStation, Answered(status_code=503), id="a hohonu 503")
+        param(CoopsRoster, Answered(status_code=503), id="a coops 503")
     ]
 )
 def test_a_refused_request_is_sent_again_once_its_host_reopens_ten_times_at_most(
@@ -952,8 +931,7 @@ def test_every_field_a_record_declares_carries_a_description(record: type[BaseMo
         param(ErddapDataset, "longitude", "minLongitude", id="erddap-longitude"),
         param(ErddapDataset, "title", "dataset's title", id="erddap-title"),
         param(ErddapVariables, "columns", "columnNames", id="erddap-columns"),
-        param(ErddapVariables, "rows", "in the order", id="erddap-rows"),
-        param(HohonuStation, "sensors", "installation_sensors", id="hohonu-sensors")
+        param(ErddapVariables, "rows", "in the order", id="erddap-rows")
     ]
 )
 def test_each_description_sits_on_the_field_it_documents(
@@ -1167,17 +1145,6 @@ def test_the_usgs_key_reaches_no_other_host(
 
     assert elsewhere
     assert all(UsgsLogin.header not in sent.headers for sent in elsewhere)
-
-
-def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
-    """
-    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
-    naming the address, rather than failing later on an empty body.
-    """
-    answering(HohonuStation, hohonu_page(embedded=False))
-
-    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
-        HohonuStation.from_station("hohonu-246")
 
 
 def test_a_malformed_netrc_fails_a_usgs_request_naming_the_file(
@@ -1533,11 +1500,9 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
         CoopsRoster, coops_listing(("8418150", "ME"))
     )
     answering(CoopsStation, coops_station())
-    answering(HohonuStation, hohonu_page())
 
     CoopsRoster.from_service()
     CoopsStation.from_identifier("8419317")
-    HohonuStation.from_station("hohonu-246")
 
     assert answering.calls(CoopsRoster) == [{
         "timeout": 60,
@@ -1549,9 +1514,6 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
         "units"  : "metric"
     }
     assert answering.calls(CoopsStation)[0]["url"].endswith("/stations/8419317.json")
-    assert answering.calls(
-        HohonuStation
-    )[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
 @mark.parametrize(
@@ -1630,12 +1592,11 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
 def test_the_session_carries_this_project_in_its_user_agent():
     """
     Asserts that the session every record's requests share on one thread
-    identifies this project, which the Hohonu dashboard needs, since it
-    refuses the `User-Agent` a bare Python client sends, and that every
-    record reads the same session rather than opening one of its own.
+    identifies this project, and that every record reads the same session
+    rather than opening one of its own.
     """
-    assert CoopsRoster.connection() is HohonuStation.connection()
-    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+    assert CoopsRoster.connection() is ErddapRecord.connection()
+    assert "tidemark" in ErddapRecord.connection().headers["User-Agent"]
 
 
 def test_the_session_is_one_per_thread():

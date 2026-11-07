@@ -234,7 +234,7 @@ def test_a_schedule_rebuilt_from_a_record_reads_the_tracks_of_its_parts_alone(
     record       = Origins(
         schedule = frozendict(
             {} if named is None else {
-                Origins.folder(parts): Fingerprint(
+                Origins.folder("schedule", parts): Fingerprint(
                     digests  = frozendict(dict.fromkeys(named, "0" * 64)),
                     manifest = None
                 )

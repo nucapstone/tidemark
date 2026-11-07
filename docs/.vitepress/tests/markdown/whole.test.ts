@@ -57,7 +57,7 @@ describe('breaking an address a page prints as its own link', () => {
     ['<https://example.org/a/b?c=d>', 'https://example.org/|a/|b|?c=d'],
     ['<https://doi.org/10.5067/SWOT-SSH-D>', 'https://doi.org/|10.5067/|SWOT-SSH-D'],
     ['<https://example.org/data/SWOT-SSH/x>', 'https://example.org/|data/|SWOT-SSH/|x'],
-    ['<https://dashboard.hohonu.io/>', 'https://dashboard.hohonu.io/'],
+    ['<https://example.org/>', 'https://example.org/'],
     ['<https://example.org//a/b>', 'https://example.org//a/|b']
   ])('breaks %s after each slash and before its query alone', (source, parts) => {
     const [link] = broken(source)

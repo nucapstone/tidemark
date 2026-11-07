@@ -33,8 +33,7 @@ export const SERVICES: Record<string, Entry> = {
   },
 
   Hohonu: {
-    definition : 'One of the two makers of the low-cost gauges in Maine’s network, whose '
-               + 'dashboard publishes the kind of sensor at each of its stations.',
+    definition : 'One of the two makers of the low-cost gauges in Maine’s network.',
     href       : pageRoute('data', 'stations'),
     source     : { said: 'Visit Hohonu', url: 'https://www.hohonu.io/' }
   },

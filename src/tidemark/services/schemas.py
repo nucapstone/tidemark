@@ -11,9 +11,11 @@ every request at once. Each source's records in `tidemark.gauges.schemas`,
 
 from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import contextmanager
 from functools          import cache
 from importlib.metadata import metadata
 from io                 import StringIO
+from json               import dumps
 from pydantic           import BaseModel
 from requests           import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
 from requests.exceptions import ChunkedEncodingError
@@ -24,6 +26,7 @@ from typing              import ClassVar, Self
 from urllib.parse        import urlsplit
 
 from tidemark.services.pacing import Pace
+from tidemark.services.tapes  import Tape
 
 
 class Retrieved(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
@@ -54,11 +57,16 @@ class Fetched(Retrieved):
     may pass, once the host reopens, until the host has answered nothing for
     10 minutes or the request has been refused on 10 attempts, when the last
     failure raises.
+
+    A `Tape` that `taping` holds open keeps each answer or, replaying,
+    answers in place of the service.
     """
 
+    moving   : ClassVar[frozenset[str]] = frozenset()
     patience : ClassVar[Retrying]       = Retrying(reraise=True)
     refusals : ClassVar[frozenset[int]] = frozenset({429, 500, 502, 503, 504})
     service  : ClassVar[str]
+    tape     : ClassVar[Tape | None] = None
 
     @staticmethod
     @cache
@@ -95,19 +103,30 @@ class Fetched(Retrieved):
         as `read` reads it, so a large body passes through without being
         held in memory whole.
 
+        A tape `taping` holds open and replaying gives the answer in place
+        of the service, sending nothing, and any other it holds open keeps
+        the answer.
+
         Returns:
             What `read` reads from the response the service answered with,
             which is the response itself unless a caller names a `read`.
 
         Raises:
-            Exception : Whatever `read` raises, at once where `refused`
-                        reads it as no refusal, or once `patience` stops.
-            HTTPError : When the service answers with an error status
-                        `refused` does not read as a refusal to retry, or
-                        still refuses once `patience` stops, so a refused
-                        request names the address and the status rather than
-                        failing later on an unreadable body.
+            Exception  : Whatever `read` raises, at once where `refused`
+                         reads it as no refusal, or once `patience` stops.
+            HTTPError  : When the service answers with an error status
+                         `refused` does not read as a refusal to retry, or
+                         still refuses once `patience` stops, so a refused
+                         request names the address and the status rather
+                         than failing later on an unreadable body.
+            Unrecorded : When a replaying tape holds no answer for the
+                         request.
         """
+        tape = Fetched.tape
+
+        if tape is not None and tape.replaying:
+            return read(tape.replay(params, url))
+
         pace = Pace.of(urlsplit(url).netloc)
 
         for attempt in cls.patience.copy(
@@ -127,6 +146,10 @@ class Fetched(Retrieved):
                        )
                 )
                 response.raise_for_status()
+
+                if tape is not None:
+                    tape.record(cls.settled(response), params, response, url)
+
                 answer = read(response)
 
         return answer
@@ -182,8 +205,7 @@ class Fetched(Retrieved):
         every request that thread sends.
 
         Every request through it names this project in its `User-Agent` by
-        its `Repository` address, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends.
+        its `Repository` address.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -272,6 +294,49 @@ class Fetched(Retrieved):
         with Fetched.pool(len(items)) as requests:
             for _, answer in zip(track(items), requests.map(send, items), strict=True):
                 yield answer
+
+    @classmethod
+    def settled(cls, response: Response) -> bytes:
+        """
+        Reads the bytes a tape keeps of `response`, so the same answer
+        always writes the same bytes.
+
+        Returns:
+            The body as the service sent it, or where `moving` names members
+            of its JSON that move while the answer stands, that JSON without
+            them wherever they sit.
+        """
+        if not cls.moving:
+            return response.content
+
+        return dumps(
+            response.json(
+                object_hook = lambda members: {
+                    name: value
+                    for name, value in members.items()
+                    if name not in cls.moving
+                }
+            ),
+            indent = 2
+        ).encode()
+
+    @staticmethod
+    @contextmanager
+    def taping(tape: Tape) -> Iterator[Tape]:
+        """
+        Holds `tape` open for every request any record sends in the block,
+        on any thread, since a pool thread inherits no context of its
+        caller.
+
+        Yields:
+            `tape`.
+        """
+        Fetched.tape = tape
+
+        try:
+            yield tape
+        finally:
+            Fetched.tape = None
 
 
 def causes(error: BaseException | None) -> Iterator[BaseException]:

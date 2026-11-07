@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { mount }                                 from '@vue/test-utils'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 import { type VNode, defineComponent, h, nextTick } from 'vue'
 
 import type { Provenance } from '../../../../lib/shared/sandbox/schemas.ts'
@@ -24,9 +24,10 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
 
-import { Figure, StampLine } from '../../../../theme/components/provenance/stamp.tsx'
-import { resizing, test }    from '../../../common/harness/mounting.ts'
-import { built }             from '../../../common/sandbox/built.ts'
+import { DATA }                                        from '../../../../lib/shared/sandbox/schemas.ts'
+import { Figure, StampLine }                           from '../../../../theme/components/provenance/stamp.tsx'
+import { resizing, test }                              from '../../../common/harness/mounting.ts'
+import { DRAFTING, LATER, MIDWEEK, built, stationsAt } from '../../../common/sandbox/built.ts'
 
 site.provenance = built
 
@@ -71,7 +72,7 @@ describe('a visual’s stamp', () => {
   })
 
   test.each([
-    { fields: 2, key: 'catalog' },
+    { fields: 3, key: 'catalog' },
     { fields: 3, key: 'ring'    }
   ])('opens on $fields fields for $key, each a word over a link where it can be read', ({ fields, key }) => {
     const links = figured(key, table).findAll('[data-stamp] [role=group] a').map(link => link.attributes('href'))
@@ -112,5 +113,18 @@ describe('a visual’s stamp against the words of its line', () => {
     const page = figured('ring', table)
     await resized(640)
     expect(page.find('[data-stamp]').attributes('data-trades') !== undefined).toBe(reaches)
+  })
+})
+
+describe('a stamp over two releases', () => {
+  test.each([
+    { provenance: MIDWEEK,  sets: [['Release', [DATA['schedule.json'].release, LATER]]]                   },
+    { provenance: DRAFTING, sets: [['Unreleased', [DATA['schedule.json'].release]], ['Release', [LATER]]] }
+  ])('sets the word each release’s state takes over that release', ({ provenance, sets }) => {
+    stationsAt(LATER)
+    site.provenance = provenance
+    onTestFinished(() => { site.provenance = built })
+    const shown = figured('ring', table).findAll('[data-stamp] [role=group] > span').slice(2)
+    expect(shown.map(each => [each.find('span').text(), each.findAll('a').map(link => link.text())])).toStrictEqual(sets)
   })
 })

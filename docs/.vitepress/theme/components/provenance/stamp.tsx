@@ -7,7 +7,7 @@ import {
 } from 'vue'
 
 import { of }                         from '../../../lib/shared/drawing/paint.ts'
-import { type Field, fieldsOf }       from '../../../lib/shared/sandbox/fields.ts'
+import { type Field, worded }         from '../../../lib/shared/sandbox/fields.ts'
 import { type Provenance, stampedOf } from '../../../lib/shared/sandbox/schemas.ts'
 import { opening }                    from '../openings/openings.tsx'
 
@@ -52,6 +52,7 @@ const PARTS = tv({
     ],
     rim   : 'fill-disk-face stroke-disk-stamp stroke-1.4',
     row   : 'absolute top-1/2 right-28 flex -translate-y-1/2 gap-16 max-40:gap-10',
+    set   : 'flex gap-8',
     value : [
       'font-numerals text-13 leading-1.25 font-500 text-link no-underline underline-offset-3 outline-none',
       'hover:underline focus-visible:underline max-40:text-12'
@@ -101,15 +102,17 @@ function disk(back: boolean): VNode {
 }
 
 /**
- * One field the stamp opens on, its word over its value, carrying its place in
- * the order the fields arrive in.
+ * One field the stamp opens on, its word over each of its values, carrying its
+ * place in the order the fields arrive in.
  */
-const field = (on: boolean) => (each: Field, at: number): VNode => {
+const field = (on: boolean) => ([word, held]: [Field['word'], Field[]], at: number): VNode => {
   const parts = PARTS({ on })
   return (
     <span class={parts.field()} style={{ '--tm-at': at }}>
-      <span class={parts.word()}>{each.word}</span>
-      <a class={parts.value()} href={each.href} title={each.title}>{each.label}</a>
+      <span class={parts.word()}>{word}</span>
+      <span class={parts.set()}>
+        {held.map(each => <a class={parts.value()} href={each.href} title={each.title}>{each.label}</a>)}
+      </span>
     </span>
   )
 }
@@ -151,8 +154,8 @@ function reaches(root: HTMLElement | null, row: HTMLElement | null): boolean {
  * disk, at rest on the line beneath the visual, which turns over once a mouse
  * has rested on it for the pause `PAUSES.hold` names, or once it is pressed
  * or reached with the keyboard, as its fields write in along the line one after
- * another, the commit, the data file the visual reads, and the release whose
- * tars feed that file, each linking where it can be read. A pointer crossing it
+ * another, the commit, the data file the visual reads, and the release of each
+ * file it reads, each linking where it can be read. A pointer crossing it
  * on its way elsewhere opens nothing, and one leaving it closes it after the
  * pause `PAUSES.grace` names. On the line a widget's table folds shut on, where
  * its open fields would reach that line's own words, those words make way while
@@ -166,7 +169,7 @@ const Stamp = defineComponent({
   setup(props) {
     const { theme } = useData<{ provenance: Provenance }>()
     const built     = theme.value.provenance
-    const fields    = fieldsOf(built, stampedOf(built.visuals, props.name)!)
+    const fields    = worded(built, stampedOf(built.visuals, props.name)!)
     const short     = built.commit.slice(0, 7)
     const root      = useTemplateRef<HTMLElement>('root')
     const row       = useTemplateRef<HTMLElement>('row')
