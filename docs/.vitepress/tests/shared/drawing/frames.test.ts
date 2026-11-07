@@ -102,6 +102,12 @@ describe('ticking', () => {
       nows    : [16, 32, 56, 72, 96],
       seconds : [0.04, 0.04],
       steps   : 'at most as many frames a second as a rate it is given'
+    },
+    {
+      fps     : 30,
+      nows    : [1000, 1017, 1033, 1050, 1067, 1083],
+      seconds : [0.033, 0.034],
+      steps   : 'every other frame of a display at sixty frames a second, its stamps rounded to the millisecond'
     }
   ])('hands the seconds since the frame before to $steps', ({ fps, nows, seconds }) => {
     const tick              = stepping()
