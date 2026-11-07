@@ -11,6 +11,12 @@ export const HOME       = 'home'
  */
 export const OFFSITE    = { rel: 'noreferrer', target: '_blank' } as const
 export const PAGES_DIR  = 'pages'
+/**
+ * The attribute the theme sets on the page's root element once every
+ * component the page loads late has rendered, which the accessibility check
+ * waits on before reading the page.
+ */
+export const READY      = 'data-ready'
 export const SITE_TITLE = 'Tidemark'
 /**
  * The name a drawing's stamp is registered under, which the renderer sets
