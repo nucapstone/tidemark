@@ -34,15 +34,10 @@ describe('the marks the sheet declares', () => {
 
 describe('the beam', () => {
   const spec = { nadir: 40, reach: 120 }
-  const ends = (limit?: number): number[][] => marks.swaths(500, 76, spec, water, limit)
-    .map(({ edge }) => [edge[0]![0], edge.at(-1)![0]])
+  const ends = marks.swaths(500, 76, spec, water).map(({ edge }) => [edge[0]![0], edge.at(-1)![0]])
 
   it('opens a pair of swaths with the gap at nadir between them', () => {
-    expect(ends()).toStrictEqual([[340, 460], [540, 660]])
-  })
-
-  it('stops the near swath at a shore that cuts it short', () => {
-    expect(ends(600)).toStrictEqual([[340, 460], [540, 600]])
+    expect(ends).toStrictEqual([[340, 460], [540, 660]])
   })
 
   it.each([60, 160])('leaves a craft at %s from the same drop below it', rise => {

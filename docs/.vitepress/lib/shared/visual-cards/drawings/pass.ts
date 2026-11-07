@@ -1,9 +1,13 @@
 import { formatHex, interpolate } from 'culori'
 import { quantile }               from 'd3-array'
 
+import { craft, swaths }                                                            from '../../drawing/marks.ts'
 import * as svg                                                                     from '@tidemark/kit/drawing'
 import { DEFAULTS, PASS, RESAMPLES, SAMPLES, type Sample, cell, reduced, selected } from '../../heights/pass.ts'
-import { type Drawing, marked }                                                     from '../frame/kit.ts'
+import { SPAN }                                                                     from '../../schedule/schedule.ts'
+import * as shape                                                                   from '../../schedule/swath.ts'
+import * as found                                                                   from '../../schedule/window.ts'
+import { type Context, type Drawing, inked, marked, rule, short, tile }             from '../frame/kit.ts'
 
 /**
  * The samples within reach of the gauge and those the reduction keeps, the
@@ -72,5 +76,173 @@ export const pass: Drawing = ([x, y, w, h], context) => {
     ...steps.map(({ at: top, ring, value, words }) => tie(ring, top) + figure(COUNT.format(value), words, [kx, top], size, pen.ink, pen.quiet)),
     svg.el('path', { d: svg.level(y + 414, kx, x + w), stroke: pen.faint }),
     figure(meters(MIDDLE), ['Their median,', 'one height'], [kx, y + 470], size, pen.ink, pen.quiet, { hue: pen.pass })
+  ].join('')
+}
+
+/**
+ * Finding the Window as the pass unrolled straight, every length to one scale:
+ * the two half swaths running the length of the drawing about the gap, the
+ * probes along the middle of each lit where they count, the stretch within
+ * reach of a gauge, and round it the one window the search reads, with the
+ * positions read to find it set along the foot against those of the whole pass.
+ */
+export const search: Drawing = ([x, y, w, h], context) => {
+  const { id, letters: { caps, figure, widthOf }, pen } = context
+  const { GAUGES, INNER, MIDDLE: PROBED, PROBES, RUN, SEARCH, STRETCH, WINDOW, counted } = found
+  const perKm  = w / (STRETCH.to - STRETCH.from)
+  const center = y + 226
+  const spot   = (run: number, across: number): svg.Point => [x + (run - STRETCH.from) * perKm, center + across * perKm]
+  const band   = (from: number, to: number, near: number, far: number): svg.Box =>
+    [...spot(from, near), (to - from) * perKm, (far - near) * perKm]
+  const halves = [[-SEARCH.outer, -INNER], [INNER, SEARCH.outer]] as const
+  const box    = band(WINDOW.from, WINDOW.to, -WINDOW.left, WINDOW.right)
+  const foot   = y + h - 62
+  const read   = w * SEARCH.read.found / SEARCH.read.whole
+  const worth  = `About ${SEARCH.read.found} MB`
+  const kx     = x + w - 248
+  const row    = (k: number): number => foot - 74 + k * 24
+  const key    = [
+    ['Probes that count', svg.circle([kx + 11, row(0) - 5], 3.4, { fill: pen.pass })],
+    ['The run they find', tile([kx, row(1) - 11, 22, 12], pen.pulse, 'none', 2, { 'fill-opacity': 0.4 })],
+    [`Within ${SEARCH.near} km of a gauge`, tile([kx, row(2) - 11, 22, 12], pen.pass, 'none', 2, { 'fill-opacity': 0.55 })]
+  ] as const
+  return [
+    svg.el('clipPath', { id: id('reach') }, GAUGES.map(gauge => svg.circle(spot(gauge.along, gauge.across), SEARCH.near * perKm))),
+    ...halves.map(([near, far]) => tile(band(STRETCH.from, STRETCH.to, near, far), pen.tile, pen.faint, 4)),
+    ...halves.map(([near, far]) => tile(band(RUN.from, RUN.to, near, far), pen.pulse, 'none', 0, { 'fill-opacity': 0.14 })),
+    svg.el('g', { 'clip-path': `url(#${id('reach')})` }, halves.map(([near, far]) =>
+      tile(band(WINDOW.from, WINDOW.to, near, far), pen.pass, 'none', 0, { 'fill-opacity': 0.55 }))),
+    rule(center, x, x + w, pen.quiet, { 'stroke-dasharray': '10 6' }),
+    ...[-PROBED, PROBED].flatMap(across => PROBES.map(run => svg.circle(spot(run, across), counted(run) ? 2.2 : 1.4, { fill: counted(run) ? pen.pass : pen.quiet }))),
+    tile(box, pen.ink, pen.ink, 2, { 'fill-opacity': 0.05, 'stroke-width': 2.4 }),
+    ...GAUGES.map(gauge => svg.circle(spot(gauge.along, gauge.across), 4.5, { 'fill': pen.ink, 'stroke': pen.tile, 'stroke-width': 1.6 })),
+    figure(worth, [], [x, y + 56], 66, pen.ink, pen.quiet),
+    caps(`Read to find pass ${SEARCH.moved.pass}’s window`, [x + widthOf(worth, 'title', 66) + 18, y + 30], pen.pass, { size: 14 }),
+    caps(`Against about ${SEARCH.read.whole} MB across the whole pass`, [x + widthOf(worth, 'title', 66) + 18, y + 52], pen.quiet, { size: 14 }),
+    caps('The window', [box[0] + box[2], box[1] - 8], pen.ink, { anchor: 'end', size: 13 }),
+    caps('The track', [x + 8, center - 6], pen.quiet, { size: 12 }),
+    ...key.map(([word, mark], k) => mark + caps(word, [kx + 32, row(k)], pen.quiet, { size: 13 })),
+    tile([x, foot, w, 26], pen.tile, pen.faint, 4),
+    tile([x, foot, read, 26], pen.pass, 'none', 4),
+    caps('Positions read', [x, foot + 50], pen.pass, { size: 13 }),
+    caps('Positions across the pass', [x + w, foot + 50], pen.quiet, { anchor: 'end', size: 13 })
+  ].join('')
+}
+
+/**
+ * The gauges the pass most of them share covers, from its left edge to its
+ * right, and how many of them sit on its left.
+ */
+const SEATS = shape.BY_NUMBER.get(shape.BUSIEST)!.seats
+const LEFTS = SEATS.filter(({ km }) => km < 0).length
+/**
+ * The width of each strip of tint across the swath in kilometers, the middle
+ * of each strip, the settings making the most of the error at one of them, and
+ * the pixels one unit of the sketch's error stands.
+ */
+const STRIP   = 2.5
+const STRIPS  = [-1, 1].flatMap(side => svg.range(shape.INNER, shape.OUTER - STRIP, STRIP).map(from => side * (from + STRIP / 2)))
+const LEADING = shape.SETTINGS.filter(setting => STRIPS.some(km => shape.leadAt(km, shape.OPENING) === setting))
+const UNIT    = 150
+
+/**
+ * The swath seen end on: its middle, the level of the water, how far across a
+ * distance off the track falls, and how high the known shape stands there.
+ */
+interface Section {
+  across : (km: number) => number
+  level  : number
+  lift   : (km: number) => number
+  middle : number
+}
+
+const hueAt = ({ paints: { slots } }: Context, km: number): string => slots[shape.leadAt(km, shape.OPENING)!.slot]
+
+/**
+ * Each strip of the known shape, off the level water up or down to the shape,
+ * in the hue of the setting making the most of it, and the shape's edge over
+ * each half swath.
+ */
+const shaped = (context: Context, { across, level, lift }: Section): string[] => [
+  ...STRIPS.map(km => {
+    const [near, far] = [km - STRIP / 2, km + STRIP / 2]
+    return svg.el('path', {
+      'd'            : svg.polygon([[across(near), level], [across(near), lift(near)], [across(far), lift(far)], [across(far), level]]),
+      'fill'         : hueAt(context, km),
+      'fill-opacity' : 0.78
+    })
+  }),
+  ...[-1, 1].map(side => svg.el('path', {
+    'd'               : svg.trail(svg.sampled(shape.INNER, shape.OUTER, 2, km => lift(side * km)).map(([km, top]) => [across(side * km), top] as const)),
+    'fill'            : 'none',
+    'stroke'          : context.pen.ink,
+    'stroke-linejoin' : 'round',
+    'stroke-width'    : 2.4
+  }))
+]
+
+/**
+ * Each gauge read off the shape at its own distance and combed down to its
+ * name, the left half's gauges beneath the left of the drawing and the right
+ * half's beneath its right: the leaders, the readings, the marks, the names.
+ */
+function combed(context: Context, { across, lift, middle }: Section, [x, , w]: svg.Box, comb: number): string[][] {
+  const { letters: { said }, pen } = context
+  const names = comb + 36
+  const footOf = (k: number): number => k < LEFTS
+    ? svg.lerp(x + 76, middle - 16, k / (LEFTS - 1))
+    : svg.lerp(middle + 44, x + w - 6, (k - LEFTS) / (SEATS.length - LEFTS - 1))
+  const parts = SEATS.map(({ km, place }, k) => {
+    const [at, top, foot] = [across(km), lift(km), footOf(k)]
+    return {
+      dot  : svg.circle([at, top], 5, { 'fill': hueAt(context, km), 'stroke': pen.ink, 'stroke-width': 1.4 }),
+      line : svg.el('path', {
+        'd'              : `M${svg.xy([at, top])} V${svg.fmt(comb - 12)} C${svg.xy([at, comb + 14])} ${svg.xy([foot, comb + 2])} ${svg.xy([foot, names - 14])}`,
+        'fill'           : 'none',
+        'stroke'         : pen.trace,
+        'stroke-opacity' : 0.5,
+        'stroke-width'   : 1.2
+      }),
+      mark : [place.kind, [foot, names - 4], 0.62] as const,
+      name : svg.el('g', { transform: `rotate(-52 ${svg.xy([foot, names + 12])})` }, [said(short(place), [foot, names + 12], pen.ink, 15, 'text', 'end')])
+    }
+  })
+  return [parts.map(({ line }) => line), [...parts.map(({ dot }) => dot), marked(context, parts.map(({ mark }) => mark)), ...parts.map(({ name }) => name)]]
+}
+
+/**
+ * The Error Itself as the swath seen end on: the craft looking down either side
+ * of its gap, where the two beams land the error the shape sets there rising
+ * and falling off the level water, and each gauge the pass covers read off the
+ * shape at its own real distance, combed down to its name.
+ */
+export const swath: Drawing = ([x, y, w, h], context) => {
+  const { letters: { caps, figure }, paints: { slots }, pen } = context
+  const middle = x + w / 2
+  const scale  = (w - 40) / (2 * shape.OUTER)
+  const level  = y + 212
+  const across = (km: number): number => middle + km * scale
+  const lift   = (km: number): number => level - shape.errorAt(km, shape.OPENING) * UNIT
+  const beams  = swaths(middle, y + 34, { nadir: shape.INNER * scale, reach: (shape.OUTER - shape.INNER) * scale }, () => level)
+  const halfway = across((shape.INNER + shape.OUTER) / 2)
+  const [leaders, read] = combed(context, { across, level, lift, middle }, [x, y, w, h], y + 342)
+  const kx     = x + w - 156
+  return [
+    ...beams.map(({ wedge }) => svg.el('path', { d: wedge, fill: pen.pass, opacity: 0.1 })),
+    ...leaders!,
+    ...shaped(context, { across, level, lift, middle }),
+    rule(level, x, x + w, pen.quiet, { 'stroke-dasharray': '6 5', 'stroke-width': 1.2 }),
+    ...beams.map(({ edge }) => svg.el('path', { 'd': svg.trail(edge), 'stroke': pen.pass, 'stroke-width': 2 })),
+    ...read!,
+    inked(context, [craft([middle, y])]),
+    figure(String(shape.BUSIEST), ['One pass, one shape', `${SEATS.length} gauges read it`], [x, y + 62], 70, pen.ink, pen.quiet, { hue: pen.pass }),
+    caps('Most of the error', [kx, y + 13], pen.quiet, { size: 13 }),
+    ...LEADING.map((setting, k) => tile([kx, y + 26 + k * 24, 22, 12], slots[setting.slot], 'none', 2)
+      + caps(setting.name, [kx + 32, y + 37 + k * 24], pen.ink, { size: 13 })),
+    caps('Sizes illustrative, not measured', [x + w, y + 45 + 24 * LEADING.length], pen.quiet, { anchor: 'end', size: 12 }),
+    caps('Raises the water', [x, level - 10], pen.quiet, { size: 13 }),
+    caps('Lowers it', [halfway, level + 32], pen.quiet, { anchor: 'middle', size: 13 }),
+    caps('Gap', [middle, level + 22], pen.quiet, { anchor: 'middle', size: 13 }),
+    caps(SPAN, [halfway, level - 10], pen.pass, { anchor: 'middle', size: 13 })
   ].join('')
 }

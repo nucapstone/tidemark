@@ -447,12 +447,11 @@ class AvisoSubset(Parts):
             "part holds only the lines and the pixels of one pass within reach of "
             "a gauge and the variables Tidemark's tables read, cut through AVISO's "
             "DAP2 service by `tidemark fetch swot l3`."
-        ),
-        source = "aviso2024"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"

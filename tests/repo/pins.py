@@ -525,8 +525,8 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "no license or source: coops.tar.zst",
                 path        = "licenses.toml",
-                pattern     = r'assets         = \["coops\.tar\.zst", ',
-                replacement = "assets         = ["
+                pattern     = r'"catalog\.tar\.zst", "coops\.tar\.zst", ',
+                replacement = '"catalog.tar.zst", '
             ),
             id = "asset-uncovered"
         ),
@@ -535,8 +535,8 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "no release carries: none.tar.zst",
                 path        = "licenses.toml",
-                pattern     = r'assets         = \["coops\.tar\.zst", ',
-                replacement = 'assets         = ["none.tar.zst", "coops.tar.zst", '
+                pattern     = r'"coops\.tar\.zst", ',
+                replacement = '"none.tar.zst", "coops.tar.zst", '
             ),
             id = "asset-no-release-carries"
         ),

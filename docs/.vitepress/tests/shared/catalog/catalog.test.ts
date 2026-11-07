@@ -51,7 +51,7 @@ describe('the columns and the places filling them', () => {
 
   it('stands the groups in the order of the places filling them, a pair just after the first of the two', () => {
     expect(catalog.GROUPS.map(group => group.places.map(place => place.short).join(' and '))).toStrictEqual([
-      'ERDDAP', 'ERDDAP and CO-OPS', 'CO-OPS', 'Hohonu', 'USGS', 'NGS', 'VDatum', 'Vendor', 'Offset', 'Previous table'
+      'ERDDAP', 'ERDDAP and CO-OPS', 'CO-OPS', 'USGS', 'NGS', 'VDatum', 'Vendor', 'Offset', 'Previous table', 'Previous table and CO-OPS'
     ])
   })
 
@@ -111,8 +111,11 @@ describe('what a column holds at one place', () => {
     expect(catalog.heldAt(MACHIAS[0]!, 'operator')).toBe(catalog.valueAt(MACHIAS[1]!, 'operator'))
   })
 
-  it('reads a pier where every sensor leaves the column empty as empty', () => {
-    expect(catalog.heldAt(MACHIAS[0]!, 'retired')).toBeNull()
+  it.each([
+    { name: 'retired', station: MACHIAS[0]!                  },
+    { name: 'sensor',  station: 'Hohonu_tide_Port_Clyde_ME' }
+  ])('reads a place where every gauge leaves $name empty as empty, at $station', ({ name, station }) => {
+    expect(catalog.heldAt(station, name)).toBeNull()
   })
 })
 

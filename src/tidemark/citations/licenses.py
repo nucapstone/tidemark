@@ -431,6 +431,17 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
         """
         return " AND ".join(self.wheel(shipped))
 
+    def holding(self, asset: str) -> dict[str, DataSource]:
+        """
+        Picks out each source the declaration lists the release asset
+        `asset` under, by key.
+        """
+        return {
+            key: source
+            for key, source in self.sources.items()
+            if source.carries(asset)
+        }
+
     def lacking(self, *, assets: Iterable[str], files: Iterable[str]) -> list[str]:
         """
         Names each of `files` and `assets` that falls under no entry.
@@ -491,11 +502,7 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             licenses     = [
                 each for each in self.licenses.values() if each.carries(asset)
             ],
-            sources = {
-                key: source
-                for key, source in self.sources.items()
-                if source.carries(asset)
-            }
+            sources = self.holding(asset)
         )
 
     @classmethod
@@ -514,8 +521,8 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
         """
         return [
             source.name
-            for source in self.sources.values()
-            if source.carries(asset) and not source.established
+            for source in self.holding(asset).values()
+            if not source.established
         ]
 
     def sections(

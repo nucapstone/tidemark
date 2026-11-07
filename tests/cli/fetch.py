@@ -1959,9 +1959,17 @@ def test_fetching_under_release_seeds_from_that_release_alone(
         expert.name: Fingerprint.digest(expert)
     }
     Origins(
+        catalog = frozendict(
+            {
+                "catalog": Fingerprint(
+                    digests  = frozendict({"unseeded": "0" * 64}),
+                    manifest = None
+                )
+            }
+        ),
         schedule = frozendict(
             {
-                Origins.folder(subsets[0]): Fingerprint(
+                Origins.folder("schedule", subsets[0]): Fingerprint(
                     digests  = frozendict(recorded_digests),
                     manifest = None
                 )

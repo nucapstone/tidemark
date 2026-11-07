@@ -43,12 +43,11 @@ class MidasTable(Dated):
             "This tar holds NGL's table of MIDAS velocities in the IGS20 frame, "
             "unmodified, as `tidemark fetch gnss` downloaded it from NGL's server, "
             "beside the `manifest.json` recording the day NGL wrote it."
-        ),
-        source = "blewitt2018"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     each                 = "station"

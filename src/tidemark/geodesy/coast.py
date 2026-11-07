@@ -334,12 +334,11 @@ class Coastline(Dated):
             "`manifest.json` recording the day of the OpenStreetMap data osmdata "
             "derived them from. It is offered under the Open Database License, as "
             "the license asks of a database adapted from OpenStreetMap."
-        ),
-        source = "osm2026"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     each                 = "point"

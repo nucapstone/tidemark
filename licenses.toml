@@ -258,7 +258,7 @@ redistribution = "Permitted, as a work of the United States government."
 terms          = "https://www.usa.gov/government-copyright"
 
 [sources.coops2026]
-assets         = ["coops.tar.zst", "site.tar"]
+assets         = ["catalog.tar.zst", "coops.tar.zst", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
     "docs/assets/reel.gif",
@@ -277,7 +277,7 @@ terms          = "https://tidesandcurrents.noaa.gov/disclaimers.html"
 
 [sources.gmri2026]
 acknowledgment = "These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System."
-assets         = ["erddap.tar.zst", "site.tar"]
+assets         = ["catalog.tar.zst", "erddap.tar.zst", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
     "docs/assets/reel.gif",
@@ -292,13 +292,6 @@ quoted         = [
 ]
 redistribution = "Permitted for free, not for legal use, and keeping the disclaimer quoted here."
 terms          = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
-
-[sources.hohonu2026]
-assets         = ["site.tar"]
-files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
-name           = "Hohonu dashboard"
-producer       = "Hohonu's dashboard names whether each gauge measures by ultrasound or by radar, and gives each gauge's flood thresholds."
-redistribution = "Not established, since the dashboard publishes no terms, so `tidemark pack` and `gha:attach` refuse each release asset holding its data until they are listed here."
 
 [sources.naturalearth2022]
 acknowledgment = "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain."
@@ -336,7 +329,7 @@ redistribution = "Permitted, as a work of the United States government."
 terms          = "https://www.usa.gov/government-copyright"
 
 [sources.ngs2026]
-assets         = ["site.tar"]
+assets         = ["catalog.tar.zst", "site.tar"]
 files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
 name           = "NGS Data Explorer"
 producer       = "NOAA's National Geodetic Survey serves each survey mark's datasheet through its Data Explorer API."
@@ -345,7 +338,7 @@ terms          = "https://www.usa.gov/government-copyright"
 
 [sources.noaa2026]
 acknowledgment = "The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS."
-assets         = ["site.tar"]
+assets         = ["catalog.tar.zst", "site.tar"]
 files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/gauges/stations.parquet"]
 name           = "VDatum"
 producer       = "NOAA's National Ocean Service publishes VDatum, whose web service gives each conversion beside its uncertainty."
@@ -430,7 +423,7 @@ terms          = "https://www.earthdata.nasa.gov/earth-observation-data/data-use
 
 [sources.usgs1994]
 acknowledgment = "Credit: U.S. Geological Survey."
-assets         = ["site.tar", "usgs.tar.zst"]
+assets         = ["catalog.tar.zst", "site.tar", "usgs.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
     "docs/assets/reel.gif",

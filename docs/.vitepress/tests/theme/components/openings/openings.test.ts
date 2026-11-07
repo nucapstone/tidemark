@@ -106,7 +106,7 @@ describe('the source rail', () => {
       .toStrictEqual(SOURCES.map(source => `/under${source.page}`))
   })
 
-  it('numbers them as the drawing numbers its own pips', () => {
+  it('numbers them as the table numbers its rows', () => {
     expect(rail.findAll('a > span:first-child').map(number => number.text()))
       .toStrictEqual(['01', '02', '03', '04'])
   })

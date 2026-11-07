@@ -191,7 +191,7 @@ The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a mer
 
 ## 🏝️ Previewing the Site
 
-No branch gets a deployed preview. The `🌊 Pages` workflow builds and deploys only on a push to `main`, and the `github-pages` environment accepts a deployment from `main` alone, so a workflow run dispatched from a branch builds the site and then stops at the deploy job. A reviewer who wants to see a change before it merges reads it locally.
+No branch gets a deployed preview. The `🌊 Pages` workflow builds and deploys on a push to `main` and on the run `gha:roll` starts there once it has published a release, and the `github-pages` environment accepts a deployment from `main` alone, so a workflow run dispatched from a branch builds the site and then stops at the deploy job. A reviewer who wants to see a change before it merges reads it locally.
 
 | **Command** | **What It Gives You** |
 |---|---|

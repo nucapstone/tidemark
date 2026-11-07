@@ -969,8 +969,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     enlargements: Annotated[Scale, Scaled("scale", "%")]
     """
     The sizes in percent a mark takes about its own center, such as a grip a
-    pointer reaches, a number a phone's plate would shrink past reading, or
-    the half size an icon grows from.
+    pointer reaches or the half size an icon grows from.
     """
 
     leadings: Annotated[Scale, Scaled("leading", "")]
@@ -1658,7 +1657,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
                 0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
             ],
-            enlargements = [15, 40, 50, 100, 108, 110, 125, 130, 170, 180],
+            enlargements = [15, 40, 50, 100, 108, 110, 125, 130, 170],
             leadings     = [
                 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35,
                 1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75

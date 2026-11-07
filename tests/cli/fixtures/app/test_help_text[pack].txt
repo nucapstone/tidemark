@@ -5,6 +5,9 @@ release carries, one for each source and one for each SWOT file, in data/packs/,
 each file under its path below data/, in the order of those paths and with no   
 time, owner, or group of its own:                                               
 
+ • catalog.tar.zst, the answers the NERACOOS ERDDAP, NOAA, and the USGS gave the
+   last rebuild of the station catalog, beside their manifest and their index,  
+   from which tidemark catalog --check rebuilds it                              
  • coast.tar.zst, the cut of the OpenStreetMap coastline beside its manifest    
  • coops.tar.zst, every NOAA station's manifest, months, and recorded monthly   
    means                                                                        
@@ -35,15 +38,16 @@ text of its credits, the digest of the code writing it, and the version of zstd.
 A tar whose record reads the same on the next pack and whose files are whole is 
 kept as it stands, and every other tar is written again.                        
 
-Where any gauge, the grid, the table, or a SWOT file holds no file under data/  
-beyond its manifest.json and revisions.json, it prints a failure line for each, 
-naming its directory and the fetch that fills it, and exits 1 writing no tar. A 
-tar holding a source whose terms licenses.toml does not list prints a failure   
-line and exits 1 the same way. Otherwise it keeps each tar whose record reads   
-the same beside that record, removes every other file in data/packs/, such as a 
-piece past a count that shrank, then draws a bar with no count while each other 
-tar is written, and closes on the folder it packed into beside the time the     
-command took, over a ledger naming each tar, how many files it holds, and its   
-size in bytes, beside how many pieces it takes where it takes more than one and 
-kept where it kept the tar.
+Where the catalog's answers, any gauge, the grid, the table, or a SWOT file     
+holds no file under data/ beyond its manifest.json and revisions.json, it prints
+a failure line for each, naming its directory and the fetch that fills it, and  
+exits 1 writing no tar. A tar falling under no entry of licenses.toml, or       
+holding a source whose terms it does not list, prints a failure line and exits 1
+the same way. Otherwise it keeps each tar whose record reads the same beside    
+that record, removes every other file in data/packs/, such as a piece past a    
+count that shrank, then draws a bar with no count while each other tar is       
+written, and closes on the folder it packed into beside the time the command    
+took, over a ledger naming each tar, how many files it holds, and its size in   
+bytes, beside how many pieces it takes where it takes more than one and kept    
+where it kept the tar.
 

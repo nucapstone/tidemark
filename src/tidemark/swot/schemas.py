@@ -1637,12 +1637,11 @@ class Subset(Parts):
             "variables Tidemark's tables read, as `tidemark fetch swot` requested "
             "them from PO.DAAC's OPeNDAP service or cut them from the whole pass "
             "PO.DAAC's archive serves."
-        ),
-        source = "swot2025"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     level: ClassVar[Level] = Level.L2

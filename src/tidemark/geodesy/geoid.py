@@ -44,12 +44,11 @@ class GeoidGrid(Download):
             "`us_noaa_g2018u0.tif`, unmodified, as `tidemark fetch geoid` downloaded "
             "it from PROJ's CDN and checked it against the SHA-256 digest PROJ's "
             "catalog records."
-        ),
-        source = "ngs2019"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     holds                = "GEOID18"

@@ -28,7 +28,7 @@ from tidemark.citations.schemas  import Bibliography
 from tidemark.storage.releases   import Credit, Pack, Release
 from tidemark.storage.store      import Store
 
-CREDIT = Credit(cut="This tar holds what a test packed.", source="swot2025")
+CREDIT = Credit(cut="This tar holds what a test packed.")
 """
 The credit every tar `tarred` writes carries, in place of its source's own.
 """

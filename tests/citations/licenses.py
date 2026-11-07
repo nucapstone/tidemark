@@ -511,8 +511,7 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     """
     Asserts that the notice holds a section for each source whose terms
     are established and each license, each font family's and each bundled
-    package's copyright lines, and one copy of the font license's body, and
-    leaves Hohonu out.
+    package's copyright lines, and one copy of the font license's body.
     """
     notice = shipped.notice(references)
 
@@ -521,7 +520,6 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
         for source in shipped.sources.values()
         if source.established
     )
-    assert "## Hohonu dashboard" not in notice
     assert all(f"## {each.name}\n" in notice for each in shipped.licenses.values())
     assert all(
         family.copyright in notice for family in shipped.licenses["OFL-1.1"].families
@@ -537,13 +535,93 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
 
 
-def test_the_shipped_terms_hold_hohonu_out_of_every_release_asset(shipped: Licensing):
+def test_the_catalog_tar_falls_under_each_service_whose_answers_it_holds(
+    shipped: Licensing
+):
     """
-    Asserts that the one source with no established terms is Hohonu, and
-    that of the release's assets only the site holds it.
+    Asserts that the catalog's tar names the ERDDAP, the USGS, and each NOAA
+    service it holds answers from.
     """
-    assert [
-        key for key, source in shipped.sources.items() if not source.established
-    ] == ["hohonu2026"]
-    assert not any(shipped.refused(pack.asset) for pack in Pack)
-    assert shipped.refused(Release.site) == ["Hohonu dashboard"]
+    assert sorted(shipped.holding(Pack.CATALOG.asset)) == [
+        "coops2026", "gmri2026", "ngs2026", "noaa2026", "usgs1994"
+    ]
+
+
+def test_the_expression_names_each_license_covering_a_shipped_file(declared: Licensing):
+    """
+    Asserts that the wheel's expression and license texts follow the files
+    it ships, in the declaration's order, leaving out a license covering
+    none.
+    """
+    assert declared.expression(["src/a.py"]) == "MIT"
+    assert declared.expression(["data/a.svg", "src/a.py"]) == "MIT AND BY"
+    assert declared.texts(["src/a.py"]) == ["LICENSE.md"]
+    assert declared.code == "MIT"
+
+
+def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):
+    """
+    Asserts that `opening` reads the first line of each file a text pattern
+    matches, in sorted order.
+    """
+    for name, line in (("b", "Copyright B"), ("a", "Copyright A")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "OFL.txt").write_text(f"{line}\nBody\n")
+
+    fonts = License(
+        asks           = "",
+        name           = "OFL",
+        redistribution = "",
+        scope          = "",
+        text           = ("*/OFL.txt",)
+    )
+
+    assert fonts.opening(tmp_path) == ["Copyright A", "Copyright B"]
+
+
+def test_the_release_notice_holds_every_established_source_and_every_license(
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that the notice holds a section for each source whose terms
+    are established and each license, each font family's and each bundled
+    package's copyright lines, and one copy of the font license's body.
+    """
+    notice = shipped.notice(references)
+
+    assert all(
+        f"## {source.name}\n" in notice
+        for source in shipped.sources.values()
+        if source.established
+    )
+    assert all(f"## {each.name}\n" in notice for each in shipped.licenses.values())
+    assert all(
+        family.copyright in notice for family in shipped.licenses["OFL-1.1"].families
+    )
+    assert notice.count("PREAMBLE") == 1
+    assert all(
+        line in notice for lines in shipped.packaged.values() for line in lines[1:]
+    )
+    assert "`katex`: Copyright (c) 2013-2020 Khan Academy" in notice
+    assert "with Reserved Font Names KaTeX_AMS" in notice
+    assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice
+    assert "`vitepress`: Copyright (c) 2026 Lucide Icons and Contributors" in notice
+    assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
+
+
+@mark.parametrize(
+    "asset",
+    [*(pack.asset for pack in Pack), Release.notice, Release.site]
+)
+def test_the_shipped_declaration_refuses_no_release_asset(
+    asset   : str,
+    shipped : Licensing
+):
+    """
+    Asserts that every asset a release lists falls under an entry and holds
+    no source whose terms are not established, so neither `tidemark pack`
+    nor `gha:attach` stops on it.
+    """
+    assert shipped.lacking(assets=[asset], files=[]) == []
+    assert shipped.refused(asset) == []

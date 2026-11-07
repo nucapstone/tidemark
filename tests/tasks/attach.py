@@ -68,7 +68,6 @@ def answered(
         downloading the newest one's site succeeds.
     """
     packed(data, *PIECED, Pack.COOPS.packed)
-    monkeypatch.setattr(Licensing, "refused", lambda self, asset: [])
 
     def answer(
         *,
@@ -296,15 +295,30 @@ def test_attaching_with_no_site_built_from_mains_head_changes_no_file(
 
 
 def test_attaching_a_site_holding_a_source_with_no_terms_sends_nothing(
-    attach : ModuleType,
-    data   : Store,
-    fp     : FakeProcess
+    attach      : ModuleType,
+    data        : Store,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
 ):
     """
     Asserts that the task stops ahead of every command where the declaration
     lists a source with no terms under the site, naming the source.
     """
-    with raises(SystemExit, match="^site.tar holds Hohonu dashboard"):
+    licensing = Licensing.shipped()
+    source    = licensing.sources["usgs1994"].model_copy(
+        update = {"name": "Unlisted", "terms": None}
+    )
+    monkeypatch.setattr(
+        Licensing,
+        "shipped",
+        classmethod(
+            lambda cls: licensing.model_copy(
+                update = {"sources": {**licensing.sources, "usgs1994": source}}
+            )
+        )
+    )
+
+    with raises(SystemExit, match="^site.tar holds Unlisted"):
         attach.Attachment.read()
 
     assert not fp.calls
@@ -362,8 +376,9 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
     assert [" ".join(command) for command in fp.calls if command[:2] == [
         "mise", "run"
     ]] == [
-        "mise run data:fetch:coast --refresh", "mise run data:fetch:gauges --refresh",
-        "mise run data:fetch:geoid --refresh", "mise run data:fetch:gnss --refresh",
+        "mise run data:catalog -- --check", "mise run data:fetch:coast --refresh",
+        "mise run data:fetch:gauges --refresh", "mise run data:fetch:geoid --refresh",
+        "mise run data:fetch:gnss --refresh",
         "mise run data:fetch:swot --yes --refresh",
         "mise run data:fetch:swot l3 --yes --refresh",
         "mise run data:pack",

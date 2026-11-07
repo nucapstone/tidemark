@@ -805,7 +805,7 @@ def restored(
     ]:
         seeding(partial(subset.restored, release), shown)
 
-    if lacking := Origins.shipped().failures():
+    if lacking := Origins.shipped().failures("excerpt", "schedule"):
         shown.errors.print(*lacking)
         return 1
 

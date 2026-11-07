@@ -715,12 +715,11 @@ class ErddapSeries(Series):
             "This tar holds the water levels Tidemark's fetch kept for each gauge "
             "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
             "requested from it."
-        ),
-        source = "gmri2026"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     pack: ClassVar[Pack] = Pack.ERDDAP
@@ -1004,12 +1003,11 @@ class CoopsSeries(RequestedSeries):
             "station, a month to a file on the station datum, beside the verified "
             "monthly means the station records, as `tidemark fetch gauges` requested "
             "them from the CO-OPS Data API."
-        ),
-        source = "coops2026"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     means_name: ClassVar[str] = "means.parquet"
@@ -1348,12 +1346,11 @@ class UsgsSeries(RequestedSeries):
             "This tar holds the gage heights Tidemark's fetch kept for each USGS "
             "gauge, beside each one's elevation above NAVD 88, in the ranges `tidemark "
             "fetch gauges` requested from the USGS Water Data API."
-        ),
-        source = "usgs1994"
+        )
     )
     """
-    How the fetch cuts the tar's files, under the key `licenses.toml` declares
-    the source's terms at.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     pack: ClassVar[Pack] = Pack.USGS

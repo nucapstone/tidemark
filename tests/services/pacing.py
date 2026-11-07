@@ -168,4 +168,4 @@ def test_every_request_to_one_host_shares_one_pace_whichever_thread_sends_it():
         paces = list(pool.map(Pace.of, ["data.neracoos.org"] * 64))
 
     assert all(pace is Pace.of("data.neracoos.org") for pace in paces)
-    assert Pace.of("dashboard.hohonu.io") is not Pace.of("data.neracoos.org")
+    assert Pace.of("api.waterdata.usgs.gov") is not Pace.of("data.neracoos.org")

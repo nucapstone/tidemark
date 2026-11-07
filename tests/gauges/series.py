@@ -3379,7 +3379,7 @@ def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
     beside that statement's address, and that none of the passages quoted
     beneath the address of USGS's copyrights and credits page carries it.
     """
-    source  = Licensing.shipped().sources[UsgsSeries.credit.source]
+    source  = Licensing.shipped().sources["usgs1994"]
     opening = (
         "This information is preliminary or provisional and is subject to revision."
     )

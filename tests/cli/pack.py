@@ -13,7 +13,7 @@ from common.cli      import CliRun, invoke
 from common.coast    import coasted
 from common.releases import CREDIT
 from common.series   import saved, saved_levels, whole_month
-from common.services import Answering, erddap_readings
+from common.services import Answering, erddap_readings, taped
 from hashlib         import sha256
 from importlib       import import_module
 from json            import dumps, loads
@@ -30,6 +30,7 @@ from tidemark.citations.schemas  import Bibliography
 from tidemark.cli.pack           import holders
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.frames      import KEY
+from tidemark.gauges.responses   import Responses
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
 from tidemark.storage.releases   import Credit, Pack, Packed, Release
@@ -38,9 +39,21 @@ from tidemark.swot.aviso         import AvisoSubset
 from tidemark.swot.samples       import Samples
 from tidemark.swot.schemas       import Subset
 
+ANSWERED = "https://data.neracoos.org/erddap/info"
+"""
+The one address `filled` records an answer for.
+"""
+
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
 # data root, beneath the `CREDITS.md` each opens on.
 PACKED = {
+    "catalog.tar.zst": sorted(
+        [
+            f"gauges/catalog/{sha256(ANSWERED.encode()).hexdigest()}",
+            "gauges/catalog/answers.json", "gauges/catalog/manifest.json"
+        ]
+    ),
+
     "coast.tar.zst": ["coast/coastline.parquet", "coast/manifest.json"],
 
     "coops.tar.zst": [
@@ -84,18 +97,21 @@ def filled(
     monkeypatch : MonkeyPatch
 ) -> Store:
     """
-    Fills the data root with the cut of the OpenStreetMap coastline, one
-    month of the NOAA station at Portland, one range of the Hohonu gauge
-    at Bath and one of the USGS gauge at Gardiner, the GEOID18 grid, NGL's
-    table, and the manifest and one part of the fetch of each Level 2 file
-    and of the Level 3 file, the files each source's tar packs, beside one
-    file of the samples table, which no tar packs, with the station catalog
-    narrowed to those three gauges and the command run from the folder
-    holding it.
+    Fills the data root with one recorded answer of the station catalog,
+    the cut of the OpenStreetMap coastline, one month of the NOAA station
+    at Portland, one range of the Hohonu gauge at Bath and one of the USGS
+    gauge at Gardiner, the GEOID18 grid, NGL's table, and the manifest and
+    one part of the fetch of each Level 2 file and of the Level 3 file, the
+    files each source's tar packs, beside one file of the samples table,
+    which no tar packs, with the station catalog narrowed to those three
+    gauges and the command run from the folder holding it.
 
     Returns:
         The store holding them.
     """
+    responses = Responses()
+    Store.prepare(responses.directory, responses)
+    taped(responses.directory, (ANSWERED, b"{}"))
     portland, bath, gardiner = catalog.series(
         "NWLON_8418150",
         "Hohonu_tide_Bath_ME",
@@ -210,7 +226,9 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     """
     Asserts that a pack finding every tar beside a record reading the same
     as what it would pack the tar from writes no tar again, keeping each tar
-    whole or in pieces as it stands, on a ledger row noting each kept.
+    whole or in pieces as it stands, on a ledger row noting each kept, at
+    a piece size no tar here fills exactly, since `Pack.held` reads a last
+    piece of that full size as one with more to follow.
     """
     monkeypatch.setattr(Release, "largest", largest)
     invoke("pack")
@@ -264,33 +282,46 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
 
 
 @mark.parametrize(
-    ("pack", "source"),
+    ("pack", "names"),
     [
-        param(Pack.COAST, "osm2026", id="coast"),
-        param(Pack.COOPS, "coops2026", id="coops"),
-        param(Pack.ERDDAP, "gmri2026", id="erddap"),
-        param(Pack.GEOID, "ngs2019", id="geoid"),
-        param(Pack.GNSS, "blewitt2018", id="gnss"),
-        param(Pack.SWOT_EXPERT, "swot2025", id="swot-expert"),
-        param(Pack.SWOT_L3_UNSMOOTHED, "aviso2024", id="swot-l3-unsmoothed"),
-        param(Pack.SWOT_UNSMOOTHED, "swot2025", id="swot-unsmoothed"),
-        param(Pack.USGS, "usgs1994", id="usgs")
+        param(
+            Pack.CATALOG,
+            (
+                "NOAA CO-OPS, NERACOOS ERDDAP, NGS Data Explorer, VDatum, "
+                "USGS Water Data API"
+            ),
+            id = "catalog"
+        ),
+        param(Pack.COAST, "OpenStreetMap coastline", id="coast"),
+        param(Pack.COOPS, "NOAA CO-OPS", id="coops"),
+        param(Pack.ERDDAP, "NERACOOS ERDDAP", id="erddap"),
+        param(Pack.GEOID, "GEOID18 at PROJ's CDN", id="geoid"),
+        param(Pack.GNSS, "Nevada Geodetic Laboratory", id="gnss"),
+        param(Pack.SWOT_EXPERT, "SWOT Level 2 at PO.DAAC", id="swot-expert"),
+        param(
+            Pack.SWOT_L3_UNSMOOTHED,
+            "SWOT Level 3 at AVISO",
+            id = "swot-l3-unsmoothed"
+        ),
+        param(Pack.SWOT_UNSMOOTHED, "SWOT Level 2 at PO.DAAC", id="swot-unsmoothed"),
+        param(Pack.USGS, "USGS Water Data API", id="usgs")
     ]
 )
-def test_each_tar_credits_the_source_the_declaration_lists_it_under(
-    catalog : Catalog,
-    pack    : Pack,
-    source  : str
+def test_each_tar_s_heading_names_the_sources_the_declaration_lists_it_under(
+    catalog    : Catalog,
+    names      : str,
+    pack       : Pack,
+    references : Bibliography
 ):
     """
-    Asserts that the credit every record holding a tar's files declares
-    names the source `licenses.toml` lists the tar under, NGL's table
-    through the study NGL asks its data products be cited by.
+    Asserts that the credits every record holding a tar's files declares
+    open on one heading naming each source `licenses.toml` lists the tar
+    under.
     """
     (credit,) = {holder.credit for holder in holders(catalog)[pack]}
+    text      = credit.text(pack.asset, references, Licensing.shipped())
 
-    assert credit.source == source
-    assert Licensing.shipped().sources[source].carries(pack.asset)
+    assert text.splitlines()[0] == f"# Credits for {names}"
 
 
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
@@ -401,6 +432,39 @@ def test_pack_refuses_a_station_holding_no_file_beside_one_holding_files(
     )
 
 
+def test_pack_refuses_a_tar_falling_under_no_source_before_writing_any_tar(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark pack` exits 1 writing no tar where the
+    declaration lists no source under a tar, naming the tar.
+    """
+    licensing = Licensing.shipped()
+    monkeypatch.setattr(
+        Licensing,
+        "shipped",
+        classmethod(
+            lambda cls: licensing.model_copy(
+                update = {
+                    "sources": {
+                        key: each
+                        for key, each in licensing.sources.items()
+                        if not each.carries(Pack.GNSS.asset)
+                    }
+                }
+            )
+        )
+    )
+
+    result = invoke("pack")
+
+    assert result.code == 1
+    assert Pack.GNSS.asset in result.errors
+    assert "falls under no source" in result.errors
+    assert not {*filled.packs.glob("*.zst")}
+
+
 def test_pack_refuses_a_tar_holding_a_source_with_no_established_terms(
     filled      : Store,
     monkeypatch : MonkeyPatch
@@ -411,15 +475,15 @@ def test_pack_refuses_a_tar_holding_a_source_with_no_established_terms(
     the source.
     """
     licensing = Licensing.shipped()
-    source    = licensing.sources["hohonu2026"].model_copy(
-        update = {"assets": (Pack.COOPS.asset,)}
+    source    = licensing.sources["usgs1994"].model_copy(
+        update = {"name": "Unlisted", "terms": None, "assets": (Pack.COOPS.asset,)}
     )
     monkeypatch.setattr(
         Licensing,
         "shipped",
         classmethod(
             lambda cls: licensing.model_copy(
-                update = {"sources": {**licensing.sources, "hohonu2026": source}}
+                update = {"sources": {**licensing.sources, "unlisted": source}}
             )
         )
     )
@@ -428,7 +492,7 @@ def test_pack_refuses_a_tar_holding_a_source_with_no_established_terms(
 
     assert result.code == 1
     assert Pack.COOPS.asset in result.errors
-    assert "Hohonu dashboard" in result.errors
+    assert "Unlisted" in result.errors
     assert not {*filled.packs.glob("*.zst")}
 
 
@@ -525,6 +589,21 @@ def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store
     )
 
 
+def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark pack` reads `docs/references.bib` once, however
+    many tars it writes the credits of.
+    """
+    read = Mock(wraps=Bibliography.read)
+    monkeypatch.setattr(Bibliography, "read", read)
+    invoke("pack")
+
+    assert read.call_args_list == [call(Bibliography.located())]
+
+
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -609,18 +688,3 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
         set(changed.matching(before))
     )
     assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
-
-
-def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that `tidemark pack` reads `docs/references.bib` once, however
-    many tars it writes the credits of.
-    """
-    read = Mock(wraps=Bibliography.read)
-    monkeypatch.setattr(Bibliography, "read", read)
-    invoke("pack")
-
-    assert read.call_args_list == [call(Bibliography.located())]

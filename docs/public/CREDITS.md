@@ -44,12 +44,6 @@ The terms at <https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.ht
 
 > The data may be used and redistributed for free but is not intended for legal use, since it may contain inaccuracies. Neither the data Contributor, ERD, NOAA, nor the United States Government, nor any of their employees or contractors, makes any warranty, express or implied, including warranties of merchantability and fitness for a particular purpose, or assumes any legal liability for the accuracy, completeness, or usefulness, of this information.
 
-## Hohonu dashboard
-
-Hohonu's dashboard names whether each gauge measures by ultrasound or by radar, and gives each gauge's flood thresholds.
-
-Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.
-
 ## Natural Earth
 
 Natural Earth publishes the land, the minor islands, and the lakes the site's cards draw beyond the Gulf of Maine.

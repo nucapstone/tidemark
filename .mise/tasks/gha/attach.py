@@ -51,16 +51,16 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
     def apply(self):
         """
         Runs each command `Pack.fetch` names once, under `refresh` where it
-        is set, in the order of the packs, then `mise run data:pack`, then
-        `mise run data:schedule -- --check` and `mise run data:excerpt --
-        --check`, which rebuild the shipped schedule and the example pass
-        from exactly the parts `parts.json` records against the store just
-        packed, then reads the draft again, replaces its `site.tar` with
-        the site the `🌊 Pages` workflow built from `head`, as `site` and
-        `replace` set out, replaces its `NOTICE.md` where it carries another
-        than the pack's, and compares each tar's files on the draft with the
-        files the pack holds, as `Shipment.compared` reads them. For each
-        tar, it then:
+        is set, in the order of the packs, the catalog's check among them,
+        then `mise run data:pack`, then `mise run data:schedule -- --check`
+        and `mise run data:excerpt -- --check`, which rebuild the shipped
+        schedule and the example pass from exactly the parts `parts.json`
+        records against the store just packed, then reads the draft again,
+        replaces its `site.tar` with the site the `🌊 Pages` workflow
+        built from `head`, as `site` and `replace` set out, replaces its
+        `NOTICE.md` where it carries another than the pack's, and compares
+        each tar's files on the draft with the files the pack holds, as
+        `Shipment.compared` reads them. For each tar, it then:
 
         1. Prints a line for each file it keeps
         2. Deletes every file of the tar the draft carries that it does not
