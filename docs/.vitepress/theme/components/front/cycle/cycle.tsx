@@ -1,21 +1,16 @@
-import { useDriven }                                   from '@tidemark/kit/motion'
-import { useFocusWithin, useResizeObserver, whenever } from '@vueuse/core'
-import { tv }                                          from 'tailwind-variants/lite'
-import { type VNode, defineComponent, ref, shallowRef, useId } from 'vue'
+import { useDriven }                from '@tidemark/kit/motion'
+import { useFocusWithin, whenever } from '@vueuse/core'
+import { tv }                       from 'tailwind-variants/lite'
+import { type VNode, computed, defineComponent, useId } from 'vue'
 
-import { Layout }  from '../../../../lib/shared/front/cycle/layout.ts'
-import { Network } from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }   from '../../../../lib/shared/front/cycle/ruler.ts'
-import { plate }   from './plate.tsx'
-import { Playing } from './playing.ts'
-import { side }    from './side.tsx'
+import { Network }         from '../../../../lib/shared/front/cycle/network.ts'
+import { useMeasured }     from './measured.ts'
+import { plate }           from './plate.tsx'
+import { Playing }         from './playing.ts'
+import { ruling, running } from './ruled.tsx'
+import { side }            from './side.tsx'
 
 const NETWORK = new Network()
-/**
- * What the ruler shows, which a reader hears in place of it.
- */
-const RULED   = `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
-              + 'north above the line and south below'
 
 /**
  * The parts of the widget, the plate beside its card with the cycle's ruler
@@ -27,9 +22,8 @@ const RULED   = `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
  */
 const PARTS = tv({
   slots: {
-    cycle : 'tr tm-bubble @container mt-24 grid grid-cols-cycle gap-28 max-80:grid-cols-1',
-    foot  : 'col-span-full max-80:order-2 @max-784:order-2',
-    ruler : 'block w-full overflow-visible'
+    cycle : 'tr tm-bubble @container relative mt-24 grid grid-cols-cycle gap-28 max-80:grid-cols-1',
+    foot  : 'col-span-full max-80:order-2 @max-784:order-2'
   }
 })
 
@@ -38,8 +32,11 @@ const PARTS = tv({
  * it, which the page draws settled and then plays one cycle at a time: the
  * satellite flies along the ruler beneath, unrolling each pass's two half
  * swaths as light over the water of a ground of tinted depths and heights, a
- * ring drifts in and settles on each place as its pass covers it, and the card
- * beside the plate says what the cycle is doing. Pointing at a place, tapping
+ * line runs from the pass's pin to each place it covers and goes on to draw that
+ * place's ring, slimmed to the ring's weight as it arrives, and the card beside
+ * the plate says what the cycle is doing over a sky each pass's flare crosses as
+ * its swath crosses the plate. Every mark that moves stands from frame
+ * to frame and only its attributes change. Pointing at a place, tapping
  * it, or stepping onto it with the keyboard holds the cycle on what the card
  * says of that place, the focus letting the place go once it leaves the plate,
  * and the cycle holds wherever the site's drawings hold, as they do from the
@@ -50,38 +47,24 @@ export const NetworkCycle = defineComponent({
 
   setup() {
     const names       = { clip: useId(), edge: useId(), fade: useId(), shore: useId() }
-    const box         = ref<HTMLElement>()
-    const drawing     = ref<SVGSVGElement>()
-    const ruled       = ref<SVGSVGElement>()
-    const layout      = shallowRef(new Layout(NETWORK.plate))
-    const ruler       = shallowRef(new Ruler(NETWORK, NETWORK.plate.width))
+    const measured    = useMeasured(NETWORK)
     const playing     = new Playing(NETWORK)
-    const { focused } = useFocusWithin(drawing)
-    useDriven(() => playing, box)
+    const standing    = computed(() => playing.standing(measured.layout.value, names))
+    const { focused } = useFocusWithin(measured.drawing)
+    useDriven(() => playing, measured.box)
     whenever(() => !focused.value, () => { playing.focus() })
-    useResizeObserver(box, () => {
-      ruler.value  = new Ruler(NETWORK, ruled.value!.getBoundingClientRect().width)
-      layout.value = Layout.measured(NETWORK.plate, drawing.value!)
-    })
 
     return (): VNode => {
-      const frame = playing.framed(layout.value)
+      const live  = playing.live(measured.layout.value)
       const parts = PARTS()
       return (
-        <div class={parts.cycle()} ref={box}>
-          {plate(frame, names, drawing, playing)}
-          {side(frame.said, names.shore)}
+        <div class={parts.cycle()} ref={measured.box}>
+          {plate(live, standing.value, names, measured.drawing, playing)}
+          {side(live.frame.said, names.shore, { layout: measured.layout.value, network: NETWORK, playing })}
           <div class={parts.foot()}>
-            <svg
-              aria-label={RULED}
-              class={parts.ruler()}
-              height={ruler.value.box[3]}
-              innerHTML={frame.ruled(ruler.value)}
-              ref={ruled}
-              role='img'
-              viewBox={ruler.value.box.join(' ')}
-            />
+            {ruling(measured.ruler.value, playing.moment, NETWORK.days, measured.ruled)}
           </div>
+          {running(live, measured.ruler.value, measured.stood.value)}
         </div>
       )
     }

@@ -226,14 +226,6 @@ describe('the light across a half swath', () => {
     expect(lit).toStrictEqual(lit.toSorted((one, other) => other - one))
   })
 
-  it.each([
-    { half: 'left', rightward: false, runs: ['1', '0'] },
-    { half: 'right', rightward: true, runs: ['0', '1'] }
-  ])('runs the $half half’s gradient from its inner edge outward', ({ rightward, runs }) => {
-    const [gradient] = markup.elementsIn(LIGHT.half('a-half', rightward))
-    expect(['x1', 'x2'].map(named => markup.attributeOf(gradient!.node, named))).toStrictEqual(runs)
-  })
-
   it('stops the gradient dark at both outer edges and at both inner edges, across the gap at nadir', () => {
     const dark = stops().filter(([, opacity]) => opacity === 0).map(([offset]) => offset!)
     expect([dark.length, dark[0], dark[1]! < 50, dark[2]! > 50, dark[3]])

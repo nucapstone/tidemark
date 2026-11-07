@@ -1,12 +1,12 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { of }             from '../../drawing/paint.ts'
-import type { Flight }    from '../cycle/flight.ts'
-import type { Lighting }  from '../cycle/frame.ts'
-import type { Network }   from '../cycle/network.ts'
-import type { Named }     from '../cycle/plate.ts'
-import type * as schemas from '../cycle/schemas.ts'
-import { Ground }         from './ground.ts'
+import type { Flight }     from '../cycle/flight.ts'
+import type { Lighting }   from '../cycle/frame.ts'
+import type { Network }    from '../cycle/network.ts'
+import type { Named }      from '../cycle/plate.ts'
+import type * as schemas   from '../cycle/schemas.ts'
+import { Ground }          from './ground.ts'
+import { Swaths } from './swaths.ts'
 
 /**
  * A pass's half swaths as they stand unrolled at one moment, from `from` to
@@ -15,7 +15,7 @@ import { Ground }         from './ground.ts'
  * their light they stand at, the share of that part they have unrolled across,
  * and whether their light still rises behind the front inside what is drawn.
  */
-interface Laid {
+export interface Laid {
   flight   : Flight
   from     : number
   front    : number
@@ -24,6 +24,25 @@ interface Laid {
   share    : number
   to       : number
   unrolled : number
+}
+
+/**
+ * What a pass's light reads without the moment, the plate's layout, the network,
+ * and the settings.
+ */
+export type Sighting = Omit<Lighting, 'cycle'>
+
+/**
+ * The days a pass's light keeps to, counted from the pass's flying and below
+ * zero before it: its front sets off across the part of the plate a drawing
+ * shows at `opens`, leaves it at `closes`, has its soft rise clear of it at
+ * `whole`, and eases out over the `span` days after that.
+ */
+export interface Spell {
+  closes : number
+  opens  : number
+  span   : number
+  whole  : number
 }
 
 /**
@@ -49,12 +68,6 @@ interface Laying {
 }
 
 /**
- * A gradient's stop, its offset along the gradient beside the share of its ink
- * it stands at.
- */
-type Stop = readonly [offset: number, ink: number]
-
-/**
  * The settings each pass's light is laid by, as `Laying` reads them.
  */
 export const LAYING: Laying = {
@@ -68,44 +81,6 @@ export const LAYING: Laying = {
 }
 
 /**
- * Ink standing at `ends` at both ends of a gradient and at `middle` from
- * `share` of the way in from each, as each stop's offset beside its ink.
- */
-const framed = (ends: number, middle: number, share: number): Stop[] =>
-  [[0, ends], [share, middle], [1 - share, middle], [1, ends]]
-
-/**
- * The id a part of the light takes in a drawing, after the drawing's shore,
- * which a page holding two drawings keeps apart.
- */
-const partOf = ({ shore }: Named, ...parts: readonly (number | string)[]): string =>
-  [shore, ...parts].join('-')
-
-/**
- * The mask `id` across the part of the plate a drawing shows, holding the
- * marks `drawn` lays across that part's box.
- */
-function masked(
-  { layout: { shown }, network: { plate } } : Lighting,
-  id                                        : string,
-  drawn                                     : (bounds: svg.Attributes) => readonly string[]
-): string {
-  const bounds = plate.part(shown)
-  return svg.el('mask', { ...bounds, id, maskUnits: 'userSpaceOnUse' }, drawn(bounds))
-}
-
-/**
- * The stops of a gradient in `color`, each at its offset along the gradient
- * beside the share of its ink it stands at.
- */
-export const stopped = (color: string, stops: readonly Stop[]): string[] =>
-  stops.map(([offset, ink]) => svg.el('stop', {
-    'offset'       : svg.percent(offset),
-    'stop-color'   : color,
-    'stop-opacity' : svg.fixed(ink, 3)
-  }))
-
-/**
  * Each pass's two half swaths unrolled along its track the way the pass flies,
  * from where the track enters the part of the plate a drawing shows, in the
  * paint the drawings' sheet gives the swaths. They are lit over the water alone,
@@ -117,10 +92,12 @@ export const stopped = (color: string, stops: readonly Stop[]): string[] =>
  * two passes' half swaths meet, the light stands in one group.
  */
 export class Light {
-  readonly laying: Laying
+  readonly laying : Laying
+  readonly marks  : Swaths
 
   constructor(laying: Laying = LAYING) {
     this.laying = laying
+    this.marks  = new Swaths(this)
   }
 
   /**
@@ -138,15 +115,19 @@ export class Light {
   }
 
   /**
-   * The gradient lighting one half swath across its width as the plate lights
-   * it, named `id`, rising from the half's inner edge and falling off toward
-   * its outer edge, the inner edge on the left where `rightward` and on the
-   * right otherwise.
+   * The days around `flight`'s flying its light keeps to on the part of the
+   * plate a drawing shows, as `Spell` sets them out.
    */
-  half(id: string, rightward: boolean): string {
-    const shares = svg.range(0, 1, 1 / (this.laying.stops - 1))
-    return svg.el('linearGradient', { id, x1: Number(!rightward), x2: Number(rightward), y1: 0, y2: 0 },
-      stopped('currentColor', shares.map(share => [share, this.lit(share)])))
+  spell(flight: Flight, { layout, network, spec }: Sighting): Spell {
+    const pace          = Ground.of(flight, network.plate).paced(spec.front)
+    const [first, last] = Ground.of(flight, network.plate).shown(layout.shown)
+    const whole         = pace.flown(last + this.laying.soft)
+    return {
+      closes : pace.flown(last),
+      opens  : pace.flown(first),
+      span   : this.easing(network, flight, whole, spec.front.lead),
+      whole
+    }
   }
 
   /**
@@ -196,92 +177,6 @@ export class Light {
    * drawing.
    */
   swaths(lighting: Lighting, names: Named): string {
-    const passes = lighting.network.flights.flatMap(flight => this.laid(flight, lighting) ?? [])
-    if (passes.length === 0) return ''
-    return svg.el('g', { class: of('cycle-swath') }, [
-      svg.el('defs', {}, [
-        ...passes.flatMap(pass => [
-          this.#across(partOf(names, pass.flight.number), pass.ground, lighting),
-          this.#front(pass, lighting, names)
-        ]),
-        this.#water(lighting, names)
-      ]),
-      svg.el('g', { class: of('cycle-glow'), mask: `url(#${partOf(names, 'sea')})` },
-        passes.map(pass => this.#pass(pass, names)))
-    ])
-  }
-
-  /**
-   * The gradient lighting a pass's whole swath across the track, named `id`,
-   * from its left half's outer edge to its right half's along the line across
-   * it in the middle of the stretch a drawing shows, dark across the gap at
-   * nadir between them.
-   */
-  #across(id: string, ground: Ground, { layout: { shown } }: Lighting): string {
-    const [from, to]                                         = ground.shown(shown)
-    const [[leftInner, leftOuter], [rightInner, rightOuter]] = ground.across((from + to) / 2)
-    const width  = svg.distance(leftOuter, rightOuter)
-    const offset = (point: svg.Point): number => svg.distance(leftOuter, point) / width
-    const shares = svg.range(0, 1, 1 / (this.laying.stops - 1))
-    const lit    = [[offset(leftInner), 0], [offset(rightInner), 1]].flatMap(([inner, outer]) =>
-      shares.map(share => [svg.lerp(inner!, outer!, share), this.lit(share)] as const))
-    const [[x1, y1], [x2, y2]] = [leftOuter, rightOuter]
-    return svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id, x1, x2, y1, y2 },
-      stopped('currentColor', lit.toSorted(([one], [other]) => one - other)))
-  }
-
-  /**
-   * The mask a pass's light rises along behind its front, from none at the
-   * front to all of it the laying's soft stretch behind, or nothing where that
-   * light has finished rising.
-   */
-  #front({ flight, front, ground, rising }: Laid, lighting: Lighting, names: Named): string {
-    if (!rising) return ''
-    const behind               = front - this.laying.soft
-    const id                   = partOf(names, 'front', flight.number)
-    const rise                 = `${id}-rise`
-    const [[x1, y1], [x2, y2]] = [ground.nadir(behind), ground.nadir(front)]
-    return [
-      svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: rise, x1, x2, y1, y2 },
-        stopped('#fff', [[0, 1], [1, 0]])),
-      masked(lighting, id, bounds => [svg.el('rect', { ...bounds, fill: `url(#${rise})` })])
-    ].join('')
-  }
-
-  /**
-   * A pass's light under the way it flies and its number, standing at its share
-   * and rising behind its front while the front stands inside what is drawn.
-   */
-  #pass({ flight, from, ground, rising, share, to }: Laid, names: Named): string {
-    return svg.el('g', {
-      'class'     : flight.hue,
-      'data-pass' : flight.number,
-      ...share < 1 ? { opacity: svg.fixed(share, 3) } : {}
-    }, [svg.el('path', {
-      d    : svg.polygon(ground.outline(from, to)),
-      fill : `url(#${partOf(names, flight.number)})`,
-      ...rising ? { mask: `url(#${partOf(names, 'front', flight.number)})` } : {}
-    })])
-  }
-
-  /**
-   * The mask keeping the light to the water and off the edges of the part of
-   * the plate a drawing shows: a white fill fading toward its top and foot,
-   * beneath a black one rising toward its sides, beneath the land in black.
-   */
-  #water(lighting: Lighting, names: Named): string {
-    const { edge }       = this.laying
-    const { height }     = lighting.layout.shown
-    const { width }      = lighting.network.plate
-    const [down, across] = [partOf(names, 'sea', 'down'), partOf(names, 'sea', 'across')]
-    return [
-      svg.el('linearGradient', { id: down, x2: 0, y2: 1 }, stopped('#fff', framed(0, 1, edge / height))),
-      svg.el('linearGradient', { id: across }, stopped('#000', framed(1, 0, edge / width))),
-      masked(lighting, partOf(names, 'sea'), bounds => [
-        svg.el('rect', { ...bounds, fill: `url(#${down})` }),
-        svg.el('rect', { ...bounds, fill: `url(#${across})` }),
-        svg.el('use', { fill: '#000', href: `#${names.shore}` })
-      ])
-    ].join('')
+    return this.marks.drawn(lighting, names)
   }
 }
