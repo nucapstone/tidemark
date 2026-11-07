@@ -33,7 +33,8 @@ class Covering(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     files: tuple[str, ...] = ()
     """
-    Each file the wheel or the site ships that the entry covers.
+    Each file the wheel or the site ships that the entry covers, among them
+    each drawing and each document made from a source's data.
     """
 
     def carries(self, asset: str) -> bool:
@@ -383,13 +384,27 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     def packaged(self) -> dict[str, list[str]]:
         """
         Maps each package a license lists to that license's identifier and
-        the package's copyright lines.
+        the copyright lines of its license text, which `docs/bundled.json`
+        records.
         """
         return {
             package: [key, *holder.copyrights]
             for key, entry in self.licenses.items()
             for holder in entry.holders
             if not holder.embedded
+            for package in holder.packages
+        }
+
+    @property
+    def packages(self) -> set[str]:
+        """
+        Names each package a license lists, whether or not its copyright
+        lines sit in its license text.
+        """
+        return {
+            package
+            for entry in self.licenses.values()
+            for holder in entry.holders
             for package in holder.packages
         }
 

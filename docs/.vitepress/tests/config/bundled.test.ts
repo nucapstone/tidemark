@@ -64,16 +64,18 @@ describe('the packages the bundle carries', () => {
     const { root } = checkout({
       ...COPIED,
       ...installed('docs/node_modules/plain', 'MIT', 'Copyright 2020 C\n'),
-      ...installed('docs/node_modules/queried', 'MIT', 'Copyright 2020 D\n')
+      ...installed('docs/node_modules/queried', 'MIT', 'Copyright 2020 D\n'),
+      ...installed('docs/node_modules/styled', 'MIT', 'Copyright 2020 E\n')
     })
     const docs = path.join(root, 'docs')
 
     expect(Object.keys(recorded(bundleOf({}), [
       `${docs}/node_modules/plain/a.css`,
       `${docs}/node_modules/queried/a.css?inline`,
+      `${docs}/node_modules/styled/a.scss?used`,
       `${docs}/node_modules/shaken/a.js`,
       `${docs}/node_modules/shaken/a.css.js`
-    ], docs, docs))).toStrictEqual(['@iconify-json/simple-icons', 'katex', 'plain', 'queried', 'tailwindcss'])
+    ], docs, docs))).toStrictEqual(['@iconify-json/simple-icons', 'katex', 'plain', 'queried', 'styled', 'tailwindcss'])
   })
 })
 

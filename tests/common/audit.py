@@ -85,6 +85,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/bundled.json",
         "docs/kit/package.json",
         "docs/package.json",
+        "docs/pages/figures/network_map.svg",
         "docs/public/favicon.svg",
         "docs/public/licenses",
         "docs/references.bib",

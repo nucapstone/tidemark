@@ -237,6 +237,71 @@ def test_the_terrain_grid_falls_under_gmrt_rather_than_the_code(
     assert not shipped.licenses[shipped.code].covers(grid)
 
 
+@mark.parametrize(
+    ("key", "rendered"),
+    [
+        param("ODbL-1.0", "example.json", id="example-license"),
+        param("osm2026", "example.json", id="example-coastline"),
+        param("swot2025", "example.json", id="example-swot"),
+        param("swot2025", "schedule.json", id="schedule-swot")
+    ]
+)
+def test_a_rendered_document_falls_under_the_terms_of_the_table_it_copies(
+    key      : str,
+    rendered : str,
+    shipped  : Licensing
+):
+    """
+    Asserts that a document `docs:render` writes from a table falls under
+    the terms of that table's data.
+    """
+    assert {**shipped.licenses, **shipped.sources}[key].covers(
+        f"docs/.vitepress/lib/rendered/{rendered}"
+    )
+
+
+@mark.parametrize(
+    "drawing",
+    [
+        param("docs/assets/reel.gif", id="reel"),
+        param("docs/pages/figures/network_cycle.svg", id="cycle")
+    ]
+)
+@mark.parametrize("key", ["CC-BY-4.0", "ryan2009"])
+def test_a_drawing_of_the_terrain_falls_under_gmrt(
+    drawing : str,
+    key     : str,
+    shipped : Licensing
+):
+    """
+    Asserts that a drawing tracing the terrain falls under GMRT's terms and
+    under the license they name.
+    """
+    assert {**shipped.licenses, **shipped.sources}[key].covers(drawing)
+
+
+@mark.parametrize(
+    "folder",
+    [
+        "docs/.vitepress/lib/config", "docs/.vitepress/lib/glossary",
+        "docs/.vitepress/lib/markdown", "docs/.vitepress/lib/shared",
+        "docs/.vitepress/theme", "docs/kit"
+    ]
+)
+def test_a_data_file_among_the_sites_code_falls_under_no_license(
+    folder  : str,
+    shipped : Licensing
+):
+    """
+    Asserts that the license covering the site's code reaches a file of a
+    kind that code takes, and no other file in the same folder.
+    """
+    assert shipped.lacking(assets=[], files=[f"{folder}/gulf.csv"]) == [
+        f"{folder}/gulf.csv"
+    ]
+    assert shipped.lacking(assets=[], files=[f"{folder}/a/b.ts"]) == []
+
+
 def test_a_license_keeps_its_text_or_its_address(declared: Licensing, tmp_path: Path):
     """
     Asserts that a license with no address keeps its full text, whereas one
@@ -468,6 +533,8 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     assert "`katex`: Copyright (c) 2013-2020 Khan Academy" in notice
     assert "with Reserved Font Names KaTeX_AMS" in notice
     assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice
+    assert "`vitepress`: Copyright (c) 2026 Lucide Icons and Contributors" in notice
+    assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
 
 
 def test_the_shipped_terms_hold_hohonu_out_of_every_release_asset(shipped: Licensing):

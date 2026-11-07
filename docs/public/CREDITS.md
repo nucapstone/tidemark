@@ -154,7 +154,7 @@ The terms at <https://www.usgs.gov/information-policies-and-instructions/copyrig
 
 ## MIT License
 
-The MIT License covers the code, the site, the tables the package computes, and the code the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line. Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`.
+The MIT License covers the code, the site, the tables the package computes, and the code and the icons the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line. Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`.
 
 MIT License
 
@@ -181,6 +181,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `tailwind-variants`: Copyright (c) 2020 Tailwid Variants
 - `tailwindcss`: Copyright (c) Tailwind Labs, Inc.
 - `vitepress`: Copyright (c) 2019-present, Yuxi (Evan) You
+- `vitepress`: Copyright (c) 2013-present Cole Bemis
 
 ## SIL Open Font License 1.1
 
@@ -298,7 +299,7 @@ The Creative Commons Attribution 4.0 International, <https://creativecommons.org
 
 ## ISC License
 
-The ISC License covers the code the site's bundle carries from each package `licenses.toml` lists under it. Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib.
+The ISC License covers the code and the icons the site's bundle carries from each package `licenses.toml` lists under it. Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib.
 
 Copyright 2010-2024 Mike Bostock
 
@@ -338,6 +339,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - `d3-array`: Copyright 2010-2023 Mike Bostock
 - `d3-geo`: Copyright 2010-2024 Mike Bostock Copyright 2008-2012 Charles Karney
 - `d3-random`: Copyright 2010-2021 Mike Bostock
+- `vitepress`: Copyright (c) 2026 Lucide Icons and Contributors
 
 ## BSD 3-Clause License
 

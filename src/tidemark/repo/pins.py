@@ -16,6 +16,7 @@ from urllib.parse       import urljoin
 
 from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
+from tidemark.docs.captions      import Caption
 from tidemark.identity.schemas   import DIGITS, Palette
 from tidemark.identity.values    import Faces
 from tidemark.repo.checks        import Check
@@ -629,9 +630,10 @@ class ParityCheck(Check):
     def undeclared(self) -> Iterator[Finding]:
         """
         Names each file and release asset the declaration leaves under no
-        entry, each asset it names that no release carries, each package it
-        lists that the site's bundle does not carry, each data product no
-        source declares, and each source no entry cites.
+        entry, each asset it names that no release carries, each package
+        it lists that the site's bundle does not carry, each drawing the
+        files of a source it cites leave out, each data product no source
+        declares, and each source no entry cites.
         """
         assets = [*(each.asset for each in Pack), Release.site, Release.notice]
         cited  = Bibliography.read(Bibliography.file)
@@ -650,7 +652,18 @@ class ParityCheck(Check):
                 } - {*assets},
                 "release assets no release carries"
             ),
-            (terms.packaged.keys() - self.carried.keys(), "packages no bundle carries"),
+            (terms.packages - self.carried.keys(), "packages no bundle carries"),
+            (
+                {
+                    f"{caption.file} under {key}"
+                    for caption in Caption.committed()
+                    for key in caption.cited
+                    if key in terms.sources and not terms.sources[key].covers(
+                        caption.file
+                    )
+                },
+                "drawings the files of a source they cite leave out"
+            ),
             (
                 cited.datasets.keys() - terms.sources.keys(),
                 "data products no source declares"

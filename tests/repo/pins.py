@@ -475,7 +475,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "docs/.vitepress/theme/tailwind/paint.css",
                 path        = "licenses.toml",
-                pattern     = r'"docs/\.vitepress/theme/\*\*"',
+                pattern     = r'"docs/\.vitepress/theme/\*\*/\*\.css"',
                 replacement = '"docs/none.css"'
             ),
             id = "site-theme-uncovered"
@@ -485,10 +485,30 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "no license or source: docs/kit/package.json",
                 path        = "licenses.toml",
-                pattern     = r'"docs/kit/\*\*"',
+                pattern     = r'"docs/kit/\*\*/\*\.json"',
                 replacement = '"docs/none.json"'
             ),
             id = "site-kit-uncovered"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "packages no bundle carries: ghost",
+                path        = "licenses.toml",
+                pattern     = r'embedded   = true\npackages   = \["culori"\]',
+                replacement = 'embedded   = true\npackages   = ["culori", "ghost"]'
+            ),
+            id = "embedded-package-uncarried"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "docs/pages/figures/network_map.svg under ngs2026",
+                path        = "docs/pages/figures/network_map.svg",
+                pattern     = r'data-cites="',
+                replacement = 'data-cites="ngs2026 '
+            ),
+            id = "drawing-cited-source-uncovered"
         ),
         param(
             Altered(
@@ -547,9 +567,10 @@ def test_a_file_or_an_asset_the_declaration_leaves_out_is_named(
     audited : Copy
 ):
     """
-    Asserts that the check names a file or a release asset under no entry of
-    `licenses.toml`, an asset no release carries, a data product no source
-    declares, and a source no entry cites.
+    Asserts that the check names a file or a release asset under no entry
+    of `licenses.toml`, an asset no release carries, a package no bundle
+    carries, a drawing the files of a source it cites leave out, a data
+    product no source declares, and a source no entry cites.
     """
     assert altered.message in altered.reported(audited)
 

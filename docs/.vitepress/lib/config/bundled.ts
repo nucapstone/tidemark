@@ -2,7 +2,7 @@ import fs                    from 'node:fs'
 import path                  from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
-import type { Plugin, ResolvedConfig, Rolldown } from 'vite'
+import { type Plugin, type ResolvedConfig, type Rolldown, isCSSRequest } from 'vite'
 
 /**
  * What one package the bundle carries is released under, as the package
@@ -14,10 +14,11 @@ export interface Carried {
 }
 
 /**
- * Each package whose files the site's build copies around the module graph,
- * meaning the sheet and the faces `Formulas` writes beside the site, the
- * Preflight sheet Tailwind sets in the site's stylesheet, and the glyphs the
- * front page's data holds.
+ * Each package whose files reach the site around the module graph, meaning the
+ * sheet and the faces `Formulas` writes beside the site, the theme and the
+ * utilities the site's stylesheet takes from Tailwind through `@import`, and
+ * the glyphs the front page's data holds. A sheet an `@import` reaches names no
+ * module, so its package is listed here.
  */
 const COPIED = ['@iconify-json/simple-icons', 'katex', 'tailwindcss']
 /**
@@ -30,10 +31,6 @@ const INSTALLED = /^(?:.*\/)?(node_modules\/((?:@[^/]+\/)?[^/]+))\//u
  * first line repeats it for a face's file.
  */
 const LINE = /^Copyright (?:\(c\) |\d).*?(?= \S+\.ttf: |$)/gmu
-/**
- * Matches a module id naming a sheet, with or without a query.
- */
-const SHEET = /\.css(?:\?|$)/u
 
 /**
  * Reads what the package installed in `folder` is released under, from its
@@ -55,7 +52,7 @@ function shipping(bundle: Rolldown.OutputBundle, modules: Iterable<string>): str
     ...Object.values(bundle).flatMap(output => output.type === 'chunk'
       ? Object.entries(output.modules).filter(([, module]) => module.renderedLength > 0).map(([id]) => id)
       : output.originalFileNames),
-    ...[...modules].filter(id => SHEET.test(id))
+    ...[...modules].filter(isCSSRequest)
   ]
 }
 
@@ -79,9 +76,10 @@ export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string
 }
 
 /**
- * Holds the record in the folder `docs` to the packages the client's build
- * carries, which `repo:audit` holds to `licenses.toml`, rewriting the record
- * and failing the build where the two differ.
+ * Holds the record in the folder `docs` to the packages the client's modules,
+ * its assets, and `COPIED` name, with their licenses and copyright lines, which
+ * `repo:audit` holds to `licenses.toml`, rewriting the record and failing the
+ * build where the two differ.
  *
  * Args:
  *   docs: The folder holding the record and the `node_modules` holding each of `COPIED`.
@@ -99,7 +97,7 @@ export function bundled(docs: string) {
       const carrying = recorded(bundle, this.getModuleIds(), root, docs)
       if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
       fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
-      this.error(`The bundle carries other packages than ${file} recorded, so the record is rewritten. Run docs:render, commit it, and list each package in licenses.toml.`)
+      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in licenses.toml.`)
     }
   } satisfies Plugin
 }
