@@ -13,16 +13,20 @@ import { test }           from '../../../common/harness/mounting.ts'
 
 /**
  * The gates a planted component waits on before it loads, the outer one and
- * the one it holds inside it, which a test opens one at a time.
+ * the one it holds inside it, which a test opens one at a time, and whether
+ * the page was marked ready when the inner one mounted.
  */
-const gates = vi.hoisted(() => ({ inner: Promise.withResolvers<void>(), outer: Promise.withResolvers<void>() }))
+const gates = vi.hoisted(() => ({ inner: Promise.withResolvers<void>(), outer: Promise.withResolvers<void>(), seen: [] as boolean[] }))
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', async () => {
   const vue   = await import('vue')
   const inner = vue.defineAsyncComponent(async () => {
     await gates.inner.promise
-    return () => vue.h('p', { id: 'inner' })
+    return vue.defineComponent(() => {
+      vue.onMounted(() => { gates.seen.push(document.documentElement.dataset.ready !== undefined) })
+      return () => vue.h('p', { id: 'inner' })
+    })
   })
   const outer = vue.defineAsyncComponent(async () => {
     await gates.outer.promise
@@ -104,5 +108,6 @@ describe('marking the page ready', () => {
     gates.inner.resolve()
     await flushPromises()
     expect(ready()).toStrictEqual([true, true])
+    expect(gates.seen, 'the mark waits on the late component’s mounted hook').toStrictEqual([false])
   })
 })

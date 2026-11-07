@@ -15,6 +15,20 @@ const blocks = (widget: ReturnType<typeof mount>): number[] => widget.findAll('s
   .slice(widget.findAll('svg path').length)
   .map(block => Number(block.attributes('y')))
 
+/** Where each name on the next run stands. */
+const names = (widget: ReturnType<typeof mount>): number[] => {
+  const right = Number(widget.findAll('svg rect').at(-1)!.attributes('x'))
+  return widget.findAll('svg text')
+    .filter(name => Number(name.attributes('x')) === right + 8)
+    .map(name => Number(name.attributes('y')))
+}
+
+/** The middle of each next-run block's slot, a first-run block's height tall, where its name stands. */
+const centers = (widget: ReturnType<typeof mount>): number[] => {
+  const tall = Number(widget.find('svg rect').attributes('height'))
+  return blocks(widget).map(top => top + tall / 2)
+}
+
 /** How many keyed steps the next run reads back, as the drawing counts them. */
 const readBack = (widget: ReturnType<typeof mount>): number => Number(widget.find('svg').text().match(/(?<count>\d+) read back/u)!.groups!.count)
 
@@ -67,6 +81,7 @@ describe('the ribbons joining the two runs', () => {
     await widget.findAll('[type=radio]')[3]!.trigger('click')
     await after(DURATIONS.settle / 2)
     const midway = landings(widget)
+    expect(names(widget), 'the names glide with their blocks').toStrictEqual(centers(widget))
     await after(DURATIONS.settle + FRAME)
     expect(midway).not.toStrictEqual(before)
     expect(midway).not.toStrictEqual(landings(widget))
