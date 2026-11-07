@@ -155,7 +155,7 @@ function rows(frame: Frame, reduced: pass.Reduced): VNode[] {
   const across  = (meters: number): number => meters / widest * (right - left) / 2
   const centers = ROWS.map((_, place) => frame.rows + 14 + (place + 0.5) * row)
   return [
-    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(middle)} y={frame.rows}>
+    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(frame.width / 2)} y={frame.rows}>
       Either side of the height, on a scale of their own
     </text>,
     <path class={PARTS.height()} d={svg.plumb(middle, centers[0]! - row / 2, centers.at(-1)! + row / 2)} />,
