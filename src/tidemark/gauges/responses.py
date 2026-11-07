@@ -50,8 +50,8 @@ class Responses(Request):
                         "This tar holds the answers NOAA's CO-OPS metadata API, CO-OPS "
                         "bench mark sheets, the NGS Data Explorer, and VDatum gave the "
                         "last rebuild of Tidemark's station catalog, as they sent them "
-                        "but for the `self` links on each station, which move between "
-                        "answers."
+                        "but for the `self` links and `stormsurge` flags, which move "
+                        "between answers."
                     ),
 
                     "producer": (

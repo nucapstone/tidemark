@@ -101,6 +101,11 @@ def test_catalog_command_exits_on_whether_the_table_matches(
             lambda table: table.with_columns(anchor=lit("yes")),
             "expected column 'anchor' to have type Boolean",
             id = "type"
+        ),
+        param(
+            lambda table: table.vstack(table.head(1)),
+            "columns '('station',)' not unique",
+            id = "repeated"
         )
     ]
 )
@@ -124,6 +129,7 @@ def test_a_table_failing_the_schema_is_refused_on_one_readable_line(
     assert "does not fit the schema this package declares" in run.refused
     assert fault in run.refused
     assert "<Schema Column" not in run.refused
+    assert "shape:" not in run.refused
 
 
 @mark.usefixtures("data", "recorded", "shipped")

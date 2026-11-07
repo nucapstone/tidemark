@@ -772,7 +772,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 )
             return (
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
-                f"with {built}"
+                f"with a rebuild from the answers {built} gave the last one"
             )
         return f"Fetched into {place} " + ", and ".join(
             self.fetched(argument, commanded, holding, served)

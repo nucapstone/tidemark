@@ -101,6 +101,7 @@ def test_a_comparison_names_each_file_differing_once():
 @mark.parametrize(
     "pack, files, counted",
     [
+        param(Pack.CATALOG, 48, "48 catalog responses", id="responses"),
         param(Pack.COOPS, 1, "1 NOAA month", id="one-month"),
         param(Pack.COOPS, 1561, "1,561 NOAA months", id="months"),
         param(Pack.ERDDAP, 2, "2 ERDDAP ranges", id="ranges"),

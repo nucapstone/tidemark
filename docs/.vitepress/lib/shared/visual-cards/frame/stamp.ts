@@ -11,8 +11,8 @@ import type { Shown }              from './shown.ts'
 /**
  * The stamp the site sets beneath every visual reading data, struck along the card's foot
  * under the column: the commit, the data file the visual reads led by the mark
- * of the source that file is read from, and the release whose parts feed that
- * file, each word in small capitals over its value, hairlines between them,
+ * of the source that file is read from, and the release of each file it reads,
+ * each word in small capitals over its value, hairlines between them,
  * and the benchmark disk the stamp strikes, all in the card's Apricot.
  */
 export function stamp(shown: Shown, column: Column, context: Context): string[] {

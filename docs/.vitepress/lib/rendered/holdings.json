@@ -2,7 +2,7 @@
     "holdings": [
         {
             "held":
-                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API",
+                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API gave the last one",
 
             "holds":
                 "Where each gauge sits, who runs it, and what measures the water there",

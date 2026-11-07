@@ -562,7 +562,8 @@ class CoopsRecord(CoopsFetched):
     of that service reaches at the one address below.
     """
 
-    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
+    moving  : ClassVar[frozenset[str]] = frozenset({"self", "stormsurge"})
+    service : ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
 
 class CoopsSheet(CoopsFetched):
@@ -1313,8 +1314,6 @@ class CoopsStation(CoopsRecord, Positioned):
     station NOAA has removed as one it still operates or a station's bench
     marks or datums as none.
     """
-
-    moving: ClassVar[frozenset[str]] = frozenset({"self"})
 
     accepted: Accepted = Field(
         validation_alias = AliasPath("stations", 0, "datums", "accepted")

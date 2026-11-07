@@ -115,11 +115,13 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "catalog",
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
-            f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the "
-            "USGS Water Data API[^usgs1994]",
+            f"[`mise run data:catalog -- --check`]({TASKS}) compares it with a "
+            "rebuild from the answers the NERACOOS ERDDAP[^gmri2026], NOAA "
+            "CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] gave the "
+            "last one",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
-            "with the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API",
+            "with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and "
+            "the USGS Water Data API gave the last one",
             id = "shipped"
         ),
         param(

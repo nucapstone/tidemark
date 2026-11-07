@@ -1,4 +1,4 @@
-import { fedBy, partsOf }                              from './fields.ts'
+import { LISTED, fedBy, number, partsOf }              from './fields.ts'
 import { DATA, type Datum, type Stamped, type Visual } from './schemas.ts'
 
 /**
@@ -51,13 +51,6 @@ export interface Found {
   says : string
   word : string
 }
-
-/**
- * Joins a list as a sentence writes it, with a comma before its last `and`.
- */
-const LISTED = new Intl.ListFormat('en-US', { type: 'conjunction' })
-
-const number = (value: number): string => value.toLocaleString('en-US')
 
 /**
  * What the replay found for a visual's data: whether the release's parts

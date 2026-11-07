@@ -12,7 +12,7 @@ from pathlib         import Path
 from pytest          import mark, param, raises
 
 from tidemark.gauges.responses import Responses
-from tidemark.gauges.schemas   import CoopsRecord, CoopsStation, ErddapVariables, UsgsLocations
+from tidemark.gauges.schemas   import CoopsFetched, CoopsRecord, ErddapVariables, UsgsLocations
 from tidemark.services.schemas import Fetched
 from tidemark.services.tapes   import Tape
 from tidemark.storage.releases import Pack
@@ -34,19 +34,25 @@ ASKED = f"{CoopsRecord.service}/stations.json"
             id = "the time on a USGS answer"
         ),
         param(
-            CoopsStation,
+            CoopsRecord,
             (
                 {"self": "https://noaa.test/benchmarks.json"},
                 {"self": "https://noaa.test/benchmarks.xml"}
             ),
             {"id": "8418150"},
-            id = "the link on a CO-OPS station"
+            id = "the link on a CO-OPS answer"
+        ),
+        param(
+            CoopsRecord,
+            ({"stormsurge": True}, {"stormsurge": False}),
+            {"id": "8418150"},
+            id = "the flag on a CO-OPS answer"
         )
     ]
 )
 def test_an_answer_settles_without_the_members_that_move(
     kept   : dict[str, object],
-    moved  : tuple[dict[str, str], dict[str, str]],
+    moved  : tuple[dict[str, bool | str], dict[str, bool | str]],
     record : type[Fetched]
 ):
     """
@@ -111,12 +117,12 @@ def test_a_recording_writes_what_its_hosts_answered_once_its_block_ends(
     Asserts that a recording writes the manifest, the index, and the body of
     each answer from a host it names, and nothing from any other host.
     """
-    answering(CoopsRecord, Answered(content=b"table"))
+    answering(CoopsFetched, Answered(content=b"table"))
     answering(Fetched, Answered(content=b"page"))
     responses = Responses()
 
     with responses.recording():
-        CoopsRecord.answered(ASKED)
+        CoopsFetched.answered(ASKED)
         Fetched.answered("https://elsewhere.test/asked")
 
     assert loads((responses.directory / Tape.index).read_bytes()) == {ASKED: ""}
@@ -135,10 +141,10 @@ def test_a_recording_that_raises_leaves_the_answers_before_it(answering: Answeri
     rebuild recorded as they stand.
     """
     responses = written()
-    answering(CoopsRecord, Answered(content=b"table"))
+    answering(CoopsFetched, Answered(content=b"table"))
 
     with raises(ValueError), responses.recording():
-        CoopsRecord.answered(ASKED)
+        CoopsFetched.answered(ASKED)
         raise ValueError
 
     assert (
@@ -154,18 +160,41 @@ def test_a_replay_reads_what_a_recording_wrote(answering: Answering):
     Asserts that what a recording wrote answers the same request under
     `replaying` with no session asked.
     """
-    answering(CoopsRecord, Answered(content=b"table"))
+    answering(CoopsFetched, Answered(content=b"table"))
+    responses = Responses()
+
+    with responses.recording():
+        CoopsFetched.answered(ASKED)
+
+    answering(CoopsFetched)
+
+    with responses.replaying():
+        assert CoopsFetched.answered(ASKED).content == b"table"
+
+    assert answering.calls(CoopsFetched) == []
+
+
+@mark.usefixtures("data")
+def test_a_recording_keeps_an_answer_without_the_members_that_move(
+    answering: Answering
+):
+    """
+    Asserts that a recording writes what `settled` reads of an answer rather
+    than the body the service sent.
+    """
+    answering(CoopsRecord, Answered(body={"id": "8418150", "stormsurge": True}))
     responses = Responses()
 
     with responses.recording():
         CoopsRecord.answered(ASKED)
 
-    answering(CoopsRecord)
-
-    with responses.replaying():
-        assert CoopsRecord.answered(ASKED).content == b"table"
-
-    assert answering.calls(CoopsRecord) == []
+    assert loads(
+        (
+            Tape.played(responses.directory)
+                .body(ASKED)
+                .read_bytes()
+        )
+    ) == {"id": "8418150"}
 
 
 @mark.usefixtures("data")
@@ -182,18 +211,21 @@ def test_a_seed_takes_the_answers_the_tar_of_the_release_named_holds(
     held   = packed / "gauges" / "catalog"
     held.parent.mkdir(parents=True)
     responses = written(held)
-    tar       = tarred(Pack.CATALOG, held, directory=tmp_path / "tars", root=packed)
+    taped(held, (ASKED, b"table"), (f"{ASKED}?more", b"more"))
+    tar = tarred(Pack.CATALOG, held, directory=tmp_path / "tars", root=packed)
     release(carried={Pack.CATALOG: tar})
     Store.prepare(responses.directory, responses)
     earlier = taped(responses.directory, (f"{ASKED}?gone", b"gone"))
 
     outcome = responses.restored("0.4.0")
+    tape    = Tape.played(responses.directory)
 
-    assert (outcome.taken, outcome.why) == (1, None)
+    assert (outcome.taken, outcome.why) == (2, None)
     assert not earlier.body(f"{ASKED}?gone").exists()
     assert responses.fingerprint.digests.keys() == {
         Tape.index,
-        Tape.played(responses.directory).body(ASKED).name
+        tape.body(ASKED).name,
+        tape.body(f"{ASKED}?more").name
     }
 
 
