@@ -129,11 +129,6 @@ const SHARED = {
   top     : 50
 }
 /**
- * The narrowest plate the figure sets out at its wide layout, in pixels, where
- * the widest name and the words beside it still leave the plot 184 pixels.
- */
-export const WIDE_FROM = 600
-/**
  * The numbers each layout sets, every one of `Tuning` but the width, which
  * the column the figure stands in sets.
  */
@@ -141,6 +136,12 @@ export const TUNINGS: Readonly<Record<Layout, Omit<Tuning, 'width'>>> = {
   narrow : { ...SHARED, bracket: 12, gap: 8, left: 24, middle: 30, right: 50, row: 42, stacked: true, worded: 15 },
   wide   : { ...SHARED, bracket: 14, gap: 10, left: 360, middle: 11, right: 56, row: 22, stacked: false, worded: 0 }
 }
+/**
+ * The narrowest plate the figure sets out at its wide layout, in pixels, where
+ * the plot between the names and the pass counts runs at least as wide as the
+ * names beside it take, and any narrower plate sets each name above its plot.
+ */
+export const WIDE_FROM = 2 * TUNINGS.wide.left + TUNINGS.wide.right
 
 /**
  * The words the figure sets beside a gauge, the tier the lab rates it in where

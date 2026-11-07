@@ -53,13 +53,14 @@ const WIDE_FROM = 520
 /**
  * The width of the column a drawing stands in, read from the element around
  * it, and which of its two layouts the drawing sets out at that width, the
- * wide one from `wide` pixels.
+ * wide one from `wide` pixels, judged at the wide column's width until the
+ * column has been measured.
  */
 export function useColumn(wide = WIDE_FROM): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, narrow: Readonly<Ref<boolean>> } {
   const box       = ref<HTMLElement>()
   const { width } = useElementSize(box)
   const across    = computed(() => Math.round(width.value) || COLUMNS.wide)
-  const narrow    = computed(() => width.value > 0 && width.value < wide)
+  const narrow    = computed(() => across.value < wide)
   return { across, box, narrow }
 }
 
