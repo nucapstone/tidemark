@@ -16,6 +16,11 @@ const SAID: Readonly<Record<pairing.Case, string>> = {
 }
 
 /**
+ * The pixels between the lines of the sentence beneath the ruler.
+ */
+const LINE = 16
+
+/**
  * The time axis beneath the level, ticked at the minutes the layout names
  * either side of the pass.
  */
@@ -72,7 +77,8 @@ function level(readings: readonly number[], bracket: pairing.Bracket, tuning: pa
 
 /**
  * The ruler beneath the level, the gap between the readings either side of
- * the pass graduated at the gauge's cadence, over the window's band and its limit.
+ * the pass graduated at the gauge's cadence, over the window's band and its
+ * limit, above the sentence on the gap on the lines the layout sets it on.
  */
 function ruler(bracket: pairing.Bracket, tuning: pairing.Tuning): VNode[] {
   const { left, right, ruler: y, width } = tuning
@@ -85,7 +91,7 @@ function ruler(bracket: pairing.Bracket, tuning: pairing.Tuning): VNode[] {
     <path class={PARTS.limit()} d={svg.plumb(limit, y - 13, y + 13)} />,
     <text class={PARTS.limitLabel()} data-part='limit' x={svg.fmt(limit + 6)} y={y - 15}>{`${pairing.WINDOW} min limit`}</text>,
     <text class={bracket.paired ? PARTS.said() : PARTS.missing()} data-part={bracket.paired ? 'said' : 'missing'} x={left} y={y + 34}>
-      {pairing.saidOf(bracket)}
+      {pairing.linesOf(bracket, tuning).map((line, at) => <tspan dy={at ? LINE : 0} x={left}>{line}</tspan>)}
     </text>
   ]
 }
@@ -99,7 +105,11 @@ function plate(which: pairing.Case, tuning: pairing.Tuning): VNode {
   const bracket  = pairing.bracketOf(readings)
   const { left, ruler: y, width } = tuning
   return (
-    <svg aria-label={`Made-up gauge readings around a pass, ${pairing.saidOf(bracket)}.`} role='img' viewBox={`0 0 ${width} ${y + 48}`}>
+    <svg
+      aria-label={`Made-up gauge readings around a pass, ${pairing.saidOf(bracket)}.`}
+      role='img'
+      viewBox={`0 0 ${width} ${y + 48 + LINE * (pairing.linesOf(bracket, tuning).length - 1)}`}
+    >
       <text class={PARTS.label()} x={left} y={20}>Gauge level, made up</text>
       {axis(tuning)}
       {level(readings, bracket, tuning)}
@@ -112,20 +122,21 @@ function plate(which: pairing.Case, tuning: pairing.Tuning): VNode {
  * The pairing drawing, a made-up gauge level around one pass under a choice
  * of readings, the level the pass pairs with on the line between the readings
  * either side of it, and a ruler measuring the gap between them against the
- * window, drawn narrower where the column runs narrow.
+ * window, drawn at the column's width and laid out narrower where the column
+ * runs narrow.
  */
 export const PairingWindow = defineComponent({
   name: 'PairingWindow',
 
   setup() {
-    const { box, narrow } = useColumn()
+    const column = useColumn()
     const chosen = ref<pairing.Case>(pairing.OPENS)
     const choice = new Choice(chosen, pairing.CASES)
-    const tuning = useLayout(pairing.TUNINGS, narrow)
+    const tuning = useLayout(pairing.TUNINGS, column.narrow, column.across)
     return () => (
-      <div class={PARTS.base()} ref={box}>
+      <div class={PARTS.base()}>
         {choice.pills('Readings around the pass', which => SAID[which])}
-        <div class={PARTS.plate()}>{plate(chosen.value, tuning.value)}</div>
+        <div class={PARTS.plate()} ref={column.box}>{plate(chosen.value, tuning.value)}</div>
       </div>
     )
   }

@@ -21,15 +21,17 @@ export interface Bracket {
 
 /**
  * The numbers that lay the drawing out at one of its layouts, a plate `width`
- * pixels wide whose plot runs from `left` to `width` less `right` across
- * `reach` minutes either side of the pass, ticked at the `ticks` minutes from
- * it, its level between `top` and `bottom` and its ruler at `ruler`, with
- * SWOT's made-up height `above` meters over the gauge's level at the pass,
- * each reading a point of radius `point`.
+ * pixels wide, the column's own width, whose plot runs from `left` to `width`
+ * less `right` across `reach` minutes either side of the pass, ticked at the
+ * `ticks` minutes from it, its level between `top` and `bottom` and its ruler
+ * at `ruler`, with SWOT's made-up height `above` meters over the gauge's level
+ * at the pass, each reading a point of radius `point`, and the sentence
+ * beneath the ruler on two lines where `broken` is true.
  */
 export interface Tuning {
   readonly above  : number
   readonly bottom : number
+  readonly broken : boolean
   readonly left   : number
   readonly point  : number
   readonly reach  : number
@@ -71,9 +73,13 @@ export const WINDOW: number = shipped.window
  * The numbers both layouts share.
  */
 const SHARED = { above: 0.09, bottom: 220, point: 4, reach: 102, ruler: 296, top: 44 }
-export const TUNINGS: Readonly<Record<Layout, Tuning>> = {
-  narrow : { ...SHARED, left: 18, right: 18, ticks: [-60, 0, 60], width: 380 },
-  wide   : { ...SHARED, left: 70, right: 30, ticks: [-90, -60, -30, 0, 30, 60, 90], width: 1000 }
+/**
+ * The numbers each layout sets, every one of `Tuning` but the width, which
+ * the column the drawing stands in sets.
+ */
+export const TUNINGS: Readonly<Record<Layout, Omit<Tuning, 'width'>>> = {
+  narrow : { ...SHARED, broken: true, left: 18, right: 18, ticks: [-60, 0, 60] },
+  wide   : { ...SHARED, broken: false, left: 70, right: 30, ticks: [-90, -60, -30, 0, 30, 60, 90] }
 }
 
 /**
@@ -116,16 +122,23 @@ export const saidOf = ({ gap, paired }: Bracket): string =>
     : `${gap} min apart, past ${WINDOW}, so the pass pairs with no level`
 
 /**
+ * The lines the sentence beneath the ruler takes at the layout `tuning` sets
+ * out, broken after its clause on the gap where the layout breaks it.
+ */
+export const linesOf = (bracket: Bracket, { broken }: Pick<Tuning, 'broken'>): string[] =>
+  broken ? saidOf(bracket).split(/(?<=,) (?=so )/u) : [saidOf(bracket)]
+
+/**
  * Where a minute stands across the plate.
  */
-export const xOf = (minutes: number, tuning: Tuning = TUNINGS.wide): number =>
+export const xOf = (minutes: number, tuning: Tuning): number =>
   svg.lerp(tuning.left, tuning.width - tuning.right, (minutes + tuning.reach) / (2 * tuning.reach))
 
 /**
  * Where a level in meters stands on the plate, the levels of every reading
  * and SWOT's height fitting between the top and the bottom.
  */
-export function yOf(tuning: Tuning = TUNINGS.wide): (meters: number) => number {
+export function yOf(tuning: Pick<Tuning, 'above' | 'bottom' | 'top'> = TUNINGS.wide): (meters: number) => number {
   const levels = [...readingsOf('regular').map(levelAt), levelAt(0) + tuning.above]
   const [low, high] = [Math.min(...levels) - 0.04, Math.max(...levels) + 0.04]
   return meters => svg.lerp(tuning.bottom, tuning.top, (meters - low) / (high - low))

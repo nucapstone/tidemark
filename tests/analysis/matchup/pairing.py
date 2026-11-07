@@ -112,11 +112,40 @@ def test_a_reading_at_the_instant_of_a_pass_gives_its_level(paired: Paired):
     assert pairs["level_navd88"].item() == approx(0.6)
 
 
-def test_failed_counts_each_reading_a_qartod_test_failed(paired: Paired):
+@mark.parametrize(
+    ("levels", "minutes", "removed"),
+    [
+        ([0.0, 9.0, 0.6, 9.0], [0, 6, 1446, 1452], {"no_distance": 1, "qartod": 2}),
+        ([0.0, 9.0, 0.6, 9.0], [0, 6, 12, 18], {"no_distance": 0, "qartod": 2})
+    ]
+)
+def test_removed_counts_what_each_screen_removes(
+    paired  : Paired,
+    levels  : list[float],
+    minutes : list[int],
+    removed : dict[str, int]
+):
     """
-    Asserts that `failed` counts the readings whose aggregate flag is a
-    failure and no other.
+    Asserts that `qartod` counts the readings whose aggregate flag is a
+    failure and no other, and that `no_distance` counts each other reading
+    at the highest level only where readings on more than one day share it.
     """
-    flags = [GOOD, FAIL, QartodFlag.SUSPECT, FAIL]
+    flags = [GOOD, FAIL, FAIL, QartodFlag.SUSPECT]
 
-    assert paired(flags, [0.0] * 4, [0, 6, 12, 18], [(3, 0.0)]).failed == 2
+    assert paired(flags, levels, minutes, [(3, 0.0), (1449, 0.0)]).removed == removed
+
+
+def test_pairs_leave_out_a_passed_reading_at_the_no_distance_level(paired: Paired):
+    """
+    Asserts that a reading at the level the gauge reports on two days is
+    left out of the pair even where every QARTOD test passed it, so the pass
+    interpolates across it.
+    """
+    pairing = paired(
+        [GOOD, GOOD, GOOD, GOOD, GOOD],
+        [0.0, 9.0, 1.2, 9.0, 0.0],
+        [0, 6, 12, 1440, 1446],
+        [(6, 1.0), (1449, 1.0)]
+    )
+
+    assert pairing.pairs["level_navd88"].to_list() == [approx(0.6)]

@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from common.matchup  import Paired
 from common.series   import saved, utc
 from common.services import erddap_readings
+from datetime        import timedelta
 from polars          import DataFrame
 from pytest          import fixture
 
@@ -47,7 +48,9 @@ def paired(data: Store) -> Paired:
                     "cycle_number"       : [1] * len(passes),
                     "height_navd88_2010" : [height for _, height in passes],
                     "pass_number"        : list(range(len(passes))),
-                    "time"               : [utc(2025, 6, 1, 0, at) for at, _ in passes]
+                    "time"               : [utc(2025, 6, 1) + timedelta(
+                        minutes = at
+                    ) for at, _ in passes]
                 }
             ),
             series         = Snapshot.of(series),

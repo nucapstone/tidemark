@@ -50,15 +50,14 @@ export interface Scale {
 
 /**
  * The numbers that lay the figure out at one of its layouts, a plate `width`
- * pixels wide with the gauge names `inset` pixels in from its edge and the
- * plot between the `left` pixels and the `right`, where the pass counts sit
- * `gap` pixels off it, each section's heading `heading` pixels tall and each
- * row `row` pixels tall beneath the `top` pixels the goal's label takes, its name's baseline `named` pixels down it and its plot
- * `middle` pixels down it, and the steps a tick on the residual axis may fall
- * on, in centimeters, at most `ticks` of them either side of zero. Where
- * `stacked` is true, each name sits on a line of its own above its plot, with
- * the words beside it on a line `worded` pixels lower that adds as much to
- * the row, and otherwise beside its plot. A
+ * pixels wide, the column's own width, with the gauge names `inset` pixels in
+ * from its edge and the plot between the `left` pixels and the `right`, where
+ * the pass counts sit `gap` pixels off it, each section's heading `heading`
+ * pixels tall and each row `row` pixels tall beneath the `top` pixels the
+ * goal's label takes, its name's baseline `named` pixels down it and its plot
+ * `middle` pixels down it. Where `stacked` is true, each name sits on a line
+ * of its own above its plot, with the words beside it on a line `worded`
+ * pixels lower that adds as much to the row, and otherwise beside its plot. A
  * median is a point of radius `point`, an uncertain anchor's offset a bracket
  * `bracket` pixels tall, and a median or an offset's end past the axis an
  * arrow `arrow.long` pixels long reaching `arrow.half` either side of its
@@ -77,8 +76,6 @@ export interface Tuning {
   readonly right   : number
   readonly row     : number
   readonly stacked : boolean
-  readonly steps   : readonly number[]
-  readonly ticks   : number
   readonly top     : number
   readonly width   : number
   readonly worded  : number
@@ -97,10 +94,13 @@ export type Layout = 'narrow' | 'wide'
  */
 const BESIDE: Readonly<Record<string, string>> = { lower: 'lower quality', pending: 'pending' }
 /**
- * The steps a tick on the residual axis may fall on at either layout, in
- * centimeters.
+ * The steps a tick on the residual axis may fall on, in centimeters.
  */
 const STEPS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000]
+/**
+ * The most ticks the residual axis sets either side of zero.
+ */
+const TICKS = 2
 
 export const AXES = ['25', '100', '300', 'all'] as const
 /**
@@ -108,8 +108,9 @@ export const AXES = ['25', '100', '300', 'all'] as const
  */
 export const OPENS: Axis = '100'
 /**
- * The ±5 cm a field survey's protocol is designed to hold a sensor's
- * elevation within, the goal each gauge's median residual is drawn against.
+ * The five centimeters a field survey's protocol is designed to hold the total
+ * vertical uncertainty under, drawn either side of zero as the goal each
+ * gauge's median residual is drawn against.
  */
 export const GOAL = 5
 /**
@@ -125,11 +126,20 @@ const SHARED = {
   inset   : 8,
   named   : 15,
   point   : 5,
-  steps   : STEPS
+  top     : 50
 }
-export const TUNINGS: Readonly<Record<Layout, Tuning>> = {
-  narrow : { ...SHARED, bracket: 12, gap: 8, left: 14, middle: 30, right: 50, row: 42, stacked: true, ticks: 2, top: 50, width: 360, worded: 15 },
-  wide   : { ...SHARED, bracket: 14, gap: 10, left: 380, middle: 11, right: 70, row: 22, stacked: false, ticks: 4, top: 34, width: 1000, worded: 0 }
+/**
+ * The narrowest plate the figure sets out at its wide layout, in pixels, where
+ * the widest name and the words beside it still leave the plot 184 pixels.
+ */
+export const WIDE_FROM = 600
+/**
+ * The numbers each layout sets, every one of `Tuning` but the width, which
+ * the column the figure stands in sets.
+ */
+export const TUNINGS: Readonly<Record<Layout, Omit<Tuning, 'width'>>> = {
+  narrow : { ...SHARED, bracket: 12, gap: 8, left: 24, middle: 30, right: 50, row: 42, stacked: true, worded: 15 },
+  wide   : { ...SHARED, bracket: 14, gap: 10, left: 360, middle: 11, right: 56, row: 22, stacked: false, worded: 0 }
 }
 
 /**
@@ -151,7 +161,7 @@ export const kindOf = (gauge: Gauge): string =>
  * The pixels a gauge's row takes at the layout `tuning` sets out, taller by
  * `worded` where the layout stacks the words beside the gauge under its name.
  */
-export const tallOf = (gauge: Gauge, tuning: Tuning): number =>
+export const tallOf = (gauge: Gauge, tuning: Pick<Tuning, 'row' | 'stacked' | 'worded'>): number =>
   tuning.row + (tuning.stacked && besideOf(gauge) ? tuning.worded : 0)
 
 /**
@@ -195,7 +205,7 @@ export const sectionsOf = (gauges: readonly Gauge[] = GAUGES): Section[] =>
  * The scale the residual axis takes at `axis`, reaching at `all` the end of
  * the median absolute deviation farthest from zero.
  */
-export function scaleOf(axis: Axis, gauges: readonly Gauge[] = GAUGES, tuning: Tuning = TUNINGS.wide): Scale {
+export function scaleOf(axis: Axis, tuning: Tuning, gauges: readonly Gauge[] = GAUGES): Scale {
   const reach = axis === 'all' ? Math.max(...gauges.map(gauge => Math.abs(gauge.median) + gauge.mad)) : Number(axis)
   return {
     past  : centimeters => Math.abs(centimeters) > reach ? (Math.sign(centimeters) as -1 | 1) : 0,
@@ -207,10 +217,10 @@ export function scaleOf(axis: Axis, gauges: readonly Gauge[] = GAUGES, tuning: T
 
 /**
  * The ticks on an axis reaching `reach` centimeters either side of zero, on the
- * smallest step that sets at most `tuning.ticks` either side.
+ * smallest step that sets at most `TICKS` either side.
  */
-export function ticksOf(reach: number, tuning: Tuning = TUNINGS.wide): number[] {
-  const step = tuning.steps.find(each => reach / each <= tuning.ticks) ?? tuning.steps.at(-1)!
+export function ticksOf(reach: number): number[] {
+  const step = STEPS.find(each => reach / each <= TICKS) ?? STEPS.at(-1)!
   const most = Math.floor(reach / step) * step
   return svg.range(-most, most, step)
 }

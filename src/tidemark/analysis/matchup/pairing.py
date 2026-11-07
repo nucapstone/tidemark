@@ -10,7 +10,7 @@ from pydantic        import BaseModel, InstanceOf
 from typing          import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
-from tidemark.sources.gauges.frames    import KEY, QartodFlag, SeriesFrame
+from tidemark.sources.gauges.frames    import KEY, SeriesFrame, SeriesSchema
 from tidemark.sources.gauges.series    import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import PassHeightFrame
@@ -38,20 +38,12 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
     @property
-    def failed(self) -> int:
-        """
-        Counts the readings of `readings` a QARTOD test failed, which the
-        aggregate flag `qartod_qc_rollup` records.
-        """
-        return self.readings.filter(col("qartod_qc_rollup") == QartodFlag.FAIL).height
-
-    @property
     def pairs(self) -> DataFrame:
         """
         Pairs each pass with the gauge's level at the pass's instant,
         interpolated linearly in time between the readings on either side
-        that no QARTOD test failed, as Fan and colleagues interpolate a
-        gauge's level to the instant of a pass.
+        that `screened` keeps, as Fan and colleagues interpolate a gauge's
+        level to the instant of a pass.
 
         Returns:
             One row per pass whose readings on either side sit within
@@ -59,15 +51,10 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             instant and height, the level, the gap between the two
             readings, and the residual, the height less the level.
         """
-        kept = self.readings.filter(
-            col("navd88_meters").is_not_null(),
-            col("qartod_qc_rollup").fill_null(QartodFlag.GOOD) != QartodFlag.FAIL
-        )
-
         return (
             concat(
                 [
-                    kept.select(
+                    self.screened.select(
                         "time",
                         level_navd88 = "navd88_meters",
                         reading      = lit(True)
@@ -102,6 +89,32 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return self.series.record.frame(
             Span(times.min().date(), times.max().date())
+        )
+
+    @property
+    def removed(self) -> dict[str, int]:
+        """
+        Counts the readings of `readings` each screen removes, `qartod` each
+        one `SeriesSchema.failed` matches and `no_distance` each other one
+        `SeriesSchema.no_distance` matches.
+        """
+        failed = SeriesSchema.failed()
+
+        return self.readings.select(
+            no_distance = (SeriesSchema.no_distance() & ~failed).sum(),
+            qartod      = failed.sum()
+        ).row(0, named=True)
+
+    @property
+    def screened(self) -> SeriesFrame:
+        """
+        Leaves out of `readings` each reading with no level and each reading
+        either screen of `removed` counts.
+        """
+        return self.readings.filter(
+            col("navd88_meters").is_not_null(),
+            ~SeriesSchema.failed(),
+            ~SeriesSchema.no_distance()
         )
 
     @property

@@ -37,12 +37,13 @@ describe('the pairing drawing', () => {
     expect(widget.find('svg').attributes('aria-label')).toBe('Made-up gauge readings around a pass, 6 min apart, within 30, so the pass pairs.')
   })
 
-  test('draws the narrow layout on a phone with the same readings, ticked once an hour', async () => {
+  test('draws the narrow layout on a phone at the column\'s width with the same readings, ticked once an hour', async () => {
     const resize = resizing()
     const narrow = mount(PairingWindow, { attachTo: document.body })
     await resize(342)
     expect(narrow.findAll('[data-part=reading]')).toHaveLength(pairing.readingsOf('regular').length)
     expect(narrow.findAll('svg text').map(label => label.text())).toContain('+60 min')
-    expect(narrow.find('svg').attributes('viewBox')).toMatch(new RegExp(`^0 0 ${pairing.TUNINGS.narrow.width} `, 'u'))
+    expect(narrow.find('svg').attributes('viewBox')).toMatch(/^0 0 342 /u)
+    expect(narrow.findAll('[data-part=said] tspan').map(line => line.text())).toStrictEqual(['6 min apart, within 30,', 'so the pass pairs'])
   })
 })

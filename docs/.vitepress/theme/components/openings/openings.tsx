@@ -256,7 +256,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
-  residuals       : () => <GaugeResiduals />,
+  residuals       : ({ words }) => <GaugeResiduals>{{ default: words }}</GaugeResiduals>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,

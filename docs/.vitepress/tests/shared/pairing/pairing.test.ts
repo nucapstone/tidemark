@@ -34,12 +34,19 @@ describe('the pairing drawing\'s readings', () => {
       .toBe('186 min apart, past 30, so the pass pairs with no level')
   })
 
+  it.each([
+    ['narrow', ['186 min apart, past 30,', 'so the pass pairs with no level']],
+    ['wide', ['186 min apart, past 30, so the pass pairs with no level']]
+  ] as const)('sets the sentence on the gap on the lines the %s layout breaks it onto', (layout, lines) => {
+    expect(pairing.linesOf(pairing.bracketOf(pairing.readingsOf('outage')), pairing.TUNINGS[layout])).toStrictEqual(lines)
+  })
+
   it('fits every reading and SWOT\'s height between the plot\'s top and bottom', () => {
     const y = pairing.yOf()
     const { above, bottom, top } = pairing.TUNINGS.wide
     const placed = [...pairing.readingsOf('regular').map(pairing.levelAt), pairing.levelAt(0) + above].map(y)
     expect(Math.min(...placed)).toBeGreaterThan(top)
     expect(Math.max(...placed)).toBeLessThan(bottom)
-    expect(pairing.xOf(-pairing.TUNINGS.wide.reach)).toBe(pairing.TUNINGS.wide.left)
+    expect(pairing.xOf(-pairing.TUNINGS.wide.reach, { ...pairing.TUNINGS.wide, width: 600 })).toBe(pairing.TUNINGS.wide.left)
   })
 })

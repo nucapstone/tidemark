@@ -1,4 +1,4 @@
-import { everyValue, markKey } from '@tidemark/kit/chrome'
+import { WORDS, everyValue, markKey } from '@tidemark/kit/chrome'
 import { Choice }              from '@tidemark/kit/controls'
 import * as svg                from '@tidemark/kit/drawing'
 import { type VNode, defineComponent, ref } from 'vue'
@@ -123,7 +123,7 @@ function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number)
     <rect class={PARTS.goal()} height={bottom - top + 6} width={svg.fmt(to - from)} x={svg.fmt(from)} y={top - 6} />,
     <path class={PARTS.goalEdge()} d={`${svg.plumb(from, top - 6, bottom)} ${svg.plumb(to, top - 6, bottom)}`} />,
     <text class={PARTS.goalLabel()} text-anchor='middle' x={svg.fmt((from + to) / 2)} y={top - 10}>{`±${residuals.GOAL} cm goal`}</text>,
-    ...residuals.ticksOf(scale.reach, tuning).flatMap(tick => [
+    ...residuals.ticksOf(scale.reach).flatMap(tick => [
       <path class={tick === 0 ? PARTS.zero() : PARTS.grid()} d={svg.plumb(scale.x(tick), top - 6, bottom)} />,
       <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(scale.x(tick))} y={bottom + 16}>
         {tick === 0 ? '0' : residuals.spoken(tick)}
@@ -140,7 +140,7 @@ function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number)
  */
 function plate(axis: residuals.Axis, tuning: residuals.Tuning): VNode {
   const { heading, inset, top, width } = tuning
-  const scale = residuals.scaleOf(axis, residuals.GAUGES, tuning)
+  const scale = residuals.scaleOf(axis, tuning)
   const rows: VNode[] = []
   let y = top
   for (const section of residuals.sectionsOf()) {
@@ -209,25 +209,30 @@ const table = (): VNode[] => [
  * its median absolute deviation, the anchors apart from the targets, the lower
  * quality and pending gauges hollow and named, an uncertain anchor's NAVD 88
  * offset bracketed, under a choice of how far the axis reaches beside the key
- * to its marks, with each name set above its plot where the column runs
- * narrow, over every gauge's numbers folded shut as a table.
+ * to its marks, drawn at the column's width with each name set above its
+ * plot where the column runs narrow, over every gauge's numbers folded shut
+ * as a table, after the section's own words.
  */
 export const GaugeResiduals = defineComponent({
-  name: 'GaugeResiduals',
+  name  : 'GaugeResiduals',
+  slots : WORDS,
 
-  setup() {
-    const { box, narrow } = useColumn()
+  setup(_, { slots }) {
+    const column = useColumn(residuals.WIDE_FROM)
     const chosen = ref<residuals.Axis>(residuals.OPENS)
     const choice = new Choice(chosen, residuals.AXES)
-    const tuning = useLayout(residuals.TUNINGS, narrow)
+    const tuning = useLayout(residuals.TUNINGS, column.narrow, column.across)
     return () => (
-      <div class={PARTS.base()} ref={box}>
-        <div class={PARTS.controls()}>
-          {choice.pills('Axis', axis => SAID[axis])}
-          {key()}
+      <div>
+        {slots.default?.()}
+        <div class={PARTS.base()}>
+          <div class={PARTS.controls()}>
+            {choice.pills('Axis', axis => SAID[axis])}
+            {key()}
+          </div>
+          <div class={PARTS.plate()} ref={column.box}>{plate(chosen.value, tuning.value)}</div>
+          {everyValue(table)}
         </div>
-        <div class={PARTS.plate()}>{plate(chosen.value, tuning.value)}</div>
-        {everyValue(table)}
       </div>
     )
   }

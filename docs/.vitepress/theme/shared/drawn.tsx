@@ -52,21 +52,31 @@ const WIDE_FROM = 520
 
 /**
  * The width of the column a drawing stands in, read from the element around
- * it, and which of its two layouts the drawing sets out at that width.
+ * it, and which of its two layouts the drawing sets out at that width, the
+ * wide one from `wide` pixels.
  */
-export function useColumn(): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, narrow: Readonly<Ref<boolean>> } {
+export function useColumn(wide = WIDE_FROM): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, narrow: Readonly<Ref<boolean>> } {
   const box       = ref<HTMLElement>()
   const { width } = useElementSize(box)
   const across    = computed(() => Math.round(width.value) || COLUMNS.wide)
-  const narrow    = computed(() => width.value > 0 && width.value < WIDE_FROM)
+  const narrow    = computed(() => width.value > 0 && width.value < wide)
   return { across, box, narrow }
 }
 
 /**
- * The one of a drawing's two layouts its column sets it out at.
+ * The one of a drawing's two layouts its column sets it out at, and where
+ * `across` gives the column's width, that layout `width` pixels wide at it, so
+ * a unit the layout sets is a pixel on the page and the drawing's words render
+ * at the size their classes set.
  */
-export const useLayout = <Laid extends Readonly<Record<'narrow' | 'wide', unknown>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>): ComputedRef<Laid[keyof Laid]> =>
-  computed(() => layouts[narrow.value ? 'narrow' : 'wide'] as Laid[keyof Laid])
+export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>): ComputedRef<Laid[keyof Laid]>
+export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>, across: ComputedRef<number>): ComputedRef<Laid[keyof Laid] & { width: number }>
+export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>, across?: ComputedRef<number>): ComputedRef<Laid[keyof Laid]> {
+  return computed(() => {
+    const laid = layouts[narrow.value ? 'narrow' : 'wide'] as Laid[keyof Laid]
+    return across ? { ...laid, width: across.value } : laid
+  })
+}
 
 /**
  * How far across `element` a pointer stands, as a share of its width.

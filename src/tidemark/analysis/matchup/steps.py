@@ -104,7 +104,9 @@ def screens(
     """
     Counts the readings each screen removes from each gauge's series over
     the days its passes span, every reading of a gauge the lab does not
-    trust and, at every other gauge, each reading a QARTOD test failed.
+    trust and, at every other gauge, each reading a QARTOD test failed
+    and each other reading at the level the gauge reports when its sensor
+    measures no distance.
 
     Args:
         config  : The settings naming the window between two readings.
@@ -114,16 +116,13 @@ def screens(
     """
     return DataFrame(
         [
-            {
-                "removed": (
-                    pairing.readings.height
-                    if (dropped := pairing.station in ratings.dropped)
-                    else pairing.failed
-                ),
-                "screen" : "dropped" if dropped else "qartod",
-                KEY      : pairing.station
-            }
+            {"removed": removed, "screen": screen, KEY: pairing.station}
             for pairing in Pairing.over(config, heights, series)
+            for screen, removed in (
+                {"dropped": pairing.readings.height}
+                if pairing.station in ratings.dropped
+                else pairing.removed
+            ).items()
         ],
         schema = ScreenSchema.empty().schema
     ).select(ScreenSchema.columns()).sort(KEY, "screen")

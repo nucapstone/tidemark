@@ -59,7 +59,11 @@ def test_pairs_leave_out_a_gauge_the_lab_does_not_trust(
 
 @mark.parametrize(
     ("tier", "screen", "removed"),
-    [(Tier.DROPPED, "dropped", 3), (Tier.HIGH, "qartod", 1)]
+    [
+        (Tier.DROPPED, "dropped", 3),
+        (Tier.HIGH, "no_distance", 0),
+        (Tier.HIGH, "qartod", 1)
+    ]
 )
 def test_screens_count_what_each_screen_removes(
     paired  : Paired,
@@ -70,11 +74,11 @@ def test_screens_count_what_each_screen_removes(
     """
     Asserts that a dropped gauge counts every reading under `dropped`,
     whereas a kept gauge counts the readings a QARTOD test failed under
-    `qartod`.
+    `qartod` and the others at its no-distance level under `no_distance`.
     """
     pairing = paired([GOOD, FAIL, GOOD], [0.0, 0.6, 1.2], [0, 6, 12], [(3, 1.0)])
 
-    assert steps.screens(**given(pairing, tier)).rows() == [(BATH, removed, screen)]
+    assert (BATH, removed, screen) in steps.screens(**given(pairing, tier)).rows()
 
 
 @mark.parametrize(
@@ -98,7 +102,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
     its offset's uncertainty exceeds that deviation, whereas a target never
     is.
     """
-    pairs    = DataFrame({KEY: [BATH] * 3, "residual": [0.10004, 0.20004, 0.60004]})
+    pairs    = DataFrame({KEY: [BATH] * 3, "residual": [0.10006, 0.20012, 0.60018]})
     stations = DataFrame(
         {
             "anchor": [anchor],
@@ -110,8 +114,8 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
 
     assert steps.residuals(pairs, rated(Tier.HIGH), stations).row(0, named=True) == {
         "anchor"    : anchor,
-        "mad"       : 0.1,
-        "median"    : 0.2,
+        "mad"       : 0.1001,
+        "median"    : 0.2001,
         "passes"    : 3,
         "station"   : BATH,
         "tier"      : "high",

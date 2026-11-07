@@ -20,6 +20,11 @@ const gauge = (median: number, mad: number, fields: Partial<residuals.Gauge> = {
   ...fields
 })
 
+/**
+ * The wide layout at a column 600 pixels wide.
+ */
+const WIDE = { ...residuals.TUNINGS.wide, width: 600 }
+
 describe('the residuals figure\'s layout', () => {
   it('sets the anchors apart from the targets, each section ordered by its median', () => {
     const gauges = [gauge(4, 1), gauge(-2, 1), gauge(9, 1, { anchor: false }), gauge(-30, 2, { anchor: false })]
@@ -32,30 +37,24 @@ describe('the residuals figure\'s layout', () => {
     ['100', 100],
     ['all', 32]
   ] as const)('reaches %s centimeters at the axis %s', (axis, reach) => {
-    expect(residuals.scaleOf(axis, [gauge(-30, 2), gauge(5, 1)]).reach).toBe(reach)
+    expect(residuals.scaleOf(axis, WIDE, [gauge(-30, 2), gauge(5, 1)]).reach).toBe(reach)
   })
 
   it('places zero at the plot\'s middle and names the side a median falls past', () => {
-    const { left, right, width } = residuals.TUNINGS.wide
-    const scale = residuals.scaleOf('25', [])
+    const { left, right, width } = WIDE
+    const scale = residuals.scaleOf('25', WIDE, [])
     expect(scale.x(0)).toBe(left + (width - left - right) / 2)
     expect(scale.x(-80)).toBe(left)
     expect([scale.past(-26), scale.past(3), scale.past(40)]).toStrictEqual([-1, 0, 1])
   })
 
   it.each([
-    [25, [-20, -10, 0, 10, 20]],
-    [100, [-100, -75, -50, -25, 0, 25, 50, 75, 100]],
-    [300, [-300, -200, -100, 0, 100, 200, 300]]
-  ])('ticks an axis reaching %i centimeters on the smallest step setting four either side', (reach, ticks) => {
-    expect(residuals.ticksOf(reach)).toStrictEqual(ticks)
-  })
-
-  it.each([
     [25, [-25, 0, 25]],
-    [100, [-100, -50, 0, 50, 100]]
-  ])('ticks an axis reaching %i centimeters at most twice either side at the narrow layout', (reach, ticks) => {
-    expect(residuals.ticksOf(reach, residuals.TUNINGS.narrow)).toStrictEqual(ticks)
+    [100, [-100, -50, 0, 50, 100]],
+    [300, [-250, 0, 250]],
+    [1800, [-1000, 0, 1000]]
+  ])('ticks an axis reaching %i centimeters on the smallest step setting at most two either side', (reach, ticks) => {
+    expect(residuals.ticksOf(reach)).toStrictEqual(ticks)
   })
 
   it.each([
@@ -64,7 +63,7 @@ describe('the residuals figure\'s layout', () => {
     [gauge(0, 1, { offset: 30, uncertain: true }), [-1, 1]],
     [gauge(0, 1, { offset: 30 }), []]
   ])('marks each side an uncertain anchor\'s offset reaches past that its median does not', (one, sides) => {
-    expect(residuals.cutsOf(one, residuals.scaleOf('25', []))).toStrictEqual(sides)
+    expect(residuals.cutsOf(one, residuals.scaleOf('25', WIDE, []))).toStrictEqual(sides)
   })
 })
 

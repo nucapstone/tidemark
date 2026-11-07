@@ -101,10 +101,12 @@ class ScreenSchema(TableSchema):
     removed : int = Field(description="The readings the screen removes", ge=0)
     screen  : str = Field(
         description = (
-            "The screen, `qartod` for a reading a QARTOD test failed and `dropped` "
-            "for every reading of a gauge the lab does not trust"
+            "The screen, `qartod` for a reading a QARTOD test failed, `no_distance` "
+            "for each other reading at the level the gauge reports when its sensor "
+            "measures no distance, and `dropped` for every reading of a gauge the lab "
+            "does not trust"
         ),
-        isin = ["dropped", "qartod"]
+        isin = ["dropped", "no_distance", "qartod"]
     )
     station: str = catalog_key()
 
