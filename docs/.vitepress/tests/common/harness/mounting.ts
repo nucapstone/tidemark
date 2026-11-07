@@ -75,6 +75,12 @@ export function frames(seconds: number): void {
 }
 
 /**
+ * How many frames the page has asked the browser for, on a page whose frames
+ * never fire of themselves.
+ */
+export const asked = (): number => vi.mocked(requestAnimationFrame).mock.calls.length
+
+/**
  * Sets whether the reader prefers reduced motion, and waits for the page to
  * answer.
  *

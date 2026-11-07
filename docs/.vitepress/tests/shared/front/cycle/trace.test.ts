@@ -1,5 +1,6 @@
 import { readFileSync }         from 'node:fs'
 import { TAU, percent }         from '@tidemark/kit/drawing'
+import { pairs, sum }           from 'd3-array'
 import { describe, expect, it } from 'vitest'
 
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
@@ -112,6 +113,19 @@ describe('the tail of the line', () => {
 })
 
 describe('the path of the line', () => {
+  it.each([
+    { center: [100, 50], from: [200, 300], name: 'up and across', near: 110 },
+    { center: [100, 50], from: [20, 300], name: 'from the other side', near: 90 },
+    { center: [400, 20], from: [10, 90], name: 'long and low', near: 390 }
+  ] as const)('reads its bow as long as the path draws it, $name', ({ center, from, near }) => {
+    const points = Array.from({ length: 20_001 }, (_, step) => {
+      const t = step / 20_000
+      return [from[0] + (near - from[0]) * (2 * t - t * t), from[1] + (center[1] - from[1]) * t * t] as const
+    })
+    const bow = sum(pairs(points, (one, other) => Math.hypot(other[0] - one[0], other[1] - one[1])))
+    expect(new Trace(from, center, RADIUS, SPEC).reach(0)).toBeCloseTo(bow, 0)
+  })
+
   it.each([
     { from: [200, 300], near: 110, side: 'right', sweep: 0 },
     { from: [20, 300], near: 90, side: 'left', sweep: 1 }

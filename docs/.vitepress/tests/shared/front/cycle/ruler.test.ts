@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { CRAFT }    from '../../../../lib/shared/front/aloft/aloft.ts'
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas from '../../../../lib/shared/front/cycle/schemas.ts'
-import { QUIET }    from '../../../common/front/cycle.ts'
-import * as markup  from '../../../common/harness/markup.ts'
+import { CRAFT }       from '../../../../lib/shared/front/aloft/aloft.ts'
+import { Cycle }       from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }     from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }       from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas    from '../../../../lib/shared/front/cycle/schemas.ts'
+import { QUIET, WAYS } from '../../../common/front/cycle.ts'
+import * as markup     from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const RULER   = new Ruler(NETWORK, 640)
@@ -183,17 +183,29 @@ describe('the way each pass flies on the ruler', () => {
 })
 
 describe('the marks the widget keeps', () => {
-  it('sets the rule once', () => {
-    expect(RULER.rule).toBe(RULER.rule)
+  it('lays the rule among its marks', () => {
     expect(RULER.marks({})).toContain(RULER.rule)
   })
 
-  it.each(NETWORK.flights.slice(0, 2).map(flight => ({ flight, number: flight.number })))(
-    'draws the craft flying pass $number once for each way', ({ flight }) => {
-      const here  = new Cycle(NETWORK, flight.day)
-      const later = new Cycle(NETWORK, flight.day + 0.01)
-      expect(RULER.craft(here)).toBe(RULER.craft(later))
-    })
+  it.each([
+    { part: 'the rule', read: (ruler: Ruler) => ruler.rule, spied: (ruler: Ruler) => vi.spyOn(ruler, 'x') },
+    { part: 'the craft', read: (ruler: Ruler) => ruler.craft(FLYING), spied: () => vi.spyOn(SPEC.playhead, 'head') }
+  ])('draws $part once however often it is read', ({ read, spied }) => {
+    const ruler   = new Ruler(NETWORK, 640)
+    const drawing = spied(ruler)
+    read(ruler)
+    const drawn = drawing.mock.calls.length
+    read(ruler)
+    expect([drawn > 0, drawing.mock.calls.length]).toStrictEqual([true, drawn])
+  })
+
+  it('draws the craft again for the other way', () => {
+    const ruler   = new Ruler(NETWORK, 640)
+    const drawing = vi.spyOn(SPEC.playhead, 'head')
+    const drawn   = WAYS.map(([, flight]) => ruler.craft(new Cycle(NETWORK, flight.day)))
+    expect(drawing).toHaveBeenCalledTimes(2)
+    expect(drawn[0]).not.toBe(drawn[1])
+  })
 
   it('stands a pass’s line on its pin, lane included', () => {
     const { dot, group } = RULER.pins({ cycle: FLYING })[0]!

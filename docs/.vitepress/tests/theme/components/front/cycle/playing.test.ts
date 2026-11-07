@@ -6,16 +6,11 @@ import { Cycle }        from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { Network }      from '../../../../../lib/shared/front/cycle/network.ts'
 import { Playing }      from '../../../../../theme/components/front/cycle/playing.ts'
 import { LAYOUT, NAMES } from '../../../../common/front/cycle.ts'
-import { frames, test } from '../../../../common/harness/mounting.ts'
+import { asked, frames, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const PLACE   = NETWORK.most[0]!
 const OTHER   = NETWORK.places.find(place => place !== PLACE)!
-
-/**
- * How many frames the clock has asked the browser for.
- */
-const asked = (): number => vi.mocked(requestAnimationFrame).mock.calls.length
 
 describe('playing the cycle', () => {
   test('starts from the cycle’s close where it has not run, and holds where it stood once stopped', () => {

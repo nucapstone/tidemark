@@ -1,8 +1,9 @@
-import { fixed }                from '@tidemark/kit/drawing'
-import { describe, expect, it } from 'vitest'
+import { type Attributes, fixed } from '@tidemark/kit/drawing'
+import { describe, expect, it }   from 'vitest'
 
 import { Cycle }                           from '../../../../lib/shared/front/cycle/cycle.ts'
 import { Frame }                           from '../../../../lib/shared/front/cycle/frame.ts'
+import { Layout }                          from '../../../../lib/shared/front/cycle/layout.ts'
 import { Live }                            from '../../../../lib/shared/front/cycle/live.ts'
 import { Ruler }                           from '../../../../lib/shared/front/cycle/ruler.ts'
 import { SETTLING }                        from '../../../../lib/shared/front/cycle/schemas.ts'
@@ -17,6 +18,47 @@ const STOOD          = new Stood([1000, 800], 1, [0, 0], [0, 500])
  */
 const RING = new Cycle(NETWORK, 0).rings.toSorted((one, other) => one.landing - other.landing)[0]!
 const KEY  = `${RING.number}-${RING.place.station}`
+
+/**
+ * A place a reader points at, and the rings the widget keeps while they do.
+ */
+const POINTED = NETWORK.most[0]!
+const HELD    = new Live(new Frame(NETWORK, LAYOUT, { pointed: POINTED })).rings
+/**
+ * A moment most of the way through carrying the cycle's first ring off.
+ */
+const CLOSING = NETWORK.length - SETTLING.rings.leave - SETTLING.rings.stagger + 0.9
+/**
+ * A widget standing its plate 1.5 pixels to a unit away from the corner of its box.
+ */
+const SCALE  = 1.5
+const SCALED = new Stood([1000, 800], SCALE, [12, 34], [0, 500])
+const LAID   = new Layout(NETWORK.plate, { scale: SCALE, size: [960, 720] })
+/**
+ * The ring's side, center height, far side, and radius a line's path writes.
+ */
+const RINGED = /Q\S+ \S+ (?<near>\S+) (?<y>\S+) A(?<radius>\S+) \S+ 0 1 \d (?<far>\S+) /u
+/**
+ * Every line a lap runs, sampled through it, beside how far its path's ring
+ * misses where the ring it lands stands in the widget's box and how wide.
+ */
+const LINES = Map.groupBy(Array.from({ length: 800 }, (_, step) => new Cycle(NETWORK, step * NETWORK.length / 800)).flatMap(cycle => {
+  const marks = new Live(new Frame(NETWORK, LAID, { cycle })).traces(RULER, SCALED)
+  return cycle.running.filter(({ leave }) => leave < 0.995).map(({ leave, ring }, at) => {
+    const [x, y]  = SCALED.plated(NETWORK.plate.written(ring.place).map(Number) as [number, number])
+    const radius  = SCALE * Number(fixed(LAID.ring(ring.order) * (1 + SETTLING.rings.carry * leave), 2))
+    const written = RINGED.exec(String(marks[at]!.d))!.groups!
+    return {
+      carried : leave > 0,
+      outer   : ring.order > 0,
+      miss    : Math.max(
+        Math.abs((Number(written.near) + Number(written.far)) / 2 - x),
+        Math.abs(Number(written.y) - y),
+        Math.abs(Number(written.radius) - radius)
+      )
+    }
+  })
+}), line => `${line.carried} ${line.outer}`)
 
 const live = (time: number): Live => new Live(flownAt(time))
 
@@ -40,7 +82,25 @@ describe('the rings the widget keeps', () => {
   })
 
   it('draws no ring the close has wholly carried off', () => {
-    expect(live(NETWORK.length - 0.001).rings.length).toBeLessThan(NETWORK.ringed.length)
+    const { rings } = live(NETWORK.length - 0.001)
+    expect(rings.length).toBeLessThan(NETWORK.ringed.length)
+    expect(rings.every(ring => Number(ring['stroke-opacity']) > 0.005)).toBe(true)
+  })
+
+  it.each([
+    { chosen: (station: unknown) => station === POINTED.station, name: 'the place pointed at', opacity: undefined },
+    { chosen: (station: unknown) => station !== POINTED.station, name: 'every other place', opacity: fixed(SETTLING.marks.dim, 2) }
+  ])('sets $name at opacity $opacity', ({ chosen, opacity }) => {
+    const kept = HELD.filter(ring => chosen(ring['data-station']))
+    expect(new Set(kept.map(ring => ring.opacity))).toStrictEqual(new Set([opacity]))
+  })
+
+  it.each([
+    { grows: 'wider', read: (ring: Attributes) => Number(ring.r), sign: 1 },
+    { grows: 'fainter', read: (ring: Attributes) => Number(ring['stroke-opacity']), sign: -1 }
+  ])('carries a ring off $grows as the close reaches it', ({ read, sign }) => {
+    const [carried, resting] = [CLOSING, CLOSING - 0.9].map(time => read(live(time).rings[0]!))
+    expect(Math.sign(carried! - resting!)).toBe(sign)
   })
 })
 
@@ -73,6 +133,17 @@ describe('the lines the widget keeps', () => {
   it('runs none for a ring the close has wholly carried off', () => {
     const spent = new Live(flownAt(NETWORK.length - 0.001)).traces(RULER, STOOD)
     expect(spent.every(trace => Number(trace.opacity) > 0)).toBe(true)
+  })
+})
+
+describe('where a line ends', () => {
+  it.each([
+    { carried: false, name: 'a first ring', outer: false },
+    { carried: false, name: 'an outer ring', outer: true },
+    { carried: true, name: 'an outer ring the close carries off', outer: true }
+  ])('goes around $name where the plate stands it and as wide', ({ carried, outer }) => {
+    const misses = LINES.get(`${carried} ${outer}`)!.map(line => line.miss)
+    expect(Math.max(...misses)).toBeLessThan(0.01)
   })
 })
 

@@ -34,7 +34,7 @@ export function useMeasured(network: Network): Measured {
   useResizeObserver(box, () => {
     ruler.value  = new Ruler(network, ruled.value!.getBoundingClientRect().width)
     layout.value = Layout.measured(network.plate, drawing.value!)
-    stood.value  = Stood.measured(box.value!, drawing.value!, ruled.value!)
+    stood.value  = Stood.measured(box.value!, drawing.value!, ruled.value!, ruler.value.width)
   })
   return { box, drawing, layout, ruled, ruler, stood }
 }

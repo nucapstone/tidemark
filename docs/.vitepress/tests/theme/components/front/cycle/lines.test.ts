@@ -1,9 +1,23 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
 
-import { SETTLING }               from '../../../../../lib/shared/front/cycle/schemas.ts'
-import { cycled }                 from '../../../../common/front/widget.ts'
-import { asking, resizing, test } from '../../../../common/harness/mounting.ts'
+import { Cycle }                                         from '../../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }                                       from '../../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }                                      from '../../../../../lib/shared/front/cycle/schemas.ts'
+import { SCHEDULE }                                      from '../../../../../lib/shared/schedule/schemas.ts'
+import { Playing }                                       from '../../../../../theme/components/front/cycle/playing.ts'
+import { PLATE, cycled }                                 from '../../../../common/front/widget.ts'
+import { asked, asking, frames, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
+
+const NETWORK = new Network()
+/**
+ * The ring's two sides a line's path writes.
+ */
+const SIDES = /Q\S+ \S+ (?<near>\S+) \S+ A\S+ \S+ 0 1 \d (?<far>\S+) /u
+/**
+ * Where the widget's craft stands along its ruler.
+ */
+const CRAFT = 'svg[role=img] g[transform^="translate("]:not(.tr-cycle-swath)'
 
 /**
  * The widget laid out and on its way through the next cycle's first pass.
@@ -13,14 +27,14 @@ async function running() {
   const played = cycled()
   await lay(960)
   await played.run((SETTLING.rings.leave + SETTLING.rings.stagger) / SETTLING.clock.speed + 0.1)
-  return played
+  return { ...played, lay }
 }
 
 /**
  * The elements the page makes and the drawings it sets whole on each of the
- * browser's next `frames` frames.
+ * browser's next `count` frames.
  */
-function added(run: (seconds: number) => Promise<void>, frames: number): Promise<number[]> {
+function added(run: (seconds: number) => Promise<void>, count: number): Promise<number[]> {
   const spies = [
     vi.spyOn(document, 'createElement'),
     vi.spyOn(document, 'createElementNS'),
@@ -33,7 +47,7 @@ function added(run: (seconds: number) => Promise<void>, frames: number): Promise
     const now = made()
     return [now - before, ...await onward(left - 1, now)]
   }
-  return onward(frames, made())
+  return onward(count, made())
 }
 
 describe('the lines the widget runs', () => {
@@ -45,12 +59,12 @@ describe('the lines the widget runs', () => {
   })
 
   test.each([
-    { frames: 120, span: 'two seconds of the first pass' },
-    { frames: 840, span: 'a whole lap' }
-  ])('makes no element on most frames over $span', async ({ frames }) => {
+    { count: 120, span: 'two seconds of the first pass' },
+    { count: 840, span: 'a whole lap' }
+  ])('makes no element on most frames over $span', async ({ count }) => {
     const { run } = await running()
-    const each    = await added(run, frames)
-    expect(each.filter(nodes => nodes === 0).length / frames).toBeGreaterThan(0.8)
+    const each    = await added(run, count)
+    expect(each.filter(nodes => nodes === 0).length / count).toBeGreaterThan(0.8)
     expect(Math.max(...each)).toBeGreaterThan(0)
     expect(Math.max(...each)).toBeLessThan(40)
   })
@@ -61,5 +75,60 @@ describe('the lines the widget runs', () => {
     const { widget } = cycled()
     await lay(960)
     expect(widget.findAll('path.tr-cycle-trace')).toHaveLength(0)
+  })
+})
+
+describe('the widget as the page moves it', () => {
+  test('measures its rings and its lines again each time the page lays it out', async () => {
+    const { lay, widget } = await running()
+    widget.get<SVGSVGElement>(PLATE).element.getScreenCTM = () => new DOMMatrix([2, 0, 0, 2, 7, 0])
+    await lay(960)
+    const stands = NETWORK.places.map(place => 2 * Number(NETWORK.plate.written(place)[0]) + 7)
+    const misses = widget.findAll('path.tr-cycle-trace').map(line => {
+      const { far, near } = SIDES.exec(line.attributes('d')!)!.groups!
+      return Math.min(...stands.map(one => Math.abs(one - (Number(near) + Number(far)) / 2)))
+    })
+    expect(Number(widget.get('circle[role=button]').attributes('r'))).toBe(SCHEDULE.ring.reach / 2)
+    expect(misses.length).toBeGreaterThan(0)
+    expect(Math.max(...misses)).toBeLessThan(0.01)
+  })
+
+  test('asks for no frame while off the screen', async () => {
+    const see        = seeing()
+    const { widget } = await running()
+    const before     = asked()
+    await see(false)
+    vi.mocked(requestAnimationFrame).mock.lastCall![0](99_999)
+    expect(asked()).toBe(before)
+    widget.unmount()
+  })
+
+  test('carries the craft along the ruler by its transform', async () => {
+    const { run, widget } = await running()
+    const moves = (): string | undefined => widget.get(CRAFT).attributes('transform')
+    const was   = moves()
+    await run(1)
+    expect(moves()).not.toBe(was)
+    expect(was).not.toBe('translate(0 0)')
+  })
+
+  test.each([
+    { found: `${PLATE} .tr-cycle-glow[mask$="-sea)"]`, part: 'the light under the mask keeping it to the water' },
+    { found: `${PLATE} .tr-cycle-swath > defs mask`, part: 'the masks of the light that stands still' }
+  ])('lays $part', async ({ found }) => {
+    const { widget } = await running()
+    expect(widget.find(found).exists()).toBe(true)
+  })
+})
+
+describe('the clock', () => {
+  test('takes at most its own rate of the browser’s frames', () => {
+    const playing = new Playing(NETWORK)
+    const advance = vi.spyOn(Cycle.prototype, 'advanced')
+    playing.start()
+    frames(2)
+    expect(advance.mock.calls.length).toBeGreaterThan(0)
+    expect(advance.mock.calls.length).toBeLessThanOrEqual(2 * SETTLING.clock.fps)
+    playing.stop()
   })
 })
