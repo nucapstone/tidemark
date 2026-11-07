@@ -142,8 +142,6 @@
   fill      : var(--tm-quiet);
 }
 
-@utility tr-cycle-depth { @apply solid-sink; }
-
 @utility tr-cycle-edge {
   @apply stroke-0.75;
   fill           : none;
@@ -195,6 +193,90 @@
 }
 
 @utility tr-cycle-stem { @apply pen-accent stroke-1; }
+
+@utility tr-cycle-sky {
+  background : linear-gradient(var(--tr-sky-high), var(--tr-sky-low));
+
+  --tr-sky-high : color-mix(in srgb, var(--tm-toronto-pale) var(--tm-share-34), var(--tm-ground-lift));
+  --tr-sky-low  : color-mix(in srgb, var(--tm-toronto-pale) var(--tm-share-14), var(--tm-ground-lift));
+
+  @variant dark {
+    --tr-sky-high : color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-14), var(--tm-dark-sink));
+    --tr-sky-low  : color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-40), var(--tm-dark-sink));
+  }
+}
+
+@utility tr-cycle-star { fill: var(--tm-ground-lift); }
+
+@utility tr-cycle-star-cool { fill: var(--tm-toronto-pale); }
+
+@utility tr-cycle-star-warm { fill: var(--tm-apricot); }
+
+/* A pass's flare, which stands at the origin of the card's sky and takes its place from its animations. */
+@utility tr-cycle-flare {
+  --tr-flare-arm  : var(--tm-space-2);
+  --tr-flare-core : color-mix(in srgb, var(--tm-apricot-deep) var(--tm-share-40), var(--tm-dark));
+  --tr-flare-halo : color-mix(in srgb, var(--tm-apricot) var(--tm-share-78), transparent);
+  --tr-flare-head : var(--tm-space-6);
+  --tr-flare-span : var(--tm-space-40);
+  --tr-flare-tint : color-mix(in srgb, var(--tm-trace-hue) var(--tm-share-24), var(--tm-apricot-deep));
+
+  position         : absolute;
+  top              : 0;
+  left             : 0;
+  width            : 0;
+  height           : 0;
+  opacity          : 0;
+  transform-origin : 0 0;
+
+  @variant dark {
+    --tr-flare-arm  : var(--tm-space-1);
+    --tr-flare-core : var(--tm-ground-lift);
+    --tr-flare-halo : color-mix(in srgb, var(--tr-flare-tint) var(--tm-share-40), transparent);
+    --tr-flare-head : var(--tm-space-4);
+    --tr-flare-span : var(--tm-space-26);
+    --tr-flare-tint : color-mix(in srgb, var(--tm-trace-hue) var(--tm-share-52), var(--tm-ground-lift));
+  }
+}
+
+@utility tr-cycle-flare-core {
+  position      : absolute;
+  top           : calc(-0.5 * var(--tr-flare-head));
+  left          : calc(-0.5 * var(--tr-flare-head));
+  width         : var(--tr-flare-head);
+  height        : var(--tr-flare-head);
+  background    : var(--tr-flare-core);
+  border-radius : var(--tm-radius-pill);
+  box-shadow    : 0 0 var(--tm-space-4) var(--tm-space-1) var(--tr-flare-tint);
+}
+
+@utility tr-cycle-flare-spike {
+  position   : absolute;
+  top        : calc(-1 * var(--tr-flare-span));
+  left       : calc(-1 * var(--tr-flare-span));
+  width      : calc(2 * var(--tr-flare-span));
+  height     : calc(2 * var(--tr-flare-span));
+  opacity    : 0;
+  background :
+    radial-gradient(circle closest-side, var(--tr-flare-halo), transparent 55%),
+    linear-gradient(90deg, transparent, var(--tr-flare-core) 50%, transparent) center / 100% var(--tr-flare-arm) no-repeat,
+    linear-gradient(0deg, transparent, var(--tr-flare-core) 50%, transparent) center / var(--tr-flare-arm) 100% no-repeat;
+}
+
+@utility tr-cycle-flare-thread {
+  position         : absolute;
+  top              : calc(-1.5 * var(--tm-space-1));
+  right            : 0;
+  height           : var(--tm-space-3);
+  background       : linear-gradient(90deg, transparent, var(--tm-apricot) var(--tm-share-45), var(--tr-flare-tint));
+  transform-origin : 100% 50%;
+
+  @variant dark {
+    top        : calc(-0.5 * var(--tm-space-1));
+    height     : var(--tm-space-1);
+    background : linear-gradient(90deg, transparent, var(--tr-flare-tint));
+  }
+}
 
 @utility tr-cycle-swath { color: --theme(--color-accent); }
 

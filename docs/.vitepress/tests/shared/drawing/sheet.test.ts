@@ -65,6 +65,30 @@ describe('the rules the site serves', () => {
   })
 })
 
+/**
+ * Reads the custom properties `mark`'s rules declare outside the dark scheme.
+ */
+const lightOf = (mark: string) => Object.fromEntries(
+  THEMED.rules.filter(rule => rule.names(mark) && !rule.names('dark')).flatMap(rule => rule.declared).map(one => [one.name, one])
+)
+
+describe('the card’s sky and flare', () => {
+  it.each([
+    ['tr-cycle-sky', '--tr-sky-high'],
+    ['tr-cycle-sky', '--tr-sky-low'],
+    ['tr-cycle-flare', '--tr-flare-arm'],
+    ['tr-cycle-flare', '--tr-flare-core'],
+    ['tr-cycle-flare', '--tr-flare-halo'],
+    ['tr-cycle-flare', '--tr-flare-head'],
+    ['tr-cycle-flare', '--tr-flare-span'],
+    ['tr-cycle-flare', '--tr-flare-tint']
+  ] as const)('gives %s its own %s under each scheme', (mark, token) => {
+    const dark = THEMED.declaredFor('dark', mark)[token]
+    expect(dark?.reads).toBeDefined()
+    expect(dark?.reads).not.toStrictEqual(lightOf(mark)[token]?.reads)
+  })
+})
+
 describe('standalone', () => {
   const held = elementsIn(FILE)
 

@@ -1,13 +1,7 @@
 import { Aloft } from '../aloft/aloft.ts'
 
 /**
- * The card beside the plate. Its sea lays each pass the plate lights as two
- * half swaths across it, under the way the pass's track leans, their nadir
- * `light.at` across the box the card's sea is drawn in, which the card fills,
- * each kilometer of the swath `light.km` of the box, at `light.most` of the light's ink times
- * the share of it the plate's pass stands at, or at `light.rest` of the ink
- * while nothing moves and `light.pointed` of it while a reader points at a
- * place. Its strip draws a pass's places along one line `strip` high, each a
+ * The card beside the plate. Its strip draws a pass's places along one line `strip` high, each a
  * dot of radius `dot` scaled from `glow.least` to `glow.most` as its ring
  * lights it, under a stretch of light inked from `reach.least` to `reach.most`
  * the fresher its rings stand. Its ticks draw every ring of the cycle as a
@@ -23,7 +17,6 @@ export interface Card {
   gap      : number
   glow     : Span
   inked    : Span
-  light    : { at: number, km: number, most: number, pointed: number, rest: number }
   reach    : Span
   settled  : number
   settling : number
@@ -156,6 +149,48 @@ export interface Tracing {
 }
 
 /**
+ * The card's sky. A flare crosses it for each pass, along a lane `lane.from` of
+ * the way across the card plus `lane.span` of the card's width for how far
+ * across the plate its track runs. Its glint peaks once, `glint.at` of its way
+ * across the card, opening over the `glint.rise` of its crossing before that and
+ * closing over the `glint.fall` after it, turning from `glint.turn.from` to
+ * `glint.turn.to` degrees as it grows from `glint.least` to full size and shrinks
+ * to `glint.spent`. The flare fades in over the first `burn.rise` of its crossing
+ * and starts to fade out at `burn.fall` of it at the latest. Its core starts at
+ * `core.start` opacity, reaches `core.near` at `core.lead` of the crossing ahead of
+ * the glint, full opacity at the glint, `core.near` as the glint closes, and
+ * `core.end` at the finish. Its thread is as long as `thread.seconds` of its flight,
+ * scaling from `thread.from` to `thread.near` of that length at the glint, at
+ * `thread.ink.start`, `thread.ink.near`, and `thread.ink.end` opacity. Each of
+ * `stars.count` seeded stars lies on a square `stars.tile` pixels a side centered on
+ * the card, kept only where it stands `stars.clear` pixels clear of every word. One
+ * star in `stars.brightEvery` has radius `stars.bright` at `stars.brightInk` opacity,
+ * and the rest have a radius from `stars.radius.least` to `stars.radius.most` at an
+ * opacity from `stars.ink.least` to `stars.ink.most`. One in `stars.warmEvery` takes
+ * the warm tint and one in `stars.coolEvery` the cool one.
+ */
+interface Sky {
+  burn   : { fall: number, rise: number }
+  core   : { end: number, lead: number, near: number, start: number }
+  glint  : { at: number, fall: number, least: number, rise: number, spent: number, turn: { from: number, to: number } }
+  lane   : { from: number, span: number }
+  stars  : {
+    bright      : number
+    brightEvery : number
+    brightInk   : number
+    clear       : number
+    coolEvery   : number
+    count       : number
+    ink         : Span
+    radius      : Span
+    seed        : number
+    tile        : number
+    warmEvery   : number
+  }
+  thread : { from: number, ink: { end: number, near: number, start: number }, near: number, seconds: number }
+}
+
+/**
  * The numbers that tune the network's cycle on the front page, under each part
  * of it.
  */
@@ -167,6 +202,7 @@ export interface Settling {
   plate : Fitting
   rings : Rings
   ruler : Ruling
+  sky   : Sky
   trace : Tracing
 }
 
@@ -191,7 +227,6 @@ export const SETTLING: Settling = {
     gap      : 0.012,
     glow     : { least: 0.85, most: 1.15 },
     inked    : { least: 0.25, most: 0.8 },
-    light    : { at: 270, km: 1.44, most: 0.42, pointed: 0.55, rest: 0.3 },
     reach    : { least: 0.35, most: 0.7 },
     settled  : 0.6,
     settling : 2.4,
@@ -210,6 +245,28 @@ export const SETTLING: Settling = {
     step   : 3.6,
     stroke : 0.42,
     wide   : 560
+  },
+
+  sky: {
+    burn   : { fall: 0.9, rise: 0.04 },
+    core   : { end: 0.3, lead: 0.1, near: 0.5, start: 0.4 },
+    glint  : { at: 0.46, fall: 0.16, least: 0.1, rise: 0.13, spent: 0.25, turn: { from: -45, to: 24 } },
+    lane   : { from: 0.24, span: 0.52 },
+    thread : { from: 0.15, ink: { end: 0.35, near: 1, start: 0.5 }, near: 0.6, seconds: 0.24 },
+
+    stars: {
+      bright      : 0.95,
+      brightEvery : 16,
+      brightInk   : 0.62,
+      clear       : 4,
+      coolEvery   : 3,
+      count       : 520,
+      ink         : { least: 0.2, most: 0.48 },
+      radius      : { least: 0.45, most: 0.75 },
+      seed        : 0.45,
+      tile        : 720,
+      warmEvery   : 5
+    }
   },
 
   ruler: {

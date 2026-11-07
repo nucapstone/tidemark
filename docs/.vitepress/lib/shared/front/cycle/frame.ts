@@ -141,7 +141,7 @@ export class Frame {
   get said(): Said {
     const { card } = this.spec
     if (this.#pointed) return Said.pointing(this.network, this.#pointed, card)
-    return this.running ? Said.moving(this.running, this.lighting, card) : Said.resting(this.network, card)
+    return this.running ? Said.moving(this.running, card) : Said.resting(this.network, card)
   }
 
   /**

@@ -6,7 +6,7 @@ import type { Network }    from '../cycle/network.ts'
 import type { Named }      from '../cycle/plate.ts'
 import type * as schemas   from '../cycle/schemas.ts'
 import { Ground }          from './ground.ts'
-import { Swaths, stopped } from './swaths.ts'
+import { Swaths } from './swaths.ts'
 
 /**
  * A pass's half swaths as they stand unrolled at one moment, from `from` to
@@ -24,6 +24,25 @@ export interface Laid {
   share    : number
   to       : number
   unrolled : number
+}
+
+/**
+ * What a pass's light reads without the moment, the plate's layout, the network,
+ * and the settings.
+ */
+export type Sighting = Omit<Lighting, 'cycle'>
+
+/**
+ * The days a pass's light keeps to, counted from the pass's flying and below
+ * zero before it: its front sets off across the part of the plate a drawing
+ * shows at `opens`, leaves it at `closes`, has its soft rise clear of it at
+ * `whole`, and eases out over the `span` days after that.
+ */
+export interface Spell {
+  closes : number
+  opens  : number
+  span   : number
+  whole  : number
 }
 
 /**
@@ -96,15 +115,19 @@ export class Light {
   }
 
   /**
-   * The gradient lighting one half swath across its width as the plate lights
-   * it, named `id`, rising from the half's inner edge and falling off toward
-   * its outer edge, the inner edge on the left where `rightward` and on the
-   * right otherwise.
+   * The days around `flight`'s flying its light keeps to on the part of the
+   * plate a drawing shows, as `Spell` sets them out.
    */
-  half(id: string, rightward: boolean): string {
-    const shares = svg.range(0, 1, 1 / (this.laying.stops - 1))
-    return svg.el('linearGradient', { id, x1: Number(!rightward), x2: Number(rightward), y1: 0, y2: 0 },
-      stopped('currentColor', shares.map(share => [share, this.lit(share)])))
+  spell(flight: Flight, { layout, network, spec }: Sighting): Spell {
+    const pace          = Ground.of(flight, network.plate).paced(spec.front)
+    const [first, last] = Ground.of(flight, network.plate).shown(layout.shown)
+    const whole         = pace.flown(last + this.laying.soft)
+    return {
+      closes : pace.flown(last),
+      opens  : pace.flown(first),
+      span   : this.easing(network, flight, whole, spec.front.lead),
+      whole
+    }
   }
 
   /**
@@ -114,13 +137,13 @@ export class Light {
    * rise has crossed that part, the light eases out, reaching none where it
    * would stand at the least the laying sets.
    */
-  laid(flight: Flight, { cycle, layout, network, spec }: Lighting): Laid | undefined {
+  laid(flight: Flight, lighting: Lighting): Laid | undefined {
+    const { cycle, layout, network, spec } = lighting
     const ground          = Ground.of(flight, network.plate)
     const pace            = ground.paced(spec.front)
     const [from, last]    = ground.shown(layout.shown)
     const { least, soft } = this.laying
-    const whole           = pace.flown(last + soft)
-    const span            = this.easing(network, flight, whole, spec.front.lead)
+    const { span, whole } = this.spell(flight, lighting)
     const flown           = cycle.flown(flight, whole + span)
     const front           = pace.along(flown)
     const share           = svg.clamp((1 - svg.smoothstep((flown - whole) / span) - least) / (1 - least))

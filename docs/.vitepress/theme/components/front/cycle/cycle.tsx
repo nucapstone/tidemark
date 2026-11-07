@@ -34,7 +34,8 @@ const PARTS = tv({
  * swaths as light over the water of a ground of tinted depths and heights, a
  * line runs from the pass's pin to each place it covers and goes on to draw that
  * place's ring, slimmed to the ring's weight as it arrives, and the card beside
- * the plate says what the cycle is doing. Every mark that moves stands from frame
+ * the plate says what the cycle is doing over a sky each pass's flare crosses as
+ * its swath crosses the plate. Every mark that moves stands from frame
  * to frame and only its attributes change. Pointing at a place, tapping
  * it, or stepping onto it with the keyboard holds the cycle on what the card
  * says of that place, the focus letting the place go once it leaves the plate,
@@ -59,7 +60,7 @@ export const NetworkCycle = defineComponent({
       return (
         <div class={parts.cycle()} ref={measured.box}>
           {plate(live, standing.value, names, measured.drawing, playing)}
-          {side(live.frame.said, names.shore)}
+          {side(live.frame.said, names.shore, { layout: measured.layout.value, network: NETWORK, playing })}
           <div class={parts.foot()}>
             {ruling(measured.ruler.value, playing.moment, NETWORK.days, measured.ruled)}
           </div>

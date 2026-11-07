@@ -1,10 +1,8 @@
 import { listed }                   from '../../common/listed.ts'
 import { nameOf, type Mark }        from '../../gauges/map/stations.ts'
 import { type Place, sitting }      from '../../schedule/schedule.ts'
-import { Backdrop }                 from './backdrop.ts'
 import type { Cycle }               from './cycle.ts'
 import type { Flight }              from './flight.ts'
-import type { Lighting }            from './frame.ts'
 import { type Stripped, arrow, ringsGlyph, stripped, ticked } from './marks.ts'
 import { CYCLE_SAID, type Network } from './network.ts'
 import { type Card, SETTLING }      from './schemas.ts'
@@ -35,11 +33,10 @@ export interface Counted {
  * the count beneath it, the place last reached beside its rings, the pass
  * named after it, and the cycle's tally over a tick for each ring, how lit each
  * tick stands in `lit`, from 0 to 1, in the order the cycle flies its passes
- * and each pass reaches its places, over the sea and the light beneath the
- * card in `backdrop`, beside the sentence a screen reader hears of the moment.
+ * and each pass reaches its places, beside the sentence a screen reader hears
+ * of the moment.
  */
 export interface Words {
-  backdrop  : Backdrop
   band      : string
   cells     : readonly Cell[]
   day       : string
@@ -171,9 +168,9 @@ export class Said {
    * What the card says as the cycle runs: the pass flying, the places it has
    * reached, each lit as its ring stands, the place a ring last landed on, the
    * pass after it, and the rings settled so far, each ring's tick lit fully as
-   * it lands and settling over a day, over the light `lighting` lays, if any.
+   * it lands and settling over a day.
    */
-  static moving(cycle: Cycle, lighting?: Lighting, spec: Card = SETTLING.card): Said {
+  static moving(cycle: Cycle, spec: Card = SETTLING.card): Said {
     const { flying, latest, leave, network, time } = cycle
     const settled = (age: number): number =>
       age < 0 ? 0 : (1 - leave) * Math.max(spec.settled, 1 - (1 - spec.settled) * age)
@@ -182,7 +179,6 @@ export class Said {
     const since   = time - flying.day
     return new Said(network, {
       ...whole(network),
-      backdrop  : lighting ? Backdrop.laid(lighting) : new Backdrop(),
       band      : cycle.closes ? 'The cycle closes' : since < spec.settling ? 'Now settling' : 'Last settled',
       cells     : cells,
       day       : `Day ${padded(flying.dated, network.days)} of ${network.days}`,
@@ -214,7 +210,6 @@ export class Said {
     const anchors = sharing.filter(cell => cell.anchor).length
     const [first] = flights
     return new Said(network, {
-      backdrop  : first ? Backdrop.held(first, network, spec.light.pointed) : new Backdrop(),
       band      : 'Pointed at',
       cells     : sharing,
       day       : first ? `Day ${flights.map(flight => flight.dated).join(' · ')}` : 'In the gap',
@@ -247,7 +242,6 @@ export class Said {
     const [most] = network.most as [Place, ...Place[]]
     return new Said(network, {
       ...whole(network),
-      backdrop  : Backdrop.held(network.widest, network, spec.light.rest),
       band      : `One cycle of ${network.days} days`,
       cells     : cells,
       day       : `Every ${network.days} days`,
