@@ -156,10 +156,10 @@ def pack(*, release: str | None = None) -> int:
       coastline, for each sample within reach of a gauge
 
     Each tar opens on `CREDITS.md`, the notice of every source and license
-    `licenses.toml` names it under, which no seed moves into `data/`, and
-    `NOTICE.md` beside the tars holds the notice of every source whose
-    terms are established and of every license. A tar reaching the 2
-    GiB GitHub allows a release file is written across numbered pieces,
+    `docs/licenses.toml` names it under, which no seed moves into `data/`,
+    and `NOTICE.md` beside the tars holds the notice of every source
+    whose terms are established and of every license. A tar reaching the
+    2 GiB GitHub allows a release file is written across numbered pieces,
     `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Beside each tar it writes the record of what the tar was packed from,
@@ -172,16 +172,16 @@ def pack(*, release: str | None = None) -> int:
     Where the catalog's answers, any gauge, the grid, the table, or a
     SWOT file holds no file under `data/` beyond its `manifest.json`
     and `revisions.json`, it prints a failure line for each, naming its
-    directory and the fetch that fills it, and exits 1 writing no tar. A tar
-    falling under no source in `licenses.toml`, or holding a source whose
-    terms it does not list, prints a failure line and exits 1 the same way.
-    Otherwise it keeps each tar whose record reads the same beside that
-    record, removes every other file in `data/packs/`, such as a piece past
-    a count that shrank, then draws a bar with no count while each other tar
-    is written, and closes on the folder it packed into beside the time the
-    command took, over a ledger naming each tar, how many files it holds,
-    and its size in bytes, beside how many pieces it takes where it takes
-    more than one and `kept` where it kept the tar. Should the Level 3
+    directory and the fetch that fills it, and exits 1 writing no tar. A
+    tar falling under no source in `docs/licenses.toml`, or holding a source
+    whose terms it does not list, prints a failure line and exits 1 the
+    same way. Otherwise it keeps each tar whose record reads the same beside
+    that record, removes every other file in `data/packs/`, such as a piece
+    past a count that shrank, then draws a bar with no count while each
+    other tar is written, and closes on the folder it packed into beside the
+    time the command took, over a ledger naming each tar, how many files it
+    holds, and its size in bytes, beside how many pieces it takes where it
+    takes more than one and `kept` where it kept the tar. Should the Level 3
     tar, read back, hold a part lacking what the pipeline adds, it prints a
     failure line for each and exits 1.
 

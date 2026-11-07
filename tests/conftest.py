@@ -245,7 +245,7 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     """
     Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
     beside a link to the repository's `docs/references.bib`, which a tar's
-    credits read their citations from, and to `licenses.toml` and the
+    credits read their citations from, and to `docs/licenses.toml` and the
     license texts it names, which they read their notices from.
 
     Returns:

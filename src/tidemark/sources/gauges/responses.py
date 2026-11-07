@@ -27,8 +27,8 @@ class Responses(Request):
     The answers the catalog's services gave its last rebuild, as a `Tape`
     keeps them.
 
-    `hosts` keeps the answers of each service `licenses.toml` lists the tar
-    under, so an answer from any other service stays out of the tar.
+    `hosts` keeps the answers of each service `docs/licenses.toml` lists the
+    tar under, so an answer from any other service stays out of the tar.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -44,7 +44,7 @@ class Responses(Request):
     )
     """
     How the recording cuts the tar's files, which `Credit.text` sets above the
-    notices `licenses.toml` lists under the tar.
+    notices `docs/licenses.toml` lists under the tar.
     """
 
     pack: ClassVar[Pack] = Pack.CATALOG

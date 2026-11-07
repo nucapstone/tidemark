@@ -477,7 +477,7 @@ class AvisoSubset(Parts):
     )
     """
     How the fetch cuts the tar's files, which `Credit.text` sets above the
-    notices `licenses.toml` lists under the tar.
+    notices `docs/licenses.toml` lists under the tar.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
@@ -504,8 +504,8 @@ class AvisoSubset(Parts):
     @cached_property
     def declared(self) -> DataSource:
         """
-        Reads the product's entry in `licenses.toml`, whose modifications,
-        producer, and terms each part states.
+        Reads the product's entry in `docs/licenses.toml`, whose
+        modifications, producer, and terms each part states.
         """
         return Licensing.shipped().sources["aviso2024"]
 

@@ -6,14 +6,14 @@ Puts the week's data and site on the draft release of the open milestone,
 as the `gha:attach` task, on the repository `gh` resolves, from a checkout
 holding nothing uncommitted at the commit `main` heads. `Attachment` reads
 the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
-`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`, and
-`mise run data:excerpt -- --check`, and reads the draft again, keeping each
-file of a tar it carries whole with the digest of the file the pack holds
-and replacing every other, beside `NOTICE.md` and the site the `🌊 Pages`
-workflow built from that commit as `site.tar`, which it refuses while the
-site holds a source whose terms `licenses.toml` does not list. `gha:roll`
-runs it before it publishes, and a run between releases refreshes the
-draft's files alone.
+`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`,
+and `mise run data:excerpt -- --check`, and reads the draft again, keeping
+each file of a tar it carries whole with the digest of the file the pack
+holds and replacing every other, beside `NOTICE.md` and the site the `🌊
+Pages` workflow built from that commit as `site.tar`, which it refuses while
+the site holds a source whose terms `docs/licenses.toml` does not list.
+`gha:roll` runs it before it publishes, and a run between releases refreshes
+the draft's files alone.
 """
 
 from cyclopts   import App, Parameter
@@ -149,8 +149,8 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where the site holds a source whose terms
-                        `licenses.toml` does not list, the checkout holds
-                        an uncommitted change, its `HEAD` is another
+                        `docs/licenses.toml` does not list, the checkout
+                        holds an uncommitted change, its `HEAD` is another
                         commit than `main`'s head, or the release of the
                         open milestone of the lowest version is published
                         or missing, as `Shipment.read` sets out, before
@@ -158,8 +158,9 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         """
         if refused := Licensing.shipped().refused(Release.site):
             raise SystemExit(
-                f"{Release.site} holds {', '.join(refused)}, whose terms licenses.toml "
-                "does not list, so mise run gha:attach fetched and sent nothing."
+                f"{Release.site} holds {', '.join(refused)}, whose terms "
+                f"{Licensing.file} does not list, so mise run gha:attach fetched "
+                "and sent nothing."
             )
 
         if check_output(["git", "status", "--porcelain"], text=True):
