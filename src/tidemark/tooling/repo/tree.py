@@ -17,8 +17,8 @@ from tomllib       import loads
 from urllib.parse  import urlsplit
 from yaml          import safe_load
 
-from hooks.shell           import Interpreter, argv, captures, stripped
-from tidemark.repo.schemas import Job, Task
+from hooks.shell import Interpreter, argv, captures, stripped
+from tidemark.tooling.repo.schemas import Job, Task
 
 
 class Tree(BaseModel, extra="forbid", frozen=True):

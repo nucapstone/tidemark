@@ -14,15 +14,15 @@ from polars              import Int64, col, read_parquet, scan_parquet
 from pydantic            import BaseModel
 from typing              import ClassVar, Self
 
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY
-from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Item, Sheet
-from tidemark.pipeline.config   import Level, PipelineConfig, Surface, Variant
-from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half, SampleSchema
-from tidemark.swot.samples      import Samples
-from tidemark.swot.schedule     import unmatched
-from tidemark.swot.schemas      import Parts, Reach, Subset
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface, Variant
+from tidemark.site.identity.terminal   import Item, Sheet
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schedule    import unmatched
+from tidemark.sources.swot.schemas     import Parts, Reach, Subset
 
 
 class Example(BaseModel, extra="forbid"):
@@ -109,7 +109,7 @@ class Example(BaseModel, extra="forbid"):
         Locates the Parquet file the package ships the example in, resolving
         it through the installed package.
         """
-        return files("tidemark.swot") / "example.parquet"
+        return files("tidemark.sources.swot") / "tables" / "example.parquet"
 
     def document(self, catalog: Catalog) -> dict[str, object]:
         """

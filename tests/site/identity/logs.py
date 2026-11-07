@@ -12,7 +12,7 @@ from pytest          import MonkeyPatch, mark, param
 from sys             import stderr
 from warnings        import warn
 
-from tidemark.identity.logs import pool, route
+from tidemark.site.identity.logs import pool, route
 
 
 @mark.parametrize(

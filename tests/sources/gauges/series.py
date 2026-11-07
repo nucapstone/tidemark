@@ -33,20 +33,20 @@ from time_machine       import TimeMachineFixture
 from unittest.mock      import Mock, call
 from urllib.parse       import unquote
 
-from tidemark.citations.licenses import Licensing
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.exceptions  import Unreferenced
-from tidemark.gauges.frames      import KEY, SeriesSchema
-from tidemark.gauges.ranges      import Extent, Range, Ranges, Tally
-from tidemark.gauges.schemas     import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage
-from tidemark.gauges.schemas     import UsgsTimeSeries
-from tidemark.gauges.series      import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month, Series
-from tidemark.gauges.series      import UsgsSeries
-from tidemark.geodesy.datums     import Datum
-from tidemark.identity.terminal  import Item, Status
-from tidemark.pipeline.config    import Span
-from tidemark.services.schemas   import Fetched
-from tidemark.storage.store      import Evidence, Replacements, Store
+from tidemark.analysis.geodesy.datums   import Datum
+from tidemark.analysis.pipeline.config  import Span
+from tidemark.site.citations.licenses   import Licensing
+from tidemark.site.identity.terminal    import Item, Status
+from tidemark.sources.gauges.catalog    import Catalog
+from tidemark.sources.gauges.exceptions import Unreferenced
+from tidemark.sources.gauges.frames     import KEY, SeriesSchema
+from tidemark.sources.gauges.ranges     import Extent, Range, Ranges, Tally
+from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage
+from tidemark.sources.gauges.schemas    import UsgsTimeSeries
+from tidemark.sources.gauges.series     import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month
+from tidemark.sources.gauges.series     import Series, UsgsSeries
+from tidemark.sources.services.schemas  import Fetched
+from tidemark.sources.storage.store     import Evidence, Replacements, Store
 
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
 # of March 2025 and of April 2025, one verified and one preliminary.

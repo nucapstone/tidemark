@@ -8,7 +8,7 @@ holds a summary template to the name of its workflow.
 from common.audit import Altered, Copy
 from pytest       import mark, param
 
-from tidemark.repo.workflows import (
+from tidemark.tooling.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, TemplateCheck
 )
 

@@ -12,7 +12,7 @@ from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 
-from tidemark.credentials.schemas import EarthdataAuth
+from tidemark.sources.credentials.schemas import EarthdataAuth
 
 type Machine = Callable[[], tuple[str, str, str]]
 

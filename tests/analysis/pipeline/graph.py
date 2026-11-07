@@ -28,15 +28,15 @@ from pytest         import MonkeyPatch, fixture, mark, param, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
-from tidemark.identity.schemas  import Terminal
-from tidemark.identity.terminal import Item, Screen, Sheet
-from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
-from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.graph    import Graph, Unflagged, checked
-from tidemark.pipeline.runs     import Recorder
-from tidemark.pipeline.schemas  import CachedStep
-from tidemark.storage.store     import Store
-from tidemark.swot.schemas      import Subset
+from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.graph    import Graph, Unflagged, checked
+from tidemark.analysis.pipeline.runs     import Recorder
+from tidemark.analysis.pipeline.schemas  import CachedStep
+from tidemark.site.identity.schemas      import Terminal
+from tidemark.site.identity.terminal     import Item, Screen, Sheet
+from tidemark.sources.storage.store      import Store
+from tidemark.sources.swot.schemas       import Subset
 
 
 @fixture

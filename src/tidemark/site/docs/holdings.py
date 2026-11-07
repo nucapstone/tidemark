@@ -20,13 +20,16 @@ from re                import findall, sub
 from typing            import Annotated, ClassVar, Literal, Self
 from unicodedata       import normalize
 
-from tidemark.citations.schemas  import Cited
-from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
-from tidemark.docs.outputs       import Region, Table
-from tidemark.docs.records       import Columns
-from tidemark.docs.repository    import Tasks
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.frames     import (
+from tidemark.analysis.pipeline.config   import Level, Quality
+from tidemark.analysis.pipeline.promises import Promises
+from tidemark.analysis.pipeline.schemas  import DeclaredStep
+from tidemark.site.citations.schemas     import Cited
+from tidemark.site.docs.outputs          import Region, Table
+from tidemark.site.docs.records          import Columns
+from tidemark.site.docs.repository       import Tasks
+from tidemark.sources.credentials.logins import AvisoLogin, EarthdataLogin
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames     import (
     COOPS,
     KEY,
     MeansSchema,
@@ -37,7 +40,7 @@ from tidemark.gauges.frames     import (
     TableSchema,
     catalog_key
 )
-from tidemark.gauges.schemas import (
+from tidemark.sources.gauges.schemas import (
     CoopsBenchmark,
     CoopsEntry,
     CoopsInventory,
@@ -56,15 +59,12 @@ from tidemark.gauges.schemas import (
     UsgsPage,
     UsgsTimeSeries
 )
-from tidemark.gauges.series     import CoopsSeries
-from tidemark.pipeline.config   import Level, Quality
-from tidemark.pipeline.promises import Promises
-from tidemark.pipeline.schemas  import DeclaredStep
-from tidemark.storage.store     import Source, Store
-from tidemark.swot.aviso        import AvisoPass
-from tidemark.swot.frames       import PartSchema, PassSchema, SampleSchema, TrackSchema
-from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Granule, OpendapPass
+from tidemark.sources.gauges.series import CoopsSeries
+from tidemark.sources.storage.store import Source, Store
+from tidemark.sources.swot.aviso    import AvisoPass
+from tidemark.sources.swot.frames   import PartSchema, PassSchema, SampleSchema, TrackSchema
+from tidemark.sources.swot.schedule import Schedule
+from tidemark.sources.swot.schemas  import Granule, OpendapPass
 
 type Side = Literal["gauge", "satellite"]
 

@@ -7,8 +7,8 @@ drawing.
 from pathlib import Path
 from pytest  import MonkeyPatch, mark, param
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.captions     import Caption
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.site.docs.captions     import Caption
 
 
 def test_a_caption_lists_each_product_by_its_marker_ahead_of_its_short_name(

@@ -3,10 +3,10 @@ Holds what the `lock:lift` task reads and writes, meaning `Lift`, one pin
 beside the newest release of what it pins, and `Manager`, the pins one
 manager resolves as its own report names them, which `Actions`, `Packages`,
 `Requirements`, `Site`, and `Tools` each read and write into a checkout.
-`Lifts` gathers every manager's lifts into the table the task prints,
-writes them, and tries them in a scratch clone, recording each `Attempt`
-in a `Trial`. The module writes TOML through tomlkit from the dev group and
-reads `gh` through `tidemark.repo.registries`, so it imports only inside
+`Lifts` gathers every manager's lifts into the table the task prints, writes
+them, and tries them in a scratch clone, recording each `Attempt` in a
+`Trial`. The module writes TOML through tomlkit from the dev group and reads
+`gh` through `tidemark.tooling.repo.registries`, so it imports only inside
 a checkout.
 """
 
@@ -32,11 +32,11 @@ from subprocess import check_output, run
 from tomlkit    import TOMLDocument, dumps as written, parse
 from typing     import ClassVar, Self
 
-from tidemark.repo.checks     import Check
-from tidemark.repo.clones     import Clone
-from tidemark.repo.pins       import ParityCheck
-from tidemark.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
-from tidemark.repo.tree       import Tree
+from tidemark.tooling.repo.checks     import Check
+from tidemark.tooling.repo.clones     import Clone
+from tidemark.tooling.repo.pins       import ParityCheck
+from tidemark.tooling.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
+from tidemark.tooling.repo.tree       import Tree
 
 
 class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

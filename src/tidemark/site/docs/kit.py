@@ -12,8 +12,8 @@ from pathlib        import Path
 from pydantic       import BaseModel
 from typing         import ClassVar, Self
 
-from tidemark.docs.outputs      import Table
-from tidemark.pipeline.promises import Promises
+from tidemark.analysis.pipeline.promises import Promises
+from tidemark.site.docs.outputs          import Table
 
 
 class Exhibit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

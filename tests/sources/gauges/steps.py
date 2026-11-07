@@ -10,10 +10,10 @@ from polars         import DataFrame, Expr, col, lit, read_parquet
 from polars.testing import assert_frame_equal
 from pytest         import mark, param
 
-from tidemark.gauges         import steps
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import COOPS, KEY, NERACOOS, StationSchema
-from tidemark.pipeline.graph import Graph
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.sources.gauges          import steps
+from tidemark.sources.gauges.catalog  import Catalog
+from tidemark.sources.gauges.frames   import COOPS, KEY, NERACOOS, StationSchema
 
 
 @mark.usefixtures("data")

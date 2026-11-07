@@ -2,11 +2,11 @@
 Pins what each manager reads out of its own report and writes
 into a checkout, with every command a manager runs answered by
 `pytest-subprocess`, the lockfile `uv pip compile` writes answered through
-the `compiled` fixture, and every audit's advisories posed in memory, as
-`tests/repo/registries.py` reads them through the audits' own commands,
-beside the rule a lift crosses a major version by, the order a write runs
-its steps in, and the attempts a trial makes in a scratch clone, whose
-environment `tests/repo/clones.py` pins.
+the `compiled` fixture, and every audit's advisories posed in memory,
+as `tests/tooling/repo/registries.py` reads them through the audits' own
+commands, beside the rule a lift crosses a major version by, the order a
+write runs its steps in, and the attempts a trial makes in a scratch clone,
+whose environment `tests/tooling/repo/clones.py` pins.
 """
 
 from common.tasks import Compiler, TreeWriter
@@ -24,11 +24,11 @@ from sysconfig    import get_path
 from time_machine import TimeMachineFixture
 
 from hooks.sweep import Sweep
-from tidemark.repo.lifts      import (
+from tidemark.tooling.repo.lifts      import (
     ActionLift, Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools,
     Trial
 )
-from tidemark.repo.registries import Advisory, Vulnerability
+from tidemark.tooling.repo.registries import Advisory, Vulnerability
 
 CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
 DRY   = [

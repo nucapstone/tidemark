@@ -11,11 +11,11 @@ from importlib.metadata import version
 from pathlib            import Path
 from pytest             import MonkeyPatch, fixture, mark, param
 
-from tidemark.identity.terminal import relative
-from tidemark.pipeline.graph    import Graph
-from tidemark.storage.store     import Fingerprint
-from tidemark.swot.origins      import Origins
-from tidemark.swot.schedule     import Schedule
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.site.identity.terminal  import relative
+from tidemark.sources.storage.store   import Fingerprint
+from tidemark.sources.swot.origins    import Origins
+from tidemark.sources.swot.schedule   import Schedule
 
 type Rebuilding = Callable[[Schedule], list[Origins | None]]
 

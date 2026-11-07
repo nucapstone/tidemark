@@ -11,10 +11,10 @@ from polars          import LazyFrame, col, int_range, when
 from pytest          import approx, mark
 from unittest.mock   import patch
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import Level, PipelineConfig
-from tidemark.swot.example    import Example
-from tidemark.swot.frames     import ExampleSchema
+from tidemark.analysis.pipeline.config import Level, PipelineConfig
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.swot.example     import Example
+from tidemark.sources.swot.frames      import ExampleSchema
 
 
 def fetched(

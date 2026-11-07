@@ -5,7 +5,7 @@
         "responses" : 0,
         "parts"     : {"l2/expert": 1, "l2/unsmoothed": 1},
         "steps"     : [],
-        "tables"    : ["src/tidemark/swot/example.parquet"]
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
 
     "schedule.json": {
@@ -20,10 +20,11 @@
         ],
 
         "tables": [
-            "src/tidemark/swot/counts.parquet", "src/tidemark/swot/cycles.parquet",
-            "src/tidemark/swot/distances.parquet",
-            "src/tidemark/swot/ground_tracks.parquet",
-            "src/tidemark/swot/looks.parquet"
+            "src/tidemark/sources/swot/tables/counts.parquet",
+            "src/tidemark/sources/swot/tables/cycles.parquet",
+            "src/tidemark/sources/swot/tables/distances.parquet",
+            "src/tidemark/sources/swot/tables/ground_tracks.parquet",
+            "src/tidemark/sources/swot/tables/looks.parquet"
         ]
     },
 
@@ -33,6 +34,6 @@
         "responses" : 48,
         "parts"     : {},
         "steps"     : [],
-        "tables"    : ["src/tidemark/gauges/stations.parquet"]
+        "tables"    : ["src/tidemark/sources/gauges/tables/stations.parquet"]
     }
 }

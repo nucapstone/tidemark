@@ -1,0 +1,70 @@
+"""
+Pins how the package lays its files out, with each subpackage inside a group
+that `tests/` mirrors, its modules at its top, and every other file in a
+folder named for its kind.
+"""
+
+from collections import Counter
+from pathlib     import Path
+from pytest      import fixture
+
+
+@fixture(scope="module")
+def held() -> list[Path]:
+    """
+    Lists each file below the package, relative to it, leaving out what an
+    interpreter caches.
+    """
+    package = Path("src/tidemark")
+
+    return [
+        path.relative_to(package)
+        for path in package.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
+
+
+def test_a_subpackage_keeps_each_kind_of_file_in_a_folder_of_its_own(held: list[Path]):
+    """
+    Asserts that every file other than a module sits in a folder named for
+    its kind, and that no such folder holds a module.
+    """
+    assert [
+        path for path in held
+        if (path.suffix == ".py") != {
+            "drawings", "fonts", "licenses", "manifests", "styles", "tables"
+        }.isdisjoint(path.parts)
+    ] == []
+
+
+def test_each_table_and_manifest_keeps_a_name_of_its_own(held: list[Path]):
+    """
+    Asserts that no two tables or manifests share a name, since `Shipped`
+    finds such a file by its name alone.
+    """
+    assert [
+        name
+        for name, count in Counter(
+            path.name for path in held if path.parent.name in {"manifests", "tables"}
+        ).items()
+        if count > 1
+    ] == []
+
+
+def test_every_file_sits_in_a_subpackage_of_a_group(held: list[Path]):
+    """
+    Asserts that no file sits at the package's root or directly in a group.
+    """
+    assert [path for path in held if len(path.parts) < 3] == []
+
+
+def test_the_tests_mirror_each_group_and_subpackage(held: list[Path]):
+    """
+    Asserts that each subpackage holding a module has a folder of the same
+    place under `tests/`.
+    """
+    assert [
+        subpackage
+        for subpackage in {Path(*path.parts[:2]) for path in held}
+        if not (Path("tests") / subpackage).is_dir()
+    ] == []

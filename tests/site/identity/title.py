@@ -8,8 +8,8 @@ from pydantic              import ValidationError
 from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
-from tidemark.identity.shapes import Shape
-from tidemark.identity.title  import Extent, Glyph, Reading, Title
+from tidemark.site.identity.shapes import Shape
+from tidemark.site.identity.title  import Extent, Glyph, Reading, Title
 
 
 @fixture(scope="module")

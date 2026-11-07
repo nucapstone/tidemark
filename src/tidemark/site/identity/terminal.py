@@ -32,7 +32,7 @@ from time               import monotonic
 from typing             import Any, ClassVar, Self
 from urllib.parse       import urlsplit
 
-from tidemark.identity.schemas import Palette, Terminal
+from tidemark.site.identity.schemas import Palette, Terminal
 
 
 class Bar(Progress):

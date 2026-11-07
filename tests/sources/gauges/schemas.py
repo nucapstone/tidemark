@@ -48,11 +48,14 @@ from ssl                 import SSLError as Untrusted
 from tenacity            import wait
 from urllib.parse        import urlsplit
 
-from tidemark.credentials.logins import Source, UsgsLogin
-from tidemark.gauges             import schemas
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.frames      import KEY, QartodFlag, StationSchema
-from tidemark.gauges.schemas import (
+from tidemark.analysis.geodesy.datums    import Datum
+from tidemark.analysis.geodesy.offsets   import Offset, Route, Tie
+from tidemark.analysis.geodesy.schemas   import NgsMarks, VdatumConversion
+from tidemark.sources.credentials.logins import Source, UsgsLogin
+from tidemark.sources.gauges             import schemas
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames      import KEY, QartodFlag, StationSchema
+from tidemark.sources.gauges.schemas import (
     CoopsBenchmark,
     CoopsEntry,
     CoopsFetched,
@@ -74,16 +77,13 @@ from tidemark.gauges.schemas import (
     UsgsPage,
     UsgsTimeSeries
 )
-from tidemark.gauges.vendors   import Vendor
-from tidemark.geodesy.datums   import Datum
-from tidemark.geodesy.offsets  import Offset, Route, Tie
-from tidemark.geodesy.schemas  import NgsMarks, VdatumConversion
-from tidemark.services         import pacing
-from tidemark.services.pacing  import Pace
-from tidemark.services.schemas import Fetched
-from tidemark.swot.aviso       import AvisoPass
-from tidemark.swot.exceptions  import Truncated
-from tidemark.swot.schemas     import OpendapPass
+from tidemark.sources.gauges.vendors   import Vendor
+from tidemark.sources.services         import pacing
+from tidemark.sources.services.pacing  import Pace
+from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.swot.aviso       import AvisoPass
+from tidemark.sources.swot.exceptions  import Truncated
+from tidemark.sources.swot.schemas     import OpendapPass
 
 
 @mark.parametrize(

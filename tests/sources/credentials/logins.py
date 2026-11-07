@@ -1,8 +1,9 @@
 """
-Pins the logins `tidemark.credentials.logins` declares, covering the check
-each runs before anything reaches disk, the read-back that puts `~/.netrc`
-back where an entry does not read back, the order the NASA Earthdata sources
-are read in, and what a fetch does with the login it finds.
+Pins the logins `tidemark.sources.credentials.logins` declares, covering
+the check each runs before anything reaches disk, the read-back that puts
+`~/.netrc` back where an entry does not read back, the order the NASA
+Earthdata sources are read in, and what a fetch does with the login it
+finds.
 """
 
 from ast                import ImportFrom, parse, walk
@@ -20,10 +21,10 @@ from requests      import HTTPError, PreparedRequest
 from rich.console  import Console
 from unittest.mock import MagicMock, call
 
-from tidemark import credentials
-from tidemark.credentials.exceptions import Refused, Rejected, Unsaved
-from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login, Source, UsgsLogin, reason
-from tidemark.credentials.schemas    import Credential, EarthdataAuth
+from tidemark.sources import credentials
+from tidemark.sources.credentials.exceptions import Refused, Rejected, Unsaved
+from tidemark.sources.credentials.logins     import AvisoLogin, EarthdataLogin, Login, Source, UsgsLogin, reason
+from tidemark.sources.credentials.schemas    import Credential, EarthdataAuth
 
 
 @fixture
@@ -215,15 +216,15 @@ def test_a_fetch_at_a_terminal_logs_in_at_the_prompt_where_none_is_saved(
 )
 def test_a_credentials_module_imports_nothing_from_the_app(module: Path):
     """
-    Asserts that no module under `tidemark.credentials` imports from
-    `tidemark.cli`, so the app hands each login its consoles rather than the
-    login reaching back for them.
+    Asserts that no module under `tidemark.sources.credentials` imports from
+    `tidemark.tooling.cli`, so the app hands each login its consoles rather
+    than the login reaching back for them.
     """
     assert not [
         imported.module
         for imported in walk(parse(module.read_text(encoding="utf-8")))
         if isinstance(imported, ImportFrom) and imported.module.startswith(
-            "tidemark.cli"
+            "tidemark.tooling.cli"
         )
     ]
 

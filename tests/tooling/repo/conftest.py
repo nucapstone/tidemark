@@ -1,8 +1,8 @@
 """
-Defines the fixtures the tests of `tidemark.repo` share, meaning `compiled`,
-which answers the lockfile `uv pip compile` writes in the format PEP 751
-sets out, and `tree`, which writes the files a case reads into a scratch
-checkout.
+Defines the fixtures the tests of `tidemark.tooling.repo` share, meaning
+`compiled`, which answers the lockfile `uv pip compile` writes in the format
+PEP 751 sets out, and `tree`, which writes the files a case reads into a
+scratch checkout.
 """
 
 from common.tasks      import Compiler, TreeWriter

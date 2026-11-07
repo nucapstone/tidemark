@@ -30,18 +30,18 @@ from unittest.mock       import Mock, call
 from xarray              import DataTree, concat, open_dataset, open_datatree
 from xarray.testing      import assert_identical
 
-from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Item
-from tidemark.pipeline.config   import Level, PipelineConfig, Quality, Variant
-from tidemark.services.schemas  import Fetched
-from tidemark.storage.releases  import Pack, Release, Seeded
-from tidemark.storage.store     import Evidence, Replacement, Replacements, Store
-from tidemark.swot              import schemas
-from tidemark.swot.aviso        import AvisoSubset
-from tidemark.swot.exceptions   import Unserved
-from tidemark.swot.frames       import Held, Orbit, SampleSchema, TrackSchema
-from tidemark.swot.samples      import Samples
-from tidemark.swot.schemas      import Granule, Listing, OpendapPass, Parts, Reach, Subset, Tally, Window
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Variant
+from tidemark.site.identity.terminal   import Item
+from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.storage.releases import Pack, Release, Seeded
+from tidemark.sources.storage.store    import Evidence, Replacement, Replacements, Store
+from tidemark.sources.swot             import schemas
+from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.exceptions  import Unserved
+from tidemark.sources.swot.frames      import Held, Orbit, SampleSchema, TrackSchema
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Granule, Listing, OpendapPass, Parts, Reach, Subset, Tally, Window
 
 
 class Stalled(Executor):
@@ -1750,7 +1750,7 @@ def test_loading_the_module_registers_the_engine_a_cut_opens_a_file_through():
     opens a whole pass through that engine.
     """
     printed = started(
-        "from tidemark.swot import schemas; schemas.Subset; "
+        "from tidemark.sources.swot import schemas; schemas.Subset; "
         "from xarray.backends.plugins import list_engines; print(*list_engines())"
     )
 

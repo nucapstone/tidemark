@@ -117,10 +117,10 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 | `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service and holding what `tidemark pack` adds, in numbered pieces* | `mise run data:fetch:swot l3 --yes` |
 | `usgs.tar.zst` | *Each USGS gauge's `manifest.json`, ranges, and `revisions.json`* | `mise run data:fetch:gauges` |
 
-- `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
+- `Pack` in `tidemark.sources.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.tooling.cli.pack` gathers
 - `tidemark pack` adds what `AvisoSubset.added` names to each Level 3 part ahead of packing, leaving every variable and `manifest.json` as the fetch wrote them, so each part is a Value-Added Product, and fails on a tar reading back with a part lacking them, per `swot-data.md` → The AVISO License
 - `mise run data:pack -- --release <tag>` writes the Level 3 tar an earlier release carries into `.cache/repacked/<tag>/` as that modified product, keeping the tar's manifest, so the tag's own code reads it as before, and `mise run data:downloads` prints how many times GitHub has served each release's Level 3 tar
-- A release also carries `site.tar`, the site `🌊 Pages` deployed for the commit the data were packed from, which `Release.site` in `tidemark.storage.releases` names and `mise run site:replay` compares a rebuild with
+- A release also carries `site.tar`, the site `🌊 Pages` deployed for the commit the data were packed from, which `Release.site` in `tidemark.sources.storage.releases` names and `mise run site:replay` compares a rebuild with
 - A `revisions.json` travels in a tar wherever a fetch has written one, as Revisions Between Releases below sets out
 
 ### Left Out of Every Tar
@@ -135,11 +135,11 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 ### The Reach
 
-Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` and `unsmoothed_reach_m` hold in `tidemark.pipeline.config`, the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km. The tars therefore carry every sample a search radius up to that reach reads, and the reach stays where it is, since a narrower one would shrink the Unsmoothed and Level 3 tars only by changing what the analysis can read.
+Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` and `unsmoothed_reach_m` hold in `tidemark.analysis.pipeline.config`, the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km. The tars therefore carry every sample a search radius up to that reach reads, and the reach stays where it is, since a narrower one would shrink the Unsmoothed and Level 3 tars only by changing what the analysis can read.
 
 ### The Credits
 
-`licenses.toml` at the repository's root declares each license and each source's terms, read through `Licensing` in `tidemark.citations.licenses`. Each tar opens on a `CREDITS.md` naming each source the declaration lists it under and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for each of those sources and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+`licenses.toml` at the repository's root declares each license and each source's terms, read through `Licensing` in `tidemark.site.citations.licenses`. Each tar opens on a `CREDITS.md` naming each source the declaration lists it under and how the fetch cut its files, from the `Credit` the record fetching it declares, above a section for each of those sources and every license the declaration names the tar under. Each section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
 
 `tidemark pack` writes `NOTICE.md` beside the tars, holding every source whose terms are established and every license, and `gha:attach` puts it on the draft beside them. `docs:render` writes the Credits section of `docs/pages/data/index.md`, which sets every source's notice in `site.tar`, and `docs/public/CREDITS.md`, which sets every license's. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
 
@@ -159,7 +159,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 - `tidemark pack` packs each file under its path below `data/`, in the order of those paths, with no time, owner, or group of its own and mode `0o644`, at zstd level 10 with long-distance matching over a 2^27-byte window, its frame closing on the checksum of its content, so the same files always pack into the same bytes and a seed detects a tar joined from two packs
 - A tar reaching the 2 GiB GitHub allows a [release file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each filled to that size before the next opens, which is what lets `Pack.held` tell a whole set in `data/packs/` from one cut short
-- Beside each tar, once the tar is whole, `tidemark pack` writes `Packed` from `tidemark.storage.releases` as the JSON file `Pack.packed` names (*`coops.json`*), holding the fingerprint of each record whose files the tar holds under its directory below `data/`, the text of the tar's `CREDITS.md`, the SHA-256 digest of `tidemark/storage/releases.py`, which writes every tar, and the zstd version `compression.zstd.zstd_version_info` reads
+- Beside each tar, once the tar is whole, `tidemark pack` writes `Packed` from `tidemark.sources.storage.releases` as the JSON file `Pack.packed` names (*`coops.json`*), holding the fingerprint of each record whose files the tar holds under its directory below `data/`, the text of the tar's `CREDITS.md`, the SHA-256 digest of `tidemark/storage/releases.py`, which writes every tar, and the zstd version `compression.zstd.zstd_version_info` reads
 - The next pack keeps a tar whose record reads the same and whose files `Pack.held` reads as whole, writes every other tar again, and removes every other file an earlier pack left in `data/packs/`, so a piece past a shrinking count never reaches an upload
 - A tar written again from files that did not change, as after an edit to that module's wording, holds the same bytes, so attach finds its digest on the draft already and keeps the file there
 
@@ -178,7 +178,7 @@ Where a fetch lacks something a release could hold, and except under `--refresh`
 
 ### Revisions Between Releases
 
-A published release keeps what it shipped with, so a revision its source makes afterward reaches the next release through the fetch ahead of it. That fetch replaces what its own checks show revised and records each replacement through `Replacements` in `tidemark.storage.store`, in the `revisions.json` that `Store.revisions` names beside the directory's `manifest.json`.
+A published release keeps what it shipped with, so a revision its source makes afterward reaches the next release through the fetch ahead of it. That fetch replaces what its own checks show revised and records each replacement through `Replacements` in `tidemark.sources.storage.store`, in the `revisions.json` that `Store.revisions` names beside the directory's `manifest.json`.
 
 | **Source** | **Replaced Once** | **Evidence** |
 |---|---|---|

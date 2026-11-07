@@ -10,7 +10,7 @@ and the year each study is cited by.
 from pydantic import BaseModel, Field
 from typing   import Literal, Self
 
-from tidemark.citations.schemas import Bibliography
+from tidemark.site.citations.schemas import Bibliography
 
 
 class Goal(BaseModel, extra="forbid", frozen=True):

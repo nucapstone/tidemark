@@ -13,8 +13,8 @@ from re         import fullmatch
 from subprocess import CompletedProcess, run
 from typing     import ClassVar, Self
 
-from tidemark.identity.terminal import Failure, Item, Sheet
-from tidemark.storage.store     import Store
+from tidemark.site.identity.terminal import Failure, Item, Sheet
+from tidemark.sources.storage.store  import Store
 
 
 class Stop(BaseModel, extra="forbid", frozen=True):

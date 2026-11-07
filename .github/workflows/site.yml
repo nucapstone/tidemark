@@ -16,7 +16,7 @@ on:
       - .mise/tasks/gha/roll.py
       - .mise/tasks/site/**
       - docs/**
-      - src/tidemark/identity/fonts/**
+      - src/tidemark/site/identity/fonts/**
 
   workflow_dispatch:
 

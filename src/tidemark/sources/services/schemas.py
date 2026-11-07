@@ -1,12 +1,13 @@
 """
-Holds what every source's requests share, meaning `Retrieved`, the options
-every record read out of a service's response takes, and `Fetched`, the one
-request every service record sends, through the session its thread holds,
-at the pace its host's refusals set as `Pace` in `tidemark.services.pacing`
-keeps it, sent again through tenacity, and fanned out on one pool holding
-every request at once. Each source's records in `tidemark.gauges.schemas`,
-`tidemark.swot`, `tidemark.geodesy`, `tidemark.citations`, and
-`tidemark.storage.releases` derive from them.
+Holds what every source's requests share, meaning `Retrieved`, the
+options every record read out of a service's response takes, and
+`Fetched`, the one request every service record sends, through the
+session its thread holds, at the pace its host's refusals set as `Pace` in
+`tidemark.sources.services.pacing` keeps it, sent again through tenacity,
+and fanned out on one pool holding every request at once. Each source's
+records in `tidemark.sources.gauges.schemas`, `tidemark.sources.swot`,
+`tidemark.analysis.geodesy`, `tidemark.site.citations`, and
+`tidemark.sources.storage.releases` derive from them.
 """
 
 from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
@@ -25,8 +26,8 @@ from threading           import active_count, get_ident
 from typing              import ClassVar, Self
 from urllib.parse        import urlsplit
 
-from tidemark.services.pacing import Pace
-from tidemark.services.tapes  import Tape
+from tidemark.sources.services.pacing import Pace
+from tidemark.sources.services.tapes  import Tape
 
 
 class Retrieved(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):

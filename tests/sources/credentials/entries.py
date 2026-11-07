@@ -9,8 +9,8 @@ from earthaccess.auth   import netrc_path
 from netrc              import NetrcParseError
 from pytest             import mark, param, raises
 
-from tidemark.credentials.entries    import NetrcFile
-from tidemark.credentials.exceptions import Unsaved
+from tidemark.sources.credentials.entries    import NetrcFile
+from tidemark.sources.credentials.exceptions import Unsaved
 
 
 @mark.parametrize(

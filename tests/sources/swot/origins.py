@@ -7,21 +7,21 @@ rebuild declines to record or a check finds lacking the parts, the record a
 tag holds, and the file the record is written to and read back from.
 """
 
+from common.clones      import tagging
 from common.releases    import Releasing
 from common.services    import taped
 from importlib.metadata import version
 from packaging.version  import Version
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark, param
-from pytest_subprocess  import FakeProcess
 from typing             import get_args
 
-from tidemark.gauges.responses  import Responses
-from tidemark.identity.terminal import Failure, Notice
-from tidemark.services.tapes    import Tape
-from tidemark.storage.store     import Store
-from tidemark.swot.origins      import Command, Origins
-from tidemark.swot.schemas      import Subset
+from tidemark.site.identity.terminal   import Failure, Notice
+from tidemark.sources.gauges.responses import Responses
+from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.origins     import Command, Origins
+from tidemark.sources.swot.schemas     import Subset
 
 SWOT = tuple(command for command in get_args(Command.__value__) if command != "catalog")
 """
@@ -409,32 +409,45 @@ The record a tag holds where git reads one there.
 
 
 @mark.parametrize(
-    "returncode, stdout, held",
+    "folder",
     [
-        param(0, HELD.model_dump_json(), HELD, id="held"),
-        param(128, "", Origins(), id="unread"),
-        param(0, '{"gone": {}}', Origins(), id="reshaped")
+        param("src/tidemark/swot", id="before the subpackages moved"),
+        param("src/tidemark/sources/swot/manifests", id="after they moved")
     ]
 )
+@mark.parametrize(
+    "written, held",
+    [
+        param(HELD.model_dump_json().encode(), HELD, id="held"),
+        param(b'{"gone": {}}', Origins(), id="reshaped")
+    ]
+)
+@mark.usefixtures("data")
 def test_a_tag_reads_as_the_record_its_commit_holds(
-    fp         : FakeProcess,
-    held       : Origins,
-    returncode : int,
-    stdout     : str
+    folder  : str,
+    held    : Origins,
+    written : bytes
 ):
     """
-    Asserts that the record a tag names is read from the commit through `git
-    show`, and reads as an empty one where git reads none there or reads one
-    in another shape.
+    Asserts that the record a tag names is read from the commit wherever
+    that commit keeps it, and reads as an empty one where it holds another
+    shape.
     """
-    fp.register(
-        [
-            "git", "-C",
-            Store.repository().as_posix(),
-            "show", "0.0.1:src/tidemark/swot/parts.json"
-        ],
-        returncode = returncode,
-        stdout     = stdout
-    )
+    tagging(Store.repository(), {f"{folder}/parts.json": written}, "0.0.1")
 
     assert Origins.tagged("0.0.1") == held
+
+
+@mark.parametrize(
+    "tag",
+    [param("0.0.1", id="older than the record"), param("9.9.9", id="unfetched")]
+)
+@mark.usefixtures("data")
+def test_a_tag_holding_no_record_reads_as_an_empty_one(tag: str):
+    """
+    Asserts that a tag older than the record, and a tag the clone has not
+    fetched, each read as an empty record.
+    """
+    tagging(Store.repository(), {"src/tidemark/swot/looks.parquet": b"table"}, "0.0.1")
+
+    assert Origins.tagged(tag) == Origins()

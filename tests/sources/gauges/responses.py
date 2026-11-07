@@ -11,12 +11,12 @@ from json            import loads
 from pathlib         import Path
 from pytest          import mark, param, raises
 
-from tidemark.gauges.responses import Responses
-from tidemark.gauges.schemas   import CoopsFetched, CoopsRecord, ErddapVariables, UsgsLocations
-from tidemark.services.schemas import Fetched
-from tidemark.services.tapes   import Tape
-from tidemark.storage.releases import Pack
-from tidemark.storage.store    import Store
+from tidemark.sources.gauges.responses import Responses
+from tidemark.sources.gauges.schemas   import CoopsFetched, CoopsRecord, ErddapVariables, UsgsLocations
+from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.releases import Pack
+from tidemark.sources.storage.store    import Store
 
 ASKED = f"{CoopsRecord.service}/stations.json"
 

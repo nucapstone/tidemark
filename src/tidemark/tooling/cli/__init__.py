@@ -14,23 +14,22 @@ terminal, `NO_COLOR` is set, or `TERM` is `dumb`.
 from cyclopts           import App, Parameter
 from importlib.metadata import metadata
 
-from tidemark.cli.cache        import cache
-from tidemark.cli.catalog      import catalog
-from tidemark.cli.cite         import cite
-from tidemark.cli.clean        import clean
-from tidemark.cli.downloads    import downloads
-from tidemark.cli.excerpt      import excerpt
-from tidemark.cli.fetch        import coast, gauges, geoid, gnss, swot
-from tidemark.cli.login        import aviso, earthdata, usgs
-from tidemark.cli.pack         import pack
-from tidemark.cli.present      import present
-from tidemark.cli.run          import run
-from tidemark.cli.schedule     import schedule
-from tidemark.identity.schemas import Terminal
+from tidemark.site.identity.schemas import Terminal
+from tidemark.tooling.cli.cache     import cache
+from tidemark.tooling.cli.catalog   import catalog
+from tidemark.tooling.cli.cite      import cite
+from tidemark.tooling.cli.clean     import clean
+from tidemark.tooling.cli.downloads import downloads
+from tidemark.tooling.cli.excerpt   import excerpt
+from tidemark.tooling.cli.fetch     import coast, gauges, geoid, gnss, swot
+from tidemark.tooling.cli.login     import aviso, earthdata, usgs
+from tidemark.tooling.cli.pack      import pack
+from tidemark.tooling.cli.present   import present
+from tidemark.tooling.cli.run       import run
+from tidemark.tooling.cli.schedule  import schedule
 
 terminal = Terminal.shipped()
-
-app = App(
+app      = App(
     console           = terminal.console(),
     default_parameter = Parameter(negative=()),
     error_console     = terminal.console(stderr=True),

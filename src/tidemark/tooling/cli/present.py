@@ -7,9 +7,9 @@ browser. The `site:present` task runs this command.
 from cyclopts import Parameter
 from typing   import Annotated
 
-from tidemark.cli.screen        import screen
-from tidemark.docs.talks        import Talk
-from tidemark.identity.terminal import Failure, relative
+from tidemark.site.docs.talks        import Talk
+from tidemark.site.identity.terminal import Failure, relative
+from tidemark.tooling.cli.screen     import screen
 
 
 def present(

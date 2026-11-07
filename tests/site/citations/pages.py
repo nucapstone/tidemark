@@ -6,8 +6,8 @@ and the line it reports each drifted definition at.
 
 from pytest import fixture, mark, param, raises
 
-from tidemark.citations.pages   import Mismatch, Page
-from tidemark.citations.schemas import Bibliography, Study
+from tidemark.site.citations.pages   import Mismatch, Page
+from tidemark.site.citations.schemas import Bibliography, Study
 
 
 def defined(key: str) -> str:

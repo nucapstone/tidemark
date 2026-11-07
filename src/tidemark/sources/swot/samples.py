@@ -21,15 +21,15 @@ from pydantic           import BaseModel, Field, JsonValue
 from pydantic_core      import from_json
 from typing             import ClassVar, Self
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY, StationFrame
-from tidemark.geodesy.coast   import Coastline
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
-from tidemark.storage.store   import Fingerprint, Request, Source, Store
-from tidemark.swot.aviso      import AvisoSubset
-from tidemark.swot.frames     import SampleSchema
-from tidemark.swot.schemas    import Parts, Reach, Subset
+from tidemark.analysis.geodesy.coast   import Coastline
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY, StationFrame
+from tidemark.sources.storage.store    import Fingerprint, Request, Source, Store
+from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.frames      import SampleSchema
+from tidemark.sources.swot.schemas     import Parts, Reach, Subset
 
 
 class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -93,9 +93,10 @@ class Sampling(Request):
     """
 
     modules: ClassVar[tuple[str, ...]] = (
-        "tidemark.gauges.frames", "tidemark.geodesy.coast", "tidemark.geodesy.sphere",
-        "tidemark.pipeline.config", "tidemark.storage.store", "tidemark.swot.aviso",
-        "tidemark.swot.frames", "tidemark.swot.schemas"
+        "tidemark.sources.gauges.frames", "tidemark.analysis.geodesy.coast",
+        "tidemark.analysis.geodesy.sphere", "tidemark.analysis.pipeline.config",
+        "tidemark.sources.storage.store", "tidemark.sources.swot.aviso",
+        "tidemark.sources.swot.frames", "tidemark.sources.swot.schemas"
     )
     """
     The `tidemark` modules whose code a read of a part of any file runs

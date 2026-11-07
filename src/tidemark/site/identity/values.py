@@ -21,7 +21,7 @@ from pydantic            import (
 )
 from typing import Annotated, Any, ClassVar, Literal, NamedTuple, Self
 
-from tidemark.identity.schemas import Palette, Percent
+from tidemark.site.identity.schemas import Palette, Percent
 
 type Ascending[T] = Annotated[list[T], Field(min_length=1), AfterValidator(ascending)]
 type Scale        = Ascending[PositiveInt | PositiveFloat]
@@ -218,7 +218,7 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         Finds the file `font` names under the package's `fonts/`.
         """
-        return files("tidemark.identity") / "fonts" / self.font
+        return files("tidemark.site.identity") / "fonts" / self.font
 
     @property
     def variable(self) -> bool:

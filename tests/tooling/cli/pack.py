@@ -29,19 +29,19 @@ from shutil             import rmtree
 from tarfile            import open as opened
 from unittest.mock      import Mock, call
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.cli.pack           import holders
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.frames      import KEY
-from tidemark.gauges.responses   import Responses
-from tidemark.geodesy.geoid      import GeoidGrid
-from tidemark.geodesy.motion     import MidasTable
-from tidemark.storage.releases   import Credit, Pack, Packed, Release
-from tidemark.storage.store      import Fingerprint, Store
-from tidemark.swot.aviso         import AvisoSubset
-from tidemark.swot.samples       import Samples
-from tidemark.swot.schemas       import Subset
+from tidemark.analysis.geodesy.geoid   import GeoidGrid
+from tidemark.analysis.geodesy.motion  import MidasTable
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.site.citations.schemas   import Bibliography
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.responses import Responses
+from tidemark.sources.storage.releases import Credit, Pack, Packed, Release
+from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Subset
+from tidemark.tooling.cli.pack         import holders
 
 ANSWERED = "https://data.neracoos.org/erddap/info"
 """
@@ -140,7 +140,11 @@ def filled(
     level = AvisoSubset.over(catalog)
     level.prepare()
     level3(level.directory / "pass.nc")
-    monkeypatch.setattr(import_module("tidemark.cli.pack"), "pool", ThreadPoolExecutor)
+    monkeypatch.setattr(
+        import_module("tidemark.tooling.cli.pack"),
+        "pool",
+        ThreadPoolExecutor
+    )
 
     Samples.folder().mkdir()
     (Samples.folder() / "pass.parquet").write_bytes(b"samples")
@@ -153,7 +157,7 @@ def filled(
         )
     )
     monkeypatch.setattr(
-        import_module("tidemark.cli.pack").Catalog,
+        import_module("tidemark.tooling.cli.pack").Catalog,
         "shipped",
         lambda: narrowed
     )
@@ -518,7 +522,7 @@ def test_pack_refuses_a_station_holding_no_file_beside_one_holding_files(
         )
     )
     monkeypatch.setattr(
-        import_module("tidemark.cli.pack").Catalog,
+        import_module("tidemark.tooling.cli.pack").Catalog,
         "shipped",
         lambda: widened
     )

@@ -11,7 +11,7 @@ from coverage     import Coverage
 from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
 from types        import ModuleType
 
-from tidemark.docs.outputs import Region
+from tidemark.site.docs.outputs import Region
 
 
 @fixture

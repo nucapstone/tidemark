@@ -574,7 +574,12 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Reads the rules both coverage reports take out of `reports.css`.
         """
-        return read_text("tidemark.identity", "reports.css")
+        return read_text(
+            "tidemark.site.identity",
+            "styles",
+            "reports.css",
+            encoding = "utf-8"
+        )
 
     @property
     def stylesheet(self) -> str:

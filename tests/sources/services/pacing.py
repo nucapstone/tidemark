@@ -12,9 +12,9 @@ from requests           import HTTPError
 from threading          import Event
 from time               import monotonic
 
-from tidemark.gauges.schemas  import ErddapRecord
-from tidemark.services        import pacing
-from tidemark.services.pacing import Pace
+from tidemark.sources.gauges.schemas  import ErddapRecord
+from tidemark.sources.services        import pacing
+from tidemark.sources.services.pacing import Pace
 
 
 def test_a_host_holds_back_a_request_past_the_requests_it_takes_at_once():

@@ -12,7 +12,7 @@ from pathlib      import Path
 from pytest       import MonkeyPatch, mark
 from subprocess   import run
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])

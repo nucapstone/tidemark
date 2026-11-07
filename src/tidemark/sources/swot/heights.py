@@ -14,7 +14,7 @@ from polars       import DataFrame
 from scipy.stats  import bootstrap, median_abs_deviation
 from typing       import Self
 
-from tidemark.pipeline.config import PipelineConfig, Reduction, Reference
+from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference
 
 
 @dataclass(frozen=True, kw_only=True)

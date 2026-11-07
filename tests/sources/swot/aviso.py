@@ -38,18 +38,18 @@ from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
 from xarray        import Dataset, open_dataset
 
-from tidemark.credentials.logins import AvisoLogin
-from tidemark.geodesy.coast      import Coastline
-from tidemark.pipeline.config    import Level, Variant
-from tidemark.storage.releases   import Credit, Pack, Release
-from tidemark.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
-from tidemark.swot               import schemas
-from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.exceptions    import Truncated
-from tidemark.swot.frames        import RESTORED, SampleSchema
-from tidemark.swot.samples       import Footer, Samples, Sampling
-from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Parts, Reach, Subset, Window
+from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.pipeline.config   import Level, Variant
+from tidemark.sources.credentials.logins import AvisoLogin
+from tidemark.sources.storage.releases   import Credit, Pack, Release
+from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
+from tidemark.sources.swot               import schemas
+from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.sources.swot.exceptions    import Truncated
+from tidemark.sources.swot.frames        import RESTORED, SampleSchema
+from tidemark.sources.swot.samples       import Footer, Samples, Sampling
+from tidemark.sources.swot.schedule      import Schedule
+from tidemark.sources.swot.schemas       import Parts, Reach, Subset, Window
 
 GAUGE = (43.65, -70.25)
 

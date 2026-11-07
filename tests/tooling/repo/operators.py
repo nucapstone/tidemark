@@ -5,9 +5,9 @@ data product's entry credits, and passes the catalog the package ships.
 
 from pytest import mark, param
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.gauges.catalog    import Catalog
-from tidemark.repo.operators    import OperatorCheck
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.sources.gauges.catalog import Catalog
+from tidemark.tooling.repo.operators import OperatorCheck
 
 
 @mark.parametrize(

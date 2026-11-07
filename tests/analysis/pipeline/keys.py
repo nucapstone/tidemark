@@ -15,10 +15,10 @@ from pytest  import MonkeyPatch, mark, param
 from re      import fullmatch
 from types   import SimpleNamespace
 
-from tidemark.pipeline        import keys
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.pipeline.keys   import StepCache, hash_frame
+from tidemark.analysis.pipeline        import keys
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.analysis.pipeline.keys   import StepCache, hash_frame
 
 TABLE = DataFrame({"pass_number": [214, 242], "station": ["8413320", "8418150"]})
 

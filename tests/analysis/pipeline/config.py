@@ -27,9 +27,9 @@ from pydantic        import TypeAdapter, ValidationError
 from pytest          import approx, mark, param, raises
 from scipy.special   import ndtri
 
-from tidemark.pipeline.config import Box, Days, Height, Level, Names, PipelineConfig, Quality, Reduction, Reference
-from tidemark.pipeline.config import Span, Surface, Uncertainty, Variant, to_kebab
-from tidemark.swot.frames     import PassHeightSchema, SampleSchema
+from tidemark.analysis.pipeline.config import Box, Days, Height, Level, Names, PipelineConfig, Quality, Reduction
+from tidemark.analysis.pipeline.config import Reference, Span, Surface, Uncertainty, Variant, to_kebab
+from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
 
 
 @mark.usefixtures("data")

@@ -8,9 +8,9 @@ from common.granules    import around, listed
 from concurrent.futures import ThreadPoolExecutor
 from pytest             import fixture
 
-from tidemark.pipeline.config import Variant
-from tidemark.storage.store   import Store
-from tidemark.swot.schemas    import Granule, Subset
+from tidemark.analysis.pipeline.config import Variant
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.schemas     import Granule, Subset
 
 
 @fixture

@@ -31,9 +31,9 @@ from sys               import stderr
 from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
-from drafts.lint               import Body
-from tidemark.storage.releases import Asset, Compared, Milestone, Pack, Release
-from tidemark.storage.store    import Fingerprint, Store
+from drafts.lint import Body
+from tidemark.sources.storage.releases import Asset, Compared, Milestone, Pack, Release
+from tidemark.sources.storage.store    import Fingerprint, Store
 
 type Refreshing = Annotated[
     bool,

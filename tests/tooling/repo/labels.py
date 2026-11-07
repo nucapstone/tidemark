@@ -5,7 +5,7 @@ parse in one call, running it over a scratch copy of the files it reads.
 
 from common.audit import Copy
 
-from tidemark.repo.labels import LabelCheck
+from tidemark.tooling.repo.labels import LabelCheck
 
 
 def test_the_label_check_names_every_malformed_row(audited: Copy):

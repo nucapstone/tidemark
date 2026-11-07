@@ -15,9 +15,9 @@ from polars          import DataFrame, col
 from pydantic        import ValidationError
 from pytest          import mark, param, raises
 
-from tidemark.gauges.frames import Instant
-from tidemark.gauges.ranges import Extent, Range, Ranges, UsgsRanges
-from tidemark.storage.store import Evidence, Replacement
+from tidemark.sources.gauges.frames import Instant
+from tidemark.sources.gauges.ranges import Extent, Range, Ranges, UsgsRanges
+from tidemark.sources.storage.store import Evidence, Replacement
 
 
 def kept(covered: Range, ranges: UsgsRanges, readings: Mapping[datetime, datetime]):

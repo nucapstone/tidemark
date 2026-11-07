@@ -8,7 +8,7 @@ from io           import StringIO
 from pytest       import fixture
 from rich.console import RenderableType
 
-from tidemark.identity.schemas import Terminal
+from tidemark.site.identity.schemas import Terminal
 
 
 @fixture

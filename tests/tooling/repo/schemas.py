@@ -11,7 +11,7 @@ from pydantic     import ValidationError
 from pytest       import mark, param, raises
 from urllib.parse import urlsplit
 
-from tidemark.repo.schemas import Author, Citation, Finding, Job, Parity, Registry
+from tidemark.tooling.repo.schemas import Author, Citation, Finding, Job, Parity, Registry
 
 # One case for each author `CITATION.cff` names, read as the suite collects its tests
 AUTHORS = [param(author, id=author.login) for author in Citation.read().authors]

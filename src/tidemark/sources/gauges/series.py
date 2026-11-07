@@ -3,8 +3,8 @@ Reads each gauge's water level series into one frame, from every range the
 NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API answered
 with beside any file the stakeholder provides for the same gauge. `tidemark
 fetch gauges`, which the `data:fetch:gauges` task runs, fetches what each
-gauge's series lacks, and `load_series` in `tidemark.gauges.catalog` reads
-it.
+gauge's series lacks, and `load_series` in `tidemark.sources.gauges.catalog`
+reads it.
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -19,18 +19,18 @@ from pydantic_core   import to_json
 from requests        import HTTPError
 from typing          import ClassVar, Self
 
-from tidemark.gauges.exceptions import Unreferenced
-from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
-from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables, FOOT
-from tidemark.gauges.schemas    import UsgsLocation, UsgsPage, UsgsTimeSeries
-from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Item, Notice, Status
-from tidemark.pipeline.config   import Days, Identifier, Names
-from tidemark.pipeline.runs     import Revision
-from tidemark.services.schemas  import Fetched
-from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Evidence, Fingerprint, Replacements, Request, Source, Store
+from tidemark.analysis.geodesy.datums   import Datum
+from tidemark.analysis.pipeline.config  import Days, Identifier, Names
+from tidemark.analysis.pipeline.runs    import Revision
+from tidemark.site.identity.terminal    import Item, Notice, Status
+from tidemark.sources.gauges.exceptions import Unreferenced
+from tidemark.sources.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
+from tidemark.sources.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
+from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
+from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
+from tidemark.sources.services.schemas  import Fetched
+from tidemark.sources.storage.releases  import Credit, Pack
+from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Request, Source, Store
 
 
 class CoopsRequest(Request):

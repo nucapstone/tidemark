@@ -12,16 +12,16 @@ from pathlib            import Path
 from polars             import DataFrame, col, lit, read_parquet
 from pytest             import MonkeyPatch, fixture, mark, param
 
-from tidemark.gauges.catalog      import Catalog
-from tidemark.gauges.frames       import COOPS, KEY, StationSchema
-from tidemark.gauges.responses    import Responses
-from tidemark.identity.terminal   import Notice, Unit, relative
-from tidemark.services.exceptions import Unrecorded
-from tidemark.services.schemas    import Fetched
-from tidemark.services.tapes      import Tape
-from tidemark.storage.releases    import Pack
-from tidemark.storage.store       import Store
-from tidemark.swot.origins        import Origins
+from tidemark.site.identity.terminal      import Notice, Unit, relative
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.frames       import COOPS, KEY, StationSchema
+from tidemark.sources.gauges.responses    import Responses
+from tidemark.sources.services.exceptions import Unrecorded
+from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.services.tapes      import Tape
+from tidemark.sources.storage.releases    import Pack
+from tidemark.sources.storage.store       import Store
+from tidemark.sources.swot.origins        import Origins
 
 type Assembling = Callable[[Catalog], None]
 

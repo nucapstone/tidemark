@@ -12,10 +12,10 @@ from collections.abc import Iterable
 from pydantic        import BaseModel
 from typing          import Self
 
-from tidemark.docs.outputs   import Document, Output
-from tidemark.pipeline.graph import Graph
-from tidemark.storage.store  import Store
-from tidemark.swot.origins   import Origins
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.site.docs.outputs       import Document, Output
+from tidemark.sources.storage.store   import Store
+from tidemark.sources.swot.origins    import Origins
 
 
 class Lineal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

@@ -1,7 +1,7 @@
 ---
 name: style
 description: Style round on Python source in a tidemark worktree, running the formatter for mechanical form, resolving every finding it reports, and reviewing only what the formatter cannot decide, applying fixes as it reads
-argument-hint: <scope, e.g. "src/tidemark/gauges/" or "everything uncommitted on 12/gauge-catalog">
+argument-hint: <scope, e.g. "src/tidemark/sources/gauges/" or "everything uncommitted on 12/gauge-catalog">
 ---
 
 You are performing a style round on `tidemark` Python source. The scope is: **$ARGUMENTS**

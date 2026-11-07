@@ -13,16 +13,16 @@ from polars          import col, concat, lit, read_parquet, when
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 
-from tidemark.docs.outputs   import Bullets
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY
-from tidemark.geodesy.sphere import Position
-from tidemark.pipeline.graph import Graph
-from tidemark.storage.store  import Fingerprint
-from tidemark.swot.frames    import Half
-from tidemark.swot.origins   import Origins
-from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import Reach, Subset
+from tidemark.analysis.geodesy.sphere import Position
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.site.docs.outputs       import Bullets
+from tidemark.sources.gauges.catalog  import Catalog
+from tidemark.sources.gauges.frames   import KEY
+from tidemark.sources.storage.store   import Fingerprint
+from tidemark.sources.swot.frames     import Half
+from tidemark.sources.swot.origins    import Origins
+from tidemark.sources.swot.schedule   import Schedule
+from tidemark.sources.swot.schemas    import Reach, Subset
 
 
 def answering() -> tuple[Graph, list[tuple[tuple[str, ...], dict[str, object]]]]:

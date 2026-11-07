@@ -6,8 +6,8 @@ each is listed beside, and the values each record refuses.
 from pydantic import ValidationError
 from pytest   import mark, raises
 
-from tidemark.citations.reports import Goal, Reported, Reports
-from tidemark.citations.schemas import Bibliography
+from tidemark.site.citations.reports import Goal, Reported, Reports
+from tidemark.site.citations.schemas import Bibliography
 
 
 @mark.parametrize(

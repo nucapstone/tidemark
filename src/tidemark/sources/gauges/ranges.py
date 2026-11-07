@@ -5,7 +5,7 @@ file for each, as `Range`, beside `Extent`, how many readings files hold,
 tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`, the
 ranges of a USGS gauge, none replacing another, and `Tally`, the stretch
 a tally counts readings over. `tidemark fetch gauges` writes them through
-`tidemark.gauges.series`.
+`tidemark.sources.gauges.series`.
 """
 
 from collections.abc import Iterable, Sequence
@@ -22,10 +22,10 @@ from pydantic        import AwareDatetime, BaseModel, model_validator
 from typing          import ClassVar, Self
 from urllib.parse    import quote
 
-from tidemark.gauges.frames   import Instant, KEY, SeriesSchema
-from tidemark.gauges.series   import ErddapRequest
-from tidemark.pipeline.config import Days
-from tidemark.storage.store   import Evidence, Replacement, Request, Store
+from tidemark.analysis.pipeline.config import Days
+from tidemark.sources.gauges.frames    import Instant, KEY, SeriesSchema
+from tidemark.sources.gauges.series    import ErddapRequest
+from tidemark.sources.storage.store    import Evidence, Replacement, Request, Store
 
 
 class Extent(BaseModel, extra="forbid", frozen=True):

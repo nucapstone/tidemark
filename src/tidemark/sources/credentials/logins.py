@@ -36,10 +36,10 @@ from sys               import stdin
 from typing            import ClassVar
 from unittest.mock     import patch
 
-from tidemark.credentials.entries    import NetrcFile
-from tidemark.credentials.exceptions import Refused, Rejected, Unsaved
-from tidemark.credentials.prompts    import Entered
-from tidemark.credentials.schemas    import Credential, EarthdataAuth, EarthdataExpiry
+from tidemark.sources.credentials.entries    import NetrcFile
+from tidemark.sources.credentials.exceptions import Refused, Rejected, Unsaved
+from tidemark.sources.credentials.prompts    import Entered
+from tidemark.sources.credentials.schemas    import Credential, EarthdataAuth, EarthdataExpiry
 
 getLogger("earthaccess").addHandler(NullHandler())
 

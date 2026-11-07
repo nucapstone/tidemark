@@ -25,27 +25,29 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 - The categories sit in priority order, so a pull request with two labels files under the earlier category and one with none files under *Other*.
 - The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger. A new label therefore earns its place only where an existing one would absorb work that reads as a different domain, or where a teammate filters for one kind of work across every domain.
 
-## Subpackages and Modules
+## Groups, Subpackages, and Modules
 
 | **Thing** | **Rule** | **Example** |
 |---|---|---|
-| Subpackage | Named for the thing it reads or produces rather than for a step, where a step that moves data between two subjects lives in the subpackage whose output it produces, and each subpackage lands with its first module, since nothing sits at the package root and no directory stays empty | `swot`, `gauges`, `geodesy`, `matchup`, `citations`, `credentials`, `identity`, `storage`, `pipeline`, `cli`, `docs`, `repo`, `services`, `startup` |
+| Group | One of the few folders at the package root, named as a subpackage is, for the subject its subpackages read or produce, and landing with its first subpackage, since a group alone sits at the package root and `tests/` mirrors the groups | `sources`, `analysis`, `site`, `tooling` |
+| Subpackage | Named for the thing it reads or produces rather than for a step, where a step that moves data between two subjects lives in the subpackage whose output it produces, and each subpackage lands inside a group with its first module, since no directory stays empty | `sources.swot`, `sources.gauges`, `analysis.geodesy`, `site.identity`, `tooling.cli` |
+| File folder | Named in the plural for the one kind of file a subpackage keeps there beside its modules, such as tables, manifests, license texts, stylesheets, drawings, and fonts | `tables/`, `manifests/`, `licenses/`, `styles/`, `drawings/`, `fonts/` |
 | Module | A noun for the role it plays inside its subpackage, so the same role name recurs across subpackages while no two classes share a name unless one is the plural of the other, and `exceptions` names the module holding each exception the subpackage raises | `schemas.py`, `catalog.py`, `records.py`, `passes.py`, `datums.py`, `exceptions.py` |
 | Record class | Named for the service it reads where two subpackages describe the same kind of thing, so a reader never confuses one source's view for another's | `CoopsStation`, `UsgsLocation`, `ErddapDataset` |
 | Function | A verb phrase naming the operation on a named object, the verb literal rather than figurative per `.claude/rules/writing-style.md` | `load_station`, `find_passes`, `to_navd88`, `pair_passes` |
 | Shared helper | Lives in the subpackage closer to the data it handles rather than in a `utils` module, because a `utils` name says nothing about what a reader will find there | |
-| Analysis step | A function in the subpackage of what it produces whose parameter names name its inputs, `config` among them, driven from `tidemark.pipeline` per `.claude/docs/reproducibility.md` | `anchors`, `crossings`, `counts` |
-| Config field | One field of `PipelineConfig` in `tidemark.pipeline.config` per analytic choice, in `snake_case`, matching the `[tool.tidemark]` key of the same name in kebab-case | `radius_m` for `radius-m` |
+| Analysis step | A function in the subpackage of what it produces whose parameter names name its inputs, `config` among them, driven from `tidemark.analysis.pipeline` per `.claude/docs/reproducibility.md` | `anchors`, `crossings`, `counts` |
+| Config field | One field of `PipelineConfig` in `tidemark.analysis.pipeline.config` per analytic choice, in `snake_case`, matching the `[tool.tidemark]` key of the same name in kebab-case | `radius_m` for `radius-m` |
 
 ## CLI Subcommands
 
-The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `src/tidemark/cli/__init__.py`, and it gains a subcommand for each operation a reader runs, each a typed function in its own module under `cli/` that the `App` registers by calling the decorator as a function (*`app.command(catalog)`*), whose docstring becomes its help.
+The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `src/tidemark/tooling/cli/__init__.py`, and it gains a subcommand for each operation a reader runs, each a typed function in its own module under `cli/` that the `App` registers by calling the decorator as a function (*`app.command(catalog)`*), whose docstring becomes its help.
 
 | **Part** | **Rule** | **Example** |
 |---|---|---|
 | Subcommand | A single lowercase verb naming the operation | `fetch`, `catalog`, `run`, `cache`, `schedule` |
 | Object | A noun argument where the verb takes one, so a command reads as one verb then a noun | `tidemark fetch swot` |
-| Flag | A full word in kebab-case, with a single-letter short form only where the flag is typed on nearly every invocation, and no `--no-` form, since `default_parameter=Parameter(negative=())` on the `App` in `src/tidemark/cli/__init__.py` removes it from every flag | `--since`, `--station`, `--check` |
+| Flag | A full word in kebab-case, with a single-letter short form only where the flag is typed on nearly every invocation, and no `--no-` form, since `default_parameter=Parameter(negative=())` on the `App` in `src/tidemark/tooling/cli/__init__.py` removes it from every flag | `--since`, `--station`, `--check` |
 | Pairing | A subcommand runs the operation the mise task of the same purpose wraps, so the two never drift | |
 
 ## Mise Tasks
@@ -61,10 +63,10 @@ The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `sr
 
 - A key in `pyproject.toml` follows the convention of the tool that reads it, so a `[tool.prose]` key follows that tool's affirmative-boolean and noun-parameter shape and a `[tool.pytest]` key follows pytest's
 - A key the package itself reads, once one exists, is a kebab-case noun for the value it holds under `[tool.tidemark]`, a boolean phrased affirmatively so `true` names the behavior that is on, and a set or a threshold named for what it is (*`stations`, `max-distance-km`*) rather than for the check it feeds
-- The default for each setting lives once, on its field in `tidemark.pipeline.config`, beside the docstring naming where that default comes from, so the repository's `pyproject.toml` carries a `[tool.tidemark]` table only when a run needs to override a value, never to repeat the defaults
+- The default for each setting lives once, on its field in `tidemark.analysis.pipeline.config`, beside the docstring naming where that default comes from, so the repository's `pyproject.toml` carries a `[tool.tidemark]` table only when a run needs to override a value, never to repeat the defaults
 - A variable the package reads at runtime is prefixed `TIDEMARK_` and named in `SCREAMING_CASE` for what it holds (*`TIDEMARK_DATA_DIR`*), and **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** names every one a fresh clone needs
 - An Earthdata login is never a `TIDEMARK_` variable, because `earthaccess` reads it from the file `earthaccess.auth.netrc_path()` names or the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` variables that library documents, so every fetch reads it through the library
 - A USGS key is never a `TIDEMARK_` variable either, because USGS's own `dataretrieval` clients for Python and R read it from `API_USGS_PAT`, so one export serves all three, and every request to the API reads that variable ahead of the `api.waterdata.usgs.gov` entry `tidemark login usgs` writes, in the order `UsgsLogin.sources` declares
 - Code that resolves that path calls `earthaccess.auth.netrc_path()` rather than composing it, since the library's own docstring gives it as the `NETRC` variable where that is set and otherwise `~/.netrc` here and `~/_netrc` on Windows, whereas prose and a message a reader sees may still name the default they most likely have
-- Writing one belongs to `tidemark login earthdata` rather than to `earthaccess`, since `Auth._environment` takes no `persist` argument and only `Auth._interactive` honors one. The command therefore writes the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, creates `~/.urs_cookies` and `~/.dodsrc` where either is missing, as `Auth._persist_user_credentials` does, and reads the entry back through the library so the two stay equivalent. It changes only the lines of that entry, through `NetrcFile` in `tidemark.credentials.entries`, since `tinynetrc` rewrites the whole file on a save
+- Writing one belongs to `tidemark login earthdata` rather than to `earthaccess`, since `Auth._environment` takes no `persist` argument and only `Auth._interactive` honors one. The command therefore writes the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, creates `~/.urs_cookies` and `~/.dodsrc` where either is missing, as `Auth._persist_user_credentials` does, and reads the entry back through the library so the two stay equivalent. It changes only the lines of that entry, through `NetrcFile` in `tidemark.sources.credentials.entries`, since `tinynetrc` rewrites the whole file on a save
 - The cache variables in `.mise/config.toml`'s `[env]` block (*`HOOKS_STATE_DIR`, `NODE_COMPILE_CACHE`, `PROSE_CACHE_DIR`, `PYTHONPYCACHEPREFIX`*) route every tool's cache under `.cache/<tool>/`, and a new tool that writes a cache joins that block or the `[tool.*]` table that names its directory rather than writing beside the source

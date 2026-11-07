@@ -8,7 +8,7 @@ from collections.abc import Callable
 from common.cli      import invoke
 from pytest          import CaptureFixture, MonkeyPatch, mark, param
 
-from tidemark.citations.schemas import Bibliography
+from tidemark.site.citations.schemas import Bibliography
 
 
 def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(

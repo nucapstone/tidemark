@@ -1,5 +1,5 @@
 /**
- * The rules of `Pace` in `src/tidemark/services/pacing.py`, written out for the
+ * The rules of `Pace` in `src/tidemark/sources/services/pacing.py`, written out for the
  * throttle: a refusal halves how many requests the host takes at once and closes
  * it for a wait drawn between none and a window that doubles with each refusal
  * since the host last answered, and an answer adds the reciprocal of what the

@@ -36,12 +36,12 @@ from tempfile           import TemporaryDirectory
 from typing             import BinaryIO, ClassVar, Self
 from urllib.parse       import urlparse
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.identity.terminal  import Status, Unit, indented
-from tidemark.services.schemas   import Fetched
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.store      import Fingerprint, Store
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.site.citations.schemas     import Bibliography
+from tidemark.site.identity.terminal     import Status, Unit, indented
+from tidemark.sources.services.schemas   import Fetched
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.store      import Fingerprint, Store
 
 
 class Asset(BaseModel, extra="ignore", frozen=True):

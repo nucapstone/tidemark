@@ -11,7 +11,7 @@ in.
 
 from sys import exit
 
-from tidemark.repo.replays import Replay
+from tidemark.tooling.repo.replays import Replay
 
 replayed = Replay.from_environment()
 

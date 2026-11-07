@@ -11,14 +11,14 @@ from email.utils import parsedate_to_datetime
 from polars      import DataFrame, Float64, col, read_lines, when
 from typing      import ClassVar
 
-from tidemark.geodesy.geoid        import GeoidGrid
-from tidemark.geodesy.realizations import FrameChange, decimal_year
-from tidemark.geodesy.sphere       import Position
-from tidemark.pipeline.config      import PipelineConfig
-from tidemark.services.schemas     import Fetched
-from tidemark.storage.releases     import Credit, Pack
-from tidemark.storage.store        import Dated, Source, Store
-from tidemark.swot.schemas         import Reach
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import PipelineConfig
+from tidemark.sources.services.schemas      import Fetched
+from tidemark.sources.storage.releases      import Credit, Pack
+from tidemark.sources.storage.store         import Dated, Source, Store
+from tidemark.sources.swot.schemas          import Reach
 
 
 class MidasTable(Dated):

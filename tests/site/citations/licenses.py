@@ -1,7 +1,8 @@
 """
-Tests `tidemark.citations.licenses`, covering what the declaration writes
-for each asset, the wheel's license expression, each source a release asset
-refuses, and the shipped declaration's facts about each tar and the site.
+Tests `tidemark.site.citations.licenses`, covering what the declaration
+writes for each asset, the wheel's license expression, each source a release
+asset refuses, and the shipped declaration's facts about each tar and the
+site.
 """
 
 from pathlib  import Path
@@ -9,10 +10,10 @@ from pydantic import ValidationError
 from pytest   import Config, fixture, mark, param, raises
 from re       import M, findall, search
 
-from tidemark.citations.licenses import Family, Holder, License, Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.storage.releases   import Pack, Release
-from tidemark.swot.aviso         import AvisoSubset
+from tidemark.site.citations.licenses  import Family, Holder, License, Licensing
+from tidemark.site.citations.schemas   import Bibliography
+from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.swot.aviso       import AvisoSubset
 
 TEXT = """[licenses.MIT]
 asks           = "Keep the notice."

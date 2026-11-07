@@ -14,11 +14,11 @@ from re              import MULTILINE, findall
 from types           import MappingProxyType
 from typing          import Annotated
 
-from tidemark.cli             import app
-from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
-from tidemark.docs.outputs    import Output
-from tidemark.docs.repository import Tasks
-from tidemark.pipeline.config import Quality, Reference
+from tidemark.analysis.pipeline.config import Quality, Reference
+from tidemark.site.docs.commands       import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
+from tidemark.site.docs.outputs        import Output
+from tidemark.site.docs.repository     import Tasks
+from tidemark.tooling.cli              import app
 
 
 class Shade(StrEnum):

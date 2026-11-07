@@ -9,7 +9,7 @@ from pathlib      import Path
 from pytest       import mark, param
 from textwrap     import indent
 
-from tidemark.repo.docstrings import DocstringCheck
+from tidemark.tooling.repo.docstrings import DocstringCheck
 
 
 def documented(signature: str, *section: str, title: str = "Args") -> str:

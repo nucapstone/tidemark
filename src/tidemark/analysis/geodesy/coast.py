@@ -30,13 +30,13 @@ from typing          import ClassVar, Self
 from urllib.parse    import urlsplit
 from zipfile         import BadZipFile, ZipFile
 
-from tidemark.gauges.catalog   import Catalog
-from tidemark.geodesy.sphere   import Position
-from tidemark.pipeline.config  import Box, PipelineConfig
-from tidemark.services.schemas import Fetched
-from tidemark.storage.releases import Credit, Pack
-from tidemark.storage.store    import Dated, Source, Store
-from tidemark.swot.schemas     import Reach
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Box, PipelineConfig
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.storage.releases import Credit, Pack
+from tidemark.sources.storage.store    import Dated, Source, Store
+from tidemark.sources.swot.schemas     import Reach
 
 
 class Ranged(RawIOBase):

@@ -12,12 +12,12 @@ from datetime           import timedelta
 from more_itertools     import map_reduce
 from operator           import itemgetter
 
-from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
-from tidemark.pipeline.config   import Level
-from tidemark.storage.store     import Replacement, Replacements
-from tidemark.swot.aviso        import AvisoPass
-from tidemark.swot.samples      import Samples
-from tidemark.swot.schemas      import Granule, Named, Parts, Tally
+from tidemark.analysis.pipeline.config import Level
+from tidemark.site.identity.terminal   import Failure, Notice, Screen, Unit, documented
+from tidemark.sources.storage.store    import Replacement, Replacements
+from tidemark.sources.swot.aviso       import AvisoPass
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Granule, Named, Parts, Tally
 
 
 @dataclass(eq=False, frozen=True, kw_only=True)

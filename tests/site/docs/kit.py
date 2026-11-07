@@ -8,8 +8,8 @@ from json    import dumps, loads
 from pathlib import Path
 from pytest  import fixture, mark, param
 
-from tidemark.docs.kit     import Kit
-from tidemark.docs.outputs import Table
+from tidemark.site.docs.kit     import Kit
+from tidemark.site.docs.outputs import Table
 
 
 @fixture(scope="module")

@@ -8,8 +8,8 @@ catalog keeps them in.
 from common.services import Answered, K22_OFFSET, VDATUM_OFFSET, ngs_mark, vdatum_answer
 from pytest          import mark, param
 
-from tidemark.geodesy.offsets import Offset, Route, Tie
-from tidemark.geodesy.schemas import NgsMark, VdatumConversion
+from tidemark.analysis.geodesy.offsets import Offset, Route, Tie
+from tidemark.analysis.geodesy.schemas import NgsMark, VdatumConversion
 
 # `AGENCY` and `FAR` are offsets by the agency's route and from a mark of larger
 # uncertainty than VDatum's.

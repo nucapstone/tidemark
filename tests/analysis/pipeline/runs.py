@@ -24,11 +24,11 @@ from pytest     import MonkeyPatch, approx, fixture, mark, param, raises
 from subprocess import CalledProcessError, check_output
 from types      import ModuleType
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.pipeline.runs   import Legible, Recorder, Revision, Run
-from tidemark.storage.store   import Store
-from tidemark.swot.frames     import Half
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.analysis.pipeline.runs   import Legible, Recorder, Revision, Run
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.frames      import Half
 
 
 @fixture(scope="module")

@@ -14,8 +14,8 @@ from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
 
-from tidemark.pipeline.config import PipelineConfig, Reduction, Reference, Uncertainty
-from tidemark.swot.heights    import Gathered
+from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference, Uncertainty
+from tidemark.sources.swot.heights     import Gathered
 
 HEIGHTS = [-27.00, -27.02, -26.98, -27.01, -26.99, -27.03, -26.97, -27.00]
 

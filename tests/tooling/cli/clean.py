@@ -4,7 +4,7 @@ Pins `tidemark clean`, which removes what the fetches wrote under `data/`.
 
 from common.cli             import invoke
 
-from tidemark.storage.store import Source, Store
+from tidemark.sources.storage.store import Source, Store
 
 
 def test_clean_empties_the_data_root(data: Store):

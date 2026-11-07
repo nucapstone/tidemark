@@ -19,7 +19,7 @@ from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from scipy.stats               import median_abs_deviation
 from typing import Annotated, NamedTuple, Self
 
-from tidemark.storage.store import Store
+from tidemark.sources.storage.store import Store
 
 # `Identifier` opens on a letter, a digit, or an underscore, so a key that names a
 # directory under `data/` is never `.` or `..`.

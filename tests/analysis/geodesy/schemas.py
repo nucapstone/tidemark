@@ -8,8 +8,8 @@ from common.granules import BAR_HARBOR
 from common.services import Answered, Answering, ngs_mark, vdatum_answer
 from pytest          import approx, mark, param
 
-from tidemark.geodesy.datums  import Datum
-from tidemark.geodesy.schemas import NgsMark, NgsMarks, VdatumConversion
+from tidemark.analysis.geodesy.datums  import Datum
+from tidemark.analysis.geodesy.schemas import NgsMark, NgsMarks, VdatumConversion
 
 
 @mark.parametrize(

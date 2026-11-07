@@ -13,8 +13,8 @@ from pkgutil import resolve_name
 from pytest  import MonkeyPatch, mark, param
 from sys     import get_lazy_imports, get_lazy_imports_filter
 
-from tidemark.startup         import imports
-from tidemark.startup.imports import EAGER, lazily
+from tidemark.tooling.startup         import imports
+from tidemark.tooling.startup.imports import EAGER, lazily
 
 
 def test_start_sets_the_mode_the_filter_and_the_autoload_where_it_runs(
@@ -73,7 +73,7 @@ def test_an_interpreter_starts_under_the_mode_the_entry_point_sets(
     ("importer", "lazy"),
     [
         *(param(f"{package}.module", False, id=package) for package in sorted(EAGER)),
-        param("tidemark.cli.fetch", True, id="the-package"),
+        param("tidemark.tooling.cli.fetch", True, id="the-package"),
         param("hooks.gh", True, id="the-hooks"),
         param("json.decoder", True, id="the-standard-library"),
         param("xarray.core.dataset", True, id="another-library"),

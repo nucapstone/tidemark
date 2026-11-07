@@ -13,10 +13,10 @@ from pytest    import approx, fixture, mark, param, raises
 from re        import findall
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.identity.marks   import Cut, Marks, Monogram, SVG, Shimmer, Wordmark, lcg
-from tidemark.identity.schemas import Palette
-from tidemark.identity.shapes  import Shape
-from tidemark.identity.title   import Extent, Glyph
+from tidemark.site.identity.marks   import Cut, Marks, Monogram, SVG, Shimmer, Wordmark, lcg
+from tidemark.site.identity.schemas import Palette
+from tidemark.site.identity.shapes  import Shape
+from tidemark.site.identity.title   import Extent, Glyph
 
 
 @fixture(scope="module")

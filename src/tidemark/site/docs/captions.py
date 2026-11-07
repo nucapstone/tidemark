@@ -11,8 +11,8 @@ from pydantic              import BaseModel
 from typing                import ClassVar, Self
 from xml.etree.ElementTree import parse
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.outputs      import Output, Region
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.site.docs.outputs      import Output, Region
 
 
 class Caption(BaseModel, extra="forbid", frozen=True):

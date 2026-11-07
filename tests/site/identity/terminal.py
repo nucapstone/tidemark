@@ -21,12 +21,9 @@ from time            import monotonic
 from unittest.mock   import MagicMock
 from warnings        import warn
 
-from tidemark.credentials.logins import AvisoLogin
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.frames      import KEY
-from tidemark.identity.logs      import pool, route
-from tidemark.identity.schemas   import Palette, Terminal
-from tidemark.identity.terminal import (
+from tidemark.site.identity.logs    import pool, route
+from tidemark.site.identity.schemas import Palette, Terminal
+from tidemark.site.identity.terminal import (
     Choices,
     Closing,
     Count,
@@ -45,9 +42,12 @@ from tidemark.identity.terminal import (
     linked,
     relative
 )
-from tidemark.swot.samples  import Samples
-from tidemark.swot.schedule import Schedule
-from tidemark.swot.schemas  import Subset, Tally
+from tidemark.sources.credentials.logins import AvisoLogin
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames      import KEY
+from tidemark.sources.swot.samples       import Samples
+from tidemark.sources.swot.schedule      import Schedule
+from tidemark.sources.swot.schemas       import Subset, Tally
 
 
 @fixture(scope="module")
@@ -614,7 +614,7 @@ def test_a_bar_waits_for_every_queued_line_before_printing_the_lines_it_held(
     holding = []
     queued  = MagicMock(wraps=logger)
     queued.complete.side_effect = lambda: holding.append([*screen.drawing])
-    monkeypatch.setattr("tidemark.identity.terminal.logger", queued)
+    monkeypatch.setattr("tidemark.site.identity.terminal.logger", queued)
 
     with screen.bar(Unit.PASS) as drawn:
         queued.complete.assert_not_called()

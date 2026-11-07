@@ -9,7 +9,7 @@ comparison leaves out a job calling a reusable workflow.
 from common.audit import Altered, Copy
 from pytest       import mark, param
 
-from tidemark.repo.pins import ParityCheck
+from tidemark.tooling.repo.pins import ParityCheck
 
 
 @mark.parametrize(
@@ -301,8 +301,8 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "pyproject.toml",
-                pattern     = r"swot/ODbL\.txt",
-                replacement = "swot/LICENSE.txt",
+                pattern     = r"licenses/ODbL\.txt",
+                replacement = "licenses/LICENSE.txt",
                 subject     = "license file"
             ),
             id = "parity-license-file-missing"
@@ -350,7 +350,7 @@ from tidemark.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "src/tidemark/identity/fonts/literata/OFL.txt",
+                path        = "src/tidemark/site/identity/fonts/literata/OFL.txt",
                 pattern     = r"\(https://github.com/googlefonts/literata\)",
                 replacement = 'with Reserved Font Name "Literata"',
                 subject     = "Reserved Font Name"
@@ -432,10 +432,10 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
     [
         param(
             Altered(
-                check       = ParityCheck,
-                message     = "no license or source: src/tidemark/cli/__init__.py",
-                path        = "licenses.toml",
-                pattern     = r'"src/tidemark/\*\*/\*\.py"',
+                check   = ParityCheck,
+                message = "no license or source: src/tidemark/tooling/cli/__init__.py",
+                path    = "licenses.toml",
+                pattern = r'"src/tidemark/\*\*/\*\.py"',
                 replacement = '"src/none"'
             ),
             id = "wheel-file-uncovered"

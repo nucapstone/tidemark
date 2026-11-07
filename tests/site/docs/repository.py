@@ -12,12 +12,12 @@ from pytest            import Config, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from tomllib           import loads
 
-from tidemark.cli             import app
-from tidemark.docs.commands   import Invocation
-from tidemark.docs.outputs    import Region, Table
-from tidemark.docs.repository import Doctor, Labels, Pins, Tasks
-from tidemark.repo.schemas    import Task
-from tidemark.repo.tree       import Tree
+from tidemark.site.docs.commands   import Invocation
+from tidemark.site.docs.outputs    import Region, Table
+from tidemark.site.docs.repository import Doctor, Labels, Pins, Tasks
+from tidemark.tooling.cli          import app
+from tidemark.tooling.repo.schemas import Task
+from tidemark.tooling.repo.tree    import Tree
 
 # `PAGE` is the tasks page at the repository root.
 PAGE          = ROOT / Tasks().page

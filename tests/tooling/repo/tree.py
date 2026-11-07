@@ -9,7 +9,7 @@ from common.tasks import ManifestWriter, TreeWriter
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark, param
 
-from tidemark.repo.tree    import Tree
+from tidemark.tooling.repo.tree    import Tree
 
 
 def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path):

@@ -22,11 +22,11 @@ from pydantic        import BaseModel
 from tomllib         import loads
 from typing          import ClassVar, Self
 
-from hooks.shell            import Script
-from tidemark.docs.commands import Invocation
-from tidemark.docs.outputs  import Region, Table
-from tidemark.repo.schemas  import Registry, Task
-from tidemark.repo.tree     import Tree
+from hooks.shell                 import Script
+from tidemark.site.docs.commands import Invocation
+from tidemark.site.docs.outputs  import Region, Table
+from tidemark.tooling.repo.schemas import Registry, Task
+from tidemark.tooling.repo.tree    import Tree
 
 
 class Doctor(BaseModel, extra="forbid", frozen=True):

@@ -21,9 +21,9 @@ from polars                import Datetime, Expr, LazyFrame, List, String, col
 from re     import search
 from typing import Any, Literal, Self
 
-from tidemark.gauges.vendors  import Vendor
-from tidemark.geodesy.datums  import Datum
-from tidemark.geodesy.offsets import Route
+from tidemark.analysis.geodesy.datums  import Datum
+from tidemark.analysis.geodesy.offsets import Route
+from tidemark.sources.gauges.vendors   import Vendor
 
 # Only this import registers pandera's built-in checks, which a lazy import never runs.
 import_module("pandera.backends.base.builtin_checks")

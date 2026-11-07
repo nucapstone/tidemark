@@ -13,9 +13,10 @@ from pydantic_core import from_json
 from pytest        import Config, MonkeyPatch, TempPathFactory, mark, param, raises
 from types         import SimpleNamespace
 
-from tidemark.pipeline.config import Box, Span
-from tidemark.storage         import store
-from tidemark.storage.store   import Evidence, Fingerprint, Replacement, Replacements, Request, Snapshot, Source, Store
+from tidemark.analysis.pipeline.config import Box, Span
+from tidemark.sources.storage          import store
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Snapshot
+from tidemark.sources.storage.store    import Source, Store
 
 # `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
 # one revising an earlier range of the series.

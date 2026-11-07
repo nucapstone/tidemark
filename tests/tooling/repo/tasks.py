@@ -12,10 +12,10 @@ from pathlib           import Path
 from pytest            import Config, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.outputs      import Document, Footnotes, Output, Region
-from tidemark.identity.marks    import Marks
-from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.site.docs.outputs      import Document, Footnotes, Output, Region
+from tidemark.site.identity.marks    import Marks
+from tidemark.tooling.repo.tasks     import RenderCheck, SyncCheck, TaskCheck
 
 
 @mark.parametrize(

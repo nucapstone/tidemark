@@ -17,11 +17,11 @@ from rich.prompt import Confirm
 from rich.style  import Style
 from rich.text   import Text
 
-from tidemark.identity.schemas  import (
+from tidemark.site.identity.schemas  import (
     Color, Emblem, Ink, Mark, Mix, Pair, Palette, RampStep, Report, Role, Roles, Sizing, Terminal,
     channels, contrast
 )
-from tidemark.identity.terminal import Failure, Sheet, Status
+from tidemark.site.identity.terminal import Failure, Sheet, Status
 
 SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
 LOGO    = SHIPPED["emblems"]["docs/assets/logo.svg"]

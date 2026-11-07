@@ -9,12 +9,12 @@ declarations alone, which it leaves out.
 from pathlib import Path
 from pytest  import MonkeyPatch, mark
 
-from tidemark.docs.lineage   import Lineage
-from tidemark.docs.outputs   import Document
-from tidemark.pipeline.graph import Graph
-from tidemark.services.tapes import Tape
-from tidemark.storage.store  import Fingerprint, Store
-from tidemark.swot.origins   import Origins
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.site.docs.lineage       import Lineage
+from tidemark.site.docs.outputs       import Document
+from tidemark.sources.services.tapes  import Tape
+from tidemark.sources.storage.store   import Fingerprint, Store
+from tidemark.sources.swot.origins    import Origins
 
 
 @mark.usefixtures("recorded")
@@ -37,6 +37,7 @@ def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
             }
         )
     ).write()
+    looks   = "src/tidemark/sources/swot/tables/looks.parquet"
     lineage = Lineage.read(
         [
             Document.json(
@@ -44,7 +45,7 @@ def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
                 name    = "schedule",
                 page    = Path("rendered/schedule.json"),
                 steps   = ("looks",),
-                tables  = (Store.repository() / "src/tidemark/swot/looks.parquet",),
+                tables  = (Store.repository() / looks,),
                 value   = dict
             ),
             Document.json(name="faces", page=Path("rendered/faces.json"), value=dict)
@@ -58,7 +59,12 @@ def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
         schedule["parts"],
         schedule["release"],
         schedule["tables"]
-    ) == ("schedule", {"l2/expert": 2}, "0.0.1", ["src/tidemark/swot/looks.parquet"])
+    ) == (
+        "schedule",
+        {"l2/expert": 2},
+        "0.0.1",
+        [looks]
+    )
     assert {"looks", "tracks"} <= set(schedule["steps"])
     assert schedule["steps"] == sorted(schedule["steps"])
 
@@ -167,14 +173,15 @@ def test_the_lineage_of_a_file_no_step_computes_names_no_step_and_no_part():
     analysis graph, reading no SWOT part, names no step, no part, and no
     release.
     """
-    lineage = Lineage.read(
+    stations = "src/tidemark/sources/gauges/tables/stations.parquet"
+    lineage  = Lineage.read(
         [
             Document.json(
                 command = "catalog",
                 name    = "positions",
                 page    = Path("rendered/stations.json"),
-                tables = (Store.repository() / "src/tidemark/gauges/stations.parquet",),
-                value  = dict
+                tables  = (Store.repository() / stations,),
+                value   = dict
             )
         ]
     )
@@ -185,5 +192,5 @@ def test_the_lineage_of_a_file_no_step_computes_names_no_step_and_no_part():
         "responses" : 0,
         "parts"     : {},
         "steps"     : [],
-        "tables"    : ["src/tidemark/gauges/stations.parquet"]
+        "tables"    : [stations]
     }

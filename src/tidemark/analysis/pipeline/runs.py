@@ -23,8 +23,8 @@ from pydantic         import BaseModel, StringConstraints
 from subprocess       import check_output
 from typing           import Annotated, Any, ClassVar, Self
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.storage.store   import Store
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.sources.storage.store    import Store
 
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)

@@ -6,7 +6,7 @@ reads as one through `Datum.from_listed`.
 
 from pytest import mark, raises
 
-from tidemark.geodesy.datums import Datum
+from tidemark.analysis.geodesy.datums import Datum
 
 
 @mark.parametrize("datum", Datum)

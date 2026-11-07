@@ -13,7 +13,7 @@ from polars          import DataFrame
 from pydantic        import BaseModel, Field
 from typing          import Literal, Self
 
-from tidemark.pipeline.promises import Promises
+from tidemark.analysis.pipeline.promises import Promises
 
 type StepKind = Literal["object", "table"]
 

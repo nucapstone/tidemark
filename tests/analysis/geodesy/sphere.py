@@ -10,7 +10,7 @@ from numpy  import array
 from polars import Float64, LazyFrame, col, lit, select
 from pytest import approx, mark, param
 
-from tidemark.geodesy.sphere import Position
+from tidemark.analysis.geodesy.sphere import Position
 
 
 @mark.parametrize(

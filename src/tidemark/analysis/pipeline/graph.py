@@ -24,15 +24,15 @@ from pydantic       import BaseModel, InstanceOf
 from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
-from tidemark.identity.terminal import Computing, Item, Sheet
-from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
-from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.keys     import StepCache
-from tidemark.pipeline.runs     import Legible, Recorder, Run
-from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
-from tidemark.storage.store     import Store
+from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.keys     import StepCache
+from tidemark.analysis.pipeline.runs     import Legible, Recorder, Run
+from tidemark.analysis.pipeline.schemas  import CachedStep, DeclaredStep
+from tidemark.site.identity.terminal     import Computing, Item, Sheet
+from tidemark.sources.storage.store      import Store
 
-# Hamilton's autoload is off, as `tidemark.startup.imports` sets it, so this
+# Hamilton's autoload is off, as `tidemark.tooling.startup.imports` sets it, so this
 # module loads the polars extension its checks use and registers the Parquet
 # reader and writer a step keeps a polars frame through.
 registry.load_extension("polars")
@@ -75,8 +75,10 @@ class Graph(BaseModel, extra="forbid"):
     hook counts each node it runs on the bar that hook moves.
     """
 
-    config   : PipelineConfig
-    modules  : tuple[str, ...] = ("tidemark.gauges.steps", "tidemark.swot.steps")
+    config  : PipelineConfig
+    modules : tuple[str, ...] = (
+        "tidemark.sources.gauges.steps", "tidemark.sources.swot.steps"
+    )
     progress : InstanceOf[Computing] | None = None
     recorded : bool = False
 

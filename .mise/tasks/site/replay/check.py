@@ -22,6 +22,6 @@ step, through `Replay.check`, which writes what each found into
 `checks.json` beside the clone whether or not it passed.
 """
 
-from tidemark.repo.replays import Replay
+from tidemark.tooling.repo.replays import Replay
 
 Replay.from_environment().check()

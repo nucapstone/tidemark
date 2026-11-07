@@ -18,7 +18,7 @@ from pydantic        import ValidationError
 from pytest          import fixture, mark, param, raises
 from re              import findall
 
-from tidemark.identity.values import (
+from tidemark.site.identity.values import (
     Durations, Faces, Fit, Pauses, Pennant, Values, ruled
 )
 

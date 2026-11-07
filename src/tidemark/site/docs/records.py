@@ -1,10 +1,11 @@
 """
-Holds what `docs:render` reads off the package to document it, meaning
-each service record `tidemark.gauges.schemas`, `tidemark.swot.schemas`, and
-`tidemark.swot.aviso` read a response through, the columns of a table the
-package keeps, and the palette. The records fill the records page and the
-file the front page reads, `tidemark.docs.holdings` sets the columns out,
-and the palette fills the tables of the identity page.
+Holds what `docs:render` reads off the package to document it,
+meaning each service record `tidemark.sources.gauges.schemas`,
+`tidemark.sources.swot.schemas`, and `tidemark.sources.swot.aviso` read a
+response through, the columns of a table the package keeps, and the palette.
+The records fill the records page and the file the front page reads,
+`tidemark.site.docs.holdings` sets the columns out, and the palette fills
+the tables of the identity page.
 """
 
 from functools import cached_property
@@ -13,15 +14,15 @@ from pathlib   import Path
 from pydantic  import BaseModel, Field
 from typing    import ClassVar, Self
 
-from tidemark.docs.outputs     import Region, Table
-from tidemark.gauges           import schemas as gauges
-from tidemark.gauges.frames    import TableSchema
-from tidemark.identity.schemas import Palette
-from tidemark.identity.title   import Title
-from tidemark.identity.values  import Faces
-from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.services.schemas import Retrieved
-from tidemark.swot             import aviso, schemas as swot
+from tidemark.analysis.pipeline.schemas import DeclaredStep
+from tidemark.site.docs.outputs         import Region, Table
+from tidemark.site.identity.schemas     import Palette
+from tidemark.site.identity.title       import Title
+from tidemark.site.identity.values      import Faces
+from tidemark.sources.gauges            import schemas as gauges
+from tidemark.sources.gauges.frames     import TableSchema
+from tidemark.sources.services.schemas  import Retrieved
+from tidemark.sources.swot              import aviso, schemas as swot
 
 
 class Attribute(BaseModel, extra="forbid", frozen=True):
@@ -404,9 +405,9 @@ class Records(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def documented(cls) -> Self:
         """
         Gathers each record that reads a service's response, in
-        `tidemark.gauges.schemas`, `tidemark.swot.schemas`, and
-        `tidemark.swot.aviso`, that carries fields and that no other record
-        extends.
+        `tidemark.sources.gauges.schemas`, `tidemark.sources.swot.schemas`,
+        and `tidemark.sources.swot.aviso`, that carries fields and that no
+        other record extends.
         """
         return cls(
             records = [

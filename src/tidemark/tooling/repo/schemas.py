@@ -15,8 +15,8 @@ from tomllib        import loads
 from typing         import Annotated, ClassVar, Literal, Self
 from yaml           import safe_load
 
-from tidemark.identity.schemas import DIGITS
-from tidemark.repo.tree        import Tree
+from tidemark.site.identity.schemas import DIGITS
+from tidemark.tooling.repo.tree     import Tree
 
 
 class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

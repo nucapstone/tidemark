@@ -13,13 +13,13 @@ from pathlib         import Path
 from typing          import ClassVar
 from urllib.parse    import urlsplit
 
-from tidemark.gauges.schemas     import CoopsRecord, CoopsSheet, ErddapRecord, UsgsFetched
-from tidemark.geodesy.schemas    import NgsMarks, VdatumConversion
-from tidemark.services.schemas   import Fetched
-from tidemark.services.tapes     import Tape
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Credit, Pack, Release, Seeded
-from tidemark.storage.store      import Fingerprint, Request, Source, Store
+from tidemark.analysis.geodesy.schemas   import NgsMarks, VdatumConversion
+from tidemark.sources.gauges.schemas     import CoopsRecord, CoopsSheet, ErddapRecord, UsgsFetched
+from tidemark.sources.services.schemas   import Fetched
+from tidemark.sources.services.tapes     import Tape
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded
+from tidemark.sources.storage.store      import Fingerprint, Request, Source, Store
 
 
 class Responses(Request):

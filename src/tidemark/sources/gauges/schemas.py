@@ -31,15 +31,15 @@ from turbohtml       import parse
 from typing          import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
-from tidemark.credentials.entries import NetrcFile
-from tidemark.credentials.logins  import UsgsLogin
-from tidemark.gauges.exceptions   import Unlisted
-from tidemark.gauges.frames       import COOPS, COOPS_SENSORS, Instant, KEY, NERACOOS, SeriesSchema
-from tidemark.gauges.vendors      import Vendor
-from tidemark.geodesy.datums      import Datum
-from tidemark.geodesy.offsets     import Offset, Route, Tie
-from tidemark.geodesy.schemas     import NgsMarks, VdatumConversion
-from tidemark.services.schemas    import Fetched, Retrieved
+from tidemark.analysis.geodesy.datums     import Datum
+from tidemark.analysis.geodesy.offsets    import Offset, Route, Tie
+from tidemark.analysis.geodesy.schemas    import NgsMarks, VdatumConversion
+from tidemark.sources.credentials.entries import NetrcFile
+from tidemark.sources.credentials.logins  import UsgsLogin
+from tidemark.sources.gauges.exceptions   import Unlisted
+from tidemark.sources.gauges.frames       import COOPS, COOPS_SENSORS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.sources.gauges.vendors      import Vendor
+from tidemark.sources.services.schemas    import Fetched, Retrieved
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
 # API writes as `Apr 17 2003`, `FOOT` holds the meters in the international foot,

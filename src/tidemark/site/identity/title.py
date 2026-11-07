@@ -12,9 +12,9 @@ from re        import fullmatch
 from typing    import Annotated, Literal, Self
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.identity.marks   import Marks, SVG, Wordmark
-from tidemark.identity.schemas import Palette
-from tidemark.identity.shapes  import Shape
+from tidemark.site.identity.marks   import Marks, SVG, Wordmark
+from tidemark.site.identity.schemas import Palette
+from tidemark.site.identity.shapes  import Shape
 
 # `Units` is a length written to a thousandth of a unit, since curve extents
 # differ past it by CPU.

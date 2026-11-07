@@ -14,12 +14,12 @@ from pathlib            import Path
 from pytest             import MonkeyPatch, mark
 from unittest.mock      import MagicMock
 
-from tidemark.identity.terminal import relative
-from tidemark.pipeline.config   import Variant
-from tidemark.storage.store     import Fingerprint
-from tidemark.swot.example      import Example
-from tidemark.swot.origins      import Origins
-from tidemark.swot.samples      import Samples
+from tidemark.analysis.pipeline.config import Variant
+from tidemark.site.identity.terminal   import relative
+from tidemark.sources.storage.store    import Fingerprint
+from tidemark.sources.swot.example     import Example
+from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.samples     import Samples
 
 
 def copying(live: Example, monkeypatch: MonkeyPatch):
@@ -102,7 +102,7 @@ def test_the_excerpt_command_stages_each_part_before_it_copies(
         / kin(listed(Example.PASS)[0], Variant.UNSMOOTHED).name,
         variant = Variant.UNSMOOTHED
     )
-    monkeypatch.setattr(import_module("tidemark.cli.excerpt"), "pool", opened)
+    monkeypatch.setattr(import_module("tidemark.tooling.cli.excerpt"), "pool", opened)
     invoke("excerpt", "--check")
 
     opened.assert_called_once_with()

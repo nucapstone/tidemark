@@ -56,7 +56,7 @@ The CI rows, each a `mise run` of one task:
 
 ### The Audit Row's Checks
 
-Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task runs every check `Audit` lists over one `Tree`, prints each finding as an annotation, and fails the row on any error, whereas a warning that `mise tasks validate` reports and each mismatch `DocstringCheck` finds between an Args section and its signature are printed as warnings and fail nothing. The row fails where:
+Each check is a class under `tidemark.tooling.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task runs every check `Audit` lists over one `Tree`, prints each finding as an annotation, and fails the row on any error, whereas a warning that `mise tasks validate` reports and each mismatch `DocstringCheck` finds between an Args section and its signature are printed as warnings and fail nothing. The row fails where:
 
 - A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
@@ -108,10 +108,10 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 | **Piece** | **What It Does** |
 |---|---|
 | `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, then names again the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/` whose citations the captions read, and the identity page, so a change anywhere else fires it |
-| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/identity/fonts/` the preview cards are set in, the site's own tasks and workflow, `pages.yml` and `gha:roll`, which the site's suite reads for the deploy a release starts, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
+| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/site/identity/fonts/` the preview cards are set in, the site's own tasks and workflow, `pages.yml` and `gha:roll`, which the site's suite reads for the deploy a release starts, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/identity/fonts/` the preview cards are set in
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/site/identity/fonts/` the preview cards are set in
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
@@ -179,7 +179,7 @@ A major lift the code cannot meet stays where it stands, so the table keeps list
 
 ### Rechecking the Eager Packages
 
-`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. `tidemark.swot.schemas` imports `xarray.backends.netCDF4_` by name for the same reason, because only that import registers the `netcdf4` engine `Subset.cut` opens a whole pass through. Each workaround goes once a release carries the fix, so a lift checks every one:
+`EAGER` in `tidemark.tooling.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.sources.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. `tidemark.sources.swot.schemas` imports `xarray.backends.netCDF4_` by name for the same reason, because only that import registers the `netcdf4` engine `Subset.cut` opens a whole pass through. Each workaround goes once a release carries the fix, so a lift checks every one:
 
 - When `mise lift` moves one of the packages `EAGER` names to a new release, run that entry's reproduction below with the entry removed, drop the entry once it passes, and read the state of the upstream issue the entry's comment names
 - Drop the explicit pandera import once `mise x -- uv run --locked python -c "from pandera.polars import Field; Field(isin=[1])"` passes without it rather than raising `KeyError: 'isin'`

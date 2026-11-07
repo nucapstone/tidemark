@@ -14,7 +14,7 @@ from subprocess        import run
 from tomllib           import loads
 from types             import ModuleType
 
-from tidemark.repo.replays import Replay
+from tidemark.tooling.repo.replays import Replay
 
 STEPS = ("seed", "check", "build", "compare")
 
@@ -120,7 +120,10 @@ def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
         )
     )["sources"]
     tracked = run(
-        ["git", "ls-files", "docs", "pyproject.toml", "src/tidemark/identity/fonts"],
+        [
+            "git", "ls-files", "docs",
+            "pyproject.toml", "src/tidemark/site/identity/fonts"
+        ],
         capture_output = True,
         check          = True,
         cwd            = root,

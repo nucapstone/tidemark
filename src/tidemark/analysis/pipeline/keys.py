@@ -22,7 +22,7 @@ from sys                import version
 from tempfile           import TemporaryDirectory
 from typing             import Any, Self
 
-from tidemark.storage.store import Fingerprint
+from tidemark.sources.storage.store import Fingerprint
 
 
 class StepCache(HamiltonCacheAdapter):

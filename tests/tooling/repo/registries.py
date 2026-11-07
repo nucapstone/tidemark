@@ -16,7 +16,7 @@ from pytest            import mark, param, raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 
-from tidemark.repo.registries import (
+from tidemark.tooling.repo.registries import (
     Advisory, Locked, Published, Pylock, Remote, Tags, Vulnerability
 )
 

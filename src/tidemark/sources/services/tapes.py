@@ -1,9 +1,10 @@
 """
-Holds `Tape`, the answers one run of a command's requests received, recorded
-as `Fetched.settled` reads them into one directory and replayed from there
-in place of the service. `Fetched.answered` in `tidemark.services.schemas`
-consults the tape `Fetched.taping` holds open, which `tidemark catalog`
-records and replays through `Responses` in `tidemark.gauges.responses`.
+Holds `Tape`, the answers one run of a command's requests received,
+recorded as `Fetched.settled` reads them into one directory and
+replayed from there in place of the service. `Fetched.answered` in
+`tidemark.sources.services.schemas` consults the tape `Fetched.taping` holds
+open, which `tidemark catalog` records and replays through `Responses` in
+`tidemark.sources.gauges.responses`.
 """
 
 from collections.abc   import Mapping
@@ -18,7 +19,7 @@ from typing            import ClassVar, Self
 from urllib.parse      import urlsplit
 from urllib3           import HTTPResponse
 
-from tidemark.services.exceptions import Unrecorded
+from tidemark.sources.services.exceptions import Unrecorded
 
 
 class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):

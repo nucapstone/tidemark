@@ -12,7 +12,7 @@ from polars         import DataFrame, Expr, Series, read_parquet
 from polars.testing import assert_frame_equal
 from pytest         import MonkeyPatch, fixture, mark, param
 
-from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
+from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
 
 
 @fixture

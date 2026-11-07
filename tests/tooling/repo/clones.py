@@ -12,8 +12,8 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from sysconfig import get_path
 
-from hooks.sweep          import Sweep
-from tidemark.repo.clones import Clone
+from hooks.sweep import Sweep
+from tidemark.tooling.repo.clones import Clone
 
 CLONE   = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
 SCRIPTS = get_path("scripts")

@@ -20,12 +20,12 @@ from pytest          import approx, mark, param, raises
 from requests        import HTTPError
 from zipfile         import ZipFile
 
-from tidemark.geodesy.coast    import Coastline, Segments
-from tidemark.geodesy.sphere   import Position
-from tidemark.pipeline.config  import PipelineConfig
-from tidemark.services.schemas import Fetched
-from tidemark.swot.frames      import SampleSchema
-from tidemark.swot.schemas     import Reach
+from tidemark.analysis.geodesy.coast   import Coastline, Segments
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.swot.frames      import SampleSchema
+from tidemark.sources.swot.schemas     import Reach
 
 # `CORNER` and `SIDE` place a corner west of Bar Harbor and the length in
 # degrees of each line meeting there, and `NEWER` is the archive of `SHORE` a

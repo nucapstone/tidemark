@@ -16,17 +16,17 @@ from polars.testing  import assert_frame_equal
 from pyproj          import ProjError
 from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param, raises
 
-from tidemark.gauges.catalog       import Catalog
-from tidemark.gauges.frames        import KEY
-from tidemark.geodesy.exceptions   import Unverified
-from tidemark.geodesy.geoid        import GeoidGrid
-from tidemark.geodesy.realizations import FrameChange
-from tidemark.geodesy.schemas      import VdatumConversion
-from tidemark.geodesy.sphere       import Position
-from tidemark.pipeline.config      import PipelineConfig
-from tidemark.services.schemas     import Fetched
-from tidemark.storage.store        import Store
-from tidemark.swot.schemas         import Reach
+from tidemark.analysis.geodesy.exceptions   import Unverified
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.geodesy.schemas      import VdatumConversion
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import PipelineConfig
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import KEY
+from tidemark.sources.services.schemas      import Fetched
+from tidemark.sources.storage.store         import Store
+from tidemark.sources.swot.schemas          import Reach
 
 
 @fixture

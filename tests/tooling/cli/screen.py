@@ -9,9 +9,9 @@ from loguru     import logger
 from pytest     import CaptureFixture, mark, param
 from warnings   import warn
 
-from tidemark.cli               import app, terminal
-from tidemark.cli.screen        import screen
-from tidemark.identity.terminal import Unit
+from tidemark.site.identity.terminal import Unit
+from tidemark.tooling.cli            import app, terminal
+from tidemark.tooling.cli.screen     import screen
 
 
 def test_a_screen_prints_through_the_consoles_and_the_styles_the_app_carries():

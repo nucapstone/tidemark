@@ -22,9 +22,9 @@ from subprocess      import CalledProcessError, check_output, run
 from sysconfig       import get_path
 from typing          import Self
 
-from tidemark.citations.pages   import Page
-from tidemark.citations.schemas import Bibliography
-from tidemark.repo.schemas      import Finding
+from tidemark.site.citations.pages   import Page
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.tooling.repo.schemas   import Finding
 
 
 class Bullets(BaseModel, extra="forbid", frozen=True):

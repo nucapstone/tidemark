@@ -14,7 +14,7 @@ from pytest              import FixtureRequest, fixture, mark, param
 from rich.console        import Console
 from syrupy.assertion    import SnapshotAssertion
 
-from tidemark.cli import app, terminal
+from tidemark.tooling.cli import app, terminal
 
 
 @fixture(params=[param(app.console, id="out"), param(app.error_console, id="error")])
@@ -101,11 +101,12 @@ def test_the_help_imports_none_of_the_analysis_stack():
     reads only once it runs, nor any the command line's own libraries load
     only once a line reads them, since an interpreter of the environment
     loads each import where a line first reads it, unless a module of one of
-    the packages `EAGER` names in `tidemark.startup.imports` makes it.
+    the packages `EAGER` names in `tidemark.tooling.startup.imports` makes
+    it.
     """
-    help = loaded("from tidemark.cli import app; app(['--help'])")
+    help = loaded("from tidemark.tooling.cli import app; app(['--help'])")
 
-    assert "tidemark.cli.fetch" in help
+    assert "tidemark.tooling.cli.fetch" in help
     assert {
         "asyncio", "dotenv", "earthaccess", "hamilton", "netCDF4", "numpy", "pandas",
         "pandera", "polars", "pyarrow", "pygments", "requests", "scipy", "xarray"

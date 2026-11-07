@@ -10,23 +10,23 @@ from collections.abc import Iterable, Sequence
 from pathlib         import Path
 from shutil          import rmtree
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.cli.fetch          import published
-from tidemark.cli.screen         import screen
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.responses   import Responses
-from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
-from tidemark.geodesy.coast      import Coastline
-from tidemark.geodesy.geoid      import GeoidGrid
-from tidemark.geodesy.motion     import MidasTable
-from tidemark.identity.logs      import pool
-from tidemark.identity.terminal  import Failure, Guide, Item, Screen, Sheet, documented, relative
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Pack, Packed, Release
-from tidemark.storage.store      import Store
-from tidemark.swot.aviso         import AvisoSubset
-from tidemark.swot.schemas       import Subset
+from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.geodesy.geoid     import GeoidGrid
+from tidemark.analysis.geodesy.motion    import MidasTable
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.site.citations.schemas     import Bibliography
+from tidemark.site.identity.logs         import pool
+from tidemark.site.identity.terminal     import Failure, Guide, Item, Screen, Sheet, documented, relative
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.responses   import Responses
+from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Pack, Packed, Release
+from tidemark.sources.storage.store      import Store
+from tidemark.sources.swot.aviso         import AvisoSubset
+from tidemark.sources.swot.schemas       import Subset
+from tidemark.tooling.cli.fetch          import published
+from tidemark.tooling.cli.screen         import screen
 
 # `Holder` is every record whose files one of the tars packs.
 type Holder = (

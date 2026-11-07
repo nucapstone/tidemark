@@ -10,32 +10,32 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.reports  import Reports
-from tidemark.citations.schemas  import Bibliography
-from tidemark.cli                import app
-from tidemark.docs.captions      import Caption
-from tidemark.docs.commands      import Commands
-from tidemark.docs.holdings      import Holdings
-from tidemark.docs.kit           import Kit
-from tidemark.docs.lineage       import Lineage
-from tidemark.docs.outputs       import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.docs.records       import Columns, Identity, Records
-from tidemark.docs.repository    import Doctor, Labels, Pins, Tasks
-from tidemark.docs.session       import Session
-from tidemark.docs.talks         import Talk
-from tidemark.gauges.catalog     import Catalog
-from tidemark.identity.marks     import Marks
-from tidemark.identity.schemas   import Report
-from tidemark.identity.terminal  import documented
-from tidemark.identity.values    import Values
-from tidemark.pipeline.graph     import Graph
-from tidemark.repo.schemas       import Citation
-from tidemark.repo.tree          import Tree
-from tidemark.storage.releases   import Release
-from tidemark.swot.example       import Example
-from tidemark.swot.frames        import ExampleSchema
-from tidemark.swot.schedule      import Schedule
+from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.site.citations.reports   import Reports
+from tidemark.site.citations.schemas   import Bibliography
+from tidemark.site.docs.captions       import Caption
+from tidemark.site.docs.commands       import Commands
+from tidemark.site.docs.holdings       import Holdings
+from tidemark.site.docs.kit            import Kit
+from tidemark.site.docs.lineage        import Lineage
+from tidemark.site.docs.outputs        import Document, Footnotes, Layout, Noted, Output, Region
+from tidemark.site.docs.records        import Columns, Identity, Records
+from tidemark.site.docs.repository     import Doctor, Labels, Pins, Tasks
+from tidemark.site.docs.session        import Session
+from tidemark.site.docs.talks          import Talk
+from tidemark.site.identity.marks      import Marks
+from tidemark.site.identity.schemas    import Report
+from tidemark.site.identity.terminal   import documented
+from tidemark.site.identity.values     import Values
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.storage.releases import Release
+from tidemark.sources.swot.example     import Example
+from tidemark.sources.swot.frames      import ExampleSchema
+from tidemark.sources.swot.schedule    import Schedule
+from tidemark.tooling.cli              import app
+from tidemark.tooling.repo.schemas     import Citation
+from tidemark.tooling.repo.tree        import Tree
 
 # The directory holding each file the site reads that `docs:render` writes
 RENDERED = Path("docs/.vitepress/lib/rendered")

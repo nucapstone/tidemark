@@ -49,7 +49,7 @@ Precedent is read out of what the repository already carries rather than out of 
 
 | **Source** | **Read It With** |
 |---|---|
-| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/pipeline/config.py`, since `use_attribute_docstrings` makes each one the field's description |
+| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/analysis/pipeline/config.py`, since `use_attribute_docstrings` makes each one the field's description |
 | The pages under `docs/` | `git ls-files 'docs/*.md'` and read each in full |
 | The docstrings under `src/tidemark/` | `grep -rn '"""' src/tidemark/`, then read the module |
 | The bibliography annotations in `docs/references.bib` | The `annote` field of each entry, which states what a study did and how far it can guide the method |

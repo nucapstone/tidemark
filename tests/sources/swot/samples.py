@@ -20,17 +20,17 @@ from pydantic_core      import from_json
 from pytest             import MonkeyPatch, approx, fixture, mark, param
 from unittest.mock      import MagicMock
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
-from tidemark.geodesy.coast   import Coastline
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Level, Quality, Variant
-from tidemark.storage.store   import Fingerprint, Snapshot, Source, Store
-from tidemark.swot            import samples
-from tidemark.swot.aviso      import AvisoSubset
-from tidemark.swot.frames     import SampleSchema
-from tidemark.swot.samples    import Footer, Samples, Sampling
-from tidemark.swot.schemas    import Granule, Reach, Subset
+from tidemark.analysis.geodesy.coast   import Coastline
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Level, Quality, Variant
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.storage.store    import Fingerprint, Snapshot, Source, Store
+from tidemark.sources.swot             import samples
+from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.frames      import SampleSchema
+from tidemark.sources.swot.samples     import Footer, Samples, Sampling
+from tidemark.sources.swot.schemas     import Granule, Reach, Subset
 
 
 class Refusing(Executor):
@@ -200,7 +200,11 @@ def test_an_update_removes_the_file_of_each_part_gone(
         param("coastline", "0" * 64, id="coastline"),
         param("gauges", [[44.0, -68.0]], id="gauge positions"),
         param("manifests", [{"variant": "Basic"}], id="fetch manifests"),
-        param("sources", {"tidemark.swot.schemas": "0" * 64}, id="module source"),
+        param(
+            "sources",
+            {"tidemark.sources.swot.schemas": "0" * 64},
+            id = "module source"
+        ),
         param("versions", {"polars": "0.0.0"}, id="library version")
     ]
 )

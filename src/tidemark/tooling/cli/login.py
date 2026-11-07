@@ -1,19 +1,19 @@
 """
 Logs in to NASA Earthdata, to AVISO+, or to USGS through
-`tidemark.credentials`, writing each login as its own entry in `~/.netrc`,
-or names the source that already supplies one. The `data:login:earthdata`,
-`data:login:aviso`, and `data:login:usgs` tasks run the commands, and
-`logging_in` prints each failure any of them or `tidemark fetch swot` meets
-as a failure line.
+`tidemark.sources.credentials`, writing each login as its own entry
+in `~/.netrc`, or names the source that already supplies one. The
+`data:login:earthdata`, `data:login:aviso`, and `data:login:usgs` tasks run
+the commands, and `logging_in` prints each failure any of them or `tidemark
+fetch swot` meets as a failure line.
 """
 
 from collections.abc import Iterator
 from contextlib      import contextmanager
 
-from tidemark.cli.screen             import screen
-from tidemark.credentials.exceptions import Refused
-from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login, UsgsLogin
-from tidemark.identity.terminal      import Failure, Screen
+from tidemark.site.identity.terminal         import Failure, Screen
+from tidemark.sources.credentials.exceptions import Refused
+from tidemark.sources.credentials.logins     import AvisoLogin, EarthdataLogin, Login, UsgsLogin
+from tidemark.tooling.cli.screen             import screen
 
 
 def aviso(*, check: bool = False) -> str:

@@ -11,13 +11,13 @@ from common.services import Answering, coops_sheet, erddap_readings, vdatum_answ
 from datetime        import date
 from pytest          import FixtureRequest, fixture
 
-from tidemark.gauges.ranges   import Range
-from tidemark.gauges.schemas  import CoopsSheet
-from tidemark.gauges.series   import ErddapSeries
-from tidemark.gauges.vendors  import Vendor
-from tidemark.geodesy.schemas import NgsMarks, VdatumConversion
-from tidemark.pipeline.config import Span
-from tidemark.storage.store   import Store
+from tidemark.analysis.geodesy.schemas import NgsMarks, VdatumConversion
+from tidemark.analysis.pipeline.config import Span
+from tidemark.sources.gauges.ranges    import Range
+from tidemark.sources.gauges.schemas   import CoopsSheet
+from tidemark.sources.gauges.series    import ErddapSeries
+from tidemark.sources.gauges.vendors   import Vendor
+from tidemark.sources.storage.store    import Store
 
 
 @fixture

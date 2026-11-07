@@ -24,7 +24,7 @@ from pydantic             import BaseModel, Field, computed_field
 from re     import DOTALL, split, sub
 from typing import Protocol, Self, runtime_checkable
 
-from tidemark.docs.outputs import Table
+from tidemark.site.docs.outputs import Table
 
 
 @runtime_checkable

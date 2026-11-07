@@ -12,10 +12,10 @@ from importlib import import_module
 from pytest    import MonkeyPatch, mark, param
 from re        import search
 
-from tidemark.identity.terminal import relative
-from tidemark.pipeline.graph    import Graph
-from tidemark.pipeline.runs     import Recorder, Revision, Run
-from tidemark.storage.store     import Store
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.analysis.pipeline.runs  import Recorder, Revision, Run
+from tidemark.site.identity.terminal  import relative
+from tidemark.sources.storage.store   import Store
 
 
 def records(store: Store) -> list[RunMetadata]:
@@ -52,7 +52,7 @@ def test_a_config_flag_reaches_the_graph(monkeypatch: MonkeyPatch):
             """
             received.append(self.config)
 
-    monkeypatch.setattr(import_module("tidemark.cli.run"), "Graph", Recording)
+    monkeypatch.setattr(import_module("tidemark.tooling.cli.run"), "Graph", Recording)
 
     assert invoke("run", "stations", "--radius-m", "99").code == 0
 

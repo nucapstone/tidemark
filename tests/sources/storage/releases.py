@@ -23,16 +23,16 @@ from pytest_subprocess import FakeProcess
 from tarfile           import OutsideDestinationError, TarInfo, open as opened
 from unittest.mock     import Mock
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.identity.schemas   import Terminal
-from tidemark.identity.terminal  import Status
-from tidemark.storage            import releases
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import (
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.site.citations.schemas     import Bibliography
+from tidemark.site.identity.schemas      import Terminal
+from tidemark.site.identity.terminal     import Status
+from tidemark.sources.storage            import releases
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import (
     Asset, Compared, Credit, Joined, Milestone, Pack, Packed, Pieces, Release, Seeded
 )
-from tidemark.storage.store      import Fingerprint, Store
+from tidemark.sources.storage.store      import Fingerprint, Store
 
 
 @fixture

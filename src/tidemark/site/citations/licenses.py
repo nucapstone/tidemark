@@ -15,9 +15,9 @@ from pydantic        import BaseModel, model_validator
 from tomllib         import loads
 from typing          import ClassVar, Self
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.repo.checks       import Check
-from tidemark.storage.store     import Store
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.sources.storage.store  import Store
+from tidemark.tooling.repo.checks    import Check
 
 
 class Covering(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

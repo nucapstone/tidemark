@@ -9,8 +9,8 @@ from common.talks      import building, serving
 from pytest            import fixture, mark
 from pytest_subprocess import FakeProcess
 
-from tidemark.docs.talks        import Stop, Talk
-from tidemark.identity.terminal import Failure
+from tidemark.site.docs.talks        import Stop, Talk
+from tidemark.site.identity.terminal import Failure
 
 
 @fixture

@@ -15,11 +15,11 @@ from polars.selectors import contains
 from pydantic         import ValidationError
 from pytest           import mark, param, raises
 
-from tidemark.gauges         import frames
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import QartodFlag, SeriesSchema, TableSchema
-from tidemark.geodesy.datums import Datum
-from tidemark.swot           import frames as swot_frames
+from tidemark.analysis.geodesy.datums import Datum
+from tidemark.sources.gauges          import frames
+from tidemark.sources.gauges.catalog  import Catalog
+from tidemark.sources.gauges.frames   import QartodFlag, SeriesSchema, TableSchema
+from tidemark.sources.swot            import frames as swot_frames
 
 
 def readings(**columns: list[object]) -> DataFrame:

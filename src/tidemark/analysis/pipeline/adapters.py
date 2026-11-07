@@ -1,8 +1,8 @@
 """
 Holds `ParquetReader` and `ParquetWriter`, the Parquet reader and
 writer Hamilton keeps a polars frame through under the adapter name
-`polars_parquet`, which `tidemark.pipeline.graph` registers as it loads
-Hamilton's polars extension.
+`polars_parquet`, which `tidemark.analysis.pipeline.graph` registers as it
+loads Hamilton's polars extension.
 """
 
 from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetReader, PolarsParquetWriter

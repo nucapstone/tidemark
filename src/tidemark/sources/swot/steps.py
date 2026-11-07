@@ -14,24 +14,24 @@ heights keeps.
 from hamilton.function_modifiers import cache
 from polars import DataFrame, Float64, Int64, coalesce, col, concat, int_ranges, lit
 
-from tidemark.gauges.catalog       import Catalog
-from tidemark.gauges.frames        import Instant, KEY, StationFrame
-from tidemark.geodesy.geoid        import GeoidGrid
-from tidemark.geodesy.motion       import MidasTable
-from tidemark.geodesy.realizations import FrameChange
-from tidemark.geodesy.sphere       import Position
-from tidemark.identity.logs        import pool
-from tidemark.pipeline.config      import Level, PipelineConfig, Reference
-from tidemark.pipeline.graph       import checked
-from tidemark.storage.store        import Snapshot
-from tidemark.swot.frames          import CoastFrame, CoastSchema, CountFrame, CountSchema, CrossingFrame
-from tidemark.swot.frames          import CrossingSchema, CycleFrame, CycleSchema, DistanceFrame, DistanceSchema
-from tidemark.swot.frames          import GroundTrackFrame, GroundTrackSchema, Half, LookFrame, LookSchema
-from tidemark.swot.frames          import PassHeightFrame, PassHeightSchema, PassSchema, SampleSchema, SelectionFrame
-from tidemark.swot.frames          import SelectionSchema, TrackFrame
-from tidemark.swot.heights         import Gathered
-from tidemark.swot.samples         import Samples
-from tidemark.swot.schemas         import Reach, Subset
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.motion       import MidasTable
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.analysis.pipeline.graph       import checked
+from tidemark.site.identity.logs            import pool
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import Instant, KEY, StationFrame
+from tidemark.sources.storage.store         import Snapshot
+from tidemark.sources.swot.frames           import CoastFrame, CoastSchema, CountFrame, CountSchema, CrossingFrame
+from tidemark.sources.swot.frames           import CrossingSchema, CycleFrame, CycleSchema, DistanceFrame
+from tidemark.sources.swot.frames           import DistanceSchema, GroundTrackFrame, GroundTrackSchema, Half, LookFrame
+from tidemark.sources.swot.frames           import LookSchema, PassHeightFrame, PassHeightSchema, PassSchema
+from tidemark.sources.swot.frames           import SampleSchema, SelectionFrame, SelectionSchema, TrackFrame
+from tidemark.sources.swot.heights          import Gathered
+from tidemark.sources.swot.samples          import Samples
+from tidemark.sources.swot.schemas          import Reach, Subset
 
 
 @checked

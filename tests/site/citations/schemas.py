@@ -12,7 +12,7 @@ from pydantic           import ValidationError
 from pytest             import MonkeyPatch, mark, param, raises
 from requests           import HTTPError
 
-from tidemark.citations.schemas import Bibliography, Cited, Dataset, Resolved, Study
+from tidemark.site.citations.schemas import Bibliography, Cited, Dataset, Resolved, Study
 
 
 def bibliography(text: str, tmp_path: Path) -> Bibliography:

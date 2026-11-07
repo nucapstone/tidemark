@@ -25,17 +25,17 @@ from polars              import (
 from pydantic import BaseModel
 from typing   import Self, get_args
 
-from tidemark.docs.outputs      import Bullets, Table
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
-from tidemark.geodesy.sphere    import Position
-from tidemark.identity.logs     import pool
-from tidemark.identity.terminal import Item, Sheet, Unit
-from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.graph    import Graph
-from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
-from tidemark.swot.origins      import Origins
-from tidemark.swot.schemas      import Reach, Subset
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.site.docs.outputs        import Bullets, Table
+from tidemark.site.identity.logs       import pool
+from tidemark.site.identity.terminal   import Item, Sheet, Unit
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY, StationSchema, TableSchema
+from tidemark.sources.swot.frames      import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
+from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.schemas     import Reach, Subset
 
 
 class Schedule(BaseModel, extra="forbid"):
@@ -241,7 +241,7 @@ class Schedule(BaseModel, extra="forbid"):
             The path of that file, which reads the same from any working
             directory.
         """
-        return files("tidemark.swot") / f"{table}.parquet"
+        return files("tidemark.sources.swot") / "tables" / f"{table}.parquet"
 
     def drift(self, live: Self) -> list[str]:
         """

@@ -13,7 +13,7 @@ each file that differs beside the visuals it feeds and writing `replay.json`
 beside the rebuild.
 """
 
-from tidemark.repo.replays import Replay
+from tidemark.tooling.repo.replays import Replay
 
 compared = Replay.from_environment().compare()
 

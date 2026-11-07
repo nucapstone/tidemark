@@ -13,9 +13,9 @@ from pydantic        import Field
 from pydantic_core   import from_json
 from subprocess      import run
 
-from tidemark.docs.inventory import Outputs
-from tidemark.repo.checks    import Check
-from tidemark.repo.schemas   import Finding
+from tidemark.site.docs.inventory  import Outputs
+from tidemark.tooling.repo.checks  import Check
+from tidemark.tooling.repo.schemas import Finding
 
 
 class RenderCheck(Check):

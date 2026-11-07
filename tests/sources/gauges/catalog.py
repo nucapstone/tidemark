@@ -27,11 +27,15 @@ from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, approx, fixture, mark, param
 from threading           import Barrier
 
-from tidemark.docs.outputs   import Table
-from tidemark.gauges.catalog import Catalog, load_series
-from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema, StationSchema
-from tidemark.gauges.ranges  import Range
-from tidemark.gauges.schemas import (
+from tidemark.analysis.geodesy.datums  import Datum
+from tidemark.analysis.geodesy.offsets import Route
+from tidemark.analysis.pipeline.config import Span
+from tidemark.site.docs.outputs        import Table
+from tidemark.site.identity.terminal   import Item, Notice, Sheet
+from tidemark.sources.gauges.catalog   import Catalog, load_series
+from tidemark.sources.gauges.frames    import COOPS, Instant, KEY, NERACOOS, SeriesSchema, StationSchema
+from tidemark.sources.gauges.ranges    import Range
+from tidemark.sources.gauges.schemas import (
     CoopsRoster,
     CoopsSensors,
     CoopsStation,
@@ -40,12 +44,8 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     UsgsLocations
 )
-from tidemark.gauges.series     import ErddapSeries, UsgsSeries
-from tidemark.gauges.vendors    import Vendor
-from tidemark.geodesy.datums    import Datum
-from tidemark.geodesy.offsets   import Route
-from tidemark.identity.terminal import Item, Notice, Sheet
-from tidemark.pipeline.config   import Span
+from tidemark.sources.gauges.series  import ErddapSeries, UsgsSeries
+from tidemark.sources.gauges.vendors import Vendor
 
 
 def cell(frame: DataFrame, key: str, name: str) -> object:
@@ -1116,7 +1116,7 @@ def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
 
     assert_frame_equal(
         read_parquet(shipped),
-        read_parquet(files("tidemark.gauges") / "stations.parquet")
+        read_parquet(files("tidemark.sources.gauges") / "tables" / "stations.parquet")
     )
 
 

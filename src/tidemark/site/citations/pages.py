@@ -17,7 +17,7 @@ from more_itertools           import unique_everseen
 from pydantic                 import BaseModel
 from re import fullmatch
 
-from tidemark.citations.schemas import Bibliography, Cited
+from tidemark.site.citations.schemas import Bibliography, Cited
 
 
 class Mismatch(BaseModel, extra="forbid", frozen=True):

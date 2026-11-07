@@ -8,8 +8,8 @@ from common.cli    import Step
 from pytest        import MonkeyPatch, fixture
 from rich.progress import Progress
 
-from tidemark.identity.terminal import Count
-from tidemark.storage.store     import Store
+from tidemark.site.identity.terminal import Count
+from tidemark.sources.storage.store  import Store
 
 
 @fixture

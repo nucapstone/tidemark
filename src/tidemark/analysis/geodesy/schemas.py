@@ -12,8 +12,8 @@ from pydantic        import Field, field_validator
 from requests        import Response
 from typing          import ClassVar, Self
 
-from tidemark.geodesy.datums   import Datum
-from tidemark.services.schemas import Fetched, Retrieved
+from tidemark.analysis.geodesy.datums  import Datum
+from tidemark.sources.services.schemas import Fetched, Retrieved
 
 
 class NgsMark(Retrieved):

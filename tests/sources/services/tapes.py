@@ -9,9 +9,9 @@ from pathlib         import Path
 from pytest          import mark, param, raises
 from re              import escape
 
-from tidemark.services.exceptions import Unrecorded
-from tidemark.services.schemas    import Fetched
-from tidemark.services.tapes      import Tape
+from tidemark.sources.services.exceptions import Unrecorded
+from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.services.tapes      import Tape
 
 HOST  = "service.test"
 ASKED = f"https://{HOST}/asked"

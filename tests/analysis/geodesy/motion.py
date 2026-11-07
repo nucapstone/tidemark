@@ -12,13 +12,13 @@ from numpy           import array, degrees
 from polars          import DataFrame
 from pytest          import approx, fixture, mark, raises
 
-from tidemark.geodesy.geoid        import GeoidGrid
-from tidemark.geodesy.motion       import MidasTable
-from tidemark.geodesy.realizations import FrameChange
-from tidemark.pipeline.config      import PipelineConfig
-from tidemark.services.schemas     import Fetched
-from tidemark.storage.store        import Store
-from tidemark.swot.schemas         import Reach
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.motion       import MidasTable
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.pipeline.config      import PipelineConfig
+from tidemark.sources.services.schemas      import Fetched
+from tidemark.sources.storage.store         import Store
+from tidemark.sources.swot.schemas          import Reach
 
 
 def north(kilometers: float) -> float:

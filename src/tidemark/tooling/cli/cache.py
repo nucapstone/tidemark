@@ -4,15 +4,16 @@ the file holding each step's result beside whether the most recent run
 computed it, or computes each kept result again to check it.
 
 The help for `--check` and for `--verbose` sits in each one's annotation
-rather than in an `Args` block, for the reason `tidemark.cli.logs` sets out.
+rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
+sets out.
 """
 
 from cyclopts import Parameter
 from typing   import Annotated
 
-from tidemark.cli.logs       import Verbose
-from tidemark.cli.screen     import screen
-from tidemark.pipeline.graph import Graph
+from tidemark.analysis.pipeline.graph import Graph
+from tidemark.tooling.cli.logs        import Verbose
+from tidemark.tooling.cli.screen      import screen
 
 
 def cache(

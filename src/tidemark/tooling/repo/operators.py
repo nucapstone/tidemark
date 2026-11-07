@@ -8,10 +8,10 @@ from collections.abc import Iterator
 from functools       import partial
 from pydantic        import Field
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.gauges.catalog    import Catalog
-from tidemark.repo.checks       import Check
-from tidemark.repo.schemas      import Finding
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.sources.gauges.catalog import Catalog
+from tidemark.tooling.repo.checks    import Check
+from tidemark.tooling.repo.schemas   import Finding
 
 
 class OperatorCheck(Check):

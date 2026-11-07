@@ -30,8 +30,8 @@ from subprocess         import run
 from sys                import platform
 from typing             import ClassVar, Self
 
-from tidemark.identity.terminal import Item, Sheet
-from tidemark.storage.releases  import Seeded
+from tidemark.site.identity.terminal   import Item, Sheet
+from tidemark.sources.storage.releases import Seeded
 
 
 class Evidence(StrEnum):
@@ -70,9 +70,9 @@ class Request(BaseModel, extra="forbid", frozen=True, strict=True):
     with each fetch declaring a subclass that names its own fields.
 
     The record is strict, so a field typed as a list or a tuple refuses a
-    `set`, a field typed as `Names` from `tidemark.pipeline.config` refuses
-    a list out of sorted order, and a record nested in a request subclasses
-    `Request` too, as `Reach` does inside `Subset`.
+    `set`, a field typed as `Names` from `tidemark.analysis.pipeline.config`
+    refuses a list out of sorted order, and a record nested in a request
+    subclasses `Request` too, as `Reach` does inside `Subset`.
     """
 
     @property

@@ -21,9 +21,9 @@ from pytest             import CaptureFixture, FixtureRequest, MonkeyPatch, fixt
 from requests           import ConnectionError as Unreachable, PreparedRequest
 from unittest.mock      import MagicMock, call, patch
 
-from tidemark.credentials         import logins
-from tidemark.credentials.logins  import AvisoLogin, EarthdataLogin, Login, UsgsLogin
-from tidemark.credentials.schemas import EarthdataAuth
+from tidemark.sources.credentials         import logins
+from tidemark.sources.credentials.logins  import AvisoLogin, EarthdataLogin, Login, UsgsLogin
+from tidemark.sources.credentials.schemas import EarthdataAuth
 
 
 def issued(days: int) -> str:
@@ -356,8 +356,8 @@ def test_login_keeps_the_library_log_off_standard_error(
 ):
     """
     Asserts that a log line `earthaccess` writes while the command runs
-    reaches the handler `tidemark.credentials.logins` attached to the
-    library's logger rather than Python's handler of last resort, which
+    reaches the handler `tidemark.sources.credentials.logins` attached to
+    the library's logger rather than Python's handler of last resort, which
     writes the line to standard error along with a bare `NoneType: None`
     line.
 
@@ -611,10 +611,10 @@ def test_the_prompt_keeps_the_password_off_the_screen(typed: MagicMock):
 @fixture
 def thredds(request: FixtureRequest) -> Iterator[MagicMock]:
     """
-    Replaces the `head` request `tidemark.credentials.logins` sends AVISO's
-    THREDDS server with a mock answering 200, or the response or the error a
-    case names through an indirect parameter, and yields it, so a test reads
-    the login each request carried.
+    Replaces the `head` request `tidemark.sources.credentials.logins` sends
+    AVISO's THREDDS server with a mock answering 200, or the response or the
+    error a case names through an indirect parameter, and yields it, so a
+    test reads the login each request carried.
     """
     with patch.object(
         logins,

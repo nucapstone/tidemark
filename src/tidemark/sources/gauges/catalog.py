@@ -21,9 +21,12 @@ from pydantic            import BaseModel, ValidationError
 from re     import sub
 from typing import Self
 
-from tidemark.docs.outputs  import Table
-from tidemark.gauges.frames import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
-from tidemark.gauges.schemas import (
+from tidemark.analysis.geodesy.datums  import Datum
+from tidemark.analysis.pipeline.config import Days
+from tidemark.site.docs.outputs        import Table
+from tidemark.site.identity.terminal   import Failure, Item, Notice, Sheet, documented, relative
+from tidemark.sources.gauges.frames    import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
+from tidemark.sources.gauges.schemas import (
     CoopsRoster,
     CoopsSensors,
     CoopsStation,
@@ -33,15 +36,11 @@ from tidemark.gauges.schemas import (
     Fetched,
     UsgsLocations
 )
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Series, UsgsSeries
-from tidemark.gauges.vendors    import Vendor
-from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Failure, Item, Notice, Sheet, documented, relative
-from tidemark.pipeline.config   import Days
+from tidemark.sources.gauges.series  import CoopsSeries, ErddapSeries, Series, UsgsSeries
+from tidemark.sources.gauges.vendors import Vendor
 
 type Read = Callable[[], tuple[dict[str, object], list[Notice]]]
-
-LIVE = "_live"
+LIVE      = "_live"
 
 
 class Catalog(BaseModel, extra="forbid"):
@@ -376,7 +375,7 @@ class Catalog(BaseModel, extra="forbid"):
             The path of that table, which reads the same from any working
             directory.
         """
-        return files("tidemark.gauges") / "stations.parquet"
+        return files("tidemark.sources.gauges") / "tables" / "stations.parquet"
 
     def drift(self, live: Self) -> list[str]:
         """

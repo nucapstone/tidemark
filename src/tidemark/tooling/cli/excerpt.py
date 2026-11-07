@@ -4,17 +4,17 @@ samples the fetch kept, or reports whether a copy would differ from it. The
 `data:excerpt` task runs this command.
 
 The help for `--verbose` sits in its annotation rather than in the `Args`
-block below, for the reason `tidemark.cli.logs` sets out.
+block below, for the reason `tidemark.tooling.cli.logs` sets out.
 """
 
-from tidemark.cli.logs          import Verbose
-from tidemark.cli.screen        import screen
-from tidemark.identity.logs     import pool
-from tidemark.identity.terminal import Failure, Guide, documented, relative
-from tidemark.storage.store     import Source, Store
-from tidemark.swot.example      import Example
-from tidemark.swot.origins      import Origins
-from tidemark.swot.samples      import Samples
+from tidemark.site.identity.logs     import pool
+from tidemark.site.identity.terminal import Failure, Guide, documented, relative
+from tidemark.sources.storage.store  import Source, Store
+from tidemark.sources.swot.example   import Example
+from tidemark.sources.swot.origins   import Origins
+from tidemark.sources.swot.samples   import Samples
+from tidemark.tooling.cli.logs       import Verbose
+from tidemark.tooling.cli.screen     import screen
 
 
 def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
@@ -30,11 +30,11 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     fetch kept no sample of that pass, it prints a failure line saying so
     and exits 1 without writing anything.
 
-    A copy also records in the `parts.json` beside the tables the
-    part of the pass it copied and the Expert part its samples take
-    their corrections from, each by name beside its SHA-256 and the
-    `manifest.json` of the directory holding it, and the version of the
-    package as the release whose tars carry those parts.
+    A copy also records in the package's `parts.json` the part of the pass
+    it copied and the Expert part its samples take their corrections from,
+    each by name beside its SHA-256 and the `manifest.json` of the directory
+    holding it, and the version of the package as the release whose tars
+    carry those parts.
 
     Where the repository has already published the release of that version,
     a copy prints a failure line naming that release and the one the next

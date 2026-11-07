@@ -8,8 +8,8 @@ from collections.abc import Iterator, Sequence
 from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, raises
 from threading       import Barrier
 
-from tidemark.services         import schemas
-from tidemark.services.schemas import Fetched
+from tidemark.sources.services         import schemas
+from tidemark.sources.services.schemas import Fetched
 
 
 @fixture

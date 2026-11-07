@@ -20,8 +20,8 @@ from re              import findall, search
 from task_io         import Summary
 from yaml            import AnchorToken, scan as tokens
 
-from tidemark.repo.checks  import Check
-from tidemark.repo.schemas import Finding
+from tidemark.tooling.repo.checks  import Check
+from tidemark.tooling.repo.schemas import Finding
 
 
 class GateCheck(Check):

@@ -8,9 +8,9 @@ from pathlib         import Path
 from pydantic        import Field
 from re              import findall
 
-from tidemark.identity.schemas import Palette
-from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Finding
+from tidemark.site.identity.schemas import Palette
+from tidemark.tooling.repo.checks   import Check
+from tidemark.tooling.repo.schemas  import Finding
 
 
 class EmblemCheck(Check):

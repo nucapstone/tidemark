@@ -29,10 +29,10 @@ from requests        import HTTPError, PreparedRequest, RequestException, Respon
 from requests.structures import CaseInsensitiveDict
 from types               import MappingProxyType
 
-from tidemark.gauges.ranges   import Tally
-from tidemark.gauges.schemas  import ErddapDataset
-from tidemark.geodesy.offsets import Offset, Route
-from tidemark.services.tapes  import Tape
+from tidemark.analysis.geodesy.offsets import Offset, Route
+from tidemark.sources.gauges.ranges    import Tally
+from tidemark.sources.gauges.schemas   import ErddapDataset
+from tidemark.sources.services.tapes   import Tape
 
 type CoopsReading = tuple[str, float | None, str]
 type UsgsReading  = tuple[str, float, str, list[str] | None, str]

@@ -13,7 +13,7 @@ from operator        import attrgetter
 from pydantic        import BaseModel
 from typing          import Self
 
-from tidemark.geodesy.schemas import NgsMark, VdatumConversion
+from tidemark.analysis.geodesy.schemas import NgsMark, VdatumConversion
 
 
 class Route(StrEnum):

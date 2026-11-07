@@ -16,7 +16,7 @@ from shlex             import split
 from subprocess        import CalledProcessError
 from types             import ModuleType
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 type Poser = Callable[..., ModuleType]
 COMMIT     = "c" * 40

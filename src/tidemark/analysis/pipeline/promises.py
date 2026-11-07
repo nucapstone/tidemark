@@ -14,7 +14,7 @@ from pandera.polars     import Column, DataFrameModel, DataFrameSchema
 from pydantic           import BaseModel
 from typing             import Any, Self, TypeForm, get_args
 
-from tidemark.pipeline.exceptions import Unphrased
+from tidemark.analysis.pipeline.exceptions import Unphrased
 
 
 class Phrase(BaseModel, extra="forbid", frozen=True):

@@ -14,8 +14,8 @@ from pydantic_core import from_json
 from pytest        import mark, param, raises
 from subprocess    import CalledProcessError
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.outputs      import Bullets, Document, Footnotes, Layout, Noted, Region, Table
+from tidemark.site.citations.schemas import Bibliography
+from tidemark.site.docs.outputs      import Bullets, Document, Footnotes, Layout, Noted, Region, Table
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):

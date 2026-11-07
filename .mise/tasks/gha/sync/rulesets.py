@@ -15,7 +15,7 @@ from pydantic  import BaseModel
 from task_io   import GhCall
 from typing    import ClassVar, Self
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 
 class ListedRuleset(BaseModel, extra="ignore", frozen=True):

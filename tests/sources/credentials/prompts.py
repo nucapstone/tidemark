@@ -6,7 +6,7 @@ through, covering what it keeps of an entry and the entries it refuses.
 from pytest      import mark, raises
 from rich.prompt import InvalidResponse
 
-from tidemark.credentials.prompts import Entered
+from tidemark.sources.credentials.prompts import Entered
 
 
 @mark.parametrize("entry", ["", "   "], ids=["empty", "spaces"])

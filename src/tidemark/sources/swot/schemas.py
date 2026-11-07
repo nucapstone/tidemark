@@ -31,17 +31,17 @@ from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.gauges.catalog    import Catalog
-from tidemark.geodesy.coast     import Coastline
-from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Item, Sheet
-from tidemark.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig, Quality
-from tidemark.pipeline.config   import Variant
-from tidemark.services.schemas  import Fetched, Retrieved
-from tidemark.storage.releases  import Credit, Pack, Release, Seeded
-from tidemark.storage.store     import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
-from tidemark.swot.exceptions   import Unserved
-from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+from tidemark.analysis.geodesy.coast   import Coastline
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig
+from tidemark.analysis.pipeline.config import Quality, Variant
+from tidemark.site.identity.terminal   import Item, Sheet
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.services.schemas import Fetched, Retrieved
+from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
+from tidemark.sources.swot.exceptions  import Unserved
+from tidemark.sources.swot.frames      import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 
 # Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
 import_module("xarray.backends.netCDF4_")

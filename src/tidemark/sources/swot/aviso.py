@@ -39,18 +39,18 @@ from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
-from tidemark.citations.licenses import DataSource, Licensing
-from tidemark.credentials.logins import AvisoLogin
-from tidemark.gauges.catalog     import Catalog
-from tidemark.geodesy.coast      import Coastline
-from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
-from tidemark.services.schemas   import Fetched
-from tidemark.storage.releases   import Credit, Joined, Pack
-from tidemark.storage.store      import Evidence, Fingerprint
-from tidemark.swot.exceptions    import Truncated
-from tidemark.swot.frames        import Held, Orbit, RESTORED, SampleSchema, Temporality
-from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Parts, Reach, Window, bracketed
+from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.pipeline.config   import Identifier, Level, PipelineConfig, Variant
+from tidemark.site.citations.licenses    import DataSource, Licensing
+from tidemark.sources.credentials.logins import AvisoLogin
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.services.schemas   import Fetched
+from tidemark.sources.storage.releases   import Credit, Joined, Pack
+from tidemark.sources.storage.store      import Evidence, Fingerprint
+from tidemark.sources.swot.exceptions    import Truncated
+from tidemark.sources.swot.frames        import Held, Orbit, RESTORED, SampleSchema, Temporality
+from tidemark.sources.swot.schedule      import Schedule
+from tidemark.sources.swot.schemas       import Parts, Reach, Window, bracketed
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"

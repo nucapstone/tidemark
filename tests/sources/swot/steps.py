@@ -19,21 +19,21 @@ from polars.testing  import assert_frame_equal
 from pytest          import MonkeyPatch, approx, fixture, mark, raises
 from unittest.mock   import MagicMock
 
-from tidemark.gauges.catalog       import Catalog
-from tidemark.gauges.frames        import KEY
-from tidemark.geodesy.motion       import MidasTable
-from tidemark.geodesy.realizations import FrameChange, decimal_year
-from tidemark.geodesy.sphere       import Position
-from tidemark.identity.logs        import pool
-from tidemark.pipeline.config      import Level, PipelineConfig, Reference
-from tidemark.pipeline.graph       import Graph
-from tidemark.storage.store        import Snapshot, Store
-from tidemark.swot                 import steps
-from tidemark.swot.frames          import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
-from tidemark.swot.frames          import PassHeightSchema
-from tidemark.swot.samples         import Samples
-from tidemark.swot.schedule        import Schedule
-from tidemark.swot.schemas         import Reach, Subset
+from tidemark.analysis.geodesy.motion       import MidasTable
+from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.analysis.pipeline.graph       import Graph
+from tidemark.site.identity.logs            import pool
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import KEY
+from tidemark.sources.storage.store         import Snapshot, Store
+from tidemark.sources.swot          import steps
+from tidemark.sources.swot.frames   import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
+from tidemark.sources.swot.frames   import PassHeightSchema
+from tidemark.sources.swot.samples  import Samples
+from tidemark.sources.swot.schedule import Schedule
+from tidemark.sources.swot.schemas  import Reach, Subset
 
 GAUGE    = "NWLON_8413320"
 LATITUDE = 44.0

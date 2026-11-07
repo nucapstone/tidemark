@@ -10,22 +10,21 @@ from pathlib import Path
 from pytest  import fixture, mark, param
 from re      import MULTILINE, escape, search
 
-from tidemark.docs.holdings    import Holding, Holdings, Kept, anchored
-from tidemark.docs.outputs     import Region, Table
-from tidemark.docs.records     import Columns, Records
-from tidemark.gauges.catalog   import Catalog
-from tidemark.gauges.frames    import MeansSchema, QartodFlag, SeriesSchema, StationSchema, TableSchema
-from tidemark.gauges.series    import CoopsSeries
-from tidemark.pipeline.config  import Quality
-from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.swot.frames      import SampleSchema, TrackSchema
-from tidemark.swot.schedule    import Schedule
+from tidemark.analysis.pipeline.config  import Quality
+from tidemark.analysis.pipeline.schemas import DeclaredStep
+from tidemark.site.docs.holdings        import Holding, Holdings, Kept, anchored
+from tidemark.site.docs.outputs         import Region, Table
+from tidemark.site.docs.records         import Columns, Records
+from tidemark.sources.gauges.catalog    import Catalog
+from tidemark.sources.gauges.frames     import MeansSchema, QartodFlag, SeriesSchema, StationSchema, TableSchema
+from tidemark.sources.gauges.series     import CoopsSeries
+from tidemark.sources.swot.frames       import SampleSchema, TrackSchema
+from tidemark.sources.swot.schedule     import Schedule
 
 # `SHIPPED` holds every kind of data `Holdings.shipped` declares, and `KINDS` holds
 # each as a case named for its key.
 SHIPPED = Holdings.shipped()
 KINDS   = [param(one, id=one.key) for one in SHIPPED.holdings]
-
 # `TASKS` is the link the Data overview takes to the group of the tasks page
 # listing every task its table names.
 TASKS = "../reproduce/tasks.md#data"
@@ -113,14 +112,15 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
     [
         param(
             "catalog",
-            "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
+            "Ships with the clone in `src/tidemark/sources/gauges/tables/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with a "
             "rebuild from the answers the NERACOOS ERDDAP[^gmri2026], NOAA "
             "CO-OPS[^coops2026], and the USGS Water Data API[^usgs1994] gave the "
             "last one",
-            "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
-            "with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and "
+            "Ships with the clone in `src/tidemark/sources/gauges/tables/`, and its "
+            "check compares it with a rebuild from the answers the NERACOOS ERDDAP, "
+            "NOAA CO-OPS, and "
             "the USGS Water Data API gave the last one",
             id = "shipped"
         ),
@@ -147,13 +147,14 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         ),
         param(
             "schedule",
-            "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes a fetch keeps[^swot2025], rebuilt by "
+            "Ships with the clone in `src/tidemark/sources/swot/tables/` as tables "
+            "computed from the SWOT passes a fetch keeps[^swot2025], rebuilt by "
             f"[`mise run data:schedule`]({TASKS}), and "
             f"[`mise run data:schedule -- --check`]({TASKS}) compares them with a "
             "rebuild",
-            "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes a fetch keeps, and its check compares them with a "
+            "Ships with the clone in `src/tidemark/sources/swot/tables/` as tables "
+            "computed from the SWOT passes a fetch keeps, and its check compares them "
+            "with a "
             "rebuild",
             id = "computed"
         )

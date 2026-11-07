@@ -18,8 +18,8 @@ from rich.style   import Style
 from rich.text    import Text
 from typing       import ClassVar, Self
 
-from tidemark.cli             import app
-from tidemark.docs.repository import Pins
+from tidemark.site.docs.repository import Pins
+from tidemark.tooling.cli          import app
 
 
 class Captured(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

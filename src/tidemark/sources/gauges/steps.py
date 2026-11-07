@@ -9,9 +9,9 @@ annotation names.
 
 from hamilton.function_modifiers import cache
 
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import StationFrame
-from tidemark.pipeline.graph import checked
+from tidemark.analysis.pipeline.graph import checked
+from tidemark.sources.gauges.catalog  import Catalog
+from tidemark.sources.gauges.frames   import StationFrame
 
 
 @cache(behavior="recompute")

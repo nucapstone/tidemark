@@ -5,7 +5,7 @@ is filed under and the description each of its fields carries.
 
 from pytest import mark
 
-from tidemark.gauges.vendors import Vendor
+from tidemark.sources.gauges.vendors import Vendor
 
 
 def test_every_vendor_is_filed_under_its_own_lowercased_prefix(vendor: Vendor):

@@ -6,7 +6,7 @@ what it says before one has happened, and the status its check exits with.
 from common.cli import invoke
 from pytest     import MonkeyPatch, mark, param
 
-from tidemark.pipeline.graph import Graph
+from tidemark.analysis.pipeline.graph import Graph
 
 
 @mark.usefixtures("clone")

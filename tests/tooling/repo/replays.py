@@ -4,23 +4,67 @@ keeps its clone, the checks it runs inside the clone and what it writes of
 them, the fetches it seeds the clone through, the release it compares the
 rebuild with, and the file-by-file comparison it writes beside the rebuild,
 with every command answered by `pytest-subprocess`, so no test reaches
-GitHub or clones anything.
+GitHub, beside a real clone of a tag from each side of the move of the
+shipped files, which a replay finds by name.
 """
 
+from collections.abc   import Callable, Mapping
+from common.clones     import tagging
 from common.releases   import Releasing, tarred, viewed
 from datetime          import UTC, datetime
+from io                import BytesIO
 from json              import dumps, loads
 from pathlib           import Path
 from polars            import DataFrame
-from pytest            import CaptureFixture, MonkeyPatch, mark, param
+from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param
 from pytest_subprocess import FakeProcess
 from shlex             import join
+from subprocess        import run
 from tarfile           import open as opened
 
-from tidemark.repo.clones      import Clone
-from tidemark.repo.replays     import Compared, Replay
-from tidemark.storage.releases import Pack, Release
-from tidemark.storage.store    import Store
+from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.origins     import Origins
+from tidemark.tooling.repo.clones      import Clone
+from tidemark.tooling.repo.replays     import Compared, Replay
+
+
+@fixture
+def tagged(monkeypatch: MonkeyPatch) -> Callable[[Mapping[str, bytes]], Replay]:
+    """
+    Makes the factory of a replay of tag `1.1.0`, which tags the files it
+    is given in an origin, clones it, and holds two Level 2 parts in the
+    replay's clone, with its release carrying no tar.
+
+    Returns:
+        The function taking the files the tag holds.
+    """
+    def replaying(files: Mapping[str, bytes]) -> Replay:
+        root             = Store.repository()
+        origin, checkout = root / "origin", root / "checkout"
+        tagging(origin, files, "1.1.0")
+        run(["git", "clone", "--quiet", str(origin), str(checkout)], check=True)
+        monkeypatch.chdir(checkout)
+        monkeypatch.setattr(Store, "repository", classmethod(lambda cls: checkout))
+        replay = Replay(tag="1.1.0")
+        replay.directory.mkdir(parents=True)
+        Clone.tagged(replay.clone.path, "1.1.0")
+        folder = replay.clone.path / "data" / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+        folder.mkdir(parents=True)
+
+        for began in ("20261010T000000", "20261011T000000"):
+            name = f"SWOT_L2_LR_SSH_Expert_057_009_{began}_{began}_PGD0_01.nc"
+            (folder / name).write_bytes(b"part")
+
+        monkeypatch.setattr(
+            Release,
+            "tagged",
+            classmethod(lambda cls, tag: Release.model_construct(assets=[], tag=tag))
+        )
+
+        return replay
+
+    return replaying
 
 
 def carried(fp: FakeProcess, root: Path, *, carrying: bool):
@@ -54,6 +98,16 @@ def site(root: Path, *, files: dict[str, bytes]) -> Path:
         (root / name).write_bytes(data)
 
     return root
+
+
+def started(replay: Replay) -> list[str]:
+    """
+    Lists when each Level 2 part left in the clone of `replay` begins.
+    """
+    return sorted(
+        path.name.split("_")[7]
+        for path in (replay.clone.path / "data" / "swot").rglob("*.nc")
+    )
 
 
 def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
@@ -301,6 +355,17 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
 
 
 @mark.parametrize(
+    "tables, manifests",
+    [
+        param("src/tidemark/swot", "src/tidemark/swot", id="before the move"),
+        param(
+            "src/tidemark/sources/swot/tables",
+            "src/tidemark/sources/swot/manifests",
+            id = "after the move"
+        )
+    ]
+)
+@mark.parametrize(
     "recorded, kept",
     [
         param(False, ["20261010T000000"], id="no record of parts"),
@@ -308,19 +373,22 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     ]
 )
 @mark.usefixtures("data")
-def test_a_tag_holding_no_record_of_parts_drops_each_part_past_its_schedule(
-    kept     : list[str],
-    recorded : bool
+def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
+    kept      : list[str],
+    manifests : str,
+    recorded  : bool,
+    tables    : str,
+    tagged    : Callable[[Mapping[str, bytes]], Replay]
 ):
     """
-    Asserts that a replay of a tag holding no `parts.json` drops each
-    Level 2 part of a pass beginning after the last pass its schedule saw,
-    whichever directory the tag keeps them in, and that a tag holding it
-    drops none.
+    Asserts that a replay clones a tag from either side of the move, finds
+    its `looks.parquet` and its `parts.json` at the paths that tag holds,
+    and so drops each Level 2 part of a pass beginning after the last pass
+    its schedule saw only where the tag holds no `parts.json`, whichever
+    directory the tag keeps the parts in, and that the record reads back
+    from the tag.
     """
-    replay  = Replay(tag="1.1.0")
-    shipped = replay.clone.path / "src" / "tidemark" / "swot"
-    shipped.mkdir(parents=True)
+    looks = BytesIO()
     DataFrame(
         {
             "seen" : [True, False],
@@ -329,19 +397,35 @@ def test_a_tag_holding_no_record_of_parts_drops_each_part_past_its_schedule(
                 datetime(2026, 10, 31, 6, tzinfo=UTC)
             ]
         }
-    ).write_parquet(shipped / "looks.parquet")
-    if recorded:
-        (shipped / "parts.json").write_text("{}")
-    folder = replay.clone.path / "data" / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
-    folder.mkdir(parents=True)
-    for began in ("20261010T000000", "20261011T000000"):
-        (
-            folder / f"SWOT_L2_LR_SSH_Expert_057_009_{began}_{began}_PGD0_01.nc"
-        ).write_bytes(b"part")
+    ).write_parquet(looks)
+    record = Origins(releases=frozendict({"schedule": "1.1.0"}))
+    replay = tagged(
+        {
+            f"{tables}/looks.parquet": looks.getvalue(),
+            **(
+                {f"{manifests}/parts.json": record.model_dump_json().encode()}
+                if recorded
+                else {}
+            )
+        }
+    )
 
-    replay.trim()
+    assert replay.seed() == 0
+    assert started(replay) == kept
+    assert Origins.tagged("1.1.0") == (record if recorded else Origins())
 
-    assert sorted(path.name.split("_")[7] for path in folder.iterdir()) == kept
+
+@mark.usefixtures("data")
+def test_a_replay_of_a_tag_shipping_no_schedule_keeps_every_part(
+    tagged: Callable[[Mapping[str, bytes]], Replay]
+):
+    """
+    Asserts that a tag holding no `looks.parquet` keeps each Level 2 part.
+    """
+    replay = tagged({"src/tidemark/swot/schemas.py": b""})
+
+    assert replay.seed() == 0
+    assert started(replay) == ["20261010T000000", "20261011T000000"]
 
 
 @mark.usefixtures("data")
@@ -693,7 +777,7 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     for site in made:
         getattr(replay, site).mkdir(parents=True)
 
-    monkeypatch.setattr("tidemark.repo.replays.Popen", Served)
+    monkeypatch.setattr("tidemark.tooling.repo.replays.Popen", Served)
     addresses = replay.serve()
 
     assert addresses == [f"http://127.0.0.1:{port}/" for port in ports]

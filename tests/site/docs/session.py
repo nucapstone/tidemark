@@ -10,8 +10,8 @@ from pytest     import mark, param, raises
 from rich.style import Style
 from rich.text  import Text
 
-from tidemark.docs.repository import Pins
-from tidemark.docs.session    import Run, Session
+from tidemark.site.docs.repository import Pins
+from tidemark.site.docs.session    import Run, Session
 
 # A page opening on a Mac's installer, ahead of Linux's and then the clone's block.
 PAGE = """# From a Fresh Clone

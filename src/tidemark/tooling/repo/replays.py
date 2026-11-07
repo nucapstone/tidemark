@@ -18,11 +18,12 @@ from subprocess      import Popen, run
 from tarfile         import open as opened
 from typing          import ClassVar, Literal, Self
 
-from tidemark.repo.clones        import Clone
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Pack, Release
-from tidemark.storage.store      import Store
-from tidemark.swot.schemas       import Parts
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Pack, Release
+from tidemark.sources.storage.shipped    import Shipped
+from tidemark.sources.storage.store      import Store
+from tidemark.sources.swot.schemas       import Parts
+from tidemark.tooling.repo.clones        import Clone
 
 type Checked = Literal["excerpt", "render", "schedule", "snapshots"]
 
@@ -218,8 +219,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
     }
     """
-    What the code of a tag runs to write a samples table only its fetch
-    writes, under the tag, which `seed` runs once the tars move in.
+    What the code of a tag runs, importing each module from where that tag
+    keeps it, to write a samples table only its fetch writes, under the tag,
+    which `seed` runs once the tars move in.
     """
 
     tag: str | None
@@ -498,16 +500,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Drops from the clone each Level 2 part of a pass beginning after
         the last look the tag's shipped schedule saw, where the tag holds no
         `parts.json` naming the parts its tables read, so its schedule reads
-        the store those tables were built from rather than the later one its
-        release packed. A tag shipping no schedule keeps every part.
+        the store those tables were built from rather than the later one
+        its release packed. Each file is found wherever the tag keeps it,
+        through `Shipped`. A tag shipping no schedule keeps every part.
         """
-        shipped = self.clone.path / "src" / "tidemark" / "swot"
-        looks   = shipped / "looks.parquet"
+        shipped = Shipped(checkout=self.clone.path).paths
 
-        if (shipped / "parts.json").is_file() or not looks.is_file():
+        if "parts.json" in shipped or (looks := shipped.get("looks.parquet")) is None:
             return
 
-        last = read_parquet(looks).filter("seen")["time"].max()
+        last = read_parquet(self.clone.path / looks).filter("seen")["time"].max()
 
         for part in (self.clone.path / "data" / "swot").rglob("SWOT_L2_*.nc"):
             if Parts.started(part) > last:

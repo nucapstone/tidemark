@@ -14,17 +14,17 @@ from importlib.resources import files
 from json                import dumps
 from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
-from subprocess          import run
 from typing              import ClassVar, Literal, Self, get_args
 
-from tidemark.docs.outputs       import Document
-from tidemark.gauges.responses   import Responses
-from tidemark.identity.terminal  import Failure, Notice, Screen, documented, relative
-from tidemark.services.tapes     import Tape
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Milestone, Release
-from tidemark.storage.store      import Fingerprint, Source, Store
-from tidemark.swot.schemas       import Parts
+from tidemark.site.docs.outputs          import Document
+from tidemark.site.identity.terminal     import Failure, Notice, Screen, documented, relative
+from tidemark.sources.gauges.responses   import Responses
+from tidemark.sources.services.tapes     import Tape
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Milestone, Release
+from tidemark.sources.storage.shipped    import Shipped
+from tidemark.sources.storage.store      import Fingerprint, Source, Store
+from tidemark.sources.swot.schemas       import Parts
 
 type Command = Literal["catalog", "excerpt", "schedule"]
 
@@ -75,10 +75,10 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def destination(cls) -> Path:
         """
-        Locates the `parts.json` the package ships beside the tables,
+        Locates the `parts.json` the package ships in its manifests folder,
         resolving it through the installed package.
         """
-        return files("tidemark.swot") / "parts.json"
+        return files("tidemark.sources.swot") / "manifests" / "parts.json"
 
     def failures(self, *commands: Command) -> list[Failure]:
         """
@@ -315,24 +315,17 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def tagged(cls, tag: str) -> Self:
         """
-        Reads the record the commit `tag` names holds, through `git show`
-        in the clone `Store.repository` resolves, or an empty one where
-        git reads none there, as for a tag older than the record or one the
-        clone has not fetched, or reads one in another shape than this one.
+        Reads the record the commit `tag` names holds, wherever that
+        commit keeps it, through `Shipped` in the clone `Store.repository`
+        resolves, or an empty one where git reads none there, as for a tag
+        older than the record or one the clone has not fetched, or reads one
+        in another shape than this one.
         """
-        repository = Store.repository()
-
         try:
             return cls.model_validate_json(
-                run(
-                    [
-                        "git", "-C",
-                        repository.as_posix(),
-                        "show",
-                        f"{tag}:{cls.destination().relative_to(repository).as_posix()}"
-                    ],
-                    capture_output = True
-                ).stdout
+                Shipped(checkout=Store.repository(), ref=tag).read(
+                    cls.destination().name
+                )
             )
         except ValidationError:
             return cls()

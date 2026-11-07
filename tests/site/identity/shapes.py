@@ -6,7 +6,7 @@ title measures its stems by.
 
 from pytest import approx, mark, param
 
-from tidemark.identity.shapes import Shape, tenths
+from tidemark.site.identity.shapes import Shape, tenths
 
 
 @mark.parametrize(

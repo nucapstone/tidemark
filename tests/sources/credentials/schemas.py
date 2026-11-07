@@ -1,8 +1,8 @@
 """
-Pins the records `tidemark.credentials.schemas` declares, covering the pair
-a typed credential sends, what a NASA Earthdata login reads off the object
-`earthaccess.login` returns, and the phrase naming how much of a token's
-life is left.
+Pins the records `tidemark.sources.credentials.schemas` declares, covering
+the pair a typed credential sends, what a NASA Earthdata login reads off
+the object `earthaccess.login` returns, and the phrase naming how much of a
+token's life is left.
 """
 
 from datetime    import date, timedelta
@@ -10,7 +10,7 @@ from earthaccess import Auth
 from pytest      import mark
 from types       import SimpleNamespace
 
-from tidemark.credentials.schemas import Credential, EarthdataAuth, EarthdataExpiry
+from tidemark.sources.credentials.schemas import Credential, EarthdataAuth, EarthdataExpiry
 
 
 def test_a_credential_pairs_its_username_with_the_password_it_hides():

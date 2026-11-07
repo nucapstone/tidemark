@@ -5,7 +5,7 @@ file holds, running it over a scratch copy of the files it reads.
 
 from common.audit import Copy
 
-from tidemark.repo.emblems import EmblemCheck
+from tidemark.tooling.repo.emblems import EmblemCheck
 
 
 def test_the_emblem_check_names_a_drawing_the_palette_declares_no_mark_for(

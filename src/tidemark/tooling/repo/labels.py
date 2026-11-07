@@ -8,9 +8,9 @@ from collections.abc import Iterator
 from more_itertools  import duplicates_everseen
 from pydantic        import Field, ValidationError
 
-from tidemark.identity.schemas import Palette
-from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Finding, Registry
+from tidemark.site.identity.schemas import Palette
+from tidemark.tooling.repo.checks   import Check
+from tidemark.tooling.repo.schemas  import Finding, Registry
 
 
 class LabelCheck(Check):

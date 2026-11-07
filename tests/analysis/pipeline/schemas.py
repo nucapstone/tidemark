@@ -12,9 +12,9 @@ from polars                import DataFrame
 from pytest                import mark, param
 from types                 import SimpleNamespace
 
-from tidemark.gauges.frames    import StationSchema
-from tidemark.pipeline.graph   import Graph
-from tidemark.pipeline.schemas import CachedStep, DeclaredStep
+from tidemark.analysis.pipeline.graph   import Graph
+from tidemark.analysis.pipeline.schemas import CachedStep, DeclaredStep
+from tidemark.sources.gauges.frames     import StationSchema
 
 
 @mark.parametrize(

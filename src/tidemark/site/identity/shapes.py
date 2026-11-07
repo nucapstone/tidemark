@@ -1,8 +1,8 @@
 """
 Holds `Shape`, an outline the marks are cut from, combined with another
-through Skia's path operations and written as the path data an SVG
-file holds, which `tidemark.identity.marks` draws every mark with and
-`tidemark.identity.title` measures the title by.
+through Skia's path operations and written as the path data an SVG file
+holds, which `tidemark.site.identity.marks` draws every mark with and
+`tidemark.site.identity.title` measures the title by.
 """
 
 from dataclasses               import dataclass, field

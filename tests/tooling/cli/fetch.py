@@ -31,24 +31,24 @@ from threading          import Barrier
 from time_machine       import TimeMachineFixture
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.cli               import fetch, login
-from tidemark.cli.fetch         import estimated
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.exceptions import Unreferenced
-from tidemark.gauges.frames     import Instant, KEY
-from tidemark.gauges.ranges     import Extent, Range
-from tidemark.gauges.schemas    import UsgsLocation
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
-from tidemark.geodesy.coast     import Coastline
-from tidemark.geodesy.geoid     import GeoidGrid
-from tidemark.geodesy.motion    import MidasTable
-from tidemark.identity.terminal import Notice, Unit
-from tidemark.pipeline.config   import Variant
-from tidemark.services.schemas  import Fetched
-from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Evidence, Fingerprint, Replacements, Source, Store
-from tidemark.swot.origins      import Origins
-from tidemark.swot.schemas      import Granule, Listing, Subset
+from tidemark.analysis.geodesy.coast    import Coastline
+from tidemark.analysis.geodesy.geoid    import GeoidGrid
+from tidemark.analysis.geodesy.motion   import MidasTable
+from tidemark.analysis.pipeline.config  import Variant
+from tidemark.site.identity.terminal    import Notice, Unit
+from tidemark.sources.gauges.catalog    import Catalog
+from tidemark.sources.gauges.exceptions import Unreferenced
+from tidemark.sources.gauges.frames     import Instant, KEY
+from tidemark.sources.gauges.ranges     import Extent, Range
+from tidemark.sources.gauges.schemas    import UsgsLocation
+from tidemark.sources.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
+from tidemark.sources.services.schemas  import Fetched
+from tidemark.sources.storage.releases  import Credit, Pack
+from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Source, Store
+from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.schemas      import Granule, Listing, Subset
+from tidemark.tooling.cli               import fetch, login
+from tidemark.tooling.cli.fetch         import estimated
 
 type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]

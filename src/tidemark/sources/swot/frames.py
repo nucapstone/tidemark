@@ -27,8 +27,8 @@ from pandera.typing.polars import DataFrame
 from polars                import Boolean, Expr, Float64, Int64, List, col, lit, when
 from typing                import Any, Self
 
-from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
-from tidemark.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
+from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
 
 RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
 """

@@ -21,9 +21,9 @@ from typing              import ClassVar, Self
 from uharfbuzz           import Blob, Buffer, Face, Font, shape
 from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
 
-from tidemark.identity.schemas import Palette
-from tidemark.identity.shapes  import REACH, Shape, tenths
-from tidemark.identity.values  import Faces
+from tidemark.site.identity.schemas import Palette
+from tidemark.site.identity.shapes  import REACH, Shape, tenths
+from tidemark.site.identity.values  import Faces
 
 SVG = "http://www.w3.org/2000/svg"
 
@@ -137,7 +137,14 @@ class Monogram(BaseModel, extra="forbid", frozen=True):
         Reads the monogram the package ships beside this module, once per
         process.
         """
-        drawn = fromstring(read_text("tidemark.identity", "monogram.svg"))
+        drawn = fromstring(
+            read_text(
+                "tidemark.site.identity",
+                "drawings",
+                "monogram.svg",
+                encoding = "utf-8"
+            )
+        )
         return cls(outline=Shape.read(drawn.find(f"{{{SVG}}}path").get("d")))
 
 

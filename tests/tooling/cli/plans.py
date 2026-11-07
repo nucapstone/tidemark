@@ -11,11 +11,11 @@ from pytest             import MonkeyPatch, mark
 from rich.console       import Console
 from threading          import Barrier
 
-from tidemark.cli.plans         import Planned
-from tidemark.identity.terminal import Screen
-from tidemark.swot.aviso        import AvisoPass, AvisoSubset
-from tidemark.swot.samples      import Samples
-from tidemark.swot.schemas      import Named, Subset, Window
+from tidemark.site.identity.terminal import Screen
+from tidemark.sources.swot.aviso     import AvisoPass, AvisoSubset
+from tidemark.sources.swot.samples   import Samples
+from tidemark.sources.swot.schemas   import Named, Subset, Window
+from tidemark.tooling.cli.plans      import Planned
 
 
 @mark.usefixtures("data")

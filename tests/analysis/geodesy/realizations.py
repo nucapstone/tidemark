@@ -13,10 +13,10 @@ from polars         import DataFrame, col
 from polars.testing import assert_series_equal
 from pytest         import approx, mark, param
 
-from tidemark.geodesy.realizations import FrameChange, decimal_year
-from tidemark.geodesy.sphere       import Position
-from tidemark.pipeline.config      import PipelineConfig
-from tidemark.swot.schemas         import Reach
+from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import PipelineConfig
+from tidemark.sources.swot.schemas          import Reach
 
 
 def portland(*instants: datetime) -> DataFrame:

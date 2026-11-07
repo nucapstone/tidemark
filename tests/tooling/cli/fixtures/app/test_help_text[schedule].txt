@@ -13,8 +13,8 @@ read from the table, beneath which it counts the steps it computed and the steps
 it read back. Where the fetch has kept no pass, it prints a failure line saying 
 so and exits 1 without writing anything.                                        
 
-A rebuild also writes parts.json beside the tables, recording each part it read 
-the nadir tracks of by name beside its SHA-256 and the manifest.json of the     
+A rebuild also writes the package's parts.json, recording each part it read the 
+nadir tracks of by name beside its SHA-256 and the manifest.json of the         
 directory holding them, and the version of the package as the release whose tars
 carry those parts.                                                              
 

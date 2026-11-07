@@ -16,13 +16,13 @@ from pytest         import fixture, mark, param
 from re             import compile
 from subprocess     import check_output
 
-from tidemark.docs.holdings    import Holding, Holdings
-from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Region, Table
-from tidemark.docs.records     import Identity
-from tidemark.docs.repository  import Pins
-from tidemark.identity.schemas import Palette
-from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.repo.schemas     import Citation
+from tidemark.analysis.pipeline.schemas import DeclaredStep
+from tidemark.site.docs.holdings        import Holding, Holdings
+from tidemark.site.docs.outputs         import Document, Footnotes, Layout, Output, Region, Table
+from tidemark.site.docs.records         import Identity
+from tidemark.site.docs.repository      import Pins
+from tidemark.site.identity.schemas     import Palette
+from tidemark.tooling.repo.schemas      import Citation
 
 
 @fixture(scope="module")

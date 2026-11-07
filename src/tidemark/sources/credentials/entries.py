@@ -13,7 +13,7 @@ from pydantic         import BaseModel, Field
 from re               import DOTALL, compile, sub
 from typing           import Self
 
-from tidemark.credentials.exceptions import Unsaved
+from tidemark.sources.credentials.exceptions import Unsaved
 
 
 class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

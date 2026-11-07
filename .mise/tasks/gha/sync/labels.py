@@ -15,7 +15,7 @@ the registry no longer carries is listed for a hand decision.
 from task_io  import GhCall
 from textwrap import indent
 
-from tidemark.repo.schemas import Registry
+from tidemark.tooling.repo.schemas import Registry
 
 
 class Mirror(Registry):

@@ -24,31 +24,31 @@ from rich.text          import Text
 from sys                import stdin
 from typing             import Annotated
 
-from tidemark.cli.login          import logging_in
-from tidemark.cli.plans          import Planned
-from tidemark.cli.screen         import screen
-from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.exceptions  import Unreferenced
-from tidemark.gauges.frames      import KEY
-from tidemark.gauges.ranges      import Range
-from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
-from tidemark.geodesy.coast      import Coastline
-from tidemark.geodesy.exceptions import Unverified
-from tidemark.geodesy.geoid      import GeoidGrid
-from tidemark.geodesy.motion     import MidasTable
-from tidemark.identity.logs      import pool
-from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
-from tidemark.identity.terminal  import relative
-from tidemark.pipeline.config    import Level, Variant
-from tidemark.services.schemas   import Fetched
-from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Release, Seeded
-from tidemark.storage.store      import Source, Store
-from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.origins       import Origins
-from tidemark.swot.samples       import Samples
-from tidemark.swot.schemas       import Listing, Subset
+from tidemark.analysis.geodesy.coast      import Coastline
+from tidemark.analysis.geodesy.exceptions import Unverified
+from tidemark.analysis.geodesy.geoid      import GeoidGrid
+from tidemark.analysis.geodesy.motion     import MidasTable
+from tidemark.analysis.pipeline.config    import Level, Variant
+from tidemark.site.identity.logs          import pool
+from tidemark.site.identity.terminal      import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented
+from tidemark.site.identity.terminal      import indented, relative
+from tidemark.sources.credentials.logins  import AvisoLogin, EarthdataLogin
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.exceptions   import Unreferenced
+from tidemark.sources.gauges.frames       import KEY
+from tidemark.sources.gauges.ranges       import Range
+from tidemark.sources.gauges.series       import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
+from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.storage.exceptions  import Unseeded
+from tidemark.sources.storage.releases    import Release, Seeded
+from tidemark.sources.storage.store       import Source, Store
+from tidemark.sources.swot.aviso          import AvisoPass, AvisoSubset, tracks
+from tidemark.sources.swot.origins        import Origins
+from tidemark.sources.swot.samples        import Samples
+from tidemark.sources.swot.schemas        import Listing, Subset
+from tidemark.tooling.cli.login           import logging_in
+from tidemark.tooling.cli.plans           import Planned
+from tidemark.tooling.cli.screen          import screen
 
 ASKED_FROM = 1
 """

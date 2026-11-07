@@ -14,14 +14,14 @@ from pathlib            import Path
 from re                 import findall, fullmatch, search
 from urllib.parse       import urljoin
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.docs.captions      import Caption
-from tidemark.identity.schemas   import DIGITS, Palette
-from tidemark.identity.values    import Faces
-from tidemark.repo.checks        import Check
-from tidemark.repo.schemas       import Citation, Finding, Parity
-from tidemark.storage.releases   import Pack, Release
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.site.citations.schemas   import Bibliography
+from tidemark.site.docs.captions       import Caption
+from tidemark.site.identity.schemas    import DIGITS, Palette
+from tidemark.site.identity.values     import Faces
+from tidemark.sources.storage.releases import Pack, Release
+from tidemark.tooling.repo.checks      import Check
+from tidemark.tooling.repo.schemas     import Citation, Finding, Parity
 
 
 class LockCheck(Check):
@@ -265,7 +265,7 @@ class ParityCheck(Check):
 
         return [
             Parity(
-                label = f"src/tidemark/identity/values.py Faces {kind} package ↔ "
+                label = f"src/tidemark/site/identity/values.py Faces {kind} package ↔ "
                 "docs/package.json",
                 left    = face.package,
                 right   = face.package if face.package in pinned else "no such package",

@@ -10,9 +10,9 @@ from pandera.errors import SchemaError
 from polars         import DataFrame, Float64, lit
 from pytest         import approx, mark, param, raises
 
-from tidemark.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
-from tidemark.swot.frames     import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema
-from tidemark.swot.frames     import SampleSchema, TrackSchema
+from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
+from tidemark.sources.swot.frames      import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema
+from tidemark.sources.swot.frames      import SampleSchema, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())

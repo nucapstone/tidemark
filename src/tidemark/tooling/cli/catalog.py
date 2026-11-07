@@ -8,13 +8,13 @@ this command.
 from functools import partial
 from pydantic  import ValidationError
 
-from tidemark.cli.fetch           import seeding
-from tidemark.cli.screen          import screen
-from tidemark.gauges.catalog      import Catalog
-from tidemark.gauges.responses    import Responses
-from tidemark.identity.terminal   import Guide, Unit
-from tidemark.services.exceptions import Unrecorded
-from tidemark.swot.origins        import Origins
+from tidemark.site.identity.terminal      import Guide, Unit
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.responses    import Responses
+from tidemark.sources.services.exceptions import Unrecorded
+from tidemark.sources.swot.origins        import Origins
+from tidemark.tooling.cli.fetch           import seeding
+from tidemark.tooling.cli.screen          import screen
 
 
 def catalog(*, check: bool = False) -> int:
@@ -39,8 +39,8 @@ def catalog(*, check: bool = False) -> int:
     how many each service supplied.
 
     A rebuild records each service's answers under `data/gauges/catalog/`
-    and writes the answers it recorded and the release they ship in to
-    `parts.json` beside the schedule's and the example pass's. It stops
+    and writes the answers it recorded and the release they ship in to the
+    `parts.json` holding the schedule's and the example pass's. It stops
     first where that release is already published, naming the `mise run
     bump` moving past it, as `tidemark schedule` does.
 

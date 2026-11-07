@@ -11,18 +11,18 @@ from pydantic      import BaseModel
 from pytest        import fixture, mark, param
 from re            import MULTILINE, findall
 
-from tidemark.docs.holdings import Holdings
-from tidemark.docs.outputs  import Table
-from tidemark.docs.records  import Attribute, Columns, Identity, Record, Records
-from tidemark.gauges        import schemas
-from tidemark.gauges.frames import StationSchema, TableSchema
-from tidemark.swot          import aviso, schemas as swot
-from tidemark.swot.frames   import TrackSchema
-from tidemark.swot.schemas  import Granule, OpendapPass
+from tidemark.site.docs.holdings    import Holdings
+from tidemark.site.docs.outputs     import Table
+from tidemark.site.docs.records     import Attribute, Columns, Identity, Record, Records
+from tidemark.sources.gauges        import schemas
+from tidemark.sources.gauges.frames import StationSchema, TableSchema
+from tidemark.sources.swot          import aviso, schemas as swot
+from tidemark.sources.swot.frames   import TrackSchema
+from tidemark.sources.swot.schemas  import Granule, OpendapPass
 
-# `RECORDS` holds every record `tidemark.gauges.schemas` and `tidemark.swot.schemas`
-# declare, the base records and the requests a SWOT fetch builds rather than reads
-# among them.
+# `RECORDS` holds every record `tidemark.sources.gauges.schemas` and
+# `tidemark.sources.swot.schemas` declare, the base records and the requests a SWOT
+# fetch builds rather than reads among them.
 RECORDS = [
     model
     for module in (schemas, swot)

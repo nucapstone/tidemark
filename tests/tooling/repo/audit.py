@@ -10,11 +10,11 @@ from inspect        import isabstract
 from pkgutil        import iter_modules
 from pytest         import MonkeyPatch
 
-from tidemark              import repo
-from tidemark.repo.audit   import Audit
-from tidemark.repo.checks  import Check
-from tidemark.repo.emblems import EmblemCheck
-from tidemark.repo.labels  import LabelCheck
+from tidemark.tooling              import repo
+from tidemark.tooling.repo.audit   import Audit
+from tidemark.tooling.repo.checks  import Check
+from tidemark.tooling.repo.emblems import EmblemCheck
+from tidemark.tooling.repo.labels  import LabelCheck
 
 
 def test_the_audit_gathers_each_finding_in_the_order_its_checks_run(
@@ -51,13 +51,15 @@ def test_the_audit_hands_each_check_its_one_tree(monkeypatch: MonkeyPatch):
 def test_the_audit_runs_every_check_the_package_declares():
     """
     Asserts that the audit lists every concrete check a module under
-    `tidemark.repo` declares at any depth beneath `Check`, with each of
-    those modules imported first.
+    `tidemark.tooling.repo` declares at any depth beneath `Check`, with each
+    of those modules imported first.
     """
-    for module in iter_modules(repo.__path__, "tidemark.repo."):
+    for module in iter_modules(repo.__path__, "tidemark.tooling.repo."):
         import_module(module.name)
 
     assert set(Audit.checks) == {
         check for check in descendants(Check)
-        if not isabstract(check) and check.__module__.startswith("tidemark.repo.")
+        if not isabstract(check) and check.__module__.startswith(
+            "tidemark.tooling.repo."
+        )
     }

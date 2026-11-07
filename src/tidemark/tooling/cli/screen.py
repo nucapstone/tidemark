@@ -3,9 +3,9 @@ Opens the `Screen` every subcommand prints through, over the two consoles
 the app carries for the command running now.
 """
 
-from tidemark.cli               import app, terminal
-from tidemark.identity.logs     import route
-from tidemark.identity.terminal import Screen
+from tidemark.site.identity.logs     import route
+from tidemark.site.identity.terminal import Screen
+from tidemark.tooling.cli            import app, terminal
 
 
 def screen(verbose: bool = False) -> Screen:
