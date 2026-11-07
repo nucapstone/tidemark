@@ -4,7 +4,7 @@ description : Use mise to install the tools that `.mise/config.toml` pins, all o
 inputs:
   caches:
     default     : ''
-    description : The package caches to restore, which is `bun` alone, holding the packages Bun downloaded, or nothing for a job that installs nothing through Bun. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
+    description : The caches to restore, from `bun`, holding the packages Bun downloaded, and `chromium`, holding the headless shell Playwright installs, or nothing for a job that reads neither. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
 
   save:
     default     : 'false'
@@ -67,3 +67,26 @@ runs:
         key          : ${{ steps.entry.outputs.key }}
         path         : ${{ steps.entry.outputs.path }}
         restore-keys : ${{ steps.entry.outputs.fallback }}
+
+    - name  : Build the key of Chromium's cache
+      id    : chromium
+      if    : ${{ contains(inputs.caches, 'chromium') }}
+      shell : bash
+      run   : |
+        version=$(jq --raw-output '.devDependencies["@playwright/test"]' docs/package.json)
+        [[ "$version" != null ]] || { echo "::error::docs/package.json pins no @playwright/test, and the cache key is built from that pin"; exit 1; }
+        echo "key=chromium-$RUNNER_OS-$version" >> "$GITHUB_OUTPUT"
+
+    - name : Restore Chromium's cache
+      if   : ${{ steps.chromium.outputs.key != '' && inputs.save != 'true' }}
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key  : ${{ steps.chromium.outputs.key }}
+        path : .cache/playwright
+
+    - name : Restore Chromium's cache and save it at the end of the job
+      if   : ${{ steps.chromium.outputs.key != '' && inputs.save == 'true' }}
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key  : ${{ steps.chromium.outputs.key }}
+        path : .cache/playwright
