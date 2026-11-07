@@ -20,7 +20,7 @@ from compression.zstd   import ZstdFile
 from concurrent.futures import Executor, Future
 from contextlib         import suppress
 from datetime           import datetime
-from functools          import cache, partial
+from functools          import cache, cached_property, partial
 from io                 import BytesIO
 from netCDF4            import Dataset as File
 from numpy              import asarray, full_like, nan, ndarray
@@ -39,6 +39,7 @@ from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
+from tidemark.citations.licenses import DataSource, Licensing
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.geodesy.coast      import Coastline
@@ -469,44 +470,14 @@ class AvisoSubset(Parts):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("aviso2024", "osm2026"),
-        cut   = (
-            "Tidemark modified the data this tar holds from the product, so each "
-            "part is a Value-Added Product rather than a copy. `tidemark fetch swot "
-            "l3` cut each part through AVISO's DAP2 service to the lines and the "
-            "pixels of one pass within reach of a gauge, the variables Tidemark keeps, "
-            "and four of the file's global attributes. `tidemark pack` "
-            "then added four variables to each part. `correction` sums `mss`, "
-            "`ocean_tide`, `dac`, and `internal_tide`. `height` adds "
-            "`ssha_unfiltered` to `correction`. `gauge_distance` holds each sample's "
-            "distance to the nearest gauge. `coastline_distance` holds each sample's "
-            "distance to the OpenStreetMap coastline. It also added global attributes "
-            "naming these modifications, the producer, the license, and the digest of "
-            "that coastline."
-        ),
-        producer = (
-            "The product is produced by AVISO/DUACS and licensed by CNES under the "
-            "AVISO License, and nothing here implies that CNES or AVISO endorses "
-            "Tidemark."
-        ),
-        quoted = (
-            "You must not Share the Licensed Material, in its original, unmodified "
-            "form, through any operational platform intended for onward mass "
-            "distribution — including but not limited to a web portal, public API, "
-            "or cloud data infrastructure — without prior written authorization "
-            "from CNES.",
-        ),
-        source = "SWOT Level 3 at AVISO",
-        terms  =
-            "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf"
+        cut = (
+            "`tidemark fetch swot l3` cut each part through AVISO's DAP2 service, and "
+            "`tidemark pack` added to it, as the notice below states."
+        )
     )
     """
-    The four items §3.1 of the AVISO License asks a share to carry, meaning
-    the producer and CNES as the Licensor, the citation with its DOI, the
-    license, and the statement that the data were modified, which the
-    product's entry in `docs/references.bib` words, beside §3.2 quoted
-    unmodified, the condition §2.5 asks a share of the original product to
-    pass on.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
@@ -530,13 +501,21 @@ class AvisoSubset(Parts):
     describes in Issue 3.2.
     """
 
+    @cached_property
+    def declared(self) -> DataSource:
+        """
+        Reads the product's entry in `licenses.toml`, whose modifications,
+        producer, and terms each part states.
+        """
+        return Licensing.shipped().sources["aviso2024"]
+
     def addition(self, coastline: Coastline, path: Path) -> Dataset:
         """
-        Works out each variable `added` names from the part at `path`, as
-        64-bit floats in meters, beside global attributes stating `credit`'s
-        statement of what changed, its producer, its license, and the digest
-        of `coastline`. It carries no time, so the same part and the same
-        coastline work out the same values.
+        Works out each variable `added` names from the part at `path`,
+        as 64-bit floats in meters, beside global attributes stating what
+        `declared` holds of what changed, the producer, the license, and the
+        digest of `coastline`. It carries no time, so the same part and the
+        same coastline work out the same values.
 
         Returns:
             The variables, on the part's lines and pixels.
@@ -579,9 +558,9 @@ class AvisoSubset(Parts):
             },
             attrs = {
                 "coastline_digest" : Fingerprint.digest(coastline.held()),
-                "history"          : self.credit.cut,
-                "license"          : self.credit.terms,
-                "source"           : self.credit.producer
+                "history"          : self.declared.modified,
+                "license"          : self.declared.terms,
+                "source"           : self.declared.producer
             }
         )
 
@@ -704,20 +683,21 @@ class AvisoSubset(Parts):
         """
         Lists each part the directory holds that `derived` has yet to add
         to from `coastline`, which lacks what `added` names, read another
-        coastline, or states another wording of `credit`.
+        coastline, or states another wording of what `declared` modified.
         """
         digest = Fingerprint.digest(coastline.held())
 
         def stale(path: Path) -> bool:
             """
             Reads whether the part at `path` lacks what `added` names, read
-            another coastline, or states another wording of `credit`.
+            another coastline, or states another wording of what `declared`
+            modified.
             """
             with self.opened(path) as part:
                 return (
                     self.plain(part)
                     or part.coastline_digest != digest
-                    or part.history          != self.credit.cut
+                    or part.history          != self.declared.modified
                 )
 
         return [path for path in self.passes if stale(path)]

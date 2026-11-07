@@ -9,9 +9,11 @@ on:
       - .github/CONTRIBUTING.md
       - .github/README.md
       - .github/actions/provision/**
+      - .github/workflows/pages.yml
       - .github/workflows/site.yml
       - .mise/config.toml
       - .mise/mise.lock
+      - .mise/tasks/gha/roll.py
       - .mise/tasks/site/**
       - docs/**
       - src/tidemark/identity/fonts/**
@@ -35,6 +37,9 @@ jobs:
 
       matrix:
         include:
+          - command : mise run repo:audit
+            name    : 🦈 Audit
+            tools   : &package-tools python uv
           - command : mise run site:build
             name    : 🪚 Build
           - command : mise run site:lint
@@ -63,7 +68,7 @@ jobs:
 
       - name : Provision the tools and caches the job reads
         uses : $/.github/actions/provision
-        with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
+        with : { caches: "${{ !matrix.tools && env.CACHES || '' }}", tools: "${{ matrix.tools || env.TOOLS }}" }
 
       - name : ${{ matrix.command }}
         run  : ${{ matrix.command }}
@@ -86,7 +91,7 @@ jobs:
 
       - name : Provision the tools the summary reads
         uses : $/.github/actions/provision
-        with : { tools: python uv }
+        with : { tools: *package-tools }
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }

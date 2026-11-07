@@ -14,7 +14,7 @@ The Expert file takes every pass, from the first the archive holds to the newest
 | Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 50 km | *About 3.7 MB* |
 | Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 50 km | *About 2.2 MB* |
 
-The passes up to 2023-07-10 follow the daily orbit SWOT flew in its first months, only one of whose tracks reaches the gauges, and those from 2023-07-28 on follow the 21-day orbit [The Satellite’s Reading](../studies/satellite.md) describes. Each orbit numbers its passes on its own scheme, so a pass number names a track only beside its orbit, and the mission's user handbook tells the two apart by cycle, the 21-day orbit running from cycle 1 to 399 and the daily orbit from 400 to 578.
+The passes up to 2023-07-10 follow the daily orbit SWOT flew in its first months, only one of whose tracks reaches the gauges, and those from 2023-07-28 on follow the 21-day orbit [The Satellite’s Reading](../studies/satellite.md#against-the-gauges) describes. Each orbit numbers its passes on its own scheme, so a pass number names a track only beside its orbit, and the mission's user handbook tells the two apart by cycle, the 21-day orbit running from cycle 1 to 399 and the daily orbit from 400 to 578.
 
 ### One File per Pass
 
@@ -156,6 +156,12 @@ Each Level 2 height's quality flag is a set of bits naming what lowered the qual
 | `time` | *The instant the sample was measured at, in UTC* |
 
 <!-- /tidemark-tables-passes -->
+
+<!-- tidemark-offer -->
+
+The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
+
+<!-- /tidemark-offer -->
 
 ## Level 3's Differences
 

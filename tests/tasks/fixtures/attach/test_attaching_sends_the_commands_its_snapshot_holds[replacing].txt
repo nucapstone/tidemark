@@ -4,6 +4,7 @@ git fetch --quiet origin main
 git rev-parse origin/main
 gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
+mise run data:catalog -- --check
 mise run data:fetch:coast
 mise run data:fetch:gauges
 mise run data:fetch:geoid
@@ -19,6 +20,9 @@ gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status s
 gh run download 41 --dir landing --name github-pages
 gh release delete-asset 0.4.0 site.tar --yes
 gh release upload 0.4.0 landing/site.tar
+gh release delete-asset 0.4.0 NOTICE.md --yes
+gh release upload 0.4.0 data/packs/NOTICE.md
+gh release upload 0.4.0 data/packs/catalog.tar.zst
 gh release upload 0.4.0 data/packs/coast.tar.zst
 gh release delete-asset 0.4.0 erddap.tar.zst --yes
 gh release upload 0.4.0 data/packs/erddap.tar.zst
@@ -34,6 +38,9 @@ gh release upload 0.4.0 data/packs/swot-unsmoothed.tar.zst.2
 gh release upload 0.4.0 data/packs/usgs.tar.zst
 deleted site.tar from 0.4.0
 attached site.tar to 0.4.0
+deleted NOTICE.md from 0.4.0
+attached NOTICE.md to 0.4.0
+attached catalog.tar.zst to 0.4.0
 attached coast.tar.zst to 0.4.0
 kept coops.tar.zst on 0.4.0
 deleted erddap.tar.zst from 0.4.0

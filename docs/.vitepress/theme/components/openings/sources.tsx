@@ -28,10 +28,10 @@ const SOURCES = tv({
 
 /**
  * A way into each page that takes one source in full, other than the page it is
- * drawn under, numbered as the drawing and the table number them, so a reader
- * who has met the figure already knows what each number stands for. The ways
- * stand in a navigation landmark of their own, since a page closes on them past
- * its main one.
+ * drawn under, numbered in the order the faders stand and the table numbers
+ * them, so a reader who has met either already knows what each stands for. The
+ * ways stand in a navigation landmark of their own, since a page closes on them
+ * past its main one.
  */
 export function sources(at?: string): VNode {
   return (

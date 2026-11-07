@@ -37,8 +37,16 @@ class Lineal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     release: str | None
     """
-    The release whose tars carry those parts, as `parts.json` records it for
-    that subcommand, `None` for a subcommand it records nothing for.
+    The release whose tars carry those parts or those answers, as
+    `parts.json` records it for that subcommand, `None` for a subcommand it
+    records nothing for.
+    """
+
+    responses: int
+    """
+    How many service answers that subcommand recorded, as `parts.json` names
+    them beside the index filing them, none for a subcommand recording no
+    answer.
     """
 
     steps: list[str]
@@ -67,16 +75,13 @@ class Lineal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             parts   = frozendict(
                 {
                     folder: len(fingerprint.digests)
-                    for folder, fingerprint in getattr(
-                        recorded,
-                        document.command,
-                        {}
-                    ).items()
+                    for folder, fingerprint in recorded.parts(document.command).items()
                 }
             ),
-            release = recorded.releases.get(document.command),
-            steps   = sorted({node.name for node in upstream} & set(graph.declared)),
-            tables  = [
+            release   = recorded.releases.get(document.command),
+            responses = recorded.responses(document.command),
+            steps     = sorted({node.name for node in upstream} & set(graph.declared)),
+            tables    = [
                 table.relative_to(Store.repository()).as_posix()
                 for table in document.tables
             ]

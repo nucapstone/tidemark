@@ -1676,32 +1676,17 @@ class Subset(Parts):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("swot2025",),
-        cut   = (
+        cut = (
             "This tar holds the part Tidemark's fetch kept of each pass of one file "
             "of the product, the lines and the pixels within reach of a gauge of the "
             "variables Tidemark's tables read, as `tidemark fetch swot` requested "
             "them from PO.DAAC's OPeNDAP service or cut them from the whole pass "
             "PO.DAAC's archive serves."
-        ),
-        producer = (
-            "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and "
-            "the UK Space Agency, and distributed through NASA's Physical "
-            "Oceanography Distributed Active Archive Center (PO.DAAC)."
-        ),
-        quoted = (
-            "Unless the content is marked with a use restriction or license, data "
-            "provided from a NASA-led mission are licensed as Creative Commons Zero "
-            "(CC0). While there are no restrictions on the use of these data, data "
-            "users are very strongly urged to cite the data used in their work "
-            "products.",
-        ),
-        source = "SWOT Level 2 at PO.DAAC",
-        terms  = "https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy"
+        )
     )
     """
-    NASA's data use policy beside the product's entry in
-    `docs/references.bib`.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     level: ClassVar[Level] = Level.L2

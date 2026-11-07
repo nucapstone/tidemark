@@ -1105,19 +1105,21 @@ def test_a_part_states_its_modifications_producer_and_license(
     """
     Asserts that a part names the statement of its modifications, its
     producer, its license, and its coastline in global attributes, and that
-    the statement names each variable added, the credit reading the same.
+    the statement names each variable added, the declaration reading the
+    same.
     """
-    AvisoSubset(reach=reach).derived(shore, derivable)
-    credit = AvisoSubset.credit
+    subset = AvisoSubset(reach=reach)
+    subset.derived(shore, derivable)
+    declared = subset.declared
 
     with File(derivable) as part:
-        assert part.history == credit.cut
-        assert part.license == credit.terms
-        assert part.source == credit.producer
+        assert part.history == declared.modified
+        assert part.license == declared.terms
+        assert part.source == declared.producer
         assert part.coastline_digest == Fingerprint.digest(shore.held())
 
     for name in AvisoSubset.added:
-        assert f"`{name}`" in credit.cut
+        assert f"`{name}`" in declared.modified
 
 
 @mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
@@ -1294,15 +1296,16 @@ def test_a_part_gains_each_samples_distance_to_the_gauge_and_the_coast(
     assert isnan(coast[~within]).all()
 
 
-def test_a_part_stating_another_wording_of_the_credit_is_added_to_again(
+def test_a_part_stating_another_wording_of_the_modifications_is_added_to_again(
     data        : Store,
     monkeypatch : MonkeyPatch,
     reach       : Reach
 ):
     """
-    Asserts that a part whose `history` reads otherwise than the credit's
-    statement is listed to add to, and takes the credit's statement once
-    added to again, so a tar's parts and its `CREDITS.md` read the same.
+    Asserts that a part whose `history` reads otherwise than the statement
+    `licenses.toml` declares is listed to add to, and takes that statement
+    once added to again, so a tar's parts and its `CREDITS.md` read the
+    same.
     """
     subset = AvisoSubset(reach=reach)
     subset.prepare()
@@ -1310,14 +1313,18 @@ def test_a_part_stating_another_wording_of_the_credit_is_added_to_again(
     coastline = coasted()
     subset.derived(coastline, part)
 
-    credit = subset.credit.model_copy(update={"cut": "Another wording."})
-    monkeypatch.setattr(AvisoSubset, "credit", credit)
+    monkeypatch.setattr(
+        AvisoSubset,
+        "declared",
+        subset.declared.model_copy(update={"modified": "Another wording."})
+    )
+    reworded = AvisoSubset(reach=reach)
 
-    assert subset.underived(coastline) == [part]
+    assert reworded.underived(coastline) == [part]
 
-    subset.derived(coastline, part)
+    reworded.derived(coastline, part)
 
-    assert subset.underived(coastline) == []
+    assert reworded.underived(coastline) == []
 
     with File(part) as read:
         assert read.history == "Another wording."

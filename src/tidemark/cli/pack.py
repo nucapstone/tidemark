@@ -10,10 +10,12 @@ from collections.abc import Iterable, Sequence
 from pathlib         import Path
 from shutil          import rmtree
 
+from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
 from tidemark.cli.fetch          import published
 from tidemark.cli.screen         import screen
 from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.responses   import Responses
 from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.coast      import Coastline
 from tidemark.geodesy.geoid      import GeoidGrid
@@ -21,7 +23,7 @@ from tidemark.geodesy.motion     import MidasTable
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Failure, Guide, Item, Screen, Sheet, documented, relative
 from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Pack, Packed
+from tidemark.storage.releases   import Pack, Packed, Release
 from tidemark.storage.store      import Store
 from tidemark.swot.aviso         import AvisoSubset
 from tidemark.swot.schemas       import Subset
@@ -34,6 +36,7 @@ type Holder = (
     | UsgsSeries
     | GeoidGrid
     | MidasTable
+    | Responses
     | Subset
     | AvisoSubset
 )
@@ -42,12 +45,14 @@ type Holder = (
 def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
     Groups every record whose files a tar packs under the tar's `Pack`, in
-    the order `Pack` declares them, meaning the OpenStreetMap coastline,
-    each gauge's series, the GEOID18 grid, NGL's table, the fetch of each
-    SWOT Level 2 file `Subset.packs` names a tar for, and the fetch of the
-    Level 3 file, around every gauge `catalog` holds.
+    the order `Pack` declares them, meaning the station catalog's recorded
+    service answers, the OpenStreetMap coastline, each gauge's series,
+    the GEOID18 grid, NGL's table, the fetch of each SWOT Level 2 file
+    `Subset.packs` names a tar for, and the fetch of the Level 3 file,
+    around every gauge `catalog` holds.
     """
     held = [
+        Responses(),
         Coastline.over(catalog),
         *catalog.series(),
         GeoidGrid(),
@@ -116,6 +121,9 @@ def pack(*, release: str | None = None) -> int:
     SWOT file, in `data/packs/`, each file under its path below `data/`, in
     the order of those paths and with no time, owner, or group of its own:
 
+    - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS
+      gave the last rebuild of the station catalog, beside their manifest
+      and their index, from which `tidemark catalog --check` rebuilds it
     - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its
       manifest
     - `coops.tar.zst`, every NOAA station's manifest, months, and recorded
@@ -147,10 +155,12 @@ def pack(*, release: str | None = None) -> int:
     - `coastline_distance`, each sample's distance to the OpenStreetMap
       coastline, for each sample within reach of a gauge
 
-    Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy
-    shared onward to carry, which no seed moves into `data/`. A tar reaching
-    the 2 GiB GitHub allows a release file is written across numbered
-    pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
+    Each tar opens on `CREDITS.md`, the notice of every source and license
+    `licenses.toml` names it under, which no seed moves into `data/`, and
+    `NOTICE.md` beside the tars holds the notice of every source whose
+    terms are established and of every license. A tar reaching the 2
+    GiB GitHub allows a release file is written across numbered pieces,
+    `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Beside each tar it writes the record of what the tar was packed from,
     such as `coops.json`, meaning the fingerprint of each record whose files
@@ -159,18 +169,21 @@ def pack(*, release: str | None = None) -> int:
     pack and whose files are whole is kept as it stands, and every other tar
     is written again.
 
-    Where any gauge, the grid, the table, or a SWOT file holds no file under
-    `data/` beyond its `manifest.json` and `revisions.json`, it prints a
-    failure line for each, naming its directory and the fetch that fills
-    it, and exits 1 writing no tar. Otherwise it keeps each tar whose
-    record reads the same beside that record, removes every other file in
-    `data/packs/`, such as a piece past a count that shrank, then draws a
-    bar with no count while each other tar is written, and closes on the
-    folder it packed into beside the time the command took, over a ledger
-    naming each tar, how many files it holds, and its size in bytes, beside
-    how many pieces it takes where it takes more than one and `kept` where
-    it kept the tar. Should the Level 3 tar, read back, hold a part lacking
-    what the pipeline adds, it prints a failure line for each and exits 1.
+    Where the catalog's answers, any gauge, the grid, the table, or a
+    SWOT file holds no file under `data/` beyond its `manifest.json`
+    and `revisions.json`, it prints a failure line for each, naming its
+    directory and the fetch that fills it, and exits 1 writing no tar. A tar
+    falling under no source in `licenses.toml`, or holding a source whose
+    terms it does not list, prints a failure line and exits 1 the same way.
+    Otherwise it keeps each tar whose record reads the same beside that
+    record, removes every other file in `data/packs/`, such as a piece past
+    a count that shrank, then draws a bar with no count while each other tar
+    is written, and closes on the folder it packed into beside the time the
+    command took, over a ledger naming each tar, how many files it holds,
+    and its size in bytes, beside how many pieces it takes where it takes
+    more than one and `kept` where it kept the tar. Should the Level 3
+    tar, read back, hold a part lacking what the pipeline adds, it prints a
+    failure line for each and exits 1.
 
     Under `--release`, it packs nothing under `data/packs/`,
     and instead writes the Level 3 tar that release carries into
@@ -224,6 +237,33 @@ def pack(*, release: str | None = None) -> int:
         )
         return 1
 
+    licensing = Licensing.shipped()
+
+    if failures := [
+        *(
+            Failure(
+                item    = each.asset,
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = "falls under no source",
+                remedy  = f"list its source in {Licensing.file}"
+            )
+            for each in held
+            if not licensing.holding(each.asset)
+        ),
+        *(
+            Failure(
+                item    = each.asset,
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = f"holds {', '.join(names)}, whose terms are not listed",
+                remedy  = f"list the terms in {Licensing.file}"
+            )
+            for each in held
+            if (names := licensing.refused(each.asset))
+        )
+    ]:
+        shown.errors.print(*failures)
+        return 1
+
     coastline = Coastline.over(catalog)
     level3    = AvisoSubset.over(catalog)
 
@@ -234,7 +274,7 @@ def pack(*, release: str | None = None) -> int:
     bibliography = Bibliography.shipped()
     packed       = {
         each: Packed(
-            credits      = records[0].credit.text(bibliography),
+            credits      = records[0].credit.text(each.asset, bibliography, licensing),
             fingerprints = {
                 str(record.directory.relative_to(store.root)): record.fingerprint
                 for record in records
@@ -248,7 +288,10 @@ def pack(*, release: str | None = None) -> int:
         if (paths := record.kept(store.packs, each))
     }
 
-    keeping = {*[*paths, store.packs / each.packed] for each, paths in kept.items()}
+    notice  = store.packs / Release.notice
+    keeping = {
+        *[*paths, store.packs / each.packed] for each, paths in kept.items()
+    } | {notice}
     for path in {*store.packs.glob("*")} - keeping:
         path.unlink()
 
@@ -278,6 +321,8 @@ def pack(*, release: str | None = None) -> int:
                 paths = paths
             )
         )
+
+    notice.write_text(licensing.notice(bibliography), encoding="utf-8")
 
     shown.closed(
         guide = Guide(read="data/#the-weekly-release"),
@@ -331,7 +376,11 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
 
             paths = each.write(
                 files,
-                credits   = subset.credit.text(Bibliography.shipped()),
+                credits = subset.credit.text(
+                    each.asset,
+                    Bibliography.shipped(),
+                    Licensing.shipped()
+                ),
                 directory = cache / release.tag,
                 root      = staged
             )

@@ -8,8 +8,7 @@ surface heights against the water levels Maine's tide gauges record.
 │              result, beside computed where the most recent run computed it   │
 │              and kept where that run left it as kept.                        │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
-│              CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │
-│              Data API.                                                       │
+│              CO-OPS metadata API, and the USGS Water Data API.               │
 │ cite         Prints the footnote definition citing each study or data        │
 │              product named by its key in docs/references.bib, in the form    │
 │              .github/CONTRIBUTING.md → Citing a Study sets out for its kind. │

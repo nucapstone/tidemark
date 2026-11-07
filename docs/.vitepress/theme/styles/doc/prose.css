@@ -164,12 +164,4 @@ svg title { display: none; }
 
     > clipPath > rect { rx: 0; }
   }
-
-  /* A number grows about its own center on a phone, where the plate shrinks it past reading. */
-  .tm-pip-face {
-    transform-box    : fill-box;
-    transform-origin : center;
-
-    @media (width < 40rem) { scale: var(--tm-scale-180); }
-  }
 }

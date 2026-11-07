@@ -77,8 +77,8 @@ const strip = heroStrip()
  * data cards, and the team below it stand in, its tiles five abreast where the
  * window has room for them and the three lengths above the pass's two where it
  * runs narrower. While a reader points at an entry, every mark the key names
- * but that entry's dims, as the error frames' focus dims, and the water, the
- * datum, and the dock stand as they are.
+ * but that entry's dims, as the catalog's map dims a gauge, and the water,
+ * the datum, and the dock stand as they are.
  */
 const PARTS = tv({
   slots: {

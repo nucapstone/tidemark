@@ -1959,9 +1959,17 @@ def test_fetching_under_release_seeds_from_that_release_alone(
         expert.name: Fingerprint.digest(expert)
     }
     Origins(
+        catalog = frozendict(
+            {
+                "catalog": Fingerprint(
+                    digests  = frozendict({"unseeded": "0" * 64}),
+                    manifest = None
+                )
+            }
+        ),
         schedule = frozendict(
             {
-                Origins.folder(subsets[0]): Fingerprint(
+                Origins.folder("schedule", subsets[0]): Fingerprint(
                     digests  = frozendict(recorded_digests),
                     manifest = None
                 )
@@ -2010,7 +2018,7 @@ def test_fetching_under_a_release_whose_tar_fails_exits_1_over_another_manifest(
     Origins(
         schedule = frozendict(
             {
-                Origins.folder(expert): Fingerprint(
+                Origins.folder("schedule", expert): Fingerprint(
                     digests  = frozendict({"absent.nc": "0" * 64}),
                     manifest = None
                 )
@@ -2054,7 +2062,7 @@ def test_fetching_under_a_release_whose_tar_holds_no_manifest_moves_nothing(
     Origins(
         schedule = frozendict(
             {
-                Origins.folder(expert): Fingerprint(
+                Origins.folder("schedule", expert): Fingerprint(
                     digests  = frozendict({"absent.nc": "0" * 64}),
                     manifest = None
                 )
@@ -2100,7 +2108,7 @@ def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
     Origins(
         schedule = frozendict(
             {
-                Origins.folder(expert): Fingerprint(
+                Origins.folder("schedule", expert): Fingerprint(
                     digests  = frozendict({"absent.nc": "0" * 64}),
                     manifest = None
                 )

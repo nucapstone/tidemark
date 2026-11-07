@@ -1,6 +1,161 @@
 {
+    "catalog"  : {
+        "catalog": {
+            "manifest":
+                "{\n  \"hosts\": [\n    \"api.tidesandcurrents.noaa.gov\",\n    \"api.waterdata.usgs.gov\",\n    \"data.neracoos.org\",\n    \"geodesy.noaa.gov\",\n    \"tidesandcurrents.noaa.gov\",\n    \"vdatum.noaa.gov\"\n  ]\n}",
+
+            "digests": {
+                "09125748f0eb755f38018039955d7fc2524039a3ae4af8e152aea04b9487a980":
+                    "3c967d8fda80cc6d1f5cd4bbe7acdbdeb69d5a283d21b0d88d210955fc05cc23",
+
+                "0aa519f7928185686ebf6c7ec12b4454b04d501eecfae69b1400696aa18645b5":
+                    "6013e5ae4bc31b70dd5eb2575d1b109a8fc5c70f4765cea45cf530aaa985b6bd",
+
+                "0dd886b4bff43d85cfca5ee0d219a221106259cebc1e27ebcbc85a34fa57e51e":
+                    "98e5d06368dfe1f8a588b1e54b85563f3790de9d25d6f543942234f44538f20e",
+
+                "13269553aaa804a8fe33a96575a6468ce3b08a2fad503af32054bbb423bc1ca3":
+                    "e6e427e630eeaff7f1e175fc817d25ee3e93043e57bf8a4f78b6af14b81e26cd",
+
+                "1c5ba013831166f74b8cdc942908a197f02f42cda055b30a84fea2200ce4897c":
+                    "6299a15aa461859c7a070395bb9c583590ed32addf026e94c1c27ab99fed1408",
+
+                "2ce9b8c99482e552d26c40fa05c35d266e5e412f09b96cfe23a0dc55acae0f00":
+                    "1378262194e52648311b2846c6357e080de1477c249c6553474cbe1d9eba5657",
+
+                "33390632d78286a258ed2130b8ea6011ce17533adbaa00b9889040ba15928e4b":
+                    "b8cf6898ee59bb2d62629eb9acc49b89bf088748d1e020c71c60856ec7c712c6",
+
+                "3c213437f9841c701b241d0eb8884f1eb181eb92ba6058c7930b987ac8da30ed":
+                    "d4cd6c6ba7309512ed5fc3af7e4c18d376facabe85100ba48b55a4838d5ed810",
+
+                "48c3f0a7648de61860281b61398f64d2f95196021ffe48101e637b959f72787e":
+                    "748429cfbfedf75f12502f55281784ffa2bd2d8e699190777f2010176214e7dc",
+
+                "4f87f0ef21e59c446ad4edf8ac56ff2baa1c29ea0303ed977fc93930cf55097e":
+                    "82e1030cf9548822fe918a9b6a6481b6f01f6d14e804c23dc00829ef64153cb4",
+
+                "50762dd5226e66d42e921b0f4bf8d52b39440e66ea197a9185a6cdc87e690154":
+                    "1c956eaee4507bdef50d714689bfded916f031e6e4577032a4f1493469ca7666",
+
+                "531bff658d036412ebffe65e32abc4936f039a7f52ae3a948d2a37e6f08affe3":
+                    "72ddc27ba62696606b072811fe1a59c3b97c07141dd00c9cc96e7d10512ac7a4",
+
+                "5a272e7fc1c5e83ecea1e39aac071feee47b71d82dec92d7da4e560dbe791131":
+                    "51b9ab6b6557c97aab50634c49e99316262451df38579c60cda98ca41cfbc47b",
+
+                "5f2451a54375db46dbf540935546d26cd9f792e3cb2892ddcd073fab487ba65b":
+                    "61f8d2a0490bbebe4b5b4277d27abaf6645a2d98d37950e7a754d52a13009a6e",
+
+                "5f68832973e09d964f8358c4d9e0c4509b747efe0c33ba7ddd6dcdf255642bf0":
+                    "8dac5c5fa966e21a4d45b1b1f9851080393c9fcff776fe542e8bd3c73b7d6a25",
+
+                "64b88fdd4d0c3fa0d4a9181629caecaf6b802b20226ae7517b2f30887b7ac27c":
+                    "13dd1fdbea611cf749ce69d62fddea7aafaef0fe6b5dab450df676bad7cd8af7",
+
+                "69cfcb922b61d9defbdfb42d91f47cfc14787b5b92bacd33783bde939f5099e9":
+                    "c16f145d0dbb137046681684584bc10df1b730810f0124cb401a2be4aa2c62d2",
+
+                "734c0aab9e32a6331611ffb36be3cca93f40765b743bd4fcf6a4833cd973811a":
+                    "13b998a2cde11aa7ee1d37fac33da8f3db67d488f4ef003989dde90fa7e529c9",
+
+                "73d8f6897182ed004db5f88cd82b55ebb75b5ea133a1eae2de5db55cdd7d9905":
+                    "8a137319f41524c632a82f9d0383fbe04bd7d597df7be96072d510d9a18f5ab1",
+
+                "76079a4b000a1f4dd35914b3c9ccc5387cc614711fd6b9133213eb9181850430":
+                    "c91b9823a66a14872adf6fa9c6b06531bd150d4d7e90a252253085bfc1c4099f",
+
+                "7a36acb8a8c3fc94d697ce38f8892cb4d606fe7a73dfff66ff404d36921bfca9":
+                    "ae92f4e2df43707593544c34f6d1490030b8b0daaef6b74c300fd1c8ddf52c4b",
+
+                "7dbf9cbd7c72346564e979781c1a762eb520f43563fe38f354292101c268bc7d":
+                    "b44cde9b3f1082b2dad55df10c3b5a1e2fdc2b9915f38f845d904ddbce19771b",
+
+                "8a0df8c2064015e6669793834eab39e6dbe14c31c1415fae61ea45aec59e974d":
+                    "a31b83f498e62244aec2afc5ef037e43044a91a57dbe4883ecd508550d0a6a13",
+
+                "8b0f172df5094f7e550852b1b96a2e27052e5baa32dfc3273a4b4e5defa7e134":
+                    "60ef33fe1adc1db4562606e64879a1289be0a1a0f15d9d6203a92654f98c5059",
+
+                "8b30c954df56cb010643de23e5b854e6f929e1a0dfd97a1fa1464760044b7b82":
+                    "aba20ede4c05f80abc8c47fef548fe590c2b7e29d02d27caa6bbe508b3d1212f",
+
+                "8fa9140026bb8842ee279ab436171c9b796972851a4c79cfc2cbba32ebeab4e2":
+                    "c77e47f207f500cb6ec26a505d460389f3291ccae3a5d1e7cfd773d5659bb6d4",
+
+                "99673b7cf895546ee5dcd6583cd15a679e94fff73a9ff3504ef96d030fc21cac":
+                    "f03695788ed218e7032285b410ef9fa1a5a4c5d6599ef05914038068bee80bda",
+
+                "9d757f0f4aef778783cb96bc69ad0f266c9cbebffdb767a968d6bea7c7101867":
+                    "d8a460d7782c825b35a70e14a1ff36c1ca0fece828218d3f12e753280a76a3b6",
+
+                "a0ea9e2a1d288fa42300f39925e7eec734a35dac1908ebbbdf4f0ad24a05c6fb":
+                    "ad344247f418a05307111ee7e92b374cfd9825df535fdcad82139b341abcb2bb",
+
+                "a4788ec3c215ad4e5ba7151d99c716a2d42fc10bb83aa2440684f211f6a0e062":
+                    "a50e368b6b82839e38f1d3a2ee267308132d5f5d0a31bda49294a155de58046b",
+
+                "answers.json":
+                    "83a0b0961066cc9ce4b191f28c108a0552e8099f8ed3839a5221f1156702891c",
+
+                "b07e80efd5c89634fb1d577ed296e62ede0228d9e4dd7b597ed4eef4fa97cc5f":
+                    "b12694f683599865c0431f89a4e0d182719cdfcf0323685303d22d0749764995",
+
+                "b17622b9cb45bfc54a673c40123004c32ab43c94b84707dedbc1e0318597d937":
+                    "79e2d97a53bcc50cfd61cfbe17c089cb34cc4ddd2b2a0f3061f95d6580e4b4bf",
+
+                "b3053d2226fba8f261485173c76785b519ae01539cc77fc75a204760b109a808":
+                    "49dfcba1c30c2abea8637df90417268a240d15bdf5925646d3e7503b3897363b",
+
+                "b393d9f5b0151365d9c6ca25b6c3ec22b7d7efafdacb4da2c3c1b7de16bb7f8b":
+                    "70719041b7eafec0707d93b1b3c8a75bb187a31b312c95dd40a64748d7cc9116",
+
+                "c0ed4cc4696a167c22b0395cb894e8f336273faff51157a1fad7d3fe728f7c1b":
+                    "872b183ebbae80473abc99e4e0c027cd1cf3784128d6b8cf68efac4f0c225ef6",
+
+                "c13ccda9b3b3103a64bece769431eee3d6f37e7d7f17975f24ca2a8eec22ea0f":
+                    "5c01d6e0bbf4cb8d0048b7a995e66e0b6d2c695629c0925d3c5f372e5a74bae5",
+
+                "c3fcf65120c309b673815fa862f6ab4bc6e283b71a619b551d50b24cd180e9d6":
+                    "60471f9409e216d7d46d5844da755a693bde3002edf74fa770398498059016ee",
+
+                "c9f2918273eccf94f63f134c4adc979fe9b5a600cf3602b6e715909d35266ee4":
+                    "3ad103ec3032a58a085ef43cdb20a16831f46c08a063ebd025f99e3d638a30b9",
+
+                "d41891a9c517e7188acc70fe445b06cfb30da3b54b2ceee952fee5b7386f4169":
+                    "6281adae81ba7db52fadf8f422b99d2c2c2e90067fc8c114ff025a29422fc6c4",
+
+                "e03fc8d01f52d9083e2893de989c19c8955480c379d05815c418404928a6903b":
+                    "11bde10f818db49180589d4280e1951fca43f460ddc097e7d88e8b26d2909003",
+
+                "e90353b02e757a02deff9743ecff58edb4c550a8ef5733d68ab5fe8b9ef0c166":
+                    "1cc0fca92c28414376c57a69dfb76cb8949a4c5ed14b6f597366504b8def0d71",
+
+                "ebef234df131ad9ceef552e9469adc6aacd0094cba21dd32e7ce5f98fa249426":
+                    "e61809a831250ab76617844d56668e270492556b6ba117dbc2c8b7ab962093e3",
+
+                "ed1dccd5e8552fe79f1f509b5db4cd7835f79adc2951e321c108f16575193b84":
+                    "4e468a15306b753ecdfa6c3627aeb08b17ab16ec23b328ae6f867f4420fdfe11",
+
+                "f328951e5c222880a9d1c95141eb70a7529c4560a877ee9f203adddd448bc7f0":
+                    "31a34da7652f816f8d8d5575588f8848009fcc9ddf48fdcfabba80fc6b2f9241",
+
+                "f4e495253bdc6c0df78becf3b2d5ea07122c909ef0a93f9e0e1ed1a466c2282c":
+                    "e7f2f17f67bc9b4e306a16bd1ca25537c804139d4f334e698caf92491fe9bea5",
+
+                "f67f5129db92d3734ae32bad5c5425b4403b7f11386b81143aed55d998ef0dbb":
+                    "9029411f2361c2bfca2ca53177ef7fd4b04b56216664067e20a7b44b820a27fb",
+
+                "f98a860ef5afa5d3bff633213384922af2dbef7bae857c8050917683150a333a":
+                    "5c9ee2e800ed75d9e5089580e69c7641200534db016272bb6610778ccff01cd0",
+
+                "fb1230a9afa5e16d94c60803a45b6c378923cddf8421cbbc72983a87ce5a0f78":
+                    "8d86fa8d29870afd61b8f73ec3aa4aefbe64c5e24a42c3a5a7387dc8247afcf4"
+            }
+        }
+    },
     "excerpt"  : {
-        "l2/expert": {
+        "l2/expert"     : {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"dac\",\n    \"distance_to_coast\",\n    \"dynamic_ice_flag\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"internal_tide_hret\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"load_tide_fes\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"mean_sea_surface_cnescls\",\n    \"ocean_tide_fes\",\n    \"ocean_tide_non_eq\",\n    \"pole_tide\",\n    \"rain_flag\",\n    \"solid_earth_tide\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"swh_karin\",\n    \"swh_karin_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Expert\",\n  \"version\": \"D\"\n}",
 
@@ -9,8 +164,7 @@
                     "23e42f911d37aff614c41d2c976dcb6e2533163924644e7c39b7f8c81526c6e9"
             }
         },
-
-        "l2/unsmoothed": {
+        "l2/unsmoothed" : {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"ssha_karin_2\",\n    \"ssha_karin_2_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Unsmoothed\",\n  \"version\": \"D\"\n}",
 
@@ -20,7 +174,7 @@
             }
         }
     },
-    "releases" : {"excerpt": "1.2.0", "schedule": "1.2.0"},
+    "releases" : {"catalog": "1.2.0", "excerpt": "1.2.0", "schedule": "1.2.0"},
     "schedule" : {
         "l2/expert": {
             "manifest":

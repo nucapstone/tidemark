@@ -1,19 +1,15 @@
 import { type Box, fmt }        from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import * as drawings                         from '../../../lib/shared/drawing/drawings.ts'
-import { heroStrip }                         from '../../../lib/shared/front/strip/hero.ts'
-import * as paint                            from '../../../lib/shared/drawing/paint.ts'
-import * as recorder                         from '../../../lib/shared/drawing/recorder.ts'
-import * as schemas                          from '../../../lib/shared/drawing/schemas.ts'
-import { COMMITTED }                         from '../../common/drawing/drawn.ts'
-import { attributeOf, carrying, elementsIn } from '../../common/harness/markup.ts'
-import { spread }                            from '../../common/harness/measure.ts'
+import { heroStrip }               from '../../../lib/shared/front/strip/hero.ts'
+import * as recorder               from '../../../lib/shared/drawing/recorder.ts'
+import * as schemas                from '../../../lib/shared/drawing/schemas.ts'
+import { COMMITTED }               from '../../common/drawing/drawn.ts'
+import { attributeOf, elementsIn } from '../../common/harness/markup.ts'
 
 // A rect's own `x` and `y` are left out, since inside a translated group they are local to it.
 const ACROSS = ['cx', 'x1', 'x2']
 const DOWN   = ['cy', 'y1', 'y2']
-const FRAMES = new Set(paint.FOCUSES.map(focus => `error_${focus}`))
 /**
  * Every plate the site draws, as the markup it roots and the box it was built
  * over, with each committed figure written as the file `mise draw` commits.
@@ -26,12 +22,6 @@ const PLATES: Record<string, { box: Box, markup: string }> = {
 
 const beyond = (value: number, low: number, span: number): boolean =>
   value < low - 1 || value > low + span + 1
-
-const numbers = ({ marks }: paint.Drawing): string[] =>
-  [...marks.join('').matchAll(/<text[^>]*>(\d+)<\/text>/gu)].map(([, digit]) => digit!)
-
-const outside = ([x, y]: [number, number], [left, top, across, down]: Box): boolean =>
-  beyond(x, left, across) || beyond(y, top, down)
 
 const rootOf = (markup: string) => elementsIn(markup)[0]!.node
 
@@ -63,61 +53,19 @@ describe('every drawing', () => {
     expect(used.filter(id => !named.has(id))).toStrictEqual([])
   })
 
-  // A whole plate holds every point it draws, whereas a framed detail is a window onto one.
-  it.each(Object.entries(PLATES).filter(([name]) => !FRAMES.has(name)))(
-    '%s keeps every point inside the box it declares',
-    (_, plate) => {
-      const { box: [left, top, across, down], markup } = plate
-      expect(strays(markup, ACROSS, left, across)).toStrictEqual([])
-      expect(strays(markup, DOWN, top, down)).toStrictEqual([])
-    }
-  )
-
-  it.each(paint.FOCUSES)('the %s frame windows a part of the plate it is cut from', focus => {
-    const [left, top, across, down] = drawings.errorFrame(focus).box
-    const plate: Box                = [0, 0, schemas.PLATE.width, schemas.SECTION.height]
-    expect(outside([left, top], plate)).toBe(false)
-    expect(outside([left + across, top + down], plate)).toBe(false)
+  it.each(Object.entries(PLATES))('%s keeps every point inside the box it declares', (_, plate) => {
+    const { box: [left, top, across, down], markup } = plate
+    expect(strays(markup, ACROSS, left, across)).toStrictEqual([])
+    expect(strays(markup, DOWN, top, down)).toStrictEqual([])
   })
 })
 
-describe('the coast', () => {
-  it('holds the sea within a hand’s breadth of the datum it is measured from', () => {
-    expect(spread([40, 300, 700].map(x => recorder.swell(x)))).toBeLessThan(20)
-  })
-
+describe('the water', () => {
   it('stands a run its own height either side of its level, a whole length from crest to crest', () => {
     const run = { height: 4, lag: 0, length: 110 }
     expect(recorder.wave(run.length / 4, run)).toBeCloseTo(run.height)
     expect(recorder.wave(run.length * 3 / 4, run)).toBeCloseTo(-run.height)
     expect(recorder.wave(run.length * 5 / 4, run)).toBeCloseTo(run.height)
-  })
-
-  it.each(paint.FOCUSES)('%s gets a frame carrying its own number and no other', focus => {
-    expect(numbers(drawings.errorFrame(focus))).toStrictEqual([String(paint.FOCUSES.indexOf(focus) + 1)])
-  })
-
-  it.each(paint.FOCUSES)('%s is the one source a frame leaves at full strength', focus => {
-    expect(drawings.errorFrame(focus).marks.join('')).toContain(`tr-focus-${focus}`)
-  })
-
-  it('carries every number on the wide scene, in the order the page lists them', () => {
-    expect(numbers(drawings.coastSection())).toStrictEqual(['1', '2', '3', '4'])
-  })
-
-  it('sets each number on a face of its own, which the page grows about its center on a phone', () => {
-    expect(drawings.coastSection().marks.join('').match(/class="tm-pip-face"/gu)).toHaveLength(4)
-  })
-
-  it('runs the sea floor out along the datum, so no sliver of land shows above the dashed line', () => {
-    expect(recorder.shoreline().at(-1)![1]).toBe(schemas.COAST.datum)
-  })
-
-  it('runs the pier in to the lip of the land it is built out from', () => {
-    const deck  = carrying(elementsIn(drawings.coastSection().marks.join('')), 'class', 'tr-built').node
-    const inner = Number(/H(-?[\d.]+)/u.exec(attributeOf(deck, 'd')!)![1])
-    const lip   = recorder.shoreline().find(([x]) => x === inner)!
-    expect(lip[1]).toBeGreaterThan(schemas.COAST.deck)
   })
 })
 

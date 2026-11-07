@@ -2,11 +2,7 @@
 
 A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, as [The Height From Orbit](../background/network.md#the-height-from-orbit) sets out, and checks each pass against the [anchors](../data/stations.md#anchors-and-targets), meaning [NOAA's stations](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings, and this page sets the four side by side as published studies measured and handled them, none of it a *Tidemark* result.
 
-One drawing holds all four, numbered as the table below numbers them, and [`mise draw`](../reproduce/tasks.md#site) writes it from its module.
-
-![A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water. The water’s height is drawn solid and the sensor’s height dashed from a datum, numbered 1 to 4 where each error in the table below enters.](../figures/error_sources.svg)
-
-Each row of the table links the page that takes its source in full.
+One table holds all four, and each of its rows links the page that takes its source in full.
 
 | **#** | **Error Source** | **How It Shows Up in the Data** | **How Studies Handle It** | **Studies** |
 |---|---|---|---|---|
@@ -17,29 +13,29 @@ Each row of the table links the page that takes its source in full.
 
 ## One Study's Budget
 
-Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing most figures from earlier work, and their list falls into the same four rows[^lichtman2025]. The gauge's own scatter is the one row it leaves out.
+Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing most figures from earlier work, and their list falls under three of the same four sources[^lichtman2025], leaving out the gauge's own scatter.
 
-| **Source** | **Their Estimate** | **Row** |
+| **Source** | **Their Estimate** | **Falls Under** |
 |---|---|---|
-| The satellite's orbit | *About 1 cm* | 2 |
-| Residual error in the spacecraft's roll, the length of its antenna mast, and the drift between its two radar channels | *A few cm* | 2 |
-| The dry and wet troposphere corrections | *A few cm to tens of cm* | 2 |
-| Currents and waves moving the water during the measurement | *Under 1 cm* | 2 |
-| The leveling of each gauge and the motion of the structure it stands on | *0.1 m* | 3 |
-| The EGM2008 geoid that both series are moved onto | *5 to 10 cm* | 3 |
-| Land moving under the gauges | *About 1 cm over ten years* | 3 |
-| Shallow water, waves, wind, tides trapped against the coast, intertidal flats, and river outflow | *Up to tens of cm* | 4 |
-| The sea state bias correction, from an algorithm not tuned to the coast | *A few cm, since the waves there are small* | 4 |
+| The satellite's orbit | *About 1 cm* | The satellite's measurement |
+| Residual error in the spacecraft's roll, the length of its antenna mast, and the drift between its two radar channels | *A few cm* | The satellite's measurement |
+| The dry and wet troposphere corrections | *A few cm to tens of cm* | The satellite's measurement |
+| Currents and waves moving the water during the measurement | *Under 1 cm* | The satellite's measurement |
+| The leveling of each gauge and the motion of the structure it stands on | *0.1 m* | The sensor's installed height |
+| The EGM2008 geoid that both series are moved onto | *5 to 10 cm* | The sensor's installed height |
+| Land moving under the gauges | *About 1 cm over ten years* | The sensor's installed height |
+| Shallow water, waves, wind, tides trapped against the coast, intertidal flats, and river outflow | *Up to tens of cm* | Water moving between the readings |
+| The sea state bias correction, from an algorithm not tuned to the coast | *A few cm, since the waves there are small* | Water moving between the readings |
 
 ## Taking the Sources Together
 
-The sources divide by whether more passes help, which is the division the Bass Strait error budget makes between errors that average with time and errors that do not[^watson2011]. Scatter in the gauge, noise in a single pass, and waves belong to the first kind, whereas an installed height that is off, a bias in the satellite, a datum conversion, and a mean slope between the gauge and its pixels all leave one constant offset[^lichtman2025]. That constant is what a comparison like *Tidemark*'s has to read as the sensor's elevation, so the work lies in ruling out the other constants. A gauge's own reading sits on both sides of that division, since its scatter averages away, while the shift the conditions around its sensor produce repeats instead, which [The Gauge’s Reading](gauge.md) takes in full.
+The sources divide by whether more passes help, which is the division the Bass Strait error budget makes between errors that average with time and errors that do not[^watson2011]. Scatter in the gauge, noise in a single pass, and waves belong to the first kind, whereas an installed height that is off, a bias in the satellite, a datum conversion, and a mean slope between the gauge and its pixels all leave one constant offset[^lichtman2025]. That constant is what a comparison like *Tidemark*'s has to read as the sensor's elevation, so the work lies in ruling out the other constants. A gauge's own reading sits on both sides of that division, as [The Gauge’s Reading](gauge.md#the-error-itself) sets out.
 
 The anchors show what the comparison leaves over when the installation is not in doubt. An error that every gauge on a pass shares can also be solved for across a whole network at once, as one sky-wide fit did for every night's calibration and every star's brightness, with the caution that a fit built on differences cannot set the overall level without references of known value[^padmanabhan2008].
 
 ### Unmeasured Effects
 
-None of the studies read here measures what humidity does to a low-cost ultrasonic gauge's reading, whether waves bias it, or what temperature or waves do to a radar gauge. Nor does any check SWOT's heights against an independent reference over the years for a drift, or set a gauge's level from orbit rather than checking it for a change from a number a survey already fixed. The Severn and East Coast teams did measure each gauge's constant offset from SWOT, the quantity *Tidemark* estimates, but read it as an error to explain, and at a single gauge it holds the survey's error and any fixed bias in the satellite together, which their comparisons left unseparated[^lichtman2025][^fan2026].
+None of the studies read here sets a gauge's level from orbit rather than checking it for a change from a number a survey already fixed, and the pages on [the gauge](gauge.md#its-measured-size) and [the satellite](satellite.md#in-flight) name what else their studies leave unmeasured. The Severn and East Coast teams did measure each gauge's constant offset from SWOT, the quantity *Tidemark* estimates, but read it as an error to explain, and at a single gauge [it holds the survey's error and any fixed bias in the satellite together](height.md#its-measured-size), which their comparisons left unseparated[^lichtman2025][^fan2026].
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 

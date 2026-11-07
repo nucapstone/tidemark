@@ -23,6 +23,7 @@ from pytest_subprocess import FakeProcess
 from tarfile           import OutsideDestinationError, TarInfo, open as opened
 from unittest.mock     import Mock
 
+from tidemark.citations.licenses import Licensing
 from tidemark.citations.schemas  import Bibliography
 from tidemark.identity.schemas   import Terminal
 from tidemark.identity.terminal  import Status
@@ -101,6 +102,7 @@ def test_a_comparison_names_each_file_differing_once():
 @mark.parametrize(
     "pack, files, counted",
     [
+        param(Pack.CATALOG, 48, "48 catalog responses", id="responses"),
         param(Pack.COOPS, 1, "1 NOAA month", id="one-month"),
         param(Pack.COOPS, 1561, "1,561 NOAA months", id="months"),
         param(Pack.ERDDAP, 2, "2 ERDDAP ranges", id="ranges"),
@@ -126,15 +128,17 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
         param(
             False,
             [
-                "mise run data:fetch:coast", "mise run data:fetch:gauges",
-                "mise run data:fetch:geoid", "mise run data:fetch:gnss --refresh",
-                "mise run data:fetch:swot --yes", "mise run data:fetch:swot l3 --yes"
+                "mise run data:catalog -- --check", "mise run data:fetch:coast",
+                "mise run data:fetch:gauges", "mise run data:fetch:geoid",
+                "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
+                "mise run data:fetch:swot l3 --yes"
             ],
             id = "release day"
         ),
         param(
             True,
             [
+                "mise run data:catalog -- --check",
                 "mise run data:fetch:coast --refresh",
                 "mise run data:fetch:gauges --refresh",
                 "mise run data:fetch:geoid --refresh",
@@ -150,7 +154,8 @@ def test_each_tar_names_the_fetch_that_fills_it(commands: list[str], refresh: bo
     """
     Asserts that the tars name each fetch once, in their order, asking NGL
     for its newest table on every release day and every other source for
-    every file again under `refresh` alone.
+    every file again under `refresh` alone, the catalog's check asking no
+    source at all.
     """
     assert list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack)) == commands
 
@@ -685,46 +690,21 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
     assert first.read_bytes() == again.read_bytes()
 
 
-@mark.parametrize(
-    "cited, acknowledged",
-    [
-        param((), (), id="no entry"),
-        param(("aviso2024", "swot2025"), ("aviso2024",), id="acknowledged-then-plain"),
-        param(("blewitt2018",), (), id="study")
-    ]
-)
-def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
-    acknowledged : tuple[str, ...],
-    cited        : tuple[str, ...],
-    references   : Bibliography
+def test_a_tar_is_read_by_version_rather_than_by_when_it_was_published(
+    coops    : Path,
+    released : Releasing
 ):
     """
-    Asserts that the credits file opens on a heading naming its source,
-    then how the fetch cut the files, who produced them, the citation
-    of each entry it cites as the entry's definition gives it, with the
-    acknowledgment the publisher of each entry in `acknowledged` asks for
-    beneath it, and the terms' address above each passage quoted from them,
-    a paragraph apiece, closing on one newline.
+    Asserts that a patch of an earlier release, listed first since it was
+    published last, does not stand in for a release of a higher version.
     """
-    citations = [
-        passage
-        for key in cited
-        for passage in [
-            references.entries[key].reference,
-            *([references.datasets[key].addendum] if key in acknowledged else [])
-        ]
-    ]
+    released(
+        carried = {Pack.COOPS: [coops]},
+        others  = {Pack.COOPS: [coops]},
+        skipped = ("0.3.1", "0.3.0")
+    )
 
-    assert CREDIT.model_copy(update={"cited": cited}).text(references) == "\n\n".join(
-        [
-            "# Credits for a test", "This tar holds what a test packed.",
-            "The data are a test's own.",
-            *citations,
-            "The terms at <https://example.org/terms> read, in part:",
-            "> Use them freely."
-        ]
-    ) + "\n"
-    assert Credit.path == "CREDITS.md"
+    assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
 @mark.parametrize(
@@ -769,21 +749,24 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
     )
 
 
-def test_a_tar_is_read_by_version_rather_than_by_when_it_was_published(
-    coops    : Path,
-    released : Releasing
+def test_a_tar_is_written_with_long_distance_matching_over_a_2_27_byte_window(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
 ):
     """
-    Asserts that a patch of an earlier release, listed first since it was
-    published last, does not stand in for a release of a higher version.
+    Asserts that `Pack.write` opens its tar with long-distance matching
+    over a 2^27-byte window, which leave no mark in the frame a reader could
+    check.
     """
-    released(
-        carried = {Pack.COOPS: [coops]},
-        others  = {Pack.COOPS: [coops]},
-        skipped = ("0.3.1", "0.3.0")
-    )
+    monkeypatch.setattr(releases, "opened", spy := Mock(wraps=releases.opened))
+    tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    options = spy.call_args.kwargs["options"]
 
-    assert Release.carrying(Pack.COOPS).tag == "0.4.0"
+    assert (
+        options[CompressionParameter.enable_long_distance_matching],
+        options[CompressionParameter.window_log]
+    ) == (True, 27)
 
 
 @mark.parametrize(
@@ -813,24 +796,29 @@ def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
     assert Pack.COOPS.matching(names) == matching
 
 
-def test_a_tar_is_written_with_long_distance_matching_over_a_2_27_byte_window(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
+def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
+    tmp_path: Path
 ):
     """
-    Asserts that `Pack.write` opens its tar with long-distance matching
-    over a 2^27-byte window, which leave no mark in the frame a reader could
-    check.
+    Asserts that a tar holding the same 6 MB twice, farther apart than the
+    4 MB window zstd's level 10 keeps by default, packs to little more than
+    one copy, as the 2^27-byte window `Pack.write` opens finds the repeat.
     """
-    monkeypatch.setattr(releases, "opened", spy := Mock(wraps=releases.opened))
-    tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    options = spy.call_args.kwargs["options"]
+    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
+    station.mkdir(parents=True)
+    block = default_rng(1).bytes(6_000_000)
 
-    assert (
-        options[CompressionParameter.enable_long_distance_matching],
-        options[CompressionParameter.window_log]
-    ) == (True, 27)
+    for name in ("first.parquet", "second.parquet"):
+        (station / name).write_bytes(block)
+
+    (tar,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "packs",
+        root      = tmp_path / "data"
+    )
+
+    assert tar.stat().st_size < 7_000_000
 
 
 @mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
@@ -871,31 +859,6 @@ def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
         release.carried[name].hexdigest for name in names
     ]
     assert asked.count("download") == len(written) + spoiled
-
-
-def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
-    tmp_path: Path
-):
-    """
-    Asserts that a tar holding the same 6 MB twice, farther apart than the
-    4 MB window zstd's level 10 keeps by default, packs to little more than
-    one copy, as the 2^27-byte window `Pack.write` opens finds the repeat.
-    """
-    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
-    station.mkdir(parents=True)
-    block = default_rng(1).bytes(6_000_000)
-
-    for name in ("first.parquet", "second.parquet"):
-        (station / name).write_bytes(block)
-
-    (tar,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "packs",
-        root      = tmp_path / "data"
-    )
-
-    assert tar.stat().st_size < 7_000_000
 
 
 def test_a_tar_no_published_release_carries_is_named(released: Releasing):
@@ -1308,34 +1271,28 @@ def test_a_tar_is_written_again_without_its_record_or_short_of_a_piece(
     assert recorded.kept(tmp_path, Pack.COOPS) == []
 
 
-def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
-    released : Releasing,
-    tmp_path : Path
+def test_the_credits_name_the_source_above_the_cut_and_each_notice(
+    references: Bibliography
 ):
     """
-    Asserts that a tar whose zstd frame closes on a checksum its content
-    does not read as, though the file reads as its listed digest, stops the
-    seed before the block runs, leaving no staging directory behind.
+    Asserts that the credits file opens on a heading naming its source, then
+    how the fetch cut the files, then each section the declaration lists for
+    the tar, a paragraph apiece, closing on one newline.
     """
-    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
-    station.mkdir(parents=True)
-    # The tar ends within the first 128 KiB ZstdFile reads, short of its checksum.
-    (station / "means.parquet").write_bytes(default_rng(1).bytes(125_000))
-    (tar,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "packs",
-        root      = tmp_path / "data"
-    )
-    tar.write_bytes(tar.read_bytes()[:-1] + bytes([tar.read_bytes()[-1] ^ 0xFF]))
-    released(carried={Pack.COOPS: [tar]})
-    root = tmp_path / "store"
+    licensing = Licensing.shipped()
 
-    with raises(Unseeded, match="carries no whole coops.tar.zst$"):
-        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root):
-            raise AssertionError("the block ran")
-
-    assert list(root.iterdir()) == []
+    assert CREDIT.text(
+        Pack.SWOT_EXPERT.asset,
+        references,
+        licensing
+    ) == "\n\n".join(
+        [
+            "# Credits for SWOT Level 2 at PO.DAAC",
+            "This tar holds what a test packed.",
+            *licensing.notices(Pack.SWOT_EXPERT.asset, references)
+        ]
+    ) + "\n"
+    assert Credit.path == "CREDITS.md"
 
 
 @mark.parametrize(
@@ -1400,6 +1357,36 @@ def test_a_seed_reads_no_release_later_than_the_code_running(
             Release.carrying(Pack.COOPS)
     else:
         assert Release.carrying(Pack.COOPS).tag == read
+
+
+def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar whose zstd frame closes on a checksum its content
+    does not read as, though the file reads as its listed digest, stops the
+    seed before the block runs, leaving no staging directory behind.
+    """
+    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
+    station.mkdir(parents=True)
+    # The tar ends within the first 128 KiB ZstdFile reads, short of its checksum.
+    (station / "means.parquet").write_bytes(default_rng(1).bytes(125_000))
+    (tar,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "packs",
+        root      = tmp_path / "data"
+    )
+    tar.write_bytes(tar.read_bytes()[:-1] + bytes([tar.read_bytes()[-1] ^ 0xFF]))
+    released(carried={Pack.COOPS: [tar]})
+    root = tmp_path / "store"
+
+    with raises(Unseeded, match="carries no whole coops.tar.zst$"):
+        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root):
+            raise AssertionError("the block ran")
+
+    assert list(root.iterdir()) == []
 
 
 def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(

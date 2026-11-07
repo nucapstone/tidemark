@@ -326,8 +326,7 @@ class Coastline(Dated):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("osm2026",),
-        cut   = (
+        cut = (
             "This tar holds every line of the OpenStreetMap coastline osmdata "
             "serves in `coastlines-split-4326.zip` crossing the box around every "
             "gauge's reach widened by that reach again, as `tidemark fetch coast` cut "
@@ -335,26 +334,11 @@ class Coastline(Dated):
             "`manifest.json` recording the day of the OpenStreetMap data osmdata "
             "derived them from. It is offered under the Open Database License, as "
             "the license asks of a database adapted from OpenStreetMap."
-        ),
-        producer = (
-            "The coastline is derived by osmdata.openstreetmap.de, through "
-            "osmcoastline, from the ways OpenStreetMap's contributors tag "
-            "`natural=coastline`."
-        ),
-        quoted = (
-            "OpenStreetMap is open data, licensed under the Open Data Commons Open "
-            "Database License (ODbL) by the OpenStreetMap Foundation (OSMF).",
-            "You are free to copy, distribute, transmit and adapt our data, as long "
-            "as you credit OpenStreetMap and its contributors. If you alter or build "
-            "upon our data, you may distribute the result only under the same "
-            "license."
-        ),
-        source = "the OpenStreetMap coastline",
-        terms  = "https://www.openstreetmap.org/copyright"
+        )
     )
     """
-    The summary of the Open Database License OpenStreetMap's copyright page
-    gives, beside osmdata as the source.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     each                 = "point"
