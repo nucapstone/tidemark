@@ -136,18 +136,19 @@ const drawingOf = (layout: Layout, placed: readonly Placed[], picked: Changed): 
 
 /**
  * A button over each block of the first run, placed by its share of the
- * drawing, which marks that step's code changed and, pressed again, nothing.
+ * drawing, which marks that step's code changed and, pressed again, clears it
+ * back to the choice the row last held.
  */
-const stepsOf = (layout: Layout, placed: readonly Placed[], picked: Ref<Changed>): VNode[] => {
+const stepsOf = (layout: Layout, placed: readonly Placed[], edited: Ref<Changed | undefined>): VNode[] => {
   const [across, down] = [layout.across, heightOf(layout)]
   return placed.map(({ first, name }) => {
     const edit = EDITS.get(name)!
     return (
       <button
         aria-label={`Change ${name}`}
-        aria-pressed={picked.value === edit}
+        aria-pressed={edited.value === edit}
         class={STEP}
-        onClick={() => { picked.value = picked.value === edit ? CHOICES[0]! : edit }}
+        onClick={() => { edited.value = edited.value === edit ? undefined : edit }}
         style={{ height: percent(layout.tall / down), left: percent(layout.pad / across), top: percent(first / down), width: percent(layout.column / across) }}
         type='button'
       />
@@ -175,14 +176,20 @@ const choicesOf = (choice: Choice<Changed>): VNode => (
  * keeps its block, and a step read back shrinks to a sliver, so the next run's
  * length is how much the change cost. A press on a block of the first run
  * changes that step's code alone, and the row of choices then stands with
- * none pressed. Ribbons join each step across the two runs.
+ * none pressed until a second press on the block returns it. Ribbons join
+ * each step across the two runs.
  */
 export const KeyRecompute = defineComponent({
   name: 'KeyRecompute',
 
   setup() {
     const { box, narrow } = useColumn()
-    const picked = shallowRef(CHOICES[1]!)
+    const chosen = shallowRef(CHOICES[1]!)
+    const edited = shallowRef<Changed>()
+    const picked = computed({
+      get : () => edited.value ?? chosen.value,
+      set : (changed: Changed) => { edited.value = undefined; chosen.value = changed }
+    })
     const choice = new Choice(picked, CHOICES)
     const layout = useLayout(LAYOUT, narrow)
     const placed = computed(() => placedOf(picked.value.reaches, layout.value))
@@ -194,7 +201,7 @@ export const KeyRecompute = defineComponent({
         {choicesOf(choice)}
         <div class={LOOK.plate()}>
           {drawingOf(layout.value, glided.value, picked.value)}
-          {stepsOf(layout.value, placed.value, picked)}
+          {stepsOf(layout.value, placed.value, edited)}
         </div>
         <p class={LOOK.sketch()}>{SKETCH}</p>
       </figure>

@@ -84,13 +84,19 @@ describe('a step pressed on the first run', () => {
     expect(widget.findAll('label').map(choice => choice.attributes('data-state'))).not.toContain('checked')
   })
 
-  test('clears on a second press, nothing changed', async () => {
+  test.for([
+    { choice: 1, computes: 'Next run3 compute' },
+    { choice: 2, computes: 'Next run10 compute' }
+  ])('clears on a second press back to choice $choice, $computes, its choice pressed again', async ({ choice, computes }) => {
     const widget = mount(KeyRecompute)
+    await widget.findAll('[type=radio]')[choice]!.trigger('click')
+    const states = widget.findAll('label').map(label => label.attributes('data-state'))
     const step   = widget.findAll('button')[0]!
     await step.trigger('click')
     await step.trigger('click')
     expect(step.attributes('aria-pressed')).toBe('false')
-    expect(readBack(widget)).toBe(widget.findAll('button').length)
+    expect(widget.find('svg').text()).toContain(computes)
+    expect(widget.findAll('label').map(label => label.attributes('data-state'))).toStrictEqual(states)
   })
 })
 
