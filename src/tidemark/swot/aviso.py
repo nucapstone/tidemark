@@ -442,36 +442,16 @@ class AvisoSubset(Parts):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("aviso2024",),
-        cut   = (
+        cut = (
             "Tidemark modified the data this tar holds from the product. Each "
             "part holds only the lines and the pixels of one pass within reach of "
             "a gauge and the variables Tidemark's tables read, cut through AVISO's "
             "DAP2 service by `tidemark fetch swot l3`."
-        ),
-        producer = (
-            "The product is produced by AVISO/DUACS and licensed by CNES under the "
-            "AVISO License, and nothing here implies that CNES or AVISO endorses "
-            "Tidemark."
-        ),
-        quoted = (
-            "You must not Share the Licensed Material, in its original, unmodified "
-            "form, through any operational platform intended for onward mass "
-            "distribution — including but not limited to a web portal, public API, "
-            "or cloud data infrastructure — without prior written authorization "
-            "from CNES.",
-        ),
-        source = "SWOT Level 3 at AVISO",
-        terms  =
-            "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf"
+        )
     )
     """
-    The four items §3.1 of the AVISO License asks a share to carry, meaning
-    the producer and CNES as the Licensor, the citation with its DOI, the
-    license, and the statement that the data were modified, which the
-    product's entry in `docs/references.bib` words, beside §3.2 quoted
-    unmodified, the condition §2.5 asks a share of the original product to
-    pass on.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"

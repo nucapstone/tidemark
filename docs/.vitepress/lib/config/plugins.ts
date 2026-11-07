@@ -8,6 +8,7 @@ import { facesCss }       from '../shared/identity/faces.ts'
 import { legacy }         from './layer.ts'
 import { virtualModules } from './virtual.ts'
 
+export { bundled }  from './bundled.ts'
 export { DEFERRED } from './deferred.ts'
 export { KATEX }    from './formulas.ts'
 

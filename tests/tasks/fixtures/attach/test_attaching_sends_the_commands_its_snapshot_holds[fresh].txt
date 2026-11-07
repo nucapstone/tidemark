@@ -19,6 +19,7 @@ gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
 gh run download 41 --dir landing --name github-pages
 gh release upload 0.4.0 landing/site.tar
+gh release upload 0.4.0 data/packs/NOTICE.md
 gh release upload 0.4.0 data/packs/catalog.tar.zst
 gh release upload 0.4.0 data/packs/coast.tar.zst
 gh release upload 0.4.0 data/packs/coops.tar.zst
@@ -30,6 +31,7 @@ gh release upload 0.4.0 data/packs/swot-l3-unsmoothed.tar.zst
 gh release upload 0.4.0 data/packs/swot-unsmoothed.tar.zst.1 data/packs/swot-unsmoothed.tar.zst.2
 gh release upload 0.4.0 data/packs/usgs.tar.zst
 attached site.tar to 0.4.0
+attached NOTICE.md to 0.4.0
 attached catalog.tar.zst to 0.4.0
 attached coast.tar.zst to 0.4.0
 attached coops.tar.zst to 0.4.0

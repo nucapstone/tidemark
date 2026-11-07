@@ -14,12 +14,11 @@ from typing          import ClassVar
 from urllib.parse    import urlsplit
 
 from tidemark.gauges.schemas     import CoopsRecord, CoopsSheet, ErddapRecord, UsgsFetched
-from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.geodesy.schemas    import NgsMarks, VdatumConversion
 from tidemark.services.schemas   import Fetched
 from tidemark.services.tapes     import Tape
 from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Credits, Pack, Release, Seeded
+from tidemark.storage.releases   import Credit, Pack, Release, Seeded
 from tidemark.storage.store      import Fingerprint, Request, Source, Store
 
 
@@ -28,56 +27,24 @@ class Responses(Request):
     The answers the catalog's services gave its last rebuild, as a `Tape`
     keeps them.
 
-    `hosts` keeps the answers of each service whose terms `credit` quotes,
-    so an answer from any other service stays out of the tar.
+    `hosts` keeps the answers of each service `licenses.toml` lists the tar
+    under, so an answer from any other service stays out of the tar.
     """
 
-    credit: ClassVar[Credits] = Credits(
-        each = (
-            ErddapSeries.credit.model_copy(
-                update = {
-                    "cut": (
-                        "This tar holds the answers the NERACOOS ERDDAP gave the last "
-                        "rebuild of Tidemark's station catalog, as it sent them but "
-                        "for each information table's `actual_range` and "
-                        "`ancillary_variables` rows, which move between answers."
-                    )
-                }
-            ),
-            CoopsSeries.credit.model_copy(
-                update = {
-                    "cut": (
-                        "This tar holds the answers NOAA's CO-OPS metadata API, CO-OPS "
-                        "bench mark sheets, the NGS Data Explorer, and VDatum gave the "
-                        "last rebuild of Tidemark's station catalog, as they sent them "
-                        "but for the `self` links and `stormsurge` flags, which move "
-                        "between answers."
-                    ),
-
-                    "producer": (
-                        "The data are NOAA's, produced by the National Ocean Service "
-                        "through CO-OPS, the National Geodetic Survey, and VDatum."
-                    ),
-
-                    "source" : "the NOAA National Ocean Service",
-                    "cited"  : ("coops2026", "ngs2026", "noaa2026")
-                }
-            ),
-            UsgsSeries.credit.model_copy(
-                update = {
-                    "cut": (
-                        "This tar holds the answers the USGS Water Data API gave the "
-                        "last rebuild of Tidemark's station catalog, as it sent them "
-                        "but for the `timeStamp` it writes on each answer."
-                    )
-                }
-            )
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar packs the answers the NERACOOS ERDDAP, NOAA's CO-OPS metadata "
+            "API, CO-OPS bench mark sheets, the NGS Data Explorer, VDatum, and the "
+            "USGS Water Data API gave the last rebuild of Tidemark's station catalog, "
+            "as they sent them but for each information table's `actual_range` and "
+            "`ancillary_variables` rows, the `self` links and `stormsurge` flags, and "
+            "the `timeStamp` the USGS Water Data API writes on each answer, which move "
+            "between answers."
         )
     )
     """
-    Each service's credit as its gauges' tar declares it, with what this tar
-    cuts in place of that tar's cut, where NOS's request for attribution
-    covers each office of NOS the catalog reads.
+    How the recording cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     pack: ClassVar[Pack] = Pack.CATALOG

@@ -46,6 +46,13 @@ class Caption(BaseModel, extra="forbid", frozen=True):
             if f"figures/{self.drawing}.svg)" in page.read_text(encoding="utf-8")
         ]
 
+    @property
+    def file(self) -> str:
+        """
+        Writes the path of the drawing below the repository's root.
+        """
+        return (self.folder / f"{self.drawing}.svg").as_posix()
+
     @classmethod
     def committed(cls) -> list[Self]:
         """

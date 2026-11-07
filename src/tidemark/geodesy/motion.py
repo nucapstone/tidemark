@@ -39,31 +39,15 @@ class MidasTable(Dated):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cited = ("blewitt2018",),
-        cut   = (
+        cut = (
             "This tar holds NGL's table of MIDAS velocities in the IGS20 frame, "
             "unmodified, as `tidemark fetch gnss` downloaded it from NGL's server, "
             "beside the `manifest.json` recording the day NGL wrote it."
-        ),
-        producer = (
-            "The table is produced by the Nevada Geodetic Laboratory (NGL) at the "
-            "University of Nevada, Reno, from the GNSS stations whose data it "
-            "processes."
-        ),
-        quoted = (
-            "Henceforth please use the following for citation of our data products: "
-            "Blewitt, G., W. C. Hammond, and C. Kreemer (2018), Harnessing the GPS "
-            "data explosion for interdisciplinary science, Eos, 99, "
-            "https://doi.org/10.1029/2018EO104623.",
-            "Please also note that many stations have an original data citation "
-            "that should also be referenced."
-        ),
-        source = "the Nevada Geodetic Laboratory",
-        terms  = "https://geodesy.unr.edu/"
+        )
     )
     """
-    The citation NGL's home page requests for its data products, quoted with
-    the note beside it.
+    How the fetch cuts the tar's files, which `Credit.text` sets above the
+    notices `licenses.toml` lists under the tar.
     """
 
     each                 = "station"

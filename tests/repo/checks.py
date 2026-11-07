@@ -8,6 +8,7 @@ fail, reporting its message over a copy with one file altered.
 """
 
 from common.audit import Altered, Copy
+from pathlib      import Path
 from pytest       import mark, param
 
 from tidemark.repo.audit      import Audit
@@ -18,6 +19,7 @@ from tidemark.repo.labels     import LabelCheck
 from tidemark.repo.operators  import OperatorCheck
 from tidemark.repo.pins       import LockCheck, ParityCheck
 from tidemark.repo.tasks      import RenderCheck, SyncCheck, TaskCheck
+from tidemark.repo.tree       import Tree
 from tidemark.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
     TemplateCheck
@@ -652,6 +654,19 @@ def test_serial_joins_names_the_way_english_writes_a_list(
     and separates three or more with commas and an `and` before the last.
     """
     assert Check.serial(names) == joined
+
+
+@mark.parametrize("workflow", ["ci.yml", "site.yml"])
+def test_the_audit_is_a_row_of_each_pull_request_workflow(workflow: str):
+    """
+    Asserts that `🦈 Audit` runs where a change to the site's folders alone
+    starts only `🌊 Site`, on the tools the package's rows install.
+    """
+    rows = Tree().jobs[Path(".github/workflows", workflow)]["check"].matrix
+
+    assert [
+        row["tools"] for row in rows if row["command"] == "mise run repo:audit"
+    ] == ["python uv"]
 
 
 def test_every_check_but_render_has_a_drift():

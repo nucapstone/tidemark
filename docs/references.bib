@@ -13,7 +13,6 @@
     year      = {2024},
     doi       = {10.24400/527896/A01-2024.003},
     shorthand = {AVISO/DUACS, CNES},
-    addendum  = {"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.},
     annote    = {Tidemark reads the Unsmoothed file of AVISO's Level 3 product, the sea surface height anomaly on the 250 m grid of the KaRIn swath beside the mean sea surface, the corrections, and the quality flag the product carries as separate layers, through AVISO's DAP2 service. The fetch cuts each pass to the lines and the pixels within reach of a gauge and keeps the variables the tables read, and the samples table sets the terms that add back to the anomaly beside it.}
 }
 
@@ -141,7 +140,6 @@
     year      = {2026},
     url       = {https://data.neracoos.org/erddap/},
     shorthand = {GMRI, NERACOOS},
-    addendum  = {These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.},
     annote    = {Tidemark reads the water levels of the low-cost gauges the Gulf of Maine Research Institute runs along the Maine coast, and of Brown University's gauges at Rockland, as each dataset on the NERACOOS ERDDAP publishes them, above NAVD 88 beside the QARTOD flags where a gauge publishes them, and the station catalog reads each gauge's name, operator, and position from the same server. The same server serves the USGS gauges, whose data are the USGS's own.}
 }
 
@@ -190,7 +188,6 @@
     year      = {2022},
     url       = {https://www.naturalearthdata.com/downloads/10m-physical-vectors/},
     shorthand = {Natural Earth},
-    addendum  = {Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain.},
     annote    = {The card a link to each visual the sandbox lists unfurls as draws the land beyond the Gulf of Maine from this release's land, minor islands, and lakes: New England, New Brunswick, Nova Scotia, the Gaspé, and the Quebec shore of the St. Lawrence, cut to the part of the Earth a card shows, from 77 to 60 degrees west and 25 to 58 north, and simplified in the plane the card lays it on. Inside the box the site's coastline is cut to, the card draws the site's own coastline instead.}
 }
 
@@ -201,7 +198,6 @@
     year      = {2009},
     doi       = {10.7289/V5C8276M},
     shorthand = {NOAA ETOPO1},
-    addendum  = {Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M.},
     annote    = {The card a link to the Two Filters map unfurls as engraves the Gulf of Maine's depths at 50, 100, 150, and 200 meters from this model's ice surface at every arc-minute from 72.6 to 65.2 degrees west and 41.8 to 46.3 north, each contour traced between the grid's points and simplified, as a work of the United States government in the public domain.}
 }
 
@@ -240,7 +236,6 @@
     year      = {2026},
     url       = {https://vdatum.noaa.gov/},
     shorthand = {NOAA National Ocean Service},
-    addendum  = {The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS.},
     annote    = {VDatum converts a height between vertical datums, the tidal datums among them, through gridded models of the tides and of the sea surface's height above NAVD 88, and its web service gives each conversion beside its uncertainty. The station catalog reads the height of mean lower low water above NAVD 88 at a NOAA station without a NAVD 88 tie, beside the uncertainty VDatum gives it, to compare with the offset the station's own bench mark gives.}
 }
 
@@ -264,7 +259,6 @@
     year      = {2026},
     url       = {https://osmdata.openstreetmap.de/data/coastlines.html},
     shorthand = {OpenStreetMap},
-    addendum  = {© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The cut of the coastline each release carries and the distance to the coast each sample of the example pass holds, which the package and the site ship, are derived from it, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances.},
     annote    = {Tidemark measures each SWOT sample's distance to the coast from the lines osmdata derives every day from the ways OpenStreetMap's contributors tag `natural=coastline`, the line between the sea and the land at mean high water springs, cut to the box around every gauge within twice the reach a SWOT fetch keeps samples within. AVISO builds the Level 3 land-sea mask from OpenStreetMap polygons (DUACS Level 3 handbook, §4.6.1.3), so both levels read their distance from the source that mask is built from, whereas the Level 2 file gives each sample the distance the Expert file measures for the 2 km pixel holding it.}
 }
 
@@ -339,7 +333,6 @@
     year      = {2009},
     doi       = {10.1029/2008GC002332},
     shorthand = {GMRT},
-    addendum  = {Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines.},
     annote    = {The ground beneath the front page's network draws three steps of depth, at 50, 100, and 200 m, and three steps of height, at 150, 400, and 800 m, from closed rings traced off GMRT's grid across a box from 74.4 to 65.5 degrees west and 42.5 to 46.6 degrees north.}
 }
 
@@ -349,7 +342,6 @@
     year      = {2021},
     url       = {https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip},
     shorthand = {Statistics Canada},
-    addendum  = {Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.},
     annote    = {The coastline every map on the site draws takes New Brunswick, Quebec, and Nova Scotia from this file, the provinces' boundaries as of the census's geographic reference date, clipped to the shoreline. The provinces were merged with the Census Bureau's states, cut to a box around the Gulf of Maine from 71.8 to 65.9 degrees west and 42.3 to 45.9 degrees north, and simplified by dropping each point within 60 m of the line between its neighbors, with every ring under 5,000 square meters left out, which makes the coastline a value-added product under Statistics Canada's Open Licence.}
 }
 
@@ -395,7 +387,6 @@
     year      = {1994},
     doi       = {10.5066/F7P55KJN},
     shorthand = {USGS},
-    addendum  = {Credit: U.S. Geological Survey},
     annote    = {Tidemark reads the gage heights of the four USGS gauges, up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis, from the USGS Water Data API beside the gage datum each monitoring location records, and the station catalog reads each gauge's position from the copy the NERACOOS ERDDAP serves. The USGS gauges are anchors, since an agency has already established their vertical reference.}
 }
 
