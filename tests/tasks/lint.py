@@ -18,7 +18,7 @@ from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
 from subprocess      import CompletedProcess, run
 
-from tidemark.repo.tree import Tree
+from tidemark.tooling.repo.tree import Tree
 
 type Linter = Callable[..., CompletedProcess]
 

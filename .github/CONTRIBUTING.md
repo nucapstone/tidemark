@@ -27,7 +27,7 @@
 | Environment | Every command runs through its mise task or `mise x --`, and `tidemark`, `prose`, and `pytest` also run bare in a shell `mise activate` set up, each of which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed, and no credential enters the repository, with the site's **[Data](https://tidemark.fyi/data/)** overview naming where each kind of data lands and, under **[The Data Directory](https://tidemark.fyi/data/#the-data-directory)**, what `mise run data:clean` keeps |
 | Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, the agent definitions, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise lint` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, per `.claude/docs/git-workflow.md` → Setting Up the Bare Clone, which links what a session reads from a worktree's `.claude/` into the directory holding every worktree, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
-| Tasks | `mise tasks` lists every task a reader runs, `mise test`, `mise cover`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/store.py -k prepare`, `mise format -- --diff`*), and `mise verify` runs every check a pull request runs |
+| Tasks | `mise tasks` lists every task a reader runs, `mise test`, `mise cover`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/sources/storage/store.py -k prepare`, `mise format -- --diff`*), and `mise verify` runs every check a pull request runs |
 
 ---
 
@@ -162,7 +162,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and no published advisory names a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region and file `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region and file `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/tooling/repo/` |
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
@@ -231,8 +231,8 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | **Kind** | **Tool** | **Where It Lives** |
 |---|---|---|
-| Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
-| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
+| Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<group>/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, `tests/layout.py` pinning how the package lays its files out, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
+| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<group>/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, and the USGS Water Data API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The data tasks **[The Tasks](https://tidemark.fyi/reproduce/tasks#data)** names and `tidemark run`, before a release* |
 | Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws, and `mise draw` rewrites* |
@@ -247,10 +247,10 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
-| Workers | pytest-xdist runs `mise test` and `mise cover` on one worker per core, each test module whole on one worker, while every worker shuffles from the one seed the run prints. A run naming the paths it tests (*`mise test tests/cli/app.py`*) runs in one process unless `-n` names a count of workers, and `mise test -- -n 0` runs the whole suite in one process, which a snapshot update needs |
+| Workers | pytest-xdist runs `mise test` and `mise cover` on one worker per core, each test module whole on one worker, while every worker shuffles from the one seed the run prints. A run naming the paths it tests (*`mise test tests/tooling/cli/app.py`*) runs in one process unless `-n` names a count of workers, and `mise test -- -n 0` runs the whole suite in one process, which a snapshot update needs |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow pools its total with the site suite's, and publishes it for the README's badge after each merge, its summary linking both HTML reports and the recent totals |
 
-A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests pin what a workflow run cannot show, such as what the task decides from its inputs and the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it, the way the audit's checks sit in `tidemark.repo` with their cases under `tests/repo/`.
+A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests pin what a workflow run cannot show, such as what the task decides from its inputs and the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it, the way the audit's checks sit in `tidemark.tooling.repo` with their cases under `tests/tooling/repo/`.
 
 A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/pages/figures/`, which the repository view and the published site both render.
 
@@ -260,11 +260,11 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 - `mise format` rewrites the Python source to the house style, and `mise lint` reports every rewrite the formatter would make and every lint finding, so a finding is cleared by restructuring the source into its idiomatic shape rather than by a `# prose: ignore`, a `# prose: skip`, or a change of syntax made only to get past the rule.
 - Every module and function opens with a multi-line docstring whose first sentence opens on the verb of the operation, and a `#` comment lands only where a line makes a non-default choice.
-- The only `__init__.py` is `src/tidemark/cli/__init__.py`, which has to be a package at import time so it can hold the app the entry point names, and every other directory becomes a package the moment its first module lands, because `src/tidemark` is a namespace package.
+- The only `__init__.py` is `src/tidemark/tooling/cli/__init__.py`, which has to be a package at import time so it can hold the app the entry point names, and every other directory becomes a package the moment its first module lands, because `src/tidemark` is a namespace package.
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.
 - polars and numpy are expressed over whole columns rather than walked a row at a time, a column is rewritten through `with_columns`, and randomness takes an explicit seed through `numpy.random.default_rng`.
 - A hand-rolled loop, transform, or metric is checked against what polars, numpy, xarray, and pyproj already expose before it lands.
-- A setting the analysis depends on (*the collection each pass comes from, the file each pass is read from, the distance around a gauge within which a fetch keeps a measurement*) is written once as a field of `PipelineConfig` in `src/tidemark/pipeline/config.py`, with a default and a docstring naming where that default comes from. It can then be changed for a single run with the flag cyclopts renders for that field, such as `--collection-variant`, or for every run with a `[tool.tidemark]` table.
+- A setting the analysis depends on (*the collection each pass comes from, the file each pass is read from, the distance around a gauge within which a fetch keeps a measurement*) is written once as a field of `PipelineConfig` in `src/tidemark/analysis/pipeline/config.py`, with a default and a docstring naming where that default comes from. It can then be changed for a single run with the flag cyclopts renders for that field, such as `--collection-variant`, or for every run with a `[tool.tidemark]` table.
 - No notebook enters the repository, so prototyping happens in a scratch file that is never committed, and the answer lands as a function under `src/tidemark/`.
 - Nothing under `data/` and no credential enters the repository.
 
@@ -338,7 +338,7 @@ A drawing in `FIGURES` names the key of each product it draws as its `cites`, wh
 
 ## ⛴️ The Command Line
 
-`tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app declared in `src/tidemark/cli/__init__.py`, and every operation a reader runs lands as a subcommand in its own module under `cli/`:
+`tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app declared in `src/tidemark/tooling/cli/__init__.py`, and every operation a reader runs lands as a subcommand in its own module under `cli/`:
 
 | **Rule** | **Shape** |
 |---|---|

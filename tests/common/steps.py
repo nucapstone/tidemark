@@ -1,12 +1,13 @@
 """
-Defines a small set of analysis steps the pipeline's tests run in place of
-the real ones. The set covers the kinds of step the shipped modules do not
-carry, meaning a step standing for the snapshot of a fetch, computed on
-every run, a step supplying the path a table is saved to, a step returning a
-table that is checked against a pandera schema, then kept as a Parquet file
-and saved to that path through the adapters `tidemark.pipeline.adapters`
-holds, and a step returning a record checked against a Pydantic model. Every
-step but the fetch is read back on a later run.
+Defines a small set of analysis steps the pipeline's tests run in place
+of the real ones. The set covers the kinds of step the shipped modules
+do not carry, meaning a step standing for the snapshot of a fetch,
+computed on every run, a step supplying the path a table is saved to,
+a step returning a table that is checked against a pandera schema,
+then kept as a Parquet file and saved to that path through the adapters
+`tidemark.analysis.pipeline.adapters` holds, and a step returning a record
+checked against a Pydantic model. Every step but the fetch is read back on a
+later run.
 """
 
 from hamilton import registry
@@ -17,10 +18,10 @@ from pandera.typing.polars       import DataFrame
 from polars   import DataFrame as Frame, LazyFrame, col
 from pydantic import BaseModel, NonNegativeInt
 
-from tidemark.gauges.frames   import TableSchema, catalog_key
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import checked
-from tidemark.storage.store   import Source, Store
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.graph  import checked
+from tidemark.sources.gauges.frames    import TableSchema, catalog_key
+from tidemark.sources.storage.store    import Source, Store
 
 # `HEIGHT` is the height a sample may carry in meters, wide enough to hold every
 # tide the Gulf of Maine runs and narrow enough that a datum error falls outside

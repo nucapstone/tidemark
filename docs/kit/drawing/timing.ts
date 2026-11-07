@@ -10,7 +10,7 @@ import { clamp } from './svg.ts'
 export const CURVE     = values.glide as [number, number, number, number]
 /**
  * How long each kind of motion on the site runs, in milliseconds, as
- * `Durations` in `tidemark.identity.values` declares and describes each.
+ * `Durations` in `tidemark.site.identity.values` declares and describes each.
  */
 export const DURATIONS = values.durations
 /**
@@ -20,7 +20,7 @@ export const DURATIONS = values.durations
 export const EASED     = values.properties.glide
 /**
  * How long the site waits before it acts, in milliseconds, as `Pauses` in
- * `tidemark.identity.values` declares and describes each.
+ * `tidemark.site.identity.values` declares and describes each.
  */
 export const PAUSES    = values.pauses
 /**

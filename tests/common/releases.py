@@ -23,10 +23,10 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from shutil import copyfile
 
-from tidemark.citations.licenses import Licensing
-from tidemark.citations.schemas  import Bibliography
-from tidemark.storage.releases   import Credit, Pack, Release
-from tidemark.storage.store      import Store
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.site.citations.schemas   import Bibliography
+from tidemark.sources.storage.releases import Credit, Pack, Release
+from tidemark.sources.storage.store    import Store
 
 CREDIT = Credit(cut="This tar holds what a test packed.")
 """

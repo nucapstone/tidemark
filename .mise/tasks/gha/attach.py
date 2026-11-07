@@ -26,9 +26,9 @@ from task_io    import GhCall, ListedRelease
 from tempfile   import TemporaryDirectory
 from typing     import Self
 
-from tidemark.citations.licenses import Licensing
-from tidemark.storage.releases   import Pack, Release
-from tidemark.storage.store      import Store
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.store    import Store
 
 app = App(
     default_parameter = Parameter(negative=()),

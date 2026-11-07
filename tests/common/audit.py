@@ -11,8 +11,8 @@ from re       import subn
 from tomllib  import loads
 from typing   import ClassVar, Self
 
-from tidemark.repo.checks import Check
-from tidemark.repo.pins   import ParityCheck
+from tidemark.tooling.repo.checks import Check
+from tidemark.tooling.repo.pins   import ParityCheck
 
 
 class Altered(BaseModel, extra="forbid", frozen=True):
@@ -91,7 +91,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/references.bib",
         "licenses.toml",
         "pyproject.toml",
-        "src/tidemark/cli/__init__.py"
+        "src/tidemark/tooling/cli/__init__.py"
     )
     """
     The files and directories the checks read beside the license texts,

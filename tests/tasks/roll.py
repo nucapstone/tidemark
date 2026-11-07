@@ -21,8 +21,8 @@ from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
-from tidemark.storage.releases import Pack, Release
-from tidemark.storage.store    import Store
+from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]

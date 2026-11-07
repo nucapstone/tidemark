@@ -17,7 +17,7 @@
 # MISE     "repo/docs/pages/**/*",
 # MISE     "repo/docs/public/**/*",
 # MISE     "repo/pyproject.toml",
-# MISE     "repo/src/tidemark/identity/fonts/**/*"
+# MISE     "repo/src/tidemark/**/fonts/**/*"
 # MISE ]
 """
 Builds the site a replay's clone holds, as the `site:replay:build` step,
@@ -27,7 +27,7 @@ through the clone's own `site:build`.
 from subprocess import run
 from sys        import exit
 
-from tidemark.repo.replays import Replay
+from tidemark.tooling.repo.replays import Replay
 
 clone = Replay.from_environment().clone
 exit(

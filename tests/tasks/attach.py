@@ -26,9 +26,9 @@ from subprocess       import DEVNULL, run
 from syrupy.assertion import SnapshotAssertion
 from types            import ModuleType
 
-from tidemark.citations.licenses import Licensing
-from tidemark.storage.releases   import Pack
-from tidemark.storage.store      import Store
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.sources.storage.releases import Pack
+from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
 CHECKS        = (

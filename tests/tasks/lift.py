@@ -11,7 +11,7 @@ from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, param
 from syrupy.assertion import SnapshotAssertion
 from types            import ModuleType
 
-from tidemark.repo.lifts import Attempt, Lift, Lifts, Packages, Tools, Trial
+from tidemark.tooling.repo.lifts import Attempt, Lift, Lifts, Packages, Tools, Trial
 
 CYCLOPTS = Lift(
     current = "4.25.2",

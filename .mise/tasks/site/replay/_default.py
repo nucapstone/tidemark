@@ -2,9 +2,9 @@
 # MISE description = "Replay a release's data and site, or the working tree's"
 """
 Replays the release a tag names, as the `site:replay` task, through
-`Replay` in `tidemark.repo.replays`, in a clone of the tag kept under
-`.cache/replay/`, or the working tree's changes in a clone over the
-local store where no tag is given. It prepares the clone, runs the
+`Replay` in `tidemark.tooling.repo.replays`, in a clone of the tag kept
+under `.cache/replay/`, or the working tree's changes in a clone over
+the local store where no tag is given. It prepares the clone, runs the
 steps `site:replay:seed`, `site:replay:check`, `site:replay:build`, and
 `site:replay:compare`, each skipped where its outputs are current, then
 serves the rebuild beside the release's site, where a release carries one.
@@ -15,7 +15,7 @@ from os         import environ
 from subprocess import run
 from sys        import exit
 
-from tidemark.repo.replays import Replay
+from tidemark.tooling.repo.replays import Replay
 
 app = App(
     default_parameter = Parameter(negative=()),

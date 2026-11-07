@@ -54,14 +54,14 @@ keywords        = [
     "flooding"
 ]
 license         = "MIT AND OFL-1.1 AND ODbL-1.0"
-license-files   = ["LICENSE.md", "src/tidemark/identity/fonts/*/OFL.txt", "src/tidemark/swot/ODbL.txt"]
+license-files   = ["LICENSE.md", "src/tidemark/site/identity/fonts/*/OFL.txt", "src/tidemark/sources/swot/licenses/ODbL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.15"
 version         = "1.2.0"
 
 [project.scripts]
-tidemark = "tidemark.cli:app"
+tidemark = "tidemark.tooling.cli:app"
 
 [project.urls]
 Documentation = "https://tidemark.fyi/"
@@ -134,7 +134,7 @@ packages = ["src/tidemark"]
 
 [tool.hatch.build.targets.wheel.hooks.version]
 path     = ".cache/hatch/tidemark.start"
-template = "tidemark.startup.imports:start"
+template = "tidemark.tooling.startup.imports:start"
 
 [tool.prose]
 target-version = "3.15"
