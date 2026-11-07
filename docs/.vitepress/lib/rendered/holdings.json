@@ -392,22 +392,26 @@
                 "columns" : [
                     {
                         "holds": "Which repeat of SWOT's ground track a row comes from",
-                        "name": "cycle_number"
+                        "name" : "cycle_number",
+                        "held" : {"l2": "attribute", "l3": "attribute"}
                     },
                     {
                         "holds" :
                             "Which pass a row comes from, a number it keeps every cycle",
-                        "name"  : "pass_number"
+                        "name"  : "pass_number",
+                        "held"  : {"l2": "attribute", "l3": "attribute"}
                     },
                     {
                         "holds" :
                             "The surface type a map built from MODIS and GlobCover gives the sample",
-                        "name"  : "ancillary_surface_classification_flag"
+                        "name"  : "ancillary_surface_classification_flag",
+                        "held"  : {"l2": "variable"}
                     },
                     {
                         "holds" :
                             "The calibration in meters against the nadir altimeters, already applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes",
-                        "name"  : "calibration"
+                        "name"  : "calibration",
+                        "held"  : {"l3": "variable"}
                     },
                     {
                         "holds" :
@@ -417,22 +421,26 @@
                     {
                         "holds" :
                             "The composite release identifier naming the processing software and inputs that produced the pass",
-                        "name"  : "crid"
+                        "name"  : "crid",
+                        "held"  : {"l2": "attribute"}
                     },
                     {
                         "holds" :
                             "The distance in meters from the satellite's nadir track, negative on its left side",
-                        "name"  : "cross_track_distance"
+                        "name"  : "cross_track_distance",
+                        "held"  : {"l2": "variable", "l3": "variable"}
                     },
                     {
                         "holds" :
                             "The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind, already removed from `ssha_unfiltered`",
-                        "name"  : "dac"
+                        "name"  : "dac",
+                        "held"  : {"l2": "expert", "l3": "variable"}
                     },
                     {
                         "holds" :
                             "The distance in meters along the surface to the nearest coast, which the files sign negative on the land side, although JPL D-56407 describes it as zero over land (§4.1.5)",
-                        "name"  : "distance_to_coast"
+                        "name"  : "distance_to_coast",
+                        "held"  : {"l2": "expert"}
                     },
                     {
                         "holds" :
@@ -442,16 +450,19 @@
                     {
                         "holds" :
                             "The crossover correction in meters, which the product computes and adds to no height",
-                        "name"  : "height_cor_xover"
+                        "name"  : "height_cor_xover",
+                        "held"  : {"l2": "variable"}
                     },
                     {
                         "holds" :
                             "The coherent internal tide in meters, already removed from `ssha_unfiltered`",
-                        "name"  : "internal_tide"
+                        "name"  : "internal_tide",
+                        "held"  : {"l3": "variable"}
                     },
                     {
                         "holds" : "Where the sample sits in degrees north",
-                        "name"  : "latitude"
+                        "name"  : "latitude",
+                        "held"  : {"l2": "coordinate", "l3": "coordinate"}
                     },
                     {
                         "holds" : "The level of SWOT product the sample was read from",
@@ -460,82 +471,103 @@
                     {
                         "holds" :
                             "The load tide in meters, whose short-period part `ocean_tide_fes` already includes",
-                        "name"  : "load_tide_fes"
+                        "name"  : "load_tide_fes",
+                        "held"  : {"l2": "expert"}
                     },
                     {
                         "holds" :
                             "Where the sample sits in degrees east, from -180 to 180",
-                        "name"  : "longitude"
+                        "name"  : "longitude",
+                        "held"  : {"l2": "coordinate", "l3": "coordinate"}
                     },
                     {
                         "holds" : "The mean sea surface in meters above the ellipsoid",
-                        "name"  : "mean_sea_surface_cnescls"
+                        "name"  : "mean_sea_surface_cnescls",
+                        "held"  : {"l2": "expert"}
                     },
                     {
                         "holds" : "The mean sea surface in meters above the ellipsoid",
-                        "name"  : "mss"
+                        "name"  : "mss",
+                        "held"  : {"l3": "variable"}
                     },
                     {
                         "holds" :
                             "The geocentric ocean tide in meters, the ocean tide and its load tide summed, already removed from `ssha_unfiltered`",
-                        "name"  : "ocean_tide"
+                        "name"  : "ocean_tide",
+                        "held"  : {"l3": "variable"}
                     },
                     {
                         "holds" :
                             "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
-                        "name"  : "ocean_tide_fes"
+                        "name"  : "ocean_tide_fes",
+                        "held"  : {"l2": "expert"}
                     },
-                    {"holds": "The pole tide in meters", "name": "pole_tide"},
+                    {
+                        "holds" : "The pole tide in meters",
+                        "name"  : "pole_tide",
+                        "held"  : {"l2": "expert"}
+                    },
                     {
                         "holds" :
                             "The version of the Level 3 product the pass was read from",
-                        "name"  : "product_version"
+                        "name"  : "product_version",
+                        "held"  : {"l3": "attribute"}
                     },
                     {
                         "holds" :
                             "The name the product gives the sample's quality value",
-                        "name"  : "quality_flag"
+                        "name"  : "quality_flag",
+                        "held"  : {"l3": "variable"}
                     },
                     {
                         "holds" : "The solid Earth tide in meters",
-                        "name"  : "solid_earth_tide"
+                        "name"  : "solid_earth_tide",
+                        "held"  : {"l2": "expert"}
                     },
                     {
                         "holds" :
                             "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction",
-                        "name"  : "ssh_karin"
+                        "name"  : "ssh_karin",
+                        "held"  : {"l2": "variable"}
                     },
                     {
                         "holds" :
                             "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction",
-                        "name"  : "ssh_karin_2"
+                        "name"  : "ssh_karin_2",
+                        "held"  : {"l2": "variable"}
                     },
                     {
                         "holds" : "The quality band `ssh_karin_2_qual` falls in",
-                        "name"  : "ssh_karin_2_quality"
+                        "name"  : "ssh_karin_2_quality",
+                        "held"  : {"l2": "band"}
                     },
                     {
                         "holds" : "The quality band `ssh_karin_qual` falls in",
-                        "name"  : "ssh_karin_quality"
+                        "name"  : "ssh_karin_quality",
+                        "held"  : {"l2": "band"}
                     },
                     {
                         "holds" :
                             "The one-sigma random error in meters of either sea surface height",
-                        "name"  : "ssh_karin_uncert"
+                        "name"  : "ssh_karin_uncert",
+                        "held"  : {"l2": "variable"}
                     },
                     {
                         "holds" :
                             "The sea surface height anomaly in meters, calibrated and edited and with every correction applied",
-                        "name"  : "ssha_unfiltered"
+                        "name"  : "ssha_unfiltered",
+                        "held"  : {"l3": "variable"}
                     },
                     {
                         "holds" :
                             "The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones",
-                        "name"  : "temporality"
+                        "name"  : "temporality",
+                        "held"  : {"l3": "attribute"}
                     },
                     {
                         "holds" : "The instant the sample was measured at, in UTC",
-                        "name"  : "time"
+                        "name"  : "time",
+                        "held"  : {"l2": "variable", "l3": "variable"}
                     }
                 ]
             }]
@@ -596,7 +628,8 @@
                         {
                             "holds" :
                                 "Which repeat of SWOT's ground track a row comes from",
-                            "name"  : "cycle_number"
+                            "name"  : "cycle_number",
+                            "held"  : {"l2": "attribute", "l3": "attribute"}
                         },
                         {
                             "holds" :
@@ -627,7 +660,8 @@
                         {
                             "holds" :
                                 "Which pass a row comes from, a number it keeps every cycle",
-                            "name"  : "pass_number"
+                            "name"  : "pass_number",
+                            "held"  : {"l2": "attribute", "l3": "attribute"}
                         }
                     ]
                 },
@@ -648,7 +682,8 @@
                         {
                             "holds" :
                                 "Which pass a row comes from, a number it keeps every cycle",
-                            "name"  : "pass_number"
+                            "name"  : "pass_number",
+                            "held"  : {"l2": "attribute", "l3": "attribute"}
                         },
                         {
                             "holds" :
@@ -669,12 +704,14 @@
                         {
                             "holds" :
                                 "Which repeat of SWOT's ground track a row comes from",
-                            "name"  : "cycle_number"
+                            "name"  : "cycle_number",
+                            "held"  : {"l2": "attribute", "l3": "attribute"}
                         },
                         {
                             "holds" :
                                 "Which pass a row comes from, a number it keeps every cycle",
-                            "name"  : "pass_number"
+                            "name"  : "pass_number",
+                            "held"  : {"l2": "attribute", "l3": "attribute"}
                         },
                         {
                             "holds" :
@@ -700,11 +737,13 @@
         },
         {
             "holds" : "Which repeat of SWOT's ground track a row comes from",
-            "name"  : "cycle_number"
+            "name"  : "cycle_number",
+            "held"  : {"l2": "attribute", "l3": "attribute"}
         },
         {
             "holds" : "Which pass a row comes from, a number it keeps every cycle",
-            "name"  : "pass_number"
+            "name"  : "pass_number",
+            "held"  : {"l2": "attribute", "l3": "attribute"}
         }
     ],
 

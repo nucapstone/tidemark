@@ -16,7 +16,7 @@ function inWord(children: readonly tokens.Piece[], index: number): boolean {
 }
 
 /**
- * Sets each length of `z = h + d` a page writes as a lone italic letter, such
+ * Sets each length of `h + d = z` a page writes as a lone italic letter, such
  * as `*h*`, as the letter `letters.ts` styles, which VitePress runs over every
  * page as it renders. A letter inside code, a heading, or a longer word stays
  * as the page wrote it.

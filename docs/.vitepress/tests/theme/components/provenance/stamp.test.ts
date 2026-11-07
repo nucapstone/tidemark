@@ -46,7 +46,7 @@ describe('a visual’s stamp', () => {
       .toStrictEqual(['anchors', 1])
   })
 
-  test.each(['identity', 'palette', 'error_gauge'])('stands beneath no visual reading no data, such as %s, which keeps its key', key => {
+  test.each(['identity', 'palette', 'measurement_sum'])('stands beneath no visual reading no data, such as %s, which keeps its key', key => {
     const page = figured(key, table)
     expect([page.find('.tm-drawn').attributes('data-visual'), page.find('[data-stamp]').exists()]).toStrictEqual([key, false])
   })
@@ -61,8 +61,8 @@ describe('a visual’s stamp', () => {
   })
 
   test.each([
-    { key: 'coast',       lines: 1 },
-    { key: 'error_water', lines: 0 }
+    { key: 'coast',           lines: 1 },
+    { key: 'measurement_sum', lines: 0 }
   ])('sets $lines line of its own for $key under the name the renderer writes after an embedded drawing', ({ key, lines }) => {
     expect(mount(StampLine, { props: { name: key } }).findAll('[data-stamp-line]').length).toBe(lines)
   })

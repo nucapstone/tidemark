@@ -16,7 +16,7 @@ type Named = Pick<Section, 'label' | 'slug'>
  * of its own rather than the order its filenames happen to fall in.
  * `data` follows the data from the station catalog through each gauge's
  * series to the satellite passes, ahead of the records each service answers
- * in, `studies` reads the four sources in the order the drawing numbers them,
+ * in, `studies` reads the four sources in the order their table numbers them,
  * behind the page that sets all four side by side, and `reproduce` reads the
  * commands and the tasks between setting up a clone and changing it.
  */

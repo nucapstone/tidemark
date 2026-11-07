@@ -90,14 +90,17 @@ class Columns(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
     @property
-    def listed(self) -> list[dict[str, str]]:
+    def listed(self) -> list[dict[str, str | dict[str, str]]]:
         """
         Lists each column by name beside what it holds, on one line without
-        the closing period a docstring carries, and beside the service that
+        the closing period a docstring carries, beside the service that
         fills it wherever the schema names one in the column's metadata, as
-        the station table's schema does for every column.
+        the station table's schema does for every column, and beside how a
+        granule of each level holds it wherever the metadata says, as the
+        samples table's schema does.
         """
         declared = self.model.to_schema().columns
+        metadata = {name: column.metadata or {} for name, column in declared.items()}
         return [
             {
                 "holds" : DeclaredStep.summarized(declared[name].description),
@@ -105,7 +108,12 @@ class Columns(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             }
             | (
                 {"filled": source}
-                if (source := (declared[name].metadata or {}).get("source"))
+                if (source := metadata[name].get("source"))
+                else {}
+            )
+            | (
+                {"held": dict(held)}
+                if (held := metadata[name].get("held"))
                 else {}
             )
             for name in self.model.columns()

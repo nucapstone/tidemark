@@ -98,6 +98,11 @@ describe('two drawings in one section, and a drawing around one', () => {
     expect(drawn.at(-1)).toBe(closes - 1)
   })
 
+  it('takes the errors page’s opening words and its first table inside the four sources', () => {
+    const page = md.render(markdownOf('studies/errors.md'), { relativePath: sectionPage('studies', 'errors') })
+    expect(page).toMatch(new RegExp(`<${FIGURE} name="four-sources">.*<table.*</${FIGURE}>`, 'su'))
+  })
+
   it('takes a section’s words inside a drawing that wraps them, leaving the heading outside', () => {
     const titles = [wrapping.placement.after, 'After']
     const tokens = parsed(wrapping.page, ...titles)

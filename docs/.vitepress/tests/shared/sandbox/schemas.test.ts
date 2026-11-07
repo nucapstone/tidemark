@@ -27,12 +27,12 @@ describe('the points one series of a visual’s data holds', () => {
 
 describe('the visuals a stamp stands beneath', () => {
   it.each([
-    { key: 'catalog',     reads: true  },
-    { key: 'kit',         reads: true  },
-    { key: 'pass',        reads: true  },
-    { key: 'error_gauge', reads: false },
-    { key: 'graph',       reads: false },
-    { key: 'palette',     reads: false }
+    { key: 'catalog',       reads: true  },
+    { key: 'kit',           reads: true  },
+    { key: 'pass',          reads: true  },
+    { key: 'four-sources',  reads: false },
+    { key: 'graph',         reads: false },
+    { key: 'palette',       reads: false }
   ])('stamps $key where it reads a file of DATA: $reads', ({ key, reads }) => {
     expect(stamped(built.visuals.find(each => each.key === key)!)).toBe(reads)
   })

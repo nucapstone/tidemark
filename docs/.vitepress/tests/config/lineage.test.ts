@@ -15,13 +15,9 @@ import { scan }     from '../common/sandbox/built.ts'
 const SITE = siteDir(import.meta.url)
 
 describe('the module graph of every registry a visual is drawn from', () => {
-  it('traces every opening and every drawing the registries name to the modules drawing it, and what a spread writes', () => {
+  it('traces every opening and every drawing the registries name to the modules drawing it', () => {
     const named = new Set([...OPENINGS, ...Object.keys(FIGURES)])
-    expect(Object.keys(scan.reached).filter(key => !named.has(key))).toStrictEqual(['...'])
-  })
-
-  it('reads a drawing a spread into its registry writes through the bindings the spread reads, and no type', () => {
-    expect(scan.reached['...']).toStrictEqual([path.join(SITE, 'lib/shared/drawing/paint.ts')])
+    expect(Object.keys(scan.reached).filter(key => !named.has(key))).toStrictEqual([])
   })
 
   it('traces each card to the modules its drawing reaches, beside the frame every card sets it in', () => {
@@ -40,7 +36,7 @@ describe('the module graph of every registry a visual is drawn from', () => {
     { data: ['example.json'],                   key: 'pass',     valued: false },
     { data: [],                                 key: 'palette',  valued: true  },
     { data: [],                                 key: 'identity', valued: false },
-    { data: [],                                 key: 'error_gauge', valued: false },
+    { data: [],                                 key: 'measurement_sum', valued: false },
     { data: ['schedule.json', 'stations.json'], key: 'network_map', valued: false }
   ])('reads $data for $key, which sets a values line: $valued', ({ data, key, valued }) => {
     expect(readOf(scan, key)).toStrictEqual({ data, valued })
