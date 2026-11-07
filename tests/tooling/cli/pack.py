@@ -338,8 +338,8 @@ def test_each_tar_s_heading_names_the_sources_the_declaration_lists_it_under(
 ):
     """
     Asserts that the credits every record holding a tar's files declares
-    open on one heading naming each source `licenses.toml` lists the tar
-    under.
+    open on one heading naming each source `docs/licenses.toml` lists the
+    tar under.
     """
     (credit,) = {holder.credit for holder in holders(catalog)[pack]}
     text      = credit.text(pack.asset, references, Licensing.shipped())

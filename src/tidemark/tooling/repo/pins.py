@@ -83,8 +83,8 @@ class ParityCheck(Check):
     citation's order.
 
     The manifest's license expression and `license-files` are compared
-    with what `licenses.toml` declares for the files the wheel ships, the
-    citation file's license with the declaration's first license, each
+    with what `docs/licenses.toml` declares for the files the wheel ships,
+    the citation file's license with the declaration's first license, each
     license a citation reference names with the declaration, and the title
     of `LICENSE.md` with that license's name. Each pattern the manifest's
     `license-files` names is compared with the files it matches in the
@@ -196,7 +196,7 @@ class ParityCheck(Check):
 
         return [
             Parity(
-                label   = f"docs/bundled.json {package} ↔ licenses.toml",
+                label   = f"docs/bundled.json {package} ↔ docs/licenses.toml",
                 left    = [held["license"], *held["copyrights"]],
                 right   = declared.get(package, "no license"),
                 subject = "bundled package license"
@@ -229,13 +229,13 @@ class ParityCheck(Check):
             for key, (entry, lines) in fonts.items()
             for parity in (
                 Parity(
-                    label   = f"licenses.toml {key} copyright lines ↔ its texts",
+                    label   = f"docs/licenses.toml {key} copyright lines ↔ its texts",
                     left    = sorted(each.copyright for each in entry.families),
                     right   = lines,
                     subject = "font copyright"
                 ),
                 Parity(
-                    label = f"licenses.toml {key} Reserved Font Names ↔ its texts",
+                    label = f"docs/licenses.toml {key} Reserved Font Names ↔ its texts",
                     left  = sorted(
                         each.reserved for each in entry.families if each.reserved
                     ),
@@ -250,9 +250,10 @@ class ParityCheck(Check):
     @cached_property
     def declared(self) -> Licensing:
         """
-        Reads `licenses.toml` from the checkout in the working directory.
+        Reads `docs/licenses.toml` from the checkout in the working
+        directory.
         """
-        return Licensing.read(Licensing.file)
+        return Licensing.read(Path())
 
     @property
     def faces(self) -> list[Parity]:
@@ -377,19 +378,19 @@ class ParityCheck(Check):
                 subject = "site address"
             ),
             Parity(
-                label   = "pyproject.toml license ↔ licenses.toml",
+                label   = "pyproject.toml license ↔ docs/licenses.toml",
                 left    = project["license"],
                 right   = terms.expression(wheel),
                 subject = "license"
             ),
             Parity(
-                label   = "pyproject.toml license-files ↔ licenses.toml",
+                label   = "pyproject.toml license-files ↔ docs/licenses.toml",
                 left    = str(project["license-files"]),
                 right   = str(terms.texts(wheel)),
                 subject = "license file"
             ),
             Parity(
-                label   = "CITATION.cff license ↔ licenses.toml, its first license",
+                label = "CITATION.cff license ↔ docs/licenses.toml, its first license",
                 left    = citation.license,
                 right   = terms.code,
                 subject = "license"
@@ -486,7 +487,7 @@ class ParityCheck(Check):
         """
         return [
             Parity(
-                label = f"CITATION.cff {reference.title} license ↔ licenses.toml",
+                label = f"CITATION.cff {reference.title} license ↔ docs/licenses.toml",
                 left  = reference.license,
                 right = (
                     reference.license

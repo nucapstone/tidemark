@@ -120,7 +120,7 @@ only-include = [
     "CITATION.cff",
     "data/.gitkeep",
     "docs",
-    "licenses.toml",
+    "docs/licenses.toml",
     "src",
     "tests",
     "uv.lock"

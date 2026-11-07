@@ -78,7 +78,7 @@ export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string
 /**
  * Holds the record in the folder `docs` to the packages the client's modules,
  * its assets, and `COPIED` name, with their licenses and copyright lines, which
- * `repo:audit` holds to `licenses.toml`, rewriting the record and failing the
+ * `repo:audit` holds to `docs/licenses.toml`, rewriting the record and failing the
  * build where the two differ.
  *
  * Args:
@@ -97,7 +97,7 @@ export function bundled(docs: string) {
       const carrying = recorded(bundle, this.getModuleIds(), root, docs)
       if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
       fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
-      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in licenses.toml.`)
+      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in docs/licenses.toml.`)
     }
   } satisfies Plugin
 }
