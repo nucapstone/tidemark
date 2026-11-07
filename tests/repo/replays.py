@@ -8,8 +8,10 @@ GitHub or clones anything.
 """
 
 from common.releases   import Releasing, tarred, viewed
+from datetime          import UTC, datetime
 from json              import dumps, loads
 from pathlib           import Path
+from polars            import DataFrame
 from pytest            import CaptureFixture, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 from shlex             import join
@@ -252,6 +254,7 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
 
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
+    capsys   : CaptureFixture[str],
     released : Releasing,
     tmp_path : Path
 ):
@@ -294,6 +297,85 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     )
     assert (data / "swot" / "pass.nc").read_bytes() == b"part"
     assert not any(call[:2] == ["mise", "run"] for call in released.calls)
+    assert "Seeded coops.tar.zst from release 0.4.0" in capsys.readouterr().out
+
+
+@mark.parametrize(
+    "recorded, kept",
+    [
+        param(False, ["20261010T000000"], id="no record of parts"),
+        param(True, ["20261010T000000", "20261011T000000"], id="a record of parts")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_tag_holding_no_record_of_parts_drops_each_part_past_its_schedule(
+    kept     : list[str],
+    recorded : bool
+):
+    """
+    Asserts that a replay of a tag holding no `parts.json` drops each
+    Level 2 part of a pass beginning after the last pass its schedule saw,
+    whichever directory the tag keeps them in, and that a tag holding it
+    drops none.
+    """
+    replay  = Replay(tag="1.1.0")
+    shipped = replay.clone.path / "src" / "tidemark" / "swot"
+    shipped.mkdir(parents=True)
+    DataFrame(
+        {
+            "seen" : [True, False],
+            "time" : [
+                datetime(2026, 10, 10, 6, tzinfo=UTC),
+                datetime(2026, 10, 31, 6, tzinfo=UTC)
+            ]
+        }
+    ).write_parquet(shipped / "looks.parquet")
+    if recorded:
+        (shipped / "parts.json").write_text("{}")
+    folder = replay.clone.path / "data" / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    folder.mkdir(parents=True)
+    for began in ("20261010T000000", "20261011T000000"):
+        (
+            folder / f"SWOT_L2_LR_SSH_Expert_057_009_{began}_{began}_PGD0_01.nc"
+        ).write_bytes(b"part")
+
+    replay.trim()
+
+    assert sorted(path.name.split("_")[7] for path in folder.iterdir()) == kept
+
+
+@mark.usefixtures("data")
+def test_a_replay_writes_the_samples_table_of_a_tag_whose_fetch_alone_writes_it(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that a replay of a tag `tabled` names runs the tag's own code
+    once the tars move in, and exits with its status.
+    """
+    root   = tmp_path / "root"
+    folder = root / "gauges"
+    folder.mkdir(parents=True)
+    Store.manifest(folder).write_text("{}")
+    released(
+        carried = {
+            Pack.COOPS: tarred(
+                Pack.COOPS,
+                folder,
+                directory = tmp_path / "tars",
+                root      = root
+            )
+        }
+    )
+    monkeypatch.setattr(Replay, "tabled", {"0.4.0": "written"})
+    monkeypatch.setattr(Replay, "trim", lambda self: None)
+    released.fp.register(
+        ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", "written"],
+        returncode = 3
+    )
+
+    assert Replay(tag="0.4.0").seed() == 3
 
 
 @mark.usefixtures("data")

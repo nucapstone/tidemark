@@ -19,7 +19,7 @@ from collections.abc    import Iterable, Mapping, Sequence
 from compression.zstd   import ZstdFile
 from concurrent.futures import Executor, Future
 from contextlib         import suppress
-from datetime           import UTC, datetime
+from datetime           import datetime
 from functools          import cache, partial
 from io                 import BytesIO
 from netCDF4            import Dataset as File
@@ -134,9 +134,7 @@ class AvisoPass(Fetched):
         Reads the first instant the pass covers, in UTC, out of the name of
         its file, as `named` reads the cycle and the pass.
         """
-        return datetime.strptime(self.name.split("_")[7], "%Y%m%dT%H%M%S").replace(
-            tzinfo = UTC
-        )
+        return Parts.started(Path(self.name))
 
     def boxed(self, reach: Reach, remote: DatasetType) -> Window:
         """

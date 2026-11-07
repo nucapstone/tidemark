@@ -341,7 +341,7 @@ Closes each file it fetched on the folder it fetched into beside the time the co
 
 An answer of no at the prompt fetches nothing and exits 0.
 
-Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256. A tar recording another manifest, as an earlier release's does, takes the whole directory under that manifest for the code of that release to read, and no part is checked. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
+Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256. A tar recording another manifest, as an earlier release's does, takes the whole directory under that manifest, at the path this code reads, and no part is checked. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
 
 ```console
 tidemark fetch swot [OPTIONS] [ARGS...]

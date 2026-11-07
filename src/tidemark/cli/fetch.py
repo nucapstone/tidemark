@@ -806,12 +806,14 @@ def restored(
         *([AvisoSubset.over()] if Level.L3 in levels else [])
     ]
 
-    for subset in subsets:
-        seeding(partial(subset.restored, release), shown)
+    outcomes = [seeding(partial(subset.restored, release), shown) for subset in subsets]
 
     if any(
-        subset.directory.exists() and not Store.matches(subset.directory, subset)
-        for subset in subsets
+        outcome         is not None
+        and outcome.why     is None
+        and subset.directory.exists()
+        and not Store.matches(subset.directory, subset)
+        for subset, outcome in zip(subsets, outcomes, strict=True)
     ):
         return 0
 
@@ -998,11 +1000,11 @@ def swot(
     printing each seed's line, and then prints a failure line and exits 1
     for each part `parts.json` records that the store still lacks or holds
     under another SHA-256. A tar recording another manifest, as an earlier
-    release's does, takes the whole directory under that manifest for the
-    code of that release to read, and no part is checked. Where `gh` cannot
-    read the release, as under a login that cannot, or the name matches no
-    release the repository published, it prints one failure line naming it
-    and exits 1 before reading any part.
+    release's does, takes the whole directory under that manifest, at the
+    path this code reads, and no part is checked. Where `gh` cannot read the
+    release, as under a login that cannot, or the name matches no release
+    the repository published, it prints one failure line naming it and exits
+    1 before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their

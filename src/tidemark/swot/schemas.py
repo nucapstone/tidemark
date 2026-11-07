@@ -1565,6 +1565,16 @@ class Parts(Request):
 
         return samples.height
 
+    @staticmethod
+    def started(path: Path) -> datetime:
+        """
+        Reads the first instant the pass covers, in UTC, out of the name of
+        a file of either level.
+        """
+        return datetime.strptime(path.name.split("_")[7], "%Y%m%dT%H%M%S").replace(
+            tzinfo = UTC
+        )
+
     @abstractmethod
     def submitted(
         self,
@@ -1587,8 +1597,7 @@ class Parts(Request):
         a pass the directory lacks moves in as `seed` sets out, emptying a
         directory recording another first. Where it records another, as the
         tar of an earlier release does, its whole directory takes the place
-        of the fetch's, under that manifest, for the code of that release
-        to read.
+        of the fetch's, under that manifest, at the path this code reads.
 
         Returns:
             How many parts it moved.

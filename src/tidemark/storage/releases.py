@@ -3,12 +3,13 @@ Reads a release the project's repository has published through `gh`, as
 `Release`, beside `Asset`, one file it carries, `Milestone`, one milestone
 whose title names the release it ships, and `Pack`, the Zstandard tar one
 source's files or one SWOT file's travel in, which seeds a store from the
-newest release carrying it, printing what it seeded as `Seeded`, carries
-the `Credit` of its source, travels in `Pieces` wherever it is too large for
-one release file, is written again only where `Packed` reads otherwise, and
-is sent to a draft only where `Compared` reads otherwise. `tidemark pack`,
-which the `data:pack` task runs, writes the tars `gha:attach` puts on each
-weekly draft release, and `tidemark fetch` seeds from them.
+release `Release.carrying` reads, printing what it seeded as `Seeded`,
+carries the `Credit` of its source, travels in `Pieces` wherever it is
+too large for one release file, is written again only where `Packed` reads
+otherwise, and is sent to a draft only where `Compared` reads otherwise.
+`tidemark pack`, which the `data:pack` task runs, writes the tars
+`gha:attach` puts on each weekly draft release, and `tidemark fetch` seeds
+from them.
 """
 
 from collections.abc    import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -22,7 +23,7 @@ from itertools          import chain, count, takewhile
 from more_itertools     import partition
 from operator           import attrgetter
 from os                 import replace
-from packaging.version  import Version
+from packaging.version  import InvalidVersion, Version
 from pathlib            import Path
 from pydantic           import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 from re                 import escape, fullmatch
@@ -327,12 +328,13 @@ class Pack(StrEnum):
     its parts, since a fetch reads each part's samples again from the part.
 
     A Level 3 part holds the lines and the pixels of a pass within reach
-    of a gauge, the variables the tables read, and what `AvisoSubset.added`
-    names, which makes it a Value-Added Product, modified from the product
-    while keeping its data structure (§1c of the AVISO License). §3.2 bars
-    sharing the original, unmodified files through a platform for onward
-    mass distribution, so a release carries only such parts, credited as
-    §3.1 asks, and `tidemark pack` refuses a tar holding any other.
+    of a gauge, the variables the tables read beside `ssha_unedited`, and
+    what `AvisoSubset.added` names, which makes it a Value-Added Product,
+    modified from the product while keeping its data structure (§1c of the
+    AVISO License). §3.2 bars sharing the original, unmodified files through
+    a platform for onward mass distribution, so a release carries only such
+    parts, credited as §3.1 asks, and `tidemark pack` refuses a tar holding
+    any other.
     """
 
     COAST              = auto()
@@ -521,12 +523,11 @@ class Pack(StrEnum):
         release : Release | None = None
     ) -> Seeded | None:
         """
-        Seeds what a store lacks from the tar of this pack the newest
-        release carrying it holds, as `Release.carrying` reads it, or the
-        tar `release` carries, downloading the tar only where `lagging`
-        names any record given the instant the release was published,
-        and handing `take` those records beside the directory the tar is
-        unpacked in under `data/`.
+        Seeds what a store lacks from the tar of this pack the release
+        `Release.carrying` reads holds, or the tar `release` carries,
+        downloading the tar only where `lagging` names any record given the
+        instant the release was published, and handing `take` those records
+        beside the directory the tar is unpacked in under `data/`.
 
         Args:
             lagging : Names the records lacking what a release published at
@@ -728,10 +729,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
     def reached(self) -> bool:
         """
         Reads whether the version of the package running is this release's
-        or a later one, as a checkout of its tag or of any commit after
-        it reads.
+        or a later one, as a checkout of its tag or of any commit after it
+        reads, which a tag reading as no version, as one published from the
+        browser can, is not.
         """
-        return self.versioned <= Version(version("tidemark"))
+        try:
+            return self.versioned <= Version(version("tidemark"))
+        except InvalidVersion:
+            return False
 
     @property
     def versioned(self) -> Version:
@@ -789,8 +794,8 @@ class Release(BaseModel, extra="ignore", frozen=True):
         through `gh release view` on each release `listed` names, so a
         release published without the tar is passed over, as is each one
         `reached` reads as later than this code, which a checkout of a tag
-        therefore seeds from that tag's own tar whatever is published after
-        it.
+        from 1.2.0 on therefore seeds from that tag's own tar whatever is
+        published after it.
 
         Raises:
             Unseeded: When `gh` cannot read a release, as `gh` sets out,

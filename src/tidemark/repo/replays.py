@@ -11,6 +11,7 @@ from filecmp         import cmpfiles
 from json            import dumps, loads
 from os              import environ
 from pathlib         import Path
+from polars          import read_parquet
 from pydantic        import BaseModel
 from shlex           import join
 from subprocess      import Popen, run
@@ -21,6 +22,7 @@ from tidemark.repo.clones        import Clone
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.releases   import Pack, Release
 from tidemark.storage.store      import Store
+from tidemark.swot.schemas       import Parts
 
 type Checked = Literal["excerpt", "render", "schedule", "snapshots"]
 
@@ -201,6 +203,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The ports `vite preview` serves the release's site and the rebuild on,
     in that order.
+    """
+
+    tabled: ClassVar[dict[str, str]] = {
+        "1.0.0": (
+            "from tidemark.gauges.catalog import Catalog\n"
+            "from tidemark.identity.logs import pool\n"
+            "from tidemark.pipeline.config import PipelineConfig, Variant\n"
+            "from tidemark.swot.schemas import Subset\n"
+            "with pool() as cores:\n"
+            "    Subset.over(\n"
+            "        Catalog.shipped(), PipelineConfig(), Variant.UNSMOOTHED\n"
+            "    ).write(cores)\n"
+        )
+    }
+    """
+    What the code of a tag runs to write a samples table only its fetch
+    writes, under the tag, which `seed` runs once the tars move in.
     """
 
     tag: str | None
@@ -388,10 +407,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         a tar is seeded all the same, and the tag's own code then reads the
         store as the release packed it. It fetches nothing from any source,
         and seeds nothing for the working tree, which reads the local store.
+        A tag holding no `parts.json` then keeps only the parts `trim`
+        leaves, and the code of a tag `tabled` names writes the samples
+        table its fetch alone writes.
 
         Returns:
             The exit status, 1 where `gh` cannot read the release or a tar
-            after a line naming why, and 0 otherwise.
+            after a line naming why, the status of what `tabled` runs for
+            the tag, and 0 otherwise.
         """
         if self.tag is None:
             return 0
@@ -406,7 +429,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             print(f"{self.tag} seeded no store, since {why}", flush=True)
             return 1
 
-        return 0
+        self.trim()
+
+        if (written := self.tabled.get(self.tag)) is None:
+            return 0
+
+        return run(
+            ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", written],
+            cwd = self.clone.path,
+            env = self.clone.environment
+        ).returncode
 
     def serve(self) -> Sequence[str]:
         """
@@ -460,3 +492,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 each.terminate()
 
         return addresses
+
+    def trim(self):
+        """
+        Drops from the clone each Level 2 part of a pass beginning after
+        the last look the tag's shipped schedule saw, where the tag holds no
+        `parts.json` naming the parts its tables read, so its schedule reads
+        the store those tables were built from rather than the later one its
+        release packed. A tag shipping no schedule keeps every part.
+        """
+        shipped = self.clone.path / "src" / "tidemark" / "swot"
+        looks   = shipped / "looks.parquet"
+
+        if (shipped / "parts.json").is_file() or not looks.is_file():
+            return
+
+        last = read_parquet(looks).filter("seen")["time"].max()
+
+        for part in (self.clone.path / "data" / "swot").rglob("SWOT_L2_*.nc"):
+            if Parts.started(part) > last:
+                part.unlink()
