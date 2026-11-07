@@ -111,11 +111,11 @@ jobs:
           - command : mise run site:proof
             name    : 🪟 Served
           - caches  : &browser bun chromium
-            command : mise run site:axe -- --shard 1/2
-            name    : 🛟 Access 1/2
+            command : mise run site:axe -- --project light
+            name    : 🛟 Access Light
           - caches  : *browser
-            command : mise run site:axe -- --shard 2/2
-            name    : 🛟 Access 2/2
+            command : mise run site:axe -- --project dark
+            name    : 🛟 Access Dark
           - command : mise run site:weigh
             name    : 🪨 Ballast
 

@@ -10,7 +10,6 @@ from more_itertools import always_iterable
 from pathlib        import Path
 from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
 from pydantic_core  import from_json
-from re             import findall
 from subprocess     import check_output
 from tomllib        import loads
 from typing         import Annotated, ClassVar, Literal, Self
@@ -165,21 +164,6 @@ class Job(BaseModel, extra="ignore", frozen=True):
         Tells whether the job passes the provisioning action `save: 'true'`.
         """
         return any(step.get("with", {}).get("save") == "true" for step in self.steps)
-
-    @property
-    def shards(self) -> set[tuple[str, int, int]]:
-        """
-        Reads the task, the shard, and the count of shards of each row of
-        the job's matrix that passes its task `--shard`.
-        """
-        return {
-            (task, int(index), int(count))
-            for row in self.matrix
-            for task, index, count in findall(
-                r"mise run (\S+) .*--shard[ =](\d+)/(\d+)",
-                row["command"]
-            )
-        }
 
     @property
     def tasks(self) -> list[str]:

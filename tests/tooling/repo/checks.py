@@ -594,16 +594,6 @@ DRIFTS = [
     ),
     param(
         Altered(
-            check       = RowCheck,
-            message     = "no row runs these shards: site:axe 2/2",
-            path        = ".github/workflows/site.yml",
-            pattern     = r" +- caches +: \*browser\n.+--shard 2/2\n.+\n",
-            replacement = ""
-        ),
-        id = "rows-dropped-a-shard"
-    ),
-    param(
-        Altered(
             check   = ProvisionCheck,
             message = "the push filter omits files a cache key hashes: "
             "uv.lock",

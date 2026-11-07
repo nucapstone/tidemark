@@ -183,7 +183,7 @@ def test_a_job_starts_one_run_for_each_row_of_its_matrix(runs: int, strategy: di
     "command",
     [
         param("mise run site:axe", id="bare"),
-        param("mise run site:axe -- --shard 1/2", id="with arguments")
+        param("mise run site:axe -- --project dark", id="with arguments")
     ]
 )
 def test_a_row_names_the_task_it_runs_without_its_arguments(command: str):

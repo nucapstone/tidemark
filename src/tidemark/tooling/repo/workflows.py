@@ -186,24 +186,22 @@ class RowCheck(Check):
     """
     The rows of every pull-request workflow run exactly the tasks
     `repo:verify` depends on, so the local sweep and a pull request run the
-    same checks however the rows are split across workflows, and a task a
-    job splits into shards runs each of them.
+    same checks however the rows are split across workflows.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
         Names each task a pull-request row runs that `repo:verify` does not
-        depend on, each task `repo:verify` depends on that no row runs, and
-        each shard of a split task no row of its job runs, reading the rows
-        of every job that carries a matrix.
+        depend on, and each task `repo:verify` depends on that no row runs,
+        reading the rows of every job that carries a matrix.
         """
-        jobs = [
-            job
-            for path, flow in self.tree.jobs.items()
+        ran = {
+            task
+            for path, jobs in self.tree.jobs.items()
             if "pull_request" in self.tree.triggers(path)
-            for job in flow.values()
-        ]
-        ran   = {task for job in jobs for task in job.tasks}
+            for job in jobs.values()
+            for task in job.tasks
+        }
         swept = set(self.tree.tasks["repo:verify"].depends)
 
         yield from self.listed(
@@ -211,16 +209,6 @@ class RowCheck(Check):
             "a row runs tasks repo:verify does not depend on"
         )
         yield from self.listed(swept - ran, "repo:verify depends on tasks no row runs")
-        yield from self.listed(
-            {
-                f"{task} {index}/{count}"
-                for job in jobs
-                for task, _, count in job.shards
-                for index in range(1, count + 1)
-                if (task, index, count) not in job.shards
-            },
-            "no row runs these shards"
-        )
 
 
 class SummaryCheck(Check):
