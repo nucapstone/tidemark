@@ -1,4 +1,5 @@
 import type { DefaultTheme } from 'vitepress'
+import { capitalize }        from 'vue'
 
 import type { Rendition }                         from '../preview/renditions.ts'
 import { FRONT_PAGE, SITE_TITLE }                 from '../site/constants.ts'
@@ -85,14 +86,18 @@ export const liftedOn = (visual: Pick<Visual, 'key'>): string => SANDBOX_ROUTE.r
 
 /**
  * The name a visual goes by: the heading it stands under, or its page's title
- * where it stands under none.
+ * where it stands under none, followed by its drawing's name where the drawing
+ * is of what that heading names, as a table's plate is, so no two visuals share
+ * one name.
  *
  * Args:
  *   visual : The visual.
  *   titles : Each page's title, as `titlesOf` reads them.
  */
-export const nameOf = (visual: Visual, titles: ReadonlyMap<string, string>): string =>
-  visual.section ?? titles.get(visual.page) ?? visual.key
+export function nameOf(visual: Visual, titles: ReadonlyMap<string, string>): string {
+  const named = visual.section ?? titles.get(visual.page) ?? visual.key
+  return visual.of === undefined ? named : `${named}’s ${capitalize(visual.key)}`
+}
 
 /**
  * The name of the part of the site a visual stands in.

@@ -288,6 +288,13 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
         param({"milestones": ()}, [], "No milestone is open", id="none-open"),
         param({"releases": ()}, [], "No release carries 0.4.0", id="no-release"),
         param(
+            {"milestones": (RELEASED, NEXT | {"title": "Backlog"})},
+            [],
+            "Milestone Backlog is titled outside the version form a milestone "
+            "takes, such as 1.3",
+            id = "unversioned"
+        ),
+        param(
             {"milestones": (RELEASED | {"due_on": None},)},
             [],
             "Milestone 0.4 has no due date",
@@ -329,12 +336,13 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     words    : list[str]
 ):
     """
-    Asserts that the rollover sends no write where no milestone is open, no
-    release carries the released milestone's version, the next milestone has
-    no date, the next milestone an earlier run opened is due on a day other
-    than the one this run would give it, or `--next` names a version no
-    later than the released milestone's or takes a form other than a major
-    and a minor version or one with a patch as well.
+    Asserts that the rollover sends no write where no milestone is open,
+    an open one is titled outside the version form, no release carries the
+    released milestone's version, the next milestone has no date, the next
+    milestone an earlier run opened is due on a day other than the one
+    this run would give it, or `--next` names a version no later than the
+    released milestone's or takes a form other than a major and a minor
+    version or one with a patch as well.
     """
     answered(**state)
 
@@ -659,13 +667,14 @@ def test_the_shipment_reads_whether_the_draft_carries_the_pack_s_notice(
     ]
 )
 def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
-    answered : Answerer,
-    capsys   : CaptureFixture[str],
-    later    : str,
-    listed   : Lister,
-    released : str,
-    rolled   : Roller,
-    version  : str
+    answered   : Answerer,
+    capsys     : CaptureFixture[str],
+    later      : str,
+    listed     : Lister,
+    milestoned : Lister,
+    released   : str,
+    rolled     : Roller,
+    version    : str
 ):
     """
     Asserts that the rollover reads the open milestone of the lowest version
@@ -674,8 +683,7 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
     the release its title pads to three parts. The listing is registered
     ahead of the defaults, so it is the first answer the task reads.
     """
-    listed(
-        "milestones",
+    milestoned(
         [NEXT | {"number": 10, "title": later}, RELEASED | {"title": released}]
     )
     listed(

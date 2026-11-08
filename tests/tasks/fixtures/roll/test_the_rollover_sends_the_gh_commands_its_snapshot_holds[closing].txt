@@ -1,4 +1,4 @@
-gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
 gh workflow run pages.yml --ref main --raw-field published=0.4.0

@@ -3,14 +3,15 @@
 # MISE description = "Attach the data, publish the release, and roll the open work over"
 """
 Publishes the week's release and rolls the milestones over on release day,
-as the `gha:roll` task, on the repository `gh` resolves. `Rollover` reads,
-through `Shipment`, the open `Milestone` of the lowest version as the
-released one and the draft carrying its version, beside the next milestone
-where an earlier run already opened it, every open `Item` outside that
-milestone, and a `Description` for each milestone it changes. Where the
-draft is unpublished, it records the commit `main` heads, runs `gha:attach`
-to put the week's data on the draft, under `--refresh` where it is given,
-and publishes the draft only once it carries exactly the files of each tar
+as the `gha:roll` task, on the repository `gh` resolves, and reads the
+milestones of the one `[project.urls]` names. `Rollover` reads, through
+`Shipment`, the open `Milestone` of the lowest version as the released
+one and the draft carrying its version, beside the next milestone where an
+earlier run already opened it, every open `Item` outside that milestone,
+and a `Description` for each milestone it changes. Where the draft is
+unpublished, it records the commit `main` heads, runs `gha:attach` to put
+the week's data on the draft, under `--refresh` where it is given, and
+publishes the draft only once it carries exactly the files of each tar
 `data/packs/` holds, beside the site whole, and `main` still heads that
 commit. It then opens the next minor release's milestone or the one `--next`
 names, moves every open issue and pull request into it, and closes the
@@ -205,16 +206,17 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def read(cls, task: str) -> Self:
         """
-        Reads every open milestone, the one of the lowest version among
-        them as the released one, and the releases carrying its version, the
-        first of them as the draft where none is published.
+        Reads every open milestone, as `Milestone.opened` lists them, the
+        one of the lowest version among them as the released one, and the
+        releases carrying its version, the first of them as the draft where
+        none is published.
 
         Raises:
             SystemExit: Where no milestone is open or no release carries the
                         released milestone's version, naming `task` as the
                         command that sent nothing.
         """
-        milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
+        milestones = Milestone.opened()
         if (released := Milestone.earliest(milestones)) is None:
             raise SystemExit(f"No milestone is open, so mise run {task} sent nothing.")
 

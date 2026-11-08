@@ -15,14 +15,14 @@ export const PARTS = tv({
     gap        : 'pen-apricot-shown stroke-1 dash-gap',
     joined     : 'pen-quiet',
     limit      : 'pen-celadon-shown',
-    limitLabel : 'fill-celadon-shown font-numerals text-11',
-    missing    : 'fill-apricot-shown font-numerals text-11',
+    limitLabel : 'fill-celadon-shown font-numerals text-11 tracking-0.1 uppercase',
+    missing    : 'fill-apricot-shown font-numerals text-11 tracking-0.1 uppercase',
     paired     : 'fill-raised stroke-toronto-shown stroke-2',
     pass       : 'pen-quiet stroke-1 dash-dotted',
     reading    : 'fill-quiet',
     residual   : 'pen-toronto-shown stroke-2',
     ruler      : 'pen-toronto-shown stroke-2',
-    said       : 'fill-ink font-numerals text-11',
+    said       : 'fill-ink font-numerals text-11 tracking-0.1 uppercase',
     swot       : 'fill-toronto-shown stroke-raised stroke-2',
     window     : 'veil-celadon-shown/16'
   }

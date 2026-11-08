@@ -30,7 +30,7 @@ export const PARTS = tv({
     key      : 'stroke-grid',
     knob     : 'absolute top-1/2 size-14 -translate-1/2 rounded-8 bg-link ring-2 ring-raised focus-visible:focus-ring',
     name     : 'caps text-quiet',
-    readout  : 'flex flex-wrap gap-x-24 gap-y-8 font-numerals text-13',
+    readout  : 'flex flex-wrap gap-x-24 gap-y-8 font-numerals text-13 tracking-0.1 uppercase',
     ring     : 'pen-quiet dash-unknown',
     setting  : 'grid grid-cols-tile items-baseline gap-6',
     spread   : 'pen-quiet dash-dotted',
@@ -38,7 +38,7 @@ export const PARTS = tv({
     swot     : 'pen-ink stroke-2 dash-bench',
     term     : 'caps text-quiet',
     track    : 'relative col-span-full my-6 h-6 cursor-pointer rounded-3 bg-sunken',
-    value    : 'font-numerals text-13 tabular-nums',
+    value    : 'font-numerals text-13 tracking-0.1 uppercase tabular-nums',
     wide     : 'pen-quiet stroke-2',
     worth    : 'm-0 tabular-nums',
 

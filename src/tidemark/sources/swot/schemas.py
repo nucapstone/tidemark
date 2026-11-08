@@ -639,7 +639,13 @@ class Reach(Request):
     ellipsoid over the tens of kilometers a reach spans.
     """
 
-    RADIUS: ClassVar[float] = 6_371_008.8
+    RADIUS : ClassVar[float] = 6_371_008.8
+    WIDEST : ClassVar[int]   = 75_000
+    """
+    The largest `cross_track_distance` in meters JPL D-56407 (Tables 11 and
+    14) and the Level 3 file each declare valid, the farthest a sample of
+    a line lies from the track.
+    """
 
     meters: Meters
     """
@@ -808,19 +814,17 @@ class Reach(Request):
         that column finds alone.
 
         The first read takes the middle pixel of each group on every
-        `stride`th line, and a line counts where that pixel sits within
-        the reach widened by 75 km and by the `Variant.SPACING` `windowed`
-        widens it by, or inside the box of that reach under `boxed`. The
-        75 km is the largest `cross_track_distance` JPL D-56407 (Tables
-        11 and 14) and the Level 3 file each declare valid, past the 70
-        km either side of the reference track the 2 km grid spans (§3.4.2)
-        and the roughly 64 km from nadir an Unsmoothed half swath reaches
-        (§3.4.3), so no sample of a line lies farther from the pixel read
-        on it. The second takes every `stride`th pixel of each group on
-        every `stride`th line from the first that counts to the last, which
-        `windowed` reads into the window, so the window is the one the
-        positions of every `stride`th pixel on every `stride`th line of the
-        whole pass give.
+        `stride`th line, and a line counts where that pixel sits within the
+        reach widened by `WIDEST` and by the `Variant.SPACING` `windowed`
+        widens it by, or inside the box of that reach under `boxed`.
+        `WIDEST` lies past the 70 km either side of the reference track
+        the 2 km grid spans (§3.4.2) and the roughly 64 km from nadir an
+        Unsmoothed half swath reaches (§3.4.3), so no sample of a line lies
+        farther from the pixel read on it. The second takes every `stride`th
+        pixel of each group on every `stride`th line from the first that
+        counts to the last, which `windowed` reads into the window, so the
+        window is the one the positions of every `stride`th pixel on every
+        `stride`th line of the whole pass give.
 
         Args:
             read   : Reads the latitudes and the longitudes of the lines and
@@ -839,9 +843,8 @@ class Reach(Request):
             The window on the full grid, holding no line and no pixel where
             no line counts.
         """
-        every = range(0, lines, stride)
-        # 75 km is the largest `cross_track_distance` JPL D-56407 declares valid.
-        across    = self.widened(75_000 + Variant.SPACING)
+        every     = range(0, lines, stride)
+        across    = self.widened(self.WIDEST + Variant.SPACING)
         positions = read(
             every,
             {

@@ -1,11 +1,13 @@
 """
-Defines the fixtures the task tests share, meaning `drafted`, which answers
-one read of the open milestones and the releases carrying `0.4.0` as
-`Shipment.read` makes it, `headed`, which answers each fetch of `main` and
-each read of the commit it heads, `listed`, which answers the read of every
-page of a GitHub listing a task makes through `gh`, `load_task`, which
-imports a task script as a module, and `placed`, which puts a stand-in for a
-command a bash task runs ahead of the real one on the path.
+Defines the fixtures the task tests share, meaning `drafted`, which
+answers one read of the open milestones and the releases carrying `0.4.0`
+as `Shipment.read` makes it, `headed`, which answers each fetch of `main`
+and each read of the commit it heads, `listed`, which answers the read of
+every page of a GitHub listing a task makes through `gh`, `milestoned`,
+which answers the read of the open milestones `Milestone.opened` makes,
+`load_task`, which imports a task script as a module, and `placed`, which
+puts a stand-in for a command a bash task runs ahead of the real one on
+the path.
 """
 
 from collections.abc   import Iterable, Sequence
@@ -20,9 +22,11 @@ from sys               import modules
 from task_io           import GhCall
 from types             import ModuleType
 
+from tidemark.sources.storage.releases import Milestone
+
 
 @fixture
-def drafted(listed: Lister) -> Drafter:
+def drafted(listed: Lister, milestoned: Lister) -> Drafter:
     """
     Answers one read of the open milestones and the releases carrying
     `0.4.0`, as `Shipment.read` in the rollover task makes it.
@@ -42,7 +46,7 @@ def drafted(listed: Lister) -> Drafter:
         Registers the listing of `milestones` and of a release carrying
         `0.4.0` for each of `drafts`, each carrying `assets`.
         """
-        listed("milestones", list(milestones))
+        milestoned(list(milestones))
         listed(
             "releases",
             [
@@ -104,6 +108,26 @@ def listed(fp: FakeProcess) -> Lister:
             returncode = returncode,
             stdout     = dumps(pages)
         )
+
+    return answer
+
+
+@fixture
+def milestoned(fp: FakeProcess) -> Lister:
+    """
+    Answers the read of every page of the open milestones `Milestone.opened`
+    makes through `fp`.
+
+    Returns:
+        A function that registers the read as answering with the pages it
+        is given, wrapped in one array as `--slurp` wraps them.
+    """
+
+    def answer(*pages: list[dict]):
+        """
+        Registers the answer `gh` gives for the open milestones.
+        """
+        fp.register(["gh", *Milestone.listing()], stdout=dumps(pages))
 
     return answer
 

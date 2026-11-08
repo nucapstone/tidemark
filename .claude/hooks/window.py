@@ -116,4 +116,4 @@ def run(request: Request) -> Verdict:
 
     key = "handoff-60" if percent >= 60 else "handoff-50"
 
-    return Verdict(advice=(key,), details={key: f"It stands at {percent}%."})
+    return Verdict.detailed(key, f"It stands at {percent}%.")
