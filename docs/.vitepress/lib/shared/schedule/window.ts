@@ -1,21 +1,21 @@
 import { DEGREE, distance, range } from '@tidemark/kit/drawing'
 
-import { PASSES, PLACES, RADIUS, SWATH } from './schedule.ts'
+import { PASSES, PLACES, RADIUS, SEARCHED, SWATH } from './schedule.ts'
 
 /**
- * What the page and the package say of the search, written out here, each
- * under where it stands: `Variant.SPACING` for the 2 km, `reach-m` for the
- * 50 km, `Reach.scanned` for the 75 km, and the page's Finding the Window for
- * pass 285, the 52 km, the half swath's roughly 64 km, and the two sizes read.
+ * What the search reads, in kilometers: `reach_m`, `Variant.SPACING`, and
+ * `Reach.WIDEST` as `Schedule.document` writes them, beside the page's Finding
+ * the Window for pass 285, the 52 km, the half swath's roughly 64 km, and the
+ * two sizes read.
  */
 export const SEARCH = {
   moved   : { pass: 285 },
   near    : 52,
   outer   : 64,
   read    : { found: 0.2, whole: 2.3 },
-  reach   : 50,
-  spacing : 2,
-  widest  : 75
+  reach   : SEARCHED.reach / 1000,
+  spacing : SEARCHED.spacing / 1000,
+  widest  : SEARCHED.widest / 1000
 } as const
 
 /** Where a line's middle pixel can stand and still count: the reach, the 2 km, and the widest distance. */

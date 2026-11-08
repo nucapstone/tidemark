@@ -23,12 +23,18 @@ describe('the cabinet’s drawers', () => {
 
 describe('what the glass names of a visual', () => {
   it.each([
-    { key: 'ring',  name: 'The Coverage Map', part: 'Methods',        place: 'Methods · The Pass Schedule' },
-    { key: 'cycle', name: 'The Network',      part: 'The Front Page', place: 'The Front Page'              },
-    { key: 'clone', name: 'Data',             part: 'Data',           place: 'Data'                        }
+    { key: 'ring',  name: 'The Coverage Map',          part: 'Methods',        place: 'Methods · The Pass Schedule'        },
+    { key: 'cycle', name: 'The Network',               part: 'The Front Page', place: 'The Front Page'                     },
+    { key: 'clone', name: 'Data',                      part: 'Data',           place: 'Data'                               },
+    { key: 'plate', name: 'The Station Table’s Plate', part: 'Data',           place: 'Data · Inside the Station Catalog' }
   ])('names $key by its heading or its page, and where it stands', ({ key, name, part, place }) => {
     expect([cabinet.nameOf(visual(key), TITLES), cabinet.partNameOf(visual(key)), cabinet.placeOf(visual(key), TITLES)])
       .toStrictEqual([name, part, place])
+  })
+
+  it('gives every visual the sandbox lists a name no other visual shares', () => {
+    const names = READING.map(each => cabinet.nameOf(each, TITLES))
+    expect(new Set(names).size).toBe(names.length)
   })
 
   it.each([

@@ -2,7 +2,7 @@ git status --porcelain
 git rev-parse HEAD
 git fetch --quiet origin main
 git rev-parse origin/main
-gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 mise run data:catalog -- --check
 mise run data:fetch:coast
@@ -15,7 +15,7 @@ mise run data:pack
 mise run data:schedule -- --check
 mise run data:excerpt -- --check
 mise run data:compare -- --check
-gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
 gh run download 41 --dir landing --name github-pages

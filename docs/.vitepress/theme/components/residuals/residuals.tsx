@@ -81,7 +81,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
       <text class={PARTS.name()} x={inset} y={y + named}>{residuals.namedOf(gauge)}</text>
       {side
         ? <text
-            class={LOOK.note()}
+            class={LOOK.label()}
             data-part='label'
             text-anchor={stacked ? 'start' : 'end'}
             x={stacked ? inset : left - gap}
@@ -90,7 +90,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
             {side}
           </text>
         : null}
-      <text class={LOOK.note()} data-part='label' x={width - right + gap} y={middle + 4}>{String(gauge.passes)}</text>
+      <text class={LOOK.label()} data-part='label' x={width - right + gap} y={middle + 4}>{String(gauge.passes)}</text>
       {bracketed(gauge, scale, tuning, middle)}
       {off
         ? past(tuning, off, middle)
@@ -125,12 +125,12 @@ function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number)
     <text class={PARTS.goalLabel()} text-anchor='middle' x={svg.fmt((from + to) / 2)} y={top - 10}>{`±${residuals.GOAL} cm goal`}</text>,
     ...residuals.ticksOf(scale.reach).flatMap(tick => [
       <path class={tick === 0 ? PARTS.zero() : PARTS.grid()} d={svg.plumb(scale.x(tick), top - 6, bottom)} />,
-      <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(scale.x(tick))} y={bottom + 16}>
+      <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(scale.x(tick))} y={bottom + 16}>
         {tick === 0 ? '0' : residuals.spoken(tick)}
       </text>
     ]),
-    <text class={LOOK.note()} x={left} y={16}>SWOT less the gauge</text>,
-    <text class={LOOK.note()} x={width - right + gap} y={16}>passes</text>
+    <text class={LOOK.label()} x={left} y={16}>SWOT less the gauge</text>,
+    <text class={LOOK.label()} x={width - right + gap} y={16}>passes</text>
   ]
 }
 

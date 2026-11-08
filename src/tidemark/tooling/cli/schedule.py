@@ -3,9 +3,13 @@ Rebuilds the pass schedule the package ships from the passes the fetch kept,
 or reports how far a rebuild would read from it. The `data:schedule` task
 runs this command.
 
-The help for `--verbose` sits in its annotation rather than in the `Args`
-block below, for the reason `tidemark.tooling.cli.logs` sets out.
+The help for `--check` and for `--verbose` sits in each one's annotation
+rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
+sets out.
 """
+
+from cyclopts import Parameter
+from typing   import Annotated
 
 from tidemark.analysis.pipeline.graph import Graph
 from tidemark.site.identity.terminal  import Failure, Guide, Sheet, documented, relative
@@ -16,7 +20,28 @@ from tidemark.tooling.cli.logs        import Verbose
 from tidemark.tooling.cli.screen      import screen
 
 
-def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
+def schedule(
+    *,
+    check   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Computes the schedule from exactly the parts `parts.json` records "
+                "without writing it, prints one line for each table the rebuild "
+                "reads differently from the one the package ships, and exits 1 "
+                "where anything differs. Where the store lacks a recorded part or "
+                "holds it under another SHA-256, it prints a failure line naming "
+                "each such part and exits 1 before computing anything. Where the "
+                "release `parts.json` records for the schedule has published and "
+                "the record its tag holds names other parts, it prints a failure "
+                "line naming that release and exits 1 before computing anything, so "
+                "the check `mise run gha:attach` runs fails before the release "
+                "rolls rather than after it."
+            )
+        )
+    ] = False,
+    verbose : Verbose = False
+) -> int:
     """
     Rebuilds the pass schedule the package ships from the passes `tidemark
     fetch swot` kept, meaning how many passes cover each gauge, when each
@@ -46,20 +71,6 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     the milestones or none open ships a later release, the line names the
     next open milestone in place of its release. Where `gh` cannot list the
     releases, it prints a notice saying so and goes on.
-
-    Args:
-        check: Computes the schedule from exactly the parts `parts.json`
-               records without writing it, prints one line for each table
-               the rebuild reads differently from the one the package ships,
-               and exits 1 where anything differs. Where the store lacks a
-               recorded part or holds it under another SHA-256, it prints
-               a failure line naming each such part and exits 1 before
-               computing anything. Where the release `parts.json` records
-               for the schedule has published and the record its tag holds
-               names other parts, it prints a failure line naming that
-               release and exits 1 before computing anything, so the check
-               `mise run gha:attach` runs fails before the release rolls
-               rather than after it.
 
     Examples:
         Rebuild the schedule once a fetch has added passes:

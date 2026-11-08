@@ -37,10 +37,7 @@ def pointer(handoff: Handoff, request: Request) -> Verdict:
     if not files and request.source == "compact":
         return Verdict()
     if not files:
-        return Verdict(
-            advice  = ("handoff-lost",),
-            details = {"handoff-lost": handoff.recorded(request.session).left}
-        )
+        return Verdict.detailed("handoff-lost", handoff.recorded(request.session).left)
 
     return Verdict.naming(
         f"handoff-{request.source}",
