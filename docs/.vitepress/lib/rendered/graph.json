@@ -214,7 +214,7 @@
         "name"     : "pairings",
         "promises" : null,
         "says"     :
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both",
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both and four gauges at a time",
         "reads"    : ["heights", "ratings", "series"]
     },
     {
@@ -222,7 +222,7 @@
         "name" : "pairs",
 
         "says":
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both",
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both and four gauges at a time",
 
         "promises": {
             "model"     : "PairSchema",
@@ -285,7 +285,7 @@
         "name" : "screens",
 
         "says":
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both",
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both and four gauges at a time",
 
         "promises": {
             "model"     : "ScreenSchema",
