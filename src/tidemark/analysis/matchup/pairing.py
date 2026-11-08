@@ -6,12 +6,12 @@ the steps in `tidemark.analysis.matchup.steps` to gather across every gauge.
 
 from collections.abc import Iterable
 from functools       import cached_property
-from polars          import DataFrame, col, concat, lit, when
+from polars          import DataFrame, col, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
-from tidemark.sources.gauges.frames    import KEY, SeriesFrame, SeriesSchema
+from tidemark.sources.gauges.frames    import Instant, KEY, SeriesFrame, SeriesSchema
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
@@ -51,7 +51,9 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Pairs each pass with the gauge's level at the pass's instant,
         interpolated linearly in time between the readings on either side
         that `screened` keeps, as Fan and colleagues interpolate a gauge's
-        level to the instant of a pass.
+        level to the instant of a pass. A reading taken at the instant of a
+        pass is the one before it, and the level runs from that reading by
+        the change to the next per microsecond times the microseconds since.
 
         Returns:
             One row per pass whose readings on either side sit within
@@ -63,35 +65,36 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         if self.dropped:
             return self.passes.clear()
 
+        time, before = col("time"), col("before")
+        gap          = col("after") - before
+        readings     = self.screened.select(time.cast(Instant), "navd88_meters")
+        level        = col("level_before") + (
+            col("level_after") - col("level_before")
+        ) / gap.dt.total_microseconds() * (time - before).dt.total_microseconds()
+
         return (
-            concat(
-                [
-                    self.screened.select(
-                        "time",
-                        level_navd88 = "navd88_meters",
-                        reading      = lit(True)
-                    ),
-                    self.passes.with_columns(reading=lit(False))
-                ],
-                how = "diagonal"
+            self.passes.with_columns(time.cast(Instant))
+            .sort("time")
+            .join_asof(
+                readings.select(before="time", level_before="navd88_meters"),
+                left_on  = "time",
+                right_on = "before"
             )
-            # A reading at the instant of a pass sorts ahead of it and brackets it.
-            .sort("time", "reading", descending=[False, True])
+            .join_asof(
+                readings.select(after="time", level_after="navd88_meters"),
+                allow_exact_matches = False,
+                left_on             = "time",
+                right_on            = "after",
+                strategy            = "forward"
+            )
             .with_columns(
-                after        = when("reading").then("time").backward_fill(),
-                before       = when("reading").then("time").forward_fill(),
-                level_navd88 = col("level_navd88").interpolate_by("time")
+                gap_minutes  = gap.dt.total_minutes(fractional=True),
+                level_navd88 = level,
+                station      = lit(self.station)
             )
-            .filter(~col("reading"))
-            .with_columns(
-                gap_minutes = (col("after") - col("before")).dt.total_minutes(
-                    fractional = True
-                ),
-                residual = col("height_navd88_2010") - col("level_navd88"),
-                station  = lit(self.station)
-            )
+            .with_columns(residual=col("height_navd88_2010") - col("level_navd88"))
             .filter(col("gap_minutes") <= self.window_minutes)
-            .drop("after", "before", "reading")
+            .drop("after", "before", "level_after", "level_before")
         )
 
     @cached_property

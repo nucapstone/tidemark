@@ -76,6 +76,24 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
             [GOOD] * 2,
             [0.0, 0.6],
             [0, 6],
+            [(9, 1.0)],
+            30,
+            [],
+            id = "after-last-reading"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 6],
+            [(1, 1.0), (4, 1.0)],
+            30,
+            [(6.0, 0.1), (6.0, 0.4)],
+            id = "two-passes-in-one-gap"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 6],
             [(2, 1.0)],
             30,
             [(6.0, 0.2)],
@@ -122,8 +140,8 @@ def test_a_pass_takes_the_level_between_the_readings_either_side(
     """
     Asserts that each pass takes the level interpolated between the readings
     either side of it that the screens keep, beside the gap between them,
-    and that a pass before the first reading or inside a gap longer than the
-    window pairs with no level.
+    and that a pass before the first reading, after the last, or inside a
+    gap longer than the window pairs with no level.
     """
     pairs = paired(flags, levels, minutes, passes, window).pairs
 
