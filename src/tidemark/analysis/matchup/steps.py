@@ -15,7 +15,7 @@ from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.pipeline.graph  import checked
 from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.gauges.ratings   import Ratings
-from tidemark.sources.gauges.series    import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import PassHeightFrame
 
@@ -25,7 +25,7 @@ def pairs(
     config  : PipelineConfig,
     heights : PassHeightFrame,
     ratings : Ratings,
-    series  : list[Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]]
+    series  : list[Snapshot[GaugeSeries]]
 ) -> PairFrame:
     """
     Pairs each pass over every gauge the lab keeps with the gauge's level at
@@ -99,7 +99,7 @@ def screens(
     config  : PipelineConfig,
     heights : PassHeightFrame,
     ratings : Ratings,
-    series  : list[Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]]
+    series  : list[Snapshot[GaugeSeries]]
 ) -> ScreenFrame:
     """
     Counts the readings each screen removes from each gauge's series over

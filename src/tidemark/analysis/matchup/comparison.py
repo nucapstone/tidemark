@@ -78,7 +78,6 @@ class Comparison(Tables):
         if recorded and recorded.compare:
             table  = Samples.over(config=graph.config)
             subset = Subset.over(config=graph.config)
-            named  = recorded.named("compare", subset) or frozenset()
 
             with pool() as cores:
                 table.update(cores)
@@ -91,7 +90,7 @@ class Comparison(Tables):
                 )
                 overrides["tracks"] = subset.tracks(
                     cores,
-                    [path for path in subset.passes if path.name in named]
+                    recorded.among("compare", subset) or []
                 )
 
         return cls(**graph.compute(*cls.model_fields, overrides=overrides))

@@ -1,19 +1,41 @@
 """
-Defines the fixtures the matchup tests share, meaning `paired`, which saves
-readings of the Hohonu gauge at Bath and pairs passes with them.
+Defines the fixtures the matchup tests share, meaning `paired`, which
+saves readings of the Hohonu gauge at Bath and pairs passes with them, and
+`comparison` and `document`, the comparison the package ships and what the
+site's figures draw from it, each read once for every case that only reads
+it.
 """
 
 from collections.abc import Sequence
-from common.matchup  import Paired
+from common.matchup  import BATH, Paired
 from common.series   import saved, utc
 from common.services import erddap_readings
 from datetime        import timedelta
 from polars          import DataFrame
 from pytest          import fixture
 
-from tidemark.analysis.matchup.pairing import Pairing
-from tidemark.sources.gauges.series    import ErddapSeries
-from tidemark.sources.storage.store    import Snapshot, Store
+from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.pairing    import Pairing
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.series       import ErddapSeries
+from tidemark.sources.storage.store       import Snapshot, Store
+
+
+@fixture(scope="session")
+def comparison() -> Comparison:
+    """
+    Reads the comparison the package ships.
+    """
+    return Comparison.shipped()
+
+
+@fixture(scope="session")
+def document(catalog: Catalog, comparison: Comparison) -> dict[str, object]:
+    """
+    Writes what the site's residuals and pairing figures draw from the
+    comparison the package ships.
+    """
+    return comparison.document(catalog)
 
 
 @fixture
@@ -35,7 +57,7 @@ def paired(data: Store) -> Paired:
         passes  : Sequence[tuple[int, float]],
         window  : int = 30
     ) -> Pairing:
-        series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+        series = ErddapSeries(station=BATH)
         saved(
             series,
             readings  = erddap_readings(levels, minutes, qartod_qc_rollup=list(flags)),

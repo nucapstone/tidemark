@@ -11,7 +11,7 @@ from typing          import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
 from tidemark.sources.gauges.frames    import KEY, SeriesFrame, SeriesSchema
-from tidemark.sources.gauges.series    import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import PassHeightFrame
 
@@ -27,7 +27,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     pass number, its instant, and its height on NAVD 88 at epoch 2010.0.
     """
 
-    series: Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]
+    series: Snapshot[GaugeSeries]
     """
     The snapshot of the gauge's series the steps read it through.
     """
@@ -72,9 +72,11 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
             .filter(~col("reading"))
             .with_columns(
-                gap_minutes = (col("after") - col("before")).dt.total_seconds() / 60,
-                residual    = col("height_navd88_2010") - col("level_navd88"),
-                station     = lit(self.station)
+                gap_minutes = (col("after") - col("before")).dt.total_minutes(
+                    fractional = True
+                ),
+                residual = col("height_navd88_2010") - col("level_navd88"),
+                station  = lit(self.station)
             )
             .filter(col("gap_minutes") <= self.window_minutes)
             .drop("after", "before", "reading")
@@ -129,7 +131,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         cls,
         config  : PipelineConfig,
         heights : PassHeightFrame,
-        series  : Iterable[Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]]
+        series  : Iterable[Snapshot[GaugeSeries]]
     ) -> list[Self]:
         """
         Sets each gauge's series beside the passes over it, one for each

@@ -77,6 +77,22 @@ def test_a_record_names_the_parts_a_command_read_under_their_directory():
     assert (kept.named("excerpt", subset), Origins.shipped()) == (None, kept)
 
 
+@mark.usefixtures("data", "recorded")
+def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
+    """
+    Asserts that a record of `tidemark schedule` reading one part lists that
+    part's path alone among the parts the store holds, and lists nothing for
+    a command that recorded nothing there.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept("schedule", {subset: paths[:1]})
+
+    assert (kept.among("schedule", subset), kept.among("excerpt", subset)) == (
+        paths[:1],
+        None
+    )
+
+
 @mark.parametrize(
     "command, before",
     [

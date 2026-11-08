@@ -82,6 +82,21 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     part of the file the settings name.
     """
 
+    def among(self, command: Command, parts: Parts) -> list[Path] | None:
+        """
+        Lists each part `parts` holds that `command` recorded reading, in
+        the order `parts` lists them.
+
+        Returns:
+            The paths, or `None` where the record holds nothing for the
+            directory `parts` keeps its parts in.
+        """
+        named = self.named(command, parts)
+
+        return None if named is None else [
+            path for path in parts.passes if path.name in named
+        ]
+
     @classmethod
     def destination(cls) -> Path:
         """

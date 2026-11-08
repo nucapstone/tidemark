@@ -209,12 +209,9 @@ class Schedule(Tables):
         subset    = cls.parts(graph.config)
         overrides = {}
 
-        if recorded and (names := recorded.named("schedule", subset)) is not None:
+        if recorded and (paths := recorded.among("schedule", subset)) is not None:
             with pool() as cores:
-                overrides["tracks"] = subset.tracks(
-                    cores,
-                    [path for path in subset.passes if path.name in names]
-                )
+                overrides["tracks"] = subset.tracks(cores, paths)
 
         return cls(**graph.compute(*cls.model_fields, overrides=overrides))
 

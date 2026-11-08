@@ -32,6 +32,8 @@ from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.releases  import Credit, Pack
 from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Request, Source, Store
 
+type GaugeSeries = CoopsSeries | ErddapSeries | UsgsSeries
+
 
 class CoopsRequest(Request):
     """

@@ -14,7 +14,7 @@ from tidemark.analysis.pipeline.graph import checked
 from tidemark.sources.gauges.catalog  import Catalog
 from tidemark.sources.gauges.frames   import StationFrame
 from tidemark.sources.gauges.ratings  import Ratings
-from tidemark.sources.gauges.series   import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.gauges.series   import GaugeSeries
 from tidemark.sources.storage.store   import Snapshot
 
 
@@ -54,7 +54,7 @@ def ratings() -> Ratings:
 
 
 @cache(behavior="recompute")
-def series(catalog: Catalog) -> list[Snapshot[CoopsSeries | ErddapSeries | UsgsSeries]]:
+def series(catalog: Catalog) -> list[Snapshot[GaugeSeries]]:
     """
     Takes a snapshot of each gauge's series `tidemark fetch gauges` keeps
     under `data/gauges/`, on every run, one per gauge the catalog holds.

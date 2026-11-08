@@ -11,14 +11,17 @@ import { ticking } from '../../lib/shared/drawing/frames.ts'
  * What a diagram is set in: a figure holding no selectable words, the drawing
  * on the raised plate with the hairline edge, the words naming what it shows
  * in a slot of their own beneath, and the plain line saying what the drawing
- * assumes.
+ * assumes. A chart drawn from data fills a plate of its own edge to edge and
+ * writes its scale and its notes in the quiet numerals.
  */
 export const LOOK = tv({
   slots: {
     base    : 'tr my-24 grid gap-12 select-none',
+    chart   : 'wide-children overflow-hidden rounded-8 border border-rule bg-raised',
     drawing : 'block h-auto w-full',
     label   : 'fill-quiet font-numerals text-11 tracking-0.1 uppercase',
     named   : 'fill-quiet caps',
+    note    : 'fill-quiet font-numerals text-11',
     plate   : 'relative overflow-hidden rounded-8 border border-rule bg-raised',
     said    : 'm-0 text-15/1.45 text-pretty text-ink',
     press   : 'cursor-pointer rounded-6 border border-rule px-8 py-3 caps text-ink duration-hover hover:wash-ink/6 focus-visible:focus-ring aria-pressed:wash-ink/6 data-focus-visible:focus-ring motion-safe:transition-colors on:wash-ink/6',

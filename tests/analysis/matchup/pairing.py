@@ -1,24 +1,21 @@
 """
 Pins how `Pairing` pairs each pass with the gauge's level at its instant,
 covering the linear interpolation, the window between the readings on either
-side, the readings a QARTOD test failed, and a reading taken at the instant
-of a pass, and a gauge whose series the fetch has not kept.
+side, the readings a QARTOD test failed, a reading taken at the instant of a
+pass, a reading at the no-distance level, and a gauge whose series the fetch
+has not kept.
 """
 
-from common.matchup import Paired
+from common.matchup import BATH, FAIL, GOOD, Paired
 from common.series  import utc
 from polars         import DataFrame
-from pytest         import approx, mark
+from pytest         import approx, mark, param
 
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, QartodFlag
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
-
-BATH = "Hohonu_tide_Bath_ME"
-FAIL = QartodFlag.FAIL
-GOOD = QartodFlag.GOOD
 
 
 def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
@@ -43,37 +40,101 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
     ) == []
 
 
-@mark.parametrize(("window", "kept"), [(30, 0), (60, 1)])
-def test_a_pass_inside_a_gap_longer_than_the_window_is_left_out(
-    paired : Paired,
-    window : int,
-    kept   : int
+@mark.parametrize(
+    ("flags", "levels", "minutes", "passes", "window", "taken"),
+    [
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 60],
+            [(30, 1.0)],
+            30,
+            [],
+            id = "gap-past-window"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 60],
+            [(30, 1.0)],
+            60,
+            [(60.0, 0.3)],
+            id = "gap-inside-window"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [10, 16],
+            [(2, 1.0)],
+            30,
+            [],
+            id = "before-first-reading"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 6],
+            [(2, 1.0)],
+            30,
+            [(6.0, 0.2)],
+            id = "interpolated"
+        ),
+        param(
+            [GOOD, FAIL, GOOD],
+            [0.0, 9.9, 1.2],
+            [0, 6, 12],
+            [(3, 0.0)],
+            30,
+            [(12.0, 0.3)],
+            id = "qartod-failed"
+        ),
+        param(
+            [GOOD] * 3,
+            [0.0, 0.6, 1.2],
+            [0, 6, 12],
+            [(6, 1.0)],
+            30,
+            [(6.0, 0.6)],
+            id = "at-a-reading"
+        ),
+        param(
+            [GOOD] * 5,
+            [0.0, 9.0, 1.2, 9.0, 0.0],
+            [0, 6, 12, 1440, 1446],
+            [(6, 1.0), (1449, 1.0)],
+            30,
+            [(12.0, 0.6)],
+            id = "no-distance"
+        )
+    ]
+)
+def test_a_pass_takes_the_level_between_the_readings_either_side(
+    paired  : Paired,
+    flags   : list[QartodFlag],
+    levels  : list[float],
+    minutes : list[int],
+    passes  : list[tuple[int, float]],
+    window  : int,
+    taken   : list[tuple[float, float]]
 ):
     """
-    Asserts that a pass between readings an hour apart is kept only where
-    the window reaches an hour.
+    Asserts that each pass takes the level interpolated between the readings
+    either side of it that the screens keep, beside the gap between them,
+    and that a pass before the first reading or inside a gap longer than the
+    window pairs with no level.
     """
-    assert paired(
-        [GOOD, GOOD],
-        [0.0, 0.6],
-        [0, 60],
-        [(30, 1.0)],
-        window
-    ).pairs.height == kept
+    pairs = paired(flags, levels, minutes, passes, window).pairs
+
+    assert pairs.select("gap_minutes", "level_navd88").rows() == [
+        (gap, approx(level)) for gap, level in taken
+    ]
 
 
-def test_a_pass_before_the_first_reading_is_left_out(paired: Paired):
+def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
     """
-    Asserts that a pass with no reading before it pairs with no level.
-    """
-    assert paired([GOOD, GOOD], [0.0, 0.6], [10, 16], [(2, 1.0)]).pairs.height == 0
-
-
-def test_a_pass_takes_the_level_interpolated_between_its_readings(paired: Paired):
-    """
-    Asserts that a pass two minutes into a six-minute gap takes the level
-    a third of the way from one reading to the next, beside the gap and the
-    height less that level.
+    Asserts that a pass two minutes into a six-minute gap holds its keys and
+    height beside the level a third of the way from one reading to the next,
+    the gap, and the height less that level.
     """
     pairs = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)]).pairs
 
@@ -84,32 +145,9 @@ def test_a_pass_takes_the_level_interpolated_between_its_readings(paired: Paired
         "level_navd88"       : approx(0.2),
         "pass_number"        : 0,
         "residual"           : approx(0.8),
-        "station"            : "Hohonu_tide_Bath_ME",
+        "station"            : BATH,
         "time"               : None
     }
-
-
-def test_a_reading_a_qartod_test_failed_brackets_no_pass(paired: Paired):
-    """
-    Asserts that a pass beside a failed reading takes its level from the
-    readings either side of the failed one, twelve minutes apart.
-    """
-    pairs = paired([GOOD, FAIL, GOOD], [0.0, 9.9, 1.2], [0, 6, 12], [(3, 0.0)]).pairs
-
-    assert (
-        pairs["gap_minutes"].item(),
-        pairs["level_navd88"].item()
-    ) == (12.0, approx(0.3))
-
-
-def test_a_reading_at_the_instant_of_a_pass_gives_its_level(paired: Paired):
-    """
-    Asserts that a pass at the very minute of a reading takes that reading's
-    level.
-    """
-    pairs = paired([GOOD] * 3, [0.0, 0.6, 1.2], [0, 6, 12], [(6, 1.0)]).pairs
-
-    assert pairs["level_navd88"].item() == approx(0.6)
 
 
 @mark.parametrize(
@@ -133,19 +171,3 @@ def test_removed_counts_what_each_screen_removes(
     flags = [GOOD, FAIL, FAIL, QartodFlag.SUSPECT]
 
     assert paired(flags, levels, minutes, [(3, 0.0), (1449, 0.0)]).removed == removed
-
-
-def test_pairs_leave_out_a_passed_reading_at_the_no_distance_level(paired: Paired):
-    """
-    Asserts that a reading at the level the gauge reports on two days is
-    left out of the pair even where every QARTOD test passed it, so the pass
-    interpolates across it.
-    """
-    pairing = paired(
-        [GOOD, GOOD, GOOD, GOOD, GOOD],
-        [0.0, 9.0, 1.2, 9.0, 0.0],
-        [0, 6, 12, 1440, 1446],
-        [(6, 1.0), (1449, 1.0)]
-    )
-
-    assert pairing.pairs["level_navd88"].to_list() == [approx(0.6)]

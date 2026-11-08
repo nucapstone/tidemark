@@ -1,10 +1,10 @@
-import { Choice }                         from '@tidemark/kit/controls'
-import * as svg                           from '@tidemark/kit/drawing'
+import { Choice }                           from '@tidemark/kit/controls'
+import * as svg                             from '@tidemark/kit/drawing'
 import { type VNode, defineComponent, ref } from 'vue'
 
-import * as pairing              from '../../../lib/shared/pairing/pairing.ts'
-import { useColumn, useLayout } from '../../shared/drawn.tsx'
-import { PARTS }                from './parts.ts'
+import * as pairing                   from '../../../lib/shared/pairing/pairing.ts'
+import { LOOK, useColumn, useLayout } from '../../shared/drawn.tsx'
+import { PARTS }                      from './parts.ts'
 
 /**
  * How each case reads on the choice above the drawing.
@@ -31,7 +31,7 @@ function axis(tuning: pairing.Tuning): VNode[] {
     <path class={PARTS.axis()} d={svg.level(y, left, width - right)} />,
     ...ticks.flatMap(minutes => [
       <path class={PARTS.axis()} d={svg.plumb(pairing.xOf(minutes, tuning), y, y + 5)} />,
-      <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(pairing.xOf(minutes, tuning))} y={y + 20}>
+      <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(pairing.xOf(minutes, tuning))} y={y + 20}>
         {minutes === 0 ? 'pass' : `${minutes > 0 ? '+' : ''}${minutes} min`}
       </text>
     ])
@@ -62,8 +62,8 @@ function level(readings: readonly number[], bracket: pairing.Bracket, tuning: pa
       ? [
         <path class={PARTS.residual()} d={svg.plumb(pass, swot, met)} data-part='residual' stroke-linecap='round' />,
         <circle class={PARTS.paired()} cx={svg.fmt(pass)} cy={svg.fmt(met)} r={point + 1} />,
-        <text class={PARTS.label()} text-anchor='end' x={svg.fmt(pass - 10)} y={svg.fmt((swot + met) / 2 + 4)}>residual</text>,
-        <text class={PARTS.label()} x={svg.fmt(pass + 10)} y={svg.fmt(met + 16)}>paired level</text>
+        <text class={LOOK.note()} text-anchor='end' x={svg.fmt(pass - 10)} y={svg.fmt((swot + met) / 2 + 4)}>residual</text>,
+        <text class={LOOK.note()} x={svg.fmt(pass + 10)} y={svg.fmt(met + 16)}>paired level</text>
       ]
       : [
         <text class={PARTS.missing()} data-part='missing' x={svg.fmt(pass + 10)} y={svg.fmt(Math.max(met, y(pairing.levelAt(0))) + 22)}>
@@ -71,7 +71,7 @@ function level(readings: readonly number[], bracket: pairing.Bracket, tuning: pa
         </text>
       ],
     <circle class={PARTS.swot()} cx={svg.fmt(pass)} cy={svg.fmt(swot)} r={point + 1} />,
-    <text class={PARTS.label()} x={svg.fmt(pass + 10)} y={svg.fmt(swot - 8)}>SWOT height</text>
+    <text class={LOOK.note()} x={svg.fmt(pass + 10)} y={svg.fmt(swot - 8)}>SWOT height</text>
   ]
 }
 
@@ -110,7 +110,7 @@ function plate(which: pairing.Case, tuning: pairing.Tuning): VNode {
       role='img'
       viewBox={`0 0 ${width} ${y + 48 + LINE * (pairing.linesOf(bracket, tuning).length - 1)}`}
     >
-      <text class={PARTS.label()} x={left} y={20}>Gauge level, made up</text>
+      <text class={LOOK.note()} x={left} y={20}>Gauge level, made up</text>
       {axis(tuning)}
       {level(readings, bracket, tuning)}
       {ruler(bracket, tuning)}
@@ -136,7 +136,7 @@ export const PairingWindow = defineComponent({
     return () => (
       <div class={PARTS.base()}>
         {choice.pills('Readings around the pass', which => SAID[which])}
-        <div class={PARTS.plate()} ref={column.box}>{plate(chosen.value, tuning.value)}</div>
+        <div class={LOOK.chart()} ref={column.box}>{plate(chosen.value, tuning.value)}</div>
       </div>
     )
   }

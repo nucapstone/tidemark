@@ -4,19 +4,15 @@ readings each screen counts, and each gauge's summary of its residuals, an
 anchor's uncertain mark among it.
 """
 
-from common.matchup import Paired
+from common.matchup import BATH, FAIL, GOOD, Paired
 from polars         import DataFrame, lit
 from pytest         import mark
 
 from tidemark.analysis.matchup         import steps
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
-from tidemark.sources.gauges.frames    import KEY, QartodFlag
+from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
-
-BATH = "Hohonu_tide_Bath_ME"
-FAIL = QartodFlag.FAIL
-GOOD = QartodFlag.GOOD
 
 
 def given(pairing: Pairing, tier: Tier) -> dict[str, object]:

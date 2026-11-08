@@ -1,10 +1,11 @@
-import { Choice, Grip, Switch, leftAt }                                          from '@tidemark/kit/controls'
-import { lerp }                                                                  from '@tidemark/kit/drawing'
-import { refDebounced }                                                          from '@vueuse/core'
+import { Choice, Grip, Switch, leftAt }                                from '@tidemark/kit/controls'
+import { lerp }                                                        from '@tidemark/kit/drawing'
+import { refDebounced }                                                from '@vueuse/core'
 import { type VNode, computed, defineComponent, reactive, ref, toRef } from 'vue'
 
 import * as pass                 from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }               from '../../../lib/shared/heights/schemas.ts'
+import { LOOK }                  from '../../shared/drawn.tsx'
 import { pixelGrid }             from './grid.tsx'
 import { PARTS }                 from './parts.ts'
 import { heightAgainstDistance } from './scatter.tsx'
@@ -156,9 +157,9 @@ export const PassHeights = defineComponent({
                       </Switch>)}
           </div>
         </div>
-        <div class={PARTS.plate()}>{pixelGrid(selected.value, reduced.value, settled.value.radius)}</div>
+        <div class={LOOK.chart()}>{pixelGrid(selected.value, reduced.value, settled.value.radius)}</div>
         {reduced.value
-        ? <div class={PARTS.plate()}>
+        ? <div class={LOOK.chart()}>
                     {heightAgainstDistance(selected.value.usable, reduced.value, settled.value.radius, settled.value.reduction === 'clipped')}
                   </div>
         : null}
