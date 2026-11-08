@@ -7,6 +7,7 @@ each screen removes, and summarize each gauge's residuals beside the lab's
 rating of it.
 """
 
+from concurrent.futures          import ThreadPoolExecutor
 from hamilton.function_modifiers import extract_fields
 from operator import attrgetter
 from polars   import DataFrame, Int64, col, concat
@@ -35,7 +36,7 @@ def pairings(
     Pairs each pass over every gauge the lab keeps with the gauge's level
     at the pass's instant, and counts the readings each screen removes from
     each gauge's series over the days its passes span, reading each series
-    once for both.
+    once for both and four gauges at a time.
 
     The screens count every reading of a gauge the lab does not trust
     and, at every other gauge, each reading a QARTOD test failed and each
@@ -48,12 +49,14 @@ def pairings(
         ratings : The lab's rating of each gauge.
         series  : The snapshot of each gauge's series.
     """
-    gauges = list(
-        map(
-            attrgetter("pairs", "removed", "station"),
-            Pairing.over(config, heights, ratings, series)
+    # Polars releases the GIL while it reads and joins, so four gauges run at once.
+    with ThreadPoolExecutor(max_workers=4) as threads:
+        gauges = list(
+            threads.map(
+                attrgetter("pairs", "removed", "station"),
+                Pairing.over(config, heights, ratings, series)
+            )
         )
-    )
 
     return {
         "pairs"   : concat(
