@@ -14,13 +14,12 @@ from collections.abc import Callable, Mapping
 from common          import failing
 from common.granules import whole
 from common.graphs   import built
-from common.steps    import Coverage, HEIGHT, HeightFrame, HeightSchema, MODULE
+from common.steps    import Coverage, HEIGHT, HeightSchema, MODULE
 from gc              import collect
 from hamilton.caching.stores.base import search_data_adapter_registry
 from hamilton.data_quality.base   import DataValidationError
 from importlib      import import_module, reload
 from io             import StringIO
-from operator       import attrgetter
 from pathlib        import Path
 from polars         import DataFrame, Int64, List, lit, read_parquet
 from polars.testing import assert_frame_equal
@@ -28,7 +27,6 @@ from pydantic       import ValidationError
 from pytest         import MonkeyPatch, fixture, mark, param, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
-from typing         import TypedDict
 
 from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.analysis.pipeline.config   import PipelineConfig
@@ -48,22 +46,6 @@ def config(data: Store) -> PipelineConfig:
     `pyproject.toml` and the cache at this test's own directory.
     """
     return PipelineConfig()
-
-
-class Unnamed(TypedDict):
-    """
-    Holds a table no schema names beside one `HeightSchema` names.
-    """
-
-    bare: DataFrame
-    """
-    A table no schema names.
-    """
-
-    named: HeightFrame
-    """
-    A table `HeightSchema` names.
-    """
 
 
 @mark.parametrize("step", built(failing.__name__).declared)
@@ -90,13 +72,6 @@ def test_every_table_the_package_ships_is_checked_against_its_schema(step: str):
     fails at the step that produced it rather than several steps later.
     """
     assert f"{step}_pandera_schema_validator" in built().nodes
-
-
-def bare() -> DataFrame:
-    """
-    Builds a table no schema names.
-    """
-    return DataFrame()
 
 
 @mark.usefixtures("data")
@@ -439,22 +414,21 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     )
 
 
-def split() -> Unnamed:
+def test_a_step_returning_a_table_no_schema_names_is_refused():
     """
-    Builds two tables, one of which no schema names.
+    Asserts that `checked` refuses a step whose return annotation names no
+    schema, naming the step, so a table is never left unchecked for want
+    of one.
     """
-    return {"bare": DataFrame(), "named": DataFrame()}
 
+    def bare() -> DataFrame:
+        """
+        Builds a table no schema names.
+        """
+        return DataFrame()
 
-@mark.parametrize("step", [bare, split], ids=attrgetter("__name__"))
-def test_a_step_returning_a_table_no_schema_names_is_refused(step: Callable):
-    """
-    Asserts that `checked` refuses a step whose return annotation, or one
-    field of the `TypedDict` it returns, names no schema, naming the step,
-    so a table is never left unchecked for want of one.
-    """
-    with raises(TypeError, match=f"{step.__name__} returns no table a schema names"):
-        checked(step)
+    with raises(TypeError, match="bare returns no table a schema names"):
+        checked(bare)
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):

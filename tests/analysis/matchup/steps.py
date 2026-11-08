@@ -53,7 +53,7 @@ def test_pairs_leave_out_a_gauge_the_lab_does_not_trust(
     """
     pairing = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)])
 
-    assert steps.pairings(**given(pairing, tier))["pairs"].height == kept
+    assert steps.pairs(steps.pairings(**given(pairing, tier))).height == kept
 
 
 @mark.parametrize(
@@ -77,9 +77,9 @@ def test_screens_count_what_each_screen_removes(
     """
     pairing = paired([GOOD, FAIL, GOOD], [0.0, 0.6, 1.2], [0, 6, 12], [(3, 1.0)])
 
-    assert (BATH, removed, screen) in steps.pairings(
-        **given(pairing, tier)
-    )["screens"].rows()
+    assert (BATH, removed, screen) in steps.screens(
+        steps.pairings(**given(pairing, tier))
+    ).rows()
 
 
 @mark.parametrize("tier", [Tier.DROPPED, Tier.HIGH])

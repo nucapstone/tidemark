@@ -7,12 +7,11 @@ each screen removes, and summarize each gauge's residuals beside the lab's
 rating of it.
 """
 
-from concurrent.futures          import ThreadPoolExecutor
-from hamilton.function_modifiers import extract_fields
-from operator import attrgetter
-from polars   import DataFrame, Int64, col, concat
+from concurrent.futures import ThreadPoolExecutor
+from operator           import attrgetter
+from polars             import DataFrame, Int64, col, concat
 
-from tidemark.analysis.matchup.frames  import Matched, PairFrame, PairSchema, ResidualFrame, ResidualSchema
+from tidemark.analysis.matchup.frames  import Matched, PairFrame, PairSchema, ResidualFrame, ResidualSchema, ScreenFrame
 from tidemark.analysis.matchup.frames  import ScreenSchema
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -24,8 +23,6 @@ from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import PassHeightFrame
 
 
-@checked
-@extract_fields()
 def pairings(
     config  : PipelineConfig,
     heights : PassHeightFrame,
@@ -79,6 +76,18 @@ def pairings(
 
 
 @checked
+def pairs(pairings: Matched) -> PairFrame:
+    """
+    Pairs each pass over every gauge the lab keeps with the gauge's level at
+    the pass's instant, leaving out each gauge the lab does not trust.
+
+    Args:
+        pairings: The pairs and the screens one read of each series gives.
+    """
+    return pairings["pairs"]
+
+
+@checked
 def residuals(
     pairs    : PairFrame,
     ratings  : Ratings,
@@ -116,3 +125,18 @@ def residuals(
         .select(ResidualSchema.columns())
         .sort(KEY)
     )
+
+
+@checked
+def screens(pairings: Matched) -> ScreenFrame:
+    """
+    Counts the readings each screen removes from each gauge's series over
+    the days its passes span, every reading of a gauge the lab does not
+    trust and, at every other gauge, each reading a QARTOD test failed
+    and each other reading at the level the gauge reports when its sensor
+    measures no distance.
+
+    Args:
+        pairings: The pairs and the screens one read of each series gives.
+    """
+    return pairings["screens"]

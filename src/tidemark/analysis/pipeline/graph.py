@@ -21,7 +21,7 @@ from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
 from polars         import DataFrame
 from pydantic       import BaseModel, InstanceOf
-from typing         import Any, Self, get_args, get_type_hints, is_typeddict
+from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
 from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
@@ -588,33 +588,21 @@ class Unflagged(BaseModel, extra="forbid", frozen=True):
 
 def checked(step: Callable) -> Callable:
     """
-    Holds each table `step` returns to the schema its return annotation
-    names, handing Hamilton the schema through `Unflagged`. A step returning
-    a `TypedDict` of tables, which `extract_fields` splits into a node
-    apiece, has each of those nodes held to the schema its field names.
+    Holds the table `step` returns to the schema its return annotation
+    names, handing Hamilton the schema through `Unflagged`.
 
     Hamilton reads only whether the check passed and discards the table the
     check returns, so a later step reads the frame the step itself built,
     with no column coerced by the check.
 
     Raises:
-        TypeError: Where an annotation names no schema, as a bare polars
+        TypeError: Where the annotation names no schema, as a bare polars
                    `DataFrame` does.
     """
-    returned = get_type_hints(step).get("return")
-    tables   = get_type_hints(returned) if is_typeddict(returned) else {None: returned}
-
-    for target, table in tables.items():
-        match get_args(table):
-            case (model,) if isinstance(model, type) and issubclass(
-                model,
-                DataFrameModel
-            ):
-                step = check_output(
-                    importance = "fail",
-                    schema     = Unflagged(wrapped=model.to_schema()),
-                    target_    = target
-                )(step)
-            case _: raise TypeError(f"{step.__name__} returns no table a schema names")
-
-    return step
+    match get_args(get_type_hints(step).get("return")):
+        case (model,) if isinstance(model, type) and issubclass(model, DataFrameModel):
+            return check_output(
+                importance = "fail",
+                schema     = Unflagged(wrapped=model.to_schema())
+            )(step)
+        case _: raise TypeError(f"{step.__name__} returns no table a schema names")
