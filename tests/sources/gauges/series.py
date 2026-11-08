@@ -18,9 +18,11 @@ from common.services    import erddap_refusal, erddap_series, erddap_tally, usgs
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import date, datetime, timedelta
 from json               import dumps
+from math               import nan
 from operator           import attrgetter, methodcaller
 from pathlib            import Path
 from polars             import DataFrame, Expr, col, read_parquet, read_parquet_metadata
+from polars.testing     import assert_frame_equal
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import ValidationError
@@ -2112,31 +2114,61 @@ def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
 @mark.parametrize(
     "times, levels, kept",
     [
-        param([0, 6, 12], [0.1, 0.2, 0.3], [0.1, 0.2, 0.3], id="no shared instant"),
-        param([6, 0, 6, 12], [0.2, 0.1, 0.2, 0.3], [0.2, 0.1, 0.3], id="a copy apart"),
-        param([0, 0, 0, 6], [0.1, 0.1, 0.1, 0.2], [0.1, 0.2], id="three copies"),
+        param(
+            [0, 6, 12],
+            [0.1, 0.2, 0.3],
+            [(0, 0.1), (6, 0.2), (12, 0.3)],
+            id = "no shared instant"
+        ),
+        param(
+            [6, 0, 6, 12],
+            [0.2, 0.1, 0.2, 0.3],
+            [(0, 0.1), (6, 0.2), (12, 0.3)],
+            id = "a copy apart"
+        ),
+        param(
+            [0, 0, 0, 6],
+            [0.1, 0.1, 0.1, 0.2],
+            [(0, 0.1), (6, 0.2)],
+            id = "three copies"
+        ),
         param(
             [0, 0, 0, 6],
             [0.1, 0.4, 0.1, 0.2],
-            [0.1, 0.4, 0.2],
+            [(0, 0.1), (0, 0.4), (6, 0.2)],
             id = "a copy beside a change"
-        )
+        ),
+        param(
+            [6, 0, 6],
+            [0.4, 0.1, 0.2],
+            [(0, 0.1), (6, 0.4), (6, 0.2)],
+            id = "a change out of order"
+        ),
+        param([0, 0, 6], [None, None, 0.2], [(0, None), (6, 0.2)], id="null copies"),
+        param([0, 0, 6], [nan, nan, 0.2], [(0, nan), (6, 0.2)], id="nan copies"),
+        param([0, 0], [None, nan], [(0, None), (0, nan)], id="null beside nan")
     ]
 )
-def test_an_erddap_series_keeps_the_first_of_each_copy_in_order(
+def test_an_erddap_series_keeps_the_first_of_each_copy_in_time(
     bath   : ErddapSeries,
-    kept   : list[float],
-    levels : list[float],
+    kept   : list[tuple[int, float | None]],
+    levels : list[float | None],
     times  : list[int]
 ):
     """
     Asserts that `ErddapSeries.distinct` leaves out each later copy of a
-    reading, every column alike, and keeps every other row where it came,
-    whether or not it shares an instant with another.
+    reading, every column alike with a null or a NaN matching its own kind,
+    and orders the rest by time, flagged as sorted, two readings at one
+    instant that differ kept in the order they came.
     """
-    readings = DataFrame({"navd88_meters": levels, "time": times})
+    readings = bath.distinct(DataFrame({"navd88_meters": levels, "time": times}))
 
-    assert bath.distinct(readings)["navd88_meters"].to_list() == kept
+    assert_frame_equal(
+        readings,
+        DataFrame(kept, orient="row", schema=["time", "navd88_meters"]),
+        check_column_order = False
+    )
+    assert readings.flags["time"]["SORTED_ASC"]
 
 
 @mark.parametrize(
