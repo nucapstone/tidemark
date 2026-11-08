@@ -8,7 +8,7 @@ and records the run under `data/runs/`, and `tidemark cache` reports the
 results they have kept and, under `--check`, computes them again.
 """
 
-from collections.abc          import Callable, Collection, Iterable, Iterator
+from collections.abc          import Callable, Collection, Iterable, Iterator, Mapping
 from functools                import cached_property
 from hamilton                 import registry
 from hamilton.caching.adapter import CachingEventType
@@ -77,7 +77,8 @@ class Graph(BaseModel, extra="forbid"):
 
     config  : PipelineConfig
     modules : tuple[str, ...] = (
-        "tidemark.sources.gauges.steps", "tidemark.sources.swot.steps"
+        "tidemark.analysis.matchup.steps", "tidemark.sources.gauges.steps",
+        "tidemark.sources.swot.steps"
     )
     progress : InstanceOf[Computing] | None = None
     recorded : bool = False
@@ -316,21 +317,22 @@ class Graph(BaseModel, extra="forbid"):
     @cached_property
     def saved(self) -> dict[str, MaterializerFactory]:
         """
-        Pairs each table a recorded run derives from another table with the
-        saver writing it into the run's directory as Parquet, through the
-        factory Hamilton builds `to.parquet` from, given `Legible` as its
-        one writer.
+        Pairs each table a recorded run derives from another table, read
+        directly or through steps returning an object, with the saver
+        writing it into the run's directory as Parquet, through the factory
+        Hamilton builds `to.parquet` from, given `Legible` as its one
+        writer.
         """
-        tables = set(self.tables)
+        steps = {step.name: step for step in self.shape}
 
         return {
-            step.name: partial_materializer([Legible])(
-                dependencies = [step.name],
-                file         = f"{step.name}.parquet",
-                id           = f"{step.name}_saved"
+            name: partial_materializer([Legible])(
+                dependencies = [name],
+                file         = f"{name}.parquet",
+                id           = f"{name}_saved"
             )
-            for step in self.shape
-            if self.recorded and step.name in tables and tables & set(step.reads)
+            for name, step in steps.items()
+            if self.recorded and step.kind == "table" and self.derived(step, steps)
         }
 
     @property
@@ -427,6 +429,20 @@ class Graph(BaseModel, extra="forbid"):
         )
 
         return {step: results[step] for step in steps}
+
+    def derived(self, step: DeclaredStep, steps: Mapping[str, DeclaredStep]) -> bool:
+        """
+        Tells whether `step` reads a table, directly or through steps
+        returning an object.
+
+        Args:
+            step  : The step whose reads are followed.
+            steps : Every step the graph declares, by name.
+        """
+        return any(
+            steps[read].kind == "table" or self.derived(steps[read], steps)
+            for read in step.reads
+        )
 
     @classmethod
     def destination(cls) -> Path:

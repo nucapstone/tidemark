@@ -290,6 +290,7 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
         )
 
     assert {name: each.passed for name, each in replay.check().items()} == {
+        "compare"   : True,
         "excerpt"   : True,
         "render"    : True,
         "schedule"  : False,

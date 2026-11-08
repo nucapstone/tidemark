@@ -39,6 +39,7 @@ Each page of the [site](https://tidemark.fyi/) answers the question beside it, i
 | **[Methods](https://tidemark.fyi/methods/)** | *What the project computes from the data, the pass schedule included, and why each step is built the way it is* |
 | **[The Analysis Graph](https://tidemark.fyi/methods/graph)** | *How a step is declared, which gauges the first steps hold as anchors and as targets, and how a run is set, recorded, and checked* |
 | **[From Samples to One Height](https://tidemark.fyi/methods/heights)** | *Which samples around a gauge count toward a pass, which level of product it reads, and how it reduces to one height on NAVD 88 beside its uncertainty* |
+| **[SWOT Against the Gauges](https://tidemark.fyi/methods/residuals)** | *How each pass pairs with a gauge's level, which readings each screen removes, and how far SWOT's heights fall from each gauge's* |
 | **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** | *Which passes cover each gauge, how often and how far across the swath, and which of the looks due the fetched passes hold* |
 | **[Reproduce](https://tidemark.fyi/reproduce/)** | *How a reader gets from an empty directory to a machine that fetches the data and runs the comparison, and what a change passes before it reaches the main branch* |
 | **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** | *How to install the toolchain, check the machine, and save the logins the data needs* |

@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Rebuild the comparison of SWOT with the gauges the package ships from the passes and series under `data/`"
+
+tidemark compare "$@"

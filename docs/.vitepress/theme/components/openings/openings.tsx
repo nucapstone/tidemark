@@ -73,6 +73,16 @@ const FetchLanes = defineAsyncComponent(async () => (await import('../gauges/lan
  */
 const DataKey = defineAsyncComponent(async () => (await import('../tables/keyed.tsx')).DataKey)
 /**
+ * The pairing drawing, loaded only on the residuals page, since it carries
+ * the window the comparison pairs a pass within.
+ */
+const PairingWindow = defineAsyncComponent(async () => (await import('../pairing/pairing.tsx')).PairingWindow)
+/**
+ * The residuals figure, loaded only on the residuals page, since it carries
+ * every gauge's summary of its residuals.
+ */
+const GaugeResiduals = defineAsyncComponent(async () => (await import('../residuals/residuals.tsx')).GaugeResiduals)
+/**
  * The plate opening the section that sets out one table, loaded only on the
  * pages that set out the tables.
  */
@@ -239,12 +249,14 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   lattice         : () => <AnchorLattice />,
   lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
   offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
+  pairing         : () => <PairingWindow />,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
   pass            : () => <PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
+  residuals       : ({ words }) => <GaugeResiduals>{{ default: words }}</GaugeResiduals>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,

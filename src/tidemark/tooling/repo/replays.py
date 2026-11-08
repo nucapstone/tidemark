@@ -25,7 +25,7 @@ from tidemark.sources.storage.store      import Store
 from tidemark.sources.swot.schemas       import Parts
 from tidemark.tooling.repo.clones        import Clone
 
-type Checked = Literal["excerpt", "render", "schedule", "snapshots"]
+type Checked = Literal["compare", "excerpt", "render", "schedule", "snapshots"]
 
 
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -189,6 +189,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
+        "compare"   : ("mise", "run", "data:compare", "--", "--check"),
         "excerpt"   : ("mise", "run", "data:excerpt", "--", "--check"),
         "render"    : ("mise", "run", "docs:render", "--", "--check"),
         "schedule"  : ("mise", "run", "data:schedule", "--", "--check"),

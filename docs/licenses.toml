@@ -23,7 +23,8 @@ files          = [
     "src/tidemark/**/*.json",
     "src/tidemark/**/*.parquet",
     "src/tidemark/**/*.py",
-    "src/tidemark/**/*.svg"
+    "src/tidemark/**/*.svg",
+    "src/tidemark/**/*.toml"
 ]
 name           = "MIT License"
 redistribution = "Permitted on that condition, for any use."

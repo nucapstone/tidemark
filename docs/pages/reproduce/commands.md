@@ -135,6 +135,37 @@ Empty `data/` of everything but the files the stakeholder shared by hand and the
 mise run data:clean
 ```
 
+### `tidemark compare`
+
+Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each gauge's median residual, the median absolute deviation, and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.
+
+A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where no pass pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
+
+A rebuild also records in the package's `parts.json` every part of each SWOT file the samples and the nadir tracks are read from and the ranges of each gauge's series it read, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry them.
+
+Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry nothing read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+
+```console
+tidemark compare [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Computes the comparison from exactly the SWOT parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the comparison has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
+
+Rebuild the comparison once the fetches have added passes or readings:
+
+```bash
+mise run data:compare
+```
+
+Compute the same tables without writing anything:
+
+```bash
+mise run data:compare -- --check
+```
+
 ### `tidemark downloads`
 
 Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.
@@ -637,6 +668,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin` | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
 | `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
 | `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
+| `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart. Across the NOAA and USGS series, interpolating over a gap of up to 30 minutes misses the reading it skips by about a centimeter at the median, and a wider window keeps almost no more passes, since a gap longer than that is most often an outage lasting days* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

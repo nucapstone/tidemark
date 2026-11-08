@@ -21,6 +21,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:browse` | `data:browse` | *Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`* |
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
+| `mise run data:compare` | `data:compare` | *Rebuild the comparison of SWOT with the gauges the package ships from the passes and series under `data/`* |
 | `mise run data:downloads` | `data:downloads` | *Print how many times GitHub has served the AVISO tar each release carries* |
 | `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
 | `mise run data:fetch:coast` | `data:fetch:coast` | *Seed the OpenStreetMap coastline osmdata derives from the newest release carrying it, or fetch it and cut it to the box around every gauge, into `data/coast/`, or fetch it again under `-- --refresh`* |

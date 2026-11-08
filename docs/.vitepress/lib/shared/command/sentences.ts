@@ -75,6 +75,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'See what was kept', subcommand: 'tidemark cache' },
   { name: 'Rebuild the catalog', subcommand: 'tidemark catalog' },
   { name: 'Empty the data', subcommand: 'tidemark clean' },
+  { name: 'Rebuild the comparison', subcommand: 'tidemark compare' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
   { name: 'Count the downloads', subcommand: 'tidemark downloads' },
   { name: 'Copy the example pass', subcommand: 'tidemark excerpt' },
@@ -160,6 +161,11 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   ],
   'tidemark clean': [
     { lead: 'Empty `data/`' }, ' of everything but the stakeholder’s files and the record of each run.'
+  ],
+  'tidemark compare': [
+    { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the comparison with the gauges' },
+    { flag: '--check', off: ' from', on: ' against', turns: false }, ' the passes and the series the fetches kept',
+    { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
   ],
   'tidemark downloads': [
     { lead: 'Print' }, ' how many times GitHub has served the AVISO tar each release carries.'

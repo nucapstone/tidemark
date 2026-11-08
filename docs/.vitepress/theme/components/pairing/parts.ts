@@ -1,0 +1,29 @@
+import { tv } from 'tailwind-variants/lite'
+
+/**
+ * The parts of the pairing drawing, a made-up gauge level around one pass
+ * beneath a choice of readings, on a raised plate with the hairline edge. The
+ * readings and the line joining them take the quiet ink, SWOT's height and
+ * the level it pairs with take Toronto, the window a Celadon band, and a
+ * stretch past the window and the words naming no level take Apricot. The
+ * wide layout gives way to the narrow one where the column runs narrow.
+ */
+export const PARTS = tv({
+  slots: {
+    axis       : 'pen-grid',
+    base       : 'grid gap-14',
+    gap        : 'pen-apricot-shown stroke-1 dash-gap',
+    joined     : 'pen-quiet',
+    limit      : 'pen-celadon-shown',
+    limitLabel : 'fill-celadon-shown font-numerals text-11',
+    missing    : 'fill-apricot-shown font-numerals text-11',
+    paired     : 'fill-raised stroke-toronto-shown stroke-2',
+    pass       : 'pen-quiet stroke-1 dash-dotted',
+    reading    : 'fill-quiet',
+    residual   : 'pen-toronto-shown stroke-2',
+    ruler      : 'pen-toronto-shown stroke-2',
+    said       : 'fill-ink font-numerals text-11',
+    swot       : 'fill-toronto-shown stroke-raised stroke-2',
+    window     : 'veil-celadon-shown/16'
+  }
+})()

@@ -32,7 +32,8 @@ from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
 CHECKS        = (
-    "mise run data:schedule -- --check", "mise run data:excerpt -- --check"
+    "mise run data:schedule -- --check", "mise run data:excerpt -- --check",
+    "mise run data:compare -- --check"
 )
 RELEASED = {
     "description" : "",
@@ -266,8 +267,7 @@ def test_a_fetch_the_pack_or_a_check_failing_changes_no_file(
     ) == (
         True,
         failing in {"mise run data:pack", *CHECKS},
-        failing in CHECKS,
-        failing == CHECKS[1]
+        *(failing in CHECKS[ran:] for ran in range(len(CHECKS)))
     )
 
 

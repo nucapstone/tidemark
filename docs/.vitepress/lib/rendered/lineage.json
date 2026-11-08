@@ -8,6 +8,24 @@
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
 
+    "residuals.json": {
+        "command"   : "compare",
+        "release"   : "1.2.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
+
+        "steps": [
+            "catalog", "crossings", "geoid", "gnss", "heights",
+            "pairings", "pairs", "parts", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/matchup/tables/residuals.parquet",
+            "src/tidemark/analysis/matchup/tables/screens.parquet"
+        ]
+    },
+
     "schedule.json": {
         "command"   : "schedule",
         "release"   : "1.2.0",

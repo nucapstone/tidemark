@@ -3,6 +3,7 @@ import { type VNode } from 'vue'
 
 import * as pass   from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS } from '../../../lib/shared/heights/schemas.ts'
+import { LOOK }    from '../../shared/drawn.tsx'
 import { PARTS }   from './parts.ts'
 
 /**
@@ -85,7 +86,7 @@ function rowsOf(reduced: pass.Reduced, rows: number): (VNode | null)[] {
   const across  = (meters: number): number => meters / widest * (right - left) / 2
   const centers = ROWS.map((_, place) => rows + 14 + (place + 0.5) * row)
   return [
-    <text class={PARTS.label()} text-anchor='middle' x={middle} y={rows}>
+    <text class={LOOK.note()} text-anchor='middle' x={middle} y={rows}>
       Either side of the height, on a scale of their own
     </text>,
     <path class={PARTS.height()} d={svg.plumb(middle, centers[0]! - row / 2, centers.at(-1)! + row / 2)} />,
@@ -94,7 +95,7 @@ function rowsOf(reduced: pass.Reduced, rows: number): (VNode | null)[] {
       const y      = centers[place]!
       const [a, b] = [middle - across(reach ?? 0), middle + across(reach ?? 0)]
       return [
-        <text class={PARTS.label()} text-anchor='end' x={left - 10} y={y + 4}>{name}</text>,
+        <text class={LOOK.note()} text-anchor='end' x={left - 10} y={y + 4}>{name}</text>,
         reach === null ? null : (
           <path
             class={kind}
@@ -102,7 +103,7 @@ function rowsOf(reduced: pass.Reduced, rows: number): (VNode | null)[] {
             data-interval={key}
           />
         ),
-        <text class={PARTS.label()} x={right + 10} y={y + 4}>{pass.centimeters(reach)}</text>
+        <text class={LOOK.note()} x={right + 10} y={y + 4}>{pass.centimeters(reach)}</text>
       ]
     })
   ]
@@ -158,20 +159,20 @@ function axes(frame: Frame, radius: number): VNode[] {
       d={`${svg.level(axis, left, right)} ${svg.plumb(left, top, base)} ${svg.ticks(ticked.map(x), axis, 4)}`}
     />,
     ...ticked.map(meters => (
-        <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(x(meters))} y={svg.fmt(axis + 18)}>
+        <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(x(meters))} y={svg.fmt(axis + 18)}>
           {meters.toFixed(1)}
         </text>
       )),
-    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt((left + right) / 2)} y={axis + 36}>
+    <text class={LOOK.note()} text-anchor='middle' x={svg.fmt((left + right) / 2)} y={axis + 36}>
       Height above the ellipsoid, m
     </text>,
     ...svg.range(0, radius, 1000).map(meters => (
-        <text class={PARTS.label()} text-anchor='end' x={svg.fmt(left - 8)} y={svg.fmt(y(meters) + 4)}>
+        <text class={LOOK.note()} text-anchor='end' x={svg.fmt(left - 8)} y={svg.fmt(y(meters) + 4)}>
           {`${meters / 1000} km`}
         </text>
       )),
     <text
-      class={PARTS.label()}
+      class={LOOK.note()}
       text-anchor='middle'
       transform={`rotate(-90 14 ${svg.fmt(middle)})`}
       x={14}
@@ -179,7 +180,7 @@ function axes(frame: Frame, radius: number): VNode[] {
     >
       Distance from the gauge
     </text>,
-    <text class={PARTS.label()} text-anchor='end' x={left - 8} y={svg.fmt(bins + histogram / 2 + 4)}>
+    <text class={LOOK.note()} text-anchor='end' x={left - 8} y={svg.fmt(bins + histogram / 2 + 4)}>
       count
     </text>
   ]
@@ -214,8 +215,8 @@ function beads(frame: Frame, usable: readonly pass.Sample[], reduced: pass.Reduc
           r={HEIGHTS.scatter.bead}
         />
       )),
-    below ? <text class={PARTS.label()} x={left} y={top - 5}>{`◂ ${below} below`}</text> : null,
-    above ? <text class={PARTS.label()} text-anchor='end' x={right} y={top - 5}>{`${above} above ▸`}</text> : null
+    below ? <text class={LOOK.note()} x={left} y={top - 5}>{`◂ ${below} below`}</text> : null,
+    above ? <text class={LOOK.note()} text-anchor='end' x={right} y={top - 5}>{`${above} above ▸`}</text> : null
   ]
 }
 

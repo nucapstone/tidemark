@@ -1,7 +1,8 @@
 """
 Holds the runner the command's tests share and the record it returns, beside
-`Drawn`, the type of the printer the `drawn` fixture returns, and `Step`,
-the type of each step the `opened` fixture records.
+`Drawn`, the type of the printer the `drawn` fixture returns, `Rebuilding`,
+the type of the function the `rebuilding` fixture returns, and `Step`, the
+type of each step the `opened` fixture records.
 """
 
 from collections.abc import Callable
@@ -10,10 +11,13 @@ from pydantic        import BaseModel
 from pytest          import raises
 
 from tidemark.site.identity.terminal import Unit
+from tidemark.sources.storage.tables import Tables
+from tidemark.sources.swot.origins   import Origins
 from tidemark.tooling.cli            import app, terminal
 
-type Drawn = Callable[..., str]
-type Step  = tuple[str, float | None, Unit | None]
+type Drawn      = Callable[..., str]
+type Rebuilding = Callable[[Tables], list[Origins | None]]
+type Step       = tuple[str, float | None, Unit | None]
 
 
 class CliRun(BaseModel, extra="forbid", frozen=True):

@@ -10,11 +10,11 @@ from datetime       import date, datetime, time, timedelta
 from decimal        import Decimal
 from polars         import Array, DataType, Enum, Extension, List, Map, Object, Series, Struct, Unknown, col
 from polars         import concat_list, lit, struct
-from pytest         import param
+from pytest         import ParameterSet, param
 from types          import NoneType
 
 
-def holdings() -> list[object]:
+def holdings() -> list[ParameterSet]:
     """
     Selects a column named `column` in each way a table holds one, bare or
     inside a list, an array, a map, or a struct, each case named for the way
@@ -48,7 +48,7 @@ def holdings() -> list[object]:
     ]
 
 
-def kinds() -> list[object]:
+def kinds() -> list[ParameterSet]:
     """
     Builds a column named `column` holding a gap and then a value, for each
     kind of column polars declares a class for that no other class extends,

@@ -8,7 +8,7 @@ what one file of it records, and `Sampling`, what every file is read with.
 copies its pass, and the `heights` and `selection` steps read it.
 """
 
-from collections.abc    import Iterable, Mapping
+from collections.abc    import Collection, Iterable, Mapping
 from concurrent.futures import Executor
 from importlib.metadata import version
 from importlib.util     import find_spec
@@ -26,7 +26,7 @@ from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY, StationFrame
-from tidemark.sources.storage.store    import Fingerprint, Request, Source, Store
+from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, Source, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
@@ -258,6 +258,26 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             `update` has created it yet.
         """
         return Store().directory(Source.SWOT) / "samples"
+
+    def narrowed(self, parts: Collection[str]) -> Snapshot[Self]:
+        """
+        Takes a snapshot of the samples files of the parts `parts` names
+        alone, beside the files `Store.records` names in the folder, so a
+        step reading the snapshot reads the samples of exactly those parts
+        however many more the folder holds.
+        """
+        stems = {Path(name).stem for name in parts}
+
+        return Snapshot(
+            fingerprint = Fingerprint.read(
+                self.folder(),
+                [
+                    *Store.records(self.folder()),
+                    *(table for table in self.tables if table.stem in stems)
+                ]
+            ),
+            record = self
+        )
 
     @staticmethod
     def near(

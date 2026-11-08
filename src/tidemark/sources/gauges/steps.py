@@ -1,10 +1,11 @@
 """
 Declares the station catalog as the first steps of the analysis graph,
 which `tidemark run` computes. One step reads the catalog, a second
-returns the whole table, and the other two return the anchors and the
-targets, which `docs/pages/methods/graph.md` tells apart. Each table step
-carries `checked`, which holds its table to the `StationSchema` its return
-annotation names.
+returns the whole table, and two more return the anchors and the targets,
+which `docs/pages/methods/graph.md` tells apart. Each table step carries
+`checked`, which holds its table to the `StationSchema` its return
+annotation names. The last two read the lab's rating of each gauge and take
+a snapshot of each gauge's series.
 """
 
 from hamilton.function_modifiers import cache
@@ -12,6 +13,9 @@ from hamilton.function_modifiers import cache
 from tidemark.analysis.pipeline.graph import checked
 from tidemark.sources.gauges.catalog  import Catalog
 from tidemark.sources.gauges.frames   import StationFrame
+from tidemark.sources.gauges.ratings  import Ratings
+from tidemark.sources.gauges.series   import GaugeSeries
+from tidemark.sources.storage.store   import Snapshot
 
 
 @cache(behavior="recompute")
@@ -37,6 +41,28 @@ def anchors(catalog: Catalog) -> StationFrame:
         catalog: The station catalog the package ships.
     """
     return catalog.anchors
+
+
+@cache(behavior="recompute")
+def ratings() -> Ratings:
+    """
+    Reads the lab's rating of each gauge the package ships in
+    `ratings.toml`, on every run, since the key a step's result is kept
+    under covers no table the package ships.
+    """
+    return Ratings.shipped()
+
+
+@cache(behavior="recompute")
+def series(catalog: Catalog) -> list[Snapshot[GaugeSeries]]:
+    """
+    Takes a snapshot of each gauge's series `tidemark fetch gauges` keeps
+    under `data/gauges/`, on every run, one per gauge the catalog holds.
+
+    Args:
+        catalog: The station catalog the package ships.
+    """
+    return [Snapshot.of(each) for each in catalog.series()]
 
 
 @checked

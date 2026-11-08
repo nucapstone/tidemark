@@ -40,6 +40,13 @@ describe('how a choice among several reads', () => {
       .toStrictEqual(['unchecked', 'checked', 'unchecked'])
   })
 
+  test('sets every option as a pill in one row the widget names, each reading its words', () => {
+    const row = mount({ setup: () => { const choice = new Choice(ref('celadon'), HUES); return () => choice.pills('Hue', hue => hue.toUpperCase()) } })
+    expect([row.attributes('role'), row.attributes('aria-label')]).toStrictEqual(['radiogroup', 'Hue'])
+    expect(row.findAll('label').map(label => [label.text(), label.attributes('data-state')]))
+      .toStrictEqual([['TORONTO', 'unchecked'], ['CASHMERE', 'unchecked'], ['CELADON', 'checked']])
+  })
+
   test('checks none where the options no longer hold the choice', () => {
     const { radios } = chosen('indigo')
     expect(radios.map(radio => (radio.element as HTMLInputElement).checked)).toStrictEqual([false, false, false])

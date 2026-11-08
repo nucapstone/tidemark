@@ -1,5 +1,5 @@
 import type { Drawing }                   from '../frame/kit.ts'
-import { anchors }                        from './anchors.ts'
+import { anchors, pairs, residualsOf }    from './anchors.ts'
 import { offset, plate, stations }        from './catalog.ts'
 import { coast }                          from './coast.ts'
 import { command }                        from './command.ts'
@@ -26,9 +26,11 @@ export const DRAWN: Readonly<Record<string, Drawing>> = {
   'kit'             : walk,
   'lattice'         : lattice,
   'offset'          : offset,
+  'pairing'         : pairs,
   'pass'            : pass,
   'plate'           : plate,
   'rail'            : rail,
+  'residuals'       : residualsOf,
   'ring'            : ring,
   'swath'           : swath,
   'window'          : search
