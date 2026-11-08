@@ -44,15 +44,15 @@
                 {"text": "bun", "styles": ["blue"]},
                 {"text": "@1.4.4, ", "styles": []},
                 {"text": "gh", "styles": ["blue"]},
-                {"text": "@2.103.0, ", "styles": []},
+                {"text": "@2.103.3, ", "styles": []},
                 {"text": "node", "styles": ["blue"]},
-                {"text": "@26.12.1, ", "styles": []},
+                {"text": "@26.13.0, ", "styles": []},
                 {"text": "python", "styles": ["blue"]},
-                {"text": "@3.15.1, ", "styles": []},
+                {"text": "@3.15.2, ", "styles": []},
                 {"text": "uv", "styles": ["blue"]},
-                {"text": "@0.13.5, ", "styles": []},
+                {"text": "@0.13.7, ", "styles": []},
                 {"text": "zizmor", "styles": ["blue"]},
-                {"text": "@1.31.1", "styles": []}
+                {"text": "@1.32.0", "styles": []}
             ]]
         },
         {"command": "cd tidemark", "seconds": null, "printed": []},
@@ -61,10 +61,10 @@
             "seconds" : 33.69,
             "printed" : [
                 [
-                    {"text": "Using CPython 3.15.1 interpreter at: ", "styles": []},
+                    {"text": "Using CPython 3.15.2 interpreter at: ", "styles": []},
                     {
                         "text"   :
-                            "/Users/you/.local/share/mise/installs/python/3.15.1/bin/python3",
+                            "/Users/you/.local/share/mise/installs/python/3.15.2/bin/python3",
                         "styles" : ["cyan"]
                     }
                 ],

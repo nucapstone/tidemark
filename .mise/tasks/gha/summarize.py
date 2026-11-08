@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Write a workflow step summary and exit with its gate verdict"
 # /// script
-# dependencies    = ["minijinja==3.0.3"]
+# dependencies    = ["minijinja==3.1.0"]
 # requires-python = ">=3.15"
 # ///
 """
