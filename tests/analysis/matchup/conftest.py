@@ -16,6 +16,7 @@ from pytest          import fixture
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.pairing    import Pairing
+from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.series       import ErddapSeries
 from tidemark.sources.storage.store       import Store
@@ -47,15 +48,15 @@ def paired(data: Store) -> Paired:
     Returns:
         A function taking the aggregate QARTOD flag of each reading, the
         levels, the minutes after midnight on 2025-06-01 each was taken, the
-        minutes and the heights of the passes, and the window, which returns
-        the `Pairing` of the two.
+        minutes and the heights of the passes, and the window, the default
+        setting's unless given, which returns the `Pairing` of the two.
     """
     def pairing(
         flags   : Sequence[int],
         levels  : Sequence[float],
         minutes : Sequence[int],
         passes  : Sequence[tuple[int, float]],
-        window  : int = 30
+        window  : int = PipelineConfig().window_minutes
     ) -> Pairing:
         series = ErddapSeries(station=BATH)
         saved(

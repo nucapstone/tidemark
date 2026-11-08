@@ -93,7 +93,7 @@ class Comparison(Tables):
                     recorded.among("compare", subset) or []
                 )
 
-        return cls(**graph.compute(*cls.model_fields, overrides=overrides))
+        return super().computed(graph, overrides)
 
     def document(self, catalog: Catalog) -> dict[str, object]:
         """

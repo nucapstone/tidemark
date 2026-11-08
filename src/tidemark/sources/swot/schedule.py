@@ -213,7 +213,7 @@ class Schedule(Tables):
             with pool() as cores:
                 overrides["tracks"] = subset.tracks(cores, paths)
 
-        return cls(**graph.compute(*cls.model_fields, overrides=overrides))
+        return super().computed(graph, overrides)
 
     def gapped(self, catalog: Catalog) -> str:
         """

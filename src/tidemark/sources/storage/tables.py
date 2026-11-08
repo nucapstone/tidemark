@@ -4,6 +4,7 @@ files in its `tables` folder, which a subcommand computes again through the
 analysis graph and compares with the files the package carries.
 """
 
+from collections.abc     import Mapping
 from importlib.resources import files
 from pathlib             import Path
 from polars              import DataFrame, read_parquet
@@ -23,13 +24,24 @@ class Tables(BaseModel, extra="forbid"):
     """
 
     @classmethod
-    def computed(cls, graph: Graph | None = None) -> Self:
+    def computed(
+        cls,
+        graph     : Graph | None                = None,
+        overrides : Mapping[str, object] | None = None
+    ) -> Self:
         """
         Computes every table through `graph`, or through the analysis graph
         over the default each setting declares, reading back each table the
         graph's cache keeps under the same key.
+
+        Args:
+            graph     : The graph computing the tables.
+            overrides : A result under the name of each step it stands in
+                        for, as `Graph.compute` takes them.
         """
-        return cls(**(graph or Graph.over()).compute(*cls.model_fields))
+        return cls(
+            **(graph or Graph.over()).compute(*cls.model_fields, overrides=overrides)
+        )
 
     @classmethod
     def destination(cls, table: str) -> Path:
