@@ -61,15 +61,15 @@ function bracketed(gauge: residuals.Gauge, scale: residuals.Scale, tuning: resid
 }
 
 /**
- * One gauge's row, its name and the words beside it, its pass count at the
- * right, the dashed bracket of an uncertain anchor's offset, and its median as
- * a point on the line of its median absolute deviation, filled where the lab
- * rates the gauge high and hollow otherwise, or an arrow where the median
- * falls past the axis. The name sits beside the plot, or above it where the
+ * One gauge's row, its name and the words beside it, its pass count ending
+ * `inset` pixels in from the right edge, the dashed bracket of an uncertain
+ * anchor's offset, and its median as a point on the line of its median
+ * absolute deviation, filled where the lab rates the gauge high and hollow
+ * otherwise, or an arrow where the median falls past the axis. The name sits beside the plot, or above it where the
  * layout stacks them, with the words beside it on a line of their own.
  */
 function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.Tuning, y: number): VNode {
-  const { gap, inset, left, middle: down, named, point, right, stacked, width, worded } = tuning
+  const { gap, inset, left, middle: down, named, point, stacked, width, worded } = tuning
   const tall   = residuals.tallOf(gauge, tuning)
   const middle = y + down + tall - tuning.row
   const side   = residuals.besideOf(gauge)
@@ -90,7 +90,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
             {side}
           </text>
         : null}
-      <text class={LOOK.label()} data-part='label' x={width - right + gap} y={middle + 4}>{String(gauge.passes)}</text>
+      <text class={LOOK.label()} data-part='label' text-anchor='end' x={width - inset} y={middle + 4}>{String(gauge.passes)}</text>
       {bracketed(gauge, scale, tuning, middle)}
       {off
         ? past(tuning, off, middle)
@@ -114,10 +114,11 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
 
 /**
  * The goal's band either side of zero, the residual axis's gridlines and
- * ticks, and the heads over the residuals and the pass counts.
+ * ticks, and the heads over the residuals and the pass counts, the head over
+ * the counts set to end where they end.
  */
 function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number): VNode[] {
-  const { gap, left, right, top, width } = tuning
+  const { inset, left, top, width } = tuning
   const [from, to] = [scale.x(-residuals.GOAL), scale.x(residuals.GOAL)]
   return [
     <rect class={PARTS.goal()} height={bottom - top + 6} width={svg.fmt(to - from)} x={svg.fmt(from)} y={top - 6} />,
@@ -130,7 +131,7 @@ function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number)
       </text>
     ]),
     <text class={LOOK.label()} x={left} y={16}>SWOT less the gauge</text>,
-    <text class={LOOK.label()} x={width - right + gap} y={16}>passes</text>
+    <text class={LOOK.label()} text-anchor='end' x={width - inset} y={16}>passes</text>
   ]
 }
 
