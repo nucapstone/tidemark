@@ -1,14 +1,17 @@
 """
 Declares the comparison of SWOT with the gauges as steps of the analysis
-graph, which `tidemark run` computes. The steps set each gauge's series
-beside the passes over it, pair each pass over a gauge the lab keeps with
-the gauge's level at the pass's instant, count the readings each screen
-removes, and summarize each gauge's residuals beside the lab's rating of it.
+graph, which `tidemark run` computes. The steps read each gauge's series
+once beside the passes over it, both to pair each pass over a gauge the lab
+keeps with the gauge's level at the pass's instant and to count the readings
+each screen removes, and summarize each gauge's residuals beside the lab's
+rating of it.
 """
 
-from polars import DataFrame, Int64, col, concat
+from hamilton.function_modifiers import extract_fields
+from operator import attrgetter
+from polars   import DataFrame, Int64, col, concat
 
-from tidemark.analysis.matchup.frames  import PairFrame, PairSchema, ResidualFrame, ResidualSchema, ScreenFrame
+from tidemark.analysis.matchup.frames  import Matched, PairFrame, PairSchema, ResidualFrame, ResidualSchema
 from tidemark.analysis.matchup.frames  import ScreenSchema
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -21,15 +24,23 @@ from tidemark.sources.swot.frames      import PassHeightFrame
 
 
 @checked
-def pairs(
+@extract_fields()
+def pairings(
     config  : PipelineConfig,
     heights : PassHeightFrame,
     ratings : Ratings,
     series  : list[Snapshot[GaugeSeries]]
-) -> PairFrame:
+) -> Matched:
     """
-    Pairs each pass over every gauge the lab keeps with the gauge's level at
-    the pass's instant, leaving out each gauge the lab does not trust.
+    Pairs each pass over every gauge the lab keeps with the gauge's level
+    at the pass's instant, and counts the readings each screen removes from
+    each gauge's series over the days its passes span, reading each series
+    once for both.
+
+    The screens count every reading of a gauge the lab does not trust
+    and, at every other gauge, each reading a QARTOD test failed and each
+    other reading at the level the gauge reports when its sensor measures
+    no distance.
 
     Args:
         config  : The settings naming the window between two readings.
@@ -37,21 +48,31 @@ def pairs(
         ratings : The lab's rating of each gauge.
         series  : The snapshot of each gauge's series.
     """
-    return (
-        concat(
-            [
-                PairSchema.empty(),
-                *(
-                    pairing.pairs
-                    for pairing in Pairing.over(config, heights, series)
-                    if pairing.station not in ratings.dropped
-                )
-            ],
+    gauges = list(
+        map(
+            attrgetter("pairs", "removed", "station"),
+            Pairing.over(config, heights, ratings, series)
+        )
+    )
+
+    return {
+        "pairs"   : concat(
+            [PairSchema.empty(), *(pairs for pairs, _, _ in gauges)],
             how = "diagonal_relaxed"
         )
         .select(PairSchema.columns())
-        .sort(KEY, "time")
-    )
+        .sort(KEY, "time"),
+        "screens" : DataFrame(
+            [
+                {"removed": count, "screen": screen, KEY: station}
+                for _, removed, station in gauges
+                for screen, count in removed.items()
+            ],
+            schema = ScreenSchema.empty().schema
+        )
+        .select(ScreenSchema.columns())
+        .sort(KEY, "screen")
+    }
 
 
 @checked
@@ -92,37 +113,3 @@ def residuals(
         .select(ResidualSchema.columns())
         .sort(KEY)
     )
-
-
-@checked
-def screens(
-    config  : PipelineConfig,
-    heights : PassHeightFrame,
-    ratings : Ratings,
-    series  : list[Snapshot[GaugeSeries]]
-) -> ScreenFrame:
-    """
-    Counts the readings each screen removes from each gauge's series over
-    the days its passes span, every reading of a gauge the lab does not
-    trust and, at every other gauge, each reading a QARTOD test failed
-    and each other reading at the level the gauge reports when its sensor
-    measures no distance.
-
-    Args:
-        config  : The settings naming the window between two readings.
-        heights : The height each pass gives at each gauge.
-        ratings : The lab's rating of each gauge.
-        series  : The snapshot of each gauge's series.
-    """
-    return DataFrame(
-        [
-            {"removed": removed, "screen": screen, KEY: pairing.station}
-            for pairing in Pairing.over(config, heights, series)
-            for screen, removed in (
-                {"dropped": pairing.readings.height}
-                if pairing.station in ratings.dropped
-                else pairing.removed
-            ).items()
-        ],
-        schema = ScreenSchema.empty().schema
-    ).select(ScreenSchema.columns()).sort(KEY, "screen")

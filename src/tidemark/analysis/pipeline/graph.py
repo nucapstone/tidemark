@@ -8,7 +8,7 @@ and records the run under `data/runs/`, and `tidemark cache` reports the
 results they have kept and, under `--check`, computes them again.
 """
 
-from collections.abc          import Callable, Collection, Iterable, Iterator
+from collections.abc          import Callable, Collection, Iterable, Iterator, Mapping
 from functools                import cached_property
 from hamilton                 import registry
 from hamilton.caching.adapter import CachingEventType
@@ -21,7 +21,7 @@ from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
 from polars         import DataFrame
 from pydantic       import BaseModel, InstanceOf
-from typing         import Any, Self, get_args, get_type_hints
+from typing         import Any, Self, get_args, get_type_hints, is_typeddict
 from weakref        import finalize
 
 from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
@@ -317,21 +317,22 @@ class Graph(BaseModel, extra="forbid"):
     @cached_property
     def saved(self) -> dict[str, MaterializerFactory]:
         """
-        Pairs each table a recorded run derives from another table with the
-        saver writing it into the run's directory as Parquet, through the
-        factory Hamilton builds `to.parquet` from, given `Legible` as its
-        one writer.
+        Pairs each table a recorded run derives from another table, read
+        directly or through steps returning an object, with the saver
+        writing it into the run's directory as Parquet, through the factory
+        Hamilton builds `to.parquet` from, given `Legible` as its one
+        writer.
         """
-        tables = set(self.tables)
+        steps = {step.name: step for step in self.shape}
 
         return {
-            step.name: partial_materializer([Legible])(
-                dependencies = [step.name],
-                file         = f"{step.name}.parquet",
-                id           = f"{step.name}_saved"
+            name: partial_materializer([Legible])(
+                dependencies = [name],
+                file         = f"{name}.parquet",
+                id           = f"{name}_saved"
             )
-            for step in self.shape
-            if self.recorded and step.name in tables and tables & set(step.reads)
+            for name, step in steps.items()
+            if self.recorded and step.kind == "table" and self.derived(step, steps)
         }
 
     @property
@@ -428,6 +429,20 @@ class Graph(BaseModel, extra="forbid"):
         )
 
         return {step: results[step] for step in steps}
+
+    def derived(self, step: DeclaredStep, steps: Mapping[str, DeclaredStep]) -> bool:
+        """
+        Tells whether `step` reads a table, directly or through steps
+        returning an object.
+
+        Args:
+            step  : The step whose reads are followed.
+            steps : Every step the graph declares, by name.
+        """
+        return any(
+            steps[read].kind == "table" or self.derived(steps[read], steps)
+            for read in step.reads
+        )
 
     @classmethod
     def destination(cls) -> Path:
@@ -573,21 +588,33 @@ class Unflagged(BaseModel, extra="forbid", frozen=True):
 
 def checked(step: Callable) -> Callable:
     """
-    Holds the table `step` returns to the schema its return annotation
-    names, handing Hamilton the schema through `Unflagged`.
+    Holds each table `step` returns to the schema its return annotation
+    names, handing Hamilton the schema through `Unflagged`. A step returning
+    a `TypedDict` of tables, which `extract_fields` splits into a node
+    apiece, has each of those nodes held to the schema its field names.
 
     Hamilton reads only whether the check passed and discards the table the
     check returns, so a later step reads the frame the step itself built,
     with no column coerced by the check.
 
     Raises:
-        TypeError: Where the annotation names no schema, as a bare polars
+        TypeError: Where an annotation names no schema, as a bare polars
                    `DataFrame` does.
     """
-    match get_args(get_type_hints(step).get("return")):
-        case (model,) if isinstance(model, type) and issubclass(model, DataFrameModel):
-            return check_output(
-                importance = "fail",
-                schema     = Unflagged(wrapped=model.to_schema())
-            )(step)
-        case _: raise TypeError(f"{step.__name__} returns no table a schema names")
+    returned = get_type_hints(step).get("return")
+    tables   = get_type_hints(returned) if is_typeddict(returned) else {None: returned}
+
+    for target, table in tables.items():
+        match get_args(table):
+            case (model,) if isinstance(model, type) and issubclass(
+                model,
+                DataFrameModel
+            ):
+                step = check_output(
+                    importance = "fail",
+                    schema     = Unflagged(wrapped=model.to_schema()),
+                    target_    = target
+                )(step)
+            case _: raise TypeError(f"{step.__name__} returns no table a schema names")
+
+    return step

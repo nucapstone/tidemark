@@ -5,12 +5,14 @@ the steps in `tidemark.analysis.matchup.steps` to gather across every gauge.
 """
 
 from collections.abc import Iterable
+from functools       import cached_property
 from polars          import DataFrame, col, concat, lit, when
 from pydantic        import BaseModel, InstanceOf
 from typing          import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
 from tidemark.sources.gauges.frames    import KEY, SeriesFrame, SeriesSchema
+from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import PassHeightFrame
@@ -18,7 +20,8 @@ from tidemark.sources.swot.frames      import PassHeightFrame
 
 class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One gauge's series beside the passes over it.
+    One gauge's series beside the passes over it and whether the lab drops
+    the gauge.
     """
 
     passes: InstanceOf[DataFrame]
@@ -27,14 +30,19 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     pass number, its instant, and its height on NAVD 88 at epoch 2010.0.
     """
 
-    series: Snapshot[GaugeSeries]
+    series: GaugeSeries
     """
-    The snapshot of the gauge's series the steps read it through.
+    The gauge's series.
     """
 
     window_minutes: int
     """
     The most minutes apart the readings on either side of a pass may sit.
+    """
+
+    dropped: bool = False
+    """
+    Whether the lab drops the gauge, which leaves its passes unpaired.
     """
 
     @property
@@ -49,8 +57,12 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             One row per pass whose readings on either side sit within
             `window_minutes` of each other, holding the pass's keys, its
             instant and height, the level, the gap between the two
-            readings, and the residual, the height less the level.
+            readings, and the residual, the height less the level, and no
+            row where the gauge is `dropped`.
         """
+        if self.dropped:
+            return self.passes.clear()
+
         return (
             concat(
                 [
@@ -82,24 +94,29 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .drop("after", "before", "reading")
         )
 
-    @property
+    @cached_property
     def readings(self) -> SeriesFrame:
         """
-        Reads the gauge's series over the days its passes span.
+        Reads the gauge's series over the days its passes span, once for
+        `pairs` and `removed` alike.
         """
         times = self.passes["time"]
 
-        return self.series.record.frame(
+        return self.series.frame(
             Span(times.min().date(), times.max().date())
         )
 
     @property
     def removed(self) -> dict[str, int]:
         """
-        Counts the readings of `readings` each screen removes, `qartod` each
+        Counts the readings of `readings` each screen removes, `dropped`
+        every one where the gauge is `dropped`, and otherwise `qartod` each
         one `SeriesSchema.failed` matches and `no_distance` each other one
         `SeriesSchema.no_distance` matches.
         """
+        if self.dropped:
+            return {"dropped": self.readings.height}
+
         failed = SeriesSchema.failed()
 
         return self.readings.select(
@@ -124,13 +141,14 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Reads the key the station catalog files the gauge under.
         """
-        return self.series.record.station
+        return self.series.station
 
     @classmethod
     def over(
         cls,
         config  : PipelineConfig,
         heights : PassHeightFrame,
+        ratings : Ratings,
         series  : Iterable[Snapshot[GaugeSeries]]
     ) -> list[Self]:
         """
@@ -141,6 +159,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Args:
             config  : The settings naming the window between two readings.
             heights : The height each pass gives at each gauge.
+            ratings : The lab's rating of each gauge.
             series  : The snapshot of each gauge's series.
         """
         passes = heights.select(
@@ -153,10 +172,12 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return [
             cls(
+                dropped        = snapshot.record.station in ratings.dropped,
                 passes         = passes[(snapshot.record.station,)],
-                series         = snapshot,
+                series         = snapshot.record,
                 window_minutes = config.window_minutes
             )
             for snapshot in series
             if snapshot.paths and (snapshot.record.station,) in passes
         ]
+

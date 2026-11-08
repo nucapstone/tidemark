@@ -18,7 +18,7 @@ from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.pairing    import Pairing
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.series       import ErddapSeries
-from tidemark.sources.storage.store       import Snapshot, Store
+from tidemark.sources.storage.store       import Store
 
 
 @fixture(scope="session")
@@ -75,7 +75,7 @@ def paired(data: Store) -> Paired:
                     ) for at, _ in passes]
                 }
             ),
-            series         = Snapshot.of(series),
+            series         = series,
             window_minutes = window
         )
 

@@ -14,12 +14,13 @@ from collections.abc import Callable, Mapping
 from common          import failing
 from common.granules import whole
 from common.graphs   import built
-from common.steps    import Coverage, HEIGHT, HeightSchema, MODULE
+from common.steps    import Coverage, HEIGHT, HeightFrame, HeightSchema, MODULE
 from gc              import collect
 from hamilton.caching.stores.base import search_data_adapter_registry
 from hamilton.data_quality.base   import DataValidationError
 from importlib      import import_module, reload
 from io             import StringIO
+from operator       import attrgetter
 from pathlib        import Path
 from polars         import DataFrame, Int64, List, lit, read_parquet
 from polars.testing import assert_frame_equal
@@ -27,6 +28,7 @@ from pydantic       import ValidationError
 from pytest         import MonkeyPatch, fixture, mark, param, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
+from typing         import TypedDict
 
 from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.analysis.pipeline.config   import PipelineConfig
@@ -48,20 +50,20 @@ def config(data: Store) -> PipelineConfig:
     return PipelineConfig()
 
 
-def run_twice(config: PipelineConfig) -> list[CachedStep]:
+class Unnamed(TypedDict):
     """
-    Computes the saved frame through two graphs over one cache directory,
-    which is what a second `tidemark run` does, and returns what the cache
-    holds afterwards.
-
-    Args:
-        config: The settings every step reads.
+    Holds a table no schema names beside one `HeightSchema` names.
     """
-    Graph.over(config, MODULE).compute("saved_samples")
-    graph = Graph.over(config, MODULE)
-    graph.compute("saved_samples")
 
-    return graph.cached
+    bare: DataFrame
+    """
+    A table no schema names.
+    """
+
+    named: HeightFrame
+    """
+    A table `HeightSchema` names.
+    """
 
 
 @mark.parametrize("step", built(failing.__name__).declared)
@@ -90,30 +92,11 @@ def test_every_table_the_package_ships_is_checked_against_its_schema(step: str):
     assert f"{step}_pandera_schema_validator" in built().nodes
 
 
-def test_a_graph_counts_each_node_it_runs_on_the_bar_it_is_handed(
-    config      : PipelineConfig,
-    monkeypatch : MonkeyPatch
-):
+def bare() -> DataFrame:
     """
-    Asserts that a graph handed Hamilton's progress hook runs it beside its
-    steps, the bar counting every node the run computes, in the singular for
-    a run of one.
+    Builds a table no schema names.
     """
-    console = Terminal.shipped().console(
-        color_system      = "truecolor",
-        file              = StringIO(),
-        force_interactive = True,
-        force_terminal    = True,
-        width             = 80
-    )
-    monkeypatch.setenv("TERM", "xterm-256color")
-
-    with Screen(console=console, errors=console).computing() as hook:
-        graph = Graph.over(config, MODULE, progress=hook)
-        graph.compute("granules")
-
-    assert graph.adapters == [hook]
-    assert "1 of 1 node " in console.file.getvalue()
+    return DataFrame()
 
 
 @mark.usefixtures("data")
@@ -159,12 +142,20 @@ def test_a_moved_setting_recomputes_the_step_that_reads_it():
     assert recomputed("SECOND_COLLECTION") == {"samples_path"}
 
 
-def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
+def run_twice(config: PipelineConfig) -> list[CachedStep]:
     """
-    Asserts that a graph naming no module declares no step, which is the
-    graph each module of steps joins as it lands.
+    Computes the saved frame through two graphs over one cache directory,
+    which is what a second `tidemark run` does, and returns what the cache
+    holds afterwards.
+
+    Args:
+        config: The settings every step reads.
     """
-    assert Graph(config=config, modules=()).declared == []
+    Graph.over(config, MODULE).compute("saved_samples")
+    graph = Graph.over(config, MODULE)
+    graph.compute("saved_samples")
+
+    return graph.cached
 
 
 @mark.usefixtures("clone")
@@ -224,18 +215,30 @@ def test_a_ledger_counts_the_steps_a_run_computed_and_read_back(
     )
 
 
-def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
-    config: PipelineConfig
+def test_a_graph_counts_each_node_it_runs_on_the_bar_it_is_handed(
+    config      : PipelineConfig,
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a second run reads back a step kept as Parquet rather than
-    computing it again, and that the frame it reads carries the same schema
-    and the same values as the first run's.
+    Asserts that a graph handed Hamilton's progress hook runs it beside its
+    steps, the bar counting every node the run computes, in the singular for
+    a run of one.
     """
-    graphs = [Graph.over(config, MODULE) for _ in range(2)]
+    console = Terminal.shipped().console(
+        color_system      = "truecolor",
+        file              = StringIO(),
+        force_interactive = True,
+        force_terminal    = True,
+        width             = 80
+    )
+    monkeypatch.setenv("TERM", "xterm-256color")
 
-    assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
-    assert "samples" not in graphs[1].executed
+    with Screen(console=console, errors=console).computing() as hook:
+        graph = Graph.over(config, MODULE, progress=hook)
+        graph.compute("granules")
+
+    assert graph.adapters == [hook]
+    assert "1 of 1 node " in console.file.getvalue()
 
 
 @mark.usefixtures("data")
@@ -318,17 +321,12 @@ def test_a_step_naming_config_receives_it():
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
 
-def test_a_rerun_recomputes_only_the_fetch_every_run_computes(config: PipelineConfig):
+def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     """
-    Asserts that a second run reads the validated frame and the path back
-    from the cache, computing again only the step standing for the snapshot
-    of a fetch, which every run computes so the key of each step beneath it
-    covers what the fetch holds, and the saver, since Hamilton gives a saver
-    a fingerprint it never checks against the file it wrote.
+    Asserts that a graph naming no module declares no step, which is the
+    graph each module of steps joins as it lands.
     """
-    assert {entry.step for entry in run_twice(config) if entry.recomputed} == {
-        "granules", "saved_samples"
-    }
+    assert Graph(config=config, modules=()).declared == []
 
 
 @mark.parametrize(
@@ -374,6 +372,33 @@ def test_a_rerun_computes_only_the_catalog_and_the_snapshots_it_reads(
     assert executed() == {"catalog", "counts", "crossings", "parts", "tracks"}
 
 
+def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
+    config: PipelineConfig
+):
+    """
+    Asserts that a second run reads back a step kept as Parquet rather than
+    computing it again, and that the frame it reads carries the same schema
+    and the same values as the first run's.
+    """
+    graphs = [Graph.over(config, MODULE) for _ in range(2)]
+
+    assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
+    assert "samples" not in graphs[1].executed
+
+
+def test_a_rerun_recomputes_only_the_fetch_every_run_computes(config: PipelineConfig):
+    """
+    Asserts that a second run reads the validated frame and the path back
+    from the cache, computing again only the step standing for the snapshot
+    of a fetch, which every run computes so the key of each step beneath it
+    covers what the fetch holds, and the saver, since Hamilton gives a saver
+    a fingerprint it never checks against the file it wrote.
+    """
+    assert {entry.step for entry in run_twice(config) if entry.recomputed} == {
+        "granules", "saved_samples"
+    }
+
+
 def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
     """
     Asserts that the stand-in Hamilton checks a table through holds the
@@ -414,21 +439,22 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     )
 
 
-def test_a_step_returning_a_table_no_schema_names_is_refused():
+def split() -> Unnamed:
     """
-    Asserts that `checked` refuses a step whose return annotation names no
-    schema, naming the step, so a table is never left unchecked for want
-    of one.
+    Builds two tables, one of which no schema names.
     """
+    return {"bare": DataFrame(), "named": DataFrame()}
 
-    def bare() -> DataFrame:
-        """
-        Builds a table no schema names.
-        """
-        return DataFrame()
 
-    with raises(TypeError, match="bare returns no table a schema names"):
-        checked(bare)
+@mark.parametrize("step", [bare, split], ids=attrgetter("__name__"))
+def test_a_step_returning_a_table_no_schema_names_is_refused(step: Callable):
+    """
+    Asserts that `checked` refuses a step whose return annotation, or one
+    field of the `TypedDict` it returns, names no schema, naming the step,
+    so a table is never left unchecked for want of one.
+    """
+    with raises(TypeError, match=f"{step.__name__} returns no table a schema names"):
+        checked(step)
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
@@ -843,12 +869,13 @@ def test_the_shipped_graph_draws_its_own_steps():
         "ground_tracks" : ("distances", "tracks"),
         "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "looks"         : ("crossings", "cycles"),
-        "pairs"         : ("heights", "ratings", "series"),
+        "pairings"      : ("heights", "ratings", "series"),
+        "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
         "ratings"       : (),
         "residuals"     : ("pairs", "ratings", "stations"),
         "samples"       : ("catalog",),
-        "screens"       : ("heights", "ratings", "series"),
+        "screens"       : ("pairings",),
         "selection"     : ("heights", "samples", "stations"),
         "series"        : ("catalog",),
         "stations"      : ("catalog",),

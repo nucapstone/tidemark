@@ -811,9 +811,9 @@ class ErddapSeries(Series):
         of a month, and keeps both of two readings at one instant that
         differ.
 
-        Only the rows sharing an instant with another are compared column
-        by column, and every later copy among them is removed, leaving the
-        rows in the order they came.
+        Only the rows sharing an instant with another are compared column by
+        column, and every later copy among them is removed, leaving the rows
+        in the order they came.
         """
         shared = readings.select(arg_where(col("time").is_duplicated())).to_series()
         copies = (

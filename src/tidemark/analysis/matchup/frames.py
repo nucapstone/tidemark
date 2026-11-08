@@ -3,11 +3,13 @@ Declares the tables the comparison of SWOT with the gauges computes, which
 `tidemark run` writes, meaning `PairSchema` for each pass paired with the
 gauge's level at its instant, `ScreenSchema` for how many readings each
 screen removes from each gauge, and `ResidualSchema` for each gauge's
-summary of its residuals.
+summary of its residuals, beside `Matched`, the pairs and the screens one
+read of each gauge's series gives.
 """
 
 from pandera.polars        import Field
 from pandera.typing.polars import DataFrame
+from typing                import TypedDict
 
 from tidemark.sources.gauges.frames  import Instant, KEY, TableSchema, catalog_key
 from tidemark.sources.gauges.ratings import Tier
@@ -121,3 +123,20 @@ class ScreenSchema(TableSchema):
 PairFrame     = DataFrame[PairSchema]
 ResidualFrame = DataFrame[ResidualSchema]
 ScreenFrame   = DataFrame[ScreenSchema]
+
+
+class Matched(TypedDict):
+    """
+    The pairs and the screens one read of each gauge's series gives, which
+    the analysis graph splits into a step apiece.
+    """
+
+    pairs: PairFrame
+    """
+    Each pass paired with the gauge's level at its instant.
+    """
+
+    screens: ScreenFrame
+    """
+    The readings each screen removes from each gauge's series.
+    """

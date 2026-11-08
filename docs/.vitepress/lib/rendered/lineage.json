@@ -15,8 +15,9 @@
         "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
 
         "steps": [
-            "catalog", "crossings", "geoid", "gnss", "heights", "pairs", "parts",
-            "ratings", "residuals", "samples", "screens", "series", "stations", "tracks"
+            "catalog", "crossings", "geoid", "gnss", "heights",
+            "pairings", "pairs", "parts", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "tracks"
         ],
 
         "tables": [

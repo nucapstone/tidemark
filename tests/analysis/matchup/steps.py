@@ -1,18 +1,21 @@
 """
 Pins the matchup steps, covering the gauges the pairs leave out, the
-readings each screen counts, and each gauge's summary of its residuals, an
-anchor's uncertain mark among it.
+readings each screen counts, the one read of each series both take, and each
+gauge's summary of its residuals, an anchor's uncertain mark among it.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired
 from polars         import DataFrame, lit
 from pytest         import mark
+from unittest.mock  import patch
 
 from tidemark.analysis.matchup         import steps
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
+from tidemark.sources.gauges.series    import ErddapSeries
+from tidemark.sources.storage.store    import Snapshot
 
 
 def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
@@ -24,7 +27,7 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
         "config"  : PipelineConfig(window_minutes=pairing.window_minutes),
         "heights" : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
         "ratings" : rated(tier),
-        "series"  : [pairing.series]
+        "series"  : [Snapshot.of(pairing.series)]
     }
 
 
@@ -50,7 +53,7 @@ def test_pairs_leave_out_a_gauge_the_lab_does_not_trust(
     """
     pairing = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)])
 
-    assert steps.pairs(**given(pairing, tier)).height == kept
+    assert steps.pairings(**given(pairing, tier))["pairs"].height == kept
 
 
 @mark.parametrize(
@@ -74,7 +77,28 @@ def test_screens_count_what_each_screen_removes(
     """
     pairing = paired([GOOD, FAIL, GOOD], [0.0, 0.6, 1.2], [0, 6, 12], [(3, 1.0)])
 
-    assert (BATH, removed, screen) in steps.screens(**given(pairing, tier)).rows()
+    assert (BATH, removed, screen) in steps.pairings(
+        **given(pairing, tier)
+    )["screens"].rows()
+
+
+@mark.parametrize("tier", [Tier.DROPPED, Tier.HIGH])
+def test_pairings_read_each_series_once(paired: Paired, tier: Tier):
+    """
+    Asserts that the pairs and the screens of a gauge come from one read of
+    its series, whether the lab keeps the gauge or drops it.
+    """
+    pairing = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)])
+
+    with patch.object(
+        ErddapSeries,
+        "frame",
+        autospec    = True,
+        side_effect = ErddapSeries.frame
+    ) as read:
+        steps.pairings(**given(pairing, tier))
+
+    assert read.call_count == 1
 
 
 @mark.parametrize(

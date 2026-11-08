@@ -14,6 +14,7 @@ from pytest         import approx, mark, param
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, QartodFlag
+from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
 
@@ -36,6 +37,7 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
     assert Pairing.over(
         PipelineConfig(),
         heights,
+        Ratings(ratings=[]),
         [Snapshot.of(ErddapSeries(station=BATH))]
     ) == []
 
