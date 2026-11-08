@@ -11,8 +11,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime        import date, datetime, time, timedelta
 from functools       import cached_property, partial
 from pathlib         import Path
-from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
-from polars          import datetime as instant_from, lit, read_csv, read_parquet, when
+from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, arg_where, col, concat
+from polars          import datetime as instant_from, exclude, int_range, lit, read_csv, read_parquet, struct, when
 from pyarrow.parquet import write_table
 from pydantic        import BaseModel, Field
 from pydantic_core   import to_json
@@ -810,8 +810,18 @@ class ErddapSeries(Series):
         every column alike, which it sometimes does with the first reading
         of a month, and keeps both of two readings at one instant that
         differ.
+
+        Only the rows sharing an instant with another are compared column
+        by column, and every later copy among them is removed, leaving the
+        rows in the order they came.
         """
-        return readings.unique(maintain_order=True)
+        shared = readings.select(arg_where(col("time").is_duplicated())).to_series()
+        copies = (
+            readings[shared].with_columns(row=shared)
+                            .filter(~struct(exclude("row")).is_first_distinct())
+        )
+
+        return readings.remove(int_range(readings.height).is_in(copies["row"]))
 
     def fetch(self, *, refresh: bool = False) -> Fetch:
         """

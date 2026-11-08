@@ -2110,6 +2110,31 @@ def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
 
 
 @mark.parametrize(
+    "times, levels, kept",
+    [
+        param([0, 6, 12], [0.1, 0.2, 0.3], [0.1, 0.2, 0.3], id="no shared instant"),
+        param([6, 0, 6, 12], [0.2, 0.1, 0.2, 0.3], [0.2, 0.1, 0.3], id="a copy apart"),
+        param([0, 0, 0, 6], [0.1, 0.1, 0.1, 0.2], [0.1, 0.2], id="three copies"),
+        param([0, 0, 0, 6], [0.1, 0.4, 0.1, 0.2], [0.1, 0.4, 0.2], id="a copy beside a change")
+    ]
+)
+def test_an_erddap_series_keeps_the_first_of_each_copy_in_order(
+    bath   : ErddapSeries,
+    kept   : list[float],
+    levels : list[float],
+    times  : list[int]
+):
+    """
+    Asserts that `ErddapSeries.distinct` leaves out each later copy of a
+    reading, every column alike, and keeps every other row where it came,
+    whether or not it shares an instant with another.
+    """
+    readings = DataFrame({"navd88_meters": levels, "time": times})
+
+    assert bath.distinct(readings)["navd88_meters"].to_list() == kept
+
+
+@mark.parametrize(
     "datum, elevation, empty, height",
     [
         param(Datum.MLLW, "mllw_meters", "navd88_meters", 1.0, id="mllw"),
