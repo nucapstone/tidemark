@@ -1,6 +1,7 @@
 import { type VNode, defineAsyncComponent } from 'vue'
 
 import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
+import * as findings    from './findings.ts'
 import { drawnLater }   from './later.ts'
 import * as loaded      from './loaded.ts'
 import { sources }      from './sources.tsx'
@@ -232,6 +233,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
   clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
   coast           : () => <CoastMap />,
+  crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
   cycle           : () => <NetworkCycle />,
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
@@ -264,11 +266,13 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   series          : () => <Series />,
   sound           : () => <SoundAir />,
   sources         : ({ at }) => sources(at),
+  spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
   swath           : () => <SwathShape />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   throttle        : () => <CoopsThrottle />,
   tides           : () => <VanDeCasteele />,
   title           : () => <Title />,
+  traced          : ({ words }) => <findings.GaugeTraces>{{ default: words }}</findings.GaugeTraces>,
   'two-ways'      : () => <TwoWays />,
   window          : () => <WindowSearch />,
   'wrong-height'  : () => <WrongHeight />

@@ -11,6 +11,7 @@ from pydantic        import RootModel
 from typing          import Self
 
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports
@@ -83,6 +84,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
+        findings     = cache(Findings.shipped)
         schedule     = cache(Schedule.shipped)
         licensing    = cache(Licensing.shipped)
         rendered     = [
@@ -195,15 +197,31 @@ class Outputs(RootModel[list[Output]]):
                 name    = "residuals",
                 page    = RENDERED / "residuals.json",
                 steps   = tuple(Comparison.model_fields),
-                tables  = tuple(map(Comparison.destination, Comparison.model_fields)),
+                tables  = Comparison.destinations(),
                 value   = lambda: comparison().document(catalog())
+            ),
+            Document.json(
+                command = "measure",
+                name    = "spreads",
+                page    = RENDERED / "spreads.json",
+                steps   = tuple(Findings.model_fields),
+                tables  = Findings.destinations(),
+                value   = lambda: findings().document
+            ),
+            Document.json(
+                command = "compare",
+                name    = "traces",
+                page    = RENDERED / "traces.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value   = lambda: comparison().traced
             ),
             Document.json(
                 command = "schedule",
                 name    = "schedule",
                 page    = RENDERED / "schedule.json",
                 steps   = tuple(Schedule.model_fields),
-                tables  = tuple(map(Schedule.destination, Schedule.model_fields)),
+                tables  = Schedule.destinations(),
                 value   = lambda: schedule().document
             ),
             Document.json(

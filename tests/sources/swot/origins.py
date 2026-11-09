@@ -78,6 +78,25 @@ def test_a_record_names_the_parts_a_command_read_under_their_directory():
 
 
 @mark.usefixtures("data", "recorded")
+def test_a_record_names_every_part_a_command_read_across_its_fetches():
+    """
+    Asserts that `names` joins the parts a command recorded reading in the
+    directory of each fetch it is handed, and names none for a command that
+    recorded nothing there.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept("measure", {subset: paths})
+
+    assert (
+        kept.names("measure", [subset, subset]),
+        kept.names("compare", [subset])
+    ) == (
+        {"a.nc", "b.nc"},
+        set()
+    )
+
+
+@mark.usefixtures("data", "recorded")
 def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
     """
     Asserts that a record of `tidemark schedule` reading one part lists that

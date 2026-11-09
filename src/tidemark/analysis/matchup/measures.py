@@ -1,0 +1,293 @@
+"""
+Holds `Measure`, which pairs every SWOT sample near one gauge with the
+gauge's level at the sample's instant and measures how far each product's
+height above the mean sea surface departs from that level once the gauge's
+median comes out, for the steps in `tidemark.analysis.matchup.steps` to
+gather across every gauge, beside `summarized`, the summary both tables the
+steps ship take.
+"""
+
+from collections.abc import Iterable, Iterator
+from functools       import cached_property, reduce
+from operator        import sub
+from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, corr, cov, lit, struct
+from pydantic        import BaseModel, InstanceOf
+from typing          import Self
+
+from tidemark.analysis.matchup.pairing import Pairing
+from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig
+from tidemark.sources.gauges.frames    import KEY, StationFrame
+from tidemark.sources.gauges.ratings   import Ratings
+from tidemark.sources.gauges.series    import GaugeSeries
+from tidemark.sources.storage.store    import Snapshot
+from tidemark.sources.swot.frames      import CRUST, GOOD
+from tidemark.sources.swot.samples     import Samples
+
+CENTERED = col("difference") - (
+    col("difference")
+    .median()
+    .over("level", "file", "corrected")
+)
+"""
+Each difference less the median of its product and correction.
+"""
+
+
+class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The SWOT samples near one gauge the lab keeps, read lazily, beside the
+    gauge's series.
+    """
+
+    config: PipelineConfig
+    """
+    The settings naming the window between two readings and the fewest
+    samples and passes a summary rests on.
+    """
+
+    near: InstanceOf[LazyFrame]
+    """
+    Every sample within `radius_m` of the gauge, each holding its height
+    above the mean sea surface twice, with its product's last correction
+    and without it, as `surfaced` reads each level.
+    """
+
+    series: GaugeSeries
+    """
+    The gauge's series.
+    """
+
+    @cached_property
+    def differences(self) -> DataFrame | None:
+        """
+        Pairs each sample with the gauge's level at the sample's instant
+        through `Pairing.leveled`, and takes the level from the sample's
+        height above the mean sea surface, then the median of that
+        difference for each product and correction at the gauge, so the
+        gauge's datum and the mean sea surface's offset from it both come
+        out.
+
+        Returns:
+            One row per sample and correction whose readings on either side
+            sit within `config.window_minutes` of each other and that sits as
+            far out to sea as `PipelineConfig.seaward` keeps, holding the
+            sample's product, band, pass, and conditions beside the level
+            and the difference in meters, or `None` where no sample pairs.
+        """
+        if (passes := self.near.collect(engine="streaming")).is_empty():
+            return None
+
+        paired = (
+            Pairing(
+                passes         = passes,
+                series         = self.series,
+                window_minutes = self.config.window_minutes
+            )
+            .leveled.with_columns(difference=col("above") - col("level_navd88"))
+            .drop_nulls("difference")
+            .filter(self.config.seaward(col("coast")))
+        )
+
+        if paired.is_empty():
+            return None
+
+        return paired.with_columns(
+            difference = CENTERED.cast(Float32)
+        ).drop("above", "time")
+
+    @property
+    def summaries(self) -> tuple[DataFrame, DataFrame] | None:
+        """
+        Summarizes the gauge's differences for each product, correction,
+        and quality band, beside the slope and the correlation of each
+        difference against the gauge's level, which Lichtman and colleagues
+        found the difference from a gauge scales with. It also keeps the
+        samples whose band `GOOD` names for the spreads across the gauges,
+        each less the median of those samples of its product and correction,
+        with each name and baseline cast to a category.
+
+        Returns:
+            The summary and the kept differences, or `None` where no sample
+            pairs with the gauge's level.
+        """
+        if (frame := self.differences) is None:
+            return None
+
+        difference, level = col("difference"), col("level_navd88")
+
+        return (
+            summarized(
+                config      = self.config,
+                frame       = frame,
+                keys        = ["level", "file", "corrected", "band"],
+                correlation = corr(difference, level),
+                slope       = cov(difference, level) / level.var()
+            ).with_columns(station=lit(self.series.station)),
+            frame.filter(col("band").is_in(GOOD))
+            .with_columns(difference=CENTERED)
+            .select(
+                col("level", "file", "baseline", KEY).cast(Categorical),
+                "corrected",
+                "cycle_number",
+                "pass_number",
+                "difference",
+                "cross_track",
+                "coast",
+                col("nearest_minutes").cast(Float32),
+                "waves"
+            )
+        )
+
+    @classmethod
+    def over(
+        cls,
+        config   : PipelineConfig,
+        ratings  : Ratings,
+        samples  : Snapshot[Samples],
+        series   : Iterable[Snapshot[GaugeSeries]],
+        stations : StationFrame
+    ) -> Iterator[Self]:
+        """
+        Sets each gauge's samples beside its series, one for each gauge the
+        lab keeps whose series `tidemark fetch gauges` has kept, reading no
+        sample until a caller reads `differences`.
+
+        Args:
+            config   : The settings naming the radius and the window.
+            ratings  : The lab's rating of each gauge.
+            samples  : The snapshot of the samples table.
+            series   : The snapshot of each gauge's series.
+            stations : Every gauge the catalog holds.
+        """
+        table = samples.record
+
+        for snapshot in series:
+            if not snapshot.paths or snapshot.record.station in ratings.dropped:
+                continue
+
+            near = table.near(
+                config.radius_m,
+                stations.filter(col(KEY) == snapshot.record.station),
+                samples.paths
+            )
+            levels = {
+                Level.L2 : near.filter(table.expert.rows | table.unsmoothed.rows),
+                Level.L3 : table.carrying(
+                    ["cycle_number", "pass_number"],
+                    near,
+                    "load_tide_fes",
+                    "swh_karin"
+                )
+            }
+
+            yield cls(
+                config = config,
+                near   = concat(
+                    [
+                        level.select(
+                            *surfaced(name, corrected=corrected, height=config.height)
+                        )
+                        for name, level in levels.items()
+                        for corrected in (False, True)
+                    ]
+                ),
+                series = snapshot.record
+            )
+
+
+def deviation(values: Expr) -> Expr:
+    """
+    Takes each of `values` from their median as an absolute distance, whose
+    own median is their median absolute deviation.
+    """
+    return (values - values.median()).abs()
+
+
+def summarized(
+    config : PipelineConfig,
+    frame  : DataFrame,
+    keys   : list[str],
+    **more : Expr
+) -> DataFrame:
+    """
+    Summarizes the differences of `frame` for each value of `keys`, from
+    the passes holding at least `min_samples` samples of that value, by
+    the samples and the passes behind them, the median absolute deviation,
+    and the share beyond three of them, the limit past which Lichtman and
+    colleagues counted a gauge difference an outlier once its slope with the
+    water level came out, counted here before any slope comes out, leaving
+    out each value resting on fewer than `min_passes` passes.
+
+    Args:
+        config : The settings naming the fewest samples and passes.
+        frame  : The differences, one row per sample.
+        keys   : The columns each row of the summary stands for.
+        more   : Each further summary, under its column's name.
+    """
+    deviations = deviation(col("difference"))
+
+    return (
+        frame.filter(
+            col("difference").len().over(*keys, "cycle_number", "pass_number")
+            >= config.min_samples
+        )
+        .group_by(keys)
+        .agg(
+            beyond  = (deviations > 3 * deviations.median()).mean(),
+            mad     = deviations.median(),
+            passes  = struct("cycle_number", "pass_number").n_unique(),
+            samples = col("difference").len(),
+            **more
+        )
+        .filter(col("passes") >= config.min_passes)
+    )
+
+
+def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
+    """
+    Reads each sample of `level` as the departures read it, naming its
+    product, band, pass, instant, and conditions beside its height in meters
+    above the mean sea surface, with the solid Earth, load, and pole tides
+    out, since each moves the crust a gauge stands on.
+
+    On Level 2 the height is the one `height` names, read in its own
+    quality band, less `mean_sea_surface_cnescls` and each tide `CRUST`
+    names, `solid_earth_tide`, `pole_tide`, and `load_tide_fes`, as JPL
+    D-56407 sets each term out (§4.3.5), adding `height_cor_xover` where
+    `corrected`, which the product leaves the user to add (§4.1.8). On Level
+    3 it is `ssha_unfiltered` with `dac`, `ocean_tide`, and `internal_tide`
+    added back and the load tide `ocean_tide` carries taken out through
+    the Level 2 Expert `load_tide_fes`, taking out `calibration` unless
+    `corrected`, as the DUACS Level 3 handbook sets each term out (§6.1),
+    where the solid Earth and pole tides are already out.
+    """
+    match level:
+        case Level.L2:
+            above = reduce(
+                sub,
+                map(col, CRUST),
+                col(height) - col("mean_sea_surface_cnescls")
+            ) + (col("height_cor_xover") if corrected else lit(0))
+            band, baseline = col(height.band), col("crid")
+        case Level.L3:
+            above = (
+                col("ssha_unfiltered")
+                + col("dac")
+                + col("ocean_tide")
+                + col("internal_tide")
+                - col("load_tide_fes")
+                - (lit(0) if corrected else col("calibration"))
+            )
+            band, baseline = col("quality_flag"), col("product_version")
+
+    return [
+        "level", "file",
+        lit(corrected).alias("corrected"),
+        band.alias("band"),
+        "cycle_number", "pass_number", "time",
+        above.alias("above"),
+        (col("cross_track_distance").abs() / 1000).cast(Float32).alias("cross_track"),
+        col("coastline_distance").cast(Float32).alias("coast"),
+        col("swh_karin").cast(Float32).alias("waves"),
+        baseline.alias("baseline")
+    ]

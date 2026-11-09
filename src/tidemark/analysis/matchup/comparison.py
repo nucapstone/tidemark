@@ -1,17 +1,19 @@
 """
 Holds the comparison of SWOT with the gauges the package ships, one Parquet
-file for each gauge's summary of its residuals and one for the readings each
-screen removes. `Comparison` reads those files back and computes them again
+file for each gauge's summary of its residuals, one for the readings each
+screen removes, and one tracing each pass at each gauge from the ellipsoid
+to its residual. `Comparison` reads those files back and computes them again
 from the passes and the series the fetches kept, which is what `tidemark
 compare` and the `data:compare` task run, and `docs:render` writes what the
 site's residuals figure draws from them.
 """
 
-from pathlib import Path
-from polars  import col
-from typing  import Self
+from collections.abc import Iterable
+from pathlib         import Path
+from polars          import col
+from typing          import Self
 
-from tidemark.analysis.matchup.frames  import ResidualFrame, ScreenFrame
+from tidemark.analysis.matchup.frames  import ResidualFrame, ScreenFrame, TraceFrame
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.site.identity.logs       import pool
@@ -30,14 +32,16 @@ class Comparison(Tables):
     """
     The comparison of SWOT with the gauges, meaning each gauge's median
     residual, the median absolute deviation, and the passes behind them
-    beside the lab's rating of the gauge, and the readings each screen
-    removes from each gauge's series.
+    beside the lab's rating of the gauge, the readings each screen removes
+    from each gauge's series, and each pass at each gauge traced through
+    every step its height took to NAVD 88.
 
     Constructing one validates each table against its schema.
     """
 
     residuals : ResidualFrame
     screens   : ScreenFrame
+    traces    : TraceFrame
 
     @property
     def ledger(self) -> Sheet:
@@ -52,10 +56,48 @@ class Comparison(Tables):
             "screens"   : (
                 "screen",
                 f"{self.screens['removed'].sum():,} readings removed"
+            ),
+            "traces"    : (
+                "pass at a gauge",
+                f"{self.traces['northbound'].sum():,} northbound"
             )
         }
 
         return self.tabled(notes)
+
+    @property
+    def traced(self) -> dict[str, object]:
+        """
+        Writes what the site's findings figures draw of each pass at each
+        gauge, every step its height took to NAVD 88, the gauge's level, the
+        residual, and the height's uncertainty in centimeters, beside the
+        instant to the minute, the cycle, the pass, the product, and whether
+        the satellite flew north.
+
+        Returns:
+            Each column under its name in `passes`, one value per pass at a
+            gauge, ordered by gauge and then by instant.
+        """
+        centimeters = (
+            "frame_shift", "geoid_height", "height_ellipsoid",
+            "height_navd88", "height_navd88_2010", "land_shift",
+            "level_navd88", "residual", "uncertainty"
+        )
+        passes = (
+            self.traces.sort(KEY, "time")
+            .select(
+                KEY,
+                "cycle_number",
+                "northbound",
+                "pass_number",
+                "product",
+                (col(centimeters) * 100).round(1),
+                col("time").dt.strftime("%Y-%m-%dT%H:%MZ")
+            )
+            .to_dict(as_series=False)
+        )
+
+        return {"passes": passes}
 
     @classmethod
     def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
@@ -82,11 +124,7 @@ class Comparison(Tables):
             with pool() as cores:
                 table.update(cores)
                 overrides["samples"] = table.narrowed(
-                    {
-                        name
-                        for fetch in table.fetches
-                        for name in recorded.named("compare", fetch) or ()
-                    }
+                    recorded.names("compare", table.fetches)
                 )
                 overrides["tracks"] = subset.tracks(
                     cores,
@@ -138,14 +176,18 @@ class Comparison(Tables):
         under the fetch or the series keeping it, leaving out any keeping
         nothing.
         """
-        table = Samples.over(config=config)
+        return reads((*Samples.over(config=config).fetches, Subset.over(config=config)))
 
-        return {
-            fetch: passes
-            for fetch in (*table.fetches, Subset.over(config=config))
-            if (passes := fetch.passes)
-        } | {
-            series: paths
-            for series in Catalog.shipped().series()
-            if (paths := Snapshot.of(series).paths)
-        }
+
+def reads(fetches: Iterable[Parts]) -> dict[Parts | Series, list[Path]]:
+    """
+    Gathers every part each of `fetches` keeps and the ranges of each
+    gauge's series the catalog names that `tidemark fetch gauges` kept, as
+    a `Snapshot` lists them, each under the fetch or the series keeping it,
+    leaving out any keeping nothing.
+    """
+    return {fetch: passes for fetch in fetches if (passes := fetch.passes)} | {
+        series: paths
+        for series in Catalog.shipped().series()
+        if (paths := Snapshot.of(series).paths)
+    }

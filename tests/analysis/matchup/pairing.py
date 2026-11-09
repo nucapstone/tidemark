@@ -2,8 +2,8 @@
 Pins how `Pairing` pairs each pass with the gauge's level at its instant,
 covering the linear interpolation, the window between the readings on either
 side, the readings a QARTOD test failed, a reading taken at the instant of a
-pass, a reading at the no-distance level, and a gauge whose series the fetch
-has not kept.
+pass, a reading at the no-distance level, a gauge whose series the fetch has
+not kept, and a gauge the lab drops.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired
@@ -17,6 +17,16 @@ from tidemark.sources.gauges.frames    import KEY, QartodFlag
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
+
+
+def test_a_dropped_gauge_levels_no_pass(paired: Paired):
+    """
+    Asserts that a gauge the lab drops sets no level beside any of its
+    passes.
+    """
+    pairing = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)])
+
+    assert pairing.model_copy(update={"dropped": True}).leveled.is_empty()
 
 
 def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):

@@ -12,7 +12,7 @@ from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
 from numpy             import isfinite, nan, nanmedian, ndarray, where
 from numpy.random      import Generator, default_rng
-from polars            import Expr, String, col
+from polars            import Expr, String, col, lit
 from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
@@ -502,12 +502,21 @@ class PipelineConfig(
     coast.
     """
 
-    min_coast_distance_m: Meters = 0
+    min_coast_distance_m: Meters = 1
     """
     A distance in meters out to sea from the OpenStreetMap coastline that a
-    usable sample keeps, zero by default, which keeps every sample and
-    leaves to the Level 3 editing and the surface map the samples nearest
-    the coast.
+    usable sample keeps, 1 by default, the least whole distance that leaves
+    out every sample on the land side, where the coastline's negative
+    distances hold the rivers upstream of their mouths, and zero keeps every
+    sample.
+    """
+
+    min_passes: Annotated[int, Field(ge=2)] = 4
+    """
+    The fewest passes a row of the findings tables rests on, each holding
+    at least `min_samples` samples, 4 by default, the fewest passes any gauge
+    held in the project's comparison of the High Rate pixel cloud with Level
+    2 and Level 3 Unsmoothed.
     """
 
     min_samples: Annotated[int, Field(ge=2)] = 5
@@ -611,6 +620,17 @@ class PipelineConfig(
         passes it reduces.
         """
         return default_rng([self.seed, cycle, number, *station.encode()])
+
+    def seaward(self, distance: Expr) -> Expr:
+        """
+        Marks each sample whose `distance` to the coastline reaches
+        `min_coast_distance_m`, or every sample where that setting is zero.
+        """
+        return (
+            distance >= self.min_coast_distance_m
+            if self.min_coast_distance_m
+            else lit(True)
+        )
 
     @classmethod
     def settings_customise_sources(

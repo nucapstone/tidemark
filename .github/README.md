@@ -41,6 +41,8 @@ Each page of the [site](https://tidemark.fyi/) answers the question beside it, i
 | **[From Samples to One Height](https://tidemark.fyi/methods/heights)** | *Which samples around a gauge count toward a pass, which level of product it reads, and how it reduces to one height on NAVD 88 beside its uncertainty* |
 | **[SWOT Against the Gauges](https://tidemark.fyi/methods/residuals)** | *How each pass pairs with a gauge's level, which readings each screen removes, and how far SWOT's heights fall from each gauge's* |
 | **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** | *Which passes cover each gauge, how often and how far across the swath, and which of the looks due the fetched passes hold* |
+| **[Findings](https://tidemark.fyi/findings/)** | *How far SWOT sits from each gauge on NAVD 88, and how widely its errors spread* |
+| **[Offsets and Spreads](https://tidemark.fyi/findings/offsets)** | *Every gauge's offset beside the bias SWOT shows at the anchors, one gauge and one pass traced from the satellite to the residual, and the spread of SWOT's errors under each condition* |
 | **[Reproduce](https://tidemark.fyi/reproduce/)** | *How a reader gets from an empty directory to a machine that fetches the data and runs the comparison, and what a change passes before it reaches the main branch* |
 | **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** | *How to install the toolchain, check the machine, and save the logins the data needs* |
 | **[The Command Line](https://tidemark.fyi/reproduce/commands)** | *What each `tidemark` subcommand does and what each of its options accepts* |

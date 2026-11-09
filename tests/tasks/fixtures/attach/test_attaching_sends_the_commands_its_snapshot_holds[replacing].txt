@@ -15,6 +15,7 @@ mise run data:pack
 mise run data:schedule -- --check
 mise run data:excerpt -- --check
 mise run data:compare -- --check
+mise run data:measure -- --check
 gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml

@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+
+import * as spreads from '../../../lib/shared/findings/spreads.ts'
+
+describe('the spreads `tidemark measure` ships', () => {
+  it('leaves out the processing baseline and keeps the pooled bin', () => {
+    expect(spreads.SPREADS.some(spread => spread.condition === 'baseline')).toBe(false)
+    expect(spreads.SPREADS.some(spread => spread.condition === 'all')).toBe(true)
+  })
+
+  it('offers Level 3 first, naming the correction each level leaves for last', () => {
+    expect(spreads.PRODUCTS[0]).toStrictEqual({ correction: 'calibration', key: 'l3 Unsmoothed', label: 'Level 3 Unsmoothed' })
+    expect(spreads.PRODUCTS.filter(product => product.key.startsWith('l2')).every(product => product.correction === 'crossover correction'))
+      .toBe(true)
+  })
+
+  it('orders each condition’s bins from their lowest edge, each beside both series', () => {
+    const bins = spreads.binsOf('l3 Unsmoothed', 'cross_track')
+    expect(bins[0]!.bin).toMatch(/^\[-inf, /u)
+    expect(bins.map(bin => [bin.applied?.corrected, bin.leftOut?.corrected])).toStrictEqual(bins.map(() => [true, false]))
+  })
+
+  it('reads the pooled spread with the correction applied and left out', () => {
+    expect([spreads.pooledOf('l3 Unsmoothed', true)!.corrected, spreads.pooledOf('l3 Unsmoothed', false)!.corrected])
+      .toStrictEqual([true, false])
+    expect(spreads.pooledOf('no such product', true)).toBeUndefined()
+  })
+})
+
+describe('the words and the axis the panels set', () => {
+  it.each([
+    ['cross_track', '[-inf, 10.0)', '<10 km'],
+    ['cross_track', '[10.0, 20.0)', '10–20 km'],
+    ['cross_track', '[60.0, inf)', '≥60 km'],
+    ['coast', '[1000.0, 2000.0)', '1–2 km'],
+    ['nearest', '[1.0, 3.0)', '1–3 min'],
+    ['waves', '[1.25, 3.19)', '1.25–3.19 m'],
+    ['waves', 'all', 'all']
+  ] as const)('names the %s bin %s as %s', (condition, bin, named) => {
+    expect(spreads.binNamed(condition, bin)).toBe(named)
+  })
+
+  it('ticks a log axis on every step between its ends', () => {
+    expect(spreads.ticksOf(3, 60)).toStrictEqual([5, 10, 20, 50])
+  })
+})

@@ -13,6 +13,7 @@
 @source '../../lib/shared/offset/*.ts';
 @source '../shared/*.tsx';
 @source '../components/gauges/throttle/painter.ts';
+@source '../components/findings/parts.tsx';
 @source '../components/heights/parts.ts';
 @source '../components/pairing/parts.ts';
 @source '../components/residuals/parts.ts';

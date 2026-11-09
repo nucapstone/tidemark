@@ -75,10 +75,17 @@ anything.
 │                              ssh-karin, ssh-karin-2] [default: ssh-karin-2]  │
 │ --min-coast-distance-m INT   A distance in meters out to sea from the        │
 │                              OpenStreetMap coastline that a usable sample    │
-│                              keeps, zero by default, which keeps every       │
-│                              sample and leaves to the Level 3 editing and    │
-│                              the surface map the samples nearest the coast.  │
-│                              [default: 0]                                    │
+│                              keeps, 1 by default, the least whole distance   │
+│                              that leaves out every sample on the land side,  │
+│                              where the coastline's negative distances hold   │
+│                              the rivers upstream of their mouths, and zero   │
+│                              keeps every sample. [default: 1]                │
+│ --min-passes INT             The fewest passes a row of the findings tables  │
+│                              rests on, each holding at least min_samples     │
+│                              samples, 4 by default, the fewest passes any    │
+│                              gauge held in the project's comparison of the   │
+│                              High Rate pixel cloud with Level 2 and Level 3  │
+│                              Unsmoothed. [default: 4]                        │
 │ --min-samples INT            The fewest usable samples a level keeps of one  │
 │                              pass at one gauge for that pass to give a       │
 │                              height, by default 5 and at least 2, since one  │

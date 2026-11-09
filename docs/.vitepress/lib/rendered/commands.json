@@ -481,6 +481,45 @@
             "task": {"forwards": false, "name": "data:login:usgs"}
         },
         {
+            "name": "tidemark measure",
+
+            "summary":
+                "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
+
+            "usage": "tidemark measure [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:measure"}
+        },
+        {
             "name": "tidemark pack",
 
             "summary":
@@ -658,12 +697,25 @@
                 },
                 {
                     "accepts"    : "A whole number",
-                    "default"    : "0",
+                    "default"    : "1",
                     "flag"       : false,
                     "help"       :
-                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast.",
-                    "left"       : "Default `0`",
+                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample.",
+                    "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "4",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest passes a row of the findings tables rests on, each holding at least `min_samples` samples, 4 by default, the fewest passes any gauge held in the project's comparison of the High Rate pixel cloud with Level 2 and Level 3 Unsmoothed.",
+                    "left"       : "Default `4`",
+                    "name"       : "--min-passes",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
