@@ -541,7 +541,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "5b16551630a6a9c8bbd2f916793cd3b2a7c16ef9027531c0a080be87e5f8ba6c",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "1d72576d272691e962955d732601eba3c3481f121b2d10f05b6f5d6650c1d6d4"
+                    "1d72576d272691e962955d732601eba3c3481f121b2d10f05b6f5d6650c1d6d4",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "49edfba679758ff37368dd23460fb95e11e73164a7979464d7d5e72a50d120e5"
             }
         },
 
@@ -559,7 +561,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "81fb0ed9a6dd13980371eb8b1849939b3eb1b593cdc886b56636baab1199b446",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "ba66102ea2d5af1ebdeabdb8cc9fc6183dc0742fa49e0f56c6dcd99bab8adb0c"
+                    "ba66102ea2d5af1ebdeabdb8cc9fc6183dc0742fa49e0f56c6dcd99bab8adb0c",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "6123a5eb3183674055ab4f32409f73d2ad74bcdb12e06f705154b9a0fe284523"
             }
         },
 
@@ -577,7 +581,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "1c068f4bbfafeea9cc84fcdb7b231693eb2882d4be85a7b8ec236b065e55d394",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "f1f75eed08a8705c551f93fed81a56d00be8d226c5a335fdc6aec80a9a26bb30"
+                    "f1f75eed08a8705c551f93fed81a56d00be8d226c5a335fdc6aec80a9a26bb30",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "8c8de6cbd43cb388a2b4f2096e9cb93f0523bfffc431e588875d14cf90f4dc10"
             }
         },
 
@@ -595,7 +601,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "9f14ac2be47e416607751e571576e5b20b05ea14902bd7e2facf64741aa6fc3a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "3faaaaf91b5d9b0fbcc9bd50757a93737cd77bb1a9e1bf7deba3719c5062c738"
+                    "3faaaaf91b5d9b0fbcc9bd50757a93737cd77bb1a9e1bf7deba3719c5062c738",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "ae9334ff61e2b67aae7e1fd968078a9ecd6330968cacb960908f228fcef77c09"
             }
         },
 
@@ -613,7 +621,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "116a33358bf4e26df799ecdd718f31d2be94a9576a8dde8357dae74bad74eb51",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "d4b86403739382d9957d6c0f88ac0478433dd4fa275803fbf9b28e46d5229b4c"
+                    "d4b86403739382d9957d6c0f88ac0478433dd4fa275803fbf9b28e46d5229b4c",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "fb53234186c132b97c2e6928a234849e8a9a5a761cce5747cf1c79b87eda6e54"
             }
         },
 
@@ -631,7 +641,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "ddf13c03f852d3fea4d6690611f2276e6ced40dede7ac26a27252d724e4e978f",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "b07c14838d3da1ba67531e12d4f7d745901dc14ce10f56e3c89a16a2a74e8018"
+                    "b07c14838d3da1ba67531e12d4f7d745901dc14ce10f56e3c89a16a2a74e8018",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "e3cbaa163d63e3a6cb2d883d43af46b73f64d06145e5c88734117106b9550443"
             }
         },
 
@@ -649,7 +661,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "f97e9cc9802f63469cc87cd77a31f4d57fb0dddef4cf5626353a68ff6bb92969",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "549af411cf80658a7615648755d35bd9a747803f1fbc9d2d4d856a11c8eab577"
+                    "549af411cf80658a7615648755d35bd9a747803f1fbc9d2d4d856a11c8eab577",
+                "20261107T000000Z--20261107T202702Z.parquet" :
+                    "024b3039960261f1ce0b69956d6f25ad6b25267e7a757dcd5924e54bb39330a5"
             }
         },
 
@@ -667,7 +681,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "9bd305a6f9d212cd1ece29ab6b024941913945b340f299947cefd59cdd8b32d8",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "42337037486b202679e85a8ef45f089755a1089b46bd12f5770acdd68470dfdc"
+                    "42337037486b202679e85a8ef45f089755a1089b46bd12f5770acdd68470dfdc",
+                "20261107T000000Z--20261107T202702Z.parquet" :
+                    "85fa919f5fae45054a4b3a8d0640c47cf6cf46c734a2f0ac27fc9b2c618e98ed"
             }
         },
 
@@ -685,7 +701,9 @@
                 "20261028T000000Z--20261105T214919Z.parquet" :
                     "0d59637e562312acb0e09bb0a3d12bbf05c99645d9f53b5d47202e09e2764357",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "ce808de5d8d75f701295bb0b6c64817088b510b17c6396eee6465176433e5179"
+                    "ce808de5d8d75f701295bb0b6c64817088b510b17c6396eee6465176433e5179",
+                "20261106T000000Z--20261107T202702Z.parquet" :
+                    "c46f16550f1fc71bb58a36923ce0c90569b87b5b1c7b876de3ff7dee4a9426dc"
             }
         },
 
@@ -703,7 +721,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "9d1fb8a2279ee1b02467b6fd5d638dd66af3c277c0923b163fac3ee634426bab",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "9917742edba542ad69ea97b7a089f5c8b06b2cb5119d251de408cc79d46d59ba"
+                    "9917742edba542ad69ea97b7a089f5c8b06b2cb5119d251de408cc79d46d59ba",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "3f2a04806bfbaf93137d50c329324868f4def156888efe6c65f57d1bb86fa198"
             }
         },
 
@@ -721,7 +741,11 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "6a3cf56bb69417869a0fe14d1ce0bb73d06227dc9f01e689ce37f6cb5ab08ce9",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "850701740a6aa2f6911991de267174ec570397633749f8d390e4699810478d44"
+                    "850701740a6aa2f6911991de267174ec570397633749f8d390e4699810478d44",
+                "20261106T000000Z--20261107T202702Z.parquet" :
+                    "9ece304b89c5596d2ef40fcb6ebd4c1ead5ef9be6dd448bd39a7bedce9bafb38",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "61a634332ac287abb90abbc7347054e495c4f1600e77c02845e0c3aca3574c06"
             }
         },
 
@@ -749,7 +773,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "62da2e95aecb4b4eb70b44d23153194101cc2975bda0f21ef717ae489c83209a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "f3f87a668388742520231b50ed5e04c4ae78a22accadefec1063b2b937c19188"
+                    "f3f87a668388742520231b50ed5e04c4ae78a22accadefec1063b2b937c19188",
+                "20261107T000000Z--20261107T202702Z.parquet" :
+                    "a0c9d1e2a71f19bf9e623b0f399b30a2b283f9f716f75af813dc6ece732d4772"
             }
         },
 
@@ -767,7 +793,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "a561c9143048f9988c5519316fc7b006d17735073c12a430aec681c01e096966",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "5b05afb67139734c83fdeaa242a8345e6f76d29e0aff2501b13723a8c4de0792"
+                    "5b05afb67139734c83fdeaa242a8345e6f76d29e0aff2501b13723a8c4de0792",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "525a44a089eddb394489178ba0c66373d5041f590f07b6d9e625e004abd18a74"
             }
         },
 
@@ -785,7 +813,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "bad38f976ddc0bc431e8d3c7824a965ed6235762981b984250b10519584d02d4",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "3507e741d3b49b518c65b73ba7f7dbd5fd04fd45ba967785403e41b51c813b2f"
+                    "3507e741d3b49b518c65b73ba7f7dbd5fd04fd45ba967785403e41b51c813b2f",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "5758c6d7415217749fd3882a963a7098b12ab2636f8cb8ae9b10ba6850b856ae"
             }
         },
 
@@ -803,7 +833,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "973d101db5447387c94a57ad49a16dd54b303ad71548d79dff22274c9548cc12",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "d72f9e05af481143d47ac186d873ab3b51130088f397798dbb5a2bdb42bcbf35"
+                    "d72f9e05af481143d47ac186d873ab3b51130088f397798dbb5a2bdb42bcbf35",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "d33bad7d5f28d542c2a78a2988353877401d092a7cc6eefd57c2306b809acfbe"
             }
         },
 
@@ -821,7 +853,11 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "c63417b692db852bfb661ff253278ae617a070febabe7fa5a5d9191384ebdd9a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "c3a707575b64ccae510d876f73de995f4d4186b4cfdeb9448e16a61e25504c83"
+                    "c3a707575b64ccae510d876f73de995f4d4186b4cfdeb9448e16a61e25504c83",
+                "20261106T000000Z--20261107T202702Z.parquet" :
+                    "282667473147b585971fb875a98bff9b953efef5607ecc570cf6faef062f3637",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "4f2c324bbaebee9b822e31c2d818411d3d361b68fe2a5f20b59f9f230bbb5ce2"
             }
         },
 
@@ -853,7 +889,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "c6ea39bbff89b4242143bb35a885879983891b322f77bc4546ea48d60262ef2f",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "4924f9a212995a810b48fde80d1b9fee9ea11d05100b7bb743ea122174105f76"
+                    "4924f9a212995a810b48fde80d1b9fee9ea11d05100b7bb743ea122174105f76",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "8f45e4218976ed3caef7ca07d8e28df0ccac48acd518332d51dd4e85dcdb81bb"
             }
         },
 
@@ -871,7 +909,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "ec6ad5a1306a5cd1e77b52f53d8282e498b5eecab91ed6ce12f4cbfabb1e18a2",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "1e0be0cd900acc16755886f7fa60d69d217a95d4615baa01a8cad71c6c46210f"
+                    "1e0be0cd900acc16755886f7fa60d69d217a95d4615baa01a8cad71c6c46210f",
+                "20261107T000000Z--20261107T202702Z.parquet" :
+                    "61bba0e1010fb5ca70a4be0ec162d4dc70706a7d25b48d9888aef949e6d2158c"
             }
         },
 
@@ -1619,9 +1659,9 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "14b90b9675621d0f3394dd11c11e44338e778f764d11419157e21102d25a6160",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "58b117fb9b989d9eb3422d7764a41365090610121f69a9783103aeb31cec868f",
-                "20261101T000000Z--20261107T053238Z.parquet" :
-                    "f7dd3ccf298389c763b543d9b0d4187aba8f2486f48e83f150168adaf76ee5ed",
+                    "ad567c1866cf14c9d188ad34e28b2db2bd16479ba0a0aba327560e0757d8b7f4",
+                "20261101T000000Z--20261107T203654Z.parquet" :
+                    "e33f9da94ca28a446e3047df47e4246f9c68ebb2a2d551988941fbcd2f164508",
                 "means.parquet":
                     "73a2cb6097e46b3b7381572f6e402620c682df22fd095ce8e4e04dcab5a03150"
             }
@@ -2015,9 +2055,9 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "08d4f0fe2331909599425435bdd906cf729e9f434c3cc493467d907ebccadb14",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "25f7e44015070c1c88d008d278e71770bdb77009632ddcfe3fbcf53caeded888",
-                "20261101T000000Z--20261107T053241Z.parquet" :
-                    "193dd94e23e524e48cd1f0301caee7d3742a5c3787766a4867dedd823d166d91",
+                    "8bc725666706b8d66b5b5e513467a78a245e2fe01d1c5c02079d69affde78867",
+                "20261101T000000Z--20261107T203659Z.parquet" :
+                    "92bd931270876da5f3260a28525920fa23f463d5326ab371ff5289a65d296b32",
                 "means.parquet":
                     "f9d619560c891ca9e69f492e61e40176e7415d74e8964de92b805bd6c0d92bae"
             }
@@ -2677,9 +2717,9 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "26d416087a5aeb5d13c9696a25961e3f49d2653cdfbb7b5b9ef7af55b927fcaf",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "a461e8fe074b9c3bd059a32fe6eeeee53dca2a87a25d7cce848b6a1e6484af0e",
-                "20261101T000000Z--20261107T053243Z.parquet" :
-                    "6704501b88d383ec0eef011bbe57c94251bdd2f520001914bb7929322b997690",
+                    "a594e318ce39caf9e03eb3519140ac42ae9c79a06ab729f392ddde2240bb1e3a",
+                "20261101T000000Z--20261107T203654Z.parquet" :
+                    "27442a97375ccad3b304826e1ec0e5f008a0e2d9d0a0fe228790d82434f01f4b",
                 "means.parquet":
                     "f3a95baca2325c3b709da08950fb61239d1306f017bf1a5d9977d3246bf981f8"
             }
@@ -3429,9 +3469,9 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "d6c082e92559d18d28032e8bb06cf530cc295bb421f230d65757c2e66bf6eee9",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "2ea0bf6dff810586f6f5c087d67ca7ae0f59e852143870c7db370c2d9bc04c61",
-                "20261101T000000Z--20261107T053243Z.parquet" :
-                    "7d09be2ccb9b38fea1eaee9468c857c249bb1118c99092404a94d78835bafd04",
+                    "7b7e25816918fcf1e3bf109a3ad0871cdec3443ca086cb0f4b38ed5a2ee82c4e",
+                "20261101T000000Z--20261107T203654Z.parquet" :
+                    "42c83236200babe69954561fe327dd162be3ecb4759f8ecfb386d86404117029",
                 "means.parquet":
                     "39d2e1fa268bdb46846613dba3d2c4689da3422499e5736749e3e1a03e04367c"
             }
@@ -3640,8 +3680,8 @@
                     "4a83cbdb65f69d949fc630a45499e5d2fd657486c2d575544ef5377b5f4242c5",
                 "20261001T000000Z--20261101T000000Z.parquet" :
                     "1838d058a11fe73c88eced8e758472fa5585cb4f1b1f1d8e6ea5cf9ccd029fd1",
-                "20261101T000000Z--20261107T053238Z.parquet" :
-                    "d1de5e0e557fe403fb23b70d56190feab239b5760d9c2a2470a39a3d2a9e610a",
+                "20261101T000000Z--20261107T203654Z.parquet" :
+                    "0e5ce23e961abbc1f099feb11513d97cc098d95f4d4b83afc78a7f207b2a5983",
                 "means.parquet":
                     "ff3064a2fd4a517233c07a72560b94c48aebc9a74bf73ea50dc6b8bd527ea527"
             }
@@ -3673,7 +3713,11 @@
                 "20261105T224200Z--20261105T231118Z.parquet" :
                     "a7366eefc96d6290309b16478013a1f03a40398e702a057375da9d2226778c4f",
                 "20261105T230600Z--20261107T053245Z.parquet" :
-                    "34840d15715d3079c1bea737a0f67232560ee8c37adcc86d1bea28a12f37c83e"
+                    "34840d15715d3079c1bea737a0f67232560ee8c37adcc86d1bea28a12f37c83e",
+                "20261107T052400Z--20261107T202714Z.parquet" :
+                    "a4a8db7d4ec09177de047226674ed9deca37bb6fab7b98697a6143c81ed2a7df",
+                "20261107T201800Z--20261107T203700Z.parquet" :
+                    "235e183fd904ab9da60f241ba59ac4eafdc32ba4081629aa67e7f996c90e6549"
             }
         },
 
@@ -3703,7 +3747,9 @@
                 "20261105T220600Z--20261105T231118Z.parquet" :
                     "db35427586e1ea78fab5f4ecf4ebd5e9a17d083ba7df0152842ded825c9c0c39",
                 "20261105T230600Z--20261107T053245Z.parquet" :
-                    "4b02a9ae9f92424b24fa3ce243d7c784d3be55dc55abc3076835f8d103effd36"
+                    "4b02a9ae9f92424b24fa3ce243d7c784d3be55dc55abc3076835f8d103effd36",
+                "20261107T050600Z--20261107T202714Z.parquet" :
+                    "3a636803b37e32ea580bf068c6ea7906ec8c9ceaa1f0e22c0cd091e8fe4b9d99"
             }
         },
 
@@ -3725,7 +3771,11 @@
                 "20261105T224200Z--20261105T231118Z.parquet" :
                     "83f0ce576cdb3c793cecb17b048b463ae830ecb7bf085f850d1c4dfe8d127961",
                 "20261105T225400Z--20261107T053245Z.parquet" :
-                    "ea7f5513c761ad0b63d2c1b65e0b101085fd0905b7404d4db052c7c9ae95bf68"
+                    "ea7f5513c761ad0b63d2c1b65e0b101085fd0905b7404d4db052c7c9ae95bf68",
+                "20261107T052400Z--20261107T202714Z.parquet" :
+                    "981e33b111819d1e8d4ce2a43d256c042daff47b4631a405a286f37014509efd",
+                "20261107T201200Z--20261107T203700Z.parquet" :
+                    "638a5e74089c31add5ba01adf98d39ea51fb309077e503c051b17e5e73c30dfd"
             }
         },
 
@@ -3749,7 +3799,11 @@
                 "20261105T224200Z--20261105T231118Z.parquet" :
                     "fcef2808fd0cb1b7b48d99bb875b663864cf2ff74e4bc928444000dd1fa3fdb6",
                 "20261105T230600Z--20261107T053245Z.parquet" :
-                    "bc137940902ba666a87209e199c1caf1bae1b24db0570419ca3041d4ead36e90"
+                    "bc137940902ba666a87209e199c1caf1bae1b24db0570419ca3041d4ead36e90",
+                "20261107T052400Z--20261107T202714Z.parquet" :
+                    "786987eafd47a9399b819df8b19ecc05dfd5416bc839edaf2ed7c64e140cdf60",
+                "20261107T202400Z--20261107T203700Z.parquet" :
+                    "2aa04beba64429ed26063e70f8e35cbe570a01f40fb2f0ce156820e6c6798216"
             }
         },
 
@@ -3767,7 +3821,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "81749dac987e7948b49f0eb133d2345d6d35d74575e98feb1285a0a5dad4c7b5",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "462de2630f62a2f326791801a50eb41c3c593e1043c09fc44d70b30cb2e644a8"
+                    "462de2630f62a2f326791801a50eb41c3c593e1043c09fc44d70b30cb2e644a8",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "f88d8c1383563360eeef8b596b90e630ca24914e3b4500ece5b5fac58c06af5d"
             }
         },
 
@@ -3785,7 +3841,9 @@
                 "20261029T000000Z--20261105T214919Z.parquet" :
                     "22add6544fadde08508d9a2d072e542465917ceb3e2a93e3158081ef5d180cd6",
                 "20261105T000000Z--20261107T053237Z.parquet" :
-                    "e8aa6b5a4ea3058f10a206e4ca34097bf6f409bd188f07175474f893babef7ed"
+                    "e8aa6b5a4ea3058f10a206e4ca34097bf6f409bd188f07175474f893babef7ed",
+                "20261107T000000Z--20261107T203653Z.parquet" :
+                    "8445a0430d9329443c317a9c40f6bb5ed790669b470f37bc8ef5147b893c0b58"
             }
         },
 
@@ -8443,7 +8501,7 @@
     },
     "releases" : {
         "catalog"  : "1.2.0",
-        "compare"  : "1.2.0",
+        "compare"  : "1.3.0",
         "excerpt"  : "1.2.0",
         "schedule" : "1.2.0"
     },
