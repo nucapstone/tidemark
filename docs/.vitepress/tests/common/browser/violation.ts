@@ -1,6 +1,8 @@
+import path                        from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
-import { PAGES_DIR } from '../../../lib/shared/site/constants.ts'
+import { SANDBOX_PAGE, SANDBOX_ROUTE } from '../../../lib/shared/sandbox/cabinet.ts'
+import { PAGES_DIR }                   from '../../../lib/shared/site/constants.ts'
 
 interface Rule {
   help    : string
@@ -17,10 +19,13 @@ export const ANNOTATION = 'axe'
 
 /**
  * Forms the property of a workflow command that names the Markdown source of a
- * built `page`, which the not-found page lacks.
+ * built `page`, which the not-found page lacks, where a page the sandbox builds
+ * for one visual names the route file it is built from.
  */
 function sourceOf(page: string): string {
-  return page === '404.html' ? '' : `file=docs/${PAGES_DIR}/${page.replace(/\.html$/u, '.md')},`
+  const source = page.replace(/\.html$/u, '.md')
+  const lifted = source !== SANDBOX_PAGE && path.posix.dirname(source) === path.posix.dirname(SANDBOX_ROUTE)
+  return page === '404.html' ? '' : `file=docs/${PAGES_DIR}/${lifted ? SANDBOX_ROUTE : source},`
 }
 
 /**

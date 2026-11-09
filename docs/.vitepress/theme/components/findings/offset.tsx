@@ -57,10 +57,10 @@ export function strip(traces: readonly found.Trace[], width: number, picked: str
       <path class={PARTS.offset()} d={svg.plumb(x(median), FRAME.top - 14, base)} />
       <text class={PARTS.corner()} x={svg.fmt(x(median) + 6)} y={FRAME.top - 16}>{`Offset, the median of ${traces.length} passes, ${found.signed(median)}`}</text>
       {[lo, median, hi].map(value => (
-        <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(x(value))} y={FRAME.strip - 12}>{found.signed(value)}</text>
+        <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(value))} y={FRAME.strip - 12}>{found.signed(value)}</text>
       ))}
-      {below ? <text class={LOOK.note()} x={FRAME.left} y={base - 10}>{`← ${below} below`}</text> : null}
-      {above ? <text class={LOOK.note()} text-anchor='end' x={width - FRAME.right} y={base - 10}>{`${above} above →`}</text> : null}
+      {below ? <text class={LOOK.label()} x={FRAME.left} y={base - 10}>{`← ${below} below`}</text> : null}
+      {above ? <text class={LOOK.label()} text-anchor='end' x={width - FRAME.right} y={base - 10}>{`${above} above →`}</text> : null}
     </svg>
   )
 }

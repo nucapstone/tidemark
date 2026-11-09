@@ -41,9 +41,9 @@ function timed(traces: readonly found.Trace[], width: number): { ticks: number[]
 function axes(grid: readonly number[], y: (value: number) => number, ticks: readonly number[], x: (time: number) => number, width: number, tall: number): VNode[] {
   return [
     ...gridded(grid, y, FRAME.left, width - FRAME.right),
-    <text class={LOOK.note()} x={4} y={FRAME.top - 12}>cm</text>,
+    <text class={LOOK.label()} x={4} y={FRAME.top - 12}>cm</text>,
     ...ticks.map(at => (
-      <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(x(at))} y={tall - 12}>{new Date(at).toISOString().slice(0, 7)}</text>
+      <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(at))} y={tall - 12}>{new Date(at).toISOString().slice(0, 7)}</text>
     ))
   ]
 }

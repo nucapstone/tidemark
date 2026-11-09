@@ -16,7 +16,7 @@ export const PARTS = tv({
     controls  : 'flex flex-wrap items-center justify-between gap-x-14 gap-y-8',
     goal      : 'veil-celadon-shown/16',
     goalEdge  : 'pen-celadon-shown',
-    goalLabel : 'fill-celadon-shown font-numerals text-11',
+    goalLabel : 'fill-celadon-shown font-numerals text-11 tracking-0.1 uppercase',
     grid      : 'pen-grid',
     hollow    : 'fill-raised stroke-toronto-shown stroke-2',
     key       : 'static flex-row',

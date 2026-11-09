@@ -3,9 +3,13 @@ Rebuilds how far SWOT departs from each gauge, the tables the package ships,
 from the samples and the series the fetches kept, or reports how far a
 rebuild would read from them. The `data:measure` task runs this command.
 
-The help for `--verbose` sits in its annotation rather than in the `Args`
-block below, for the reason `tidemark.tooling.cli.logs` sets out.
+The help for `--check` and for `--verbose` sits in each one's annotation
+rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
+sets out.
 """
+
+from cyclopts import Parameter
+from typing   import Annotated
 
 from tidemark.analysis.matchup.findings import Findings
 from tidemark.analysis.pipeline.graph   import Graph
@@ -16,7 +20,28 @@ from tidemark.tooling.cli.logs          import Verbose
 from tidemark.tooling.cli.screen        import screen
 
 
-def measure(*, check: bool = False, verbose: Verbose = False) -> int:
+def measure(
+    *,
+    check   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Computes the tables from exactly the SWOT parts `parts.json` "
+                "records without writing them, prints one line for each table the "
+                "rebuild reads differently from the one the package ships, and "
+                "exits 1 where anything differs. Where the store lacks a recorded "
+                "part or range or holds it under another SHA-256, it prints a "
+                "failure line naming each and exits 1 before computing anything. "
+                "Where the release `parts.json` records for the departures has "
+                "published and the record its tag holds names other parts, it "
+                "prints a failure line naming that release and exits 1 before "
+                "computing anything, so the check `mise run gha:attach` runs fails "
+                "before the release rolls rather than after it."
+            )
+        )
+    ] = False,
+    verbose : Verbose = False
+) -> int:
     """
     Rebuilds how far SWOT departs from each gauge, the tables the package
     ships, from the samples `tidemark fetch swot` kept and the series
@@ -51,15 +76,6 @@ def measure(*, check: bool = False, verbose: Verbose = False) -> int:
     open milestone ships, beside the `mise run bump` moving the package to
     it, and exits 1 before computing anything, since the tars of a published
     release carry nothing read after it.
-
-    Args:
-        check: Computes the tables from exactly the SWOT parts `parts.json`
-               records without writing them, prints one line for each table
-               the rebuild reads differently from the one the package ships,
-               and exits 1 where anything differs. Where the store lacks
-               a recorded part or range or holds it under another SHA-256,
-               it prints a failure line naming each and exits 1 before
-               computing anything.
 
     Examples:
         Rebuild the tables once the fetches have added passes or readings:

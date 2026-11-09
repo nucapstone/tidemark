@@ -20,6 +20,7 @@ from os                import utime
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
+from re                import escape
 from tarfile           import OutsideDestinationError, TarInfo, open as opened
 from unittest.mock     import Mock
 
@@ -1322,6 +1323,28 @@ def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
     )
 
     assert (milestone.version, milestone.successor) == (version, successor)
+
+
+@mark.parametrize("title", ["Backlog", "1.3 cleanup", "Fall 2026"])
+def test_a_milestone_titled_outside_the_version_form_stops_on_one_line(title: str):
+    """
+    Asserts that reading the version of a milestone whose title is no
+    version exits with one line naming the milestone and the form its title
+    takes, rather than raising `InvalidVersion`.
+    """
+    milestone = Milestone(
+        description = None,
+        due_on      = None,
+        number      = 4,
+        title       = title
+    )
+
+    with raises(
+        SystemExit,
+        match = f"^Milestone {escape(title)} is titled outside the version form "
+        "a milestone takes, such as 1.3.$"
+    ):
+        milestone.line
 
 
 @mark.parametrize(

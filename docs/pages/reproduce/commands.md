@@ -569,7 +569,7 @@ tidemark measure [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything* |
+| `--check` | No value | Off | *Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the tables once the fetches have added passes or readings:
@@ -702,7 +702,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin` | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
 | `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
 | `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
-| `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart. Across the NOAA and USGS series, interpolating over a gap of up to 30 minutes misses the reading it skips by about a centimeter at the median, and a wider window keeps almost no more passes, since a gap longer than that is most often an outage lasting days* |
+| `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

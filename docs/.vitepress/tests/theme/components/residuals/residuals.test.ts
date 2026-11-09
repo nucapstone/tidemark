@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { type DOMWrapper, mount } from '@vue/test-utils'
+import { describe, expect }       from 'vitest'
 
+import { WIDGETS }                   from '../../../../lib/shared/identity/schemas.ts'
 import * as residuals                from '../../../../lib/shared/residuals/residuals.ts'
 import { GaugeResiduals }            from '../../../../theme/components/residuals/residuals.tsx'
 import { COLUMNS }                   from '../../../../theme/shared/drawn.tsx'
@@ -13,6 +14,11 @@ import { resizing, test }            from '../../../common/harness/mounting.ts'
  * takes then.
  */
 const UNMEASURED = { ...residuals.TUNINGS.narrow, width: COLUMNS.wide }
+
+/**
+ * How much of a label's run each anchor sets before its `x`.
+ */
+const ANCHORED: Readonly<Record<string, number>> = { end: 1, middle: 0.5, start: 0 }
 
 /**
  * Whether the catalog measures a NAVD 88 offset for the gauge.
@@ -87,7 +93,34 @@ describe('the residuals figure\'s table and key', () => {
   })
 })
 
+/**
+ * A mono label's words beside where its box starts and ends across the
+ * drawing, from its anchor and its words at the size and the tracking its
+ * classes set, since the mono face sets every letter one width.
+ */
+function boxOf(label: DOMWrapper<Element>): readonly [string, number, number] {
+  const classes  = label.classes().join(' ')
+  const size     = Number(/\btext-(\d+)\b/u.exec(classes)![1])
+  const tracking = Number(/\btracking-([\d.]+)\b/u.exec(classes)![1])
+  const wide     = label.text().length * size * (WIDGETS.title.chip.glyph + tracking)
+  const x        = Number(label.attributes('x'))
+  const from     = x - wide * ANCHORED[label.attributes('text-anchor') ?? 'start']!
+  return [label.text(), from, from + wide]
+}
+
 describe('the residuals figure at the column\'s width', () => {
+  test.each(residuals.AXES.flatMap(axis => [340, 686].map(across => [across, axis] as const)))(
+    'keeps every mono label inside a %i pixel plate at the %s reach', async (across, axis) => {
+      const resize = resizing()
+      const widget = mount(GaugeResiduals, { attachTo: document.body })
+      await resize(across)
+      await pick(optionsIn(widget)[residuals.AXES.indexOf(axis)]!)
+      const boxes = widget.findAll('svg[role=list] text').filter(label => label.classes('font-numerals'))
+        .map(label => boxOf(label))
+      expect(boxes.length).toBeGreaterThan(0)
+      expect(boxes).toStrictEqual(boxes.map(([said, from, to]) => [said, Math.max(from, 0), Math.min(to, across)]))
+    })
+
   const { narrow, wide } = residuals.TUNINGS
   const stacked = { anchor: 'start', below: narrow.worded, x: narrow.inset }
 

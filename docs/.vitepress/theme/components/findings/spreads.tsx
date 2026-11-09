@@ -45,7 +45,7 @@ function panel(product: string, condition: spreads.Condition): VNode {
     <svg aria-label={`The spread of SWOT less the gauge by ${title.toLowerCase()}`} data-part='panel' role='img' viewBox={`0 0 ${FRAME.wide} ${FRAME.tall}`}>
       <text class={PARTS.heading()} x={0} y={14}>{title}</text>
       {gridded(spreads.ticksOf(lo, hi), y, FRAME.left, FRAME.wide - FRAME.right)}
-      <text class={LOOK.note()} text-anchor='middle' transform={`rotate(-90 10 ${(FRAME.top + bottom) / 2})`} x={10} y={(FRAME.top + bottom) / 2}>
+      <text class={LOOK.label()} text-anchor='middle' transform={`rotate(-90 10 ${(FRAME.top + bottom) / 2})`} x={10} y={(FRAME.top + bottom) / 2}>
         spread of SWOT less gauge, cm
       </text>
       {SERIES.flatMap((series, index) => {
@@ -62,13 +62,13 @@ function panel(product: string, condition: spreads.Condition): VNode {
             <circle class={series.point} cx={svg.fmt(x(at))} cy={svg.fmt(y(spread.mad))} data-part='bin' r={3}>
               <title>{`${spreads.binNamed(condition, spread.bin)}: ${spread.mad} cm from ${spread.samples.toLocaleString('en-US')} samples, ${spread.passes} passes, ${spread.gauges} gauges`}</title>
             </circle>,
-            <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(x(at))} y={svg.fmt(y(spread.mad) + (series.corrected ? 14 : -7))}>{String(spread.mad)}</text>
+            <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(at))} y={svg.fmt(y(spread.mad) + (series.corrected ? 14 : -7))}>{String(spread.mad)}</text>
           ]))
       })}
       {bins.map((bin, at) => (
-        <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(x(at))} y={bottom + 16}>{spreads.binNamed(condition, bin.bin)}</text>
+        <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(at))} y={bottom + 16}>{spreads.binNamed(condition, bin.bin)}</text>
       ))}
-      <text class={LOOK.note()} text-anchor='middle' x={(FRAME.left + FRAME.wide - FRAME.right) / 2} y={FRAME.tall - 8}>{across}</text>
+      <text class={LOOK.label()} text-anchor='middle' x={(FRAME.left + FRAME.wide - FRAME.right) / 2} y={FRAME.tall - 8}>{across}</text>
     </svg>
   )
 }

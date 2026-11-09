@@ -615,6 +615,14 @@ class Verdict:
         return reply
 
     @classmethod
+    def detailed(cls, key: str, text: str) -> Self:
+        """
+        Builds the one advisory `key`, whose reply appends `text` after the
+        advisory's own.
+        """
+        return cls(advice=(key,), details={key: text})
+
+    @classmethod
     def merged(cls, *verdicts: Self) -> Self:
         """
         Merges `verdicts` into one carrying the first denial any of them
@@ -635,13 +643,11 @@ class Verdict:
     @classmethod
     def naming(cls, key: str, names: list[str], opening: str) -> Self:
         """
-        Builds the advisory `key` whose details read `opening` ahead of each
-        of `names`, or an empty verdict where `names` holds none.
+        Builds the advisory `key` whose details read `opening` ahead of
+        each of `names`, as `detailed` builds it, or an empty verdict where
+        `names` holds none.
         """
-        return cls(
-            advice  = (key,),
-            details = {key: f"{opening} {', '.join(names)}."}
-        ) if names else cls()
+        return cls.detailed(key, f"{opening} {', '.join(names)}.") if names else cls()
 
     def reply(self, request: Request) -> dict | None:
         """

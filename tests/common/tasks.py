@@ -1,14 +1,14 @@
 """
 Holds `TaskLoader`, the type of the loader the `load_task` fixture returns,
 which imports a task script under the worktree root as a module, beside
-`Compiler`, the type of the function the `compiled` fixture returns,
-which registers the lockfile `uv pip compile` answers with, `Header`, the
-type of the function the `headed` fixture returns, which registers the
-commit `main` heads after each fetch of it, `Drafter`, the type of the
-function the `drafted` fixture returns, which registers one read of the
-open milestones and the releases carrying `0.4.0`, `Lister`, the type of
-the function the `listed` fixture returns, which registers the pages `gh`
-answers a GitHub listing's read with, `ManifestWriter`, the type of the
+`Compiler`, the type of the function the `compiled` fixture returns, which
+registers the lockfile `uv pip compile` answers with, `Header`, the type
+of the function the `headed` fixture returns, which registers the commit
+`main` heads after each fetch of it, `Drafter`, the type of the function the
+`drafted` fixture returns, which registers one read of the open milestones
+and the releases carrying `0.4.0`, `Lister`, the type of the functions the
+`listed` and the `milestoned` fixtures return, which register the pages
+`gh` answers a GitHub listing's read with, `ManifestWriter`, the type of the
 writer the `manifest` fixture returns, which puts the TOML text it is given
 into a scratch `pyproject.toml`, and `Placer`, the type of the function
 the `placed` fixture returns, which writes a stand-in for each command

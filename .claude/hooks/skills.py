@@ -61,7 +61,7 @@ def facts(request: Request) -> Verdict:
         files
     ]
 
-    return Verdict(advice=("handoff",), details={"handoff": " ".join(said)})
+    return Verdict.detailed("handoff", " ".join(said))
 
 
 def run(request: Request) -> Verdict:

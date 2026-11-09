@@ -68,7 +68,7 @@ export function scaled(values: readonly number[], from: number, to: number): { g
 export const gridded = (grid: readonly number[], y: (value: number) => number, left: number, right: number): VNode[] =>
   grid.flatMap(value => [
     <path class={value === 0 ? PARTS.zero() : PARTS.grid()} d={svg.level(y(value), left, right)} />,
-    <text class={LOOK.note()} text-anchor='end' x={left - 6} y={svg.fmt(y(value) + 4)}>{String(value)}</text>
+    <text class={LOOK.label()} text-anchor='end' x={left - 6} y={svg.fmt(y(value) + 4)}>{String(value)}</text>
   ])
 
 /**

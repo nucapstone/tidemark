@@ -25,6 +25,8 @@ describe('violationLine', () => {
   it.each([
     ['index.html', '::error file=docs/pages/index.md,title=image-alt::'],
     ['data/stations.html', '::error file=docs/pages/data/stations.md,title=image-alt::'],
+    ['reproduce/sandbox/index.html', '::error file=docs/pages/reproduce/sandbox/index.md,title=image-alt::'],
+    ['reproduce/sandbox/ring.html', '::error file=docs/pages/reproduce/sandbox/[visual].md,title=image-alt::'],
     ['404.html', '::error title=image-alt::']
   ])('annotates %s on its Markdown source under GitHub Actions', (page, opening) => {
     vi.stubEnv('GITHUB_ACTIONS', 'true')

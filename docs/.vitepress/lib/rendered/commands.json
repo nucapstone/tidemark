@@ -494,7 +494,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything.",
+                        "Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -899,7 +899,7 @@
                     "default"    : "30",
                     "flag"       : false,
                     "help"       :
-                        "The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart. Across the NOAA and USGS series, interpolating over a gap of up to 30 minutes misses the reading it skips by about a centimeter at the median, and a wider window keeps almost no more passes, since a gap longer than that is most often an outage lasting days.",
+                        "The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings.",
                     "left"       : "Default `30`",
                     "name"       : "--window-minutes",
                     "positional" : false,

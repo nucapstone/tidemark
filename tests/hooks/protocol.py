@@ -281,6 +281,34 @@ def test_reply_returns_nothing_for_an_empty_verdict():
 
 
 @mark.parametrize(
+    ("built", "expected"),
+    [
+        param(
+            Verdict.detailed("disk", "It runs low."),
+            Verdict(advice=("disk",), details={"disk": "It runs low."}),
+            id = "detailed"
+        ),
+        param(
+            Verdict.naming("skipped", ["`a`", "`b`"], "Open:"),
+            Verdict(advice=("skipped",), details={"skipped": "Open: `a`, `b`."}),
+            id = "naming"
+        ),
+        param(Verdict.naming("skipped", [], "Open:"), Verdict(), id="naming-none")
+    ]
+)
+def test_one_advisory_carries_its_details_under_its_own_key(
+    built    : Verdict,
+    expected : Verdict
+):
+    """
+    Pins that a verdict carrying one advisory, built by `detailed` or by
+    `naming`, files its details under that advisory's key, and that `naming`
+    builds an empty verdict where it names nothing.
+    """
+    assert (built, built.details) == (expected, expected.details)
+
+
+@mark.parametrize(
     ("rows", "stamp"),
     [
         param("| Written | 2026-10-16T12:00:00Z |", "2026-10-16T12:00:00Z", id="a-row"),

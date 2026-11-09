@@ -41,7 +41,7 @@ function marked(trace: found.Trace, at: number, y: (value: number) => number, ed
     : <circle class={past ? PARTS.level() : heading.point} cx={svg.fmt(at)} cy={svg.fmt(middle)} r={2.5} />
   return [
     past
-      ? <text class={LOOK.note()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
+      ? <text class={LOOK.label()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
           {`${(trace.residual / 100).toFixed(1)} m`}
         </text>
       : <path class={heading.bar} d={svg.plumb(at, y(found.clipped(trace.residual - trace.uncertainty)), y(found.clipped(trace.residual + trace.uncertainty)))} />,
@@ -66,13 +66,13 @@ function plate(crossing: found.Crossing, width: number): VNode {
   return (
     <svg aria-label='SWOT less the gauge on NAVD 88 at every gauge one pass crossed' role='img' viewBox={`0 0 ${width} ${FRAME.tall}`}>
       {gridded(grid, y, FRAME.left, width - FRAME.right)}
-      <text class={LOOK.note()} x={4} y={FRAME.top - 12}>cm</text>
+      <text class={LOOK.label()} x={4} y={FRAME.top - 12}>cm</text>
       <path class={HEADED[crossing.heading].run} d={svg.level(y(found.clipped(middle)), FRAME.left, width - FRAME.right)} />
       <path class={PARTS.bias()} d={svg.level(y(found.BIAS), FRAME.left, width - FRAME.right)} />
       {traces.flatMap((trace, index) => [
         <g data-part='gauge'>{marked(trace, x(index), y, [FRAME.top, bottom])}</g>,
         <text
-          class={LOOK.note()}
+          class={LOOK.label()}
           text-anchor='end'
           transform={`rotate(-40 ${svg.fmt(x(index))} ${bottom + 14})`}
           x={svg.fmt(x(index))}

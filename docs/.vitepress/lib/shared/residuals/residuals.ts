@@ -51,17 +51,18 @@ export interface Scale {
 /**
  * The numbers that lay the figure out at one of its layouts, a plate `width`
  * pixels wide, the column's own width, with the gauge names `inset` pixels in
- * from its edge and the plot between the `left` pixels and the `right`, where
- * the pass counts sit `gap` pixels off it, each section's heading `heading`
- * pixels tall and each row `row` pixels tall beneath the `top` pixels the
- * goal's label takes, its name's baseline `named` pixels down it and its plot
- * `middle` pixels down it. Where `stacked` is true, each name sits on a line
- * of its own above its plot, with the words beside it on a line `worded`
- * pixels lower that adds as much to the row, and otherwise beside its plot. A
- * median is a point of radius `point`, an uncertain anchor's offset a bracket
- * `bracket` pixels tall, and a median or an offset's end past the axis an
- * arrow `arrow.long` pixels long reaching `arrow.half` either side of its
- * row's middle.
+ * from its left edge and the pass counts ending as far in from its right, the
+ * plot between the `left` pixels and the `right`, and the words beside a name
+ * `gap` pixels off the plot where the name sits beside it, each section's
+ * heading `heading` pixels tall and each row `row` pixels tall beneath the
+ * `top` pixels the goal's label takes, its name's baseline `named` pixels
+ * down it and its plot `middle` pixels down it. Where `stacked` is true, each
+ * name sits on a line of its own above its plot, with the words beside it on
+ * a line `worded` pixels lower that adds as much to the row, and otherwise
+ * beside its plot. A median is a point of radius `point`, an uncertain
+ * anchor's offset a bracket `bracket` pixels tall, and a median or an offset's
+ * end past the axis an arrow `arrow.long` pixels long reaching `arrow.half`
+ * either side of its row's middle.
  */
 export interface Tuning {
   readonly arrow   : { half: number, long: number }

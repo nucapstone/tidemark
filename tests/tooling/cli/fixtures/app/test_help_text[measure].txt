@@ -37,7 +37,11 @@ read after it.
 │            exits 1 where anything differs. Where the store lacks a recorded  │
 │            part or range or holds it under another SHA-256, it prints a      │
 │            failure line naming each and exits 1 before computing anything.   │
-│            [default: False]                                                  │
+│            Where the release parts.json records for the departures has       │
+│            published and the record its tag holds names other parts, it      │
+│            prints a failure line naming that release and exits 1 before      │
+│            computing anything, so the check mise run gha:attach runs fails   │
+│            before the release rolls rather than after it. [default: False]   │
 │ --verbose  Print the log lines the analysis steps write to standard error.   │
 │            [default: False]                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
