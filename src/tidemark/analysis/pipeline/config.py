@@ -514,9 +514,9 @@ class PipelineConfig(
     min_passes: Annotated[int, Field(ge=2)] = 4
     """
     The fewest passes a row of the findings tables rests on, each holding
-    at least `min_samples` samples, 4 by default, the fewest passes any gauge
-    held in the project's comparison of the High Rate pixel cloud with Level
-    2 and Level 3 Unsmoothed.
+    at least `min_samples` samples at one gauge, 4 by default, the fewest
+    passes any gauge held in the project's comparison of the High Rate pixel
+    cloud with Level 2 and Level 3 Unsmoothed.
     """
 
     min_samples: Annotated[int, Field(ge=2)] = 5
