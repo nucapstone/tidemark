@@ -40,7 +40,7 @@ Dr. Baranes rated each low-cost gauge in three tiers from memory, since no recor
 
 | **Rating** | **Gauges** | **In the Fit** |
 |---|---|---|
-| High quality | *Fore River, Chebeague Island (rated very high, with a long gap during construction on its pier), Boothbay Harbor, the Damariscotta River (from Oct 28), Port Clyde (with a gap after a boat struck it, rated high again once it returns), Bucksport, Jordan's Pier, Jonesport, both Machias sensors, Kennebunkport, and Fort Popham and the Apprenticeshop, each surveyed from a base station on a benchmark* | Yes |
+| High quality | *Fore River, Chebeague Island (rated very high, with a long gap during construction on its pier), Boothbay Harbor, the Damariscotta River (from Oct 28), Port Clyde (with a gap after a boat struck it, rated high again once it returns), Bucksport, Jordan's Pier, Jonesport, both Machias sensors, Kennebunkport, Fort Popham, and the Apprenticeshop (the last two surveyed from a base station on a benchmark)* | Yes |
 | Lower quality | *York and the Maine Maritime Museum, each surveyed with a lower grade technique, and Stonington Harbor and Rockland Public Landing, each surveyed through a real-time network, which the lab believes but has not confirmed for Rockland Public Landing* | Yes |
 | Not trusted | *Scarborough, for its data, the GMRI Pier, and Back River Bridge and Bowdoinham, which sit too far up their rivers* | No |
 | Pending | *Lindsey Brook in Rockland, which she has not rated yet* | Once she rates it |
