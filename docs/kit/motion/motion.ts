@@ -62,12 +62,14 @@ export const PAUSED = 'data-paused'
  * Whether the site's moving drawings hold where they stand, which every
  * drawing and the switch in the bar share. The reader's own choice decides it
  * once they have made one, kept in the browser so it holds from page to page,
- * and their system's reduced-motion setting decides it until then. The page's
- * root carries `PAUSED` while the drawings hold.
+ * and their system's reduced-motion setting decides it until then. The choice
+ * is read once the first component asking for it mounts, and until then the
+ * reduced-motion setting decides. The page's root carries `PAUSED` while the
+ * drawings hold.
  */
 export const useMotion = createGlobalState((): Motion => {
   const motion = usePreferredReducedMotion()
-  const choice = useLocalStorage<Choice | null>(MOTION_KEY, null)
+  const choice = useLocalStorage<Choice | null>(MOTION_KEY, null, { initOnMounted: true })
   const paused = computed(() => choice.value ? choice.value === 'paused' : motion.value === 'reduce')
   watch(paused, held => defaultDocument?.documentElement.toggleAttribute(PAUSED, held), { immediate: true })
   return {

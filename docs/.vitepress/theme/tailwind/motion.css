@@ -174,7 +174,8 @@
    carries after a setting settles. A cell fades as the reach ring passes it, as the shore's front
    reaches it, or as the clipping drops it, letting its edge go, so faded neighbors never overlap
    into a brighter grid. A bead flies between its cell and its centimeter's bin, glides at once to a
-   new place in the bins, and falls out of its bin in the accent once the clipping drops it. */
+   new place in the bins, and falls out of its bin in the accent once the clipping drops it, taking
+   no pointer, so a bead waiting unseen on its cell leaves a press to the drawing beneath it. */
 @utility pass-cell {
   @apply fill-toronto-shown stroke-toronto-shown stroke-1;
 
@@ -194,7 +195,7 @@
 }
 
 @utility pass-bead {
-  @apply fill-toronto-shown;
+  @apply pointer-events-none fill-toronto-shown;
 
   &:is([data-state='cell'], [data-state='out']) { opacity: var(--tm-opacity-0); }
 

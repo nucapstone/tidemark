@@ -360,7 +360,8 @@
   }
 }
 
-/* A step's box on the page's ground, and the name inside it, set in the numerals' face. */
+/* A step's box on the page's ground, and the name inside it, centered and set in capitals in the
+   numerals' face. */
 @utility tr-dag-box {
   fill         : var(--tm-page);
   stroke       : var(--tm-rule);
@@ -371,6 +372,8 @@
   @apply font-numerals;
   fill              : var(--tm-ink);
   dominant-baseline : central;
+  text-anchor       : middle;
+  text-transform    : uppercase;
 }
 
 /* An edge, drawn round from the hue of the step it leaves into the hue of the step it reaches, and

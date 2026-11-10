@@ -14,7 +14,7 @@ const LABELS: Readonly<Record<Side, string>> = { from: 'Reads', into: 'Read by' 
  * steps it reads light, closing on a tag washed in the card's hue, the step's
  * sentence beneath with its code set as code, and a well naming the steps it
  * reads and the steps reading it, each row ringed in its side's hue, its names
- * on chips washed in the same hue, closing on how many steps lie that way.
+ * on chips washed in the same hue, closing on how many chips the row holds.
  */
 const PARTS = tv({
   slots: {
@@ -39,15 +39,14 @@ const PARTS = tv({
     tag    : 'ml-auto rounded-4 elevated-hue/22 px-6.4 py-0.8 caps'
   }
 })
-const TOWARD: Readonly<Record<Side, string>> = { from: 'above', into: 'below' }
 const SLOTS = PARTS()
 
 /**
- * How many steps lie the given way from the held one, after the glyph of a step
+ * How many steps the held one reads or is read by, after the glyph of a step
  * and its edge, the count spelled out for a screen reader.
  */
 function counted(side: Side, count: number): VNode {
-  const said = `${count} ${count === 1 ? 'step' : 'steps'} ${TOWARD[side]}`
+  const said = `${LABELS[side]} ${count} ${count === 1 ? 'step' : 'steps'}`
   return (
     <span class={SLOTS.count()} title={said}>
       <span>{edge(side)}</span>
@@ -80,14 +79,14 @@ const edge = (side: Side): VNode => side === 'from'
 /**
  * One row of the card's well, ringed in its side's hue, naming each step that
  * way on the rounded tile a code token takes, tinted in the same hue, and
- * closing on how many steps lie that way in all.
+ * closing on how many it names.
  */
-const linked = (side: Side, names: readonly string[], count: number): VNode => (
+const linked = (side: Side, names: readonly string[]): VNode => (
   <div class={SLOTS.link()} data-side={side} style={{ '--tm-hue': analysis.ink(side) }}>
     <i class={SLOTS.ring()} />
     <span class={SLOTS.label()} style={{ color: analysis.word(side) }}>{LABELS[side]}</span>
     <span class={SLOTS.names()}>{names.map(name => <span class={SLOTS.chip()}>{name}</span>)}</span>
-    {counted(side, count)}
+    {counted(side, names.length)}
   </div>
 )
 
@@ -117,19 +116,19 @@ export const hued = (step: analysis.Step): Record<string, string> => ({
  * closes on a tag naming its kind, each in the color the step's words take.
  * The step's own sentence follows with its code set as code, and the well
  * names the steps it reads and the steps that read it, each row closing on
- * how many steps lie that way.
+ * how many it names.
  *
  * Args:
  *   step : The step the reader holds.
- *   plan : The laid-out graph, which the layers and both counts read.
+ *   plan : The laid-out graph, which the layers and the readers read.
  *   card : The card the step opens in, which seats and names the panel.
  */
 export function stepCard(step: analysis.Step, plan: analysis.Laid, card: Card<analysis.Step>): VNode {
   const readBy = analysis.readers(step.name, plan.steps)
   const word   = { color: analysis.word(analysis.markOf(step)) }
   const rows   = [
-    step.reads.length > 0 ? linked('from', step.reads, analysis.above(step.name, plan.steps).size - 1) : null,
-    readBy.length > 0 ? linked('into', readBy, analysis.below(step.name, plan.steps).size - 1) : null
+    step.reads.length > 0 ? linked('from', step.reads) : null,
+    readBy.length > 0 ? linked('into', readBy) : null
   ].filter(row => row !== null)
 
   return (
