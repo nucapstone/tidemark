@@ -1,7 +1,7 @@
 import { Reach, WORDS, everyValue, markKey } from '@tidemark/kit/chrome'
 import { Choice }                           from '@tidemark/kit/controls'
 import * as svg                             from '@tidemark/kit/drawing'
-import { type VNode, computed, defineComponent, ref } from 'vue'
+import { type VNode, computed, defineComponent, ref, watch } from 'vue'
 
 import * as spreads from '../../../lib/shared/findings/spreads.ts'
 import { LOOK }     from '../../shared/drawn.tsx'
@@ -15,6 +15,18 @@ interface Reached {
   condition : spreads.Condition
   index     : number
 }
+
+/**
+ * Every bin a reader has reached, by its condition and its place among that
+ * condition's bins.
+ */
+const HELD = Object.fromEntries(spreads.CONDITIONS.map(condition => [condition, [] as Reached[]])) as Record<spreads.Condition, Reached[]>
+
+/**
+ * The one record of the bin at `index` among the bins of `condition`, made
+ * the first time a reader reaches it and read back on every reach after.
+ */
+const reachedOf = (condition: spreads.Condition, index: number): Reached => (HELD[condition][index] ??= { condition, index })
 
 /**
  * Where one condition's panel lays its bins out for `product`, each bin's
@@ -205,18 +217,19 @@ export const SpreadPanels = defineComponent({
     const reach   = new Reach<Reached | null>(ref(null))
     const product = computed(() => spreads.PRODUCTS.find(each => each.key === chosen.value)!)
     const laid    = computed(() => Object.fromEntries(spreads.CONDITIONS.map(condition => [condition, laidOut(chosen.value, condition)])) as Record<spreads.Condition, Laid>)
+    watch(chosen, () => { reach.picked.value = reach.pointing.value = null })
     const scrubOf = (condition: spreads.Condition): Scrub => new Scrub(
       computed({
         get : () => reach.picked.value?.condition === condition ? reach.picked.value.index : 0,
-        set : index => { reach.picked.value = { condition, index } }
+        set : index => { reach.picked.value = reachedOf(condition, index) }
       }),
       {
-        hold      : index => { reach.hold({ condition, index }) },
+        hold      : index => { reach.hold(reachedOf(condition, index)) },
         label     : `The bin of ${spreads.AXES[condition].title.toLowerCase()} the figure reads out, stepped with the arrow keys`,
         marks     : computed(() => SERIES.flatMap(({ corrected }) =>
           laid.value[condition].points(corrected).map(([index, , point]) => [index, point] as const))),
         release   : reach.release,
-        valueText : index => readout(product.value, { condition, index })
+        valueText : index => readout(product.value, reachedOf(condition, index))
       }
     )
     const scrubs  = Object.fromEntries(spreads.CONDITIONS.map(condition => [condition, scrubOf(condition)])) as Record<spreads.Condition, Scrub>

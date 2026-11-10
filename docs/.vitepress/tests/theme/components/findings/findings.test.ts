@@ -12,14 +12,6 @@ import { optionsIn, pick, pickedIn, stepOn } from '../../../common/harness/contr
 import { pointingAt, test }        from '../../../common/harness/mounting.ts'
 
 /**
- * The pass at `passes` whose residual sits nearest their median.
- */
-function nearestOf(passes: readonly found.Trace[]): found.Trace {
-  const middle = found.median(passes.map(trace => trace.residual))
-  return passes.toSorted((a, b) => Math.abs(a.residual - middle) - Math.abs(b.residual - middle))[0]!
-}
-
-/**
  * How many points the spread figure draws for `product`, one for each bin of
  * each series holding a spread above zero.
  */
@@ -55,7 +47,7 @@ describe('one gauge pass by pass', () => {
   test('traces the pass nearest the offset until a reader picks another, then that one', async () => {
     const widget = mount(GaugeTraces)
     const passes = found.tracesAt('NWLON_8418150')
-    const near   = nearestOf(passes)
+    const near   = passes[found.middleOf(passes)]!
     expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(near))
     await stepOn(widget.findAll('[role=slider]')[1]!, 'Home')
     expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(passes[0]!))
@@ -167,5 +159,18 @@ describe('the spread by condition', () => {
     expect(widget.findAll('[data-part=bin]')).toHaveLength(counted(spreads.PRODUCTS[0]!.key))
     await pick(optionsIn(widget)[1]!)
     expect(widget.findAll('[data-part=bin]')).toHaveLength(counted(spreads.PRODUCTS[1]!.key))
+  })
+
+  test('lets the bin reached go when a reader picks a product with fewer bins', async () => {
+    const keys      = spreads.PRODUCTS.map(product => product.key)
+    const fewer     = (key: string, condition: spreads.Condition): boolean =>
+      spreads.binsOf(key, condition).length < spreads.binsOf(keys[0]!, condition).length
+    const condition = spreads.CONDITIONS.find(each => keys.some(key => fewer(key, each)))!
+    const widget    = mount(SpreadPanels)
+    await stepOn(widget.findAll('[data-part=panel]')[spreads.CONDITIONS.indexOf(condition)]!, 'End')
+    expect(widget.findAll('[data-part=reached]').length).toBeGreaterThan(0)
+    await pick(optionsIn(widget)[keys.findIndex(key => fewer(key, condition))]!)
+    expect(widget.findAll('[data-part=reached]')).toHaveLength(0)
+    expect(widget.find('[data-part=readout]').text()).toMatch(/^Point at a panel/u)
   })
 })
