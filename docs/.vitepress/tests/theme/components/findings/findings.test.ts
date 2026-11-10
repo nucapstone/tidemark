@@ -8,8 +8,8 @@ import * as found                  from '../../../../lib/shared/findings/traces.
 import { PassAcross }              from '../../../../theme/components/findings/crossing.tsx'
 import { GaugeTraces }             from '../../../../theme/components/findings/gauge.tsx'
 import { SpreadPanels }            from '../../../../theme/components/findings/spreads.tsx'
-import { optionsIn, pick, pickedIn } from '../../../common/harness/controls.ts'
-import { test }                    from '../../../common/harness/mounting.ts'
+import { optionsIn, pick, pickedIn, stepOn } from '../../../common/harness/controls.ts'
+import { pointingAt, test }        from '../../../common/harness/mounting.ts'
 
 /**
  * The pass at `passes` whose residual sits nearest their median.
@@ -27,6 +27,13 @@ const counted = (product: string): number => spreads.CONDITIONS
   .flatMap(condition => spreads.binsOf(product, condition))
   .flatMap(bin => [bin.applied?.mad ?? 0, bin.leftOut?.mad ?? 0])
   .filter(mad => mad > 0).length
+
+/**
+ * Where the ring around the pass a figure reaches stands in each of its
+ * charts, by the across of its middle.
+ */
+const ringsIn = (widget: VueWrapper): string[] =>
+  widget.findAll('svg[role=slider] circle.stroke-2').map(ring => ring.attributes('cx')!)
 
 /**
  * Picks `key` on the menu at `index` of `widget`, as a reader choosing a row.
@@ -50,12 +57,40 @@ describe('one gauge pass by pass', () => {
     const passes = found.tracesAt('NWLON_8418150')
     const near   = nearestOf(passes)
     expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(near))
-    await widget.findAll('[data-part=residual]')[0]!.trigger('click')
+    await stepOn(widget.findAll('[role=slider]')[1]!, 'Home')
     expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(passes[0]!))
     await chose(widget, 1, found.keyOf(passes.at(-1)!))
     expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(passes.at(-1)!))
   })
 
+})
+
+describe('reaching a pass on either chart', () => {
+  test('steps from pass to pass with the arrow keys on either chart, ringing the same pass on both', async () => {
+    const widget = mount(GaugeTraces)
+    const passes = found.tracesAt('NWLON_8418150')
+    const [levels, residuals] = widget.findAll('[role=slider]')
+    await stepOn(levels!, 'Home')
+    await stepOn(residuals!, 'ArrowRight')
+    expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(passes[1]!))
+    expect(residuals!.attributes('aria-valuetext')).toBe(found.passNamed(passes[1]!))
+    const rings = ringsIn(widget)
+    expect(rings).toHaveLength(2)
+    expect(rings[0]).toBe(rings[1])
+  })
+
+  test('reaches the pass nearest the pointer anywhere in the plot, ringed on both charts', async () => {
+    const widget = mount(GaugeTraces)
+    const passes = found.tracesAt('NWLON_8418150')
+    const last   = widget.findAll('[data-part=residual]').at(-1)!.find('circle')
+    await pointingAt(widget.findAll('[role=slider]')[1]!.element, [Number(last.attributes('cx')) + 3, Number(last.attributes('cy')) - 3])
+    expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(passes.at(-1)!))
+    expect(new Set(ringsIn(widget))).toStrictEqual(new Set([last.attributes('cx')]))
+  })
+
+})
+
+describe('another gauge', () => {
   test('draws the gauge a reader picks and stacks every one of its passes inside the strip’s reach', async () => {
     const widget  = mount(GaugeTraces)
     const station = found.STATIONS_TRACED.find(each => each !== 'NWLON_8418150')!
@@ -104,6 +139,27 @@ describe('the spread by condition', () => {
     expect(pickedIn(widget).text()).toBe('Level 3 Unsmoothed')
     expect(widget.findAll('[data-part=panel]')).toHaveLength(spreads.CONDITIONS.length)
     expect(widget.findAll('[data-part=pooled]')).toHaveLength(2 * spreads.CONDITIONS.length)
+  })
+
+  test('reads out the bin a reader steps to, ringed in its panel, with its spread across every panel', async () => {
+    const widget = mount(SpreadPanels)
+    const panels = widget.findAll('[data-part=panel]')
+    expect(widget.findAll('[data-part=reached]')).toHaveLength(0)
+    await stepOn(panels[1]!, 'ArrowRight')
+    const bin = spreads.binsOf(spreads.PRODUCTS[0]!.key, 'coast')[1]!
+    expect(widget.find('[data-part=readout]').text()).toContain(spreads.binNamed('coast', bin.bin))
+    expect(panels[1]!.findAll('[data-part=reached]').length).toBeGreaterThan(0)
+    expect(panels[0]!.findAll('[data-part=reached]')).toHaveLength(0)
+    expect(widget.findAll('[data-part=guide]').length).toBeGreaterThan(1)
+  })
+
+  test('reaches the bin nearest the pointer in any panel', async () => {
+    const widget = mount(SpreadPanels)
+    const panel  = widget.findAll('[data-part=panel]')[0]!
+    const first  = panel.findAll('[data-part=bin]')[0]!
+    await pointingAt(panel.element, [Number(first.attributes('cx')), Number(first.attributes('cy'))])
+    const bin = spreads.binsOf(spreads.PRODUCTS[0]!.key, 'cross_track')[0]!
+    expect(widget.find('[data-part=readout]').text()).toContain(spreads.binNamed('cross_track', bin.bin))
   })
 
   test('draws a point for every bin of both series, and the next product’s on a pick', async () => {

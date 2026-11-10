@@ -1,11 +1,25 @@
-import { type Named } from '@tidemark/kit/chrome'
-import * as svg       from '@tidemark/kit/drawing'
-import { ticks }      from 'd3-array'
-import { tv }         from 'tailwind-variants/lite'
-import type { VNode } from 'vue'
+import { type Named }   from '@tidemark/kit/chrome'
+import { Grip }         from '@tidemark/kit/controls'
+import * as svg         from '@tidemark/kit/drawing'
+import { least, ticks } from 'd3-array'
+import { tv }           from 'tailwind-variants/lite'
+import { type ComputedRef, type Ref, type VNode, ref } from 'vue'
 
-import * as found from '../../../lib/shared/findings/traces.ts'
-import { LOOK }   from '../../shared/drawn.tsx'
+import * as found          from '../../../lib/shared/findings/traces.ts'
+import { LOOK, inDrawing } from '../../shared/drawn.tsx'
+
+/**
+ * What a scrubbed plot reads: the marks it draws, each under the index of
+ * the item it stands for, the words a screen reader names the plot and each
+ * item by, and what a pointer reaching an item and leaving the plot do.
+ */
+interface Scrubbing {
+  hold      : (index: number) => void
+  label     : string
+  marks     : ComputedRef<readonly (readonly [number, svg.Point])[]>
+  release   : () => void
+  valueText : (index: number) => string
+}
 
 /**
  * The parts the findings figures share, each pass drawn in the hue of the way
@@ -22,6 +36,7 @@ export const PARTS = tv({
     controls : 'flex flex-wrap items-center justify-between gap-x-14 gap-y-8',
     corner   : 'fill-ink font-numerals text-11',
     grid     : 'pen-grid',
+    guide    : 'pen-ink stroke-1 dash-guide',
     heading  : 'fill-quiet caps',
     key      : 'static flex-row',
     leftOut  : 'fill-apricot-shown',
@@ -32,6 +47,8 @@ export const PARTS = tv({
     offset   : 'pen-apricot-shown stroke-1 dash-guide',
     panels   : 'grid grid-cols-2 gap-14 @max-600:grid-cols-1',
     picked   : 'pen-ink stroke-2',
+    plot     : 'cursor-crosshair outline-none focus-visible:focus-ring',
+    readout  : 'm-0 min-h-40 text-13/1.5 text-pretty text-quiet tabular-nums',
     receipt  : 'm-0 text-13/1.5 text-ink',
     south    : 'fill-ube-shown',
     southBar : 'pen-ube-shown stroke-1',
@@ -48,6 +65,97 @@ export const HEADED = {
   north : { bar: PARTS.northBar(), point: PARTS.north(), run: PARTS.northRun() },
   south : { bar: PARTS.southBar(), point: PARTS.south(), run: PARTS.southRun() }
 } as const
+
+/**
+ * One pass's mark at `value` on a plot, a point at `at` across with a bar of
+ * the height's own uncertainty, both in the hue of the way the satellite
+ * flew, a square where the gauge is an anchor, and a ring where the pass is
+ * `picked`. A plot holding its values inside a reach draws them through a `y`
+ * that clips them.
+ */
+export function passMark(
+  trace   : found.Trace,
+  value   : number,
+  at      : number,
+  y       : (value: number) => number,
+  { picked = false, square = false } = {}
+): VNode[] {
+  const heading = HEADED[found.headingOf(trace)]
+  const middle  = [at, y(value)] as const
+  return [
+    <path class={heading.bar} d={svg.plumb(at, y(value - trace.uncertainty), y(value + trace.uncertainty))} />,
+    pointAt(heading.point, middle, square),
+    ...picked ? [<circle class={PARTS.picked()} cx={svg.fmt(at)} cy={svg.fmt(middle[1])} r={5} />] : []
+  ]
+}
+
+/**
+ * A pass's point at `middle` in the class `point`, a square where the gauge is
+ * an anchor and a dot elsewhere.
+ */
+export const pointAt = (point: string, [x, y]: svg.Point, square: boolean): VNode => square
+  ? <rect class={point} height={5} width={5} x={svg.fmt(x - 2.5)} y={svg.fmt(y - 2.5)} />
+  : <circle class={point} cx={svg.fmt(x)} cy={svg.fmt(y)} r={2.5} />
+
+/**
+ * A plot a reader scrubs through a run of items, the item whose mark lies
+ * nearest the pointer anywhere in the plot reached as the pointer moves and
+ * picked on a press, a drag across the plot moving the pick with it, and the
+ * arrow keys stepping the pick from item to item while the plot holds the
+ * focus. The plot is the grip's slider and its track at once, so the whole
+ * drawing is the target a finger or a mouse reaches for.
+ *
+ * Args:
+ *   at        : The index of the item picked, which the grip writes back.
+ *   scrubbing : What the plot draws and does.
+ */
+export class Scrub {
+  readonly drawing = ref<SVGSVGElement>()
+  readonly grip    : Grip
+
+  readonly #scrubbing : Scrubbing
+
+  constructor(at: Ref<number>, scrubbing: Scrubbing) {
+    this.#scrubbing = scrubbing
+    this.grip       = new Grip(at, {
+      fromPointer : event => this.#nearest(event) ?? at.value,
+      label       : scrubbing.label,
+      get max() { return Math.max(0, ...scrubbing.marks.value.map(([index]) => index)) },
+      min         : 0,
+      pans        : true,
+      step        : 1,
+      valueText   : scrubbing.valueText
+    })
+  }
+
+  /**
+   * What the plot's drawing takes, the slider's attributes and the track's
+   * handlers beside a reach of the item nearest the pointer as it moves.
+   */
+  get plot(): Record<string, unknown> {
+    const [slider, track] = [this.grip.slider, this.grip.track]
+    return {
+      ...slider,
+      ...track,
+      class          : PARTS.plot(),
+      onPointerleave : this.#scrubbing.release,
+      onPointermove  : (event: PointerEvent) => {
+        track.onPointermove(event)
+        const index = this.#nearest(event)
+        if (index !== undefined) this.#scrubbing.hold(index)
+      },
+      ref : (element: Element | null) => {
+        slider.ref.value   = element as HTMLElement | null ?? undefined
+        this.drawing.value = element as SVGSVGElement | null ?? undefined
+      }
+    }
+  }
+
+  #nearest(event: PointerEvent): number | undefined {
+    const pointer = inDrawing(this.drawing.value, event)
+    return least(this.#scrubbing.marks.value, ([, point]) => svg.distance(point, pointer))?.[0]
+  }
+}
 
 /**
  * The scale placing a run of values down a plot `from` to `to` pixels down,

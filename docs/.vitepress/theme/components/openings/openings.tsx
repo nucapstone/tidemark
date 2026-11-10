@@ -42,7 +42,7 @@ const StationCatalog = defineAsyncComponent(async () =>
  * The gauge map, loaded only on the page that carries it, since it draws the
  * coastline every gauge stands on.
  */
-const CoastMap = defineAsyncComponent(async () => (await import('../gauges/map/coast-map.tsx')).CoastMap)
+const CoastMap = defineAsyncComponent(async () => (await import('../../shared/coast-map.tsx')).CoastMap)
 /**
  * The figure of a fresh clone, loaded only on the Data overview, since
  * it draws each instrument and wires every kind of data to its services.

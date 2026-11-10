@@ -61,6 +61,12 @@ describe('the crossings', () => {
     expect(found.OPENS.traces.length).toBe(Math.max(...found.CROSSINGS.map(crossing => crossing.traces.length)))
   })
 
+  it('takes the offset as the median residual and the middle pass as the one nearest it', () => {
+    const passes = [{ residual: 9 }, { residual: -2 }, { residual: 4 }, { residual: 5 }]
+    expect(found.offsetOf(passes)).toBe(4.5)
+    expect(found.middleOf(passes)).toBe(2)
+  })
+
   it('reads a pass as flying north or south from the heading the trace carries', () => {
     expect([found.headingOf({ northbound: true }), found.headingOf({ northbound: false })]).toStrictEqual(['north', 'south'])
   })

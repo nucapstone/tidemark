@@ -6,7 +6,7 @@ import { type VNode, computed, defineComponent, ref } from 'vue'
 import { GAUGES }          from '../../../lib/shared/residuals/residuals.ts'
 import * as found          from '../../../lib/shared/findings/traces.ts'
 import { LOOK, useColumn } from '../../shared/drawn.tsx'
-import { HEADED, PARTS, biased, gridded, scaled, sketched } from './parts.tsx'
+import { HEADED, PARTS, biased, gridded, passMark, pointAt, scaled, sketched } from './parts.tsx'
 
 /**
  * Where the plot sits inside the plate, in pixels from each edge, the plate's
@@ -17,15 +17,14 @@ const FRAME = { bottom: 120, left: 52, right: 14, tall: 340, top: 34 }
  * The gauges the comparison holds as anchors, which the figure draws as
  * squares.
  */
-const ANCHORS = new Set(GAUGES.filter(each => each.anchor).map(each => each.station))
+export const ANCHORS = new Set(GAUGES.filter(each => each.anchor).map(each => each.station))
 
 /**
  * The words naming a crossing in the menu, its day, its cycle and pass, the
  * way the satellite flew, and how many gauges it crossed.
  */
-const crossingNamed = (crossing: found.Crossing): string =>
-  `${crossing.time.slice(0, 10)}, cycle ${crossing.cycle}, pass ${crossing.pass}, ${crossing.heading}bound, `
-  + `${crossing.traces.length} ${crossing.traces.length === 1 ? 'gauge' : 'gauges'}`
+export const crossingNamed = (crossing: found.Crossing): string =>
+  `${found.namedPass(crossing)}, ${crossing.traces.length} ${crossing.traces.length === 1 ? 'gauge' : 'gauges'}`
 
 /**
  * One gauge on the crossing, a point with a bar of the height's own
@@ -33,19 +32,13 @@ const crossingNamed = (crossing: found.Crossing): string =>
  * value where its residual falls past `found.LIMIT` either side.
  */
 function marked(trace: found.Trace, at: number, y: (value: number) => number, edge: [number, number]): VNode[] {
-  const heading = HEADED[found.headingOf(trace)]
-  const past    = Math.abs(trace.residual) > found.LIMIT
-  const middle  = y(found.clipped(trace.residual))
-  const point   = ANCHORS.has(trace.station)
-    ? <rect class={past ? PARTS.level() : heading.point} height={5} width={5} x={svg.fmt(at - 2.5)} y={svg.fmt(middle - 2.5)} />
-    : <circle class={past ? PARTS.level() : heading.point} cx={svg.fmt(at)} cy={svg.fmt(middle)} r={2.5} />
+  const square = ANCHORS.has(trace.station)
+  if (Math.abs(trace.residual) <= found.LIMIT) return passMark(trace, trace.residual, at, value => y(found.clipped(value)), { square })
   return [
-    past
-      ? <text class={LOOK.label()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
-          {`${(trace.residual / 100).toFixed(1)} m`}
-        </text>
-      : <path class={heading.bar} d={svg.plumb(at, y(found.clipped(trace.residual - trace.uncertainty)), y(found.clipped(trace.residual + trace.uncertainty)))} />,
-    point
+    <text class={LOOK.label()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
+      {`${(trace.residual / 100).toFixed(1)} m`}
+    </text>,
+    pointAt(PARTS.level(), [at, y(found.clipped(trace.residual))], square)
   ]
 }
 
@@ -62,7 +55,7 @@ function plate(crossing: found.Crossing, width: number): VNode {
   const { grid, y } = scaled([...reached, 0, found.BIAS], FRAME.top, bottom)
   const x       = (index: number): number =>
     svg.lerp(FRAME.left + 20, width - FRAME.right - 20, traces.length === 1 ? 0.5 : index / (traces.length - 1))
-  const middle  = found.median(traces.map(trace => trace.residual))
+  const middle  = found.offsetOf(traces)
   return (
     <svg aria-label='SWOT less the gauge on NAVD 88 at every gauge one pass crossed' role='img' viewBox={`0 0 ${width} ${FRAME.tall}`}>
       {gridded(grid, y, FRAME.left, width - FRAME.right)}
@@ -88,7 +81,7 @@ function plate(crossing: found.Crossing, width: number): VNode {
 /**
  * The key to the figure's marks, each named once a reader reaches for it.
  */
-const keyed = (crossing: found.Crossing): VNode => markKey(PARTS.key(), [
+export const keyed = (crossing: found.Crossing): VNode => markKey(PARTS.key(), [
   { mark: sketched([<circle class={HEADED[crossing.heading].point} cx={10} cy={10} r={4} />]), name: 'A network gauge' },
   { mark: sketched([<rect class={HEADED[crossing.heading].point} height={8} width={8} x={6} y={6} />]), name: 'An agency anchor' },
   { mark: sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), name: `More than ${found.LIMIT / 100} m off` },
@@ -99,7 +92,7 @@ const keyed = (crossing: found.Crossing): VNode => markKey(PARTS.key(), [
 /**
  * The crossings the menu offers, gathered under the year each fell in.
  */
-const offered = (): Offering[] => [...Map.groupBy(found.CROSSINGS, crossing => crossing.time.slice(0, 4))]
+export const offered = (): Offering[] => [...Map.groupBy(found.CROSSINGS, crossing => crossing.time.slice(0, 4))]
   .map(([year, crossings]) => ({
     label   : year,
     options : crossings.map(crossing => ({ hue: '', key: crossing.key, label: crossingNamed(crossing), mark: '' }))
@@ -108,7 +101,7 @@ const offered = (): Offering[] => [...Map.groupBy(found.CROSSINGS, crossing => c
 /**
  * Every gauge on the crossing as a table, from south to north.
  */
-const table = (crossing: found.Crossing): VNode[] => [
+export const table = (crossing: found.Crossing): VNode[] => [
   <table>
     <thead>
       <tr>{['Gauge', 'Kind', 'SWOT less gauge', 'Uncertainty'].map(head => <th>{head}</th>)}</tr>

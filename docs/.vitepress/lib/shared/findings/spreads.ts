@@ -131,18 +131,20 @@ export function binsOf(product: string, condition: Condition): Bin[] {
 }
 
 /**
- * How a bin of `condition` reads under its axis, an interval of the
- * condition's unit, opening on `<` for one with no lower edge and on `≥` for
- * one with no upper edge.
+ * How a bin of `condition` reads, an interval of the condition's unit,
+ * opening on `<` for one with no lower edge and on `≥` for one with no upper
+ * edge, and naming the unit unless `bare`, as under an axis whose title
+ * names it.
  */
-export function binNamed(condition: Condition, bin: string): string {
+export function binNamed(condition: Condition, bin: string, { bare = false } = {}): string {
   const edges = edgesOf(bin)
   if (!edges) return bin
   const { per, unit } = UNITS[condition]
-  const said = (edge: string): string => String(Math.round(Number(edge) / per * 100) / 100)
-  if (edges.low === '-inf') return `<${said(edges.high!)} ${unit}`
-  if (edges.high === 'inf') return `≥${said(edges.low!)} ${unit}`
-  return `${said(edges.low!)}–${said(edges.high!)} ${unit}`
+  const said  = (edge: string): string => String(Math.round(Number(edge) / per * 100) / 100)
+  const named = (interval: string): string => bare ? interval : `${interval} ${unit}`
+  if (edges.low === '-inf') return named(`<${said(edges.high!)}`)
+  if (edges.high === 'inf') return named(`≥${said(edges.low!)}`)
+  return named(`${said(edges.low!)}–${said(edges.high!)}`)
 }
 
 /**

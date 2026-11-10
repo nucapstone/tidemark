@@ -1,5 +1,5 @@
 import * as svg from '@tidemark/kit/drawing'
-import { mean } from 'd3-array'
+import { leastIndex, mean, min } from 'd3-array'
 
 import shipped from '../../rendered/traces.json' with { type: 'json' }
 
@@ -150,7 +150,7 @@ export const CROSSINGS: readonly Crossing[] = [...Map.groupBy(TRACES, keyOf)]
     heading : headingOf(traces[0]!),
     key,
     pass    : traces[0]!.pass,
-    time    : traces.map(trace => trace.time).toSorted()[0]!,
+    time    : min(traces, trace => trace.time)!,
     traces  : traces.toSorted((a, b) => (LATITUDES.get(a.station) ?? 0) - (LATITUDES.get(b.station) ?? 0))
   }))
   .toSorted((a, b) => a.time.localeCompare(b.time))
@@ -160,6 +160,21 @@ export const CROSSINGS: readonly Crossing[] = [...Map.groupBy(TRACES, keyOf)]
  * latest of those where several cross as many.
  */
 export const OPENS = CROSSINGS.reduce((best, crossing) => crossing.traces.length >= best.traces.length ? crossing : best)
+
+/**
+ * The offset of `traces`, the median of their residuals.
+ */
+export const offsetOf = (traces: readonly Pick<Trace, 'residual'>[]): number => median(traces.map(trace => trace.residual))
+
+/**
+ * The index of the pass among `traces` whose residual sits nearest their
+ * median, the offset.
+ */
+export function middleOf(traces: readonly Pick<Trace, 'residual'>[]): number {
+  const offset = offsetOf(traces)
+  // `@types/d3-array` types the index as possibly undefined, which `leastIndex` never returns.
+  return leastIndex(traces, trace => Math.abs(trace.residual - offset))!
+}
 
 /**
  * The direction the satellite flew over the gauge on `trace`.
@@ -188,11 +203,17 @@ export function keyOf(trace: Pick<Trace, 'cycle' | 'pass'>): string {
 }
 
 /**
+ * The words naming a pass, its day, its cycle and pass, and the way the
+ * satellite flew.
+ */
+export const namedPass = ({ cycle, heading, pass, time }: Pick<Crossing, 'cycle' | 'heading' | 'pass' | 'time'>): string =>
+  `${time.slice(0, 10)}, cycle ${cycle}, pass ${pass}, ${heading}bound`
+
+/**
  * The words naming a pass at a gauge, its day, its cycle and pass, and the way
  * the satellite flew.
  */
-export const passNamed = (trace: Trace): string =>
-  `${trace.time.slice(0, 10)}, cycle ${trace.cycle}, pass ${trace.pass}, ${headingOf(trace)}bound`
+export const passNamed = (trace: Trace): string => namedPass({ ...trace, heading: headingOf(trace) })
 
 /**
  * The words the product a trace came from reads under.

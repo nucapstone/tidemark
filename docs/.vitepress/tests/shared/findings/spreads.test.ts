@@ -40,6 +40,10 @@ describe('the words and the axis the panels set', () => {
     expect(spreads.binNamed(condition, bin)).toBe(named)
   })
 
+  it('leaves the unit to the axis title under an axis', () => {
+    expect(spreads.binNamed('cross_track', '[10.0, 20.0)', { bare: true })).toBe('10–20')
+  })
+
   it('ticks a log axis on every step between its ends', () => {
     expect(spreads.ticksOf(3, 60)).toStrictEqual([5, 10, 20, 50])
   })
