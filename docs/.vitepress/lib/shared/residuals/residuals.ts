@@ -12,8 +12,9 @@ export type Axis = (typeof AXES)[number]
 /**
  * One gauge's summary of its residuals as `tidemark compare` ships it, the
  * median and the median absolute deviation in centimeters, the passes behind
- * them, the label the site names it by, and the uncertainty of its NAVD 88 offset in centimeters, empty where the
- * catalog measures no offset for the gauge.
+ * them, the label the site names it by, and the uncertainty of its NAVD 88
+ * offset in centimeters, empty where the catalog measures no offset for the
+ * gauge.
  */
 export interface Gauge {
   readonly anchor    : boolean

@@ -145,17 +145,17 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
     offset's uncertainty exceeds the median absolute deviation, whereas a
     target never is.
     """
-    pairs = paired_at([1.0, 2.0, 3.0], [0.10006, 0.20012, 0.60018])
+    pairs = paired_at([1.0, 2.0, 3.0], [-0.10006, 0.20012, 0.60018])
 
     assert steps.residuals(pairs, rated(Tier.HIGH), stationed(anchor, uncertainty)).row(
         0,
         named = True
     ) == {
         "anchor"        : anchor,
-        "bias"          : 0.3001,
-        "correlation"   : 0.9976,
-        "deviation"     : 0.2646,
-        "mad"           : 0.1001,
+        "bias"          : 0.2334,
+        "correlation"   : 0.9998,
+        "deviation"     : 0.3513,
+        "mad"           : 0.3002,
         "mean_absolute" : 0.3001,
         "median"        : 0.2001,
         "passes"        : 3,

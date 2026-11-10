@@ -109,8 +109,8 @@ def test_the_document_holds_every_gauge_in_centimeters(
         param("Hohonu_tide_Machias_ultrasonic", "Machias, ultrasonic", id="its twin"),
         param("brown_tide_ME_RLB", "Lindsey Brook, Rockland", id="Maine written out"),
         param(
-            "Hohonu_tide_Kennebunkport_ME_KBT",
-            "Kennebunkport",
+            "NWLON_8418150",
+            "Portland",
             id = "a place of its own"
         )
     ]
@@ -148,19 +148,38 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     """
     Asserts that the statistics table for the anchors, or for the targets,
     holds one row for each gauge of that kind in the order of its label,
-    each bias in centimeters to a tenth beside its pass count.
+    each difference in centimeters to a tenth and the correlation to a
+    thousandth beside its pass count, under the headers the page sets.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     gauges = sorted(
         (entry for entry in document["gauges"] if entry["anchor"] == anchor),
         key = itemgetter("label")
     )
-    biases = dict(comparison.residuals.select(KEY, "bias").iter_rows())
+    shown = comparison.residuals.select(
+        KEY,
+        "bias",
+        "deviation",
+        "rmsd",
+        "mean_absolute",
+        "median",
+        "mad",
+        "correlation"
+    )
+    cells = {
+        station: [
+            *(f"{value * 100:.1f}" for value in differences),
+            f"{correlation:.3f}"
+        ]
+        for station, *differences, correlation in shown.iter_rows()
+    }
 
-    assert table.headers[:3] == ["Gauge", "Passes", "Bias"]
-    assert [row[:3] for row in table.rows] == [
-        [entry["label"], str(entry["passes"]), f"{biases[entry[KEY]] * 100:.1f}"]
-        for entry in gauges
+    assert table.headers == [
+        "Gauge", "Passes", "Bias", "Standard Deviation", "RMSD",
+        "Mean Absolute", "Median", "MAD", "Correlation"
+    ]
+    assert table.rows == [
+        [entry["label"], str(entry["passes"]), *cells[entry[KEY]]] for entry in gauges
     ]
 
 
