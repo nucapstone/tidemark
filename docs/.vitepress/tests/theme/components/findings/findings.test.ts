@@ -55,6 +55,15 @@ describe('one gauge pass by pass', () => {
     expect(widget.find('[data-part=receipt] caption').text()).toContain(found.passNamed(passes.at(-1)!))
   })
 
+  test('sets each step of the traced pass in centimeters, its residual alone as the result', () => {
+    const widget = mount(GaugeTraces)
+    const passes = found.tracesAt('NWLON_8418150')
+    const steps  = found.stepsOf(passes[found.middleOf(passes)]!)
+    const rows   = widget.findAll('[data-part=receipt] tr')
+    expect(rows.map(row => row.findAll('td').at(-1)!.text())).toStrictEqual(steps.map(step => found.centimeters(step.value)))
+    expect(rows.at(-1)!.attributes('data-part')).toBe('result')
+    expect(rows.filter(row => row.attributes('data-part') === 'result')).toHaveLength(1)
+  })
 })
 
 describe('reaching a pass on either chart', () => {
@@ -120,7 +129,7 @@ describe('one pass across the gauges', () => {
     const crossing = found.CROSSINGS.find(each => each.traces.some(trace => trace.residual > found.LIMIT))!
     const widget   = mount(PassAcross)
     await chose(widget, 0, crossing.key)
-    const above    = widget.findAll('[data-part=past]').find(label => !label.text().startsWith('-'))!
+    const above    = widget.findAll('[data-part=past]').find(label => label.text().startsWith('+'))!
     expect(Number(above.attributes('y'))).toBeLessThan(34)
   })
 })

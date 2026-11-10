@@ -3,8 +3,9 @@ import { Choice }                           from '@tidemark/kit/controls'
 import * as svg                             from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref, watch } from 'vue'
 
-import * as spreads from '../../../lib/shared/findings/spreads.ts'
-import { LOOK }     from '../../shared/drawn.tsx'
+import { centimeters } from '../../../lib/shared/common/lengths.ts'
+import * as spreads    from '../../../lib/shared/findings/spreads.ts'
+import { LOOK }        from '../../shared/drawn.tsx'
 import { PARTS, Scrub, gridded, sketched } from './parts.tsx'
 
 /**
@@ -128,7 +129,7 @@ function panel(condition: spreads.Condition, laid: Laid, reached: Reached | null
         const all    = pooled[index]
         const points = laid.points(series.corrected)
         const lines  = [
-          all ? <path class={PARTS.bias()} d={svg.level(y(all.mad), FRAME.left, FRAME.wide - FRAME.right)} data-part='pooled' /> : null,
+          all ? <path class={PARTS.dotted()} d={svg.level(y(all.mad), FRAME.left, FRAME.wide - FRAME.right)} data-part='pooled' /> : null,
           points.length > 1 ? <path class={series.bar} d={svg.trail(points.map(([, , point]) => point))} fill='none' /> : null
         ]
         return lines.concat(points.flatMap(([at, spread, [left, up]]) => [
@@ -148,7 +149,7 @@ function panel(condition: spreads.Condition, laid: Laid, reached: Reached | null
 /**
  * A spread's median absolute deviation as the readout says it.
  */
-const madOf = (spread: spreads.Spread | undefined): string => spread ? `${spread.mad} cm` : 'none'
+const madOf = (spread: spreads.Spread | undefined): string => spread ? centimeters(spread.mad) : 'none'
 
 /**
  * What a bin a reader reaches reads out, its condition and bin, its spread
@@ -171,7 +172,7 @@ function readout(product: spreads.Product, reached: Reached | null): string {
 const keyed = (product: spreads.Product): VNode => markKey(PARTS.key(), [
   { mark: sketched([<circle class={PARTS.north()} cx={10} cy={10} r={4} />]), name: `${product.correction} applied` },
   { mark: sketched([<circle class={PARTS.leftOut()} cx={10} cy={10} r={4} />]), name: `${product.correction} left out` },
-  { mark: sketched([<path class={PARTS.bias()} d={svg.level(10, 2, 18)} />]), name: 'Every good sample pooled' }
+  { mark: sketched([<path class={PARTS.dotted()} d={svg.level(10, 2, 18)} />]), name: 'Every good sample pooled' }
 ])
 
 /**
@@ -189,8 +190,8 @@ const table = (product: string): VNode[] => [
           <tr>
             <td>{spreads.AXES[condition].title}</td>
             <td>{spreads.binNamed(condition, bin.bin)}</td>
-            <td>{bin.applied ? `${bin.applied.mad} cm` : ''}</td>
-            <td>{bin.leftOut ? `${bin.leftOut.mad} cm` : ''}</td>
+            <td>{bin.applied ? centimeters(bin.applied.mad) : ''}</td>
+            <td>{bin.leftOut ? centimeters(bin.leftOut.mad) : ''}</td>
             <td>{held?.samples.toLocaleString('en-US') ?? ''}</td>
             <td>{held?.passes ?? ''}</td>
             <td>{held?.gauges ?? ''}</td>

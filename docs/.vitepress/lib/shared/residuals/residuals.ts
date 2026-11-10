@@ -105,7 +105,7 @@ const TICKS = 2
 
 export const AXES = ['25', '100', '300', 'all'] as const
 /**
- * The reach the figure opens on, ±1 m.
+ * The reach the figure opens on, ±100 cm.
  */
 export const OPENS: Axis = '100'
 /**
@@ -165,14 +165,6 @@ export const kindOf = (gauge: Gauge): string =>
  */
 export const tallOf = (gauge: Gauge, tuning: Pick<Tuning, 'row' | 'stacked' | 'worded'>): number =>
   tuning.row + (tuning.stacked && besideOf(gauge) ? tuning.worded : 0)
-
-/**
- * A residual in centimeters as the axis reads it, in meters from 1 m.
- */
-export const spoken = (centimeters: number): string =>
-  Math.abs(centimeters) >= 100
-    ? `${(centimeters / 100).toFixed(Math.abs(centimeters) >= 1000 ? 0 : 1)} m`
-    : `${centimeters.toFixed(0)} cm`
 
 /**
  * The name the figure sets for a gauge, the place the catalog names it by

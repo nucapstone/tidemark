@@ -3,12 +3,12 @@ import { Menu, type Offering }              from '@tidemark/kit/controls'
 import * as svg                             from '@tidemark/kit/drawing'
 import { type ComputedRef, type VNode, computed, defineComponent, ref } from 'vue'
 
+import * as found                      from '../../../lib/shared/findings/traces.ts'
 import { keyMark }                     from '../../../lib/shared/gauges/map/pins.ts'
 import { STATIONS, huedOf, standingOf } from '../../../lib/shared/gauges/map/stations.ts'
-import * as found                      from '../../../lib/shared/findings/traces.ts'
 import { LOOK, useColumn }             from '../../shared/drawn.tsx'
 import { receipt, strip }              from './offset.tsx'
-import { HEADED, PARTS, Scrub, biased, gridded, passMark, scaled, sketched } from './parts.tsx'
+import { HEADED, PARTS, Scrub, anchorOffsetKey, gridded, passMark, scaled, sketched } from './parts.tsx'
 
 /**
  * Where a chart's plot sits inside its plate, in pixels from each edge, and
@@ -68,10 +68,10 @@ const levelScale = (traces: readonly found.Trace[]): ReturnType<typeof scaled> =
 
 /**
  * The scale placing a residual on the residuals chart, reaching each pass's
- * bar, zero, and the SWOT bias the anchors show.
+ * bar, zero, and the median anchor offset.
  */
 const residualScale = (traces: readonly found.Trace[]): ReturnType<typeof scaled> =>
-  scaled([...traces.flatMap(trace => [trace.residual - trace.uncertainty, trace.residual + trace.uncertainty]), 0, found.BIAS], FRAME.top, FRAME.residuals - FRAME.bottom)
+  scaled([...traces.flatMap(trace => [trace.residual - trace.uncertainty, trace.residual + trace.uncertainty]), 0, found.ANCHOR_OFFSET], FRAME.top, FRAME.residuals - FRAME.bottom)
 
 /**
  * The gauge's level and SWOT's height at each pass on NAVD 88, the level a
@@ -101,7 +101,7 @@ function levels(traces: readonly found.Trace[], width: number, shown: number, sc
  * SWOT less the gauge at each pass, a point with a bar of the height's own
  * uncertainty in the hue of the way the satellite flew, under a dashed line at
  * the median of each heading's passes and of every pass, the offset, and a
- * dotted line at the SWOT bias the anchors show, with the correlation of the
+ * dotted line at the median anchor offset, with the correlation of the
  * two across the passes in the corner.
  */
 function residuals(traces: readonly found.Trace[], width: number, shown: number, scrub: Scrub): VNode {
@@ -118,7 +118,7 @@ function residuals(traces: readonly found.Trace[], width: number, shown: number,
       {axes(grid, y, ticks, x, width, FRAME.residuals)}
       {medians}
       <path class={PARTS.offset()} d={across(found.offsetOf(traces))} data-part='offset' />
-      <path class={PARTS.bias()} d={across(found.BIAS)} data-part='bias' />
+      <path class={PARTS.dotted()} d={across(found.ANCHOR_OFFSET)} data-part='anchor-offset' />
       <text class={PARTS.corner()} data-part='correlation' text-anchor='end' x={width - FRAME.right} y={FRAME.top - 12}>
         {Number.isNaN(correlation) ? '' : `r = ${correlation.toFixed(3)}`}
       </text>
@@ -156,7 +156,7 @@ const keyed = (): VNode => markKey(PARTS.key(), [
   { mark: sketched([<circle class={PARTS.north()} cx={10} cy={10} r={4} />]), name: 'SWOT, northbound' },
   { mark: sketched([<circle class={PARTS.south()} cx={10} cy={10} r={4} />]), name: 'SWOT, southbound' },
   { mark: sketched([<path class={PARTS.offset()} d={svg.level(10, 2, 18)} />]), name: 'The offset, every pass’s median' },
-  biased()
+  anchorOffsetKey()
 ])
 
 /**
@@ -189,10 +189,10 @@ const table = (traces: readonly found.Trace[]): VNode[] => [
         <tr>
           <td>{found.passNamed(trace)}</td>
           <td>{found.productOf(trace)}</td>
-          <td>{`${trace.level.toFixed(1)} cm`}</td>
-          <td>{`${trace.height.toFixed(1)} cm`}</td>
-          <td>{found.signed(trace.residual)}</td>
-          <td>{`±${trace.uncertainty.toFixed(1)} cm`}</td>
+          <td>{found.centimeters(trace.level)}</td>
+          <td>{found.centimeters(trace.height)}</td>
+          <td>{found.centimeters(trace.residual, { signed: true })}</td>
+          <td>{`±${found.centimeters(trace.uncertainty)}`}</td>
         </tr>
       ))}
     </tbody>
@@ -264,7 +264,7 @@ export function traced(
 /**
  * One gauge pass by pass, picked from a menu, its level and SWOT's height on
  * NAVD 88 at each pass over SWOT less the gauge with the median of each
- * heading's passes, the offset, the SWOT bias the anchors show, and the
+ * heading's passes, the offset, the median anchor offset, and the
  * correlation, then one pass a reader picks traced from the ellipsoid to its
  * residual, over every residual stacked by value under the offset, with every
  * pass's numbers folded shut as a table.

@@ -1,4 +1,5 @@
 import * as svg              from '@tidemark/kit/drawing'
+import { centimeters }       from '../../common/lengths.ts'
 import * as spreads          from '../../findings/spreads.ts'
 import * as found            from '../../findings/traces.ts'
 import { type Drawing, rule } from '../frame/kit.ts'
@@ -21,7 +22,7 @@ export const traced: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
     svg.el('path', { 'd': svg.level(yOf(median), x, x + w), 'stroke': pen.solve, 'stroke-dasharray': '8 5', 'stroke-width': 2 }),
     ...traces.map((trace, index) =>
       svg.circle([xOf(times[index]!), yOf(trace.residual)], 3.6, { fill: trace.northbound ? pen.pass : pen.gauge })),
-    caps(`Offset ${found.signed(median)}`, [x, y + 30], pen.solve, { size: 13 }),
+    caps(`Offset ${centimeters(median, { signed: true })}`, [x, y + 30], pen.solve, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
     caps(`${traces.length} passes at ${found.namedOf(traces[0]!.station)}`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
@@ -29,17 +30,17 @@ export const traced: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
 
 /**
  * One Pass Across the Gauges as the pass crossing the most gauges, SWOT less
- * the gauge at each from south to north, under a dashed line at the bias the
- * anchors show.
+ * the gauge at each from south to north, under a dotted line at the median
+ * anchor offset.
  */
 export const crossing: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const traces = found.OPENS.traces
   const held   = traces.map(trace => found.clipped(trace.residual))
-  const [low, high] = [Math.min(...held, 0, found.BIAS) - 5, Math.max(...held, 0, found.BIAS) + 5]
+  const [low, high] = [Math.min(...held, 0, found.ANCHOR_OFFSET) - 5, Math.max(...held, 0, found.ANCHOR_OFFSET) + 5]
   const xOf    = (index: number): number => svg.lerp(x + 30, x + w - 30, traces.length === 1 ? 0.5 : index / (traces.length - 1))
   const yOf    = (value: number): number => svg.lerp(y + h - 50, y + 60, (value - low) / (high - low))
   return [
-    svg.el('path', { 'd': svg.level(yOf(found.BIAS), x, x + w), 'stroke': pen.quiet, 'stroke-dasharray': '2 4', 'stroke-width': 2 }),
+    svg.el('path', { 'd': svg.level(yOf(found.ANCHOR_OFFSET), x, x + w), 'stroke': pen.quiet, 'stroke-dasharray': '2 4', 'stroke-width': 2 }),
     ...held.map((value, index) => svg.circle([xOf(index), yOf(value)], 6, { fill: pen.pass })),
     caps(`Cycle ${found.OPENS.cycle}, pass ${found.OPENS.pass}`, [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),

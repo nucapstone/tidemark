@@ -41,8 +41,8 @@ describe('the statistics the figures read', () => {
     expect([found.correlationOf([1, 2, 3], [2, 4, 6]), found.correlationOf([1, 2, 3], [3, 2, 1])]).toStrictEqual([1, -1])
   })
 
-  it('reads the SWOT bias as the median offset of the anchors whose datum the comparison trusts', () => {
-    expect(found.BIAS).toBe(found.median(TRUSTED.map(gauge => gauge.median)))
+  it('reads the median anchor offset over the anchors whose datum the comparison trusts', () => {
+    expect(found.ANCHOR_OFFSET).toBe(found.median(TRUSTED.map(gauge => gauge.median)))
   })
 })
 
@@ -73,10 +73,6 @@ describe('the crossings', () => {
 })
 
 describe('the words the figures set', () => {
-  it('signs a length and keeps a tenth', () => {
-    expect([found.signed(3.25), found.signed(-75.76), found.signed(0)]).toStrictEqual(['+3.3 cm', '−75.8 cm', '0.0 cm'])
-  })
-
   it('names a gauge by its place, beside its sensor where two gauges share it', () => {
     const twins = GAUGES.filter(gauge => GAUGES.filter(other => other.name === gauge.name).length > 1)
     expect(found.namedOf('NWLON_8418150')).toBe('Portland')

@@ -95,12 +95,4 @@ describe('the residuals figure\'s words', () => {
   ])('names the words beside a gauge', (one, words) => {
     expect(residuals.besideOf(one)).toBe(words)
   })
-
-  it.each([
-    [4.4, '4 cm'],
-    [-150, '-1.5 m'],
-    [10_700, '107 m']
-  ])('reads %d centimeters as %s', (centimeters, said) => {
-    expect(residuals.spoken(centimeters)).toBe(said)
-  })
 })

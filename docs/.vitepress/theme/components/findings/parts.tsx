@@ -5,8 +5,9 @@ import { least, ticks } from 'd3-array'
 import { tv }           from 'tailwind-variants/lite'
 import { type ComputedRef, type Ref, type VNode, ref } from 'vue'
 
-import * as found          from '../../../lib/shared/findings/traces.ts'
-import { LOOK, inDrawing } from '../../shared/drawn.tsx'
+import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
+import * as found               from '../../../lib/shared/findings/traces.ts'
+import { LOOK, inDrawing }      from '../../shared/drawn.tsx'
 
 /**
  * What a scrubbed plot reads: the marks it draws, each under the index of
@@ -24,17 +25,19 @@ interface Scrubbing {
 /**
  * The parts the findings figures share, each pass drawn in the hue of the way
  * the satellite flew, Toronto northbound and Ube southbound, the gauge's level
- * a ring in the ink, the offset a dashed Apricot line, and the SWOT bias the
- * anchors show a dotted line in the quiet ink. A gauge past the crossing
- * figure's reach is a hollow mark at its edge, and the pass a reader picks is
- * ringed in the ink.
+ * a ring in the ink, the offset a dashed Apricot line, and the median anchor
+ * offset a dotted line in the quiet ink. A gauge past the crossing figure's
+ * reach is a hollow mark at its edge, and the pass a reader picks is ringed in
+ * the ink. The trace of one pass sets its caption flush with its rows, its
+ * values flush right on tabular numerals, and its result under a heavier rule
+ * in a heavier weight.
  */
 export const PARTS = tv({
   slots: {
     base     : 'grid gap-14',
-    bias     : 'pen-muted-shown stroke-1 dash-dotted',
     controls : 'flex flex-wrap items-center justify-between gap-x-14 gap-y-8',
     corner   : 'fill-ink font-numerals text-11',
+    dotted   : 'pen-muted-shown stroke-1 dash-dotted',
     grid     : 'pen-grid',
     guide    : 'pen-ink stroke-1 dash-guide',
     heading  : 'fill-quiet caps',
@@ -50,6 +53,9 @@ export const PARTS = tv({
     plot     : 'cursor-crosshair outline-none focus-visible:focus-ring',
     readout  : 'm-0 min-h-40 text-13/1.5 text-pretty text-quiet tabular-nums',
     receipt  : 'm-0 text-13/1.5 text-ink',
+    result   : 'border-t-2 border-t-ink font-600',
+    said     : 'caption-top text-left caps text-quiet',
+    value    : 'text-right whitespace-nowrap tabular-nums',
     south    : 'fill-ube-shown',
     southBar : 'pen-ube-shown stroke-1',
     southRun : 'pen-ube-shown stroke-1 dash-guide',
@@ -171,12 +177,13 @@ export function scaled(values: readonly number[], from: number, to: number): { g
 
 /**
  * The gridlines across a plot from `left` to `right` pixels, the zero line
- * apart from the rest, each value set at the plot's left edge.
+ * apart from the rest, each value set at the plot's left edge in centimeters
+ * with the minus sign.
  */
 export const gridded = (grid: readonly number[], y: (value: number) => number, left: number, right: number): VNode[] =>
   grid.flatMap(value => [
     <path class={value === 0 ? PARTS.zero() : PARTS.grid()} d={svg.level(y(value), left, right)} />,
-    <text class={LOOK.label()} text-anchor='end' x={left - 6} y={svg.fmt(y(value) + 4)}>{String(value)}</text>
+    <text class={LOOK.label()} text-anchor='end' x={left - 6} y={svg.fmt(y(value) + 4)}>{figure(value, { trimmed: true })}</text>
   ])
 
 /**
@@ -187,9 +194,9 @@ export const sketched = (drawing: VNode[]): VNode => (
 )
 
 /**
- * The key's entry for the dotted line at the SWOT bias the anchors show.
+ * The key's entry for the dotted line at the median anchor offset.
  */
-export const biased = (): Named => ({
-  mark : sketched([<path class={PARTS.bias()} d={svg.level(10, 2, 18)} />]),
-  name : `The SWOT bias at the anchors, ${found.signed(found.BIAS)}`
+export const anchorOffsetKey = (): Named => ({
+  mark : sketched([<path class={PARTS.dotted()} d={svg.level(10, 2, 18)} />]),
+  name : `The median anchor offset, ${centimeters(found.ANCHOR_OFFSET, { signed: true })}`
 })

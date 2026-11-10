@@ -1,4 +1,5 @@
 import * as svg                      from '@tidemark/kit/drawing'
+import { centimeters }              from '../../common/lengths.ts'
 import * as pairing                 from '../../pairing/pairing.ts'
 import * as residuals               from '../../residuals/residuals.ts'
 import { type Drawing, rule, swell } from '../frame/kit.ts'
@@ -78,13 +79,13 @@ export const pairs: Drawing = ([x, y, w, h], { ground, letters: { caps, said }, 
  * Each Gauge Against SWOT as every gauge's median residual a point on the line
  * of its median absolute deviation, filled where the lab rates the gauge high
  * and a ring otherwise, the anchors above the targets, against the goal's band
- * either side of zero on an axis reaching ±1 m.
+ * either side of zero on an axis reaching ±100 cm.
  */
 export const residualsOf: Drawing = ([x, y, w, h], { ground, letters: { caps }, pen }) => {
   const reach    = Number(residuals.OPENS)
   const [lo, hi] = [x + 24, x + w - 24]
-  const xOf      = (centimeters: number): number =>
-    svg.lerp(lo, hi, (svg.clamp(centimeters, -reach, reach) + reach) / (2 * reach))
+  const xOf      = (value: number): number =>
+    svg.lerp(lo, hi, (svg.clamp(value, -reach, reach) + reach) / (2 * reach))
   const sections = residuals.sectionsOf()
   const rows     = sections.reduce((sum, section) => sum + section.gauges.length + 1, 0)
   const tall     = (h - 70) / rows
@@ -110,7 +111,7 @@ export const residualsOf: Drawing = ([x, y, w, h], { ground, letters: { caps }, 
     svg.el('path', { 'd': svg.plumb(xOf(0), y + 30, y + h - 20), 'stroke': pen.quiet, 'stroke-width': 1 }),
     caps(`±${residuals.GOAL} cm goal`, [(from + to) / 2, y + 20], pen.gauge, { anchor: 'middle', size: 13 }),
     ...marks,
-    caps(`−${residuals.spoken(reach)}`, [lo, y + h], pen.quiet, { size: 13 }),
-    caps(`+${residuals.spoken(reach)}`, [hi, y + h], pen.quiet, { anchor: 'end', size: 13 })
+    caps(centimeters(-reach, { trimmed: true }), [lo, y + h], pen.quiet, { size: 13 }),
+    caps(centimeters(reach, { signed: true, trimmed: true }), [hi, y + h], pen.quiet, { anchor: 'end', size: 13 })
   ].join('')
 }

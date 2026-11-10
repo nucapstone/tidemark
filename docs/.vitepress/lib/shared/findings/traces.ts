@@ -3,12 +3,13 @@ import { leastIndex, mean, min } from 'd3-array'
 
 import shipped from '../../rendered/traces.json' with { type: 'json' }
 
+import { centimeters }       from '../common/lengths.ts'
 import { LEVELS }            from '../command/sentences.ts'
 import { STATIONS, namesOf } from '../gauges/map/stations.ts'
 import { deviation, median } from '../heights/statistics.ts'
 import { GAUGES }            from '../residuals/residuals.ts'
 
-export { median }
+export { centimeters, median }
 
 /**
  * The direction the satellite flew over a gauge, which colors each pass in the
@@ -90,7 +91,7 @@ export const LIMIT = 100
  * A residual held inside `LIMIT` either side of zero, where the crossing
  * figure draws a gauge past it.
  */
-export const clipped = (centimeters: number): number => svg.clamp(centimeters, -LIMIT, LIMIT)
+export const clipped = (residual: number): number => svg.clamp(residual, -LIMIT, LIMIT)
 /**
  * Every pass at every gauge, ordered by gauge and then by instant, read from
  * the columns `Comparison.traced` writes.
@@ -121,11 +122,10 @@ export function spreadOf(values: readonly number[]): Spread {
 }
 
 /**
- * The SWOT bias the anchors show, the median over every anchor whose NAVD 88
- * offset the comparison trusts of that anchor's median residual, in
- * centimeters.
+ * The median anchor offset, the median over every anchor whose NAVD 88 offset
+ * the comparison trusts of that anchor's median residual, in centimeters.
  */
-export const BIAS = median(GAUGES.filter(gauge => gauge.anchor && !gauge.uncertain).map(gauge => gauge.median))
+export const ANCHOR_OFFSET = median(GAUGES.filter(gauge => gauge.anchor && !gauge.uncertain).map(gauge => gauge.median))
 
 /**
  * The Pearson correlation of `xs` with `ys`, and `NaN` where either holds no
@@ -219,12 +219,6 @@ export const passNamed = (trace: Trace): string => namedPass({ ...trace, heading
  * The words the product a trace came from reads under.
  */
 export const productOf = (trace: Pick<Trace, 'product'>): string => LEVELS[trace.product]?.name ?? trace.product
-
-/**
- * A length in centimeters with its sign, to a tenth.
- */
-export const signed = (centimeters: number): string =>
-  `${centimeters > 0 ? '+' : centimeters < 0 ? '−' : ''}${Math.abs(centimeters).toFixed(1)} cm`
 
 /**
  * Each step of `trace`'s height from the ellipsoid to its residual, in the

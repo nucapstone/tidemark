@@ -3,7 +3,7 @@ import type { VNode } from 'vue'
 
 import * as found          from '../../../lib/shared/findings/traces.ts'
 import { LOOK }            from '../../shared/drawn.tsx'
-import { HEADED, PARTS } from './parts.tsx'
+import { HEADED, PARTS }   from './parts.tsx'
 
 /**
  * Where the strip's plot sits inside its plate, in pixels from each edge, and
@@ -55,9 +55,9 @@ export function strip(traces: readonly found.Trace[], width: number, picked: str
       <path class={PARTS.zero()} d={svg.level(base, FRAME.left, width - FRAME.right)} />
       {marks}
       <path class={PARTS.offset()} d={svg.plumb(x(median), FRAME.top - 14, base)} />
-      <text class={PARTS.corner()} x={svg.fmt(x(median) + 6)} y={FRAME.top - 16}>{`Offset, the median of ${traces.length} passes, ${found.signed(median)}`}</text>
+      <text class={PARTS.corner()} x={svg.fmt(x(median) + 6)} y={FRAME.top - 16}>{`Offset, the median of ${traces.length} passes, ${found.centimeters(median, { signed: true })}`}</text>
       {[lo, median, hi].map(value => (
-        <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(value))} y={FRAME.strip - 12}>{found.signed(value)}</text>
+        <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(value))} y={FRAME.strip - 12}>{found.centimeters(value, { signed: true })}</text>
       ))}
       {below ? <text class={LOOK.label()} x={FRAME.left} y={base - 10}>{`← ${below} below`}</text> : null}
       {above ? <text class={LOOK.label()} text-anchor='end' x={width - FRAME.right} y={base - 10}>{`${above} above →`}</text> : null}
@@ -67,19 +67,27 @@ export function strip(traces: readonly found.Trace[], width: number, picked: str
 
 /**
  * The steps one pass's height took from the ellipsoid to its residual, each
- * the median over the pass's samples of what the step adds.
+ * the median over the pass's samples of what the step adds, its value flush
+ * right in centimeters and the residual, the last step, set apart as the
+ * result.
  */
-export const receipt = (trace: found.Trace): VNode => (
-  <table class={PARTS.receipt()} data-part='receipt'>
-    <caption>{`${found.passNamed(trace)}, ${found.productOf(trace)}`}</caption>
-    <tbody>
-      {found.stepsOf(trace).map(step => (
-        <tr data-total={step.total ? '' : undefined}>
-          <td>{step.sign}</td>
-          <td>{step.label}</td>
-          <td>{`${step.value.toFixed(1)} cm`}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-)
+export function receipt(trace: found.Trace): VNode {
+  const steps = found.stepsOf(trace)
+  return (
+    <table class={PARTS.receipt()} data-part='receipt'>
+      <caption class={PARTS.said()}>{`${found.passNamed(trace)}, ${found.productOf(trace)}`}</caption>
+      <tbody>
+        {steps.map((step, index) => {
+          const result = index === steps.length - 1 ? PARTS.result() : ''
+          return (
+            <tr data-part={result ? 'result' : undefined} data-total={step.total ? '' : undefined}>
+              <td class={result}>{step.sign}</td>
+              <td class={result}>{step.label}</td>
+              <td class={[PARTS.value(), result]}>{found.centimeters(step.value)}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
