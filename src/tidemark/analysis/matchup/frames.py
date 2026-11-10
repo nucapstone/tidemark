@@ -57,7 +57,8 @@ class PairSchema(PassSchema):
 class ResidualSchema(TableSchema):
     """
     The residuals table, one row for each gauge with a paired pass,
-    summarizing its residuals beside the lab's rating of the gauge.
+    summarizing the residuals of the passes the screen keeps beside the
+    lab's rating of the gauge.
     """
 
     anchor: bool = Field(
@@ -96,10 +97,21 @@ class ResidualSchema(TableSchema):
         ge = 0
     )
     median : float = Field(description="The median of the gauge's residuals, in meters")
-    passes : int   = Field(description="The passes paired with the gauge", ge=1)
-    rmsd   : float = Field(
+    passes : int   = Field(
+        description = "The passes paired with the gauge that the screen keeps",
+        ge          = 1
+    )
+    rmsd: float = Field(
         description =
             "The root-mean-square difference of the gauge's residuals, in meters",
+        ge = 0
+    )
+    screened: int = Field(
+        description = (
+            "The passes paired with the gauge that the screen leaves out, each "
+            "residual further from the median of every residual at the gauge than "
+            "`max_deviations` standard deviations"
+        ),
         ge = 0
     )
     station : str = catalog_key()

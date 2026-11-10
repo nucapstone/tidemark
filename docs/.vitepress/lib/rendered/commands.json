@@ -657,6 +657,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "A number",
+                    "default"    : "3.0",
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clipped` reduction reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out.",
+                    "left"       : "Default `3.0`",
+                    "name"       : "--max-deviations",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "0",
                     "flag"       : false,

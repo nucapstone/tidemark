@@ -149,8 +149,8 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     Asserts that the statistics table for the anchors, or for the targets,
     holds one row for each gauge of that kind in the order of its label,
     each difference in centimeters to a tenth and the correlation to a
-    thousandth with a true minus sign beside its pass count, under the
-    headers the page sets.
+    thousandth with a true minus sign beside the passes the screen keeps and
+    those it screens out, under the headers the page sets.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     gauges = sorted(
@@ -159,6 +159,8 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     )
     shown = comparison.residuals.select(
         KEY,
+        "passes",
+        "screened",
         "bias",
         "deviation",
         "rmsd",
@@ -169,22 +171,24 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     )
     cells = {
         station: [
-            cell.replace("-", "\N{MINUS SIGN}")
-            for cell in (
-                *(f"{value * 100:.1f}" for value in differences),
-                f"{correlation:.3f}"
+            str(passes),
+            str(screened),
+            *(
+                cell.replace("-", "\N{MINUS SIGN}")
+                for cell in (
+                    *(f"{value * 100:.1f}" for value in differences),
+                    f"{correlation:.3f}"
+                )
             )
         ]
-        for station, *differences, correlation in shown.iter_rows()
+        for station, passes, screened, *differences, correlation in shown.iter_rows()
     }
 
     assert table.headers == [
-        "Gauge", "Passes", "Bias", "Standard Deviation", "RMSD",
-        "Mean Absolute", "Median", "MAD", "Correlation"
+        "Gauge", "Passes", "Screened", "Bias", "Standard Deviation",
+        "RMSD", "Mean Absolute", "Median", "MAD", "Correlation"
     ]
-    assert table.rows == [
-        [entry["label"], str(entry["passes"]), *cells[entry[KEY]]] for entry in gauges
-    ]
+    assert table.rows == [[entry["label"], *cells[entry[KEY]]] for entry in gauges]
 
 
 def test_the_statistics_table_leaves_an_undefined_statistic_empty(

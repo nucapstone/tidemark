@@ -73,6 +73,17 @@ anything.
 │                              radiometer reads land, the height Hay and       │
 │                              colleagues read beside the coast. [choices:     │
 │                              ssh-karin, ssh-karin-2] [default: ssh-karin-2]  │
+│ --max-deviations FLOAT       The most standard deviations a pass's residual  │
+│                              may sit from the median of every residual at    │
+│                              its gauge for the comparison to keep the pass,  │
+│                              3 by default, each standard deviation read as   │
+│                              the median absolute deviation of those          │
+│                              residuals scaled by 1/Φ⁻¹(3/4), about 1.4826,   │
+│                              as the clipped reduction reads one. Lichtman    │
+│                              and colleagues counted a difference between     │
+│                              SWOT and a gauge an outlier past three median   │
+│                              absolute deviations, once its slope with the    │
+│                              water level came out. [default: 3.0]            │
 │ --min-coast-distance-m INT   A distance in meters out to sea from the        │
 │                              OpenStreetMap coastline that a usable sample    │
 │                              keeps, zero by default, which keeps every       │

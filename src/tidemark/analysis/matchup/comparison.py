@@ -191,10 +191,11 @@ class Comparison(Tables):
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
         Writes the statistics of each anchor's residuals, or of each
-        target's, as a table of one row for each gauge in the order of
-        its label, every difference in centimeters to a tenth and the
-        correlation to a thousandth, each with a true minus sign, a cell
-        left empty where the statistic is undefined.
+        target's, as a table of one row for each gauge in the order of its
+        label, the passes the screen keeps and those it screens out beside
+        every difference in centimeters to a tenth and the correlation to a
+        thousandth, each with a true minus sign, a cell left empty where the
+        statistic is undefined.
 
         Args:
             anchor  : Whether the table covers the anchors or the targets.
@@ -217,11 +218,15 @@ class Comparison(Tables):
 
         return str(
             Table(
-                headers = ["Gauge", "Passes", *(header for header, _, _ in shown)],
-                rows    = [
+                headers = [
+                    "Gauge", "Passes", "Screened",
+                    *(header for header, _, _ in shown)
+                ],
+                rows = [
                     [
                         gauge["label"],
                         str(gauge["passes"]),
+                        str(gauge["screened"]),
                         *(
                             ""
                             if gauge[column] is None

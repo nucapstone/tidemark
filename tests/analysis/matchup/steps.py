@@ -1,12 +1,15 @@
 """
 Pins the matchup steps, covering the gauges the pairs leave out, the
-readings each screen counts, the one read of each series both take, and each
-gauge's summary of its residuals, an anchor's uncertain mark among it.
+readings each screen counts, the one read of each series both take, and
+each gauge's summary of its residuals over the passes near their median, an
+anchor's uncertain mark among it.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired
+from math           import inf, nextafter
 from polars         import DataFrame, col, lit
 from pytest         import mark, param
+from statistics     import NormalDist
 from unittest.mock  import patch
 
 from tidemark.analysis.matchup         import steps
@@ -16,6 +19,10 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot
+
+# Six residuals at -1, 0, and 1 m hold the median at 0 and the median absolute
+# deviation at 1 m, so the screen's limit is `max_deviations` scaled deviations.
+LIMIT = PipelineConfig().max_deviations / NormalDist().inv_cdf(0.75)
 
 
 def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
@@ -57,6 +64,20 @@ def stationed(anchor: bool = True, uncertainty: float | None = None) -> DataFram
         {"anchor": [anchor], "navd88_offset_uncertainty_m": [uncertainty], KEY: [BATH]},
         schema_overrides = {"navd88_offset_uncertainty_m": float}
     )
+
+
+def summarized(residuals: list[float]) -> dict[str, object]:
+    """
+    Summarizes the residuals of passes at the Hohonu gauge at Bath, a target
+    rated high, each pass at a level a meter above the last, under the
+    default settings.
+    """
+    return steps.residuals(
+        PipelineConfig(),
+        paired_at([float(level) for level in range(len(residuals))], residuals),
+        rated(Tier.HIGH),
+        stationed(anchor=False)
+    ).row(0, named=True)
 
 
 @mark.parametrize(
@@ -141,13 +162,16 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
     the root-mean-square and mean absolute differences, the median, and the
     median absolute deviation of its residuals, each rounded to a tenth of
     a millimeter, beside the correlation of its heights with its levels and
-    its pass count, and that an anchor is marked uncertain only where its
-    offset's uncertainty exceeds the median absolute deviation, whereas a
-    target never is.
+    its pass count, the screen keeping every pass, and that an anchor is
+    marked uncertain only where its offset's uncertainty exceeds the median
+    absolute deviation, whereas a target never is.
     """
-    pairs = paired_at([1.0, 2.0, 3.0], [-0.10006, 0.20012, 0.60018])
-
-    assert steps.residuals(pairs, rated(Tier.HIGH), stationed(anchor, uncertainty)).row(
+    assert steps.residuals(
+        PipelineConfig(),
+        paired_at([1.0, 2.0, 3.0], [-0.10006, 0.20012, 0.60018]),
+        rated(Tier.HIGH),
+        stationed(anchor, uncertainty)
+    ).row(
         0,
         named = True
     ) == {
@@ -160,6 +184,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
         "median"        : 0.2001,
         "passes"        : 3,
         "rmsd"          : 0.3698,
+        "screened"      : 0,
         "station"       : BATH,
         "tier"          : "high",
         "uncertain"     : uncertain
@@ -184,6 +209,7 @@ def test_residuals_leave_a_statistic_empty_where_it_is_undefined(
     correlation, rather than a value NaN stands for.
     """
     summary = steps.residuals(
+        PipelineConfig(),
         paired_at(levels, residuals),
         rated(Tier.HIGH),
         stationed()
@@ -194,3 +220,75 @@ def test_residuals_leave_a_statistic_empty_where_it_is_undefined(
         named = True
     ).items() if value is None} == empty
 
+
+@mark.parametrize(
+    ("residuals", "passes", "screened", "bias", "median"),
+    [
+        param(
+            [0.01, 0.02, 0.03, 0.04, 0.05, 240.0, 250.0],
+            5,
+            2,
+            0.03,
+            0.03,
+            id = "a few gross passes"
+        ),
+        param(
+            [0.01, 0.02, 0.03, 100.0, 110.0, 120.0, 130.0],
+            7,
+            0,
+            65.7229,
+            100.0,
+            id = "a majority of gross passes"
+        )
+    ]
+)
+def test_residuals_screen_out_the_passes_far_from_the_median(
+    bias      : float,
+    median    : float,
+    passes    : int,
+    residuals : list[float],
+    screened  : int
+):
+    """
+    Asserts that a gauge whose gross passes are few keeps only the others,
+    so its bias and median return to them, whereas a gauge whose gross
+    passes are most of them keeps every pass, since the median and the
+    spread the screen reads sit among the gross passes.
+    """
+    summary = summarized(residuals)
+
+    assert (
+        summary["passes"],
+        summary["screened"],
+        summary["bias"],
+        summary["median"]
+    ) == (passes, screened, bias, median)
+
+
+@mark.parametrize(
+    ("residuals", "passes", "screened"),
+    [
+        param([-1.0, -1.0, 0.0, 0.0, 1.0, 1.0, LIMIT], 7, 0, id="exactly at the limit"),
+        param(
+            [-1.0, -1.0, 0.0, 0.0, 1.0, 1.0, nextafter(LIMIT, inf)],
+            6,
+            1,
+            id = "just past the limit"
+        ),
+        param([0.0, 0.0, 0.0, 0.001], 3, 1, id="most at one value")
+    ]
+)
+def test_residuals_keep_a_pass_exactly_at_the_screens_limit(
+    passes    : int,
+    residuals : list[float],
+    screened  : int
+):
+    """
+    Asserts that the screen keeps a pass exactly `max_deviations` scaled
+    deviations from the gauge's median and screens out one any further, and
+    that where most residuals share one value, only the passes at that value
+    stay.
+    """
+    summary = summarized(residuals)
+
+    assert (summary["passes"], summary["screened"]) == (passes, screened)
