@@ -165,12 +165,24 @@ export const tallOf = (gauge: Gauge, tuning: Pick<Tuning, 'row' | 'stacked' | 'w
   tuning.row + (tuning.stacked && besideOf(gauge) ? tuning.worded : 0)
 
 /**
+ * A number written to `places` decimal places, with the minus sign a reader
+ * sets rather than a hyphen.
+ */
+const signed = (value: number, places: number): string => value.toFixed(places).replace('-', '−')
+
+/**
  * A residual in centimeters as the axis reads it, in meters from 1 m.
  */
 export const spoken = (centimeters: number): string =>
   Math.abs(centimeters) >= 100
-    ? `${(centimeters / 100).toFixed(Math.abs(centimeters) >= 1000 ? 0 : 1)} m`
-    : `${centimeters.toFixed(0)} cm`
+    ? `${signed(centimeters / 100, Math.abs(centimeters) >= 1000 ? 0 : 1)} m`
+    : `${signed(centimeters, 0)} cm`
+
+/**
+ * A residual in centimeters as the table and a screen reader read it, to the
+ * tenth `tidemark compare` ships it to.
+ */
+export const reading = (centimeters: number): string => `${signed(centimeters, 1)} cm`
 
 /**
  * The sides of the axis an uncertain anchor's offset reaches past, beyond the

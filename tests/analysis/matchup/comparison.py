@@ -149,7 +149,8 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     Asserts that the statistics table for the anchors, or for the targets,
     holds one row for each gauge of that kind in the order of its label,
     each difference in centimeters to a tenth and the correlation to a
-    thousandth beside its pass count, under the headers the page sets.
+    thousandth with a true minus sign beside its pass count, under the
+    headers the page sets.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     gauges = sorted(
@@ -168,8 +169,11 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     )
     cells = {
         station: [
-            *(f"{value * 100:.1f}" for value in differences),
-            f"{correlation:.3f}"
+            cell.replace("-", "\N{MINUS SIGN}")
+            for cell in (
+                *(f"{value * 100:.1f}" for value in differences),
+                f"{correlation:.3f}"
+            )
         ]
         for station, *differences, correlation in shown.iter_rows()
     }

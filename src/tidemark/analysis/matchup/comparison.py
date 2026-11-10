@@ -193,8 +193,8 @@ class Comparison(Tables):
         Writes the statistics of each anchor's residuals, or of each
         target's, as a table of one row for each gauge in the order of
         its label, every difference in centimeters to a tenth and the
-        correlation to a thousandth, a cell left empty where the statistic
-        is undefined.
+        correlation to a thousandth, each with a true minus sign, a cell
+        left empty where the statistic is undefined.
 
         Args:
             anchor  : Whether the table covers the anchors or the targets.
@@ -223,7 +223,12 @@ class Comparison(Tables):
                         gauge["label"],
                         str(gauge["passes"]),
                         *(
-                            "" if gauge[column] is None else form.format(gauge[column])
+                            ""
+                            if gauge[column] is None
+                            else (
+                                form.format(gauge[column])
+                                    .replace("-", "\N{MINUS SIGN}")
+                            )
                             for _, column, form in shown
                         )
                     ]

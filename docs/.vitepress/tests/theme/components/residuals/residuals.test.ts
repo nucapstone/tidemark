@@ -70,8 +70,8 @@ describe('the residuals figure\'s table and key', () => {
     expect(rows.map(cells => cells.slice(0, -1))).toStrictEqual(gauges.map(gauge => [
       gauge.label,
       residuals.kindOf(gauge),
-      residuals.spoken(gauge.median),
-      residuals.spoken(gauge.mad),
+      residuals.reading(gauge.median),
+      residuals.reading(gauge.mad),
       String(gauge.passes)
     ]))
     expect(rows.filter((_, at) => offset(gauges[at]!)).map(cells => cells.at(-1)))

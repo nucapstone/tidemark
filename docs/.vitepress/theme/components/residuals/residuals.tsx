@@ -18,8 +18,8 @@ const SAID: Readonly<Record<residuals.Axis, string>> = { 25: '±25 cm', 100: '±
  * offset.
  */
 function described(gauge: residuals.Gauge): string {
-  const said = `${gauge.label}. ${residuals.kindOf(gauge)}. Median ${residuals.spoken(gauge.median)}, `
-    + `median absolute deviation ${residuals.spoken(gauge.mad)}, over ${gauge.passes} passes.`
+  const said = `${gauge.label}. ${residuals.kindOf(gauge)}. Median ${residuals.reading(gauge.median)}, `
+    + `median absolute deviation ${residuals.reading(gauge.mad)}, over ${gauge.passes} passes.`
   return gauge.uncertain && gauge.offset !== null ? `${said} NAVD 88 offset ±${residuals.spoken(gauge.offset)}.` : said
 }
 
@@ -194,8 +194,8 @@ const table = (): VNode[] => [
         <tr>
           <td>{gauge.label}</td>
           <td>{residuals.kindOf(gauge)}</td>
-          <td>{residuals.spoken(gauge.median)}</td>
-          <td>{residuals.spoken(gauge.mad)}</td>
+          <td>{residuals.reading(gauge.median)}</td>
+          <td>{residuals.reading(gauge.mad)}</td>
           <td>{gauge.passes}</td>
           <td>{gauge.offset === null ? '' : `±${residuals.spoken(gauge.offset)}`}</td>
         </tr>

@@ -87,9 +87,18 @@ describe('the residuals figure\'s words', () => {
 
   it.each([
     [4.4, '4 cm'],
-    [-150, '-1.5 m'],
+    [-150, '−1.5 m'],
+    [-4.4, '−4 cm'],
     [10_700, '107 m']
   ])('reads %d centimeters as %s', (centimeters, said) => {
     expect(residuals.spoken(centimeters)).toBe(said)
+  })
+
+  it.each([
+    [4.8, '4.8 cm'],
+    [-75.8, '−75.8 cm'],
+    [10_708.8, '10708.8 cm']
+  ])('reads %d centimeters to a tenth as %s', (centimeters, said) => {
+    expect(residuals.reading(centimeters)).toBe(said)
   })
 })
