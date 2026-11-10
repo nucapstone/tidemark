@@ -22,7 +22,7 @@
             "passes"    : 22,
             "sensor"    : null,
             "station"   : "Greenstream_tide_ME_FPP",
-            "tier"      : "pending",
+            "tier"      : "high",
             "uncertain" : false
         },
         {
@@ -34,7 +34,7 @@
             "passes"    : 51,
             "sensor"    : null,
             "station"   : "Greenstream_tide_ME_RKL",
-            "tier"      : "pending",
+            "tier"      : "high",
             "uncertain" : false
         },
         {
@@ -190,7 +190,7 @@
             "passes"    : 48,
             "sensor"    : null,
             "station"   : "Hohonu_tide_Stonington_Harbor_ME",
-            "tier"      : "pending",
+            "tier"      : "lower",
             "uncertain" : false
         },
         {
@@ -286,7 +286,7 @@
             "passes"    : 9,
             "sensor"    : null,
             "station"   : "brown_tide_ME_RPL",
-            "tier"      : "pending",
+            "tier"      : "lower",
             "uncertain" : false
         }
     ]

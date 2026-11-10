@@ -37,6 +37,7 @@ reason  = "Rated high quality by the lab"
 station = "Greenstream_tide_ME_BRB"
 tier    = "dropped"
 reason  = "Sits too far up its river"
+survey  = "network"
 
 [[ratings]]
 station = "Greenstream_tide_ME_BWD"
@@ -45,13 +46,15 @@ reason  = "Sits too far up its river"
 
 [[ratings]]
 station = "Greenstream_tide_ME_FPP"
-tier    = "pending"
-reason  = "Not yet rated by the lab"
+tier    = "high"
+reason  = "Surveyed from a base station on a benchmark"
+survey  = "benchmark"
 
 [[ratings]]
 station = "Greenstream_tide_ME_RKL"
-tier    = "pending"
-reason  = "Not yet rated by the lab"
+tier    = "high"
+reason  = "Surveyed from a base station on a benchmark"
+survey  = "benchmark"
 
 [[ratings]]
 station = "Hohonu_tide_Bath_ME"
@@ -125,8 +128,9 @@ reason  = "Has had data quality issues"
 
 [[ratings]]
 station = "Hohonu_tide_Stonington_Harbor_ME"
-tier    = "pending"
-reason  = "Not yet rated by the lab"
+tier    = "lower"
+reason  = "Surveyed through a real-time network"
+survey  = "network"
 
 [[ratings]]
 station = "USGS_tide_Augusta_ME"
@@ -155,5 +159,6 @@ reason  = "Not yet rated by the lab"
 
 [[ratings]]
 station = "brown_tide_ME_RPL"
-tier    = "pending"
-reason  = "Not yet rated by the lab"
+tier    = "lower"
+reason  = "Likely surveyed through a real-time network, which the lab has not confirmed"
+survey  = "network"

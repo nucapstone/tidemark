@@ -10,7 +10,7 @@
 
     "residuals.json": {
         "command"   : "compare",
-        "release"   : "1.2.0",
+        "release"   : "1.3.0",
         "responses" : 0,
         "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
 
