@@ -27,7 +27,7 @@
 
 - **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** shows how far Maine's flood forecasts reach, how a survey sets a gauge's sensor elevation, and how a height from orbit could stand in for it.
 - **[Data](https://tidemark.fyi/data/)** traces each kind of data the comparison reads to its source, with how the project fetches and keeps it and what each column it keeps holds.
-- **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** takes a reader from an empty directory through installing the toolchain, checking the machine, and saving the logins the data needs.
+- **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** takes a reader from an empty directory through installing the toolchain, checking the machine, and saving the logins the data needs, and **[The Command Line](https://tidemark.fyi/reproduce/commands)** and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** hold every subcommand and task.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release.
 
