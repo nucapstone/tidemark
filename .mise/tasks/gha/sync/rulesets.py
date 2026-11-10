@@ -103,8 +103,9 @@ class Settings(BaseModel, extra="forbid", frozen=True):
           its homepage
         - The topics, which replace every topic the repository carries
         - Each endpoint `switches` names, meaning Dependabot's alerts and
-          security updates and immutable releases, turned on through `PUT`
-          where its value is true and off through `DELETE` where it is false
+          security updates, immutable releases, and private vulnerability
+          reporting, turned on through `PUT` where its value is true and off
+          through `DELETE` where it is false
         - The `actions` body to the Actions permissions and the `workflow`
           body to the workflow token's permissions
         - The `pages` body, through `configure_pages`
