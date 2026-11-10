@@ -36,6 +36,7 @@ scope          = "the drawing"
 [sources.usgs1994]
 acknowledgment = "Credit: USGS."
 assets         = ["a.tar"]
+kind           = "Gauges"
 name           = "USGS"
 producer       = "USGS makes them."
 provides       = "Water levels"
@@ -47,6 +48,7 @@ terms          = "https://example.org/usgs"
 [sources.aviso2024]
 acknowledgment = "Credit: AVISO."
 assets         = ["site.tar"]
+kind           = "Satellites"
 name           = "AVISO"
 producer       = "AVISO makes them."
 provides       = "Heights"
@@ -57,6 +59,7 @@ terms          = "https://example.org/aviso"
 [sources.coops2026]
 assets         = ["site.tar"]
 files          = ["table.parquet"]
+kind           = "Gauges"
 name           = "Unknown"
 producer       = "Someone makes them."
 provides       = "Water levels"
@@ -498,6 +501,46 @@ def test_the_catalog_tar_falls_under_each_service_whose_answers_it_holds(
     """
     assert sorted(shipped.holding(Pack.CATALOG.asset)) == [
         "coops2026", "gmri2026", "ngs2026", "noaa2026", "usgs1994"
+    ]
+
+
+def test_the_credited_document_lists_each_kind_and_each_source_by_its_key(
+    declared   : Licensing,
+    references : Bibliography
+):
+    """
+    Asserts that the Credits widget's document lists the six kinds in their
+    order above each source in the order of its key, under its kind, by its
+    short name and the year its entry gives, beside the citation that entry
+    writes and the source's acknowledgment, producer, and terms.
+    """
+    credited = declared.credited(references)
+
+    assert credited["kinds"] == [
+        "Gauges", "Satellites", "Datums", "Survey Marks", "Coastlines", "Seafloor"
+    ]
+    assert credited["sources"] == [
+        {
+            "acknowledgment" : acknowledgment,
+            "citation"       : references.entries[key].reference,
+            "key"            : key,
+            "kind"           : kind,
+            "producer"       : producer,
+            "short"          : short,
+            "terms"          : terms,
+            "year"           : references.entries[key].year
+        }
+        for key, kind, short, acknowledgment, producer, terms in [
+            (
+                "aviso2024", "Satellites", "AVISO",
+                "Credit: AVISO.", "AVISO makes them.", "https://example.org/aviso"
+            ),
+            ("coops2026", "Gauges", "Unknown", None, "Someone makes them.", None),
+            (
+                "usgs1994", "Gauges", "USGS",
+                "Credit: USGS.", "USGS makes them.", "https://example.org/usgs"
+            )
+        ]
     ]
 
 

@@ -6,7 +6,7 @@ import { command }                        from './command.ts'
 import { inputs, soundings }              from './front.ts'
 import { pass, search, swath }            from './pass.ts'
 import { calendar, cycle, lattice, ring } from './schedule.ts'
-import { keyed, rail }                    from './tables.ts'
+import { credits, keyed, rail }           from './tables.ts'
 import { walk }                           from './walk.ts'
 
 /**
@@ -19,6 +19,7 @@ export const DRAWN: Readonly<Record<string, Drawing>> = {
   'catalog'         : stations,
   'coast'           : coast,
   'command-line'    : command,
+  'credits'         : credits,
   'cycle'           : cycle,
   'first-soundings' : soundings,
   'inputs'          : inputs,

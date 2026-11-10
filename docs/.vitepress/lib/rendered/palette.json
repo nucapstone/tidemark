@@ -74,7 +74,7 @@
     "contrasts": {"mark": 3.0, "text": 4.5},
 
     "emblems": {
-        "docs/assets/logo.svg"    : {
+        "docs/assets/logo.svg": {
             "carries": "The monogram alone, its ink centered in the file",
 
             "surface":
@@ -90,7 +90,98 @@
                 "side"  : "height"
             }
         },
-        "docs/assets/title.svg"   : {
+
+        "docs/assets/start/check.svg": {
+            "carries":
+                "The word Check centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
+
+            "surface": "The README's Where to Start, linking its page",
+
+            "dark": {
+                "g" : "toronto-pale",
+                "h" : "toronto-pale",
+                "k" : "toronto-night",
+                "r" : "toronto-mid",
+                "w" : "ground"
+            },
+
+            "fills": {
+                "g" : "toronto-pale",
+                "h" : "toronto",
+                "k" : "ground",
+                "r" : "toronto",
+                "w" : "toronto-deep"
+            },
+
+            "size": {
+                "least" : 120,
+                "most"  : 260,
+                "shown" : 260,
+                "side"  : "width"
+            }
+        },
+
+        "docs/assets/start/run.svg": {
+            "carries":
+                "The word Run centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
+
+            "surface": "The README's Where to Start, linking its page",
+
+            "dark": {
+                "g" : "toronto-pale",
+                "h" : "toronto-pale",
+                "k" : "toronto-night",
+                "r" : "toronto-mid",
+                "w" : "ground"
+            },
+
+            "fills": {
+                "g" : "toronto-pale",
+                "h" : "toronto",
+                "k" : "ground",
+                "r" : "toronto",
+                "w" : "toronto-deep"
+            },
+
+            "size": {
+                "least" : 120,
+                "most"  : 260,
+                "shown" : 260,
+                "side"  : "width"
+            }
+        },
+
+        "docs/assets/start/understand.svg": {
+            "carries":
+                "The word Understand centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
+
+            "surface": "The README's Where to Start, linking its page",
+
+            "dark": {
+                "g" : "toronto-pale",
+                "h" : "toronto-pale",
+                "k" : "toronto-night",
+                "r" : "toronto-mid",
+                "w" : "ground"
+            },
+
+            "fills": {
+                "g" : "toronto-pale",
+                "h" : "toronto",
+                "k" : "ground",
+                "r" : "toronto",
+                "w" : "toronto-deep"
+            },
+
+            "size": {
+                "least" : 120,
+                "most"  : 260,
+                "shown" : 260,
+                "side"  : "width"
+            }
+        },
+
+        "docs/assets/title.svg": {
             "carries":
                 "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
 
@@ -112,7 +203,8 @@
                 "side"  : "width"
             }
         },
-        "docs/assets/touch.svg"   : {
+
+        "docs/assets/touch.svg": {
             "carries":
                 "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
 
@@ -129,7 +221,8 @@
                 "side"  : "height"
             }
         },
-        "docs/public/favicon.svg" : {
+
+        "docs/public/favicon.svg": {
             "carries":
                 "The monogram alone, centered in a square, in Toronto Pale under a dark color scheme",
 
@@ -1122,27 +1215,42 @@
         "dark-sink"     : ["sunken · dark"],
         "eureka"        : [],
         "grid"          : ["quiet · light"],
-        "ground"      : ["elevated · light", "ink · dark", "page · light", "touch.svg"],
-        "ground-lift" : ["raised · light", "sunken · light", "sheer · light"],
-        "heath"       : ["series 7"],
-        "muted"       : ["muted-shown · dark", "rule · both"],
-        "muted-ink"   : ["muted-shown · light"],
-        "muted-lift"  : ["quiet · dark"],
-        "october"     : ["october-shown · both"],
-        "seacaller"   : ["seacaller-shown · light", "series 6"],
-        "seacaller-lift": ["seacaller-shown · dark"],
-        "toronto": ["logo.svg", "title.svg", "touch.svg", "favicon.svg", "series 1"],
 
-        "toronto-deep": [
-            "deep · light", "link · light", "toronto-shown · light", "tint · light"
+        "ground": [
+            "elevated · light", "ink · dark", "page · light", "understand.svg",
+            "check.svg", "run.svg", "touch.svg"
         ],
 
-        "toronto-haze"  : ["title.svg"],
-        "toronto-mid"   : ["toronto-shown · dark"],
-        "toronto-night" : [],
+        "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
+        "heath"          : ["series 7"],
+        "muted"          : ["muted-shown · dark", "rule · both"],
+        "muted-ink"      : ["muted-shown · light"],
+        "muted-lift"     : ["quiet · dark"],
+        "october"        : ["october-shown · both"],
+        "seacaller"      : ["seacaller-shown · light", "series 6"],
+        "seacaller-lift" : ["seacaller-shown · dark"],
+
+        "toronto": [
+            "logo.svg", "understand.svg", "check.svg", "run.svg",
+            "title.svg", "touch.svg", "favicon.svg", "series 1"
+        ],
+
+        "toronto-deep": [
+            "deep · light", "link · light", "toronto-shown · light", "tint · light",
+            "understand.svg", "check.svg", "run.svg"
+        ],
+
+        "toronto-haze": ["title.svg"],
+
+        "toronto-mid": [
+            "toronto-shown · dark", "understand.svg", "check.svg", "run.svg"
+        ],
+
+        "toronto-night": ["understand.svg", "check.svg", "run.svg"],
 
         "toronto-pale": [
-            "deep · dark", "link · dark", "tint · dark", "title.svg", "favicon.svg"
+            "deep · dark", "link · dark", "tint · dark", "understand.svg",
+            "check.svg", "run.svg", "title.svg", "favicon.svg"
         ],
 
         "ube"      : ["series 4"],

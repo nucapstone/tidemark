@@ -1,18 +1,11 @@
 import * as svg from '@tidemark/kit/drawing'
-import {
-  type GeoPermissibleObjects,
-  type GeoProjection,
-  type GeoStreamWrapper,
-  geoMercator,
-  geoPath,
-  geoTransform
-} from 'd3-geo'
+import { type GeoPermissibleObjects, type GeoProjection, geoMercator, geoPath } from 'd3-geo'
 
-import { COASTLINE, SHORE, lonLat } from '../../gauges/map/coast.ts'
-import { alongOf }                  from '../../schedule/ring.ts'
-import type * as schedule           from '../../schedule/schedule.ts'
-import { of }                       from '../../drawing/paint.ts'
-import { type Fitting, SETTLING }   from './schemas.ts'
+import { COASTLINE, SHORE, lonLat, thinning } from '../../gauges/map/coast.ts'
+import { alongOf }                            from '../../schedule/ring.ts'
+import type * as schedule                     from '../../schedule/schedule.ts'
+import { of }                                 from '../../drawing/paint.ts'
+import { type Fitting, SETTLING }             from './schemas.ts'
 
 type Located = Pick<schedule.Place, 'latitude' | 'longitude'>
 
@@ -57,29 +50,6 @@ function inset(fitted: GeoProjection, gap: number): svg.Box {
   const [east, south]        = fitted([Math.max(...lons), Math.min(...lats)])!
   const [left, top]          = [Math.max(west, x0) + gap, Math.max(north, y0) + gap]
   return [left, top, Math.min(east, x1) - gap - left, Math.min(south, y1) - gap - top]
-}
-
-/**
- * A transform passing each ring of the coast on with every point nearer than
- * `gap` to the last one kept left out, and leaving out a ring that keeps fewer
- * than three, where `gap` is under a pixel at any width the plate is drawn.
- */
-function thinning(gap: number): GeoStreamWrapper {
-  let kept: svg.Point[] = []
-  return geoTransform({
-    lineEnd() {
-      if (kept.length < 3) return
-      this.stream.lineStart()
-      for (const [x, y] of kept) this.stream.point(x, y)
-      this.stream.lineEnd()
-    },
-    lineStart() {
-      kept = []
-    },
-    point(x, y) {
-      if (kept.length === 0 || svg.distance(kept.at(-1)!, [x, y]) >= gap) kept.push([x, y])
-    }
-  })
 }
 
 /**

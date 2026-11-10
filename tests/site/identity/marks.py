@@ -1,9 +1,10 @@
 """
 Pins how each mark is drawn, meaning the dashes the light breaks into on
-the water, the horizon beneath the monogram, the monogram alone centered on
-each tile, the name laid out above the water on the masthead and alone on
-the disk, and the drawing the section cards set, the title's water and the
-cards' from the one declaration.
+the water, the horizon beneath the monogram, the monogram alone centered
+on each tile, the name laid out above the water on the masthead and alone
+on the disk, each word of the README's panes centered on one waterline, and
+the drawing the section cards set, the title's water and the cards' from the
+one declaration.
 """
 
 from itertools import islice, pairwise
@@ -112,7 +113,7 @@ def pixel(cut: Cut) -> float:
     return cut.pixel(Wordmark.set().mark)
 
 
-def test_a_path_naming_neither_the_title_nor_a_tile_raises(marks: Marks):
+def test_a_path_naming_no_title_pane_or_tile_raises(marks: Marks):
     """
     Asserts the marks draw nothing under a path they hold no drawing for,
     rather than setting the title there.
@@ -540,6 +541,45 @@ def test_each_tile_sets_the_monogram_alone_at_its_width(
     assert outlines(files[path], "m")[0].wide == approx(wide, abs=0.1)
 
 
+@mark.parametrize("path", Marks().panes)
+def test_each_pane_centers_its_word_on_the_waterline_every_pane_shares(
+    files : dict[str, Element],
+    marks : Marks,
+    path  : str
+):
+    """
+    Asserts each pane sets its word across the middle of the pane, its foot
+    on the baseline `rise` above the waterline, within the overshoot of its
+    round letters.
+    """
+    word  = outlines(files[path], "w")[0]
+    start = marks.start
+
+    assert (word.middle, word.bounds[3]) == approx(
+        (start.across / 2, start.waterline - start.rise),
+        abs = 0.6
+    )
+
+
+@mark.parametrize("path", Marks().panes)
+def test_each_pane_lays_its_word_last_over_its_water_on_a_rounded_ground(
+    files : dict[str, Element],
+    marks : Marks,
+    path  : str
+):
+    """
+    Asserts each pane fills its ground with rounded corners and paints its
+    horizon, its streaks, and its glints beneath its word.
+    """
+    drawn = files[path]
+
+    assert (
+        set(classes(drawn)),
+        classes(drawn)[-1],
+        float(drawn.find(f"{{{SVG}}}rect").get("rx"))
+    ) == ({"g", "h", "k", "r", "w"}, "w", marks.start.corner)
+
+
 def test_the_title_sets_the_name_round_its_monogram(files: dict[str, Element]):
     """
     Asserts the title paints its monogram's two halves round the seven
@@ -586,7 +626,7 @@ def test_each_mark_holds_everything_it_draws_whole(
         param("docs/public/favicon.svg", {"m"}, id="favicon")
     ]
 )
-def test_the_title_alone_carries_the_water(
+def test_the_title_alone_of_the_logo_marks_carries_the_water(
     files   : dict[str, Element],
     painted : set[str],
     path    : str

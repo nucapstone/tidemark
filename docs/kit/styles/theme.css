@@ -74,6 +74,7 @@
   --radius-icon: var(--tm-radius-icon);
   --radius-pill: var(--tm-radius-pill);
   --dash-bench: var(--tm-dash-bench);
+  --dash-border: var(--tm-dash-border);
   --dash-branch: var(--tm-dash-branch);
   --dash-datum: var(--tm-dash-datum);
   --dash-dotted: var(--tm-dash-dotted);
@@ -155,6 +156,7 @@
   --transition-duration-lead: var(--tm-time-lead);
   --transition-duration-miss: var(--tm-time-miss);
   --transition-duration-move: var(--tm-time-move);
+  --transition-duration-poster: var(--tm-time-poster);
   --transition-duration-pulse: var(--tm-time-pulse);
   --transition-duration-rise: var(--tm-time-rise);
   --transition-duration-settle: var(--tm-time-settle);
@@ -313,6 +315,7 @@
   --outline-offset-30: var(--tm-space-30);
   --outline-offset-31: var(--tm-space-31);
   --outline-offset-32: var(--tm-space-32);
+  --outline-offset-33: var(--tm-space-33);
   --outline-offset-34: var(--tm-space-34);
   --outline-offset-35\.2: var(--tm-space-35\.2);
   --outline-offset-36: var(--tm-space-36);
@@ -455,13 +458,17 @@
   --scale-0: var(--tm-scale-0);
   --scale-15: var(--tm-scale-15);
   --scale-40: var(--tm-scale-40);
+  --scale-45: var(--tm-scale-45);
   --scale-50: var(--tm-scale-50);
   --scale-55: var(--tm-scale-55);
+  --scale-90: var(--tm-scale-90);
+  --scale-94: var(--tm-scale-94);
   --scale-100: var(--tm-scale-100);
   --scale-108: var(--tm-scale-108);
   --scale-110: var(--tm-scale-110);
   --scale-125: var(--tm-scale-125);
   --scale-130: var(--tm-scale-130);
+  --scale-140: var(--tm-scale-140);
   --scale-170: var(--tm-scale-170);
   --scale-240: var(--tm-scale-240);
   --share-4: var(--tm-share-4);
@@ -564,6 +571,7 @@
   --spacing-30: var(--tm-space-30);
   --spacing-31: var(--tm-space-31);
   --spacing-32: var(--tm-space-32);
+  --spacing-33: var(--tm-space-33);
   --spacing-34: var(--tm-space-34);
   --spacing-35\.2: var(--tm-space-35\.2);
   --spacing-36: var(--tm-space-36);
@@ -850,6 +858,7 @@
   --text-underline-offset-30: var(--tm-space-30);
   --text-underline-offset-31: var(--tm-space-31);
   --text-underline-offset-32: var(--tm-space-32);
+  --text-underline-offset-33: var(--tm-space-33);
   --text-underline-offset-34: var(--tm-space-34);
   --text-underline-offset-35\.2: var(--tm-space-35\.2);
   --text-underline-offset-36: var(--tm-space-36);

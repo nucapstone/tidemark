@@ -132,6 +132,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: holdings.document
             ),
             Document.json(
+                name  = "credited",
+                page  = RENDERED / "credits.json",
+                value = lambda: licensing().credited(bibliography)
+            ),
+            Document.json(
                 command = "excerpt",
                 name    = "example",
                 page    = RENDERED / "example.json",
@@ -244,7 +249,7 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name     = "credits",
                 page     = holdings.overview,
-                rendered = lambda: licensing().credits
+                rendered = lambda: f"{licensing().credits}\n\n{licensing().offered}"
             ),
             *(
                 Region(
@@ -253,8 +258,8 @@ class Outputs(RootModel[list[Output]]):
                     rendered = lambda: licensing().offered
                 )
                 for page in (
-                    "docs/pages/data/index.md", "docs/pages/data/swot.md",
-                    "docs/pages/methods/heights.md", "docs/pages/reproduce/commands.md",
+                    "docs/pages/data/swot.md", "docs/pages/methods/heights.md",
+                    "docs/pages/reproduce/commands.md",
                     "docs/pages/reproduce/sandbox/index.md"
                 )
             ),

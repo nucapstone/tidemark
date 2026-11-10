@@ -5,19 +5,27 @@ declares, beside `License`, one license's terms and what they cover,
 license that share copyright lines, and `DataSource`, one source's terms
 and where its data ship. `tidemark pack` writes each tar's notice and the
 release's `NOTICE.md` through them, `docs:render` writes the data page's
-credits, the README's list of licenses, and the site's `CREDITS.md`, and
-`repo:audit` compares the checkout with them.
+credits, each source's entry in the Credits widget, the README's list
+of licenses, and the site's `CREDITS.md`, and `repo:audit` compares the
+checkout with them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
 from pathlib         import Path, PurePosixPath
 from pydantic        import BaseModel, model_validator
 from tomllib         import loads
-from typing          import ClassVar, Self
+from typing          import ClassVar, Literal, Self, get_args
 
 from tidemark.site.citations.schemas import Bibliography
 from tidemark.sources.storage.store  import Store
 from tidemark.tooling.repo.checks    import Check
+
+type Kind = Literal[
+    "Gauges", "Satellites", "Datums", "Survey Marks", "Coastlines", "Seafloor"
+]
+"""
+Each kind of source the Credits widget sets apart, in the order it sets them.
+"""
 
 
 class Covering(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -109,6 +117,11 @@ class DataSource(Covering):
     """
     One data source, under the key of the entry in `docs/references.bib`
     citing it, beside the terms a copy of its data keeps.
+    """
+
+    kind: Kind
+    """
+    The kind of source the Credits widget sets it under.
     """
 
     name: str
@@ -463,6 +476,30 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             for entry in self.licenses.values()
             for holder in entry.holders
             for package in holder.packages
+        }
+
+    def credited(self, bibliography: Bibliography) -> dict[str, object]:
+        """
+        Writes what the Credits widget sets, each kind in its order and each
+        source in the order of their keys, beside the short name and the
+        year it lists the source by and the citation, the acknowledgment,
+        the producer, and the terms it opens on.
+        """
+        return {
+            "kinds"   : list(get_args(Kind.__value__)),
+            "sources" : [
+                {
+                    "acknowledgment" : source.acknowledgment,
+                    "citation"       : bibliography.entries[key].reference,
+                    "key"            : key,
+                    "kind"           : source.kind,
+                    "producer"       : source.producer,
+                    "short"          : source.short,
+                    "terms"          : source.terms,
+                    "year"           : bibliography.entries[key].year
+                }
+                for key, source in sorted(self.sources.items())
+            ]
         }
 
     def expression(self, shipped: Collection[str]) -> str:

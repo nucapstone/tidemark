@@ -1,24 +1,11 @@
-import type { Box }             from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { Network }         from '../../../lib/shared/front/cycle/network.ts'
 import { SETTLING }        from '../../../lib/shared/front/cycle/schemas.ts'
 import { Framing, played } from '../../../lib/shared/reel/frames.ts'
 import { REELING }         from '../../../lib/shared/reel/schemas.ts'
-import * as markup         from '../../common/harness/markup.ts'
 
-const BOX: Box = [0, 0, 24, 12]
-const FRAMING  = new Framing(BOX[2], BOX[3], BOX[2])
-const MOMENTS  = played(REELING.delay)
-
-/**
- * The paper a frame `framing` lays on `box`, beside the box the frame takes.
- */
-function paperOf(framing: Framing, box: Box): { box: Box, inset: (string | undefined)[] } {
-  const laid     = framing.grounded('A swatch', ['<g/>'], box)
-  const { node } = markup.elementsIn(laid.marks[0]!)[0]!
-  return { box: laid.box, inset: ['height', 'width', 'x', 'y'].map(name => markup.attributeOf(node, name)) }
-}
+const MOMENTS = played(REELING.delay)
 
 describe('a framing', () => {
   it.each([
@@ -31,12 +18,6 @@ describe('a framing', () => {
 
   it('draws marks at its scale', () => {
     expect(new Framing(400, 300, 800).scaled(['<g/>'])).toBe('<g transform="scale(2)"><g/></g>')
-  })
-
-  it('lays each frame on a sheet of paper inset half a pixel, under every mark it carries', () => {
-    const { label, marks } = FRAMING.grounded('A swatch', ['<g/>'], BOX)
-    expect([label, marks.at(-1), paperOf(FRAMING, BOX)])
-      .toStrictEqual(['A swatch', '<g/>', { box: BOX, inset: ['11', '23', '0.5', '0.5'] }])
   })
 })
 

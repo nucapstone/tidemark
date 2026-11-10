@@ -52,6 +52,33 @@ export interface Cloned {
 }
 
 /**
+ * One source of the data as the Credits of the Data overview set it out,
+ * meaning its key in `docs/references.bib`, the kind of data it gives, its
+ * short name and the year of its citation, and its citation and acknowledgment
+ * rendered as the site renders a page, the acknowledgment naming who produced
+ * the data where the terms ask for none.
+ */
+export interface Credit {
+  acknowledgment : string
+  citation       : string
+  key            : string
+  kind           : string
+  short          : string
+  year           : string
+}
+
+/**
+ * What the Credits of the Data overview read from the repository as the site
+ * builds, meaning each kind of data in the order the widget sets them out and
+ * every source under its key, which the configuration sets on the overview's
+ * frontmatter under `CREDITS_KEY`.
+ */
+export interface Credited {
+  kinds   : readonly string[]
+  sources : readonly Credit[]
+}
+
+/**
  * What the front page's own sections read from the repository as the site
  * builds, meaning the address the site publishes at, the glyph of each service
  * a teammate's marks link to, and the plate of each section First Soundings
@@ -113,24 +140,26 @@ export interface Source {
   title  : string
 }
 
-export const CLONE_KEY = 'clone'
+export const CLONE_KEY = 'clone' satisfies Opening
 /**
  * The frontmatter a page closing on a drawing carries the drawing's name under.
  */
 export const CLOSING_KEY = 'closing'
+export const CREDITS_KEY = 'credits' satisfies Opening
 /**
  * The attribute naming where the site serves a region a page defers, on the
  * empty block standing in its place.
  */
 export const DEFERS    = 'data-deferred'
 export const FRONT_KEY = 'front'
-export const KIT_KEY   = 'kit'
+export const KIT_KEY   = 'kit' satisfies Opening
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
   'establish', 'install', 'kit', 'offset', 'pairing', 'pass', 'plate', 'rail', 'residuals', 'sandbox', 'tides',
-  'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute'
+  'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute',
+  'credits'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

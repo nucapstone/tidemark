@@ -80,13 +80,9 @@ Each source's notice below names who produced its data, the acknowledgment its t
 - **SWOT Level 2 at PO.DAAC**[^swot2025]. SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through NASA's Physical Oceanography Distributed Active Archive Center (PO.DAAC). The terms at <https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy> read, in part, *"Unless the content is marked with a use restriction or license, data provided from a NASA-led mission are licensed as Creative Commons Zero (CC0). While there are no restrictions on the use of these data, data users are very strongly urged to cite the data used in their work products."*
 - **USGS Water Data API**[^usgs1994]. The data are produced by the U.S. Geological Survey (USGS), whose provisional data statement at <https://waterdata.usgs.gov/provisional-data-statement/> opens: "This information is preliminary or provisional and is subject to revision." *Credit: U.S. Geological Survey.* The terms at <https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits> read, in part, *"USGS-authored or produced data and information are considered to be in the U.S. Public Domain."* *"When using information from USGS information products, publications, or websites, we ask that proper credit be given."*
 
-<!-- /tidemark-credits -->
-
-<!-- tidemark-offer -->
-
 The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut.
 
-<!-- /tidemark-offer -->
+<!-- /tidemark-credits -->
 
 We read the distances as a derivative database in the license's terms, because each one is measured against the whole cut, which has far more than the **100** coastline features the OpenStreetMap Foundation's [Substantial Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline) counts as insubstantial. Each is kept as data to extract rather than as a map or an image, which the Foundation's [Produced Work Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline) sets apart as a produced work. The SWOT values beside them include no OpenStreetMap data, so under the Foundation's [Collective Database Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline) the table is a collective database and the share-alike terms reach the distances alone.
 

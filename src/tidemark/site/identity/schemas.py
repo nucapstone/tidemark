@@ -1348,6 +1348,37 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "the site's name"
                 ),
 
+                **{
+                    f"docs/assets/start/{word}.svg": Emblem(
+                        carries = f"The word {word.capitalize()} centered across a "
+                        "filled pane on the waterline every pane of Where to "
+                        "Start shares, above the short dashes its light breaks "
+                        "into",
+                        dark = {
+                            "g" : "toronto-pale",
+                            "h" : "toronto-pale",
+                            "k" : "toronto-night",
+                            "r" : "toronto-mid",
+                            "w" : "ground"
+                        },
+                        fills = {
+                            "g" : "toronto-pale",
+                            "h" : "toronto",
+                            "k" : "ground",
+                            "r" : "toronto",
+                            "w" : "toronto-deep"
+                        },
+                        size = Sizing(
+                            least = 120,
+                            most  = 260,
+                            shown = 260,
+                            side  = "width"
+                        ),
+                        surface = "The README's Where to Start, linking its page"
+                    )
+                    for word in ("understand", "check", "run")
+                },
+
                 "docs/assets/title.svg": Emblem(
                     carries = "The name with the monogram as its m, the monogram on a "
                     "fine horizon along the foot of its letters above the short dashes "
