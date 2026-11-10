@@ -5,23 +5,22 @@ gauge's summary of its residuals, an anchor's uncertain mark among it, and
 the row each condition of the spreads across the gauges ships.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Paired, TERMS
+from common.matchup import BATH, FAIL, GOOD, Measuring, Paired
 from common.series  import utc
 from datetime       import timedelta
-from polars         import DataFrame, concat, lit
+from polars         import DataFrame, lit
 from pytest         import mark
 from unittest.mock  import patch
 
-from tidemark.analysis.matchup          import steps
-from tidemark.analysis.matchup.frames   import Condition
-from tidemark.analysis.matchup.measures import Measure, surfaced
-from tidemark.analysis.matchup.pairing  import Pairing
-from tidemark.analysis.pipeline.config  import Height, Level, PipelineConfig
-from tidemark.sources.gauges.frames     import KEY
-from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
-from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
-from tidemark.sources.storage.store     import Snapshot
-from tidemark.sources.swot.frames       import PassHeightSchema
+from tidemark.analysis.matchup         import steps
+from tidemark.analysis.matchup.frames  import Condition
+from tidemark.analysis.matchup.pairing import Pairing
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
+from tidemark.sources.gauges.series    import ErddapSeries
+from tidemark.sources.storage.store    import Snapshot
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 
 def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
@@ -149,32 +148,20 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
     }
 
 
-def test_measurements_bin_each_sample_and_pool_every_one_in_all(rising: GaugeSeries):
+def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measuring):
     """
     Asserts that the spreads hold a row for every condition, and that the
     `all` row of each correction counts every sample across the passes.
     """
-    rows = DataFrame(
+    config  = PipelineConfig(min_passes=2, min_samples=2)
+    measure = measured(
         [
-            TERMS | {
-                "pass_number" : number,
-                "time"        : utc(2025, 6, 1) + timedelta(minutes=at)
-            }
+            {"pass_number": number, "time": utc(2025, 6, 1) + timedelta(minutes=at)}
             for number in (7, 8)
             for at in (1, 2)
-        ]
-    )
-    config  = PipelineConfig(min_passes=2, min_samples=2)
-    measure = Measure(
-        config = config,
-        near   = concat(
-            [rows.select(
-                surfaced(Level.L2, corrected=corrected, height=Height.SSH_KARIN_2)
-            ) for corrected in (
-                False, True
-            )]
-        ).lazy(),
-        series = rising
+        ],
+        config    = config,
+        corrected = (False, True)
     )
 
     with patch.object(steps.Measure, "over", return_value=[measure]):

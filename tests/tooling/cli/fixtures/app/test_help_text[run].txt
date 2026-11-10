@@ -94,7 +94,9 @@ anything.
 │                              give an unstable one. A pass whose Level 3      │
 │                              samples fall short takes its Level 2 samples,   │
 │                              and one whose Level 2 samples fall short as     │
-│                              well gives no height. [default: 5]              │
+│                              well gives no height. tidemark measure reads it │
+│                              per pass at one gauge, for every row and every  │
+│                              quality band. [default: 5]                      │
 │ --quality-flag CHOICE        A quality band of a SWOT sample's height, good  │
 │                              by default, which the mission's user handbook,  │
 │                              JPL D-109532, names as the band a reader would  │

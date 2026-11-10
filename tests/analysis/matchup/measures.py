@@ -8,7 +8,7 @@ passes and rows it leaves out, and the Expert medians each Level 3 sample
 takes from its pass.
 """
 
-from common.matchup import BATH, TERMS
+from common.matchup import BATH, Measuring, TERMS
 from common.series  import utc
 from datetime       import timedelta
 from functools      import partial
@@ -23,6 +23,11 @@ from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.samples      import Samples
+
+WELLS = "Hohonu_tide_Wells_ME"
+"""
+A second gauge a pass crosses beside Bath.
+"""
 
 
 @mark.parametrize(
@@ -64,71 +69,50 @@ def test_surfaced_reads_the_height_above_the_mean_sea_surface(
     assert row["baseline"] == {Level.L2: "PID0", Level.L3: "v3.0"}[level]
 
 
-def test_a_gauge_holding_no_sample_measures_nothing(rising: GaugeSeries):
+def test_a_gauge_holding_no_sample_measures_nothing(measured: Measuring):
     """
     Asserts that a gauge with no sample near it gives no differences and
     no summaries.
     """
-    nothing = (
-        DataFrame([TERMS])
-        .clear()
-        .select(surfaced(Level.L2, corrected=False, height=Height.SSH_KARIN_2))
-    )
-    measure = Measure(config=PipelineConfig(), near=nothing.lazy(), series=rising)
+    measure = measured([])
 
     assert measure.differences is None
     assert measure.summaries is None
 
 
-def test_a_gauge_whose_samples_all_sit_too_near_the_coast_measures_nothing(
-    rising: GaugeSeries
-):
-    """
-    Asserts that a gauge holding samples, none of them as far out to sea as
-    `min_coast_distance_m` sets, gives no differences.
-    """
-    near = DataFrame([TERMS | {"coastline_distance": 1500.0}]).select(
-        surfaced(Level.L2, corrected=False, height=Height.SSH_KARIN_2)
-    )
-
-    assert Measure(
-        config = PipelineConfig(min_coast_distance_m=2000),
-        near   = near.lazy(),
-        series = rising
-    ).differences is None
-
-
 @mark.parametrize(
-    ("setting", "kept"),
-    [param(0, 2, id="off"), param(1, 1, id="default"), param(1000, 1, id="seaward")]
+    ("setting", "coasts", "kept"),
+    [
+        param(0, (1500.0, -200.0), 2, id="off"),
+        param(1, (1500.0, -200.0), 1, id="default"),
+        param(1000, (1500.0, -200.0), 1, id="seaward"),
+        param(2000, (1500.0,), None, id="every-sample-too-near")
+    ]
 )
 def test_differences_keep_the_samples_the_coast_setting_admits(
-    rising  : GaugeSeries,
-    setting : int,
-    kept    : int
+    coasts   : tuple[float, ...],
+    kept     : int | None,
+    measured : Measuring,
+    setting  : int
 ):
     """
     Asserts that every sample counts where `min_coast_distance_m` is zero,
-    and that a sample nearer the coast than the setting is left out where it
-    is set.
+    that a sample nearer the coast than the setting is left out where it is
+    set, and that a gauge none of whose samples sits as far out to sea as
+    the setting gives no differences.
     """
-    near = DataFrame(
+    differences = measured(
         [
-            TERMS | {
-                "time"               : utc(2025, 6, 1) + timedelta(minutes=at),
-                "coastline_distance" : coast
+            {
+                "coastline_distance" : coast,
+                "time"               : utc(2025, 6, 1) + timedelta(minutes=at)
             }
-            for at, coast in ((1, 1500.0), (2, -200.0))
-        ]
-    ).select(surfaced(Level.L2, corrected=False, height=Height.SSH_KARIN_2))
-
-    differences = Measure(
-        config = PipelineConfig(min_coast_distance_m=setting),
-        near   = near.lazy(),
-        series = rising
+            for at, coast in enumerate(coasts, start=1)
+        ],
+        config = PipelineConfig(min_coast_distance_m=setting)
     ).differences
 
-    assert differences.height == kept
+    assert (None if differences is None else differences.height) == kept
 
 
 def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeries):
@@ -173,21 +157,15 @@ def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeri
     assert level3["above"].to_list() == approx([0.3 + 0.1 + 0.5 + 0.01 - 0.04 - 0.02])
 
 
-def test_differences_take_out_each_products_median(rising: GaugeSeries):
+def test_differences_take_out_each_products_median(measured: Measuring):
     """
     Asserts that each sample pairs with the level between the readings
     either side of it, beside the minutes to the nearer one, and that
     the gauge's median of each product and correction comes out of every
     difference.
     """
-    near = DataFrame(
-        [TERMS | {"time": utc(2025, 6, 1) + timedelta(minutes=at)} for at in (1, 2, 4)]
-    ).select(surfaced(Level.L2, corrected=False, height=Height.SSH_KARIN_2))
-
-    differences = Measure(
-        config = PipelineConfig(),
-        near   = near.lazy(),
-        series = rising
+    differences = measured(
+        [{"time": utc(2025, 6, 1) + timedelta(minutes=at)} for at in (1, 2, 4)]
     ).differences
 
     assert differences["nearest_minutes"].to_list() == [1.0, 2.0, 2.0]
@@ -205,10 +183,10 @@ def test_differences_take_out_each_products_median(rising: GaugeSeries):
     ]
 )
 def test_summaries_pool_the_good_band_about_its_own_median(
-    flag   : str,
-    kept   : tuple[str, str],
-    level  : Level,
-    rising : GaugeSeries
+    flag     : str,
+    kept     : tuple[str, str],
+    level    : Level,
+    measured : Measuring
 ):
     """
     Asserts that the samples a gauge keeps for the spreads across gauges
@@ -217,64 +195,82 @@ def test_summaries_pool_the_good_band_about_its_own_median(
     or eclipse on Level 3, and that each kept difference is taken from the
     median of the good samples alone.
     """
-    near = DataFrame(
+    _, pooled = measured(
         [
-            TERMS | {"time": utc(2025, 6, 1) + timedelta(minutes=at), flag: band}
+            {"time": utc(2025, 6, 1) + timedelta(minutes=at), flag: band}
             for at, band in zip((1, 2, 4), (*kept, "bad"), strict=True)
-        ]
-    ).select(surfaced(level, corrected=False, height=Height.SSH_KARIN_2))
-
-    _, pooled = Measure(
-        config = PipelineConfig(),
-        near   = near.lazy(),
-        series = rising
+        ],
+        level = level
     ).summaries
 
     assert pooled["difference"].to_list() == approx([0.05, -0.05], abs=1e-6)
 
 
-def test_summarized_leaves_out_thin_passes_and_rows():
+@mark.parametrize(
+    ("passes", "summary"),
+    [
+        param(
+            [
+                (BATH, 1, [0.0, 0.1, -0.1, 0.0]),
+                (BATH, 2, [0.0, 0.1, -0.1, 0.9]),
+                (BATH, 3, [0.5])
+            ],
+            [{
+                "band"    : "good",
+                "beyond"  : approx(1 / 8),
+                "mad"     : approx(0.1),
+                "passes"  : 2,
+                "samples" : 8
+            }],
+            id = "thin-pass"
+        ),
+        param(
+            [
+                (BATH, 1, [0.0, 0.1, -0.1]),
+                (WELLS, 1, [0.0, 0.1]),
+                (BATH, 2, [0.0, 0.1, -0.1]),
+                (WELLS, 2, [0.0, 0.1])
+            ],
+            [],
+            id = "thin-at-each-gauge"
+        )
+    ]
+)
+def test_summarized_leaves_out_thin_passes_and_rows(
+    passes  : list[tuple[str, int, list[float]]],
+    summary : list[dict[str, object]]
+):
     """
     Asserts that a pass holding fewer than `min_samples` samples of a value
-    counts toward nothing, that a value resting on fewer than `min_passes`
+    at one gauge counts toward nothing, even where the gauges it crossed
+    hold that many together, that a value resting on fewer than `min_passes`
     passes stays out, and that the rest report their samples, passes, median
-    absolute deviation, and share beyond three of them.
+    absolute deviation, and share beyond three of them, apart from the rows
+    of another band.
     """
     rows = [
         {
             "band"         : "good",
             "cycle_number" : 1,
             "difference"   : difference,
-            "pass_number"  : number
+            "pass_number"  : number,
+            KEY            : station
         }
-        for number, differences in (
-            (1, [0.0, 0.1, -0.1, 0.0]),
-            (2, [0.0, 0.1, -0.1, 0.9]),
-            (3, [0.5])
-        )
+        for station, number, differences in passes
         for difference in differences
     ] + [
         {
             "band"         : "bad",
             "cycle_number" : 1,
             "difference"   : 0.0,
-            "pass_number"  : 1
+            "pass_number"  : 1,
+            KEY            : BATH
         }
         for _ in range(4)
     ]
 
-    summary = summarized(
-        config = PipelineConfig(min_passes=2, min_samples=2),
+    assert summarized(
+        config = PipelineConfig(min_passes=2, min_samples=4),
         frame  = DataFrame(rows),
         keys   = ["band"]
-    )
-
-    assert summary.to_dicts() == [
-        {
-            "band"    : "good",
-            "beyond"  : approx(1 / 8),
-            "mad"     : approx(0.1),
-            "passes"  : 2,
-            "samples" : 8
-        }
-    ]
+    ).to_dicts() == summary

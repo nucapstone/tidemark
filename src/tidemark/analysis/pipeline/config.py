@@ -526,7 +526,8 @@ class PipelineConfig(
     sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
     three give an unstable one. A pass whose Level 3
     samples fall short takes its Level 2 samples, and one whose Level 2
-    samples fall short as well gives no height.
+    samples fall short as well gives no height. `tidemark measure` reads
+    it per pass at one gauge, for every row and every quality band.
     """
 
     quality_flag: Quality = Quality.GOOD

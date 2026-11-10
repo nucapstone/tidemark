@@ -53,8 +53,8 @@ def measure(
     the gauge's level at the sample's instant, and its height above the mean
     sea surface less that level, once the gauge's median comes out, is the
     departure. A row rests on at least `min-passes` passes, each holding
-    at least `min-samples` samples, and a row resting on fewer stays out of
-    the tables.
+    at least `min-samples` samples at one gauge, and a row resting on fewer
+    stays out of the tables.
 
     A table is read back from the analysis graph's cache wherever its code,
     the data it reads, and the settings read as they did when a run computed

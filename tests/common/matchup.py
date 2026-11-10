@@ -1,21 +1,24 @@
 """
-Holds `Paired`, the type of the factory the `paired` fixture returns, which
-the matchup tests annotate it with, beside the gauge the fixture saves
-readings of, the aggregate QARTOD flags those readings take, and `TERMS`,
-one SWOT sample holding every term `surfaced` reads at either level.
+Holds `Paired` and `Measuring`, the types of the factories the `paired`
+and `measured` fixtures return, which the matchup tests annotate them
+with, beside the gauge the fixture saves readings of, the aggregate QARTOD
+flags those readings take, and `TERMS`, one SWOT sample holding every term
+`surfaced` reads at either level.
 """
 
 from collections.abc import Callable
 from common.series   import utc
 
-from tidemark.analysis.matchup.pairing import Pairing
-from tidemark.sources.gauges.frames    import QartodFlag
+from tidemark.analysis.matchup.measures import Measure
+from tidemark.analysis.matchup.pairing  import Pairing
+from tidemark.sources.gauges.frames     import QartodFlag
 
-type Paired = Callable[..., Pairing]
-BATH        = "Hohonu_tide_Bath_ME"
-FAIL        = QartodFlag.FAIL
-GOOD        = QartodFlag.GOOD
-TERMS       = {
+type Measuring = Callable[..., Measure]
+type Paired    = Callable[..., Pairing]
+BATH           = "Hohonu_tide_Bath_ME"
+FAIL           = QartodFlag.FAIL
+GOOD           = QartodFlag.GOOD
+TERMS          = {
     "calibration"          : 0.02,
     "coastline_distance"   : 1500.0,
     "crid"                 : "PID0",
@@ -34,7 +37,7 @@ TERMS       = {
     "product_version"          : "v3.0",
     "quality_flag"             : "good",
     "solid_earth_tide"         : 0.2,
-    "ssh_karin"                : -27.0,
+    "ssh_karin"                : -26.0,
     "ssh_karin_2"              : -27.0,
     "ssh_karin_2_quality"      : "good",
     "ssh_karin_quality"        : "good",
