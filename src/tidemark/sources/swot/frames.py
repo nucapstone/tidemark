@@ -164,7 +164,7 @@ def carried(*, masked: str | None = None, **given: Any) -> Any:
     sample nearest it, as `Subset.carried` finds it, and which stays empty
     wherever the fetch kept no Expert part of the pass, or wherever the
     Expert flag `masked` names reads anything but 0, the value JPL D-56407
-    names good (§4.2), with `given` naming the rest of what the column
+    names good (§4.2.3), with `given` naming the rest of what the column
     declares.
     """
     return sourced(Held.EXPERT, Level.L2, masked=masked, nullable=True, **given)
