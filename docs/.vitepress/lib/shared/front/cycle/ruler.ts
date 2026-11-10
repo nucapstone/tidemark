@@ -186,7 +186,7 @@ export class Ruler {
     if (pointed) return flight.covers.includes(pointed.station) ? 1 : waiting
     if (!cycle) return rest
     const age = cycle.time - flight.day
-    const lit = age < 0 ? rise && svg.smoothstep(1 + age / rise) : flown + (1 - flown) * Math.exp(-age * fades)
+    const lit = age < 0 ? svg.smoothstep(1 + age / rise) : flown + (1 - flown) * Math.exp(-age * fades)
     return Math.max(waiting, lit * (1 - cycle.leaving(flight.day)))
   }
 

@@ -3,19 +3,25 @@ import fs from 'node:fs'
 import sharp                    from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import { opacityOf }       from '../../../lib/shared/drawing/paint.ts'
-import { SOUNDINGS }       from '../../../lib/shared/front/aloft/terrain.ts'
-import { PALETTE }         from '../../../lib/shared/identity/palette.ts'
-import { Reel }            from '../../../lib/shared/reel/reel.ts'
-import { REELING }         from '../../../lib/shared/reel/schemas.ts'
-import * as markup         from '../../common/harness/markup.ts'
-import { FRAMES, sheetOf } from '../../common/reel/frames.ts'
+import { opacityOf }               from '../../../lib/shared/drawing/paint.ts'
+import { SOUNDINGS }               from '../../../lib/shared/front/aloft/terrain.ts'
+import { PALETTE }                 from '../../../lib/shared/identity/palette.ts'
+import { Reel }                    from '../../../lib/shared/reel/reel.ts'
+import { REELING }                 from '../../../lib/shared/reel/schemas.ts'
+import * as markup                 from '../../common/harness/markup.ts'
+import { FRAMES, GROUND, sheetOf } from '../../common/reel/frames.ts'
 
 const DRAWN = FRAMES.map(frame => frame.marks.join(''))
 /**
  * A frame with a pass's light standing on the water.
  */
 const LIT   = DRAWN.find(marks => marks.includes('tr-cycle-glow'))!
+
+/**
+ * The fill each pin in `marks` takes, in the order the frame draws them.
+ */
+const fillsOf = (marks: string): string[] =>
+  [...marks.matchAll(/class="tr-cycle-pin" fill-opacity="(?<fill>[^"]+)"/gu)].map(({ groups }) => groups!.fill!)
 
 describe('the file the README embeds', () => {
   it('stands committed as one loop of the lap a reel plays, at its width and inside its budget', async () => {
@@ -74,13 +80,23 @@ describe('the band the ruler stands in', () => {
       DRAWN[0]!.indexOf('tr-reel-band') < DRAWN[0]!.indexOf('tr-cycle-axis')])
       .toStrictEqual([FRAMES[0]!.box[3], REELING.width, true])
   })
+
+  it('washes the band in the reel’s ground, which the plate shows through', async () => {
+    const rule = /\.tr-reel-band\s*\{\s*fill:\s*(?<fill>#[0-9a-f]+);\s*fill-opacity:\s*(?<opacity>[\d.]+);/u
+      .exec(await sheetOf())!.groups!
+    expect(rule.fill).toBe(GROUND)
+    expect(Number(rule.opacity)).toBeGreaterThan(0)
+    expect(Number(rule.opacity)).toBeLessThan(1)
+  })
 })
 
 describe('the pins on the ruler', () => {
   it('draws each pin hollow until the satellite reaches its pass', () => {
-    const fills = [...DRAWN[0]!.matchAll(/class="tr-cycle-pin" fill-opacity="(?<fill>[^"]+)"/gu)]
-      .map(({ groups }) => groups!.fill)
-    expect(new Set(fills)).toStrictEqual(new Set([opacityOf(0)]))
+    expect(new Set(fillsOf(DRAWN[0]!))).toStrictEqual(new Set([opacityOf(0)]))
+  })
+
+  it('fills a pin once the satellite reaches its pass', () => {
+    expect(DRAWN.flatMap(fillsOf).some(fill => fill !== opacityOf(0))).toBe(true)
   })
 })
 

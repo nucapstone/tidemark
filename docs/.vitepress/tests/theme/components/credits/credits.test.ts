@@ -125,6 +125,15 @@ describe('holding a kind with a mouse', () => {
     await after(PAUSES.hold)
     expect(widget.findAll('[data-playing]')).toStrictEqual([])
   })
+
+  test('holds a poster a mouse rests on through the mouse’s press and release', async () => {
+    const { run } = running()
+    const widget = placed()
+    await posterAt(widget, 2).trigger('pointerenter', { pointerType: 'mouse' })
+    await after(PAUSES.hold)
+    await posterAt(widget, 2).trigger('pointerup', { pointerType: 'mouse' })
+    expect(timed(run)).toStrictEqual([Infinity])
+  })
 })
 
 describe('holding a kind by touch or by the keyboard', () => {
@@ -153,6 +162,14 @@ describe('holding a kind by touch or by the keyboard', () => {
     await focusing('li button')
     await widget.get('li button').trigger('focusin')
     expect(posterAt(widget, 0).attributes('data-playing')).toBe('')
+  })
+
+  test('plays nothing where the focus reaches a source without the keyboard', async () => {
+    running()
+    vi.spyOn(Element.prototype, 'matches').mockReturnValue(false)
+    const widget = placed()
+    await widget.get('li button').trigger('focusin')
+    expect(widget.findAll('[data-playing]')).toStrictEqual([])
   })
 })
 
