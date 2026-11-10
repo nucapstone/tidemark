@@ -257,16 +257,21 @@
         "name" : "residuals",
 
         "says":
-            "Summarizes each gauge's residuals by their median and their median absolute deviation, each rounded to a tenth of a millimeter, and the passes behind them, beside whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
+            "Summarizes each gauge's residuals by the statistics the comparisons of SWOT with gauges report, each difference rounded to a tenth of a millimeter and the correlation to four places, and the passes behind them, beside whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
 
         "promises": {
             "model"     : "ResidualSchema",
             "sentences" : [
-                "No two rows share a `station`", "`mad` is 0 or more",
+                "No two rows share a `station`",
+                "`correlation`, where filled, lies between −1 and 1",
+                "`deviation`, where filled, is 0 or more",
+                "`mad` is 0 or more",
+                "`mean_absolute` is 0 or more",
                 "`passes` is 1 or more",
+                "`rmsd` is 0 or more",
                 "`tier` is `dropped`, `high`, `lower`, or `pending`",
-                "No column is ever empty",
-                "It carries exactly its 7 columns, each of its declared type"
+                "Only `correlation` and `deviation` may be empty",
+                "It carries exactly its 12 columns, each of its declared type"
             ]
         },
 

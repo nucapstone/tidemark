@@ -66,15 +66,44 @@ class ResidualSchema(TableSchema):
             "its residual measures SWOT's own error"
         )
     )
+    bias: float = Field(
+        description = "The mean of the gauge's residuals, its bias, in meters"
+    )
+    correlation: float = Field(
+        description = (
+            "The Pearson correlation of the pass heights with the paired "
+            "levels, empty where either holds a single value"
+        ),
+        in_range = (-1, 1),
+        nullable = True
+    )
+    deviation: float = Field(
+        description = (
+            "The standard deviation of the gauge's residuals about their bias, "
+            "in meters, empty where a single pass pairs"
+        ),
+        ge       = 0,
+        nullable = True
+    )
     mad: float = Field(
         description =
             "The median absolute deviation of the gauge's residuals, in meters",
         ge = 0
     )
+    mean_absolute: float = Field(
+        description =
+            "The mean absolute difference of the gauge's residuals, in meters",
+        ge = 0
+    )
     median : float = Field(description="The median of the gauge's residuals, in meters")
     passes : int   = Field(description="The passes paired with the gauge", ge=1)
-    station : str  = catalog_key()
-    tier    : str  = Field(
+    rmsd   : float = Field(
+        description =
+            "The root-mean-square difference of the gauge's residuals, in meters",
+        ge = 0
+    )
+    station : str = catalog_key()
+    tier    : str = Field(
         description = "The tier the lab rates the gauge in",
         isin        = list(Tier)
     )

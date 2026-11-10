@@ -18,7 +18,7 @@ const SAID: Readonly<Record<residuals.Axis, string>> = { 25: '±25 cm', 100: '±
  * offset.
  */
 function described(gauge: residuals.Gauge): string {
-  const said = `${residuals.namedOf(gauge)}. ${residuals.kindOf(gauge)}. Median ${residuals.spoken(gauge.median)}, `
+  const said = `${gauge.label}. ${residuals.kindOf(gauge)}. Median ${residuals.spoken(gauge.median)}, `
     + `median absolute deviation ${residuals.spoken(gauge.mad)}, over ${gauge.passes} passes.`
   return gauge.uncertain && gauge.offset !== null ? `${said} NAVD 88 offset ±${residuals.spoken(gauge.offset)}.` : said
 }
@@ -78,7 +78,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
     <g aria-label={described(gauge)} class={PARTS.row()} data-part='row' role='listitem' tabindex={0}>
       <title>{described(gauge)}</title>
       <rect class={PARTS.hit()} height={tall} width={width} x={0} y={y} />
-      <text class={PARTS.name()} x={inset} y={y + named}>{residuals.namedOf(gauge)}</text>
+      <text class={PARTS.name()} x={inset} y={y + named}>{gauge.label}</text>
       {side
         ? <text
             class={LOOK.note()}
@@ -192,7 +192,7 @@ const table = (): VNode[] => [
     <tbody>
       {residuals.sectionsOf().flatMap(section => section.gauges).map(gauge => (
         <tr>
-          <td>{residuals.namedOf(gauge)}</td>
+          <td>{gauge.label}</td>
           <td>{residuals.kindOf(gauge)}</td>
           <td>{residuals.spoken(gauge.median)}</td>
           <td>{residuals.spoken(gauge.mad)}</td>

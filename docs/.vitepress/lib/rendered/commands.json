@@ -113,7 +113,7 @@
             "name": "tidemark compare",
 
             "summary":
-                "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each gauge's median residual, the median absolute deviation, and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
+                "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning the statistics of each gauge's residuals and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
 
             "usage": "tidemark compare [OPTIONS]",
 

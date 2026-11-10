@@ -20,9 +20,9 @@ def compare(*, check: bool = False, verbose: Verbose = False) -> int:
     """
     Rebuilds the comparison of SWOT with the gauges the package ships from
     the passes `tidemark fetch swot` kept and the series `tidemark fetch
-    gauges` kept, meaning each gauge's median residual, the median absolute
-    deviation, and the passes behind them beside the lab's rating of the
-    gauge, and the readings each screen removes from each gauge's series.
+    gauges` kept, meaning the statistics of each gauge's residuals and
+    the passes behind them beside the lab's rating of the gauge, and the
+    readings each screen removes from each gauge's series.
 
     A table is read back from the analysis graph's cache wherever its code,
     the data it reads, and the settings read as they did when a run computed

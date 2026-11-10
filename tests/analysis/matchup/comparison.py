@@ -4,10 +4,13 @@ covering the tables it reads back and what the site's residuals figure draws
 from them.
 """
 
-from pytest import mark
+from operator import itemgetter
+from polars   import col, when
+from pytest   import mark, param
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.pipeline.config    import PipelineConfig
+from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
@@ -82,32 +85,49 @@ def test_the_document_carries_the_default_window(document: dict[str, object]):
     assert document["window"] == PipelineConfig().window_minutes
 
 
-def test_the_document_names_every_gauge_in_centimeters(
-    catalog    : Catalog,
+def test_the_document_holds_every_gauge_in_centimeters(
     comparison : Comparison,
     document   : dict[str, object]
 ):
     """
     Asserts that the figure's document holds one entry for each gauge
     the residuals summarize, its median and median absolute deviation in
-    centimeters, named and its sensor given as the catalog gives them.
+    centimeters.
     """
     gauges = document["gauges"]
     first  = comparison.residuals.row(0, named=True)
-    named  = {
-        station: (name, sensor)
-        for station, name, sensor in (
-            catalog.stations.select(KEY, "name", "sensor")
-                   .iter_rows()
-        )
-    }
 
     assert [entry[KEY] for entry in gauges] == sorted(comparison.residuals[KEY])
     assert gauges[0]["median"] == round(first["median"] * 100, 1)
     assert gauges[0]["mad"] == round(first["mad"] * 100, 1)
-    assert all(
-        (entry["name"], entry["sensor"]) == named[entry[KEY]] for entry in gauges
-    )
+
+
+@mark.parametrize(
+    ("station", "label"),
+    [
+        param("Hohonu_tide_Machias_radar", "Machias, radar", id="a shared place"),
+        param("Hohonu_tide_Machias_ultrasonic", "Machias, ultrasonic", id="its twin"),
+        param("brown_tide_ME_RLB", "Lindsey Brook, Rockland", id="Maine written out"),
+        param(
+            "Hohonu_tide_Kennebunkport_ME_KBT",
+            "Kennebunkport",
+            id = "a place of its own"
+        )
+    ]
+)
+def test_the_document_labels_a_gauge_by_its_place(
+    document : dict[str, object],
+    label    : str,
+    station  : str
+):
+    """
+    Asserts that the document labels a gauge by the place the catalog names
+    it by without its state, beside its sensor only where another gauge
+    shares the place.
+    """
+    assert [
+        entry["label"] for entry in document["gauges"] if entry[KEY] == station
+    ] == [label]
 
 
 def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
@@ -116,3 +136,70 @@ def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Compariso
     Kennebec among them, has a summary in the comparison the package ships.
     """
     assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
+
+
+@mark.parametrize("anchor", [param(True, id="anchors"), param(False, id="targets")])
+def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
+    anchor     : bool,
+    catalog    : Catalog,
+    comparison : Comparison,
+    document   : dict[str, object]
+):
+    """
+    Asserts that the statistics table for the anchors, or for the targets,
+    holds one row for each gauge of that kind in the order of its label,
+    each bias in centimeters to a tenth beside its pass count.
+    """
+    table  = Table.read(comparison.statistics(anchor, catalog))
+    gauges = sorted(
+        (entry for entry in document["gauges"] if entry["anchor"] == anchor),
+        key = itemgetter("label")
+    )
+    biases = dict(comparison.residuals.select(KEY, "bias").iter_rows())
+
+    assert table.headers[:3] == ["Gauge", "Passes", "Bias"]
+    assert [row[:3] for row in table.rows] == [
+        [entry["label"], str(entry["passes"]), f"{biases[entry[KEY]] * 100:.1f}"]
+        for entry in gauges
+    ]
+
+
+def test_the_statistics_table_leaves_an_undefined_statistic_empty(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that a gauge whose standard deviation and correlation are
+    undefined, as at a gauge a single pass pairs, takes an empty cell for
+    each rather than a number.
+    """
+    first   = comparison.residuals[KEY][0]
+    emptied = comparison.model_copy(
+        update = {
+            "residuals": comparison.residuals.with_columns(
+                (
+                    when(col(KEY) == first)
+                    .then(None)
+                    .otherwise(col(name))
+                    .alias(name)
+                )
+                for name in ("correlation", "deviation")
+            )
+        }
+    )
+    anchor = comparison.residuals.row(0, named=True)["anchor"]
+    table  = Table.read(emptied.statistics(anchor, catalog))
+    label  = next(
+        entry["label"] for entry in emptied.document(
+            catalog
+        )["gauges"] if entry[KEY] == first
+    )
+    cells = dict(
+        zip(
+            table.headers,
+            next(row for row in table.rows if row[0] == label),
+            strict = True
+        )
+    )
+
+    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")

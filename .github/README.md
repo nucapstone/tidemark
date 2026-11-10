@@ -37,6 +37,7 @@ Each page of the [site](https://tidemark.fyi/) answers the question beside it, i
 | **[The Sensor's Height](https://tidemark.fyi/studies/height)** | *How far the elevation a sensor was installed at can be off, how large that error measures, and how other teams work around it* |
 | **[The Moving Water](https://tidemark.fyi/studies/water)** | *How the water moves between the two readings, how large that error measures, and how other teams work around it* |
 | **[Methods](https://tidemark.fyi/methods/)** | *What the project computes from the data, the pass schedule included, and why each step is built the way it is* |
+| **[Comparing the Two Elevations](https://tidemark.fyi/methods/comparison)** | *How a pass's water surface elevation is set against a gauge's, what the residual between them is made of, and which statistics summarize each gauge's residuals* |
 | **[The Analysis Graph](https://tidemark.fyi/methods/graph)** | *How a step is declared, which gauges the first steps hold as anchors and as targets, and how a run is set, recorded, and checked* |
 | **[From Samples to One Height](https://tidemark.fyi/methods/heights)** | *Which samples around a gauge count toward a pass, which level of product it reads, and how it reduces to one height on NAVD 88 beside its uncertainty* |
 | **[SWOT Against the Gauges](https://tidemark.fyi/methods/residuals)** | *How each pass pairs with a gauge's level, which readings each screen removes, and how far SWOT's heights fall from each gauge's* |

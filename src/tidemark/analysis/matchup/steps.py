@@ -9,7 +9,7 @@ rating of it.
 
 from concurrent.futures import ThreadPoolExecutor
 from operator           import attrgetter
-from polars             import DataFrame, Int64, col, concat
+from polars             import DataFrame, Float64, Int64, col, concat, corr
 
 from tidemark.analysis.matchup.frames  import Matched, PairFrame, PairSchema, ResidualFrame, ResidualSchema, ScreenFrame
 from tidemark.analysis.matchup.frames  import ScreenSchema
@@ -94,12 +94,20 @@ def residuals(
     stations : StationFrame
 ) -> ResidualFrame:
     """
-    Summarizes each gauge's residuals by their median and their median
-    absolute deviation, each rounded to a tenth of a millimeter, and the
-    passes behind them, beside whether the gauge is an anchor, the tier
-    the lab rates it in, and whether the uncertainty of an anchor's NAVD 88
-    offset exceeds the spread of its residuals, as the ±1.31 m USGS gives
-    the gage datum at Camp Ellis does.
+    Summarizes each gauge's residuals by the statistics the comparisons
+    of SWOT with gauges report, each difference rounded to a tenth of a
+    millimeter and the correlation to four places, and the passes behind
+    them, beside whether the gauge is an anchor, the tier the lab rates it
+    in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds
+    the spread of its residuals, as the ±1.31 m USGS gives the gage datum at
+    Camp Ellis does.
+
+    The statistics are the mean of the residuals as the bias and their
+    standard deviation, as Fan and colleagues report a bias as the signed
+    mean difference, the root-mean-square and the mean absolute differences
+    Lichtman and colleagues report, the median and the median absolute
+    deviation, which a few stray passes barely move, and the Pearson
+    correlation of the pass heights with the paired levels.
 
     Args:
         pairs    : Each pass paired with the gauge's level at its instant.
@@ -111,11 +119,20 @@ def residuals(
     return (
         pairs.group_by(KEY)
         .agg(
-            mad    = (residual - residual.median()).abs().median(),
-            median = residual.median(),
-            passes = residual.len().cast(Int64)
+            bias          = residual.mean(),
+            correlation   = corr("height_navd88_2010", "level_navd88").fill_nan(None),
+            deviation     = residual.std(),
+            mad           = (residual - residual.median()).abs().median(),
+            mean_absolute = residual.abs().mean(),
+            median        = residual.median(),
+            passes        = residual.len().cast(Int64),
+            rmsd          = (
+                residual.pow(2)
+                        .mean()
+                        .sqrt()
+            )
         )
-        .with_columns(col("mad", "median").round(4))
+        .with_columns(col(Float64).round(4))
         .join(stations.select(KEY, "anchor", "navd88_offset_uncertainty_m"), on=KEY)
         .join(ratings.frame.select(KEY, "tier"), on=KEY)
         .with_columns(

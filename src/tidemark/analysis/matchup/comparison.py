@@ -8,12 +8,13 @@ site's residuals figure draws from them.
 """
 
 from pathlib import Path
-from polars  import col
+from polars  import DataFrame, Float64, col, concat_str, when
 from typing  import Self
 
 from tidemark.analysis.matchup.frames  import ResidualFrame, ScreenFrame
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.site.docs.outputs        import Table
 from tidemark.site.identity.logs       import pool
 from tidemark.site.identity.terminal   import Sheet
 from tidemark.sources.gauges.catalog   import Catalog
@@ -28,10 +29,10 @@ from tidemark.sources.swot.schemas     import Parts, Subset
 
 class Comparison(Tables):
     """
-    The comparison of SWOT with the gauges, meaning each gauge's median
-    residual, the median absolute deviation, and the passes behind them
-    beside the lab's rating of the gauge, and the readings each screen
-    removes from each gauge's series.
+    The comparison of SWOT with the gauges, meaning the statistics of each
+    gauge's residuals and the passes behind them beside the lab's rating
+    of the gauge, and the readings each screen removes from each gauge's
+    series.
 
     Constructing one validates each table against its schema.
     """
@@ -99,9 +100,9 @@ class Comparison(Tables):
         """
         Writes what the site's residuals and pairing figures draw, one entry
         for each gauge the residuals summarize, in centimeters, beside the
-        name and the sensor the catalog gives it and the uncertainty of its
-        NAVD 88 offset, and the most minutes apart the readings around a
-        pass may sit for the pass to pair.
+        label the site gives it and the uncertainty of its NAVD 88 offset,
+        and the most minutes apart the readings around a pass may sit for
+        the pass to pair.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -111,6 +112,37 @@ class Comparison(Tables):
             default `window_minutes` under `window`.
         """
         gauges = (
+            self.named(catalog)
+                .select(
+                    KEY,
+                    "anchor",
+                    "mad",
+                    "label",
+                    "median",
+                    "offset",
+                    "passes",
+                    "tier",
+                    "uncertain"
+                )
+                .with_columns(col("mad", "median", "offset").round(1))
+                .to_dicts()
+        )
+
+        return {"gauges": gauges, "window": PipelineConfig().window_minutes}
+
+    def named(self, catalog: Catalog) -> DataFrame:
+        """
+        Sets each gauge's summary, every difference in centimeters,
+        beside the uncertainty of its NAVD 88 offset in centimeters, under
+        `offset`, and the label the site gives it, under `label`, ordered by
+        the gauge's key. The label is the place the catalog names the gauge
+        by without its state, beside its sensor where another gauge the
+        residuals summarize shares the place.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+        """
+        return (
             self.residuals.join(
                 catalog.stations.select(
                     KEY,
@@ -120,12 +152,18 @@ class Comparison(Tables):
                 ),
                 on = KEY
             )
-            .with_columns((col("mad", "median", "offset") * 100).round(1))
+            .with_columns(
+                label = concat_str(
+                    col("name").str.replace(r", (ME|Maine)$", ""),
+                    when(col("name").is_duplicated()).then("sensor"),
+                    ignore_nulls = True,
+                    separator    = ", "
+                )
+            )
+            .drop("name", "sensor")
+            .with_columns(col(Float64).exclude("correlation") * 100)
             .sort(KEY)
-            .to_dicts()
         )
-
-        return {"gauges": gauges, "window": PipelineConfig().window_minutes}
 
     @staticmethod
     def parts(config: PipelineConfig | None = None) -> dict[Parts | Series, list[Path]]:
@@ -149,3 +187,47 @@ class Comparison(Tables):
             for series in Catalog.shipped().series()
             if (paths := Snapshot.of(series).paths)
         }
+
+    def statistics(self, anchor: bool, catalog: Catalog) -> str:
+        """
+        Writes the statistics of each anchor's residuals, or of each
+        target's, as a table of one row for each gauge in the order of
+        its label, every difference in centimeters to a tenth and the
+        correlation to a thousandth, a cell left empty where the statistic
+        is undefined.
+
+        Args:
+            anchor  : Whether the table covers the anchors or the targets.
+            catalog : The station catalog naming each gauge.
+        """
+        shown = [
+            ("Bias", "bias", "{:.1f}"),
+            ("Standard Deviation", "deviation", "{:.1f}"),
+            ("RMSD", "rmsd", "{:.1f}"),
+            ("Mean Absolute", "mean_absolute", "{:.1f}"),
+            ("Median", "median", "{:.1f}"),
+            ("MAD", "mad", "{:.1f}"),
+            ("Correlation", "correlation", "{:.3f}")
+        ]
+        gauges = (
+            self.named(catalog)
+                .filter(col("anchor") == anchor)
+                .sort("label")
+        )
+
+        return str(
+            Table(
+                headers = ["Gauge", "Passes", *(header for header, _, _ in shown)],
+                rows    = [
+                    [
+                        gauge["label"],
+                        str(gauge["passes"]),
+                        *(
+                            "" if gauge[column] is None else form.format(gauge[column])
+                            for _, column, form in shown
+                        )
+                    ]
+                    for gauge in gauges.to_dicts()
+                ]
+            )
+        )

@@ -8,12 +8,11 @@ import * as residuals from '../../../lib/shared/residuals/residuals.ts'
  */
 const gauge = (median: number, mad: number, fields: Partial<residuals.Gauge> = {}): residuals.Gauge => ({
   anchor    : true,
+  label     : 'Somewhere',
   mad,
   median,
-  name      : 'Somewhere, ME',
   offset    : null,
   passes    : 10,
-  sensor    : null,
   station   : `station-${median}`,
   tier      : 'high',
   uncertain : false,
@@ -75,16 +74,6 @@ describe('the residuals figure\'s words', () => {
     ['narrow', { tier: 'lower' }, 57]
   ] as const)('sets a %s row\'s height, taller where the words beside it stack', (layout, fields, tall) => {
     expect(residuals.tallOf(gauge(0, 0, fields), residuals.TUNINGS[layout])).toBe(tall)
-  })
-
-  it('names a gauge by its place, beside its sensor where another gauge shares the place', () => {
-    const gauges = [
-      gauge(1, 1, { name: 'Machias, ME', sensor: 'radar' }),
-      gauge(2, 1, { name: 'Machias, ME', sensor: 'ultrasonic' }),
-      gauge(3, 1, { name: 'Lindsey Brook, Rockland, Maine', sensor: 'radar' })
-    ]
-    expect(gauges.map(one => residuals.namedOf(one, gauges)))
-      .toStrictEqual(['Machias, radar', 'Machias, ultrasonic', 'Lindsey Brook, Rockland'])
   })
 
   it.each([

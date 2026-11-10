@@ -313,6 +313,14 @@ class Outputs(RootModel[list[Output]]):
                 }
             ),
             *Region.each(
+                Path("docs/pages/methods/comparison.md"),
+                "statistics-",
+                {
+                    "anchors" : lambda: comparison().statistics(True, catalog()),
+                    "targets" : lambda: comparison().statistics(False, catalog())
+                }
+            ),
+            *Region.each(
                 Path("docs/pages/data/stations.md"),
                 "",
                 {
