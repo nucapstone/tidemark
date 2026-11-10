@@ -831,6 +831,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     beneath it, under the kind of role each applies to.
     """
 
+    panes: ClassVar[str] = "docs/assets/start"
+    """
+    The folder each pane of the README's Where to Start is filed under,
+    named for its word.
+    """
+
     emblems: frozendict[str, Emblem]
     """
     Each mark the project sets, under the path of its file.
@@ -1349,7 +1355,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 **{
-                    f"docs/assets/start/{word}.svg": Emblem(
+                    f"{cls.panes}/{word}.svg": Emblem(
                         carries = f"The word {word.capitalize()} centered across a "
                         "filled pane on the waterline every pane of Where to "
                         "Start shares, above the short dashes its light breaks "

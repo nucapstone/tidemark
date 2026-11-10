@@ -1,3 +1,4 @@
+import type { Kind }   from '../data/credits.ts'
 import type { Plates } from '../front/plate/schemas.ts'
 import type { Glyphs } from '../front/team/schemas.ts'
 
@@ -62,7 +63,7 @@ export interface Credit {
   acknowledgment : string
   citation       : string
   key            : string
-  kind           : string
+  kind           : Kind
   short          : string
   year           : string
 }
@@ -74,7 +75,7 @@ export interface Credit {
  * frontmatter under `CREDITS_KEY`.
  */
 export interface Credited {
-  kinds   : readonly string[]
+  kinds   : readonly Kind[]
   sources : readonly Credit[]
 }
 

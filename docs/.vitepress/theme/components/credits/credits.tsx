@@ -11,7 +11,7 @@ import { Playing }                                 from './playing.ts'
 import { BOX, POSTERS }                            from './posters.ts'
 
 /**
- * The parts of the Credits. A card holds the wall of the six posters, each
+ * The parts of the Credits. A card holds the wall of the posters, each
  * inside a narrow ruled margin of paper, two abreast and meeting in the
  * middle, each under its kind's sources and the kind's name ruled in its
  * hue, then the note setting out the source a reader reaches, and a strip
@@ -31,12 +31,12 @@ const PARTS = tv({
     heading : 'mx-0 mt-0 mb-6 border-b-2 border-hue pb-4 font-title text-18/1.2 font-400 text-ink',
     kind    : 'm-0 caps text-hue-ink',
     list    : 'm-0 grid list-none gap-2 p-0',
-    stand   : 'min-w-0',
     name    : 'min-w-0 truncate font-text text-15/1.4 decoration-hue decoration-2 underline-offset-4 group-aria-pressed/source:underline',
     note    : 'grid min-w-0 gap-8 border-t border-rule px-22 pt-18 pb-20 max-40:px-16',
     notices : 'rounded-pill border border-link px-16 py-6 caps text-link no-underline duration-hover hover:ground-link/10 motion-safe:transition',
     said    : 'm-0 text-14/1.5 wrap-anywhere text-quiet',
     source  : 'group/source flex w-full min-w-0 cursor-pointer items-center gap-8 border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link',
+    stand   : 'min-w-0',
     title   : 'm-0 font-title text-21/1.2 font-400 text-ink',
     wall    : 'grid credits-wall items-start gap-x-16 gap-y-12 px-16 pt-16 pb-18',
     year    : 'flex-none caps text-quiet tabular-nums',
@@ -74,41 +74,45 @@ const placed = (at: number): { area: (part: 'l' | 'p') => string, inner: boolean
 /**
  * The hue `kind` sets on its list, its poster, and its note.
  */
-const tinted = (kind: string): Record<string, string> => ({ '--tm-hue': `var(--tm-${HUES[kind as Kind]}-shown)` })
+const tinted = (kind: Kind): Record<string, string> => ({ '--tm-hue': `var(--tm-${HUES[kind]}-shown)` })
 
 /**
  * One kind's poster, drawn once, which plays while the kind is held.
  */
-const poster = (kind: string, at: number, playing: Playing, drawn: string): VNode => (
-  <div
-    {...playing.handlers(kind)}
-    aria-hidden='true'
-    class={PARTS({ inner: placed(at).inner }).poster()}
-    data-playing={svg.flag(playing.plays(kind))}
-    ref={playing.poster(kind)}
-    style={{ ...tinted(kind), gridArea: placed(at).area('p') }}
-  >
-    <svg innerHTML={drawn} stroke-linecap='round' stroke-linejoin='round' viewBox={BOX.join(' ')} />
-  </div>
-)
+const poster = (kind: Kind, at: number, playing: Playing, drawn: string): VNode => {
+  const { area, inner } = placed(at)
+  return (
+    <div
+      {...playing.handlers(kind)}
+      aria-hidden='true'
+      class={PARTS({ inner }).poster()}
+      data-playing={svg.flag(playing.plays(kind))}
+      ref={playing.poster(kind)}
+      style={{ ...tinted(kind), gridArea: area('p') }}
+    >
+      <svg innerHTML={drawn} stroke-linecap='round' stroke-linejoin='round' viewBox={BOX.join(' ')} />
+    </div>
+  )
+}
 
 /**
  * One kind's sources under its name, each by its short name beside the year
  * of its citation, a press setting out its citation and acknowledgment in the
  * note beneath the wall.
  */
-const listed = (kind: string, at: number, sources: readonly Credit[], reach: Reach<Credit>, playing: Playing): VNode => {
-  const parts = PARTS({ inner: placed(at).inner })
+const listed = (kind: Kind, at: number, sources: readonly Credit[], reach: Reach<Credit>, playing: Playing): VNode => {
+  const { area, inner } = placed(at)
+  const parts           = PARTS({ inner })
   return (
-    <div class={parts.stand()} style={{ ...tinted(kind), gridArea: placed(at).area('l') }}>
-      <h3 class={PARTS().heading()}>{kind}</h3>
+    <div class={parts.stand()} style={{ ...tinted(kind), gridArea: area('l') }}>
+      <h3 class={parts.heading()}>{kind}</h3>
       <ul {...playing.handlers(kind)} class={parts.list()}>
         {sources.map(source => (
           <li key={source.key}>
             <button {...reach.marks(source)} class={parts.source()}>
-              <span aria-hidden='true' class={PARTS().swatch()} />
-              <span class={PARTS().name()}>{source.short}</span>
-              <span class={PARTS().year()}>{source.year}</span>
+              <span aria-hidden='true' class={parts.swatch()} />
+              <span class={parts.name()}>{source.short}</span>
+              <span class={parts.year()}>{source.year}</span>
             </button>
           </li>
         ))}
@@ -149,8 +153,9 @@ export const Credits = defineComponent({
   setup(_, { slots }) {
     const { frontmatter }     = useData()
     const { kinds, sources }  = frontmatter.value[CREDITS_KEY] as Credited
-    const drawn               = Object.fromEntries(kinds.map(kind => [kind, POSTERS[kind]!()]))
-    const ordered             = kinds.flatMap(kind => sources.filter(source => source.kind === kind))
+    const drawn               = Object.fromEntries(kinds.map(kind => [kind, POSTERS[kind]()]))
+    const grouped             = Map.groupBy(sources, ({ kind }) => kind)
+    const ordered             = kinds.flatMap(kind => grouped.get(kind) ?? [])
     const reach               = new Reach(shallowRef(ordered[0]!))
     const playing             = new Playing()
     return () => {
@@ -162,7 +167,7 @@ export const Credits = defineComponent({
             <div class={PARTS().card()}>
               <div class={PARTS().wall()}>
                 {kinds.flatMap((kind, at) => [
-                  listed(kind, at, ordered.filter(source => source.kind === kind), reach, playing),
+                  listed(kind, at, grouped.get(kind) ?? [], reach, playing),
                   poster(kind, at, playing, drawn[kind]!)
                 ])}
               </div>

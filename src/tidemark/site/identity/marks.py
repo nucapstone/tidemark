@@ -657,11 +657,6 @@ class Start(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     panes set side by side read as one stretch of water.
     """
 
-    folder: ClassVar[str] = "docs/assets/start"
-    """
-    The folder the palette files each pane under, named for its word.
-    """
-
     across: PositiveFloat = 260
     """
     How wide each pane stands, in the file's units, one to a pixel where
@@ -802,7 +797,7 @@ class Marks(BaseModel, extra="forbid", frozen=True):
         return [
             path
             for path in self.palette.emblems
-            if PurePath(path).parent == PurePath(self.start.folder)
+            if PurePath(path).parent == PurePath(self.palette.panes)
         ]
 
     @cached_property

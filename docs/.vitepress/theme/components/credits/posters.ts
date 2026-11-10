@@ -2,6 +2,7 @@ import * as svg                  from '@tidemark/kit/drawing'
 import { geoMercator, geoPath } from 'd3-geo'
 
 import { SENSOR }          from '../../../lib/shared/drawing/marks.ts'
+import type { Kind }       from '../../../lib/shared/data/credits.ts'
 import { SHORE, thinning } from '../../../lib/shared/gauges/map/coast.ts'
 
 /**
@@ -18,6 +19,8 @@ const OUTLINED = 'stroke-ink stroke-2 unscaled'
  * The paint of each part of a poster, one fine ink line on paper, the kind's
  * hue only in its tint and its wash and on the lines that matter, such as the
  * shore, a ring, or the gulf's shallowest depth, and a border dashed in ink.
+ * The tint, the wash, and the gulf's outer depths take a smaller share of the
+ * hue on the dark page.
  */
 const PAINT = {
   edge  : 'pen-ink stroke-2 unscaled dash-border',
@@ -25,16 +28,16 @@ const PAINT = {
   line  : 'pen-hue stroke-2 unscaled',
   paper : `fill-raised ${OUTLINED}`,
   rod   : `raised-fill-ink/12 ${OUTLINED}`,
-  tint  : `raised-fill-hue/42 ${OUTLINED}`,
-  wash  : `raised-fill-hue/18 ${OUTLINED}`
+  tint  : `raised-fill-hue/42 dark:raised-fill-hue/26 ${OUTLINED}`,
+  wash  : `raised-fill-hue/18 dark:raised-fill-hue/9 ${OUTLINED}`
 } as const
 /**
  * Each depth step of the gulf off its shore, the shallowest in the kind's
  * hue, each as wide as its stroke, over which the land is laid.
  */
 const BANDS = [
-  { class: 'raised-stroke-hue/18 fill-none motion-safe:group-data-playing:animate-poster-b3', width: 58 },
-  { class: 'raised-stroke-hue/42 fill-none motion-safe:group-data-playing:animate-poster-b2', width: 36 },
+  { class: 'raised-stroke-hue/18 dark:raised-stroke-hue/9 fill-none motion-safe:group-data-playing:animate-poster-b3', width: 58 },
+  { class: 'raised-stroke-hue/42 dark:raised-stroke-hue/26 fill-none motion-safe:group-data-playing:animate-poster-b2', width: 36 },
   { class: 'pen-hue motion-safe:group-data-playing:animate-poster-b1', width: 16 }
 ] as const
 
@@ -61,9 +64,8 @@ const shape = (points: readonly svg.Point[], paint: Paint): string =>
  * A straight stroke `width` wide with square ends, as a filled shape.
  */
 function bar(from: svg.Point, to: svg.Point, width: number, paint: Paint): string {
-  const normal = Math.atan2(to[1] - from[1], to[0] - from[0]) + Math.PI / 2
-  const [dx, dy] = [Math.cos(normal) * width / 2, Math.sin(normal) * width / 2]
-  return shape([[from[0] + dx, from[1] + dy], [to[0] + dx, to[1] + dy], [to[0] - dx, to[1] - dy], [from[0] - dx, from[1] - dy]], paint)
+  const normal = Math.atan2(to[1] - from[1], to[0] - from[0]) / svg.DEGREE + 90
+  return shape([svg.polar(from, width / 2, normal), svg.polar(to, width / 2, normal), svg.polar(to, width / 2, normal + 180), svg.polar(from, width / 2, normal + 180)], paint)
 }
 
 /**
@@ -249,7 +251,7 @@ function gulf(gap = 2.4): string {
 /**
  * Each kind's poster, under the kind's name.
  */
-export const POSTERS: Readonly<Record<string, () => string>> = {
+export const POSTERS: Readonly<Record<Kind, () => string>> = {
   'Coastlines'   : folded,
   'Datums'       : surfaces,
   'Gauges'       : gauge,

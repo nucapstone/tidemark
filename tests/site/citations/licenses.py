@@ -509,10 +509,10 @@ def test_the_credited_document_lists_each_kind_and_each_source_by_its_key(
     references : Bibliography
 ):
     """
-    Asserts that the Credits widget's document lists the six kinds in their
-    order above each source in the order of its key, under its kind, by its
-    short name and the year its entry gives, beside the citation that entry
-    writes and the source's acknowledgment, producer, and terms.
+    Asserts that the Credits widget's document lists each kind in its order
+    above each source in the order of its key, under its kind, by its short
+    name and the year its entry gives, beside the citation that entry writes
+    and the source's acknowledgment and producer.
     """
     credited = declared.credited(references)
 
@@ -527,18 +527,16 @@ def test_the_credited_document_lists_each_kind_and_each_source_by_its_key(
             "kind"           : kind,
             "producer"       : producer,
             "short"          : short,
-            "terms"          : terms,
             "year"           : references.entries[key].year
         }
-        for key, kind, short, acknowledgment, producer, terms in [
+        for key, kind, short, acknowledgment, producer in [
             (
                 "aviso2024", "Satellites", "AVISO",
-                "Credit: AVISO.", "AVISO makes them.", "https://example.org/aviso"
+                "Credit: AVISO.", "AVISO makes them."
             ),
-            ("coops2026", "Gauges", "Unknown", None, "Someone makes them.", None),
+            ("coops2026", "Gauges", "Unknown", None, "Someone makes them."),
             (
-                "usgs1994", "Gauges", "USGS",
-                "Credit: USGS.", "USGS makes them.", "https://example.org/usgs"
+                "usgs1994", "Gauges", "USGS", "Credit: USGS.", "USGS makes them."
             )
         ]
     ]

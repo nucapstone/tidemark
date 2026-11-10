@@ -13,8 +13,6 @@
             "producer"       :
                 "The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark.",
             "short"          : "AVISO",
-            "terms"          :
-                "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf",
             "year"           : "2024"
         },
         {
@@ -26,7 +24,6 @@
             "producer"       :
                 "The table is produced by the Nevada Geodetic Laboratory (NGL) at the University of Nevada, Reno, from the GNSS stations whose data it processes.",
             "short"          : "Nevada Geodetic Laboratory",
-            "terms"          : "https://geodesy.unr.edu/",
             "year"           : "2018"
         },
         {
@@ -38,7 +35,6 @@
             "producer"       :
                 "The U.S. Census Bureau publishes the states' boundaries, simplified for display at 1:500,000 and clipped to the shoreline.",
             "short"          : "U.S. Census Bureau",
-            "terms"          : "https://www.usa.gov/government-copyright",
             "year"           : "2024"
         },
         {
@@ -50,7 +46,6 @@
             "producer"       :
                 "The data are NOAA's, produced by the National Ocean Service's Center for Operational Oceanographic Products and Services (CO-OPS).",
             "short"          : "NOAA CO-OPS",
-            "terms"          : "https://tidesandcurrents.noaa.gov/disclaimers.html",
             "year"           : "2026"
         },
         {
@@ -63,8 +58,6 @@
             "producer"       :
                 "Each dataset names the Gulf of Maine Research Institute (GMRI) or Brown University as its institution and declares the license quoted below on its own page, as the Bath gauge's dataset does, and NERACOOS serves them through its ERDDAP.",
             "short"          : "NERACOOS",
-            "terms"          :
-                "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html",
             "year"           : "2026"
         },
         {
@@ -77,7 +70,6 @@
             "producer"       :
                 "Natural Earth publishes the land, the minor islands, and the lakes the site's cards draw beyond the Gulf of Maine.",
             "short"          : "Natural Earth",
-            "terms"          : "https://www.naturalearthdata.com/about/terms-of-use/",
             "year"           : "2022"
         },
         {
@@ -90,7 +82,6 @@
             "producer"       :
                 "NOAA's National Geophysical Data Center produced the model, which its National Centers for Environmental Information publish.",
             "short"          : "ETOPO1",
-            "terms"          : "https://www.usa.gov/government-copyright",
             "year"           : "2009"
         },
         {
@@ -102,7 +93,6 @@
             "producer"       :
                 "GEOID18 is produced by NOAA's National Geodetic Survey (NGS), which publishes it at <https://geodesy.noaa.gov/GEOID/GEOID18/>, and the PROJ project serves it converted to GeoTIFF.",
             "short"          : "GEOID18",
-            "terms"          : "https://cdn.proj.org/us_noaa_README.txt",
             "year"           : "2019"
         },
         {
@@ -114,7 +104,6 @@
             "producer"       :
                 "NOAA's National Geodetic Survey publishes the tool and the velocity model it moves a position through, which the heights page compares against without shipping any of its output.",
             "short"          : "HTDP",
-            "terms"          : "https://www.usa.gov/government-copyright",
             "year"           : "2025"
         },
         {
@@ -126,7 +115,6 @@
             "producer"       :
                 "NOAA's National Geodetic Survey serves each survey mark's datasheet through its Data Explorer API.",
             "short"          : "NGS Data Explorer",
-            "terms"          : "https://www.usa.gov/government-copyright",
             "year"           : "2026"
         },
         {
@@ -139,7 +127,6 @@
             "producer"       :
                 "NOAA's National Ocean Service publishes VDatum, whose web service gives each conversion beside its uncertainty.",
             "short"          : "VDatum",
-            "terms"          : "https://www.usa.gov/government-copyright",
             "year"           : "2026"
         },
         {
@@ -152,7 +139,6 @@
             "producer"       :
                 "The coastline is derived by osmdata.openstreetmap.de, through osmcoastline, from the ways OpenStreetMap's contributors tag `natural=coastline`.",
             "short"          : "OpenStreetMap",
-            "terms"          : "https://www.openstreetmap.org/copyright",
             "year"           : "2026"
         },
         {
@@ -165,7 +151,6 @@
             "producer"       :
                 "The Global Multi-Resolution Topography Synthesis is hosted at the Lamont-Doherty Earth Observatory of Columbia University.",
             "short"          : "GMRT",
-            "terms"          : "https://www.gmrt.org/about/terms_of_use.php",
             "year"           : "2009"
         },
         {
@@ -178,7 +163,6 @@
             "producer"       :
                 "Statistics Canada publishes the provinces' boundaries as of the census's geographic reference date.",
             "short"          : "Statistics Canada",
-            "terms"          : "https://www.statcan.gc.ca/en/reference/licence",
             "year"           : "2021"
         },
         {
@@ -190,8 +174,6 @@
             "producer"       :
                 "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through NASA's Physical Oceanography Distributed Active Archive Center (PO.DAAC).",
             "short"          : "PO.DAAC",
-            "terms"          :
-                "https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy",
             "year"           : "2025"
         },
         {
@@ -203,8 +185,6 @@
             "producer"       :
                 "The data are produced by the U.S. Geological Survey (USGS), whose provisional data statement at <https://waterdata.usgs.gov/provisional-data-statement/> opens: \"This information is preliminary or provisional and is subject to revision.\"",
             "short"          : "USGS",
-            "terms"          :
-                "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
             "year"           : "1994"
         }
     ]

@@ -1,5 +1,6 @@
 import shipped from '../rendered/credits.json' with { type: 'json' }
 
+import type { Kind }     from '../shared/data/credits.ts'
 import type { Credited } from '../shared/site/content-schemas.ts'
 import { rendering }     from './rendering.ts'
 
@@ -14,12 +15,12 @@ import { rendering }     from './rendering.ts'
  *   srcDir: The folder the site's pages sit in.
  */
 export const creditedOf = (srcDir: string): Promise<Credited> => rendering(srcDir, md => ({
-  kinds   : shipped.kinds,
+  kinds   : shipped.kinds as Kind[],
   sources : shipped.sources.map(({ acknowledgment, citation, key, kind, producer, short, year }) => ({
     acknowledgment : md.renderInline(acknowledgment ?? producer),
     citation       : md.renderInline(citation),
     key,
-    kind,
+    kind           : kind as Kind,
     short,
     year
   }))

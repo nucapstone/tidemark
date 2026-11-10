@@ -12,7 +12,7 @@ export const PAGES = fs.globSync('**/*.md', { cwd: DIRECTORY })
 
 /**
  * The README GitHub shows on the repository's front, which plays the reel under About
- * and opens three of the site's pages from the panes of Where to Start.
+ * and opens a page from each pane of Where to Start.
  */
 export const README = fs.readFileSync(path.join(repoRoot(import.meta.url), '.github/README.md'), 'utf8')
 

@@ -20,7 +20,7 @@ export type DeclaredName = keyof typeof source.ladders
 
 /**
  * The folder the palette files each pane of the README's Where to Start
- * under, a word on the water rather than a mark drawn from the monogram.
+ * under, each a word on the water.
  */
 const PANES = 'docs/assets/start/'
 

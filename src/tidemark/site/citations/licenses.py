@@ -16,7 +16,7 @@ from pydantic        import BaseModel, model_validator
 from tomllib         import loads
 from typing          import ClassVar, Literal, Self, get_args
 
-from tidemark.site.citations.schemas import Bibliography
+from tidemark.site.citations.schemas import Bibliography, Cited
 from tidemark.sources.storage.store  import Store
 from tidemark.tooling.repo.checks    import Check
 
@@ -195,6 +195,22 @@ class DataSource(Covering):
         has them.
         """
         return f"[{self.short}]({self.terms})" if self.established else self.short
+
+    def credit(self, entry: Cited, key: str) -> dict[str, object]:
+        """
+        Writes the source's entry in the Credits widget, under `key` and
+        its kind, by its short name beside the year of `entry`, with the
+        citation `entry` writes, its acknowledgment, and its producer.
+        """
+        return {
+            "acknowledgment" : self.acknowledgment,
+            "citation"       : entry.reference,
+            "key"            : key,
+            "kind"           : self.kind,
+            "producer"       : self.producer,
+            "short"          : self.short,
+            "year"           : entry.year
+        }
 
     def credited(self, key: str) -> str:
         """
@@ -481,23 +497,14 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     def credited(self, bibliography: Bibliography) -> dict[str, object]:
         """
         Writes what the Credits widget sets, each kind in its order and each
-        source in the order of their keys, beside the short name and the
-        year it lists the source by and the citation, the acknowledgment,
-        the producer, and the terms it opens on.
+        source's entry, as `DataSource.credit` writes it, in the order of
+        their keys.
         """
+        entries = bibliography.entries
         return {
             "kinds"   : list(get_args(Kind.__value__)),
             "sources" : [
-                {
-                    "acknowledgment" : source.acknowledgment,
-                    "citation"       : bibliography.entries[key].reference,
-                    "key"            : key,
-                    "kind"           : source.kind,
-                    "producer"       : source.producer,
-                    "short"          : source.short,
-                    "terms"          : source.terms,
-                    "year"           : bibliography.entries[key].year
-                }
+                source.credit(entries[key], key)
                 for key, source in sorted(self.sources.items())
             ]
         }

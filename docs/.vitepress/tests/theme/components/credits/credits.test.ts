@@ -34,7 +34,8 @@ const placed = (): VueWrapper => mount(Credits, {
 /**
  * The sources a reader presses, in the order the wall sets them.
  */
-const ordered = credited.kinds.flatMap(kind => credited.sources.filter(source => source.kind === kind))
+const grouped = Map.groupBy(credited.sources, source => source.kind)
+const ordered = credited.kinds.flatMap(kind => grouped.get(kind) ?? [])
 
 /**
  * The poster of the kind at `at` on the wall.
@@ -124,7 +125,6 @@ describe('holding a kind with a mouse', () => {
     await after(PAUSES.hold)
     expect(widget.findAll('[data-playing]')).toStrictEqual([])
   })
-
 })
 
 describe('holding a kind by touch or by the keyboard', () => {
@@ -153,6 +153,22 @@ describe('holding a kind by touch or by the keyboard', () => {
     await focusing('li button')
     await widget.get('li button').trigger('focusin')
     expect(posterAt(widget, 0).attributes('data-playing')).toBe('')
+  })
+})
+
+describe('letting a kind go', () => {
+  test.each([
+    { gone: 'focusout', held: 'focusin', on: 'li button' },
+    { gone: 'pointercancel', held: 'pointerdown', on: '[aria-hidden="true"][style*="grid-area"]' }
+  ])('lets the poster end its run at rest once a $gone ends the hold', async ({ gone, held, on }) => {
+    const { settle } = running()
+    const widget = placed()
+    await focusing('li button')
+    await widget.get(on).trigger(held, { pointerType: 'touch' })
+    await widget.get(on).trigger(gone)
+    settle()
+    await flushPromises()
+    expect(widget.findAll('[data-playing]')).toStrictEqual([])
   })
 })
 

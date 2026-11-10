@@ -112,13 +112,14 @@ export const rail: kit.Drawing = ([x, y, , h], context) => {
  * shore of the gulf beneath them.
  */
 export const credits: kit.Drawing = ([x, y, w, h], { letters: { caps, said }, pen }) => {
-  const gap    = 28
-  const across = (w - gap * 2) / 3
-  const down   = (h - gap) / 2
+  const gap     = 28
+  const across  = (w - gap * 2) / 3
+  const down    = (h - gap) / 2
+  const grouped = Map.groupBy(credited.sources, source => source.kind)
   return credited.kinds.map((kind, k) => {
     const [fx, fy] = [x + (k % 3) * (across + gap), y + Math.floor(k / 3) * (down + gap)]
     const hue      = lifted(HUES[kind as Kind])
-    const sources  = credited.sources.filter(source => source.kind === kind)
+    const sources  = grouped.get(kind) ?? []
     const under    = fy + 54 + sources.length * 26
     const shore    = kind === 'Coastlines'
       ? svg.el('svg', { height: svg.fixed(fy + down - 10 - under, 2), viewBox: `0 0 ${PLATE.width} ${PLATE.height}`, width: svg.fixed(across - 20, 2), x: svg.fixed(fx + 10, 2), y: svg.fixed(under, 2) }, [

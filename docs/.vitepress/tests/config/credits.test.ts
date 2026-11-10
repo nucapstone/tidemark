@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import shipped      from '../../lib/rendered/credits.json' with { type: 'json' }
+import { HUES }     from '../../lib/shared/data/credits.ts'
 import { credited } from '../common/front/front.ts'
 
 /**
@@ -22,6 +23,10 @@ describe('the sources the Credits set out', () => {
   it('keeps the kinds and every source’s short name and year as the notices give them', () => {
     expect([credited.kinds, credited.sources.map(({ key, kind, short, year }) => ({ key, kind, short, year }))])
       .toStrictEqual([shipped.kinds, shipped.sources.map(({ key, kind, short, year }) => ({ key, kind, short, year }))])
+  })
+
+  it('gives a hue to every kind the notices set apart, and to no other', () => {
+    expect(Object.keys(HUES).toSorted()).toStrictEqual(shipped.kinds.toSorted())
   })
 
   it.each(PAIRED)('renders the citation of %s with its link opening', (_, source, rendered) => {
