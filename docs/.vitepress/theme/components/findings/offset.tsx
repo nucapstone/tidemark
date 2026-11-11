@@ -1,9 +1,10 @@
+import type { Card } from '@tidemark/kit/chrome'
 import * as svg  from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
 import * as found          from '../../../lib/shared/findings/traces.ts'
 import { LOOK }            from '../../shared/drawn.tsx'
-import { HEADED, PARTS }   from './parts.tsx'
+import { HEADED, PARTS, type Row, legendCard, lined, sketched } from './parts.tsx'
 
 /**
  * Where the strip's plot sits inside its plate, in pixels from each edge, and
@@ -90,4 +91,25 @@ export function receipt(trace: found.Trace): VNode {
       </tbody>
     </table>
   )
+}
+
+/**
+ * The card a pass opens, naming its day, cycle, pass, and heading over a
+ * column read like the figure's key, each row the mark the figure draws beside
+ * its name and its value at the pass: SWOT's height and the gauge's level on
+ * NAVD 88, SWOT less the gauge, the median of the heading's passes, the
+ * offset, and the median anchor offset.
+ */
+export function passCard(trace: found.Trace, traces: readonly found.Trace[], card: Card<found.Trace>): VNode {
+  const heading = found.headingOf(trace)
+  const parts   = HEADED[heading]
+  const rows: Row[] = [
+    [sketched([<path class={parts.bar} d={svg.plumb(10, 3, 17)} />, <circle class={parts.point} cx={10} cy={10} r={4} />]), 'SWOT', `${found.centimeters(trace.height)} ±${found.centimeters(trace.uncertainty)}`],
+    [sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), 'Gauge', found.centimeters(trace.level)],
+    [sketched([<circle class={parts.point} cx={10} cy={10} r={4} />]), 'SWOT - Gauge', found.centimeters(trace.residual, { signed: true })],
+    [lined(parts.run), `${heading === 'north' ? 'Northbound' : 'Southbound'} median`, found.centimeters(found.offsetOf(traces.filter(each => found.headingOf(each) === heading)), { signed: true })],
+    [lined(PARTS.offset()), 'Offset', found.centimeters(found.offsetOf(traces), { signed: true })],
+    [lined(PARTS.dotted()), 'Median anchor offset', found.centimeters(found.ANCHOR_OFFSET, { signed: true })]
+  ]
+  return legendCard(found.passNamed(trace), rows, card)
 }

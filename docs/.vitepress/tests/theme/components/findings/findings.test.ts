@@ -183,3 +183,31 @@ describe('the spread by condition', () => {
     expect(widget.find('[data-part=readout]').text()).toMatch(/^Point at a panel/u)
   })
 })
+
+describe('the card and the line a reached mark opens', () => {
+  test('reaches the pass in the pointer’s column on either chart, wherever it stands up or down, with a line down both charts and its card', async () => {
+    const widget = mount(GaugeTraces, { attachTo: document.body })
+    const passes = found.tracesAt('NWLON_8418150')
+    expect(widget.findAll('[data-part=cursor]')).toHaveLength(0)
+    const last = widget.findAll('[data-part=residual]').at(-1)!.find('circle')
+    await pointingAt(widget.findAll('[role=slider]')[1]!.element, [Number(last.attributes('cx')), 40])
+    expect(widget.findAll('[data-part=cursor]')).toHaveLength(2)
+    const card = document.body.querySelector('[data-part=card]')!.textContent
+    for (const said of [found.passNamed(passes.at(-1)!), found.centimeters(passes.at(-1)!.residual, { signed: true })]) expect(card).toContain(said)
+  })
+
+  test('cuts a long gauge name beneath its mark to its start and an ellipsis, and names it whole on the card its column opens', async () => {
+    const crossing = found.CROSSINGS.find(each => each.traces.some(trace => found.namedOf(trace.station).length > 30))!
+    const widget   = mount(PassAcross, { attachTo: document.body })
+    await chose(widget, 0, crossing.key)
+    const index = crossing.traces.findIndex(trace => found.namedOf(trace.station).length > 30)
+    const whole = found.namedOf(crossing.traces[index]!.station)
+    const name  = widget.findAll('[data-part=name]')[index]!
+    const cut   = name.text()
+    expect(cut.endsWith('…')).toBe(true)
+    expect(whole.startsWith(cut.slice(0, -1))).toBe(true)
+    await pointingAt(widget.find('[role=slider]').element, [Number(name.attributes('x')), 40])
+    expect(widget.findAll('[data-part=cursor]')).toHaveLength(1)
+    expect(document.body.querySelector('[data-part=card]')!.textContent).toContain(whole)
+  })
+})

@@ -34,6 +34,14 @@ describe('the residuals figure', () => {
     expect(widget.findAll('[data-part=row]')).toHaveLength(residuals.GAUGES.length)
   })
 
+  test('names each section above the hairline that opens it, the targets set apart from the anchors', () => {
+    const widget   = mount(GaugeResiduals)
+    const labels   = widget.findAll('[data-part=section]').map(label => Number(label.attributes('y')))
+    const dividers = widget.findAll('[data-part=divider]').map(line => Number(/^M[\d.]+ ([\d.]+)/u.exec(line.attributes('d')!)![1]))
+    for (const [index, label] of labels.entries()) expect(label).toBeLessThan(dividers[index]!)
+    expect(labels[1]! - labels[0]!).toBeGreaterThan(residuals.TUNINGS.wide.heading + residuals.TUNINGS.wide.parted)
+  })
+
   test('marks a gauge the lab rates other than high hollow, and an uncertain anchor\'s offset', () => {
     const widget = mount(GaugeResiduals)
     const scale  = residuals.scaleOf(residuals.OPENS, UNMEASURED)
@@ -123,14 +131,16 @@ describe('the residuals figure at the column\'s width', () => {
     })
 
   const { narrow, wide } = residuals.TUNINGS
-  const stacked = { anchor: 'start', below: narrow.worded, x: narrow.inset }
+  const stacked = { anchor: undefined, below: narrow.worded, x: narrow.inset }
+  const rated   = residuals.GAUGES.find(gauge => gauge.tier === 'lower')!
+  const beside  = { anchor: undefined, below: residuals.linesOf(rated).length * wide.lined, x: wide.inset }
 
   test.each([
     [342, 'narrow', 268, stacked],
-    [622, 'narrow', 548, stacked],
-    [688, 'narrow', 614, stacked],
-    [775, 'narrow', 701, stacked],
-    [776, 'wide', 360, { anchor: 'end', below: wide.middle + 4 - wide.named, x: wide.left - wide.gap }]
+    [395, 'narrow', 321, stacked],
+    [396, 'wide', 170, beside],
+    [688, 'wide', 462, beside],
+    [776, 'wide', 550, beside]
   ] as const)('draws a %i pixel column at its own width in the %s layout, its plot %i pixels across, the words beside a name set where it sets them', async (across, _, plot, words) => {
     const resize = resizing()
     const widget = mount(GaugeResiduals, { attachTo: document.body })

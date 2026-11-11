@@ -42,8 +42,10 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `apricot-deep` | `#8a4e3f` | Apricot Deep | `color-mix(in oklch, #e8876f, black 32%)` |
 | `cashmere-ink` | `#7f6c59` | Cashmere Ink | `color-mix(in oklch, #e3c3a3, black 35%)` |
 | `cashmere-deep` | `#5c4e40` | Cashmere Deep | `color-mix(in oklch, #e3c3a3, black 48%)` |
+| `celadon-mid` | `#638d74` | Celadon Mid | `color-mix(in oklch, #8cc5a3, black 22%)` |
 | `celadon-ink` | `#4c6d59` | Celadon Ink | `color-mix(in oklch, #8cc5a3, black 35%)` |
 | `celadon-deep` | `#364f40` | Celadon Deep | `color-mix(in oklch, #8cc5a3, black 48%)` |
+| `october-lift` | `#d08a56` | October Lift | `color-mix(in oklch, #c67533, white 15%)` |
 | `ube-ink` | `#5a5387` | Ube Ink | `color-mix(in oklch, #8a80cb, black 26%)` |
 | `ube-lift` | `#9e97d5` | Ube Lift | `color-mix(in oklch, #8a80cb, white 18%)` |
 | `dark-lift` | `#232323` | Near Black Lift | `color-mix(in oklch, #1a1a1a, white 5%)` |

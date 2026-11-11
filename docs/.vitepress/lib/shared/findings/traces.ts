@@ -232,7 +232,7 @@ export const stepsOf = (trace: Trace): Step[] => [
   { label: 'The land’s motion back to epoch 2010.0', sign: '+', total: false, value: trace.land },
   { label: 'SWOT’s height on NAVD 88', sign: '=', total: true, value: trace.height },
   { label: 'The gauge’s level, interpolated to the pass', sign: '−', total: false, value: trace.level },
-  { label: 'The residual, SWOT less the gauge', sign: '=', total: true, value: trace.residual }
+  { label: 'The residual, SWOT - Gauge', sign: '=', total: true, value: trace.residual }
 ]
 
 /**

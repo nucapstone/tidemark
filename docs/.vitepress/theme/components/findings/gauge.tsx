@@ -1,4 +1,4 @@
-import { Reach, WORDS, everyValue, markKey } from '@tidemark/kit/chrome'
+import { Card, Reach, WORDS, everyValue, markKey } from '@tidemark/kit/chrome'
 import { Menu, type Offering }              from '@tidemark/kit/controls'
 import * as svg                             from '@tidemark/kit/drawing'
 import { type ComputedRef, type VNode, computed, defineComponent, ref } from 'vue'
@@ -7,8 +7,8 @@ import * as found                      from '../../../lib/shared/findings/traces
 import { keyMark }                     from '../../../lib/shared/gauges/map/pins.ts'
 import { STATIONS, huedOf, standingOf } from '../../../lib/shared/gauges/map/stations.ts'
 import { LOOK, useColumn }             from '../../shared/drawn.tsx'
-import { receipt, strip }              from './offset.tsx'
-import { HEADED, PARTS, Scrub, anchorOffsetKey, gridded, passMark, scaled, sketched } from './parts.tsx'
+import { passCard, receipt, strip }    from './offset.tsx'
+import { HEADED, PARTS, Scrub, anchorOffsetKey, carding, gridded, hairline, passMark, scaled, sketched, titled } from './parts.tsx'
 
 /**
  * Where a chart's plot sits inside its plate, in pixels from each edge, and
@@ -76,18 +76,21 @@ const residualScale = (traces: readonly found.Trace[]): ReturnType<typeof scaled
 /**
  * The gauge's level and SWOT's height at each pass on NAVD 88, the level a
  * ring and the height a point with a bar of its own uncertainty in the hue of
- * the way the satellite flew, the pass a reader reaches ringed.
+ * the way the satellite flew under its title, the pass a reader reaches
+ * ringed, and a line down the plot through the pass `pointing` names.
  */
-function levels(traces: readonly found.Trace[], width: number, shown: number, scrub: Scrub): VNode {
+function levels(traces: readonly found.Trace[], width: number, shown: number, pointing: number | null, scrub: Scrub): VNode {
   const { ticks, x } = timed(traces, width)
   const { grid, y }  = levelScale(traces)
   return (
     <svg {...scrub.plot} viewBox={`0 0 ${width} ${FRAME.levels}`}>
+      {titled('SWOT’s and Gauge readings', FRAME.left, width - FRAME.right)}
       {axes(grid, y, ticks, x, width, FRAME.levels)}
+      {pointing === null ? null : hairline(x(traces[pointing]!.time), FRAME.top, FRAME.levels - FRAME.bottom)}
       {traces.map((trace, index) => {
         const at = x(trace.time)
         return (
-          <g data-part='pass'>
+          <g data-index={index} data-part='pass'>
             <circle class={PARTS.level()} cx={svg.fmt(at)} cy={svg.fmt(y(trace.level))} data-part='level' r={2} />
             {passMark(trace, trace.height, at, y, { picked: index === shown })}
           </g>
@@ -102,9 +105,10 @@ function levels(traces: readonly found.Trace[], width: number, shown: number, sc
  * uncertainty in the hue of the way the satellite flew, under a dashed line at
  * the median of each heading's passes and of every pass, the offset, and a
  * dotted line at the median anchor offset, with the correlation of the
- * two across the passes in the corner.
+ * two across the passes in the corner, under its title, and a line down the
+ * plot through the pass `pointing` names.
  */
-function residuals(traces: readonly found.Trace[], width: number, shown: number, scrub: Scrub): VNode {
+function residuals(traces: readonly found.Trace[], width: number, shown: number, pointing: number | null, scrub: Scrub): VNode {
   const { ticks, x } = timed(traces, width)
   const { grid, y } = residualScale(traces)
   const across = (value: number): string => svg.level(y(value), FRAME.left, width - FRAME.right)
@@ -115,37 +119,42 @@ function residuals(traces: readonly found.Trace[], width: number, shown: number,
   })
   return (
     <svg {...scrub.plot} viewBox={`0 0 ${width} ${FRAME.residuals}`}>
+      {titled('SWOT - Gauge', FRAME.left, width - FRAME.right)}
       {axes(grid, y, ticks, x, width, FRAME.residuals)}
+      {pointing === null ? null : hairline(x(traces[pointing]!.time), FRAME.top, FRAME.residuals - FRAME.bottom)}
       {medians}
       <path class={PARTS.offset()} d={across(found.offsetOf(traces))} data-part='offset' />
       <path class={PARTS.dotted()} d={across(found.ANCHOR_OFFSET)} data-part='anchor-offset' />
       <text class={PARTS.corner()} data-part='correlation' text-anchor='end' x={width - FRAME.right} y={FRAME.top - 12}>
         {Number.isNaN(correlation) ? '' : `r = ${correlation.toFixed(3)}`}
       </text>
-      {traces.map((trace, index) => <g data-part='residual'>{passMark(trace, trace.residual, x(trace.time), y, { picked: index === shown })}</g>)}
+      {traces.map((trace, index) => <g data-index={index} data-part='residual'>{passMark(trace, trace.residual, x(trace.time), y, { picked: index === shown })}</g>)}
     </svg>
   )
 }
 
 /**
  * The scrubs of the two charts, each reaching the pass nearest the pointer
- * among the marks it draws, and both holding the one pass `reach` holds.
+ * across the plot, wherever it stands up or down, and both holding the one
+ * pass `reach` holds, which `card` opens on beside its mark in the chart the
+ * pointer stands in.
  */
-function scrubbed(traces: ComputedRef<found.Trace[]>, across: ComputedRef<number>, reach: Reach<number>): readonly [Scrub, Scrub] {
+function scrubbed(traces: ComputedRef<found.Trace[]>, across: ComputedRef<number>, reach: Reach<number>, card: Card<found.Trace>): readonly [Scrub, Scrub] {
   const marks = (scale: typeof levelScale, values: (trace: found.Trace) => readonly number[]) => computed(() => {
     const [{ x }, { y }] = [timed(traces.value, across.value), scale(traces.value)]
     return traces.value.flatMap((trace, index) => values(trace).map(value => [index, [x(trace.time), y(value)]] as const))
   })
-  const scrubbing = {
-    hold      : reach.hold,
+  const scrubbing = (scrub: () => Scrub) => ({
+    ...carding(reach, card, () => traces.value, scrub),
+    across    : true,
     label     : 'The pass the figure traces, nearest the pointer, stepped with the arrow keys',
-    release   : reach.release,
     valueText : (index: number) => found.passNamed(traces.value[index]!)
-  }
-  return [
-    new Scrub(reach.picked, { ...scrubbing, marks: marks(levelScale, trace => [trace.level, trace.height]) }),
-    new Scrub(reach.picked, { ...scrubbing, marks: marks(residualScale, trace => [trace.residual]) })
+  })
+  const scrubs: [Scrub, Scrub] = [
+    new Scrub(reach.picked, { ...scrubbing(() => scrubs[0]), marks: marks(levelScale, trace => [trace.level, trace.height]) }),
+    new Scrub(reach.picked, { ...scrubbing(() => scrubs[1]), marks: marks(residualScale, trace => [trace.residual]) })
   ]
+  return scrubs
 }
 
 /**
@@ -182,7 +191,7 @@ const offered = (): Offering[] => ([['Anchors', true], ['Targets', false]] as co
 const table = (traces: readonly found.Trace[]): VNode[] => [
   <table>
     <thead>
-      <tr>{['Pass', 'Product', 'Gauge', 'SWOT', 'SWOT less gauge', 'Uncertainty'].map(head => <th>{head}</th>)}</tr>
+      <tr>{['Pass', 'Product', 'Gauge', 'SWOT', 'SWOT - Gauge', 'Uncertainty'].map(head => <th>{head}</th>)}</tr>
     </thead>
     <tbody>
       {traces.map(trace => (
@@ -202,22 +211,24 @@ const table = (traces: readonly found.Trace[]): VNode[] => [
 /**
  * What the figure of one gauge holds while a reader works it: the column it
  * is laid out across, the gauge, its passes, the pass reached on either
- * chart, and each chart's scrub, beside picking a gauge, which reaches its
- * middle pass, and picking a pass by its key.
+ * chart, the card the pointer opens on it, and each chart's scrub, beside
+ * picking a gauge, which reaches its middle pass, and picking a pass by its
+ * key.
  */
 export function useTracing() {
   const column  = useColumn()
   const station = ref(found.OPENS_AT)
   const traces  = computed(() => found.tracesAt(station.value))
   const reach   = new Reach(ref(found.middleOf(traces.value)))
-  const scrubs  = scrubbed(traces, column.across, reach)
+  const card    = new Card<found.Trace>(svg.PAUSES.station)
+  const scrubs  = scrubbed(traces, column.across, reach, card)
   const pickStation = (key: string): void => {
     station.value        = key
     reach.picked.value   = found.middleOf(traces.value)
     reach.pointing.value = null
   }
   const pick = (key: string): void => { reach.picked.value = traces.value.findIndex(trace => found.keyOf(trace) === key) }
-  return { column, pick, pickStation, reach, scrubs, station, traces }
+  return { card, column, pick, pickStation, reach, scrubs, station, traces }
 }
 
 /**
@@ -228,7 +239,7 @@ export const gaugeMenu = (tracing: ReturnType<typeof useTracing>): VNode =>
 
 /**
  * The figure of the gauge `tracing` follows under `picker`, beside the key,
- * its two charts, the menu of its passes, the pass traced from the ellipsoid
+ * its two charts and the card a pass opens, the menu of its passes, the pass traced from the ellipsoid
  * as `told` draws it across the column, the strip of every residual, and the
  * table of every pass.
  */
@@ -237,8 +248,8 @@ export function traced(
   picker  : VNode,
   told    : (trace: found.Trace, width: number) => VNode = receipt
 ): VNode {
-  const { column, pick, reach, scrubs, traces } = tracing
-  const [held, width, shown] = [traces.value, column.across.value, reach.shown.value]
+  const { card, column, pick, reach, scrubs, traces } = tracing
+  const [held, width, shown, pointing] = [traces.value, column.across.value, reach.shown.value, reach.pointing.value]
   const passed = held[shown]!
   return (
     <div class={PARTS.base()} ref={column.box}>
@@ -246,8 +257,8 @@ export function traced(
         {picker}
         {keyed()}
       </div>
-      <div class={LOOK.chart()}>{levels(held, width, shown, scrubs[0])}</div>
-      <div class={LOOK.chart()}>{residuals(held, width, shown, scrubs[1])}</div>
+      <div class={LOOK.chart()}>{levels(held, width, shown, pointing, scrubs[0])}</div>
+      <div class={LOOK.chart()}>{residuals(held, width, shown, pointing, scrubs[1])}</div>
       <Menu
         groups={[{ label: 'Passes', options: held.map(trace => ({ hue: '', key: found.keyOf(trace), label: found.passNamed(trace), mark: '' })) }]}
         label='pick another pass'
@@ -257,6 +268,7 @@ export function traced(
       {told(passed, width)}
       <div class={LOOK.chart()}>{strip(held, width, found.keyOf(passed))}</div>
       {everyValue(() => table(held))}
+      {card.shown(trace => passCard(trace, held, card))}
     </div>
   )
 }

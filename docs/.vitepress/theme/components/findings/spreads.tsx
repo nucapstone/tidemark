@@ -5,8 +5,8 @@ import { type VNode, computed, defineComponent, ref, watch } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import * as spreads    from '../../../lib/shared/findings/spreads.ts'
-import { LOOK }        from '../../shared/drawn.tsx'
-import { PARTS, Scrub, gridded, sketched } from './parts.tsx'
+import { LOOK, useColumn } from '../../shared/drawn.tsx'
+import { PARTS, Scrub, gridded, sketched, titled } from './parts.tsx'
 
 /**
  * The bin a reader reaches, by its condition and its place among that
@@ -40,6 +40,7 @@ interface Laid {
   bins   : spreads.Bin[]
   bottom : number
   hi     : number
+  width  : number
   lo     : number
   points : (corrected: boolean) => (readonly [number, spreads.Spread, svg.Point])[]
   pooled : readonly (spreads.Spread | undefined)[]
@@ -49,24 +50,25 @@ interface Laid {
 
 /**
  * Where a panel's plot sits inside it, in pixels from each edge, and the
- * panel's size.
+ * panel's height, each panel as wide as the column.
  */
-const FRAME = { bottom: 56, left: 48, right: 12, tall: 250, top: 30, wide: 420 }
+const FRAME = { bottom: 56, left: 48, right: 12, tall: 250, top: 30 }
 
 /**
- * The parts each series of a panel takes, the correction applied in Toronto
+ * The parts each series of a panel takes, the correction applied in Celadon
  * and left out in Apricot.
  */
 const SERIES = [
   { bar: PARTS.northBar(), corrected: true, point: PARTS.north(), run: PARTS.northRun() },
-  { bar: PARTS.offset(), corrected: false, point: PARTS.leftOut(), run: PARTS.offset() }
+  { bar: PARTS.leftOutBar(), corrected: false, point: PARTS.leftOut(), run: PARTS.leftOutRun() }
 ] as const
 
 /**
- * Lays one condition's panel out for `product`, every spread of both series
- * and both pooled spreads reached on a log axis with room either side.
+ * Lays one condition's panel out for `product` on a plate `width` pixels
+ * wide, every spread of both series and both pooled spreads reached on a log
+ * axis with room either side.
  */
-function laidOut(product: string, condition: spreads.Condition): Laid {
+function laidOut(product: string, condition: spreads.Condition, width: number): Laid {
   const bins    = spreads.binsOf(product, condition)
   const pooled  = [spreads.pooledOf(product, true), spreads.pooledOf(product, false)]
   const values  = bins.flatMap(bin => [bin.applied?.mad, bin.leftOut?.mad])
@@ -74,7 +76,7 @@ function laidOut(product: string, condition: spreads.Condition): Laid {
     .filter((value): value is number => value !== undefined && value > 0)
   const [lo, hi] = [Math.min(...values) / 1.4, Math.max(...values) * 1.6]
   const bottom  = FRAME.tall - FRAME.bottom
-  const x       = (index: number): number => svg.lerp(FRAME.left + 14, FRAME.wide - FRAME.right - 14, bins.length < 2 ? 0.5 : index / (bins.length - 1))
+  const x       = (index: number): number => svg.lerp(FRAME.left + 14, width - FRAME.right - 14, bins.length < 2 ? 0.5 : index / (bins.length - 1))
   const y       = (value: number): number => svg.lerp(bottom, FRAME.top, (Math.log(value) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)))
   return {
     bins,
@@ -82,6 +84,7 @@ function laidOut(product: string, condition: spreads.Condition): Laid {
     hi,
     lo,
     pooled,
+    width,
     x,
     y,
     points : corrected => bins.flatMap((bin, at) => {
@@ -106,30 +109,31 @@ const spreadIn = (bin: spreads.Bin, corrected: boolean): spreads.Spread | undefi
  * One condition's panel, the spread of each bin with the correction applied
  * and left out on a log axis of its own, each series a line through its bins
  * with each value set beside its point, over a dotted line at the spread of
- * every good sample pooled, and the axis's titles. The bin a reader reaches in
+ * every good sample pooled, and the axis's titles, the panel's own centered
+ * over the plot. The bin a reader reaches in
  * any panel is ringed in its own panel, and a guide at its spread with the
  * correction applied runs across every panel, so a bin in another panel
  * standing at the same spread meets it.
  */
 function panel(condition: spreads.Condition, laid: Laid, reached: Reached | null, guide: number | undefined, scrub: Scrub): VNode {
-  const { bins, bottom, hi, lo, pooled, x, y } = laid
+  const { bins, bottom, hi, lo, pooled, width, x, y } = laid
   const { title, x: across } = spreads.AXES[condition]
   const here = reached?.condition === condition ? reached.index : undefined
   return (
-    <svg {...scrub.plot} aria-roledescription='panel' data-part='panel' viewBox={`0 0 ${FRAME.wide} ${FRAME.tall}`}>
-      <text class={PARTS.heading()} x={0} y={14}>{title}</text>
-      {gridded(spreads.ticksOf(lo, hi), y, FRAME.left, FRAME.wide - FRAME.right)}
-      <text class={LOOK.label()} text-anchor='middle' transform={`rotate(-90 10 ${(FRAME.top + bottom) / 2})`} x={10} y={(FRAME.top + bottom) / 2}>
-        spread of SWOT less gauge, cm
+    <svg {...scrub.plot} aria-roledescription='panel' data-part='panel' viewBox={`0 0 ${width} ${FRAME.tall}`}>
+      {titled(title, FRAME.left, width - FRAME.right)}
+      {gridded(spreads.ticksOf(lo, hi), y, FRAME.left, width - FRAME.right)}
+      <text class={LOOK.label()} text-anchor='middle' transform={`rotate(-90 13 ${(FRAME.top + bottom) / 2})`} x={13} y={(FRAME.top + bottom) / 2}>
+        spread of SWOT - Gauge, cm
       </text>
       {guide !== undefined && guide > lo && guide < hi
-        ? <path class={PARTS.guide()} d={svg.level(y(guide), FRAME.left, FRAME.wide - FRAME.right)} data-part='guide' />
+        ? <path class={PARTS.guide()} d={svg.level(y(guide), FRAME.left, width - FRAME.right)} data-part='guide' />
         : null}
       {SERIES.flatMap((series, index) => {
         const all    = pooled[index]
         const points = laid.points(series.corrected)
         const lines  = [
-          all ? <path class={PARTS.dotted()} d={svg.level(y(all.mad), FRAME.left, FRAME.wide - FRAME.right)} data-part='pooled' /> : null,
+          all ? <path class={PARTS.dotted()} d={svg.level(y(all.mad), FRAME.left, width - FRAME.right)} data-part='pooled' /> : null,
           points.length > 1 ? <path class={series.bar} d={svg.trail(points.map(([, , point]) => point))} fill='none' /> : null
         ]
         return lines.concat(points.flatMap(([at, spread, [left, up]]) => [
@@ -141,7 +145,7 @@ function panel(condition: spreads.Condition, laid: Laid, reached: Reached | null
       {bins.map((bin, at) => (
         <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(at))} y={bottom + 16}>{spreads.binNamed(condition, bin.bin, { bare: true })}</text>
       ))}
-      <text class={LOOK.label()} text-anchor='middle' x={(FRAME.left + FRAME.wide - FRAME.right) / 2} y={FRAME.tall - 8}>{across}</text>
+      <text class={LOOK.label()} text-anchor='middle' x={(FRAME.left + width - FRAME.right) / 2} y={FRAME.tall - 8}>{across}</text>
     </svg>
   )
 }
@@ -204,7 +208,7 @@ const table = (product: string): VNode[] => [
 
 /**
  * The spread of SWOT less the gauge across every gauge, one panel for each
- * condition on a log axis of its own, the product's last correction applied
+ * condition on a log axis of its own, stacked one above the next, the product's last correction applied
  * and left out drawn together, under a choice of product beside the key, over
  * every bin's numbers folded shut as a table.
  */
@@ -213,11 +217,12 @@ export const SpreadPanels = defineComponent({
   slots : WORDS,
 
   setup(_, { slots }) {
+    const column  = useColumn()
     const chosen  = ref(spreads.PRODUCTS[0]!.key)
     const choice  = new Choice(chosen, spreads.PRODUCTS.map(product => product.key))
     const reach   = new Reach<Reached | null>(ref(null))
     const product = computed(() => spreads.PRODUCTS.find(each => each.key === chosen.value)!)
-    const laid    = computed(() => Object.fromEntries(spreads.CONDITIONS.map(condition => [condition, laidOut(chosen.value, condition)])) as Record<spreads.Condition, Laid>)
+    const laid    = computed(() => Object.fromEntries(spreads.CONDITIONS.map(condition => [condition, laidOut(chosen.value, condition, column.across.value)])) as Record<spreads.Condition, Laid>)
     watch(chosen, () => { reach.picked.value = reach.pointing.value = null })
     const scrubOf = (condition: spreads.Condition): Scrub => new Scrub(
       computed({
@@ -238,7 +243,7 @@ export const SpreadPanels = defineComponent({
       const reached = reach.shown.value
       const guide   = reached ? spreadIn(laid.value[reached.condition].bins[reached.index]!, true)?.mad : undefined
       return (
-        <div class='@container'>
+        <div>
           {slots.default?.()}
           <div class={PARTS.base()}>
             <div class={PARTS.controls()}>
@@ -247,8 +252,8 @@ export const SpreadPanels = defineComponent({
             </div>
             <p aria-live='polite' class={PARTS.readout()} data-part='readout'>{readout(product.value, reached)}</p>
             <div class={PARTS.panels()}>
-              {spreads.CONDITIONS.map(condition => (
-                <div class={LOOK.chart()}>{panel(condition, laid.value[condition], reached, guide, scrubs[condition])}</div>
+              {spreads.CONDITIONS.map((condition, index) => (
+                <div class={LOOK.chart()} ref={index === 0 ? column.box : undefined}>{panel(condition, laid.value[condition], reached, guide, scrubs[condition])}</div>
               ))}
             </div>
             {everyValue(() => table(product.value.key))}

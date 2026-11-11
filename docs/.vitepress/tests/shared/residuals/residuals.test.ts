@@ -70,7 +70,7 @@ describe('the residuals figure\'s layout', () => {
 describe('the residuals figure\'s words', () => {
   it.each([
     ['wide', {}, 22],
-    ['wide', { tier: 'lower' }, 22],
+    ['wide', { tier: 'lower' }, 37],
     ['narrow', {}, 42],
     ['narrow', { tier: 'lower' }, 57]
   ] as const)('sets a %s row\'s height, taller where the words beside it stack', (layout, fields, tall) => {
@@ -85,6 +85,14 @@ describe('the residuals figure\'s words', () => {
     ]
     expect(gauges.map(one => residuals.namedOf(one, gauges)))
       .toStrictEqual(['Machias, radar', 'Machias, ultrasonic', 'Lindsey Brook, Rockland'])
+  })
+
+  it.each([
+    ['Lindsey Brook, Rockland, Maine', ['Lindsey Brook', 'Rockland']],
+    ['Department of Marine Resources, Boothbay Harbor, ME', ['Department of Marine', 'Resources, Boothbay', 'Harbor']],
+    ['Chebeague Island, ME', ['Chebeague Island']]
+  ])('wraps the name %s onto the lines of the wide layout', (name, lines) => {
+    expect(residuals.linesOf(gauge(0, 0, { name }), [])).toStrictEqual(lines)
   })
 
   it.each([

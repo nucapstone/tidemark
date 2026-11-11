@@ -94,7 +94,7 @@ describe('the words the figures set', () => {
   it('traces a pass from the ellipsoid to its residual, each total closing a run of steps', () => {
     const steps = found.stepsOf(found.TRACES[0]!)
     expect(steps.filter(step => step.total).map(step => step.label)).toStrictEqual([
-      'The height on NAVD 88 at the pass', 'SWOT’s height on NAVD 88', 'The residual, SWOT less the gauge'
+      'The height on NAVD 88 at the pass', 'SWOT’s height on NAVD 88', 'The residual, SWOT - Gauge'
     ])
     expect(steps.at(-1)!.value).toBe(found.TRACES[0]!.residual)
   })

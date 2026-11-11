@@ -54,12 +54,15 @@ export interface Scale {
  * from its left edge and the pass counts ending as far in from its right, the
  * plot between the `left` pixels and the `right`, and the words beside a name
  * `gap` pixels off the plot where the name sits beside it, each section's
- * heading `heading` pixels tall and each row `row` pixels tall beneath the
+ * heading `heading` pixels tall with its label above a hairline, a section
+ * past the first set `parted` pixels below the one above it, and each row `row` pixels tall beneath the
  * `top` pixels the goal's label takes, its name's baseline `named` pixels
  * down it and its plot `middle` pixels down it. Where `stacked` is true, each
  * name sits on a line of its own above its plot, with the words beside it on
  * a line `worded` pixels lower that adds as much to the row, and otherwise
- * beside its plot. A median is a point of radius `point`, an uncertain
+ * beside its plot on the lines `linesOf` wraps it into, each `lined` pixels
+ * below the one above it, with the words beside it on a line of their own
+ * beneath them, the plot set midway down the row. A median is a point of radius `point`, an uncertain
  * anchor's offset a bracket `bracket` pixels tall, and a median or an offset's
  * end past the axis an arrow `arrow.long` pixels long reaching `arrow.half`
  * either side of its row's middle.
@@ -71,8 +74,10 @@ export interface Tuning {
   readonly heading : number
   readonly inset   : number
   readonly left    : number
+  readonly lined   : number
   readonly middle  : number
   readonly named   : number
+  readonly parted  : number
   readonly point   : number
   readonly right   : number
   readonly row     : number
@@ -83,9 +88,9 @@ export interface Tuning {
 }
 
 /**
- * The layouts the figure is drawn at, `wide` with each name beside its plot
- * and `narrow`, for a column too narrow to read the names beside the plot,
- * with each name above it.
+ * The layouts the figure is drawn at, `wide` with each name wrapped beside
+ * its plot and `narrow`, for a column too narrow to read the names
+ * beside the plot, with each name above it.
  */
 export type Layout = 'narrow' | 'wide'
 
@@ -98,6 +103,11 @@ const BESIDE: Readonly<Record<string, string>> = { lower: 'lower quality', pendi
  * The steps a tick on the residual axis may fall on, in centimeters.
  */
 const STEPS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000]
+/**
+ * The most characters one line of a gauge's name takes in the wide layout
+ * before `linesOf` wraps the next word onto a line of its own.
+ */
+const LINE = 20
 /**
  * The most ticks the residual axis sets either side of zero.
  */
@@ -123,9 +133,10 @@ export const GAUGES = shipped.gauges as readonly Gauge[]
  */
 const SHARED = {
   arrow   : { half: 5, long: 8 },
-  heading : 22,
+  heading : 30,
   inset   : 8,
   named   : 15,
+  parted  : 18,
   point   : 5,
   top     : 50
 }
@@ -134,8 +145,8 @@ const SHARED = {
  * the column the figure stands in sets.
  */
 export const TUNINGS: Readonly<Record<Layout, Omit<Tuning, 'width'>>> = {
-  narrow : { ...SHARED, bracket: 12, gap: 8, left: 24, middle: 30, right: 50, row: 42, stacked: true, worded: 15 },
-  wide   : { ...SHARED, bracket: 14, gap: 10, left: 360, middle: 11, right: 56, row: 22, stacked: false, worded: 0 }
+  narrow : { ...SHARED, bracket: 12, gap: 8, left: 24, lined: 0, middle: 30, right: 50, row: 42, stacked: true, worded: 15 },
+  wide   : { ...SHARED, bracket: 14, gap: 10, left: 170, lined: 15, middle: 11, right: 56, row: 22, stacked: false, worded: 0 }
 }
 /**
  * The narrowest plate the figure sets out at its wide layout, in pixels, where
@@ -161,10 +172,14 @@ export const kindOf = (gauge: Gauge): string =>
 
 /**
  * The pixels a gauge's row takes at the layout `tuning` sets out, taller by
- * `worded` where the layout stacks the words beside the gauge under its name.
+ * `worded` where the layout stacks the words beside the gauge under its name,
+ * and otherwise by `lined` for each line past the first that its wrapped name
+ * and the words beside it take.
  */
-export const tallOf = (gauge: Gauge, tuning: Pick<Tuning, 'row' | 'stacked' | 'worded'>): number =>
-  tuning.row + (tuning.stacked && besideOf(gauge) ? tuning.worded : 0)
+export const tallOf = (gauge: Gauge, tuning: Pick<Tuning, 'lined' | 'row' | 'stacked' | 'worded'>): number =>
+  tuning.stacked
+    ? tuning.row + (besideOf(gauge) ? tuning.worded : 0)
+    : tuning.row + tuning.lined * (linesOf(gauge).length + (besideOf(gauge) ? 1 : 0) - 1)
 
 /**
  * The name the figure sets for a gauge, the place the catalog names it by
@@ -174,6 +189,21 @@ export const namedOf = (gauge: Gauge, gauges: readonly Gauge[] = GAUGES): string
   const place = gauge.name.replace(/, (ME|Maine)$/u, '')
   const twin  = gauges.some(other => other !== gauge && other.name === gauge.name)
   return twin && gauge.sensor ? `${place}, ${gauge.sensor}` : place
+}
+
+/**
+ * The lines the wide layout sets a gauge's name on, each word joining the
+ * line before it while that line stays within `LINE` characters, and a comma
+ * closing a line left off its end.
+ */
+export function linesOf(gauge: Gauge, gauges: readonly Gauge[] = GAUGES): string[] {
+  const lines: string[] = []
+  for (const word of namedOf(gauge, gauges).split(' ')) {
+    const last = lines.length - 1
+    if (last >= 0 && lines[last]!.length + 1 + word.length <= LINE) lines[last] = `${lines[last]} ${word}`
+    else lines.push(word)
+  }
+  return lines.map(line => line.replace(/,$/u, ''))
 }
 
 /**

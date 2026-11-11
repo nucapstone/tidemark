@@ -67,27 +67,33 @@ function bracketed(gauge: residuals.Gauge, scale: residuals.Scale, tuning: resid
  * `inset` pixels in from the right edge, the dashed bracket of an uncertain
  * anchor's offset, and its median as a point on the line of its median
  * absolute deviation, filled where the lab rates the gauge high and hollow
- * otherwise, or an arrow where the median falls past the axis. The name sits beside the plot, or above it where the
- * layout stacks them, with the words beside it on a line of their own.
+ * otherwise, or an arrow where the median falls past the axis. The name sits
+ * wrapped beside the plot, the plot midway down the row, or on one line
+ * above it where the layout stacks them, with the words beside it on a line
+ * of their own beneath the name either way.
  */
 function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.Tuning, y: number): VNode {
-  const { gap, inset, left, middle: down, named, point, stacked, width, worded } = tuning
+  const { inset, lined, middle: down, named, point, stacked, width, worded } = tuning
   const tall   = residuals.tallOf(gauge, tuning)
-  const middle = y + down + tall - tuning.row
+  const lines  = residuals.linesOf(gauge)
+  const middle = stacked ? y + down + tall - tuning.row : y + tall / 2
   const side   = residuals.besideOf(gauge)
   const off    = scale.past(gauge.median)
   return (
     <g aria-label={described(gauge)} class={PARTS.row()} data-part='row' role='listitem' tabindex={0}>
       <title>{described(gauge)}</title>
       <rect class={PARTS.hit()} height={tall} width={width} x={0} y={y} />
-      <text class={PARTS.name()} x={inset} y={y + named}>{residuals.namedOf(gauge)}</text>
+      {stacked
+        ? <text class={PARTS.name()} x={inset} y={y + named}>{residuals.namedOf(gauge)}</text>
+        : lines.map((line, index) => (
+            <text class={PARTS.name()} x={inset} y={y + named + index * lined}>{line}</text>
+          ))}
       {side
         ? <text
             class={LOOK.label()}
             data-part='label'
-            text-anchor={stacked ? 'start' : 'end'}
-            x={stacked ? inset : left - gap}
-            y={stacked ? y + named + worded : middle + 4}
+            x={inset}
+            y={y + named + (stacked ? worded : lines.length * lined)}
           >
             {side}
           </text>
@@ -124,11 +130,13 @@ const edgeAnchor = (tick: number, reach: number): 'end' | 'middle' | 'start' =>
 
 /**
  * The goal's band either side of zero, the residual axis's gridlines and
- * ticks, each tick's label in centimeters, and the heads over the residuals
- * and the pass counts, the head over the counts set to end where they end.
+ * ticks, each tick's label in centimeters, and one line of heads over the
+ * names, the residuals, and the pass counts, the head over the residuals
+ * centered on the plot and the head over the counts set to end where they
+ * end.
  */
 function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number): VNode[] {
-  const { inset, left, top, width } = tuning
+  const { inset, left, right, top, width } = tuning
   const [from, to] = [scale.x(-residuals.GOAL), scale.x(residuals.GOAL)]
   return [
     <rect class={PARTS.goal()} height={bottom - top + 6} width={svg.fmt(to - from)} x={svg.fmt(from)} y={top - 6} />,
@@ -140,22 +148,28 @@ function frame(scale: residuals.Scale, tuning: residuals.Tuning, bottom: number)
         {tick === 0 ? '0' : centimeters(tick, { trimmed: true })}
       </text>
     ]),
-    <text class={LOOK.label()} x={left} y={16}>SWOT less the gauge</text>,
-    <text class={LOOK.label()} text-anchor='end' x={width - inset} y={16}>passes</text>
+    <text class={PARTS.head()} x={inset} y={18}>Gauge</text>,
+    <text class={PARTS.head()} text-anchor='middle' x={svg.fmt((left + width - right) / 2)} y={18}>SWOT - Gauge</text>,
+    <text class={PARTS.head()} text-anchor='end' x={width - inset} y={18}>Passes</text>
   ]
 }
 
 /**
  * Every gauge's residuals on one axis at the layout `tuning` sets out, the
- * anchors in a section apart from the targets, each ordered by its median.
+ * anchors in a section apart from the targets, each ordered by its median and
+ * named above the hairline that opens it, with a gap before the targets.
  */
 function plate(axis: residuals.Axis, tuning: residuals.Tuning): VNode {
-  const { heading, inset, top, width } = tuning
+  const { heading, inset, parted, top, width } = tuning
   const scale = residuals.scaleOf(axis, tuning)
   const rows: VNode[] = []
   let y = top
-  for (const section of residuals.sectionsOf()) {
-    rows.push(<text class={PARTS.section()} data-part='section' x={inset} y={y + 14}>{section.label}</text>)
+  for (const [index, section] of residuals.sectionsOf().entries()) {
+    if (index > 0) y += parted
+    rows.push(
+      <text class={PARTS.section()} data-part='section' x={inset} y={y + 16}>{section.label}</text>,
+      <path class={PARTS.divider()} d={svg.level(y + heading - 6, inset, width - inset)} data-part='divider' />
+    )
     y += heading
     for (const gauge of section.gauges) {
       rows.push(row(gauge, scale, tuning, y))
