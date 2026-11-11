@@ -5780,7 +5780,8 @@
         }
     ],
 
-    "swath": {"inner": 10000, "outer": 60000},
+    "search" : {"reach": 50000, "spacing": 2000, "widest": 75000},
+    "swath"  : {"inner": 10000, "outer": 60000},
 
     "swaths": [
         [

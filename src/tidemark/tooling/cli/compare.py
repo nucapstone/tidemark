@@ -3,9 +3,13 @@ Rebuilds the comparison of SWOT with the gauges the package ships from the
 passes and the series the fetches kept, or reports how far a rebuild would
 read from it. The `data:compare` task runs this command.
 
-The help for `--verbose` sits in its annotation rather than in the `Args`
-block below, for the reason `tidemark.tooling.cli.logs` sets out.
+The help for `--check` and for `--verbose` sits in each one's annotation
+rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
+sets out.
 """
+
+from cyclopts import Parameter
+from typing   import Annotated
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.pipeline.graph     import Graph
@@ -16,7 +20,28 @@ from tidemark.tooling.cli.logs            import Verbose
 from tidemark.tooling.cli.screen          import screen
 
 
-def compare(*, check: bool = False, verbose: Verbose = False) -> int:
+def compare(
+    *,
+    check   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Computes the comparison from exactly the SWOT parts `parts.json` "
+                "records without writing it, prints one line for each table the "
+                "rebuild reads differently from the one the package ships, and "
+                "exits 1 where anything differs. Where the store lacks a recorded "
+                "part or range or holds it under another SHA-256, it prints a "
+                "failure line naming each and exits 1 before computing anything. "
+                "Where the release `parts.json` records for the comparison has "
+                "published and the record its tag holds names other parts, it "
+                "prints a failure line naming that release and exits 1 before "
+                "computing anything, so the check `mise run gha:attach` runs fails "
+                "before the release rolls rather than after it."
+            )
+        )
+    ] = False,
+    verbose : Verbose = False
+) -> int:
     """
     Rebuilds the comparison of SWOT with the gauges the package ships from
     the passes `tidemark fetch swot` kept and the series `tidemark fetch
@@ -47,20 +72,6 @@ def compare(*, check: bool = False, verbose: Verbose = False) -> int:
     the milestones or none open ships a later release, the line names the
     next open milestone in place of its release. Where `gh` cannot list the
     releases, it prints a notice saying so and goes on.
-
-    Args:
-        check: Computes the comparison from exactly the SWOT parts
-               `parts.json` records without writing it, prints one line
-               for each table the rebuild reads differently from the one
-               the package ships, and exits 1 where anything differs.
-               Where the store lacks a recorded part or range or holds it
-               under another SHA-256, it prints a failure line naming each
-               and exits 1 before computing anything. Where the release
-               `parts.json` records for the comparison has published and
-               the record its tag holds names other parts, it prints a
-               failure line naming that release and exits 1 before computing
-               anything, so the check `mise run gha:attach` runs fails
-               before the release rolls rather than after it.
 
     Examples:
         Rebuild the comparison once the fetches have added passes or

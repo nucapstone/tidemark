@@ -1,14 +1,16 @@
 """
 Holds `Pairing`, which screens one gauge's water level series and pairs each
 pass over the gauge with the level interpolated to the pass's instant, for
-the steps in `tidemark.analysis.matchup.steps` to gather across every gauge.
+the steps in `tidemark.analysis.matchup.steps` to gather across every gauge
+through `gathered`, four gauges at a time.
 """
 
-from collections.abc import Iterable
-from functools       import cached_property
-from polars          import DataFrame, col, lit
-from pydantic        import BaseModel, InstanceOf
-from typing          import Self
+from collections.abc    import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from functools          import cached_property
+from polars             import DataFrame, col, lit, min_horizontal
+from pydantic           import BaseModel, InstanceOf
+from typing             import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
 from tidemark.sources.gauges.frames    import Instant, KEY, SeriesFrame, SeriesSchema
@@ -26,8 +28,10 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     passes: InstanceOf[DataFrame]
     """
-    The gauge's rows of the heights table, holding each pass's cycle and
-    pass number, its instant, and its height on NAVD 88 at epoch 2010.0.
+    The gauge's rows to pair, either its rows of the heights table, holding
+    each pass's cycle and pass number, its instant, and its height on NAVD
+    88 at epoch 2010.0, or each SWOT sample near it beside the instant it
+    was measured at.
     """
 
     series: GaugeSeries
@@ -46,31 +50,32 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
     @property
-    def pairs(self) -> DataFrame:
+    def leveled(self) -> DataFrame:
         """
-        Pairs each pass with the gauge's level at the pass's instant,
+        Sets beside each of `passes` the gauge's level at its instant,
         interpolated linearly in time between the readings on either side
         that `screened` keeps, as Fan and colleagues interpolate a gauge's
-        level to the instant of a pass. A reading taken at the instant of a
-        pass is the one before it, and the level runs from that reading by
+        level to the instant of a pass. A reading taken at the instant of
+        a row is the one before it, and the level runs from that reading by
         the change to the next per microsecond times the microseconds since.
 
         Returns:
-            One row per pass whose readings on either side sit within
-            `window_minutes` of each other, holding the pass's keys, its
-            instant and height, the level, the gap between the two
-            readings, and the residual, the height less the level, and no
-            row where the gauge is `dropped`.
+            Each row whose readings on either side sit within
+            `window_minutes` of each other, beside the level, the minutes
+            between the two readings, the minutes to the nearer of them,
+            and the gauge's key, and no row where the gauge is `dropped`.
         """
         if self.dropped:
             return self.passes.clear()
 
-        time, before = col("time"), col("before")
-        gap          = col("after") - before
-        readings     = self.screened.select(time.cast(Instant), "navd88_meters")
-        level        = col("level_before") + (
+        time, before, after = col("time"), col("before"), col("after")
+        gap                 = after - before
+        readings            = self.screened.select(time.cast(Instant), "navd88_meters")
+        level               = col("level_before") + (
             col("level_after") - col("level_before")
-        ) / gap.dt.total_microseconds() * (time - before).dt.total_microseconds()
+        ) / gap.dt.total_microseconds() * (
+            time - before
+        ).dt.total_microseconds()
 
         return (
             self.passes.with_columns(time.cast(Instant))
@@ -88,14 +93,35 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 strategy            = "forward"
             )
             .with_columns(
-                gap_minutes  = gap.dt.total_minutes(fractional=True),
-                level_navd88 = level,
-                station      = lit(self.station)
+                gap_minutes     = gap.dt.total_minutes(fractional=True),
+                level_navd88    = level,
+                nearest_minutes = min_horizontal(time - before, after - time)
+                .dt.total_minutes(fractional=True),
+                station = lit(self.station)
             )
-            .with_columns(residual=col("height_navd88_2010") - col("level_navd88"))
             .filter(col("gap_minutes") <= self.window_minutes)
             .drop("after", "before", "level_after", "level_before")
         )
+
+    @property
+    def pairs(self) -> DataFrame:
+        """
+        Pairs each pass with the gauge's level at the pass's instant, as
+        `leveled` reads it.
+
+        Returns:
+            One row per pass whose readings on either side sit within
+            `window_minutes` of each other, holding the pass's keys, its
+            instant and height, the level, the gap between the two
+            readings, and the residual, the height less the level, and no
+            row where the gauge is `dropped`.
+        """
+        if self.dropped:
+            return self.passes.clear()
+
+        return self.leveled.with_columns(
+            residual = col("height_navd88_2010") - col("level_navd88")
+        ).drop("nearest_minutes")
 
     @cached_property
     def readings(self) -> SeriesFrame:
@@ -184,3 +210,11 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if snapshot.paths and (snapshot.record.station,) in passes
         ]
 
+
+def gathered[T](gauges: Iterable[object], read: Callable[[object], T]) -> list[T]:
+    """
+    Reads each of `gauges` through `read`, four gauges at a time.
+    """
+    # Polars releases the GIL while it reads and joins, so four gauges run at once.
+    with ThreadPoolExecutor(max_workers=4) as threads:
+        return list(threads.map(read, gauges))

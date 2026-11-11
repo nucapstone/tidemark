@@ -68,11 +68,11 @@ function key(reduced: pass.Reduced): VNode[] {
         <stop offset={1} stop-color={ABOVE} />
       </linearGradient>
     </defs>,
-    <text class={LOOK.note()} x={x} y={margin - 8}>Height above</text>,
-    <text class={LOOK.note()} x={x} y={margin + 6}>the ellipsoid, m</text>,
+    <text class={LOOK.label()} x={x} y={margin - 8}>Height above</text>,
+    <text class={LOOK.label()} x={x} y={margin + 6}>the ellipsoid, m</text>,
     <rect class={PARTS.key()} fill='url(#tm-heights-ramp)' height={tall} width={14} x={x} y={margin + 20} />,
     ...[[0, reduced.height - reach], [0.5, reduced.height], [1, reduced.height + reach]].map(([share, height]) => (
-        <text class={LOOK.note()} x={x + 22} y={svg.fmt(margin + 24 + tall * (1 - share!))}>
+        <text class={LOOK.label()} x={x + 22} y={svg.fmt(margin + 24 + tall * (1 - share!))}>
           {height!.toFixed(share === 0.5 ? 3 : 2)}
         </text>
       ))
@@ -107,10 +107,10 @@ export function pixelGrid(selected: pass.Selected, reduced: pass.Reduced | null,
       <path class={PARTS.edge()} clip-path='url(#tm-heights-circle)' d={svg.trail([from!, to!])} />
       <circle class={PARTS.gauge()} cx={center} cy={center} r={gauge} />
       <path class={PARTS.bar()} d={svg.level(size - 8, margin, margin + ring * bar / radius)} />
-      <text class={LOOK.note()} text-anchor='middle' x={svg.fmt(margin + ring * bar / radius / 2)} y={size - 14}>
+      <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(margin + ring * bar / radius / 2)} y={size - 14}>
         1 km
       </text>
-      <text class={LOOK.note()} text-anchor='middle' x={center} y={12}>N</text>
+      <text class={LOOK.label()} text-anchor='middle' x={center} y={12}>N</text>
       {reduced ? key(reduced) : []}
     </svg>
   )

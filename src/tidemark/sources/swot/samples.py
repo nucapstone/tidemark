@@ -236,6 +236,27 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return sorted(self.folder().glob("*.parquet"))
 
+    def carrying(self, keys: list[str], near: LazyFrame, *columns: str) -> LazyFrame:
+        """
+        Sets each Level 3 sample of `near` beside the median of each of
+        `columns` over the Level 2 Expert samples of `near` sharing its
+        `keys`, in place of its own, so a Level 3 sample whose pass the
+        Expert fetch never kept holds none.
+        """
+        return (
+            near.filter(self.level3.rows)
+                .drop(*columns)
+                .join(
+                    (
+                        near.filter(self.expert.rows)
+                            .group_by(keys)
+                            .agg(col(*columns).median())
+                    ),
+                    how = "left",
+                    on  = keys
+                )
+        )
+
     @staticmethod
     def conditions(config: PipelineConfig, level: Level) -> Expr:
         """
@@ -382,20 +403,15 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 for level, kept in rows.items()
             }
 
-        keys  = [KEY, "cycle_number", "pass_number"]
-        near  = self.near(config.radius_m, stations, tables)
-        loads = (
-            near.filter(self.expert.rows)
-                .group_by(keys)
-                .agg(col("load_tide_fes").median())
-        )
+        keys     = [KEY, "cycle_number", "pass_number"]
+        near     = self.near(config.radius_m, stations, tables)
         gathered = {
-            Level.L3: (
-                near.filter(rows[Level.L3])
-                    .drop("load_tide_fes")
-                    .join(loads, how="left", on=keys)
+            Level.L3 : self.carrying(
+                keys,
+                near.filter(rows[Level.L3] | self.expert.rows),
+                "load_tide_fes"
             ),
-            Level.L2: near.filter(rows[Level.L2])
+            Level.L2 : near.filter(rows[Level.L2])
         }
 
         return concat(

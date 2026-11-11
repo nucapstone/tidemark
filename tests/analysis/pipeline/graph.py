@@ -447,7 +447,7 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
 @mark.parametrize(
     "named, saved",
     [
-        param((), 12, id="every step"),
+        param((), 15, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -644,8 +644,9 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "coasts", "counts", "crossings", "cycles", "distances", "ground_tracks",
-        "heights", "looks", "pairs", "residuals", "screens", "selection"
+        "coasts", "counts", "crossings", "cycles", "departures",
+        "distances", "ground_tracks", "heights", "looks", "pairs",
+        "residuals", "screens", "selection", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
 
@@ -837,12 +838,16 @@ def test_the_shipped_graph_draws_its_own_steps():
         "counts"        : ("crossings", "stations"),
         "crossings"     : ("stations", "tracks"),
         "cycles"        : ("tracks",),
+        "departures"    : ("measurements",),
         "distances"     : ("crossings",),
         "geoid"         : (),
         "gnss"          : (),
         "ground_tracks" : ("distances", "tracks"),
         "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "looks"         : ("crossings", "cycles"),
+        "measurements"  : (
+            "pairs", "ratings", "residuals", "samples", "series", "stations"
+        ),
         "pairings"      : ("heights", "ratings", "series"),
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
@@ -852,8 +857,10 @@ def test_the_shipped_graph_draws_its_own_steps():
         "screens"       : ("pairings",),
         "selection"     : ("heights", "samples", "stations"),
         "series"        : ("catalog",),
+        "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),
+        "traces"        : ("ground_tracks", "heights", "pairs"),
         "tracks"        : ("parts",)
     }
 

@@ -426,6 +426,54 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
+                    {"text": "measure    ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Rebuilds how far SWOT departs from each gauge, the tables the   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "package ships, from the samples ", "styles": []},
+                    {
+                        "text"   : "tidemark fetch swot",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {"text": " kept and    │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "the series ", "styles": []},
+                    {
+                        "text"   : "tidemark fetch gauges",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {"text": " kept, meaning each product's   │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "departure at each gauge for each correction and quality band,   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "and that departure across the gauges under each condition.      │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
                     {"text": "pack       ", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {

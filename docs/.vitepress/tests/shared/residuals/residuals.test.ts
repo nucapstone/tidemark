@@ -69,11 +69,19 @@ describe('the residuals figure\'s layout', () => {
 describe('the residuals figure\'s words', () => {
   it.each([
     ['wide', {}, 22],
-    ['wide', { tier: 'lower' }, 22],
+    ['wide', { tier: 'lower' }, 37],
     ['narrow', {}, 42],
     ['narrow', { tier: 'lower' }, 57]
   ] as const)('sets a %s row\'s height, taller where the words beside it stack', (layout, fields, tall) => {
     expect(residuals.tallOf(gauge(0, 0, fields), residuals.TUNINGS[layout])).toBe(tall)
+  })
+
+  it.each([
+    ['Lindsey Brook, Rockland', ['Lindsey Brook', 'Rockland']],
+    ['Department of Marine Resources, Boothbay Harbor', ['Department of Marine', 'Resources, Boothbay', 'Harbor']],
+    ['Chebeague Island', ['Chebeague Island']]
+  ])('wraps the label %s onto the lines of the wide layout', (label, lines) => {
+    expect(residuals.linesOf({ label })).toStrictEqual(lines)
   })
 
   it.each([
@@ -83,22 +91,5 @@ describe('the residuals figure\'s words', () => {
     [gauge(0, 0, { uncertain: true }), 'uncertain']
   ])('names the words beside a gauge', (one, words) => {
     expect(residuals.besideOf(one)).toBe(words)
-  })
-
-  it.each([
-    [4.4, '4 cm'],
-    [-150, '−1.5 m'],
-    [-4.4, '−4 cm'],
-    [10_700, '107 m']
-  ])('reads %d centimeters as %s', (centimeters, said) => {
-    expect(residuals.spoken(centimeters)).toBe(said)
-  })
-
-  it.each([
-    [4.8, '4.8 cm'],
-    [-75.8, '−75.8 cm'],
-    [10_708.8, '10708.8 cm']
-  ])('reads %d centimeters to a tenth as %s', (centimeters, said) => {
-    expect(residuals.reading(centimeters)).toBe(said)
   })
 })

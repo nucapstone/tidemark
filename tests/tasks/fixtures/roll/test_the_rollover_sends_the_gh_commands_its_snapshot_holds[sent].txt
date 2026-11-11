@@ -1,10 +1,10 @@
-gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
 mise run --yes gha:attach
-gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main

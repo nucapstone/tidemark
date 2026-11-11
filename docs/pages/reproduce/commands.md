@@ -551,6 +551,39 @@ Ask which source already supplies the key, without prompting and without writing
 tidemark login usgs --check
 ```
 
+### `tidemark measure`
+
+Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.
+
+Each sample within the search radius of a gauge the lab keeps pairs with the gauge's level at the sample's instant, and its height above the mean sea surface less that level, once the gauge's median comes out, is the departure. A row rests on at least `min-passes` passes, each holding at least `min-samples` samples at one gauge, and a row resting on fewer stays out of the tables.
+
+A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and how many samples the rows rest on, beneath which it counts the steps it computed and the steps it read back. Where no sample pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
+
+A rebuild also records in the package's `parts.json` every part of each SWOT file the samples are read from and the ranges of each gauge's series it read, each by name beside its SHA-256 and the `manifest.json` of the directory holding it, and the version of the package as the release whose tars carry them.
+
+Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry nothing read after it.
+
+```console
+tidemark measure [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
+
+Rebuild the tables once the fetches have added passes or readings:
+
+```bash
+mise run data:measure
+```
+
+Compute the same tables without writing anything:
+
+```bash
+mise run data:measure -- --check
+```
+
 ### `tidemark pack`
 
 Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
@@ -657,8 +690,9 @@ tidemark run [OPTIONS] [ARGS...]
 | `--gnss-span-years` | A number | Default `3.0` | *The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased* |
 | `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
 | `--max-deviations` | A number | Default `3.0` | *The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clipped` reduction reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out* |
-| `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast* |
-| `--min-samples` | A whole number | Default `5` | *The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height* |
+| `--min-coast-distance-m` | A whole number | Default `1` | *A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample* |
+| `--min-passes` | A whole number | Default `4` | *The fewest passes a row of the findings tables rests on, each holding at least `min_samples` samples at one gauge, 4 by default, the fewest passes any gauge held in the project's comparison of the High Rate pixel cloud with Level 2 and Level 3 Unsmoothed* |
+| `--min-samples` | A whole number | Default `5` | *The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band* |
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
 | `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 2 km grid, bounding `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
@@ -669,7 +703,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin` | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
 | `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
 | `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
-| `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart. Across the NOAA and USGS series, interpolating over a gap of up to 30 minutes misses the reading it skips by about a centimeter at the median, and a wider window keeps almost no more passes, since a gap longer than that is most often an outage lasting days* |
+| `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

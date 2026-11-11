@@ -1,11 +1,14 @@
 """
 Pins the matchup steps, covering the gauges the pairs leave out, the
-readings each screen counts, the one read of each series both take, and
-each gauge's summary of its residuals over the passes near their median, an
-anchor's uncertain mark among it.
+readings each screen counts, the one read of each series both take, each
+gauge's summary of its residuals over the passes near their median, an
+anchor's uncertain mark among it, and the row each condition of the spreads
+across the gauges ships.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Paired
+from common.matchup import BATH, FAIL, GOOD, Measuring, Paired
+from common.series  import utc
+from datetime       import timedelta
 from math           import inf, nextafter
 from polars         import DataFrame, col, lit
 from pytest         import mark, param
@@ -13,12 +16,14 @@ from statistics     import NormalDist
 from unittest.mock  import patch
 
 from tidemark.analysis.matchup         import steps
+from tidemark.analysis.matchup.frames  import Condition
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 # Six residuals at -1, 0, and 1 m hold the median at 0 and the median absolute
 # deviation at 1 m, so the screen's limit is `max_deviations` scaled deviations.
@@ -292,3 +297,87 @@ def test_residuals_keep_a_pass_exactly_at_the_screens_limit(
     summary = summarized(residuals)
 
     assert (summary["passes"], summary["screened"]) == (passes, screened)
+
+
+def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measuring):
+    """
+    Asserts that the spreads hold a row for every condition, and that the
+    `all` row of each correction counts every sample across the passes.
+    """
+    config  = PipelineConfig(min_passes=2, min_samples=2)
+    measure = measured(
+        [
+            {"pass_number": number, "time": utc(2025, 6, 1) + timedelta(minutes=at)}
+            for number in (7, 8)
+            for at in (1, 2)
+        ],
+        config    = config,
+        corrected = (False, True)
+    )
+
+    with patch.object(steps.Measure, "over", return_value=[measure]):
+        spreads = steps.measurements(
+            config = config,
+            pairs  = paired_at([0.0], [0.0]).with_columns(
+                cycle_number = lit(1),
+                pass_number  = lit(7)
+            ),
+            ratings   = rated(Tier.HIGH),
+            residuals = DataFrame({"mad": [0.05], KEY: [BATH]}),
+            samples   = None,
+            series    = [],
+            stations  = DataFrame({"anchor": [False], KEY: [BATH]})
+        )["spreads"]
+
+    found = {(row["condition"], row["corrected"]): row for row in spreads.to_dicts()}
+
+    assert {condition for condition, _ in found} == set(Condition)
+    assert [found["all", corrected]["samples"] for corrected in (False, True)] == [4, 4]
+
+
+def test_traces_set_each_pair_beside_its_height_heading_and_screen():
+    """
+    Asserts that each pair keeps its own instant beside every column the
+    heights table gives its pass, that a pass flying within a quarter turn
+    of north counts northbound, whereas one flying toward the south does
+    not, even where its heading wraps past north, and that each pass the
+    screen sets aside at its gauge is marked screened.
+    """
+    keys = {
+        KEY            : [BATH] * 3,
+        "cycle_number" : [1, 1, 2],
+        "pass_number"  : [7, 270, 7]
+    }
+    pairs = DataFrame(
+        keys
+        | {
+            "gap_minutes"        : [6.0] * 3,
+            "time"               : ["pair"] * 3,
+            "height_navd88_2010" : [0.5, 0.6, 240.4],
+            "level_navd88"       : [0.4, 0.4, 0.4],
+            "residual"           : [0.1, 0.2, 240.0]
+        }
+    )
+    heights = DataFrame(keys).with_columns(
+        *(
+            lit(None).alias(name)
+            for name in PassHeightSchema.to_schema().columns
+            if name not in {*keys, "height_ellipsoid", "time"}
+        ),
+        height_ellipsoid = lit(-28.0),
+        time             = lit("height")
+    )
+    tracks = DataFrame(
+        {
+            "pass_number"      : [7, 7, 270, 270],
+            "velocity_heading" : [350.0, 10.0, 170.0, 200.0]
+        }
+    )
+
+    traced = steps.traces(PipelineConfig(), tracks, heights, pairs)
+
+    assert traced["northbound"].to_list() == [True, False, True]
+    assert traced["time"].to_list() == ["pair"] * 3
+    assert traced["height_ellipsoid"].to_list() == [-28.0] * 3
+    assert traced["residual"].to_list() == [0.1, 0.2, 240.0]
+    assert traced["screened"].to_list() == [False, False, True]

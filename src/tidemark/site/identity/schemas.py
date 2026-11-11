@@ -1438,9 +1438,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 },
 
                 "celadon": {
+                    "mid"  : RampStep(hex="#638d74", share=22, toward="black"),
                     "ink"  : RampStep(hex="#4c6d59", share=35, toward="black"),
                     "deep" : RampStep(hex="#364f40", share=48, toward="black")
                 },
+
+                "october": {"lift": RampStep(hex="#d08a56", share=15, toward="white")},
 
                 "ube": {
                     "ink"  : RampStep(hex="#5a5387", share=26, toward="black"),

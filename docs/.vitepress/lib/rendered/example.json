@@ -8,7 +8,7 @@
     "station" : "NWLON_8413320",
 
     "defaults": {
-        "coast"     : 0,
+        "coast"     : 1,
         "fewest"    : 5,
         "radius"    : 5000,
         "reduction" : "median",

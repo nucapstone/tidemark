@@ -24,6 +24,7 @@ from tidemark.tooling.cli.downloads import downloads
 from tidemark.tooling.cli.excerpt   import excerpt
 from tidemark.tooling.cli.fetch     import coast, gauges, geoid, gnss, swot
 from tidemark.tooling.cli.login     import aviso, earthdata, usgs
+from tidemark.tooling.cli.measure   import measure
 from tidemark.tooling.cli.pack      import pack
 from tidemark.tooling.cli.present   import present
 from tidemark.tooling.cli.run       import run
@@ -60,6 +61,7 @@ app.command(
         name = "login"
     )
 )
+app.command(measure)
 app.command(pack)
 app.command(present)
 app.command(run)

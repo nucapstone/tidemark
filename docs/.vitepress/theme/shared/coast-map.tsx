@@ -1,11 +1,11 @@
 import { Card, markKey, reaching } from '@tidemark/kit/chrome'
 import { PAUSES }                  from '@tidemark/kit/drawing'
 import { tv }                      from 'tailwind-variants/lite'
-import { type VNode, capitalize, defineComponent, withKeys, withModifiers } from 'vue'
+import { type PropType, type VNode, capitalize, defineComponent, ref, watchEffect, withKeys, withModifiers } from 'vue'
 
-import * as coast     from '../../../../lib/shared/gauges/map/coast.ts'
-import * as gauges    from '../../../../lib/shared/gauges/map/stations.ts'
-import { gaugeMarks } from '../../../shared/gauges.ts'
+import * as coast     from '../../lib/shared/gauges/map/coast.ts'
+import * as gauges    from '../../lib/shared/gauges/map/stations.ts'
+import { gaugeMarks } from './gauges.ts'
 
 type Site = readonly gauges.Station[]
 
@@ -82,18 +82,49 @@ const stationCard = (site: Site, card: Card<Site>): VNode => {
 }
 
 /**
+ * The gauge of the place `pin` stands for that `offered` holds, the first
+ * where a place holds more than one, or none where it holds none.
+ */
+const offeredAt = (pin: HTMLElement, offered: readonly string[] | null): string | null =>
+  gauges.SITE_OF.get(pin.dataset.station!)?.find(one => !offered || offered.includes(one.station))?.station ?? null
+
+/**
+ * Marks each pin on `plate` as `picked` and `offered` leave it, the pin of the
+ * picked gauge's place picked, and each place holding no gauge `offered`
+ * holds set back, while a map that picks nothing marks none.
+ */
+function marked(plate: HTMLElement | undefined, picked: string | null, offered: readonly string[] | null): void {
+  for (const pin of plate?.querySelectorAll<HTMLElement>('[data-station]') ?? []) {
+    const site = gauges.SITE_OF.get(pin.dataset.station!) ?? []
+    pin.toggleAttribute('data-picked', site.some(one => one.station === picked))
+    pin.toggleAttribute('data-unoffered', offered !== null && offeredAt(pin, offered) === null)
+  }
+}
+
+/**
  * Every gauge the catalog carries, each at its own position, with a card of
  * what the catalog holds about whichever one a reader points at or tabs onto.
  * The caption under the chart steps aside while a card is up and keeps its
- * room, so the page beneath never moves as the card opens.
+ * room, so the page beneath never moves as the card opens. Where a page hands
+ * the map a `picked` gauge, a press, a tap, or Enter on a pin picks its
+ * place's gauge among those `offered` holds, every gauge where it holds
+ * none, the picked pin ringed and each place holding no gauge offered set
+ * back.
  */
 export const CoastMap = defineComponent({
-  name: 'CoastMap',
+  name  : 'CoastMap',
+  props : {
+    offered : { default: null, type: Array as PropType<readonly string[] | null> },
+    picked  : { default: null, type: String as PropType<string | null> }
+  },
+  emits : { 'update:picked': (_station: string) => true },
 
-  setup() {
+  setup(props, { emit }) {
     const card  = new Card<Site>(PAUSES.station)
     const chart = coast.coastChart()
+    const plate = ref<HTMLElement>()
     card.marking()
+    watchEffect(() => { marked(plate.value, props.picked, props.offered) }, { flush: 'post' })
 
     const reach = (event: Event): void => {
       const at = reaching(event.target, 'station')
@@ -103,8 +134,16 @@ export const CoastMap = defineComponent({
       if (at === card.mark.value || !site) return
       card.open(site, at)
     }
+    const pick  = (event: Event): void => {
+      const at      = reaching(event.target, 'station')
+      const station = at && props.picked !== null ? offeredAt(at, props.offered) : null
+      if (station) emit('update:picked', station)
+    }
     const shut  = withKeys((_event: KeyboardEvent) => { card.release() }, ['esc'])
-    const press = withKeys(withModifiers(reach, ['prevent']), ['enter', 'space'])
+    const press = withKeys(withModifiers((event: Event) => {
+      reach(event)
+      pick(event)
+    }, ['prevent']), ['enter', 'space'])
     const keyed = (event: KeyboardEvent): void => {
       shut(event)
       press(event)
@@ -113,6 +152,8 @@ export const CoastMap = defineComponent({
     return () => (
       <div
         class={PARTS.map()}
+        data-picking={props.picked === null ? undefined : ''}
+        onClick={pick}
         onFocusin={reach}
         onFocusout={card.release}
         onKeydown={keyed}
@@ -120,7 +161,7 @@ export const CoastMap = defineComponent({
         onPointermove={reach}
       >
         <div class={PARTS.frame()}>
-          <div class={PARTS.plate()} data-plate='' innerHTML={chart} />
+          <div class={PARTS.plate()} data-plate='' innerHTML={chart} ref={plate} />
           {markKey(PARTS.key(), gaugeMarks())}
         </div>
         {card.shown(site => stationCard(site, card))}

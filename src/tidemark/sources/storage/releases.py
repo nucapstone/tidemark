@@ -224,8 +224,18 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
         """
         Reads the version the title names, which orders the milestones, so
         `0.10` follows `0.9` and `1.0.1` follows `1.0`.
+
+        Raises:
+            SystemExit: Where the title is no version, naming the milestone
+                        and the form its title takes.
         """
-        return Version(self.title)
+        try:
+            return Version(self.title)
+        except InvalidVersion:
+            raise SystemExit(
+                f"Milestone {self.title} is titled outside the version form a "
+                "milestone takes, such as 1.3."
+            ) from None
 
     @property
     def successor(self) -> str:
@@ -265,30 +275,52 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
         """
         return min(milestones, key=attrgetter("line"), default=None)
 
+    @staticmethod
+    def listing() -> tuple[str, ...]:
+        """
+        Spells the `gh api` call reading every page of the open milestones
+        of the repository `[project.urls]` names, without the `gh` it runs
+        under.
+        """
+        return (
+            "api",
+            f"repos/{Release.repository()}/milestones",
+            "--paginate", "--slurp"
+        )
+
+    @classmethod
+    def opened(cls) -> list[Self]:
+        """
+        Reads every open milestone through the call `listing` spells, in the
+        order GitHub lists them.
+
+        Raises:
+            Unseeded: When `gh` cannot list the milestones, as
+                      `Release.answered` sets out.
+        """
+        return list(
+            chain.from_iterable(
+                TypeAdapter(list[list[cls]]).validate_json(
+                    Release.answered(*cls.listing())
+                )
+            )
+        )
+
     @classmethod
     def upcoming(cls, current: str) -> Self | None:
         """
         Reads the open milestone shipping the earliest release after the
-        version `current`, through `gh api`, or `None` where `gh` cannot
-        list the milestones or none open ships a later release.
+        version `current`, as `opened` lists them, or `None` where `gh`
+        cannot list the milestones or none open ships a later release.
         """
         try:
-            opened = TypeAdapter(list[list[cls]]).validate_json(
-                Release.answered(
-                    "api",
-                    f"repos/{Release.repository()}/milestones",
-                    "--paginate",
-                    "--slurp"
-                )
-            )
+            opened = cls.opened()
         except Unseeded:
             return None
 
         released = Version(current)
 
-        return cls.earliest(
-            each for each in chain.from_iterable(opened) if each.line > released
-        )
+        return cls.earliest(each for each in opened if each.line > released)
 
 
 class Pack(StrEnum):

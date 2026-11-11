@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+
+import shipped      from '../../../lib/rendered/traces.json' with { type: 'json' }
+import { STATIONS } from '../../../lib/shared/gauges/map/stations.ts'
+import * as found   from '../../../lib/shared/findings/traces.ts'
+import { GAUGES }   from '../../../lib/shared/residuals/residuals.ts'
+
+/**
+ * The anchors whose NAVD 88 offset the comparison trusts.
+ */
+const TRUSTED = GAUGES.filter(gauge => gauge.anchor).filter(gauge => !gauge.uncertain)
+/**
+ * Each gauge's latitude, which orders a crossing's gauges.
+ */
+const latitudeOf = (station: string): number => STATIONS.find(each => each.station === station)!.latitude
+
+describe('the traces `tidemark compare` ships', () => {
+  it('reads one trace for each value of every column, in centimeters', () => {
+    expect(found.TRACES).toHaveLength(shipped.passes.station.length)
+    expect(found.TRACES[0]!.residual).toBe(shipped.passes.residual[0])
+  })
+
+  it('reads each residual as the height less the level, to the tenth the file keeps', () => {
+    expect(found.TRACES.every(trace => Math.abs(trace.height - trace.level - trace.residual) <= 0.11)).toBe(true)
+  })
+
+  it('reads each gauge’s offset as the median the residuals table ships, to a tenth', () => {
+    for (const gauge of GAUGES) {
+      expect(Math.abs(found.offsetOf(found.tracesAt(gauge.station)) - gauge.median)).toBeLessThanOrEqual(0.11)
+    }
+  })
+
+  it('keeps at each gauge as many passes as the residuals table counts', () => {
+    for (const gauge of GAUGES) {
+      expect(found.keptOf(found.tracesAt(gauge.station))).toHaveLength(gauge.passes)
+    }
+  })
+})
+
+describe('the statistics the figures read', () => {
+  it('takes the median absolute deviation about the median', () => {
+    expect(found.spreadOf([1, 2, 3, 4, 100])).toStrictEqual({ mad: 1, median: 3 })
+  })
+
+  it('reads a perfect correlation as one and an inverted one as minus one', () => {
+    expect([found.correlationOf([1, 2, 3], [2, 4, 6]), found.correlationOf([1, 2, 3], [3, 2, 1])]).toStrictEqual([1, -1])
+  })
+
+  it('reads the median anchor offset over the anchors whose datum the comparison trusts', () => {
+    expect(found.ANCHOR_OFFSET).toBe(found.median(TRUSTED.map(gauge => gauge.median)))
+  })
+})
+
+describe('the crossings', () => {
+  it('keeps each pass once, its gauges from south to north, ordered by instant', () => {
+    const keys = found.CROSSINGS.map(crossing => crossing.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const crossing of found.CROSSINGS) {
+      const latitudes = crossing.traces.map(trace => latitudeOf(trace.station))
+      expect(latitudes).toStrictEqual(latitudes.toSorted((a, b) => a - b))
+    }
+    expect(found.CROSSINGS.map(crossing => crossing.time)).toStrictEqual(found.CROSSINGS.map(crossing => crossing.time).toSorted())
+  })
+
+  it('opens on the crossing reaching the most gauges', () => {
+    expect(found.OPENS.traces.length).toBe(Math.max(...found.CROSSINGS.map(crossing => crossing.traces.length)))
+  })
+
+  it('takes the offset as the median residual of the kept passes and the middle pass as the one nearest it', () => {
+    const passes = [9, -2, 4, 5].map(residual => ({ residual, screened: false }))
+    const kept   = [...passes, { residual: 240, screened: true }, { residual: 250, screened: true }]
+    expect(found.offsetOf(passes)).toBe(4.5)
+    expect(found.offsetOf(kept)).toBe(4.5)
+    expect(found.keptOf(kept)).toStrictEqual([9, -2, 4, 5])
+    expect(found.middleOf(kept)).toBe(2)
+  })
+
+  it('reads a pass as flying north or south from the heading the trace carries', () => {
+    expect([found.headingOf({ northbound: true }), found.headingOf({ northbound: false })]).toStrictEqual(['north', 'south'])
+  })
+})
+
+describe('the words the figures set', () => {
+  it('names a gauge by the label the residuals ship for it', () => {
+    expect(found.namedOf('NWLON_8418150')).toBe('Portland')
+    expect(GAUGES.map(gauge => found.namedOf(gauge.station))).toStrictEqual(GAUGES.map(gauge => gauge.label))
+  })
+
+  it('names a pass by its day, its cycle and pass, and its heading, and keys it by its cycle and pass', () => {
+    const trace = found.TRACES[0]!
+    expect(found.keyOf(trace)).toBe(`${trace.cycle}/${trace.pass}`)
+    expect(found.passNamed(trace)).toBe(`${trace.time.slice(0, 10)}, cycle ${trace.cycle}, pass ${trace.pass}, ${found.headingOf(trace)}bound`)
+  })
+
+  it('names each product a trace came from', () => {
+    expect([found.productOf({ product: 'l3' }), found.productOf({ product: 'l2' }), found.productOf({ product: 'x' })])
+      .toStrictEqual(['Level 3', 'Level 2', 'x'])
+  })
+
+  it('traces a pass from the ellipsoid to its residual, each total closing a run of steps', () => {
+    const steps = found.stepsOf(found.TRACES[0]!)
+    expect(steps.filter(step => step.total).map(step => step.label)).toStrictEqual([
+      'The height on NAVD 88 at the pass', 'SWOT’s height on NAVD 88', 'The residual, SWOT - Gauge'
+    ])
+    expect(steps.at(-1)!.value).toBe(found.TRACES[0]!.residual)
+  })
+})

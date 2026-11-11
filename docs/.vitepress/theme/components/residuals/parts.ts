@@ -7,7 +7,9 @@ import { tv } from 'tailwind-variants/lite'
  * narrow one where the column runs narrow. A median takes Toronto, filled
  * where the lab rates the gauge high and a ring otherwise, the goal around
  * zero a Celadon band, and an uncertain anchor's offset and an arrow past the
- * axis take Apricot. A row the pointer holds is washed in the link's color,
+ * axis take Apricot. The heads over the names, the plot, and the pass counts
+ * read on one line in the quiet ink at the names' size, and each section opens
+ * on its heading in the ink above a hairline across the plate. A row the pointer holds is washed in the link's color,
  * and one the keyboard's focus holds is ringed in it as well.
  */
 export const PARTS = tv({
@@ -16,8 +18,10 @@ export const PARTS = tv({
     controls  : 'flex flex-wrap items-center justify-between gap-x-14 gap-y-8',
     goal      : 'veil-celadon-shown/16',
     goalEdge  : 'pen-celadon-shown',
-    goalLabel : 'fill-celadon-shown font-numerals text-11',
+    goalLabel : 'fill-celadon-shown font-numerals text-11 tracking-0.1 uppercase',
     grid      : 'pen-grid',
+    divider   : 'pen-grid',
+    head      : 'fill-quiet text-13 font-500',
     hollow    : 'fill-raised stroke-toronto-shown stroke-2',
     key       : 'static flex-row',
     median    : 'fill-toronto-shown stroke-raised stroke-2',
@@ -25,7 +29,7 @@ export const PARTS = tv({
     offset    : 'pen-apricot-shown dash-unknown',
     past      : 'fill-apricot-shown',
     row       : 'group outline-none',
-    section   : 'fill-quiet caps',
+    section   : 'fill-ink text-13 font-500',
     spread    : 'pen-toronto-shown stroke-2',
     zero      : 'pen-quiet stroke-1',
 

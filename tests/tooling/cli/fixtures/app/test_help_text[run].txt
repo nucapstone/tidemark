@@ -86,10 +86,17 @@ anything.
 │                              water level came out. [default: 3.0]            │
 │ --min-coast-distance-m INT   A distance in meters out to sea from the        │
 │                              OpenStreetMap coastline that a usable sample    │
-│                              keeps, zero by default, which keeps every       │
-│                              sample and leaves to the Level 3 editing and    │
-│                              the surface map the samples nearest the coast.  │
-│                              [default: 0]                                    │
+│                              keeps, 1 by default, the least whole distance   │
+│                              that leaves out every sample on the land side,  │
+│                              where the coastline's negative distances hold   │
+│                              the rivers upstream of their mouths, and zero   │
+│                              keeps every sample. [default: 1]                │
+│ --min-passes INT             The fewest passes a row of the findings tables  │
+│                              rests on, each holding at least min_samples     │
+│                              samples at one gauge, 4 by default, the fewest  │
+│                              passes any gauge held in the project's          │
+│                              comparison of the High Rate pixel cloud with    │
+│                              Level 2 and Level 3 Unsmoothed. [default: 4]    │
 │ --min-samples INT            The fewest usable samples a level keeps of one  │
 │                              pass at one gauge for that pass to give a       │
 │                              height, by default 5 and at least 2, since one  │
@@ -98,7 +105,9 @@ anything.
 │                              give an unstable one. A pass whose Level 3      │
 │                              samples fall short takes its Level 2 samples,   │
 │                              and one whose Level 2 samples fall short as     │
-│                              well gives no height. [default: 5]              │
+│                              well gives no height. tidemark measure reads it │
+│                              per pass at one gauge, for every row and every  │
+│                              quality band. [default: 5]                      │
 │ --quality-flag CHOICE        A quality band of a SWOT sample's height, good  │
 │                              by default, which the mission's user handbook,  │
 │                              JPL D-109532, names as the band a reader would  │
@@ -155,13 +164,10 @@ anything.
 │                              either side of a pass may sit for the pass to   │
 │                              take the level interpolated between them, by    │
 │                              default 30, where Fan and colleagues            │
-│                              interpolate between readings 6 minutes apart.   │
-│                              Across the NOAA and USGS series, interpolating  │
-│                              over a gap of up to 30 minutes misses the       │
-│                              reading it skips by about a centimeter at the   │
-│                              median, and a wider window keeps almost no more │
-│                              passes, since a gap longer than that is most    │
-│                              often an outage lasting days. [default: 30]     │
+│                              interpolate between readings 6 minutes apart,   │
+│                              since an interpolation across a longer gap      │
+│                              spans an outage rather than the time between    │
+│                              two readings. [default: 30]                     │
 │ --verbose                    Print the log lines the analysis steps write to │
 │                              standard error. [default: False]                │
 ╰──────────────────────────────────────────────────────────────────────────────╯

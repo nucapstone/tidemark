@@ -22,7 +22,7 @@ from polars              import (
 from typing import Self
 
 from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.config import PipelineConfig, Variant
 from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.site.docs.outputs        import Bullets, Table
 from tidemark.site.identity.logs       import pool
@@ -75,9 +75,11 @@ class Schedule(Tables):
             counts, then each pass's ground track as longitude and
             latitude pairs beside the direction it flew at the middle line
             of that track, then the radius of the sphere every distance is
-            measured on, then the bounds of a half swath, both in meters,
-            and last the outline of each half swath `swaths` gives, to a
-            millionth of a degree.
+            measured on, then the bounds of a half swath, then the reach a
+            fetch keeps samples within by default, the spacing of the 2 km
+            grid, and the `Reach.WIDEST` a window search widens the reach
+            by, all in meters, and last the outline of each half swath
+            `swaths` gives, to a millionth of a degree.
         """
         distances = self.distances.drop(KEY).pipe(partitioned, self.distances[KEY])
         looks     = self.looks.select(
@@ -112,6 +114,11 @@ class Schedule(Tables):
             ).to_dicts(),
 
             "radius" : Reach.RADIUS,
+            "search" : {
+                "reach"   : PipelineConfig().reach_m,
+                "spacing" : Variant.SPACING,
+                "widest"  : Reach.WIDEST
+            },
             "swath"  : {"inner": Half.INNER, "outer": Half.OUTER},
             "swaths" : [outline.round(6).tolist() for outline in self.swaths]
         }

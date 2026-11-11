@@ -23,7 +23,7 @@ const posed = (height: number, distance = 100, error: number | null = 0.03): pas
 describe('the pass the widget draws', () => {
   it('opens on the defaults `tidemark run` takes', () => {
     expect(pass.DEFAULTS).toStrictEqual({
-      coast     : 0,
+      coast     : 1,
       fewest    : 5,
       radius    : 5000,
       reduction : 'median',
@@ -71,7 +71,7 @@ describe('the selection', () => {
   })
 
   it('keeps every sample at a coast distance of zero, and only those far enough out to sea above it', () => {
-    const open  = pass.selected({ ...pass.DEFAULTS, surfaces: pass.SURFACES })
+    const open  = pass.selected({ ...pass.DEFAULTS, coast: 0, surfaces: pass.SURFACES })
     const coast = pass.selected({ ...pass.DEFAULTS, coast: 1000, surfaces: pass.SURFACES })
     expect(open.usable).toHaveLength(open.within.length)
     expect(Math.min(...coast.usable.map(sample => sample.coast))).toBeGreaterThanOrEqual(1000)
@@ -110,7 +110,7 @@ describe('the reduction', () => {
 
   it('reduces the real pass at the default settings to the median of its usable samples', () => {
     const reduced = pass.reduced(pass.selected(pass.DEFAULTS).usable, 'median', 100)
-    expect(reduced.height).toBeCloseTo(-24.009, 3)
+    expect(reduced.height).toBeCloseTo(-24.014, 3)
   })
 })
 

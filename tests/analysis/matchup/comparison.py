@@ -1,12 +1,15 @@
 """
 Pins `Comparison`, the comparison of SWOT with the gauges the package ships,
-covering the tables it reads back and what the site's residuals figure draws
-from them.
+covering the tables it reads back, what the site's residuals and findings
+figures draw from them, and the samples and tracks a rebuild from a record
+reads.
 """
 
-from operator import itemgetter
-from polars   import col, when
-from pytest   import mark, param
+from contextlib import nullcontext
+from operator   import itemgetter
+from polars     import col, when
+from pytest     import MonkeyPatch, mark, param
+from types      import SimpleNamespace
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.pipeline.config    import PipelineConfig
@@ -14,6 +17,9 @@ from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
+from tidemark.sources.storage.tables      import Tables
+from tidemark.sources.swot.samples        import Samples
+from tidemark.sources.swot.schemas        import Subset
 
 
 @mark.parametrize("table", list(Comparison.model_fields))
@@ -30,6 +36,46 @@ def test_the_shipped_comparison_holds_each_table_its_schema_checks(
 
     assert Comparison.schemas()[table].validate(shipped).equals(shipped)
     assert Comparison.folder().parts[-2:] == ("matchup", "tables")
+
+
+def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `Comparison.computed` handed a record brings the samples
+    table up to date and hands the steps reading `samples` and `tracks` the
+    parts the record names under `compare` alone.
+    """
+    handed = []
+    table  = SimpleNamespace(
+        fetches  = ["expert"],
+        narrowed = lambda names: ("samples", names),
+        update   = lambda cores: None
+    )
+    subset = SimpleNamespace(tracks=lambda cores, parts: ("tracks", parts))
+    monkeypatch.setattr(Samples, "over", lambda config: table)
+    monkeypatch.setattr(Subset, "over", lambda config: subset)
+    monkeypatch.setattr("tidemark.analysis.matchup.comparison.pool", nullcontext)
+    monkeypatch.setattr(
+        Tables,
+        "computed",
+        classmethod(lambda cls, graph, overrides: handed.append(overrides))
+    )
+    Comparison.computed(
+        SimpleNamespace(config=PipelineConfig()),
+        SimpleNamespace(
+            among   = lambda command, fetch: [f"{command} track"],
+            compare = {"l2/expert": None},
+            names   = lambda command, fetches: {f"{command} {fetches[0]}"}
+        )
+    )
+
+    assert handed == [
+        {
+            "samples" : ("samples", {"compare expert"}),
+            "tracks"  : ("tracks", ["compare track"])
+        }
+    ]
 
 
 def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
@@ -230,3 +276,21 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     )
 
     assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
+
+
+def test_the_traced_document_writes_every_pass_by_column_in_centimeters(
+    comparison: Comparison
+):
+    """
+    Asserts that the findings figures' document holds one value per pass
+    at a gauge in every column, each length in centimeters to a tenth,
+    the residual the traces table holds times 100, and the instant to the
+    minute.
+    """
+    passes = comparison.traced["passes"]
+    first  = comparison.traces.sort(KEY, "time").row(0, named=True)
+
+    assert {len(column) for column in passes.values()} == {comparison.traces.height}
+    assert passes["residual"][0] == round(first["residual"] * 100, 1)
+    assert passes["time"][0] == first["time"].strftime("%Y-%m-%dT%H:%MZ")
+    assert passes["northbound"][0] is first["northbound"]

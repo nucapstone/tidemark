@@ -45,10 +45,10 @@ Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), an
 |---|---|---|---|---|---|---|---|---|---|
 | Bar Harbor | 163 | 2 | 3.5 | 3.9 | 5.2 | 4.2 | 3.0 | 2.6 | 0.999 |
 | Cutler Farris Wharf | 135 | 1 | 1.9 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
-| Eastport | 115 | 8 | 0.3 | 5.9 | 5.9 | 4.7 | 1.0 | 3.6 | 1.000 |
-| Portland | 161 | 2 | 6.3 | 4.3 | 7.6 | 6.5 | 6.1 | 2.7 | 0.999 |
-| Saco River at Camp Ellis near Saco | 162 | 39 | 4.6 | 5.8 | 7.4 | 5.7 | 3.5 | 3.3 | 0.998 |
-| Seavey Island | 155 | 8 | 3.1 | 17.5 | 17.7 | 14.1 | 1.8 | 11.3 | 0.981 |
+| Eastport | 112 | 2 | 0.4 | 5.8 | 5.7 | 4.6 | 1.1 | 3.7 | 1.000 |
+| Portland | 161 | 2 | 6.2 | 4.2 | 7.5 | 6.5 | 6.0 | 2.6 | 0.999 |
+| Saco River at Camp Ellis near Saco | 159 | 5 | 4.2 | 5.4 | 6.8 | 5.3 | 3.3 | 3.2 | 0.999 |
+| Seavey Island | 111 | 0 | 2.7 | 13.7 | 13.9 | 11.9 | 3.2 | 10.5 | 0.992 |
 
 <!-- /tidemark-statistics-anchors -->
 
@@ -58,24 +58,23 @@ Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), an
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
-| Apprenticeshop, Rockland | 42 | 9 | 9.1 | 6.8 | 11.3 | 9.3 | 7.1 | 3.5 | 0.998 |
-| Cape Neddick River at Shore Road, York | 135 | 9 | 6.3 | 4.8 | 7.9 | 6.7 | 5.9 | 3.1 | 0.999 |
-| Chebeague Island | 106 | 1 | 3.0 | 6.6 | 7.2 | 5.9 | 3.5 | 4.3 | 0.998 |
+| Apprenticeshop, Rockland | 42 | 9 | 8.6 | 6.3 | 10.6 | 8.8 | 6.9 | 3.6 | 0.998 |
+| Cape Neddick River at Shore Road, York | 135 | 9 | 6.3 | 4.8 | 7.9 | 6.7 | 5.8 | 3.1 | 0.999 |
+| Chebeague Island | 107 | 0 | 3.1 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
 | Damariscotta River, East Boothbay | 34 | 1 | 14.5 | 5.8 | 15.6 | 14.5 | 13.5 | 3.5 | 0.999 |
 | Department of Marine Resources, Boothbay Harbor | 105 | 4 | 4.4 | 4.6 | 6.3 | 5.1 | 4.3 | 3.1 | 0.999 |
-| Fore River, Portland | 127 | 17 | 51.6 | 35.9 | 62.8 | 52.5 | 45.2 | 21.2 | 0.924 |
-| Fort Popham, Phippsburg | 22 | 0 | 2.1 | 8.3 | 8.4 | 6.4 | 0.7 | 5.3 | 0.997 |
-| Jordan's Pier, Milbridge | 77 | 14 | −67.1 | 5.8 | 67.4 | 67.1 | −68.1 | 3.4 | 0.999 |
-| Kennebunkport | 68 | 1 | 0.6 | 4.8 | 4.8 | 3.9 | 1.0 | 3.2 | 0.999 |
-| Lindsey Brook, Rockland | 8 | 0 | −248.2 | 112.1 | 269.4 | 248.2 | −251.7 | 82.6 | 0.225 |
-| Machias, radar | 83 | 12 | 30.6 | 30.7 | 43.2 | 31.6 | 20.1 | 15.3 | 0.988 |
-| Machias, ultrasonic | 88 | 13 | 31.4 | 31.1 | 44.0 | 32.0 | 16.2 | 13.8 | 0.989 |
-| Maine Maritime Museum, Bath | 86 | 5 | 5.9 | 20.2 | 20.9 | 16.8 | 8.9 | 13.9 | 0.963 |
+| Fore River, Portland | 126 | 18 | −3.3 | 13.4 | 13.8 | 10.1 | −2.4 | 6.9 | 0.991 |
+| Fort Popham, Phippsburg | 22 | 0 | 1.6 | 8.7 | 8.7 | 6.8 | 0.7 | 5.3 | 0.997 |
+| Jordan's Pier, Milbridge | 81 | 5 | −67.9 | 5.8 | 68.1 | 67.9 | −68.3 | 3.4 | 0.999 |
+| Kennebunkport | 68 | 1 | 0.5 | 4.8 | 4.8 | 3.9 | 0.9 | 3.4 | 0.999 |
+| Lindsey Brook, Rockland | 8 | 0 | −278.0 | 86.1 | 289.4 | 278.0 | −298.9 | 67.0 | 0.397 |
+| Machias, radar | 78 | 6 | 14.0 | 17.6 | 22.4 | 16.3 | 8.8 | 9.8 | 0.994 |
+| Machias, ultrasonic | 75 | 15 | 10.9 | 13.7 | 17.5 | 12.7 | 6.9 | 6.7 | 0.996 |
+| Maine Maritime Museum, Bath | 81 | 1 | 2.6 | 20.2 | 20.2 | 17.2 | 7.1 | 14.9 | 0.969 |
 | Port Clyde, St. George | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
-| Rockland Public Landing, Rockland | 7 | 2 | 6.1 | 2.8 | 6.6 | 6.1 | 6.2 | 1.4 | 1.000 |
-| Stonington Harbor | 48 | 0 | −74.9 | 4.8 | 75.1 | 74.9 | −75.8 | 3.4 | 0.999 |
-| Town Pier, Jonesport | 73 | 7 | −54.1 | 19.2 | 57.4 | 54.1 | −46.0 | 7.8 | 0.987 |
-| Verona Bridge, Bucksport | 46 | 0 | 7254.0 | 6242.5 | 9525.8 | 7254.0 | 10708.8 | 6357.1 | −0.010 |
+| Rockland Public Landing, Rockland | 7 | 2 | 6.0 | 2.9 | 6.6 | 6.0 | 5.9 | 1.3 | 1.000 |
+| Stonington Harbor | 48 | 0 | −74.9 | 4.9 | 75.1 | 74.9 | −75.8 | 3.4 | 0.999 |
+| Town Pier, Jonesport | 73 | 7 | −54.4 | 19.1 | 57.6 | 54.4 | −46.9 | 8.1 | 0.988 |
 
 <!-- /tidemark-statistics-targets -->
 

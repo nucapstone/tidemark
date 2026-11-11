@@ -124,7 +124,8 @@ describe('the tabs and the errands', () => {
       'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Rebuild the comparison', 'Cite a study',
       'Count the downloads', 'Copy the example pass',
       'Fetch the coastline', 'Fetch the geoid', 'Fetch the GNSS rates',
-      'Log in to AVISO+', 'Log in to USGS', 'Pack the data', 'Play a talk', 'Rebuild the schedule'
+      'Log in to AVISO+', 'Log in to USGS', 'Rebuild the departures', 'Pack the data', 'Play a talk',
+      'Rebuild the schedule'
     ])
   })
 })
