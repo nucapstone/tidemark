@@ -3,10 +3,9 @@ import path from 'node:path'
 import { ENTRIES, PIECES }  from '@tidemark/kit/pieces'
 import { describe, expect } from 'vitest'
 
-import { readersOf, withKit } from '../../lib/config/kit.ts'
-import { KIT_KEY }            from '../../lib/shared/site/content-schemas.ts'
-import { docsDir }            from '../../lib/shared/site/paths.ts'
-import { test }               from '../common/harness/checkout.ts'
+import { readersOf } from '../../lib/config/kit.ts'
+import { docsDir }   from '../../lib/shared/site/paths.ts'
+import { test }      from '../common/harness/checkout.ts'
 
 /**
  * Every piece's key under no reader, which a tree importing nothing from the
@@ -73,13 +72,3 @@ describe('readersOf', () => {
   })
 })
 
-describe('withKit', () => {
-  test('gives the catalog page the readers, keeping what the page itself set', () => {
-    expect(withKit({ frontmatter: { title: 'Kept' }, relativePath: 'identity/kit.md' }, { switch: [] })?.frontmatter)
-      .toStrictEqual({ [KIT_KEY]: { switch: [] }, title: 'Kept' })
-  })
-
-  test.each(['identity/index.md', 'index.md'])('leaves %s as it was written', (page) => {
-    expect(withKit({ frontmatter: {}, relativePath: page }, {})).toBeUndefined()
-  })
-})

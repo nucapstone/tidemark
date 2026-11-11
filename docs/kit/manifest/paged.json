@@ -10,6 +10,7 @@
         "lead"    : 220,
         "miss"    : 1300,
         "move"    : 180,
+        "poster"  : 3200,
         "pulse"   : 1100,
         "rise"    : 450,
         "settle"  : 480,

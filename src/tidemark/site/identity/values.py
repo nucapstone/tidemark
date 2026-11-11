@@ -97,6 +97,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     place.
     """
 
+    poster: PositiveInt = 3200
+    """
+    How long a poster of the data page's Credits takes to play its motion
+    once, from rest back to rest.
+    """
+
     pulse: PositiveInt = 1100
     """
     How long a reading's ring on the orbit a missing address shows takes to
@@ -521,6 +527,7 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     dashes: frozendict[str, str] = frozendict(
         bench     = "2 3",
+        border    = "5 4",
         branch    = "3 4",
         datum     = "8 5",
         dotted    = "1.5 3.5",
@@ -1666,8 +1673,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,
                 0.84, 0.92, 1.2, 1.5, 4.5, 5, 34
             ],
-            enlargements = [0, 15, 40, 50, 55, 100, 108, 110, 125, 130, 170, 240],
-            leadings     = [
+            enlargements = [
+                0, 15, 40, 45, 50, 55, 90, 94,
+                100, 108, 110, 125, 130, 140, 170, 240
+            ],
+            leadings = [
                 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35,
                 1.38, 1.4, 1.45, 1.5, 1.55, 1.6, 1.75
             ],
@@ -1702,11 +1712,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 11, 11.2, 12, 12.5, 12.8, 13, 13.6, 14,
                 14.4, 15, 15.2, 16, 17, 17.6, 18, 19,
                 19.6, 20, 21, 22, 22.4, 24, 25, 25.6,
-                26, 27, 28, 28.8, 30, 31, 32, 34,
-                35.2, 36, 38, 40, 42, 43, 44, 45,
-                46, 48, 48.6, 49, 50, 52, 53.6, 54,
-                54.4, 56, 57, 58, 62.4, 64, 66, 68,
-                70, 72, 73, 74, 76, 78, 80,
+                26, 27, 28, 28.8, 30, 31, 32, 33,
+                34, 35.2, 36, 38, 40, 42, 43, 44,
+                45, 46, 48, 48.6, 49, 50, 52, 53.6,
+                54, 54.4, 56, 57, 58, 62.4, 64, 66,
+                68, 70, 72, 73, 74, 76, 78, 80,
                 84, 88, 92, 92.8, 96, 104, 112,
                 121, 128, 140, 144, 150, 152, 160,
                 168, 170, 176, 204, 240, 304, 368,

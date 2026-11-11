@@ -26,6 +26,11 @@ interface Reading {
 
 const HERE     = import.meta.dirname
 /**
+ * An opacity a mark writes as the step the site declares, which `rastered`
+ * writes as the number the step holds, since resvg reads no custom property.
+ */
+const STEPPED  = new RegExp(String.raw`var\(${palette.property('opacity-')}(\d+)\)`, 'gu')
+/**
  * A drawing read on a page of the site, where each slot takes the custom
  * property the site declares for its color, or a mix of those.
  */
@@ -229,12 +234,20 @@ export async function rasterSheet(
 }
 
 /**
+ * The hex of the ground a drawing's slots lay under `scheme`, which resvg
+ * fills a raster with before it paints the drawing.
+ */
+export const groundOf = (scheme: palette.Scheme): string => palette.PALETTE[paint.PAINTS[scheme].ground]
+
+/**
  * A drawing as resvg rasterizes it, under one root its box is written into,
- * carrying `sheet`, the rules `rasterSheet` writes for it.
+ * carrying `sheet`, the rules `rasterSheet` writes for it, each opacity a mark
+ * writes as a declared step written as the number it holds.
  */
 export function rastered({ box, label, marks }: paint.Drawing, sheet: string): string {
-  const root = { 'aria-label': label, 'class': 'tr', 'height': box[3], 'role': 'img', 'width': box[2] }
-  return `${svg.root(box, root, [svg.el('style', {}, [sheet]), `\n${marks.join('\n')}\n`])}\n`
+  const root  = { 'aria-label': label, 'class': 'tr', 'height': box[3], 'role': 'img', 'width': box[2] }
+  const drawn = marks.join('\n').replaceAll(STEPPED, (_, step: string) => String(Number(step) / 100))
+  return `${svg.root(box, root, [svg.el('style', {}, [sheet]), `\n${drawn}\n`])}\n`
 }
 
 /**

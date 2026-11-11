@@ -19,9 +19,15 @@ export type ColorName = PaletteName | RoleName
 export type DeclaredName = keyof typeof source.ladders
 
 /**
- * A mark the project sets, as the path of its file.
+ * The folder the palette files each pane of the README's Where to Start
+ * under, each a word on the water.
  */
-export type EmblemPath = keyof typeof source.emblems
+const PANES = 'docs/assets/start/'
+
+/**
+ * A mark the project sets from the monogram, as the path of its file.
+ */
+export type EmblemPath = Exclude<keyof typeof source.emblems, `${typeof PANES}${string}`>
 
 export type PaletteName = keyof typeof source.colors
 
@@ -133,10 +139,10 @@ export const ALONG       = source.along as Record<PaletteName, number>
  */
 export const CONTRASTS   = source.contrasts
 /**
- * Each mark the project sets, under the path of its file, in the order the
- * palette files them.
+ * Each mark the project sets from the monogram, under the path of its file,
+ * in the order the palette files them.
  */
-export const EMBLEMS     = source.emblems as Record<EmblemPath, Emblem>
+export const EMBLEMS     = Object.fromEntries(Object.entries(source.emblems as Readonly<Record<string, Emblem>>).filter(([path]) => !path.startsWith(PANES))) as Record<EmblemPath, Emblem>
 /**
  * The CSS that derives each ramp step from its color, under the ramp step's
  * token.

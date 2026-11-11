@@ -7,7 +7,10 @@ import { STRIP, type Strip } from '../front/strip/schemas.ts'
 export type Swatch = paint.Length | 'band' | 'bench' | 'gauge' | 'pass' | 'place'
 
 export const CROWN    = 16
-const SENSOR          = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
+/**
+ * The sensor a gauge hangs from its deck, from its top left corner.
+ */
+export const SENSOR   = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
 const SWATCH: svg.Box = [0, 0, 30, 32]
 
 const called = (length: paint.Length): string =>

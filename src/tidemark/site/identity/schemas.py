@@ -831,6 +831,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     beneath it, under the kind of role each applies to.
     """
 
+    panes: ClassVar[str] = "docs/assets/start"
+    """
+    The folder each pane of the README's Where to Start is filed under,
+    named for its word.
+    """
+
     emblems: frozendict[str, Emblem]
     """
     Each mark the project sets, under the path of its file.
@@ -1347,6 +1353,37 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     surface = "The navigation bar of every page, where it stands for "
                     "the site's name"
                 ),
+
+                **{
+                    f"{cls.panes}/{word}.svg": Emblem(
+                        carries = f"The word {word.capitalize()} centered across a "
+                        "filled pane on the waterline every pane of Where to "
+                        "Start shares, above the short dashes its light breaks "
+                        "into",
+                        dark = {
+                            "g" : "toronto-pale",
+                            "h" : "toronto-pale",
+                            "k" : "toronto-night",
+                            "r" : "toronto-mid",
+                            "w" : "ground"
+                        },
+                        fills = {
+                            "g" : "toronto-pale",
+                            "h" : "toronto",
+                            "k" : "ground",
+                            "r" : "toronto",
+                            "w" : "toronto-deep"
+                        },
+                        size = Sizing(
+                            least = 120,
+                            most  = 260,
+                            shown = 260,
+                            side  = "width"
+                        ),
+                        surface = "The README's Where to Start, linking its page"
+                    )
+                    for word in ("understand", "check", "run")
+                },
 
                 "docs/assets/title.svg": Emblem(
                     carries = "The name with the monogram as its m, the monogram on a "

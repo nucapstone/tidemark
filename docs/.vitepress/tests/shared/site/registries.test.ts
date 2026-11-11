@@ -31,16 +31,20 @@ it.each(SECTIONS)('titles the $slug overview with the name $label, which the nav
   expect(markdownOf(`${section.slug}/index.md`)).toMatch(new RegExp(`^# ${section.label}$`, 'mu'))
 })
 
-// The README restates each section's name and question, so it reads the site's own words.
-it.each(SECTIONS)('lists $label in the README beside the question it answers', section => {
-  const link = new URL(routes.sectionRoute(section.slug), homepage).href
-  expect(README).toContain(`**[${section.label}](${link})** | *${section.asks.replaceAll('’', "'")}* |`)
-})
+/**
+ * Every page the sidebar holds, each section's overview first, as its link and
+ * the title the navigation shows.
+ */
+const LISTED = SECTIONS.flatMap(({ label, slug }) =>
+  routes.pagesOf(SIDEBAR, slug).toSpliced(0, 0, { link: routes.sectionRoute(slug), title: label }))
 
-it('lists every page the sidebar holds in the README’s table, each section first, in its order', () => {
-  const rows   = [...README.matchAll(/^\| \*\*\[([^\]]+)\]\(([^)]+)\)\*\* \|/gmu)]
-  const listed = SECTIONS.flatMap(({ label, slug }) =>
-    routes.pagesOf(SIDEBAR, slug).toSpliced(0, 0, { link: routes.sectionRoute(slug), title: label }))
-  expect(rows.map(([, title, link]) => [title, link])).toStrictEqual(listed.map(({ link, title }) =>
-    [title.replaceAll('’', "'"), new URL(link, homepage).href]))
+it.each([
+  { link: '/background/network', pane: 'understand' },
+  { link: '/data/', pane: 'check' },
+  { link: '/reproduce/clone', pane: 'run' }
+])('opens $link from the $pane pane of Where to Start, and names it by its title in the bullet beneath', ({ link, pane }) => {
+  const { title } = LISTED.find(page => page.link === link)!
+  const address   = new URL(link, homepage).href
+  expect([README.includes(`<a href="${address}"><img src="../docs/assets/start/${pane}.svg"`),
+    README.includes(`- **[${title.replaceAll('’', "'")}](${address})** `)]).toStrictEqual([true, true])
 })
