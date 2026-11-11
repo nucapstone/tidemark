@@ -57,6 +57,7 @@ describe('el', () => {
 describe('the shapes a drawing is built from', () => {
   it.each([
     { built: svg.circle([1, 2], 3, { class: 'dot' }), expected: '<circle class="dot" cx="1" cy="2" r="3"/>' },
+    { built: svg.cross([10, 10], 3),                   expected: 'M7 7 L13 13 M13 7 L7 13'                  },
     { built: svg.level(5, 1, 2),                       expected: 'M1 5 H2'                                  },
     { built: svg.plumb(5, 1, 2),                       expected: 'M5 1 V2'                                  },
     { built: svg.polygon([[0, 0], [4, 0], [4, 3]]),    expected: 'M0 0 L4 0 L4 3 Z'                         },

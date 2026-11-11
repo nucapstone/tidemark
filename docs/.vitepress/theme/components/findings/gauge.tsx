@@ -6,9 +6,9 @@ import { type ComputedRef, type VNode, computed, defineComponent, ref } from 'vu
 import * as found                      from '../../../lib/shared/findings/traces.ts'
 import { keyMark }                     from '../../../lib/shared/gauges/map/pins.ts'
 import { STATIONS, huedOf, standingOf } from '../../../lib/shared/gauges/map/stations.ts'
-import { LOOK, useColumn }             from '../../shared/drawn.tsx'
+import { LOOK, screenedKey, sketched, useColumn } from '../../shared/drawn.tsx'
 import { passCard, receipt, strip }    from './offset.tsx'
-import { HEADED, PARTS, Scrub, anchorOffsetKey, carding, gridded, hairline, passMark, scaled, screenedKey, sketched, titled } from './parts.tsx'
+import { HEADED, PARTS, Scrub, anchorOffsetKey, carding, gridded, hairline, passMark, scaled, titled } from './parts.tsx'
 
 /**
  * Where a chart's plot sits inside its plate, in pixels from each edge, and

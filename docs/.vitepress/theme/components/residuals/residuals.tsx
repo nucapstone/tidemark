@@ -5,7 +5,7 @@ import { type VNode, defineComponent, ref } from 'vue'
 
 import { centimeters }                from '../../../lib/shared/common/lengths.ts'
 import * as residuals                 from '../../../lib/shared/residuals/residuals.ts'
-import { LOOK, useColumn, useLayout } from '../../shared/drawn.tsx'
+import { LOOK, sketched, useColumn, useLayout } from '../../shared/drawn.tsx'
 import { PARTS }                      from './parts.ts'
 
 /**
@@ -189,21 +189,14 @@ function plate(axis: residuals.Axis, tuning: residuals.Tuning): VNode {
 }
 
 /**
- * A mark of the figure drawn small for its key.
- */
-const marked = (drawing: VNode[]): VNode => (
-  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
-)
-
-/**
  * The key to the figure's marks, each named once a reader reaches for it.
  */
 const key = (): VNode => markKey(PARTS.key(), [
-  { mark: marked([<circle class={PARTS.median()} cx={10} cy={10} r={5} />]), name: 'Median, rated high' },
-  { mark: marked([<circle class={PARTS.hollow()} cx={10} cy={10} r={5} />]), name: 'Median, lower quality or pending' },
-  { mark: marked([<path class={PARTS.spread()} d={svg.level(10, 2, 18)} stroke-linecap='round' />]), name: 'Median absolute deviation' },
-  { mark: marked([<rect class={PARTS.offset()} height={10} width={16} x={2} y={5} />]), name: 'NAVD 88 offset' },
-  { mark: marked([<path class={PARTS.past()} d={svg.polygon([[8, 5], [16, 10], [8, 15]])} />]), name: 'Past the axis' }
+  { mark: sketched([<circle class={PARTS.median()} cx={10} cy={10} r={5} />]), name: 'Median, rated high' },
+  { mark: sketched([<circle class={PARTS.hollow()} cx={10} cy={10} r={5} />]), name: 'Median, lower quality or pending' },
+  { mark: sketched([<path class={PARTS.spread()} d={svg.level(10, 2, 18)} stroke-linecap='round' />]), name: 'Median absolute deviation' },
+  { mark: sketched([<rect class={PARTS.offset()} height={10} width={16} x={2} y={5} />]), name: 'NAVD 88 offset' },
+  { mark: sketched([<path class={PARTS.past()} d={svg.polygon([[8, 5], [16, 10], [8, 15]])} />]), name: 'Past the axis' }
 ])
 
 /**

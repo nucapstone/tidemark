@@ -5,8 +5,8 @@ import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import * as found          from '../../../lib/shared/findings/traces.ts'
 import { GAUGES }          from '../../../lib/shared/residuals/residuals.ts'
-import { LOOK, useColumn } from '../../shared/drawn.tsx'
-import { HEADED, PARTS, type Row, Scrub, anchorOffsetKey, carding, gridded, hairline, legendCard, lined, passMark, pointAt, pointOf, scaled, screenedKey, sketched, titled } from './parts.tsx'
+import { LOOK, screenedAt, screenedKey, sketched, useColumn } from '../../shared/drawn.tsx'
+import { HEADED, PARTS, type Row, Scrub, anchorOffsetKey, carding, gridded, hairline, legendCard, lined, passMark, passPointAt, pointAt, scaled, titled } from './parts.tsx'
 
 /**
  * Where the plot sits inside the plate, in pixels from each edge, and the
@@ -52,18 +52,19 @@ export const crossingNamed = (crossing: found.Crossing): string =>
 /**
  * One gauge on the crossing, a point with a bar of the height's own
  * uncertainty, a square at an anchor, drawn hollow at the plot's edge with its
- * value where its residual falls past `found.LIMIT` either side, in the
- * residuals figure's hollow mark there too where the screen sets the pass
- * aside at the gauge.
+ * value where its residual falls past `found.LIMIT` either side, as the
+ * screen's cross there too where the screen sets the pass aside at the
+ * gauge.
  */
 function marked(trace: found.Trace, at: number, y: (value: number) => number, edge: [number, number]): VNode[] {
   const square = ANCHORS.has(trace.station)
   if (Math.abs(trace.residual) <= found.LIMIT) return passMark(trace, trace.residual, at, value => y(found.clipped(value)), { square })
+  const point = [at, y(found.clipped(trace.residual))] as const
   return [
     <text class={LOOK.label()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
       {found.centimeters(trace.residual, { signed: true })}
     </text>,
-    pointAt(trace.screened ? pointOf(trace) : PARTS.level(), [at, y(found.clipped(trace.residual))], square)
+    trace.screened ? screenedAt(point) : pointAt(PARTS.level(), point, square)
   ]
 }
 
@@ -137,7 +138,7 @@ export function gaugeCard(trace: found.Trace, crossing: found.Crossing, anchor: 
   const heading = HEADED[crossing.heading]
   const middle  = found.offsetOf(crossing.traces)
   const rows: Row[] = [
-    [sketched([pointAt(pointOf(trace), [10, 10], anchor)]), trace.screened ? 'SWOT - Gauge, set aside' : 'SWOT - Gauge', `${found.centimeters(trace.residual, { signed: true })} ±${found.centimeters(trace.uncertainty)}`],
+    [sketched([passPointAt(trace, [10, 10], anchor)]), trace.screened ? 'SWOT - Gauge, set aside' : 'SWOT - Gauge', `${found.centimeters(trace.residual, { signed: true })} ±${found.centimeters(trace.uncertainty)}`],
     [sketched([<path class={heading.bar} d={svg.plumb(10, 3, 17)} />]), 'SWOT', found.centimeters(trace.height)],
     [sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), 'Gauge', found.centimeters(trace.level)],
     ...Number.isNaN(middle) ? [] : [[lined(heading.run), 'Median across the gauges', found.centimeters(middle, { signed: true })] as const],

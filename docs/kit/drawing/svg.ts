@@ -78,6 +78,13 @@ export function clamp(value: number, low = 0, high = 1): number {
   return Math.min(Math.max(value, low), high)
 }
 
+/**
+ * A cross of two strokes through `[x, y]`, each reaching `r` along both
+ * diagonals, the mark a figure draws for a value it sets aside.
+ */
+export const cross = ([x, y]: Point, r: number): string =>
+  `M${xy([x - r, y - r])} L${xy([x + r, y + r])} M${xy([x + r, y - r])} L${xy([x - r, y + r])}`
+
 export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(ax - bx, ay - by)
 
 /**

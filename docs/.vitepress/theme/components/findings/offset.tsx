@@ -3,8 +3,8 @@ import * as svg  from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
 import * as found          from '../../../lib/shared/findings/traces.ts'
-import { LOOK }            from '../../shared/drawn.tsx'
-import { HEADED, PARTS, type Row, legendCard, lined, pointOf, sketched } from './parts.tsx'
+import { LOOK, screenedAt, sketched } from '../../shared/drawn.tsx'
+import { HEADED, PARTS, type Row, legendCard, lined, passPointAt } from './parts.tsx'
 
 /**
  * Where the strip's plot sits inside its plate, in pixels from each edge, and
@@ -32,7 +32,7 @@ function stacked(traces: readonly found.Trace[], lo: number, hi: number): { belo
 
 /**
  * Every pass's residual stacked by value in bins a sixtieth of the reach
- * wide, each the screen sets aside hollow, under the offset, the median of
+ * wide, each the screen sets aside a cross, under the offset, the median of
  * the passes the screen keeps, and a band of one median absolute deviation of
  * those passes either side, reaching six deviations, and at least 10 cm,
  * either side of the median, with a count at each edge of the passes beyond
@@ -46,9 +46,10 @@ export function strip(traces: readonly found.Trace[], width: number, picked: str
   const x      = (value: number): number => svg.lerp(FRAME.left, width - FRAME.right, (svg.clamp(value, lo, hi) - lo) / (hi - lo))
   const base   = FRAME.strip - FRAME.bottom
   const marks  = stacked(traces, lo, hi).flatMap(({ below, middle, trace }) => {
-    const [cx, cy] = [svg.fmt(x(middle)), svg.fmt(base - 4 - below * 5)]
+    const at = [x(middle), base - 4 - below * 5] as const
+    const [cx, cy] = at.map(svg.fmt)
     return [
-      <circle class={pointOf(trace)} cx={cx} cy={cy} data-part='stacked' r={2} />,
+      trace.screened ? screenedAt(at, 2, { 'data-part': 'stacked' }) : <circle class={HEADED[found.headingOf(trace)].point} cx={cx} cy={cy} data-part='stacked' r={2} />,
       found.keyOf(trace) === picked ? <circle class={PARTS.picked()} cx={cx} cy={cy} r={4.5} /> : null
     ]
   })
@@ -109,7 +110,7 @@ export function passCard(trace: found.Trace, traces: readonly found.Trace[], car
   const rows: Row[] = [
     [sketched([<path class={parts.bar} d={svg.plumb(10, 3, 17)} />, <circle class={parts.point} cx={10} cy={10} r={4} />]), 'SWOT', `${found.centimeters(trace.height)} ±${found.centimeters(trace.uncertainty)}`],
     [sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), 'Gauge', found.centimeters(trace.level)],
-    [sketched([<circle class={pointOf(trace)} cx={10} cy={10} r={4} />]), trace.screened ? 'SWOT - Gauge, set aside' : 'SWOT - Gauge', found.centimeters(trace.residual, { signed: true })],
+    [sketched([passPointAt(trace, [10, 10], false)]), trace.screened ? 'SWOT - Gauge, set aside' : 'SWOT - Gauge', found.centimeters(trace.residual, { signed: true })],
     [lined(parts.run), `${heading === 'north' ? 'Northbound' : 'Southbound'} median`, found.centimeters(found.offsetOf(traces.filter(each => found.headingOf(each) === heading)), { signed: true })],
     [lined(PARTS.offset()), 'Offset', found.centimeters(found.offsetOf(traces), { signed: true })],
     [lined(PARTS.dotted()), 'Median anchor offset', found.centimeters(found.ANCHOR_OFFSET, { signed: true })]

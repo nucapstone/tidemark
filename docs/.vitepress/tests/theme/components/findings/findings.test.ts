@@ -8,7 +8,6 @@ import * as found                  from '../../../../lib/shared/findings/traces.
 import { PassAcross }              from '../../../../theme/components/findings/crossing.tsx'
 import { GaugeTraces }             from '../../../../theme/components/findings/gauge.tsx'
 import { SpreadPanels }            from '../../../../theme/components/findings/spreads.tsx'
-import * as residuals              from '../../../../theme/components/residuals/parts.ts'
 import { optionsIn, pick, pickedIn, stepOn } from '../../../common/harness/controls.ts'
 import { pointingAt, test }        from '../../../common/harness/mounting.ts'
 
@@ -105,13 +104,12 @@ describe('another gauge', () => {
       .toHaveLength(passes.filter(trace => Math.abs(trace.residual - median) <= reach).length)
   })
 
-  test('draws each pass the screen sets aside hollow and leaves it out of the offset', async () => {
+  test('draws each pass the screen sets aside as a cross and leaves it out of the offset', async () => {
     const widget  = mount(GaugeTraces)
     const station = found.STATIONS_TRACED.find(each => found.tracesAt(each).some(trace => trace.screened))!
     await chose(widget, 0, station)
     const passes = found.tracesAt(station)
-    const hollow = `circle.${residuals.PARTS.hollow().split(' ').join('.')}`
-    expect(widget.findAll(`[data-part=residual] ${hollow}`)).toHaveLength(passes.filter(trace => trace.screened).length)
+    expect(widget.findAll('[data-part=residual] [data-mark=screened]')).toHaveLength(passes.filter(trace => trace.screened).length)
     expect(widget.text()).toContain(`the median of ${found.keptOf(passes).length} kept passes`)
   })
 
