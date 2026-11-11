@@ -1,11 +1,32 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
+import { type DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
 import { HOURLY, HOURS, crossedAt } from '../../../../lib/shared/neighbors/neighbors.ts'
 import { BrookAgainstHarbor }       from '../../../../theme/components/neighbors/brook.tsx'
 import { cm }                       from '../../../../theme/components/neighbors/parts.tsx'
 import { test }                     from '../../../common/harness/mounting.ts'
+
+/**
+ * Where each circle of `circles` sits in the drawing, across and down.
+ */
+const pointsOf = (circles: readonly DOMWrapper<Element>[]): (readonly [number, number])[] =>
+  circles.map(circle => [Number(circle.attributes('cx')), Number(circle.attributes('cy'))] as const)
+
+/**
+ * The line along one axis of the drawing through the dots of the lowest and
+ * the highest of `levels`, which maps a level to where it sits on that axis.
+ */
+const fitOf = (dots: readonly (readonly [number, number])[], axis: 0 | 1, levels: readonly number[]): (value: number) => number => {
+  const [low, high] = [levels.indexOf(Math.min(...levels)), levels.indexOf(Math.max(...levels))]
+  const [from, to]  = [dots[low]![axis], dots[high]![axis]]
+  return value => from + (value - levels[low]!) * (to - from) / (levels[high]! - levels[low]!)
+}
+
+/**
+ * The farthest any drawn coordinate of `pairs` sits from the one its fit gives.
+ */
+const farthest = (pairs: readonly (readonly number[])[]): number => Math.max(...pairs.map(([drawn, fitted]) => Math.abs(drawn! - fitted!)))
 
 describe('the brook against the harbor', () => {
   test('draws a point for every hour and a mark for every kept pass in an hour both levels hold', () => {
@@ -34,6 +55,20 @@ describe('the brook against the harbor', () => {
     expect(Math.min(...xs, ...ys)).toBeGreaterThanOrEqual(0)
     expect(Math.max(...xs)).toBeLessThanOrEqual(across!)
     expect(Math.max(...ys)).toBeLessThanOrEqual(down!)
+  })
+
+  test('sets every hour at the harbor’s level across and the brook’s up, and every pass at the harbor across and the brook and SWOT up, on one pair of axes', () => {
+    const drawing = mount(BrookAgainstHarbor).find('svg[role=group]')
+    const hours   = HOURS[HOURLY]!
+    const dots    = pointsOf(drawing.findAll('[data-part=hours] circle'))
+    const passes  = drawing.findAll('[data-part=pass]').map(pass => pointsOf(pass.findAll('circle')))
+    const x       = fitOf(dots, 0, hours.map(hour => hour.neighbor))
+    const y       = fitOf(dots, 1, hours.map(hour => hour.level))
+    expect(farthest(hours.flatMap((hour, at) => [[dots[at]![0], x(hour.neighbor)], [dots[at]![1], y(hour.level)]]))).toBeLessThan(0.5)
+    expect(farthest(crossedAt(HOURLY).flatMap(({ harbor, trace }, at) => {
+      const [brook, swot] = passes[at]!
+      return [[brook![0], x(harbor)], [brook![1], y(trace.level)], [swot![0], x(harbor)], [swot![1], y(trace.height)]]
+    }))).toBeLessThan(0.5)
   })
 
   test('folds every pass it marks shut as a table', () => {

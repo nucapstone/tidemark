@@ -7,7 +7,7 @@ import { LOOK, sketched }           from '../../shared/drawn.tsx'
 import { GLIDE, type Figure, cardOf, cm, correlationOf, figureOf, footOf, litAt, paintOf, pressOf, sidesTable, swatched, useFigure } from './parts.tsx'
 
 /**
- * The diamond SWOT's height above the neighbor takes on each bar.
+ * The diamond the gauge's level above SWOT takes on each bar.
  */
 const DIAMOND = 'M0 -7 L6 0 L0 7 L-6 0 Z'
 
@@ -24,14 +24,14 @@ const HIGH: readonly Side[] = SIDES.filter(side => side.station !== HOURLY)
 const nameOf = (side: Side): string => side.side === 'whole' ? side.label : `${side.label}, ${side.side}`
 
 /**
- * SWOT's height above the neighbor on a side, the gap less the median
+ * SWOT's height above the neighbor on a side, the gap plus the median
  * residual, which reads the gauge's own level out.
  */
 const swotOf = (side: Side): number => side.gap + (side.median ?? 0)
 
 /**
- * The SWOT height above the neighbor at a side, which is the median residual
- * with its sign turned once the gauge's level reads on the neighbor's.
+ * The gauge's level above SWOT at a side, the median residual with its sign
+ * turned.
  */
 const aboveOf = (side: Side): number => -(side.median ?? 0)
 
@@ -84,9 +84,9 @@ const namedOf = ({ label, narrow, w }: Layout, side: Side, y: number): VNode => 
 )
 
 /**
- * The card of the brook, its level above the harbor's a bar and SWOT's
- * height above it a diamond on a scale of its own, over the hourly
- * correlation of the two.
+ * The card of the brook, its level above the harbor's a bar and its level
+ * above SWOT a diamond on a scale of its own, over the hourly correlation of
+ * the two.
  */
 function brookCardOf(layout: Layout): VNode {
   const { label, narrow, top, w } = layout
@@ -105,9 +105,10 @@ function brookCardOf(layout: Layout): VNode {
 /**
  * The four large target biases grouped by their cause: a card of every gauge
  * that publishes its level high, its mean height above its neighbor a bar and
- * SWOT's a diamond on it, Jonesport's two sides of its step apart, a press on
- * a row naming the neighbor and how closely the two agree, and beneath it a
- * card of the brook, its level hundreds of centimeters above the harbor's.
+ * its level above SWOT a diamond on it, Jonesport's two sides of its step
+ * apart, a press on a row naming the neighbor and how closely the two agree,
+ * and beneath it a card of the brook, its level hundreds of centimeters above
+ * the harbor's.
  */
 export const TwoCauses = defineComponent({
   name: 'TwoCauses',

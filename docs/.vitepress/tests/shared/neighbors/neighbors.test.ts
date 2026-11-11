@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import shipped        from '../../../lib/rendered/neighbors.json' with { type: 'json' }
 import { tracesAt }   from '../../../lib/shared/findings/traces.ts'
 import * as neighbors from '../../../lib/shared/neighbors/neighbors.ts'
+
+vi.mock('../../../lib/shared/findings/traces.ts', async original => {
+  const traces = await original<typeof import('../../../lib/shared/findings/traces.ts')>()
+  return { ...traces, tracesAt: (station: string) => traces.tracesAt(station).with(0, { ...traces.tracesAt(station)[0]!, screened: true }) }
+})
 
 describe('the gauges `tidemark compare` sets beside a neighbor', () => {
   it('reads every side the document ships, each gauge once in the order its sides list it', () => {
@@ -28,6 +33,25 @@ describe('the gauges `tidemark compare` sets beside a neighbor', () => {
     expect(crossed.filter(({ trace }) => trace.screened)).toStrictEqual([])
     expect(crossed.map(({ harbor }) => harbor)).toStrictEqual(crossed.map(({ trace }) => hours.get(trace.time.slice(0, 13))))
     expect(crossed.length).toBeLessThanOrEqual(tracesAt(neighbors.HOURLY).filter(trace => !trace.screened).length)
+  })
+
+  it('leaves out a pass the screen sets aside, though it falls in an hour both levels hold', () => {
+    const [first] = tracesAt(neighbors.HOURLY)
+    expect(first!.screened).toBe(true)
+    expect(neighbors.HOURS[neighbors.HOURLY]!.map(hour => hour.time)).toContain(first!.time.slice(0, 13))
+    expect(neighbors.crossedAt(neighbors.HOURLY).map(({ trace }) => trace.time)).not.toContain(first!.time)
+  })
+
+  it('spans each axis of the hourly gauge in whole steps of 250 cm, across every hour of the neighbor and up every hour of the gauge and every kept pass', () => {
+    const hours = neighbors.HOURS[neighbors.HOURLY]!
+    const { across, up } = neighbors.AXES
+    const harbor = hours.map(hour => hour.neighbor)
+    const brook  = [...across, ...hours.map(hour => hour.level), ...neighbors.HOURLY_CROSSED.map(({ trace }) => trace.height)]
+    expect([...across, ...up].map(end => Math.abs(end % 250))).toStrictEqual([0, 0, 0, 0])
+    expect(Math.min(...harbor)).toBeGreaterThanOrEqual(across[0])
+    expect(Math.max(...harbor)).toBeLessThanOrEqual(across[1])
+    expect(Math.min(...brook)).toBeGreaterThanOrEqual(up[0])
+    expect(Math.max(...brook)).toBeLessThanOrEqual(up[1])
   })
 
   it('sets no pass beside a gauge whose hours the document leaves out', () => {

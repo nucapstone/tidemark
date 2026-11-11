@@ -36,9 +36,9 @@ def test_leveled_sets_each_hours_mean_beside_the_neighbors(data: Store):
     )
     series = {
         BATH     : flagged(
-            flags   = [GOOD, FAIL, GOOD, GOOD, GOOD],
-            levels  = [0.2, 9.0, 0.4, 0.6, 0.8],
-            minutes = [0, 20, 30, 60, 120],
+            flags   = [GOOD, FAIL, GOOD, GOOD, GOOD, GOOD],
+            levels  = [0.2, 9.0, 0.4, 0.9, 0.6, 0.8],
+            minutes = [0, 20, 30, 45, 60, 120],
             station = BATH
         ),
         NEIGHBOR : flagged(
@@ -60,7 +60,7 @@ def test_leveled_sets_each_hours_mean_beside_the_neighbors(data: Store):
              .select(KEY, "neighbor", "level_navd88", "neighbor_navd88")
              .rows()
     ) == [
-        (BATH, NEIGHBOR, approx(0.3), approx(0.1)),
+        (BATH, NEIGHBOR, approx(0.5), approx(0.1)),
         (BATH, NEIGHBOR, approx(0.6), approx(0.5))
     ]
 

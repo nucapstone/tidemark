@@ -110,7 +110,7 @@ export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
 
 /**
  * Two Causes as each gauge publishing its level high a bar of its height above
- * its neighbor in the gauge's series hue, SWOT's height above the neighbor a
+ * its neighbor in the gauge's series hue, the gauge's level above SWOT a
  * diamond on it.
  */
 export const causes: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
@@ -139,10 +139,11 @@ export const causes: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
  */
 export const brook: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const hours = neighbors.HOURS[neighbors.HOURLY]!
-  const xOf   = (value: number): number => svg.lerp(x + 20, x + w - 20, (value + 250) / 500)
-  const yOf   = (value: number): number => svg.lerp(y + h - 50, y + 60, (value + 250) / 750)
+  const { across, up } = neighbors.AXES
+  const xOf   = (value: number): number => svg.lerp(x + 20, x + w - 20, (value - across[0]) / (across[1] - across[0]))
+  const yOf   = (value: number): number => svg.lerp(y + h - 50, y + 60, (value - up[0]) / (up[1] - up[0]))
   return [
-    svg.el('path', { 'd': `M${svg.xy([xOf(-250), yOf(-250)])} L${svg.xy([xOf(250), yOf(250)])}`, 'stroke': pen.mid, 'stroke-dasharray': '8 5', 'stroke-width': 2 }),
+    svg.el('path', { 'd': `M${svg.xy([xOf(across[0]), yOf(across[0])])} L${svg.xy([xOf(across[1]), yOf(across[1])])}`, 'stroke': pen.mid, 'stroke-dasharray': '8 5', 'stroke-width': 2 }),
     ...hours.filter((_, at) => at % 4 === 0).map(hour =>
       svg.circle([xOf(hour.neighbor), yOf(hour.level)], 2.4, { 'fill': pen.series[neighbors.STATIONS.indexOf(neighbors.HOURLY)]!, 'fill-opacity': 0.6 })),
     caps('Level against the harbor', [x, y + 30], pen.ink, { size: 13 }),

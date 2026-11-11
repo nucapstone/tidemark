@@ -98,3 +98,26 @@ export function crossedAt(station: string): Crossed[] {
       return harbor === undefined ? [] : [{ harbor, trace }]
     })
 }
+
+/**
+ * Every pass the screen keeps at the gauge drawn hour by hour, beside the
+ * neighbor's level over its hour.
+ */
+export const HOURLY_CROSSED: readonly Crossed[] = crossedAt(HOURLY)
+
+/**
+ * The span of `values`, rounded out to whole steps of 250 cm.
+ */
+const spanOf = (values: readonly number[]): readonly [number, number] =>
+  [Math.floor(Math.min(...values) / 250) * 250, Math.ceil(Math.max(...values) / 250) * 250]
+
+/**
+ * The lowest and the highest level each axis of the gauge drawn hour by hour
+ * reaches, in centimeters on NAVD 88. The axis across holds every hour of the
+ * neighbor, and the axis up holds every hour of the gauge, SWOT's height at
+ * every pass the screen keeps there, and the diagonal.
+ */
+export const AXES: { readonly across: readonly [number, number], readonly up: readonly [number, number] } = (() => {
+  const across = spanOf(HOURS[HOURLY]!.map(hour => hour.neighbor))
+  return { across, up: spanOf([...across, ...HOURS[HOURLY]!.map(hour => hour.level), ...HOURLY_CROSSED.map(({ trace }) => trace.height)]) }
+})()
