@@ -19,6 +19,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'catalog'         : stations,
   'coast'           : coast,
   'command-line'    : command,
+  'compared'        : findings.compared,
   'crossing'        : findings.crossing,
   'cycle'           : cycle,
   'first-soundings' : soundings,

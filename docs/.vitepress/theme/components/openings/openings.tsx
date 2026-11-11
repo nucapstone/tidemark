@@ -84,6 +84,11 @@ const PairingWindow = defineAsyncComponent(async () => (await import('../pairing
  */
 const GaugeResiduals = defineAsyncComponent(async () => (await import('../residuals/residuals.tsx')).GaugeResiduals)
 /**
+ * How far SWOT departs from each gauge, loaded only on the network page, since
+ * it carries every pass at every gauge and the coastline.
+ */
+const ElevationsCompared = defineAsyncComponent(async () => (await import('../comparison/comparison.tsx')).ElevationsCompared)
+/**
  * The plate opening the section that sets out one table, loaded only on the
  * pages that set out the tables.
  */
@@ -233,6 +238,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
   clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
   coast           : () => <CoastMap />,
+  compared        : () => <ElevationsCompared />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
   cycle           : () => <NetworkCycle />,

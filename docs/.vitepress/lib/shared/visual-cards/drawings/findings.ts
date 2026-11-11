@@ -1,5 +1,6 @@
 import * as svg              from '@tidemark/kit/drawing'
 import { centimeters }       from '../../common/lengths.ts'
+import * as gauges           from '../../comparison/gauges.ts'
 import * as spreads          from '../../findings/spreads.ts'
 import * as found            from '../../findings/traces.ts'
 import { type Drawing, rule } from '../frame/kit.ts'
@@ -73,5 +74,35 @@ export const spread: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
     caps('Spread by distance from the track', [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
     caps(`${spreads.PRODUCTS[0]!.correction} applied and left out`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+
+/**
+ * Two Readings of One Surface as every gauge's median residual a column from
+ * zero, lowest to highest, in the hue of its step, over the band of the goal,
+ * a column past the reach held at its edge.
+ */
+export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const hue   = { far: pen.warm, near: pen.sand, within: pen.cold } as const
+  const pitch = (w - 40) / gauges.LOW_TO_HIGH.length
+  const yOf   = (value: number): number =>
+    svg.lerp(y + h - 50, y + 60, (svg.clamp(value, -gauges.REACH, gauges.REACH) + gauges.REACH) / (2 * gauges.REACH))
+  const zero  = yOf(0)
+  return [
+    svg.el('rect', { 'fill': pen.cold, 'fill-opacity': 0.2, 'height': svg.fixed(yOf(-gauges.GOAL) - yOf(gauges.GOAL), 2), 'width': w - 40, 'x': x + 20, 'y': svg.fixed(yOf(gauges.GOAL), 2) }),
+    ...gauges.LOW_TO_HIGH.map((one, at) => {
+      const tip = yOf(one.median)
+      return svg.el('rect', {
+        fill   : hue[gauges.stepOf(one.median)],
+        height : svg.fixed(Math.max(1.5, Math.abs(tip - zero)), 2),
+        width  : svg.fixed(pitch * 0.62, 2),
+        x      : svg.fixed(x + 20 + pitch * (at + 0.19), 2),
+        y      : svg.fixed(Math.min(tip, zero), 2)
+      })
+    }),
+    caps(`±${gauges.GOAL} cm goal`, [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${gauges.GAUGES.length} gauges, lowest to highest`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }

@@ -4,7 +4,7 @@ The comparison the stakeholder asked for sets a Surface Water and Ocean Topograp
 
 ## The Same Water Twice
 
-A pass gives the water surface elevation $h_S$ from orbit, on NAVD 88 once the steps [From Samples to One Height](heights.md) sets out have run. A gauge gives its own as $h_g = z - d$, the sensor elevation $z$ less the distance to water $d$ the sensor measures, so the gauge's water surface elevation exists only once a survey has set $z$. Where a pass crosses a gauge, the two describe one surface at one moment, once [SWOT Against the Gauges](residuals.md) pairs the pass with the gauge's level at its instant. [The Height From Orbit](../background/network.md#the-height-from-orbit) draws the one surface reached both ways beside the sum $h + d = z$.
+A pass gives the water surface elevation $h_S$ from orbit, on NAVD 88 once the steps [From Samples to One Height](heights.md) sets out have run. A gauge gives its own as $h_g = z - d$, the sensor elevation $z$ less the distance to water $d$ the sensor measures, so the gauge's water surface elevation exists only once a survey has set $z$. Where a pass crosses a gauge, the two describe one surface at one moment, once [SWOT Against the Gauges](residuals.md) pairs the pass with the gauge's level at its instant. [Two Readings of One Surface](../background/network.md#two-readings-of-one-surface) draws how far each gauge's median residual sits from zero, and every pass behind it.
 
 ## The Residual and Its Parts
 
@@ -46,9 +46,9 @@ Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), an
 | Bar Harbor | 163 | 2 | 3.5 | 3.9 | 5.2 | 4.2 | 3.0 | 2.6 | 0.999 |
 | Cutler Farris Wharf | 135 | 1 | 1.9 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
 | Eastport | 112 | 2 | 0.4 | 5.8 | 5.7 | 4.6 | 1.1 | 3.7 | 1.000 |
-| Portland | 161 | 2 | 6.2 | 4.2 | 7.5 | 6.5 | 6.0 | 2.6 | 0.999 |
-| Saco River at Camp Ellis near Saco | 159 | 5 | 4.2 | 5.4 | 6.8 | 5.3 | 3.3 | 3.2 | 0.999 |
-| Seavey Island | 111 | 0 | 2.7 | 13.7 | 13.9 | 11.9 | 3.2 | 10.5 | 0.992 |
+| Portland | 162 | 2 | 6.2 | 4.2 | 7.5 | 6.5 | 5.9 | 2.6 | 0.999 |
+| Saco River at Camp Ellis near Saco | 160 | 5 | 4.2 | 5.3 | 6.8 | 5.3 | 3.3 | 3.3 | 0.999 |
+| Seavey Island | 112 | 0 | 2.7 | 13.7 | 13.9 | 11.8 | 2.9 | 10.4 | 0.992 |
 
 <!-- /tidemark-statistics-anchors -->
 
@@ -58,21 +58,21 @@ Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), an
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
-| Apprenticeshop, Rockland | 42 | 9 | 8.6 | 6.3 | 10.6 | 8.8 | 6.9 | 3.6 | 0.998 |
-| Cape Neddick River at Shore Road, York | 135 | 9 | 6.3 | 4.8 | 7.9 | 6.7 | 5.8 | 3.1 | 0.999 |
-| Chebeague Island | 107 | 0 | 3.1 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
-| Damariscotta River, East Boothbay | 34 | 1 | 14.5 | 5.8 | 15.6 | 14.5 | 13.5 | 3.5 | 0.999 |
-| Department of Marine Resources, Boothbay Harbor | 105 | 4 | 4.4 | 4.6 | 6.3 | 5.1 | 4.3 | 3.1 | 0.999 |
-| Fore River, Portland | 126 | 18 | −3.3 | 13.4 | 13.8 | 10.1 | −2.4 | 6.9 | 0.991 |
-| Fort Popham, Phippsburg | 22 | 0 | 1.6 | 8.7 | 8.7 | 6.8 | 0.7 | 5.3 | 0.997 |
+| Apprenticeshop, Rockland | 43 | 9 | 8.3 | 6.5 | 10.5 | 8.7 | 6.9 | 3.7 | 0.998 |
+| Cape Neddick River at Shore Road, York | 135 | 10 | 6.4 | 4.6 | 7.9 | 6.7 | 5.9 | 3.0 | 0.999 |
+| Chebeague Island | 108 | 0 | 3.0 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
+| Damariscotta River, East Boothbay | 35 | 1 | 14.3 | 5.8 | 15.4 | 14.3 | 12.6 | 3.9 | 0.999 |
+| Department of Marine Resources, Boothbay Harbor | 107 | 3 | 4.5 | 4.9 | 6.6 | 5.2 | 4.3 | 3.1 | 0.999 |
+| Fore River, Portland | 127 | 18 | −3.3 | 13.4 | 13.7 | 10.1 | −2.4 | 6.8 | 0.991 |
+| Fort Popham, Phippsburg | 23 | 0 | 1.5 | 8.6 | 8.5 | 6.6 | 0.2 | 5.1 | 0.997 |
 | Jordan's Pier, Milbridge | 81 | 5 | −67.9 | 5.8 | 68.1 | 67.9 | −68.3 | 3.4 | 0.999 |
-| Kennebunkport | 68 | 1 | 0.5 | 4.8 | 4.8 | 3.9 | 0.9 | 3.4 | 0.999 |
-| Lindsey Brook, Rockland | 8 | 0 | −278.0 | 86.1 | 289.4 | 278.0 | −298.9 | 67.0 | 0.397 |
+| Kennebunkport | 69 | 1 | 0.5 | 4.8 | 4.7 | 3.9 | 0.9 | 3.4 | 0.999 |
+| Lindsey Brook, Rockland | 9 | 0 | −291.6 | 90.3 | 303.7 | 291.6 | −317.3 | 67.9 | 0.415 |
 | Machias, radar | 78 | 6 | 14.0 | 17.6 | 22.4 | 16.3 | 8.8 | 9.8 | 0.994 |
 | Machias, ultrasonic | 75 | 15 | 10.9 | 13.7 | 17.5 | 12.7 | 6.9 | 6.7 | 0.996 |
 | Maine Maritime Museum, Bath | 81 | 1 | 2.6 | 20.2 | 20.2 | 17.2 | 7.1 | 14.9 | 0.969 |
 | Port Clyde, St. George | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
-| Rockland Public Landing, Rockland | 7 | 2 | 6.0 | 2.9 | 6.6 | 6.0 | 5.9 | 1.3 | 1.000 |
+| Rockland Public Landing, Rockland | 8 | 2 | 5.0 | 3.8 | 6.2 | 5.5 | 5.8 | 2.1 | 1.000 |
 | Stonington Harbor | 48 | 0 | −74.9 | 4.9 | 75.1 | 74.9 | −75.8 | 3.4 | 0.999 |
 | Town Pier, Jonesport | 73 | 7 | −54.4 | 19.1 | 57.6 | 54.4 | −46.9 | 8.1 | 0.988 |
 

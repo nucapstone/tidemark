@@ -70,7 +70,8 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Distance and Survey',   draw: 'identity'                            },
     { after: 'Distance and Survey',   draw: 'cadence'                             },
     { after: 'The Height From Orbit', draw: 'establish', rests: 'measurement_sum' },
-    { after: 'The Height From Orbit', draw: 'anchors'                             }
+    { after: 'The Height From Orbit', draw: 'anchors'                             },
+    { after: 'Two Readings of One Surface', draw: 'compared'                      }
   ],
 
   [sectionPage('methods', 'graph')]: [
