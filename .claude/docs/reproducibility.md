@@ -13,7 +13,7 @@ tidemark/
 ├── .github/            Workflows, the action manifest, the label registry, the release-notes
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
-│   ├── README.md       About, one row per page of the site, attribution
+│   ├── README.md       About, where to start, attribution
 │   └── CONTRIBUTING.md The path a change takes from issue to weekly release
 ├── .gitattributes      Checks every text file out with LF line endings, and marks
 │                       each lockfile generated so a diff collapses it
@@ -164,10 +164,10 @@ A sample cleansed of anything the stakeholder has not cleared may be committed u
 
 ## The README
 
-The README carries the opening a reader needs and a table of the site's pages, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
+The README carries the opening a reader needs and the places on the site to start from, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
-2. **The Site**, one row per page, in the order the site lists them, each a bold link to the page beside the question it answers, ending on a link to `.github/CONTRIBUTING.md` for the workflow
+2. **Where to Start**, three panes on one waterline for understanding, checking, and running the project, then one bullet per place to start, each a bold link to the page beside what it holds, ending on a link to `.github/CONTRIBUTING.md` for the workflow
 3. **Attribution**, citing every data source, the stakeholder, and the instructor
 
 The README carries no install step, since **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives the commands a reader pastes and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names each task. A link from the README into the site takes the deployed address (*`https://tidemark.fyi/reproduce/clone`*), because GitHub shows a relative link to a page's Markdown as that file's source rather than as the page. No row checks such a link, since `site:linkcheck` runs with no network, so renaming a page takes a search of the README for its old address.
