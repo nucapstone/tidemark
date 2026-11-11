@@ -523,7 +523,7 @@
                 "20220701T000000Z--20220801T000000Z.parquet" :
                     "9d330db3d2d4f087c0f6b5e708e062623722d8c29df70a5caa6fb3a077bd9005",
                 "means.parquet":
-                    "63f8d0ccd83d2edb93d4313718ace9d8889c2d093084c785ee184832ce1b55aa"
+                    "140bd1fb35f9b5c5b9bb7792a22a28b1185b05d627acfb8948939cc5dff9462f"
             }
         },
         "gauges/Greenstream_tide_ME_BKS" : {
@@ -541,8 +541,8 @@
                     "5b16551630a6a9c8bbd2f916793cd3b2a7c16ef9027531c0a080be87e5f8ba6c",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "1d72576d272691e962955d732601eba3c3481f121b2d10f05b6f5d6650c1d6d4",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "49edfba679758ff37368dd23460fb95e11e73164a7979464d7d5e72a50d120e5"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "980813818cd90aec089aa39c5187cfc95ac5550e18a0dea8e84d5db396f1ba58"
             }
         },
         "gauges/Greenstream_tide_ME_BRB" : {
@@ -560,8 +560,8 @@
                     "81fb0ed9a6dd13980371eb8b1849939b3eb1b593cdc886b56636baab1199b446",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "ba66102ea2d5af1ebdeabdb8cc9fc6183dc0742fa49e0f56c6dcd99bab8adb0c",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "6123a5eb3183674055ab4f32409f73d2ad74bcdb12e06f705154b9a0fe284523"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "4c4914d857607f03bf20f22c2a0e1c308e38f49d4493131b4506076359c3381a"
             }
         },
         "gauges/Greenstream_tide_ME_BWD" : {
@@ -579,8 +579,8 @@
                     "1c068f4bbfafeea9cc84fcdb7b231693eb2882d4be85a7b8ec236b065e55d394",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "f1f75eed08a8705c551f93fed81a56d00be8d226c5a335fdc6aec80a9a26bb30",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "8c8de6cbd43cb388a2b4f2096e9cb93f0523bfffc431e588875d14cf90f4dc10"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "a84c3ddc9c7dd0f73b3f7fa80a8877bbc5d1bc6a60f25e3428617d38d1b96f1b"
             }
         },
         "gauges/Greenstream_tide_ME_FPP" : {
@@ -598,8 +598,8 @@
                     "9f14ac2be47e416607751e571576e5b20b05ea14902bd7e2facf64741aa6fc3a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "3faaaaf91b5d9b0fbcc9bd50757a93737cd77bb1a9e1bf7deba3719c5062c738",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "ae9334ff61e2b67aae7e1fd968078a9ecd6330968cacb960908f228fcef77c09"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "16a3a1df539786e4a36b574c9118d87139d9e055f5816256433a3be325f19a1a"
             }
         },
         "gauges/Greenstream_tide_ME_RKL" : {
@@ -617,8 +617,8 @@
                     "116a33358bf4e26df799ecdd718f31d2be94a9576a8dde8357dae74bad74eb51",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "d4b86403739382d9957d6c0f88ac0478433dd4fa275803fbf9b28e46d5229b4c",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "fb53234186c132b97c2e6928a234849e8a9a5a761cce5747cf1c79b87eda6e54"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "237a79fb1ad9b3997210b504810860cc033ec8d084d38745e06f929bc7a0c553"
             }
         },
         "gauges/Hohonu_tide_Bath_ME"     : {
@@ -636,8 +636,8 @@
                     "ddf13c03f852d3fea4d6690611f2276e6ced40dede7ac26a27252d724e4e978f",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "b07c14838d3da1ba67531e12d4f7d745901dc14ce10f56e3c89a16a2a74e8018",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "e3cbaa163d63e3a6cb2d883d43af46b73f64d06145e5c88734117106b9550443"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "4d1ffb9375214945189d02f8e9ff5c70ae0a7af7ca5ab2cc5bc282301c71fe44"
             }
         },
         "gauges/Hohonu_tide_Boothbay_Harbor_ME"         : {
@@ -655,8 +655,8 @@
                     "f97e9cc9802f63469cc87cd77a31f4d57fb0dddef4cf5626353a68ff6bb92969",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "549af411cf80658a7615648755d35bd9a747803f1fbc9d2d4d856a11c8eab577",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "024b3039960261f1ce0b69956d6f25ad6b25267e7a757dcd5924e54bb39330a5"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "618e4fe721eed409df3fcaeda3c705cbd42df0c2c6632307ef8a2baad2314688"
             }
         },
         "gauges/Hohonu_tide_Cape_Neddick_River_York_ME" : {
@@ -674,8 +674,8 @@
                     "9bd305a6f9d212cd1ece29ab6b024941913945b340f299947cefd59cdd8b32d8",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "42337037486b202679e85a8ef45f089755a1089b46bd12f5770acdd68470dfdc",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "85fa919f5fae45054a4b3a8d0640c47cf6cf46c734a2f0ac27fc9b2c618e98ed"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "6375fcb205e6951222156b50f826dfb2b718fc2f91007f1b0946374fb75369e6"
             }
         },
         "gauges/Hohonu_tide_Chebague_Island_ME"         : {
@@ -693,8 +693,8 @@
                     "0d59637e562312acb0e09bb0a3d12bbf05c99645d9f53b5d47202e09e2764357",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "ce808de5d8d75f701295bb0b6c64817088b510b17c6396eee6465176433e5179",
-                "20261106T000000Z--20261107T202702Z.parquet" :
-                    "c46f16550f1fc71bb58a36923ce0c90569b87b5b1c7b876de3ff7dee4a9426dc"
+                "20261106T000000Z--20261111T154826Z.parquet" :
+                    "2c3101007744da21d1d6b13b450eecd1f5385581fd0c6ab833a90eba91ed6890"
             }
         },
         "gauges/Hohonu_tide_East_Boothbay_ME"           : {
@@ -712,8 +712,8 @@
                     "9d1fb8a2279ee1b02467b6fd5d638dd66af3c277c0923b163fac3ee634426bab",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "9917742edba542ad69ea97b7a089f5c8b06b2cb5119d251de408cc79d46d59ba",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "3f2a04806bfbaf93137d50c329324868f4def156888efe6c65f57d1bb86fa198"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "46b49e2a9af898bf5f920eee10ad2cd18d92cbcf92936c73937b4f2178780354"
             }
         },
         "gauges/Hohonu_tide_Fore_River_Portland_ME"     : {
@@ -733,8 +733,8 @@
                     "850701740a6aa2f6911991de267174ec570397633749f8d390e4699810478d44",
                 "20261106T000000Z--20261107T202702Z.parquet" :
                     "9ece304b89c5596d2ef40fcb6ebd4c1ead5ef9be6dd448bd39a7bedce9bafb38",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "61a634332ac287abb90abbc7347054e495c4f1600e77c02845e0c3aca3574c06"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "b7b8af133a089c1b9114574b8b89331762aef2d3fc7ee5c8606bc572bed7127f"
             }
         },
         "gauges/Hohonu_tide_GMRI_Pier_Portland_ME"      : {
@@ -761,8 +761,8 @@
                     "62da2e95aecb4b4eb70b44d23153194101cc2975bda0f21ef717ae489c83209a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "f3f87a668388742520231b50ed5e04c4ae78a22accadefec1063b2b937c19188",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "a0c9d1e2a71f19bf9e623b0f399b30a2b283f9f716f75af813dc6ece732d4772"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "179df492393ba67da3bc3b180babaef2dbfe592710d3c937518b987313037adf"
             }
         },
         "gauges/Hohonu_tide_Kennebunkport_ME_KBT"       : {
@@ -780,8 +780,8 @@
                     "a561c9143048f9988c5519316fc7b006d17735073c12a430aec681c01e096966",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "5b05afb67139734c83fdeaa242a8345e6f76d29e0aff2501b13723a8c4de0792",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "525a44a089eddb394489178ba0c66373d5041f590f07b6d9e625e004abd18a74"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "a7ce7b8209be83c617e8bf1e879b49f9945bf7338a67070c3f1c67aab9f54ead"
             }
         },
         "gauges/Hohonu_tide_ME_JON"               : {
@@ -799,8 +799,8 @@
                     "bad38f976ddc0bc431e8d3c7824a965ed6235762981b984250b10519584d02d4",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "3507e741d3b49b518c65b73ba7f7dbd5fd04fd45ba967785403e41b51c813b2f",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "5758c6d7415217749fd3882a963a7098b12ab2636f8cb8ae9b10ba6850b856ae"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "468bb2e8565f80f952f27fc1260d0ad82d5de9f9172cf630ab67d1f176bee128"
             }
         },
         "gauges/Hohonu_tide_Machias_radar"        : {
@@ -818,8 +818,8 @@
                     "973d101db5447387c94a57ad49a16dd54b303ad71548d79dff22274c9548cc12",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "d72f9e05af481143d47ac186d873ab3b51130088f397798dbb5a2bdb42bcbf35",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "d33bad7d5f28d542c2a78a2988353877401d092a7cc6eefd57c2306b809acfbe"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "0ca68a0b1158f0c439c7e4134c283c4118fc8d99426b7730356e98a9caf0ef5c"
             }
         },
         "gauges/Hohonu_tide_Machias_ultrasonic"   : {
@@ -837,10 +837,8 @@
                     "c63417b692db852bfb661ff253278ae617a070febabe7fa5a5d9191384ebdd9a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "c3a707575b64ccae510d876f73de995f4d4186b4cfdeb9448e16a61e25504c83",
-                "20261106T000000Z--20261107T202702Z.parquet" :
-                    "282667473147b585971fb875a98bff9b953efef5607ecc570cf6faef062f3637",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "4f2c324bbaebee9b822e31c2d818411d3d361b68fe2a5f20b59f9f230bbb5ce2"
+                "20261106T000000Z--20261111T154826Z.parquet" :
+                    "86b011998033100df3cbc2dd3be1f5fb876c5d82fb993ee009ce082a89632cec"
             }
         },
         "gauges/Hohonu_tide_Port_Clyde_ME"        : {
@@ -871,8 +869,8 @@
                     "c6ea39bbff89b4242143bb35a885879983891b322f77bc4546ea48d60262ef2f",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "4924f9a212995a810b48fde80d1b9fee9ea11d05100b7bb743ea122174105f76",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "8f45e4218976ed3caef7ca07d8e28df0ccac48acd518332d51dd4e85dcdb81bb"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "869d72448b2a70366ee86c140ef18179a341ed075591d0c94754a0cdb64992f3"
             }
         },
         "gauges/Hohonu_tide_Stonington_Harbor_ME" : {
@@ -890,8 +888,8 @@
                     "ec6ad5a1306a5cd1e77b52f53d8282e498b5eecab91ed6ce12f4cbfabb1e18a2",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "1e0be0cd900acc16755886f7fa60d69d217a95d4615baa01a8cad71c6c46210f",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "61bba0e1010fb5ca70a4be0ec162d4dc70706a7d25b48d9888aef949e6d2158c"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "20e750da7c8f160b167fd6a4832b5d3cbbc268da6660fa63b4f32f21b3bd5e97"
             }
         },
         "gauges/NWLON_8410140"          : {
@@ -1638,11 +1636,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "14b90b9675621d0f3394dd11c11e44338e778f764d11419157e21102d25a6160",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "ad567c1866cf14c9d188ad34e28b2db2bd16479ba0a0aba327560e0757d8b7f4",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "e33f9da94ca28a446e3047df47e4246f9c68ebb2a2d551988941fbcd2f164508",
+                    "c4db0868d6b3040d2e34360b6109d39c7bc071d90423c6899d9a38a5ec59977e",
+                "20261101T000000Z--20261111T154827Z.parquet" :
+                    "ffb76236c320bc64bd6be7a0a81925e3246fd3094e4eaadb55378b455a63d2db",
                 "means.parquet":
-                    "73a2cb6097e46b3b7381572f6e402620c682df22fd095ce8e4e04dcab5a03150"
+                    "b5c3f23d79602a8225ae674366b3c203444bf93602adc80ef3aca2d0d500e08c"
             }
         },
         "gauges/NWLON_8411060"          : {
@@ -2033,11 +2031,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "08d4f0fe2331909599425435bdd906cf729e9f434c3cc493467d907ebccadb14",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "8bc725666706b8d66b5b5e513467a78a245e2fe01d1c5c02079d69affde78867",
-                "20261101T000000Z--20261107T203659Z.parquet" :
-                    "92bd931270876da5f3260a28525920fa23f463d5326ab371ff5289a65d296b32",
+                    "7726ef904d273ad7bc88b9d36ba33b5c2393f8f1fd452452481fd76e0fb352e7",
+                "20261101T000000Z--20261111T154827Z.parquet" :
+                    "1838e9bfa135eb5dbfdb48c260f8bb6007c09f186c8329069314f30de95451fe",
                 "means.parquet":
-                    "f9d619560c891ca9e69f492e61e40176e7415d74e8964de92b805bd6c0d92bae"
+                    "c1feae2415771804edaa17a83bc66b1c8d37d383f009ba3ab04c8d5cef6c5edd"
             }
         },
         "gauges/NWLON_8413320"          : {
@@ -2694,11 +2692,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "26d416087a5aeb5d13c9696a25961e3f49d2653cdfbb7b5b9ef7af55b927fcaf",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "a594e318ce39caf9e03eb3519140ac42ae9c79a06ab729f392ddde2240bb1e3a",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "27442a97375ccad3b304826e1ec0e5f008a0e2d9d0a0fe228790d82434f01f4b",
+                    "8dd96169c4d4c62dac73640213f6d1ac08f4413eea8c5a99b1b650686f6fe8dc",
+                "20261101T000000Z--20261111T154827Z.parquet" :
+                    "b2cb8cfa53820d563a8bb4d6657670f6e712e43bfeef64254ad12795a6882fb2",
                 "means.parquet":
-                    "f3a95baca2325c3b709da08950fb61239d1306f017bf1a5d9977d3246bf981f8"
+                    "b44ecc2a23ed63fe73996fe0639d50eee52fe7b7883476fbdf74f06514dbc4c0"
             }
         },
         "gauges/NWLON_8418150"          : {
@@ -3445,11 +3443,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "d6c082e92559d18d28032e8bb06cf530cc295bb421f230d65757c2e66bf6eee9",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "7b7e25816918fcf1e3bf109a3ad0871cdec3443ca086cb0f4b38ed5a2ee82c4e",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "42c83236200babe69954561fe327dd162be3ecb4759f8ecfb386d86404117029",
+                    "300851599f3c799bd9eda35d61d1af912fe0d9fb44ab05f514075ded653fa66a",
+                "20261101T000000Z--20261111T154832Z.parquet" :
+                    "65bfda1bfeeaef73c73e0c550ae7c9ca17f7783edf3193264b06c044c2ec16ed",
                 "means.parquet":
-                    "39d2e1fa268bdb46846613dba3d2c4689da3422499e5736749e3e1a03e04367c"
+                    "43d59fc709ff16cb40367727ff62c6b12fdb1fb06ea3773ae5e4aedb86fd1d60"
             }
         },
         "gauges/NWLON_8419870"          : {
@@ -3655,10 +3653,10 @@
                     "4a83cbdb65f69d949fc630a45499e5d2fd657486c2d575544ef5377b5f4242c5",
                 "20261001T000000Z--20261101T000000Z.parquet" :
                     "1838d058a11fe73c88eced8e758472fa5585cb4f1b1f1d8e6ea5cf9ccd029fd1",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "0e5ce23e961abbc1f099feb11513d97cc098d95f4d4b83afc78a7f207b2a5983",
+                "20261101T000000Z--20261111T154832Z.parquet" :
+                    "ca3d038170518cd150ca36110438c5d4f63c2a8fc7523b879bff9d2edbaf9db8",
                 "means.parquet":
-                    "ff3064a2fd4a517233c07a72560b94c48aebc9a74bf73ea50dc6b8bd527ea527"
+                    "4f81dac21f6a127009354781d8c1a9b62d479252211ecff34ea072148fe63289"
             }
         },
         "gauges/USGS_tide_Augusta_ME"   : {
@@ -3691,7 +3689,9 @@
                 "20261107T052400Z--20261107T202714Z.parquet" :
                     "a4a8db7d4ec09177de047226674ed9deca37bb6fab7b98697a6143c81ed2a7df",
                 "20261107T201800Z--20261107T203700Z.parquet" :
-                    "235e183fd904ab9da60f241ba59ac4eafdc32ba4081629aa67e7f996c90e6549"
+                    "235e183fd904ab9da60f241ba59ac4eafdc32ba4081629aa67e7f996c90e6549",
+                "20261107T203000Z--20261111T154833Z.parquet" :
+                    "9b681790c05d1d1aef0175aa7cda4a88823422c186a7dc226a1e6338aabd3ab7"
             }
         },
         "gauges/USGS_tide_Gardiner_ME"  : {
@@ -3722,7 +3722,9 @@
                 "20261105T230600Z--20261107T053245Z.parquet" :
                     "4b02a9ae9f92424b24fa3ce243d7c784d3be55dc55abc3076835f8d103effd36",
                 "20261107T050600Z--20261107T202714Z.parquet" :
-                    "3a636803b37e32ea580bf068c6ea7906ec8c9ceaa1f0e22c0cd091e8fe4b9d99"
+                    "3a636803b37e32ea580bf068c6ea7906ec8c9ceaa1f0e22c0cd091e8fe4b9d99",
+                "20261107T200600Z--20261111T154833Z.parquet" :
+                    "f46357a45ae4f504c3fb779c04883a556acbcad1c024b36ba95e5d7e5b30fb54"
             }
         },
         "gauges/USGS_tide_Hallowell_ME" : {
@@ -3747,7 +3749,9 @@
                 "20261107T052400Z--20261107T202714Z.parquet" :
                     "981e33b111819d1e8d4ce2a43d256c042daff47b4631a405a286f37014509efd",
                 "20261107T201200Z--20261107T203700Z.parquet" :
-                    "638a5e74089c31add5ba01adf98d39ea51fb309077e503c051b17e5e73c30dfd"
+                    "638a5e74089c31add5ba01adf98d39ea51fb309077e503c051b17e5e73c30dfd",
+                "20261107T202400Z--20261111T154833Z.parquet" :
+                    "d9bd7cadb1a0a706bbd233b6236b8ebd96c89df6772f815e291e810dfb5cc3a2"
             }
         },
         "gauges/USGS_tide_Saco_ME"      : {
@@ -3774,7 +3778,9 @@
                 "20261107T052400Z--20261107T202714Z.parquet" :
                     "786987eafd47a9399b819df8b19ecc05dfd5416bc839edaf2ed7c64e140cdf60",
                 "20261107T202400Z--20261107T203700Z.parquet" :
-                    "2aa04beba64429ed26063e70f8e35cbe570a01f40fb2f0ce156820e6c6798216"
+                    "2aa04beba64429ed26063e70f8e35cbe570a01f40fb2f0ce156820e6c6798216",
+                "20261107T203000Z--20261111T154833Z.parquet" :
+                    "4b34d721abaad050d428ccebbb36ac3c109083a28e706049cbc6758ee0793440"
             }
         },
         "gauges/brown_tide_ME_RLB"      : {
@@ -3792,8 +3798,8 @@
                     "81749dac987e7948b49f0eb133d2345d6d35d74575e98feb1285a0a5dad4c7b5",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "462de2630f62a2f326791801a50eb41c3c593e1043c09fc44d70b30cb2e644a8",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "f88d8c1383563360eeef8b596b90e630ca24914e3b4500ece5b5fac58c06af5d"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "73556a693639e5ec41d81cdaff4ea1329ddad2393487d25b7311d5a61651b98e"
             }
         },
         "gauges/brown_tide_ME_RPL"      : {
@@ -3811,8 +3817,8 @@
                     "22add6544fadde08508d9a2d072e542465917ceb3e2a93e3158081ef5d180cd6",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "e8aa6b5a4ea3058f10a206e4ca34097bf6f409bd188f07175474f893babef7ed",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "8445a0430d9329443c317a9c40f6bb5ed790669b470f37bc8ef5147b893c0b58"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "86c92dd3986c3a968c1e4c1704c6c1b702a5c07daf26b4291822528ccedf4149"
             }
         },
         "swot/l2/expert"                : {
@@ -5388,6 +5394,12 @@
                     "980878d1efce352cf3187e79c09bceba005a0b7043548468d448b9752ac0a680",
                 "SWOT_L2_LR_SSH_Expert_058_285_20261101T155512_20261101T164540_PID0_01.nc" :
                     "94c65d75f9ff51605d271ab704355c23776c25324a148079ffffa80a0f499c02",
+                "SWOT_L2_LR_SSH_Expert_058_313_20261102T155538_20261102T164612_PID0_01.nc" :
+                    "0632040d0c9152a0b4a3480657c1ab4624c213faf880c66572f0216509336de2",
+                "SWOT_L2_LR_SSH_Expert_058_341_20261103T155604_20261103T164643_PID0_01.nc" :
+                    "72cd48e2ce480a10ec95be74ff99467ead5e03c3c9e93d965ebb468c1c7c8bea",
+                "SWOT_L2_LR_SSH_Expert_058_424_20261106T150521_20261106T155607_PID0_01.nc" :
+                    "08dd1c3c190dec9dd70cf9072bafeff78d2ef9810f973483a3e694c9a5e07985",
                 "SWOT_L2_LR_SSH_Expert_405_009_20230119T153728_20230119T162835_PGD0_01.nc" :
                     "2c50294c06ee9f142284cb7e98ee28452e31fb816dd4b6bd04690a4f32257c3c",
                 "SWOT_L2_LR_SSH_Expert_406_009_20230120T152806_20230120T161913_PGD0_01.nc" :
@@ -7205,6 +7217,12 @@
                     "35ae4c052a67cd03de4b3ce3f025908c9f05997737856cd5a086cf79155c16a0",
                 "SWOT_L2_LR_SSH_Unsmoothed_058_285_20261101T155509_20261101T164540_PID0_01.nc" :
                     "44ae824203bf656ccc4c2adf0073d9394d9f18b4ec9da14febb185278da041f4",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_313_20261102T155535_20261102T164611_PID0_01.nc" :
+                    "6ded64c7343c5809c9f24c8fbd0ec481c6cd1dab6b52ce3ea3747a5b07e47c8e",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_341_20261103T155601_20261103T164642_PID0_01.nc" :
+                    "03cd95829ca60a662d0824e49a376af58382dc86863426768357ecd60d17d450",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_424_20261106T150521_20261106T155610_PID0_01.nc" :
+                    "a673f98bba7acfd742b24e46e99ac555f4b8f7471979c993698bcc41c74a92fa",
                 "SWOT_L2_LR_SSH_Unsmoothed_405_009_20230119T153729_20230119T162835_PGD0_01.nc" :
                     "5e5165783f3195c5f73bc776b183a67a6c613d3646c21542669e5ca10df10a77",
                 "SWOT_L2_LR_SSH_Unsmoothed_406_009_20230120T152807_20230120T161912_PGD0_01.nc" :
@@ -8882,7 +8900,7 @@
                 "20220701T000000Z--20220801T000000Z.parquet" :
                     "9d330db3d2d4f087c0f6b5e708e062623722d8c29df70a5caa6fb3a077bd9005",
                 "means.parquet":
-                    "63f8d0ccd83d2edb93d4313718ace9d8889c2d093084c785ee184832ce1b55aa"
+                    "140bd1fb35f9b5c5b9bb7792a22a28b1185b05d627acfb8948939cc5dff9462f"
             }
         },
 
@@ -8901,8 +8919,8 @@
                     "5b16551630a6a9c8bbd2f916793cd3b2a7c16ef9027531c0a080be87e5f8ba6c",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "1d72576d272691e962955d732601eba3c3481f121b2d10f05b6f5d6650c1d6d4",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "49edfba679758ff37368dd23460fb95e11e73164a7979464d7d5e72a50d120e5"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "980813818cd90aec089aa39c5187cfc95ac5550e18a0dea8e84d5db396f1ba58"
             }
         },
 
@@ -8921,8 +8939,8 @@
                     "81fb0ed9a6dd13980371eb8b1849939b3eb1b593cdc886b56636baab1199b446",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "ba66102ea2d5af1ebdeabdb8cc9fc6183dc0742fa49e0f56c6dcd99bab8adb0c",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "6123a5eb3183674055ab4f32409f73d2ad74bcdb12e06f705154b9a0fe284523"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "4c4914d857607f03bf20f22c2a0e1c308e38f49d4493131b4506076359c3381a"
             }
         },
 
@@ -8941,8 +8959,8 @@
                     "1c068f4bbfafeea9cc84fcdb7b231693eb2882d4be85a7b8ec236b065e55d394",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "f1f75eed08a8705c551f93fed81a56d00be8d226c5a335fdc6aec80a9a26bb30",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "8c8de6cbd43cb388a2b4f2096e9cb93f0523bfffc431e588875d14cf90f4dc10"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "a84c3ddc9c7dd0f73b3f7fa80a8877bbc5d1bc6a60f25e3428617d38d1b96f1b"
             }
         },
 
@@ -8961,8 +8979,8 @@
                     "9f14ac2be47e416607751e571576e5b20b05ea14902bd7e2facf64741aa6fc3a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "3faaaaf91b5d9b0fbcc9bd50757a93737cd77bb1a9e1bf7deba3719c5062c738",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "ae9334ff61e2b67aae7e1fd968078a9ecd6330968cacb960908f228fcef77c09"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "16a3a1df539786e4a36b574c9118d87139d9e055f5816256433a3be325f19a1a"
             }
         },
 
@@ -8981,8 +8999,8 @@
                     "116a33358bf4e26df799ecdd718f31d2be94a9576a8dde8357dae74bad74eb51",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "d4b86403739382d9957d6c0f88ac0478433dd4fa275803fbf9b28e46d5229b4c",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "fb53234186c132b97c2e6928a234849e8a9a5a761cce5747cf1c79b87eda6e54"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "237a79fb1ad9b3997210b504810860cc033ec8d084d38745e06f929bc7a0c553"
             }
         },
 
@@ -9001,8 +9019,8 @@
                     "ddf13c03f852d3fea4d6690611f2276e6ced40dede7ac26a27252d724e4e978f",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "b07c14838d3da1ba67531e12d4f7d745901dc14ce10f56e3c89a16a2a74e8018",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "e3cbaa163d63e3a6cb2d883d43af46b73f64d06145e5c88734117106b9550443"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "4d1ffb9375214945189d02f8e9ff5c70ae0a7af7ca5ab2cc5bc282301c71fe44"
             }
         },
 
@@ -9021,8 +9039,8 @@
                     "f97e9cc9802f63469cc87cd77a31f4d57fb0dddef4cf5626353a68ff6bb92969",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "549af411cf80658a7615648755d35bd9a747803f1fbc9d2d4d856a11c8eab577",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "024b3039960261f1ce0b69956d6f25ad6b25267e7a757dcd5924e54bb39330a5"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "618e4fe721eed409df3fcaeda3c705cbd42df0c2c6632307ef8a2baad2314688"
             }
         },
 
@@ -9041,8 +9059,8 @@
                     "9bd305a6f9d212cd1ece29ab6b024941913945b340f299947cefd59cdd8b32d8",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "42337037486b202679e85a8ef45f089755a1089b46bd12f5770acdd68470dfdc",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "85fa919f5fae45054a4b3a8d0640c47cf6cf46c734a2f0ac27fc9b2c618e98ed"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "6375fcb205e6951222156b50f826dfb2b718fc2f91007f1b0946374fb75369e6"
             }
         },
 
@@ -9061,8 +9079,8 @@
                     "0d59637e562312acb0e09bb0a3d12bbf05c99645d9f53b5d47202e09e2764357",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "ce808de5d8d75f701295bb0b6c64817088b510b17c6396eee6465176433e5179",
-                "20261106T000000Z--20261107T202702Z.parquet" :
-                    "c46f16550f1fc71bb58a36923ce0c90569b87b5b1c7b876de3ff7dee4a9426dc"
+                "20261106T000000Z--20261111T154826Z.parquet" :
+                    "2c3101007744da21d1d6b13b450eecd1f5385581fd0c6ab833a90eba91ed6890"
             }
         },
 
@@ -9081,8 +9099,8 @@
                     "9d1fb8a2279ee1b02467b6fd5d638dd66af3c277c0923b163fac3ee634426bab",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "9917742edba542ad69ea97b7a089f5c8b06b2cb5119d251de408cc79d46d59ba",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "3f2a04806bfbaf93137d50c329324868f4def156888efe6c65f57d1bb86fa198"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "46b49e2a9af898bf5f920eee10ad2cd18d92cbcf92936c73937b4f2178780354"
             }
         },
 
@@ -9103,8 +9121,8 @@
                     "850701740a6aa2f6911991de267174ec570397633749f8d390e4699810478d44",
                 "20261106T000000Z--20261107T202702Z.parquet" :
                     "9ece304b89c5596d2ef40fcb6ebd4c1ead5ef9be6dd448bd39a7bedce9bafb38",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "61a634332ac287abb90abbc7347054e495c4f1600e77c02845e0c3aca3574c06"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "b7b8af133a089c1b9114574b8b89331762aef2d3fc7ee5c8606bc572bed7127f"
             }
         },
 
@@ -9133,8 +9151,8 @@
                     "62da2e95aecb4b4eb70b44d23153194101cc2975bda0f21ef717ae489c83209a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "f3f87a668388742520231b50ed5e04c4ae78a22accadefec1063b2b937c19188",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "a0c9d1e2a71f19bf9e623b0f399b30a2b283f9f716f75af813dc6ece732d4772"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "179df492393ba67da3bc3b180babaef2dbfe592710d3c937518b987313037adf"
             }
         },
 
@@ -9153,8 +9171,8 @@
                     "a561c9143048f9988c5519316fc7b006d17735073c12a430aec681c01e096966",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "5b05afb67139734c83fdeaa242a8345e6f76d29e0aff2501b13723a8c4de0792",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "525a44a089eddb394489178ba0c66373d5041f590f07b6d9e625e004abd18a74"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "a7ce7b8209be83c617e8bf1e879b49f9945bf7338a67070c3f1c67aab9f54ead"
             }
         },
 
@@ -9173,8 +9191,8 @@
                     "bad38f976ddc0bc431e8d3c7824a965ed6235762981b984250b10519584d02d4",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "3507e741d3b49b518c65b73ba7f7dbd5fd04fd45ba967785403e41b51c813b2f",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "5758c6d7415217749fd3882a963a7098b12ab2636f8cb8ae9b10ba6850b856ae"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "468bb2e8565f80f952f27fc1260d0ad82d5de9f9172cf630ab67d1f176bee128"
             }
         },
 
@@ -9193,8 +9211,8 @@
                     "973d101db5447387c94a57ad49a16dd54b303ad71548d79dff22274c9548cc12",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "d72f9e05af481143d47ac186d873ab3b51130088f397798dbb5a2bdb42bcbf35",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "d33bad7d5f28d542c2a78a2988353877401d092a7cc6eefd57c2306b809acfbe"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "0ca68a0b1158f0c439c7e4134c283c4118fc8d99426b7730356e98a9caf0ef5c"
             }
         },
 
@@ -9213,10 +9231,8 @@
                     "c63417b692db852bfb661ff253278ae617a070febabe7fa5a5d9191384ebdd9a",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "c3a707575b64ccae510d876f73de995f4d4186b4cfdeb9448e16a61e25504c83",
-                "20261106T000000Z--20261107T202702Z.parquet" :
-                    "282667473147b585971fb875a98bff9b953efef5607ecc570cf6faef062f3637",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "4f2c324bbaebee9b822e31c2d818411d3d361b68fe2a5f20b59f9f230bbb5ce2"
+                "20261106T000000Z--20261111T154826Z.parquet" :
+                    "86b011998033100df3cbc2dd3be1f5fb876c5d82fb993ee009ce082a89632cec"
             }
         },
 
@@ -9249,8 +9265,8 @@
                     "c6ea39bbff89b4242143bb35a885879983891b322f77bc4546ea48d60262ef2f",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "4924f9a212995a810b48fde80d1b9fee9ea11d05100b7bb743ea122174105f76",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "8f45e4218976ed3caef7ca07d8e28df0ccac48acd518332d51dd4e85dcdb81bb"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "869d72448b2a70366ee86c140ef18179a341ed075591d0c94754a0cdb64992f3"
             }
         },
 
@@ -9269,8 +9285,8 @@
                     "ec6ad5a1306a5cd1e77b52f53d8282e498b5eecab91ed6ce12f4cbfabb1e18a2",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "1e0be0cd900acc16755886f7fa60d69d217a95d4615baa01a8cad71c6c46210f",
-                "20261107T000000Z--20261107T202702Z.parquet" :
-                    "61bba0e1010fb5ca70a4be0ec162d4dc70706a7d25b48d9888aef949e6d2158c"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "20e750da7c8f160b167fd6a4832b5d3cbbc268da6660fa63b4f32f21b3bd5e97"
             }
         },
 
@@ -10018,11 +10034,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "14b90b9675621d0f3394dd11c11e44338e778f764d11419157e21102d25a6160",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "ad567c1866cf14c9d188ad34e28b2db2bd16479ba0a0aba327560e0757d8b7f4",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "e33f9da94ca28a446e3047df47e4246f9c68ebb2a2d551988941fbcd2f164508",
+                    "c4db0868d6b3040d2e34360b6109d39c7bc071d90423c6899d9a38a5ec59977e",
+                "20261101T000000Z--20261111T154827Z.parquet" :
+                    "ffb76236c320bc64bd6be7a0a81925e3246fd3094e4eaadb55378b455a63d2db",
                 "means.parquet":
-                    "73a2cb6097e46b3b7381572f6e402620c682df22fd095ce8e4e04dcab5a03150"
+                    "b5c3f23d79602a8225ae674366b3c203444bf93602adc80ef3aca2d0d500e08c"
             }
         },
 
@@ -10414,11 +10430,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "08d4f0fe2331909599425435bdd906cf729e9f434c3cc493467d907ebccadb14",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "8bc725666706b8d66b5b5e513467a78a245e2fe01d1c5c02079d69affde78867",
-                "20261101T000000Z--20261107T203659Z.parquet" :
-                    "92bd931270876da5f3260a28525920fa23f463d5326ab371ff5289a65d296b32",
+                    "7726ef904d273ad7bc88b9d36ba33b5c2393f8f1fd452452481fd76e0fb352e7",
+                "20261101T000000Z--20261111T154827Z.parquet" :
+                    "1838e9bfa135eb5dbfdb48c260f8bb6007c09f186c8329069314f30de95451fe",
                 "means.parquet":
-                    "f9d619560c891ca9e69f492e61e40176e7415d74e8964de92b805bd6c0d92bae"
+                    "c1feae2415771804edaa17a83bc66b1c8d37d383f009ba3ab04c8d5cef6c5edd"
             }
         },
 
@@ -11076,11 +11092,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "26d416087a5aeb5d13c9696a25961e3f49d2653cdfbb7b5b9ef7af55b927fcaf",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "a594e318ce39caf9e03eb3519140ac42ae9c79a06ab729f392ddde2240bb1e3a",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "27442a97375ccad3b304826e1ec0e5f008a0e2d9d0a0fe228790d82434f01f4b",
+                    "8dd96169c4d4c62dac73640213f6d1ac08f4413eea8c5a99b1b650686f6fe8dc",
+                "20261101T000000Z--20261111T154827Z.parquet" :
+                    "b2cb8cfa53820d563a8bb4d6657670f6e712e43bfeef64254ad12795a6882fb2",
                 "means.parquet":
-                    "f3a95baca2325c3b709da08950fb61239d1306f017bf1a5d9977d3246bf981f8"
+                    "b44ecc2a23ed63fe73996fe0639d50eee52fe7b7883476fbdf74f06514dbc4c0"
             }
         },
 
@@ -11828,11 +11844,11 @@
                 "20260901T000000Z--20261001T000000Z.parquet" :
                     "d6c082e92559d18d28032e8bb06cf530cc295bb421f230d65757c2e66bf6eee9",
                 "20261001T000000Z--20261101T000000Z.parquet" :
-                    "7b7e25816918fcf1e3bf109a3ad0871cdec3443ca086cb0f4b38ed5a2ee82c4e",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "42c83236200babe69954561fe327dd162be3ecb4759f8ecfb386d86404117029",
+                    "300851599f3c799bd9eda35d61d1af912fe0d9fb44ab05f514075ded653fa66a",
+                "20261101T000000Z--20261111T154832Z.parquet" :
+                    "65bfda1bfeeaef73c73e0c550ae7c9ca17f7783edf3193264b06c044c2ec16ed",
                 "means.parquet":
-                    "39d2e1fa268bdb46846613dba3d2c4689da3422499e5736749e3e1a03e04367c"
+                    "43d59fc709ff16cb40367727ff62c6b12fdb1fb06ea3773ae5e4aedb86fd1d60"
             }
         },
 
@@ -12039,10 +12055,10 @@
                     "4a83cbdb65f69d949fc630a45499e5d2fd657486c2d575544ef5377b5f4242c5",
                 "20261001T000000Z--20261101T000000Z.parquet" :
                     "1838d058a11fe73c88eced8e758472fa5585cb4f1b1f1d8e6ea5cf9ccd029fd1",
-                "20261101T000000Z--20261107T203654Z.parquet" :
-                    "0e5ce23e961abbc1f099feb11513d97cc098d95f4d4b83afc78a7f207b2a5983",
+                "20261101T000000Z--20261111T154832Z.parquet" :
+                    "ca3d038170518cd150ca36110438c5d4f63c2a8fc7523b879bff9d2edbaf9db8",
                 "means.parquet":
-                    "ff3064a2fd4a517233c07a72560b94c48aebc9a74bf73ea50dc6b8bd527ea527"
+                    "4f81dac21f6a127009354781d8c1a9b62d479252211ecff34ea072148fe63289"
             }
         },
 
@@ -12076,7 +12092,9 @@
                 "20261107T052400Z--20261107T202714Z.parquet" :
                     "a4a8db7d4ec09177de047226674ed9deca37bb6fab7b98697a6143c81ed2a7df",
                 "20261107T201800Z--20261107T203700Z.parquet" :
-                    "235e183fd904ab9da60f241ba59ac4eafdc32ba4081629aa67e7f996c90e6549"
+                    "235e183fd904ab9da60f241ba59ac4eafdc32ba4081629aa67e7f996c90e6549",
+                "20261107T203000Z--20261111T154833Z.parquet" :
+                    "9b681790c05d1d1aef0175aa7cda4a88823422c186a7dc226a1e6338aabd3ab7"
             }
         },
 
@@ -12108,7 +12126,9 @@
                 "20261105T230600Z--20261107T053245Z.parquet" :
                     "4b02a9ae9f92424b24fa3ce243d7c784d3be55dc55abc3076835f8d103effd36",
                 "20261107T050600Z--20261107T202714Z.parquet" :
-                    "3a636803b37e32ea580bf068c6ea7906ec8c9ceaa1f0e22c0cd091e8fe4b9d99"
+                    "3a636803b37e32ea580bf068c6ea7906ec8c9ceaa1f0e22c0cd091e8fe4b9d99",
+                "20261107T200600Z--20261111T154833Z.parquet" :
+                    "f46357a45ae4f504c3fb779c04883a556acbcad1c024b36ba95e5d7e5b30fb54"
             }
         },
 
@@ -12134,7 +12154,9 @@
                 "20261107T052400Z--20261107T202714Z.parquet" :
                     "981e33b111819d1e8d4ce2a43d256c042daff47b4631a405a286f37014509efd",
                 "20261107T201200Z--20261107T203700Z.parquet" :
-                    "638a5e74089c31add5ba01adf98d39ea51fb309077e503c051b17e5e73c30dfd"
+                    "638a5e74089c31add5ba01adf98d39ea51fb309077e503c051b17e5e73c30dfd",
+                "20261107T202400Z--20261111T154833Z.parquet" :
+                    "d9bd7cadb1a0a706bbd233b6236b8ebd96c89df6772f815e291e810dfb5cc3a2"
             }
         },
 
@@ -12162,7 +12184,9 @@
                 "20261107T052400Z--20261107T202714Z.parquet" :
                     "786987eafd47a9399b819df8b19ecc05dfd5416bc839edaf2ed7c64e140cdf60",
                 "20261107T202400Z--20261107T203700Z.parquet" :
-                    "2aa04beba64429ed26063e70f8e35cbe570a01f40fb2f0ce156820e6c6798216"
+                    "2aa04beba64429ed26063e70f8e35cbe570a01f40fb2f0ce156820e6c6798216",
+                "20261107T203000Z--20261111T154833Z.parquet" :
+                    "4b34d721abaad050d428ccebbb36ac3c109083a28e706049cbc6758ee0793440"
             }
         },
 
@@ -12181,8 +12205,8 @@
                     "81749dac987e7948b49f0eb133d2345d6d35d74575e98feb1285a0a5dad4c7b5",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "462de2630f62a2f326791801a50eb41c3c593e1043c09fc44d70b30cb2e644a8",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "f88d8c1383563360eeef8b596b90e630ca24914e3b4500ece5b5fac58c06af5d"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "73556a693639e5ec41d81cdaff4ea1329ddad2393487d25b7311d5a61651b98e"
             }
         },
 
@@ -12201,8 +12225,8 @@
                     "22add6544fadde08508d9a2d072e542465917ceb3e2a93e3158081ef5d180cd6",
                 "20261105T000000Z--20261107T053237Z.parquet" :
                     "e8aa6b5a4ea3058f10a206e4ca34097bf6f409bd188f07175474f893babef7ed",
-                "20261107T000000Z--20261107T203653Z.parquet" :
-                    "8445a0430d9329443c317a9c40f6bb5ed790669b470f37bc8ef5147b893c0b58"
+                "20261107T000000Z--20261111T154826Z.parquet" :
+                    "86c92dd3986c3a968c1e4c1704c6c1b702a5c07daf26b4291822528ccedf4149"
             }
         },
 
@@ -13779,6 +13803,12 @@
                     "980878d1efce352cf3187e79c09bceba005a0b7043548468d448b9752ac0a680",
                 "SWOT_L2_LR_SSH_Expert_058_285_20261101T155512_20261101T164540_PID0_01.nc" :
                     "94c65d75f9ff51605d271ab704355c23776c25324a148079ffffa80a0f499c02",
+                "SWOT_L2_LR_SSH_Expert_058_313_20261102T155538_20261102T164612_PID0_01.nc" :
+                    "0632040d0c9152a0b4a3480657c1ab4624c213faf880c66572f0216509336de2",
+                "SWOT_L2_LR_SSH_Expert_058_341_20261103T155604_20261103T164643_PID0_01.nc" :
+                    "72cd48e2ce480a10ec95be74ff99467ead5e03c3c9e93d965ebb468c1c7c8bea",
+                "SWOT_L2_LR_SSH_Expert_058_424_20261106T150521_20261106T155607_PID0_01.nc" :
+                    "08dd1c3c190dec9dd70cf9072bafeff78d2ef9810f973483a3e694c9a5e07985",
                 "SWOT_L2_LR_SSH_Expert_405_009_20230119T153728_20230119T162835_PGD0_01.nc" :
                     "2c50294c06ee9f142284cb7e98ee28452e31fb816dd4b6bd04690a4f32257c3c",
                 "SWOT_L2_LR_SSH_Expert_406_009_20230120T152806_20230120T161913_PGD0_01.nc" :
@@ -15597,6 +15627,12 @@
                     "35ae4c052a67cd03de4b3ce3f025908c9f05997737856cd5a086cf79155c16a0",
                 "SWOT_L2_LR_SSH_Unsmoothed_058_285_20261101T155509_20261101T164540_PID0_01.nc" :
                     "44ae824203bf656ccc4c2adf0073d9394d9f18b4ec9da14febb185278da041f4",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_313_20261102T155535_20261102T164611_PID0_01.nc" :
+                    "6ded64c7343c5809c9f24c8fbd0ec481c6cd1dab6b52ce3ea3747a5b07e47c8e",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_341_20261103T155601_20261103T164642_PID0_01.nc" :
+                    "03cd95829ca60a662d0824e49a376af58382dc86863426768357ecd60d17d450",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_424_20261106T150521_20261106T155610_PID0_01.nc" :
+                    "a673f98bba7acfd742b24e46e99ac555f4b8f7471979c993698bcc41c74a92fa",
                 "SWOT_L2_LR_SSH_Unsmoothed_405_009_20230119T153729_20230119T162835_PGD0_01.nc" :
                     "5e5165783f3195c5f73bc776b183a67a6c613d3646c21542669e5ca10df10a77",
                 "SWOT_L2_LR_SSH_Unsmoothed_406_009_20230120T152807_20230120T161912_PGD0_01.nc" :

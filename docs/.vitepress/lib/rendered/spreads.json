@@ -1,40 +1,40 @@
 {
     "spreads": [
         {
-            "beyond"    : 13.0,
+            "beyond"    : 12.6,
             "bin"       : "all",
             "condition" : "all",
             "corrected" : false,
             "file"      : "Expert",
             "gauges"    : 6,
             "level"     : "l2",
-            "mad"       : 28.7,
-            "passes"    : 104,
-            "samples"   : 1031
+            "mad"       : 29.3,
+            "passes"    : 105,
+            "samples"   : 1044
         },
         {
-            "beyond"    : 12.9,
+            "beyond"    : 12.3,
             "bin"       : "[0.0, 1000.0)",
             "condition" : "coast",
             "corrected" : false,
             "file"      : "Expert",
             "gauges"    : 3,
             "level"     : "l2",
-            "mad"       : 28.7,
-            "passes"    : 90,
-            "samples"   : 850
+            "mad"       : 29.5,
+            "passes"    : 91,
+            "samples"   : 862
         },
         {
-            "beyond"    : 2.9,
+            "beyond"    : 1.3,
             "bin"       : "[10.0, 20.0)",
             "condition" : "cross_track",
             "corrected" : false,
             "file"      : "Expert",
             "gauges"    : 2,
             "level"     : "l2",
-            "mad"       : 25.7,
-            "passes"    : 51,
-            "samples"   : 456
+            "mad"       : 26.9,
+            "passes"    : 52,
+            "samples"   : 467
         },
         {
             "beyond"    : 16.1,
@@ -61,26 +61,26 @@
             "samples"   : 368
         },
         {
-            "beyond"    : 9.5,
+            "beyond"    : 9.0,
             "bin"       : "[-inf, 1.0)",
             "condition" : "nearest",
             "corrected" : false,
             "file"      : "Expert",
             "gauges"    : 5,
             "level"     : "l2",
-            "mad"       : 27.1,
-            "passes"    : 66,
-            "samples"   : 654
+            "mad"       : 28.8,
+            "passes"    : 67,
+            "samples"   : 667
         },
         {
-            "beyond"    : 17.3,
+            "beyond"    : 17.6,
             "bin"       : "[1.0, 3.0)",
             "condition" : "nearest",
             "corrected" : false,
             "file"      : "Expert",
             "gauges"    : 4,
             "level"     : "l2",
-            "mad"       : 33.1,
+            "mad"       : 32.7,
             "passes"    : 39,
             "samples"   : 369
         },
@@ -92,21 +92,21 @@
             "file"      : "Expert",
             "gauges"    : 2,
             "level"     : "l2",
-            "mad"       : 20.6,
+            "mad"       : 20.3,
             "passes"    : 22,
             "samples"   : 143
         },
         {
-            "beyond"    : 17.6,
+            "beyond"    : 17.3,
             "bin"       : "[1.12, 2.95)",
             "condition" : "waves",
             "corrected" : false,
             "file"      : "Expert",
             "gauges"    : 3,
             "level"     : "l2",
-            "mad"       : 34.2,
-            "passes"    : 53,
-            "samples"   : 313
+            "mad"       : 34.3,
+            "passes"    : 54,
+            "samples"   : 318
         },
         {
             "beyond"    : 0.0,
@@ -121,31 +121,31 @@
             "samples"   : 27
         },
         {
-            "beyond"    : 9.1,
+            "beyond"    : 8.9,
             "bin"       : "all",
             "condition" : "all",
             "corrected" : true,
             "file"      : "Expert",
             "gauges"    : 6,
             "level"     : "l2",
-            "mad"       : 4.4,
-            "passes"    : 104,
-            "samples"   : 1031
+            "mad"       : 4.5,
+            "passes"    : 105,
+            "samples"   : 1044
         },
         {
-            "beyond"    : 8.8,
+            "beyond"    : 8.6,
             "bin"       : "[0.0, 1000.0)",
             "condition" : "coast",
             "corrected" : true,
             "file"      : "Expert",
             "gauges"    : 3,
             "level"     : "l2",
-            "mad"       : 4.6,
-            "passes"    : 90,
-            "samples"   : 850
+            "mad"       : 4.7,
+            "passes"    : 91,
+            "samples"   : 862
         },
         {
-            "beyond"    : 12.7,
+            "beyond"    : 13.1,
             "bin"       : "[10.0, 20.0)",
             "condition" : "cross_track",
             "corrected" : true,
@@ -153,8 +153,8 @@
             "gauges"    : 2,
             "level"     : "l2",
             "mad"       : 4.5,
-            "passes"    : 51,
-            "samples"   : 456
+            "passes"    : 52,
+            "samples"   : 467
         },
         {
             "beyond"    : 6.5,
@@ -181,7 +181,7 @@
             "samples"   : 368
         },
         {
-            "beyond"    : 9.8,
+            "beyond"    : 9.3,
             "bin"       : "[-inf, 1.0)",
             "condition" : "nearest",
             "corrected" : true,
@@ -189,11 +189,11 @@
             "gauges"    : 5,
             "level"     : "l2",
             "mad"       : 4.7,
-            "passes"    : 66,
-            "samples"   : 654
+            "passes"    : 67,
+            "samples"   : 667
         },
         {
-            "beyond"    : 6.0,
+            "beyond"    : 6.2,
             "bin"       : "[1.0, 3.0)",
             "condition" : "nearest",
             "corrected" : true,
@@ -205,19 +205,19 @@
             "samples"   : 369
         },
         {
-            "beyond"    : 11.2,
+            "beyond"    : 9.1,
             "bin"       : "[-inf, 1.12)",
             "condition" : "waves",
             "corrected" : true,
             "file"      : "Expert",
             "gauges"    : 2,
             "level"     : "l2",
-            "mad"       : 4.1,
+            "mad"       : 4.2,
             "passes"    : 22,
             "samples"   : 143
         },
         {
-            "beyond"    : 8.9,
+            "beyond"    : 9.1,
             "bin"       : "[1.12, 2.95)",
             "condition" : "waves",
             "corrected" : true,
@@ -225,8 +225,8 @@
             "gauges"    : 3,
             "level"     : "l2",
             "mad"       : 3.8,
-            "passes"    : 53,
-            "samples"   : 313
+            "passes"    : 54,
+            "samples"   : 318
         },
         {
             "beyond"    : 3.7,
@@ -241,7 +241,7 @@
             "samples"   : 27
         },
         {
-            "beyond"    : 14.6,
+            "beyond"    : 14.5,
             "bin"       : "all",
             "condition" : "all",
             "corrected" : false,
@@ -249,92 +249,92 @@
             "gauges"    : 23,
             "level"     : "l2",
             "mad"       : 48.1,
-            "passes"    : 470,
-            "samples"   : 905984
+            "passes"    : 471,
+            "samples"   : 911741
         },
         {
-            "beyond"    : 14.8,
+            "beyond"    : 14.7,
             "bin"       : "[0.0, 1000.0)",
             "condition" : "coast",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 23,
             "level"     : "l2",
-            "mad"       : 48.3,
-            "passes"    : 470,
-            "samples"   : 731619
+            "mad"       : 48.2,
+            "passes"    : 471,
+            "samples"   : 736233
         },
         {
-            "beyond"    : 14.1,
+            "beyond"    : 13.9,
             "bin"       : "[1000.0, 2000.0)",
             "condition" : "coast",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 17,
             "level"     : "l2",
-            "mad"       : 48.2,
-            "passes"    : 464,
-            "samples"   : 124390
+            "mad"       : 48.6,
+            "passes"    : 465,
+            "samples"   : 125111
         },
         {
-            "beyond"    : 13.2,
+            "beyond"    : 12.8,
             "bin"       : "[2000.0, 5000.0)",
             "condition" : "coast",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 8,
             "level"     : "l2",
-            "mad"       : 43.9,
-            "passes"    : 388,
-            "samples"   : 49705
+            "mad"       : 44.3,
+            "passes"    : 389,
+            "samples"   : 50121
         },
         {
-            "beyond"    : 6.3,
+            "beyond"    : 6.2,
             "bin"       : "[-inf, 10.0)",
             "condition" : "cross_track",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 9,
             "level"     : "l2",
-            "mad"       : 13.7,
-            "passes"    : 243,
-            "samples"   : 63931
+            "mad"       : 13.8,
+            "passes"    : 244,
+            "samples"   : 64390
         },
         {
-            "beyond"    : 3.7,
+            "beyond"    : 3.5,
             "bin"       : "[10.0, 20.0)",
             "condition" : "cross_track",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 13,
             "level"     : "l2",
-            "mad"       : 26.1,
+            "mad"       : 26.3,
             "passes"    : 305,
-            "samples"   : 125262
+            "samples"   : 127264
         },
         {
-            "beyond"    : 5.7,
+            "beyond"    : 5.5,
             "bin"       : "[20.0, 30.0)",
             "condition" : "cross_track",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 12,
             "level"     : "l2",
-            "mad"       : 38.3,
-            "passes"    : 219,
-            "samples"   : 131958
+            "mad"       : 38.6,
+            "passes"    : 220,
+            "samples"   : 133484
         },
         {
-            "beyond"    : 7.8,
+            "beyond"    : 7.6,
             "bin"       : "[30.0, 40.0)",
             "condition" : "cross_track",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 15,
             "level"     : "l2",
-            "mad"       : 51.9,
-            "passes"    : 353,
-            "samples"   : 178600
+            "mad"       : 52.2,
+            "passes"    : 354,
+            "samples"   : 179868
         },
         {
             "beyond"    : 6.5,
@@ -344,21 +344,21 @@
             "file"      : "Unsmoothed",
             "gauges"    : 13,
             "level"     : "l2",
-            "mad"       : 68.1,
-            "passes"    : 385,
-            "samples"   : 165413
+            "mad"       : 68.2,
+            "passes"    : 386,
+            "samples"   : 165649
         },
         {
-            "beyond"    : 4.9,
+            "beyond"    : 4.8,
             "bin"       : "[50.0, 60.0)",
             "condition" : "cross_track",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 15,
             "level"     : "l2",
-            "mad"       : 87.4,
-            "passes"    : 329,
-            "samples"   : 191276
+            "mad"       : 87.5,
+            "passes"    : 330,
+            "samples"   : 191538
         },
         {
             "beyond"    : 8.1,
@@ -368,7 +368,7 @@
             "file"      : "Unsmoothed",
             "gauges"    : 9,
             "level"     : "l2",
-            "mad"       : 90.8,
+            "mad"       : 90.9,
             "passes"    : 260,
             "samples"   : 49248
         },
@@ -380,84 +380,84 @@
             "file"      : "Unsmoothed",
             "gauges"    : 22,
             "level"     : "l2",
-            "mad"       : 47.6,
-            "passes"    : 306,
-            "samples"   : 474076
+            "mad"       : 47.5,
+            "passes"    : 307,
+            "samples"   : 477876
         },
         {
-            "beyond"    : 14.7,
+            "beyond"    : 14.6,
             "bin"       : "[1.0, 3.0)",
             "condition" : "nearest",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 19,
             "level"     : "l2",
-            "mad"       : 50.0,
-            "passes"    : 339,
-            "samples"   : 421645
+            "mad"       : 50.2,
+            "passes"    : 340,
+            "samples"   : 422950
         },
         {
-            "beyond"    : 24.3,
+            "beyond"    : 17.3,
             "bin"       : "[3.0, 6.0)",
             "condition" : "nearest",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 4,
             "level"     : "l2",
-            "mad"       : 14.4,
-            "passes"    : 8,
-            "samples"   : 4006
+            "mad"       : 18.2,
+            "passes"    : 9,
+            "samples"   : 4658
         },
         {
-            "beyond"    : 11.0,
+            "beyond"    : 10.7,
             "bin"       : "[6.0, 15.0)",
             "condition" : "nearest",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 3,
             "level"     : "l2",
-            "mad"       : 15.2,
+            "mad"       : 15.3,
             "passes"    : 13,
             "samples"   : 6247
         },
         {
-            "beyond"    : 13.7,
+            "beyond"    : 13.4,
             "bin"       : "[-inf, 1.12)",
             "condition" : "waves",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 18,
             "level"     : "l2",
-            "mad"       : 42.8,
-            "passes"    : 360,
-            "samples"   : 140408
+            "mad"       : 43.0,
+            "passes"    : 361,
+            "samples"   : 141692
         },
         {
-            "beyond"    : 15.4,
+            "beyond"    : 15.3,
             "bin"       : "[1.12, 2.95)",
             "condition" : "waves",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 17,
             "level"     : "l2",
-            "mad"       : 45.0,
-            "passes"    : 367,
-            "samples"   : 112803
+            "mad"       : 45.1,
+            "passes"    : 368,
+            "samples"   : 113455
         },
         {
-            "beyond"    : 11.0,
+            "beyond"    : 11.1,
             "bin"       : "[2.95, inf)",
             "condition" : "waves",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 19,
             "level"     : "l2",
-            "mad"       : 56.8,
-            "passes"    : 417,
-            "samples"   : 138873
+            "mad"       : 56.7,
+            "passes"    : 418,
+            "samples"   : 139693
         },
         {
-            "beyond"    : 14.0,
+            "beyond"    : 13.9,
             "bin"       : "all",
             "condition" : "all",
             "corrected" : true,
@@ -465,8 +465,8 @@
             "gauges"    : 23,
             "level"     : "l2",
             "mad"       : 5.3,
-            "passes"    : 470,
-            "samples"   : 905984
+            "passes"    : 471,
+            "samples"   : 911741
         },
         {
             "beyond"    : 14.9,
@@ -477,11 +477,11 @@
             "gauges"    : 23,
             "level"     : "l2",
             "mad"       : 5.8,
-            "passes"    : 470,
-            "samples"   : 731619
+            "passes"    : 471,
+            "samples"   : 736233
         },
         {
-            "beyond"    : 9.1,
+            "beyond"    : 9.0,
             "bin"       : "[1000.0, 2000.0)",
             "condition" : "coast",
             "corrected" : true,
@@ -489,11 +489,11 @@
             "gauges"    : 17,
             "level"     : "l2",
             "mad"       : 4.0,
-            "passes"    : 464,
-            "samples"   : 124390
+            "passes"    : 465,
+            "samples"   : 125111
         },
         {
-            "beyond"    : 9.1,
+            "beyond"    : 8.8,
             "bin"       : "[2000.0, 5000.0)",
             "condition" : "coast",
             "corrected" : true,
@@ -501,11 +501,11 @@
             "gauges"    : 8,
             "level"     : "l2",
             "mad"       : 3.5,
-            "passes"    : 388,
-            "samples"   : 49705
+            "passes"    : 389,
+            "samples"   : 50121
         },
         {
-            "beyond"    : 13.2,
+            "beyond"    : 13.3,
             "bin"       : "[-inf, 10.0)",
             "condition" : "cross_track",
             "corrected" : true,
@@ -513,11 +513,11 @@
             "gauges"    : 9,
             "level"     : "l2",
             "mad"       : 4.8,
-            "passes"    : 243,
-            "samples"   : 63931
+            "passes"    : 244,
+            "samples"   : 64390
         },
         {
-            "beyond"    : 12.6,
+            "beyond"    : 12.5,
             "bin"       : "[10.0, 20.0)",
             "condition" : "cross_track",
             "corrected" : true,
@@ -526,10 +526,10 @@
             "level"     : "l2",
             "mad"       : 4.4,
             "passes"    : 305,
-            "samples"   : 125262
+            "samples"   : 127264
         },
         {
-            "beyond"    : 15.7,
+            "beyond"    : 15.6,
             "bin"       : "[20.0, 30.0)",
             "condition" : "cross_track",
             "corrected" : true,
@@ -537,11 +537,11 @@
             "gauges"    : 12,
             "level"     : "l2",
             "mad"       : 4.9,
-            "passes"    : 219,
-            "samples"   : 131958
+            "passes"    : 220,
+            "samples"   : 133484
         },
         {
-            "beyond"    : 12.5,
+            "beyond"    : 12.3,
             "bin"       : "[30.0, 40.0)",
             "condition" : "cross_track",
             "corrected" : true,
@@ -549,11 +549,11 @@
             "gauges"    : 15,
             "level"     : "l2",
             "mad"       : 4.5,
-            "passes"    : 353,
-            "samples"   : 178600
+            "passes"    : 354,
+            "samples"   : 179868
         },
         {
-            "beyond"    : 17.2,
+            "beyond"    : 17.1,
             "bin"       : "[40.0, 50.0)",
             "condition" : "cross_track",
             "corrected" : true,
@@ -561,8 +561,8 @@
             "gauges"    : 13,
             "level"     : "l2",
             "mad"       : 6.3,
-            "passes"    : 385,
-            "samples"   : 165413
+            "passes"    : 386,
+            "samples"   : 165649
         },
         {
             "beyond"    : 12.4,
@@ -573,8 +573,8 @@
             "gauges"    : 15,
             "level"     : "l2",
             "mad"       : 6.2,
-            "passes"    : 329,
-            "samples"   : 191276
+            "passes"    : 330,
+            "samples"   : 191538
         },
         {
             "beyond"    : 11.9,
@@ -589,7 +589,7 @@
             "samples"   : 49248
         },
         {
-            "beyond"    : 14.1,
+            "beyond"    : 14.0,
             "bin"       : "[-inf, 1.0)",
             "condition" : "nearest",
             "corrected" : true,
@@ -597,8 +597,8 @@
             "gauges"    : 22,
             "level"     : "l2",
             "mad"       : 5.5,
-            "passes"    : 306,
-            "samples"   : 474076
+            "passes"    : 307,
+            "samples"   : 477876
         },
         {
             "beyond"    : 13.8,
@@ -609,23 +609,23 @@
             "gauges"    : 19,
             "level"     : "l2",
             "mad"       : 5.1,
-            "passes"    : 339,
-            "samples"   : 421645
+            "passes"    : 340,
+            "samples"   : 422950
         },
         {
-            "beyond"    : 19.4,
+            "beyond"    : 20.3,
             "bin"       : "[3.0, 6.0)",
             "condition" : "nearest",
             "corrected" : true,
             "file"      : "Unsmoothed",
             "gauges"    : 4,
             "level"     : "l2",
-            "mad"       : 9.0,
-            "passes"    : 8,
-            "samples"   : 4006
+            "mad"       : 8.1,
+            "passes"    : 9,
+            "samples"   : 4658
         },
         {
-            "beyond"    : 11.4,
+            "beyond"    : 11.3,
             "bin"       : "[6.0, 15.0)",
             "condition" : "nearest",
             "corrected" : true,
@@ -637,7 +637,7 @@
             "samples"   : 6247
         },
         {
-            "beyond"    : 8.7,
+            "beyond"    : 8.5,
             "bin"       : "[-inf, 1.12)",
             "condition" : "waves",
             "corrected" : true,
@@ -645,11 +645,11 @@
             "gauges"    : 18,
             "level"     : "l2",
             "mad"       : 3.9,
-            "passes"    : 360,
-            "samples"   : 140408
+            "passes"    : 361,
+            "samples"   : 141692
         },
         {
-            "beyond"    : 7.3,
+            "beyond"    : 7.2,
             "bin"       : "[1.12, 2.95)",
             "condition" : "waves",
             "corrected" : true,
@@ -657,8 +657,8 @@
             "gauges"    : 17,
             "level"     : "l2",
             "mad"       : 4.6,
-            "passes"    : 367,
-            "samples"   : 112803
+            "passes"    : 368,
+            "samples"   : 113455
         },
         {
             "beyond"    : 10.5,
@@ -669,8 +669,8 @@
             "gauges"    : 19,
             "level"     : "l2",
             "mad"       : 5.3,
-            "passes"    : 417,
-            "samples"   : 138873
+            "passes"    : 418,
+            "samples"   : 139693
         },
         {
             "beyond"    : 15.4,
@@ -682,7 +682,7 @@
             "level"     : "l3",
             "mad"       : 44.3,
             "passes"    : 481,
-            "samples"   : 823357
+            "samples"   : 823468
         },
         {
             "beyond"    : 15.7,
@@ -692,9 +692,9 @@
             "file"      : "Unsmoothed",
             "gauges"    : 23,
             "level"     : "l3",
-            "mad"       : 44.1,
+            "mad"       : 44.0,
             "passes"    : 481,
-            "samples"   : 620115
+            "samples"   : 620513
         },
         {
             "beyond"    : 14.6,
@@ -704,9 +704,9 @@
             "file"      : "Unsmoothed",
             "gauges"    : 17,
             "level"     : "l3",
-            "mad"       : 46.2,
+            "mad"       : 46.3,
             "passes"    : 472,
-            "samples"   : 141409
+            "samples"   : 141249
         },
         {
             "beyond"    : 13.9,
@@ -716,9 +716,9 @@
             "file"      : "Unsmoothed",
             "gauges"    : 8,
             "level"     : "l3",
-            "mad"       : 41.8,
+            "mad"       : 41.9,
             "passes"    : 418,
-            "samples"   : 61552
+            "samples"   : 61424
         },
         {
             "beyond"    : 5.3,
@@ -729,8 +729,8 @@
             "gauges"    : 8,
             "level"     : "l3",
             "mad"       : 12.9,
-            "passes"    : 251,
-            "samples"   : 55259
+            "passes"    : 250,
+            "samples"   : 55187
         },
         {
             "beyond"    : 4.6,
@@ -741,8 +741,8 @@
             "gauges"    : 13,
             "level"     : "l3",
             "mad"       : 24.6,
-            "passes"    : 299,
-            "samples"   : 132821
+            "passes"    : 298,
+            "samples"   : 132977
         },
         {
             "beyond"    : 4.1,
@@ -754,7 +754,7 @@
             "level"     : "l3",
             "mad"       : 36.5,
             "passes"    : 183,
-            "samples"   : 109906
+            "samples"   : 109933
         },
         {
             "beyond"    : 9.5,
@@ -800,21 +800,21 @@
             "file"      : "Unsmoothed",
             "gauges"    : 9,
             "level"     : "l3",
-            "mad"       : 86.5,
+            "mad"       : 86.4,
             "passes"    : 266,
             "samples"   : 43588
         },
         {
-            "beyond"    : 14.3,
+            "beyond"    : 14.4,
             "bin"       : "[-inf, 1.0)",
             "condition" : "nearest",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 22,
             "level"     : "l3",
-            "mad"       : 44.2,
+            "mad"       : 44.1,
             "passes"    : 291,
-            "samples"   : 433194
+            "samples"   : 433673
         },
         {
             "beyond"    : 16.3,
@@ -826,7 +826,7 @@
             "level"     : "l3",
             "mad"       : 45.3,
             "passes"    : 343,
-            "samples"   : 382292
+            "samples"   : 381924
         },
         {
             "beyond"    : 5.0,
@@ -853,7 +853,7 @@
             "samples"   : 4744
         },
         {
-            "beyond"    : 12.1,
+            "beyond"    : 12.2,
             "bin"       : "[-inf, 1.12)",
             "condition" : "waves",
             "corrected" : false,
@@ -862,19 +862,19 @@
             "level"     : "l3",
             "mad"       : 43.5,
             "passes"    : 245,
-            "samples"   : 209008
+            "samples"   : 208475
         },
         {
-            "beyond"    : 16.7,
+            "beyond"    : 16.8,
             "bin"       : "[1.12, 2.95)",
             "condition" : "waves",
             "corrected" : false,
             "file"      : "Unsmoothed",
             "gauges"    : 16,
             "level"     : "l3",
-            "mad"       : 41.4,
+            "mad"       : 41.2,
             "passes"    : 223,
-            "samples"   : 236459
+            "samples"   : 237471
         },
         {
             "beyond"    : 11.0,
@@ -898,7 +898,7 @@
             "level"     : "l3",
             "mad"       : 4.2,
             "passes"    : 481,
-            "samples"   : 823357
+            "samples"   : 823468
         },
         {
             "beyond"    : 7.6,
@@ -910,22 +910,22 @@
             "level"     : "l3",
             "mad"       : 4.4,
             "passes"    : 481,
-            "samples"   : 620115
+            "samples"   : 620513
         },
         {
-            "beyond"    : 7.5,
+            "beyond"    : 7.4,
             "bin"       : "[1000.0, 2000.0)",
             "condition" : "coast",
             "corrected" : true,
             "file"      : "Unsmoothed",
             "gauges"    : 17,
             "level"     : "l3",
-            "mad"       : 3.6,
+            "mad"       : 3.5,
             "passes"    : 472,
-            "samples"   : 141409
+            "samples"   : 141249
         },
         {
-            "beyond"    : 6.3,
+            "beyond"    : 6.1,
             "bin"       : "[2000.0, 5000.0)",
             "condition" : "coast",
             "corrected" : true,
@@ -934,7 +934,7 @@
             "level"     : "l3",
             "mad"       : 3.3,
             "passes"    : 418,
-            "samples"   : 61552
+            "samples"   : 61424
         },
         {
             "beyond"    : 8.3,
@@ -945,8 +945,8 @@
             "gauges"    : 8,
             "level"     : "l3",
             "mad"       : 4.4,
-            "passes"    : 251,
-            "samples"   : 55259
+            "passes"    : 250,
+            "samples"   : 55187
         },
         {
             "beyond"    : 9.0,
@@ -957,8 +957,8 @@
             "gauges"    : 13,
             "level"     : "l3",
             "mad"       : 4.2,
-            "passes"    : 299,
-            "samples"   : 132821
+            "passes"    : 298,
+            "samples"   : 132977
         },
         {
             "beyond"    : 7.0,
@@ -970,7 +970,7 @@
             "level"     : "l3",
             "mad"       : 4.2,
             "passes"    : 183,
-            "samples"   : 109906
+            "samples"   : 109933
         },
         {
             "beyond"    : 8.4,
@@ -1030,7 +1030,7 @@
             "level"     : "l3",
             "mad"       : 4.5,
             "passes"    : 291,
-            "samples"   : 433194
+            "samples"   : 433673
         },
         {
             "beyond"    : 7.6,
@@ -1042,7 +1042,7 @@
             "level"     : "l3",
             "mad"       : 3.9,
             "passes"    : 343,
-            "samples"   : 382292
+            "samples"   : 381924
         },
         {
             "beyond"    : 17.3,
@@ -1078,7 +1078,7 @@
             "level"     : "l3",
             "mad"       : 3.6,
             "passes"    : 245,
-            "samples"   : 209008
+            "samples"   : 208475
         },
         {
             "beyond"    : 6.8,
@@ -1090,7 +1090,7 @@
             "level"     : "l3",
             "mad"       : 4.2,
             "passes"    : 223,
-            "samples"   : 236459
+            "samples"   : 237471
         },
         {
             "beyond"    : 7.4,

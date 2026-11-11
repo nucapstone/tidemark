@@ -12,7 +12,7 @@
         "command"   : "compare",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
 
         "steps": [
             "catalog", "crossings", "distances", "geoid", "gnss", "ground_tracks",
@@ -51,7 +51,7 @@
         "command"   : "measure",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
 
         "steps": [
             "catalog", "crossings", "departures", "geoid", "gnss", "heights",
@@ -78,7 +78,7 @@
         "command"   : "compare",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
 
         "steps": [
             "catalog", "crossings", "distances", "geoid", "gnss", "ground_tracks",
