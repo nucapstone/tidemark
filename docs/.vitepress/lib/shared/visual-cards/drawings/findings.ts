@@ -3,6 +3,7 @@ import { centimeters }       from '../../common/lengths.ts'
 import * as gauges           from '../../comparison/gauges.ts'
 import * as spreads          from '../../findings/spreads.ts'
 import * as found            from '../../findings/traces.ts'
+import * as neighbors        from '../../neighbors/neighbors.ts'
 import { type Drawing, rule } from '../frame/kit.ts'
 
 /**
@@ -104,5 +105,48 @@ export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
     caps(`±${gauges.GOAL} cm goal`, [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
     caps(`${gauges.GAUGES.length} gauges, lowest to highest`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
+ * Two Causes as each gauge publishing its level high a bar of its height above
+ * its neighbor in the gauge's series hue, SWOT's height above the neighbor a
+ * diamond on it.
+ */
+export const causes: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const sides = neighbors.SIDES.filter(side => side.station !== neighbors.HOURLY)
+  const reach = Math.max(...sides.map(side => side.gap))
+  const xOf   = (value: number): number => svg.lerp(x + 20, x + w - 20, value / reach)
+  const pitch = (h - 110) / sides.length
+  return [
+    ...sides.flatMap((side, at) => {
+      const middle = y + 60 + pitch * (at + 0.5)
+      const above  = xOf(-(side.median ?? 0))
+      return [
+        svg.el('rect', { fill: pen.series[neighbors.STATIONS.indexOf(side.station)]!, height: svg.fixed(pitch * 0.4, 2), rx: 3, width: svg.fixed(xOf(side.gap) - xOf(0), 2), x: x + 20, y: svg.fixed(middle - pitch * 0.2, 2) }),
+        svg.el('path', { d: `M${svg.xy([above, middle - 9])} L${svg.xy([above + 8, middle])} L${svg.xy([above, middle + 9])} L${svg.xy([above - 8, middle])} Z`, fill: pen.pass })
+      ]
+    }),
+    caps('Level published high', [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${sides.length} sides above the neighbor`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
+ * Brook Against Harbor as the brook's level each hour a point against the
+ * harbor's, far above the diagonal the two would share were they one water.
+ */
+export const brook: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const hours = neighbors.HOURS[neighbors.HOURLY]!
+  const xOf   = (value: number): number => svg.lerp(x + 20, x + w - 20, (value + 250) / 500)
+  const yOf   = (value: number): number => svg.lerp(y + h - 50, y + 60, (value + 250) / 750)
+  return [
+    svg.el('path', { 'd': `M${svg.xy([xOf(-250), yOf(-250)])} L${svg.xy([xOf(250), yOf(250)])}`, 'stroke': pen.mid, 'stroke-dasharray': '8 5', 'stroke-width': 2 }),
+    ...hours.filter((_, at) => at % 4 === 0).map(hour =>
+      svg.circle([xOf(hour.neighbor), yOf(hour.level)], 2.4, { 'fill': pen.series[neighbors.STATIONS.indexOf(neighbors.HOURLY)]!, 'fill-opacity': 0.6 })),
+    caps('Level against the harbor', [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${hours.length} hours at the brook`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }

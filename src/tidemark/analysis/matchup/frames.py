@@ -3,13 +3,14 @@ Declares the tables the comparison of SWOT with the gauges computes,
 which `tidemark run` writes under `data/runs/` and `tidemark compare`
 and `tidemark measure` ship. `PairSchema` holds each pass paired with the
 gauge's level at its instant, `ScreenSchema` how many readings each screen
-removes from each gauge, `ResidualSchema` each gauge's summary of its
-residuals, and `TraceSchema` each pair beside every step its height took
-to NAVD 88. `DepartureSchema` holds how far each product's samples depart
-from each gauge, and `SpreadSchema` that spread across the gauges under
-each condition `Condition` names and bins. `Matched` and `Measured` are the
-tables one read of each gauge's series gives, and `labeled` names each bin
-by its edges.
+removes from each gauge, `HourlySchema` the hourly levels of each gauge set
+beside a neighbor and the neighbor's, `ResidualSchema` each gauge's summary
+of its residuals, and `TraceSchema` each pair beside every step its height
+took to NAVD 88. `DepartureSchema` holds how far each product's samples
+depart from each gauge, and `SpreadSchema` that spread across the gauges
+under each condition `Condition` names and bins. `Matched` and `Measured`
+are the tables one read of each gauge's series gives, and `labeled` names
+each bin by its edges.
 """
 
 from enum           import StrEnum, auto
@@ -100,6 +101,36 @@ def labeled(binned: Expr) -> Expr:
     return when(binned.struct.field("bin").is_not_null()).then(
         format("[{}, {})", left.fill_null("-inf"), right.fill_null("inf"))
     )
+
+
+class HourlySchema(TableSchema):
+    """
+    The hourly table, one row for each hour that a gauge the comparison sets
+    beside a neighbor and the neighbor both hold, over the days the gauge's
+    passes span, each level the mean of the hour's readings the screens
+    keep.
+    """
+
+    level_navd88: float = Field(
+        description =
+            "The gauge's mean level over the hour, in meters above NAVD 88"
+    )
+    neighbor: str = Field(
+        description = "The neighbor's key, as the station catalog files it"
+    )
+    neighbor_navd88: float = Field(
+        description =
+            "The neighbor's mean level over the hour, in meters above NAVD 88"
+    )
+    station : str     = catalog_key()
+    time    : Instant = Field(description="The hour's first instant, in UTC")
+
+    class Config:
+        """
+        Refuses a second row for one hour at one gauge.
+        """
+
+        unique = [KEY, "time"]
 
 
 class PairSchema(PassSchema):
@@ -399,6 +430,7 @@ class TraceSchema(PairSchema, PassHeightSchema):
 
 
 DepartureFrame = DataFrame[DepartureSchema]
+HourlyFrame    = DataFrame[HourlySchema]
 PairFrame      = DataFrame[PairSchema]
 ResidualFrame  = DataFrame[ResidualSchema]
 ScreenFrame    = DataFrame[ScreenSchema]

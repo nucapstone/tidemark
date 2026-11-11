@@ -8,9 +8,8 @@ case that only reads it.
 """
 
 from collections.abc import Mapping, Sequence
-from common.matchup  import BATH, GOOD, Measuring, Paired, TERMS
-from common.series   import saved, utc
-from common.services import erddap_readings
+from common.matchup  import BATH, GOOD, Measuring, Paired, TERMS, flagged
+from common.series   import utc
 from datetime        import timedelta
 from polars          import DataFrame, concat
 from pytest          import fixture
@@ -20,7 +19,7 @@ from tidemark.analysis.matchup.measures   import Measure, surfaced
 from tidemark.analysis.matchup.pairing    import Pairing
 from tidemark.analysis.pipeline.config    import Height, Level, PipelineConfig
 from tidemark.sources.gauges.catalog      import Catalog
-from tidemark.sources.gauges.series       import ErddapSeries, GaugeSeries
+from tidemark.sources.gauges.series       import GaugeSeries
 from tidemark.sources.storage.store       import Store
 
 
@@ -60,11 +59,11 @@ def paired(data: Store) -> Paired:
         passes  : Sequence[tuple[int, float]],
         window  : int = PipelineConfig().window_minutes
     ) -> Pairing:
-        series = ErddapSeries(station=BATH)
-        saved(
-            series,
-            readings  = erddap_readings(levels, minutes, qartod_qc_rollup=list(flags)),
-            variables = ("navd88_meters", "qartod_qc_rollup", "time")
+        series = flagged(
+            flags   = flags,
+            levels  = levels,
+            minutes = minutes,
+            station = BATH
         )
 
         return Pairing(

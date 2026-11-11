@@ -218,6 +218,24 @@
     },
     {
         "kind" : "table",
+        "name" : "hourly",
+
+        "says":
+            "Sets the hourly level of each gauge `neighbors` names beside its neighbor's, over the days the gauge's passes span and the hours both series hold, each level the mean of the hour's readings the screens keep, leaving out a gauge with no pass or either series unfetched",
+
+        "promises": {
+            "model"     : "HourlySchema",
+            "sentences" : [
+                "No two rows share the same `station` and `time`",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["neighbors", "pairs", "series"]
+    },
+    {
+        "kind" : "table",
         "name" : "looks",
 
         "says":
@@ -241,6 +259,14 @@
         "says"     :
             "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, four gauges at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
         "reads"    : ["pairs", "ratings", "residuals", "samples", "series", "stations"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "neighbors",
+        "promises" : null,
+        "says"     :
+            "Reads each gauge the comparison sets beside a neighbor from the `neighbors.toml` the package ships, on every run",
+        "reads"    : []
     },
     {
         "kind"     : "object",

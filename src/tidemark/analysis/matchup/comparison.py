@@ -1,32 +1,34 @@
 """
 Holds the comparison of SWOT with the gauges the package ships, one Parquet
 file for each gauge's summary of its residuals, one for the readings each
-screen removes, and one tracing each pass at each gauge from the ellipsoid
-to its residual. `Comparison` reads those files back and computes them again
-from the passes and the series the fetches kept, which is what `tidemark
-compare` and the `data:compare` task run, and `docs:render` writes what the
-site's residuals figure draws from them.
+screen removes, one tracing each pass at each gauge from the ellipsoid to
+its residual, and one holding the hourly levels of each gauge set beside a
+neighbor. `Comparison` reads those files back and computes them again from
+the passes and the series the fetches kept, which is what `tidemark compare`
+and the `data:compare` task run, and `docs:render` writes what the site's
+residuals and neighbors figures draw from them.
 """
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, col, concat_str, when
+from polars          import DataFrame, Float64, col, concat_str, corr, when
 from typing          import Self
 
-from tidemark.analysis.matchup.frames  import ResidualFrame, ScreenFrame, TraceFrame
-from tidemark.analysis.pipeline.config import PipelineConfig
-from tidemark.analysis.pipeline.graph  import Graph
-from tidemark.site.docs.outputs        import Table
-from tidemark.site.identity.logs       import pool
-from tidemark.site.identity.terminal   import Sheet
-from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY
-from tidemark.sources.gauges.series    import Series
-from tidemark.sources.storage.store    import Snapshot
-from tidemark.sources.storage.tables   import Tables
-from tidemark.sources.swot.origins     import Origins
-from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Parts, Subset
+from tidemark.analysis.matchup.frames    import HourlyFrame, ResidualFrame, ScreenFrame, TraceFrame
+from tidemark.analysis.matchup.neighbors import Neighbors
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.graph    import Graph
+from tidemark.site.docs.outputs          import Table
+from tidemark.site.identity.logs         import pool
+from tidemark.site.identity.terminal     import Sheet
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames      import KEY
+from tidemark.sources.gauges.series      import Series
+from tidemark.sources.storage.store      import Snapshot
+from tidemark.sources.storage.tables     import Tables
+from tidemark.sources.swot.origins       import Origins
+from tidemark.sources.swot.samples       import Samples
+from tidemark.sources.swot.schemas       import Parts, Subset
 
 
 class Comparison(Tables):
@@ -40,6 +42,7 @@ class Comparison(Tables):
     Constructing one validates each table against its schema.
     """
 
+    hourly    : HourlyFrame
     residuals : ResidualFrame
     screens   : ScreenFrame
     traces    : TraceFrame
@@ -53,6 +56,10 @@ class Comparison(Tables):
         readings the screens remove.
         """
         notes = {
+            "hourly"    : (
+                "hour at a gauge",
+                f"{self.hourly[KEY].n_unique():,} gauges beside a neighbor"
+            ),
             "residuals" : ("gauge", f"{self.residuals['passes'].sum():,} passes"),
             "screens"   : (
                 "screen",
@@ -203,6 +210,79 @@ class Comparison(Tables):
             .with_columns(col(Float64).exclude("correlation") * 100)
             .sort(KEY)
         )
+
+    def neighbored(self, catalog: Catalog, neighbors: Neighbors) -> dict[str, object]:
+        """
+        Gathers what the site's figures of the gauges set beside a neighbor
+        draw, one entry for each side of each gauge's record, split
+        where `neighbors` names the instant its level `shifted` and whole
+        elsewhere, every length in centimeters to a tenth: the first and the
+        last day of the side, the hours both levels hold and the mean of the
+        gauge's level less the neighbor's over them, their correlation to
+        a hundredth, and the passes the screen keeps on the side beside the
+        median and the standard deviation of their residuals.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+
+        Returns:
+            The entries under `sides`, ordered by the gauge's key and then
+            by time, each naming the gauge and the neighbor by key and by
+            label, and under `hours` the hour, the gauge's level, and the
+            neighbor's, in columns, for each gauge whose entry is `hourly`.
+        """
+        labels   = self.named(catalog).select(KEY, "label")
+        gap      = (col("level_navd88") - col("neighbor_navd88")) * 100
+        residual = col("residual") * 100
+        hours    = (
+            neighbors.sided(self.hourly.drop("neighbor"))
+            .group_by(KEY, "neighbor", "side")
+            .agg(
+                correlation = corr("level_navd88", "neighbor_navd88").round(2),
+                end         = col("time").max().dt.date(),
+                gap         = gap.mean().round(1),
+                hours       = col("time").len(),
+                start       = col("time").min().dt.date()
+            )
+        )
+        passes = (
+            neighbors.sided(
+                self.traces.filter(~col("screened")).select(KEY, "time", "residual")
+            )
+            .group_by(KEY, "side")
+            .agg(
+                deviation = residual.std().round(1),
+                median    = residual.median().round(1),
+                passes    = col("time").len()
+            )
+        )
+        sides = (
+            hours.join(passes, how="left", on=[KEY, "side"])
+                 .join(labels, on=KEY)
+                 .join(
+                     labels.rename({"label": "neighbor_label", KEY: "neighbor"}),
+                     on = "neighbor"
+                 )
+                 .with_columns(col("start", "end").dt.to_string())
+                 .sort(KEY, "start")
+        )
+
+        return {
+            "hours" : {
+                station: (
+                    self.hourly.filter(col(KEY) == station)
+                    .select(
+                        col("time").dt.strftime("%Y-%m-%dT%H"),
+                        level    = (col("level_navd88") * 100).round(1),
+                        neighbor = (col("neighbor_navd88") * 100).round(1)
+                    )
+                    .to_dict(as_series=False)
+                )
+                for station in neighbors.drawn
+            },
+            "sides" : sides.to_dicts()
+        }
 
     @staticmethod
     def parts(config: PipelineConfig | None = None) -> dict[Parts | Series, list[Path]]:

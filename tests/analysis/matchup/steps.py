@@ -2,11 +2,12 @@
 Pins the matchup steps, covering the gauges the pairs leave out, the
 readings each screen counts, the one read of each series both take, each
 gauge's summary of its residuals over the passes near their median, an
-anchor's uncertain mark among it, and the row each condition of the spreads
-across the gauges ships.
+anchor's uncertain mark among it, the hourly levels of a gauge beside its
+neighbor's, and the row each condition of the spreads across the gauges
+ships.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Measuring, Paired
+from common.matchup import BATH, FAIL, GOOD, Measuring, Paired, flagged
 from common.series  import utc
 from datetime       import timedelta
 from math           import inf, nextafter
@@ -15,15 +16,16 @@ from pytest         import mark, param
 from statistics     import NormalDist
 from unittest.mock  import patch
 
-from tidemark.analysis.matchup         import steps
-from tidemark.analysis.matchup.frames  import Condition
-from tidemark.analysis.matchup.pairing import Pairing
-from tidemark.analysis.pipeline.config import PipelineConfig
-from tidemark.sources.gauges.frames    import KEY
-from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
-from tidemark.sources.gauges.series    import ErddapSeries
-from tidemark.sources.storage.store    import Snapshot
-from tidemark.sources.swot.frames      import PassHeightSchema
+from tidemark.analysis.matchup           import steps
+from tidemark.analysis.matchup.frames    import Condition
+from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
+from tidemark.analysis.matchup.pairing   import Pairing
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.sources.gauges.frames      import KEY
+from tidemark.sources.gauges.ratings     import Rating, Ratings, Tier
+from tidemark.sources.gauges.series      import ErddapSeries
+from tidemark.sources.storage.store      import Snapshot
+from tidemark.sources.swot.frames        import PassHeightSchema
 
 # Six residuals at -1, 0, and 1 m hold the median at 0 and the median absolute
 # deviation at 1 m, so the screen's limit is `max_deviations` scaled deviations.
@@ -297,6 +299,41 @@ def test_residuals_keep_a_pass_exactly_at_the_screens_limit(
     summary = summarized(residuals)
 
     assert (summary["passes"], summary["screened"]) == (passes, screened)
+
+
+def test_hourly_sets_each_gauge_with_passes_beside_its_neighbor(paired: Paired):
+    """
+    Asserts that the hourly levels hold a gauge with a pass beside its
+    neighbor's level over the hours both hold, and leave out a gauge with no
+    pass and one whose neighbor's series the fetch has not kept.
+    """
+    neighbor = "Hohonu_tide_Jordans_Pier_ME"
+    pairing  = paired([GOOD] * 4, [0.2, 0.2, 0.6, 0.6], [0, 6, 60, 66], [(3, 1.0)])
+    nearby   = flagged(
+        flags   = [GOOD, GOOD],
+        levels  = [0.1, 0.5],
+        minutes = [0, 60],
+        station = neighbor
+    )
+    entries = Neighbors(
+        neighbors = [
+            Neighbor(neighbor=neighbor, reason="A case", station=BATH),
+            Neighbor(neighbor=BATH, reason="A case", station=neighbor),
+            Neighbor(neighbor="NWLON_8413320", reason="A case", station=BATH)
+        ]
+    )
+
+    hours = steps.hourly(
+        config    = PipelineConfig(),
+        neighbors = entries,
+        pairs     = steps.pairs(steps.pairings(**given(pairing, Tier.HIGH))),
+        series    = [Snapshot.of(pairing.series), Snapshot.of(nearby)]
+    )
+
+    assert hours.select(KEY, "neighbor", "level_navd88", "neighbor_navd88").rows() == [
+        (BATH, neighbor, 0.2, 0.1),
+        (BATH, neighbor, 0.6, 0.5)
+    ]
 
 
 def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measuring):

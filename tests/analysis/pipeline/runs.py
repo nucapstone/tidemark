@@ -32,6 +32,7 @@ from tidemark.sources.swot.frames      import Half
 
 # The measured tables, which the recorded run's two passes leave without a row
 UNMEASURED = {"departures", "spreads"}
+UNPAIRED   = {"hourly"}
 
 
 @fixture(scope="module")
@@ -69,6 +70,19 @@ def test_the_recorded_run_measures_no_departure_at_two_passes(
     """
     Asserts that the recorded run's two passes over one gauge, fewer than
     the `min_passes` a departure rests on, leave each measured table without
+    a row, which the recorder leaves out of the run's record.
+    """
+    assert recorded_run.results[table].height == 0
+
+
+@mark.parametrize("table", sorted(UNPAIRED))
+def test_the_recorded_run_sets_no_gauge_beside_a_neighbor(
+    table        : str,
+    recorded_run : RecordedRun
+):
+    """
+    Asserts that the recorded run's one gauge, which no entry of
+    `neighbors.toml` sets beside a neighbor, leaves the hourly table without
     a row, which the recorder leaves out of the run's record.
     """
     assert recorded_run.results[table].height == 0
@@ -340,7 +354,10 @@ def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
     )
 
 
-@mark.parametrize("table", sorted(set(built(recorded=True).saved) - UNMEASURED))
+@mark.parametrize(
+    "table",
+    sorted(set(built(recorded=True).saved) - UNMEASURED - UNPAIRED)
+)
 def test_the_viewer_shows_every_table_a_run_saves(table: str, viewer: ModuleType):
     """
     Asserts that Hamilton's viewer reads each table a recorded run saves as

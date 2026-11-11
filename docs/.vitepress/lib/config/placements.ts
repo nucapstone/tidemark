@@ -74,6 +74,11 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Two Readings of One Surface', draw: 'compared'                      }
   ],
 
+  [sectionPage('findings', 'statistics')]: [
+    { after: 'The Large Target Biases',      draw: 'causes' },
+    { after: 'The Brook Against the Harbor', draw: 'brook'  }
+  ],
+
   [sectionPage('methods', 'graph')]: [
     { after: 'Declaring a Step',    draw: 'graph'    },
     { after: "Each Step's Key",     draw: 'recompute' },

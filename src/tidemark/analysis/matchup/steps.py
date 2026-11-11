@@ -6,28 +6,33 @@ over it, both to pair each pass over a gauge the lab keeps with the gauge's
 level at the pass's instant and to count the readings each screen removes,
 summarize each gauge's residuals over the passes lying near their median
 beside the lab's rating of the gauge, and trace each pair through every
-step its height took to NAVD 88. They also pair every sample near a gauge
-with the gauge's level and measure how far each product departs from it, at
-each gauge and across the gauges under each condition, each reading the one
-screen `tidemark.analysis.matchup.measures.screened` declares.
+step its height took to NAVD 88, and set the hourly level of each gauge
+`neighbors.toml` names beside its neighbor's. They also pair every sample
+near a gauge with the gauge's level and measure how far each product
+departs from it, at each gauge and across the gauges under each condition,
+each reading the one screen `tidemark.analysis.matchup.measures.screened`
+declares.
 """
 
+from hamilton.function_modifiers import cache
 from operator import attrgetter
 from polars   import DataFrame, Float64, Int64, col, concat, corr, lit
 
-from tidemark.analysis.matchup.frames   import Condition, DepartureFrame, DepartureSchema, Matched, Measured, PairFrame
-from tidemark.analysis.matchup.frames   import PairSchema, ResidualFrame, ResidualSchema, ScreenFrame, ScreenSchema
-from tidemark.analysis.matchup.frames   import SpreadFrame, SpreadSchema, TraceFrame, TraceSchema
-from tidemark.analysis.matchup.measures import Measure, deviation, screened, summarized
-from tidemark.analysis.matchup.pairing  import Pairing, gathered
-from tidemark.analysis.pipeline.config  import PipelineConfig
-from tidemark.analysis.pipeline.graph   import checked
-from tidemark.sources.gauges.frames     import KEY, StationFrame
-from tidemark.sources.gauges.ratings    import Ratings
-from tidemark.sources.gauges.series     import GaugeSeries
-from tidemark.sources.storage.store     import Snapshot
-from tidemark.sources.swot.frames       import GroundTrackFrame, PassHeightFrame
-from tidemark.sources.swot.samples      import Samples
+from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, DepartureSchema, HourlyFrame, HourlySchema
+from tidemark.analysis.matchup.frames    import Matched, Measured, PairFrame, PairSchema, ResidualFrame, ResidualSchema
+from tidemark.analysis.matchup.frames    import ScreenFrame, ScreenSchema, SpreadFrame, SpreadSchema, TraceFrame
+from tidemark.analysis.matchup.frames    import TraceSchema
+from tidemark.analysis.matchup.measures  import Measure, deviation, screened, summarized
+from tidemark.analysis.matchup.neighbors import Neighbors
+from tidemark.analysis.matchup.pairing   import Pairing, gathered
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.graph    import checked
+from tidemark.sources.gauges.frames      import KEY, StationFrame
+from tidemark.sources.gauges.ratings     import Ratings
+from tidemark.sources.gauges.series      import GaugeSeries
+from tidemark.sources.storage.store      import Snapshot
+from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFrame
+from tidemark.sources.swot.samples       import Samples
 
 
 def measurements(
@@ -121,6 +126,62 @@ def measurements(
         .select(SpreadSchema.columns())
         .sort("level", "file", "corrected", "condition", "bin")
     }
+
+
+@checked
+def hourly(
+    config    : PipelineConfig,
+    neighbors : Neighbors,
+    pairs     : PairFrame,
+    series    : list[Snapshot[GaugeSeries]]
+) -> HourlyFrame:
+    """
+    Sets the hourly level of each gauge `neighbors` names beside its
+    neighbor's, over the days the gauge's passes span and the hours both
+    series hold, each level the mean of the hour's readings the screens
+    keep, leaving out a gauge with no pass or either series unfetched.
+
+    Args:
+        config    : The settings naming the window between two readings.
+        neighbors : Each gauge set beside a neighbor.
+        pairs     : Each pass paired with the gauge's level at its instant.
+        series    : The snapshot of each gauge's series.
+    """
+    fetched = {
+        snapshot.record.station: snapshot.record
+        for snapshot in series
+        if snapshot.paths
+    }
+    passes = pairs.partition_by(KEY, as_dict=True, include_key=False)
+
+    levels = gathered(
+        read = lambda entry: entry.leveled(
+            passes         = passes[(entry.station,)],
+            series         = fetched,
+            window_minutes = config.window_minutes
+        ),
+        gauges = [
+            entry
+            for entry in neighbors.neighbors
+            if (entry.station,)                 in passes
+            and {entry.neighbor, entry.station} <= fetched.keys()
+        ]
+    )
+
+    return (
+        concat([HourlySchema.empty(), *levels], how="diagonal_relaxed")
+        .select(HourlySchema.columns())
+        .sort(KEY, "time")
+    )
+
+
+@cache(behavior="recompute")
+def neighbors() -> Neighbors:
+    """
+    Reads each gauge the comparison sets beside a neighbor from the
+    `neighbors.toml` the package ships, on every run.
+    """
+    return Neighbors.shipped()
 
 
 @checked

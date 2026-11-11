@@ -238,6 +238,8 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
   clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
   coast           : () => <CoastMap />,
+  brook           : () => <findings.BrookAgainstHarbor />,
+  causes          : () => <findings.TwoCauses />,
   compared        : () => <ElevationsCompared />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,

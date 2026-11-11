@@ -1,17 +1,20 @@
 """
-Holds `Paired` and `Measuring`, the types of the factories the `paired`
-and `measured` fixtures return, which the matchup tests annotate them
-with, beside the gauge the fixture saves readings of, the aggregate QARTOD
+Holds `flagged`, which saves a gauge's readings under their QARTOD flags,
+`Paired` and `Measuring`, the types of the factories the `paired` and
+`measured` fixtures return, which the matchup tests annotate them with,
+beside the gauge the fixture saves readings of, the aggregate QARTOD
 flags those readings take, and `TERMS`, one SWOT sample holding every term
 `surfaced` reads at either level.
 """
 
-from collections.abc import Callable
-from common.series   import utc
+from collections.abc import Callable, Sequence
+from common.series   import saved, utc
+from common.services import erddap_readings
 
 from tidemark.analysis.matchup.measures import Measure
 from tidemark.analysis.matchup.pairing  import Pairing
 from tidemark.sources.gauges.frames     import QartodFlag
+from tidemark.sources.gauges.series     import ErddapSeries
 
 type Measuring = Callable[..., Measure]
 type Paired    = Callable[..., Pairing]
@@ -48,3 +51,23 @@ TERMS          = {
 """
 One SWOT sample holding every term `surfaced` reads at either level.
 """
+
+
+def flagged(
+    flags   : Sequence[int],
+    levels  : Sequence[float],
+    minutes : Sequence[int],
+    station : str
+) -> ErddapSeries:
+    """
+    Saves readings of the gauge filed under `station`, each taken the given
+    minutes after midnight on 2025-06-01 under its aggregate QARTOD flag.
+    """
+    series = ErddapSeries(station=station)
+    saved(
+        series,
+        readings  = erddap_readings(levels, minutes, qartod_qc_rollup=list(flags)),
+        variables = ("navd88_meters", "qartod_qc_rollup", "time")
+    )
+
+    return series

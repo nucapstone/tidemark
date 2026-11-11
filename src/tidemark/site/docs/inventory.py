@@ -12,6 +12,7 @@ from typing          import Self
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports
@@ -194,6 +195,14 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document.json(
                 command = "compare",
+                name    = "neighbors",
+                page    = RENDERED / "neighbors.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value = lambda: comparison().neighbored(catalog(), Neighbors.shipped())
+            ),
+            Document.json(
+                command = "compare",
                 name    = "residuals",
                 page    = RENDERED / "residuals.json",
                 steps   = tuple(Comparison.model_fields),
@@ -331,7 +340,7 @@ class Outputs(RootModel[list[Output]]):
                 }
             ),
             *Region.each(
-                Path("docs/pages/methods/comparison.md"),
+                Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
                     "anchors" : lambda: comparison().statistics(True, catalog()),
