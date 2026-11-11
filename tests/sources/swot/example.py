@@ -97,6 +97,65 @@ def test_a_copy_keeps_the_pass_nearest_the_median_of_the_gauges_heights(
     assert set(Example.computed().samples["pass_number"]) == {chosen}
 
 
+@mark.parametrize(
+    ("pinned", "drawn", "count", "coast"),
+    [
+        (False, (29, 215), 5, 10_000.0),
+        (True, (11, 520), PipelineConfig().min_samples - 1, 4000.0)
+    ],
+    ids = ["gauge", "talk"]
+)
+@mark.usefixtures("data", "excerpted")
+def test_a_copy_keeps_the_talks_pass_beside_the_median_and_the_document_reads_each(
+    catalog : Catalog,
+    pinned  : bool,
+    drawn   : tuple[int, int],
+    count   : int,
+    coast   : float
+):
+    """
+    Asserts that a copy keeps the pass `Example.TALK` names beside the
+    pass nearest the median at its gauge, though it holds too few samples
+    to give a height and lies far off that median, and that the document
+    reads the pinned pass alone where asked, its distance to the coast the
+    Level 2 file's, and the median pass alone otherwise, its distance to the
+    OpenStreetMap coastline.
+    """
+    kept(
+        Level.L2,
+        [
+            one | {"distance_to_coast": 4000.0}
+            for one in [
+                *passed(-24.0, 214),
+                *passed(-20.0, 215),
+                *passed(-10.0, 216),
+                *(
+                    fetched(
+                        cycle_number = 11,
+                        height       = -40.0,
+                        pass_number  = 520,
+                        seconds      = float(second)
+                    )
+                    for second in range(PipelineConfig().min_samples - 1)
+                )
+            ]
+        ]
+    )
+    Example.computed().write()
+    document = Example.drawn().document(catalog, Example.STATION, pinned=pinned)
+
+    assert set(
+        (
+            Example.shipped()
+                   .samples.select("cycle_number", "pass_number")
+                   .unique()
+                   .rows()
+        )
+    ) == {(11, 520), (29, 215)}
+    assert (document["cycle"], document["number"]) == drawn
+    assert document["samples"]["coast"] == [coast] * count
+
+
 @mark.usefixtures("data")
 def test_a_copy_of_a_fetch_that_kept_nothing_holds_no_sample():
     """

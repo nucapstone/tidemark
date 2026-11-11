@@ -17,8 +17,8 @@ import * as svg       from '@tidemark/kit/drawing'
 import { smoothstep } from '@tidemark/kit/drawing'
 
 import { PACE }                from '../../../../.vitepress/lib/shared/heights/pace.ts'
-import * as pass               from '../../../../.vitepress/lib/shared/heights/pass.ts'
 import type { Scene, Slide }   from '../../beats/scene.ts'
+import { NARRATED }            from '../talk/pass.ts'
 import { opacityTo }           from '../../stage/svg.ts'
 import { heading }             from '../../stage/type.ts'
 import { readout }             from './readout.ts'
@@ -39,7 +39,7 @@ const BINS = { base: 600, x0: 640, x1: 1480 } as const
  * Where a sample `east` and `north` of the gauge stands on the map at the left.
  */
 const at = (east: number, north: number): svg.Point =>
-  [FACE.cx + east / pass.PASS.radius * FACE.r, FACE.cy - north / pass.PASS.radius * FACE.r]
+  [FACE.cx + east / NARRATED.pass.radius * FACE.r, FACE.cy - north / NARRATED.pass.radius * FACE.r]
 
 /**
  * The bins' axis, drawing across on the median's beat on the map's own ease,
@@ -176,10 +176,10 @@ function mapped(sc: Scene, reductions: readonly State[]): SVGGElement {
   const { cx, cy, r } = FACE
   const face          = sc.g()
   sc.el('circle', { class: 'tk-sea', cx, cy, r: r + 14 }, face)
-  const cells = pass.SAMPLES.map(sample => ({
+  const cells = NARRATED.samples.map(sample => ({
     cell   : sc.el('path', {
       class : 'tk-six-cell',
-      d     : svg.polygon(pass.cell(sample).map(([east, north]) => at(east, north)))
+      d     : svg.polygon(NARRATED.cell(sample).map(([east, north]) => at(east, north)))
     }, face),
     sample : sample
   }))
@@ -205,7 +205,7 @@ function mapped(sc: Scene, reductions: readonly State[]): SVGGElement {
     const from = reductions[Math.max(0, beat - 1)]!.step.radius
     const to   = reductions[beat]!.step.radius
     const ease = s.p(beat, PACE.ring, 0, smoothstep)
-    const now  = Math.round(svg.lerp(from, to, ease) / pass.PASS.radius * r * 10) / 10
+    const now  = Math.round(svg.lerp(from, to, ease) / NARRATED.pass.radius * r * 10) / 10
     if (now !== reach) ring.r.baseVal.value = reach = now
   })
   return face
@@ -242,7 +242,7 @@ const xOf = (bin: number): number => BINS.x0 + (bin + 30.5) * (BINS.x1 - BINS.x0
  */
 export const REDUCTION: Slide = {
   beats : [
-    `Pass ${pass.PASS.number} at ${pass.PASS.gauge}`, 'Within 5 km', 'A kilometer off the coast',
+    `Pass ${NARRATED.pass.number} at ${NARRATED.pass.gauge}`, 'Within 5 km', 'A kilometer off the coast',
     'The median', 'Clipped at two spreads', 'Three uncertainties'
   ],
   cls   : 'tk-reduction',
@@ -250,7 +250,7 @@ export const REDUCTION: Slide = {
 
   draw(sc) {
     const reductions               = states()
-    const { cycle, gauge, number } = pass.PASS
+    const { cycle, gauge, number } = NARRATED.pass
     heading(sc, `Pass ${number} · Cycle ${cycle} · ${gauge}`, 'From a Pass to One Height')
     slid(sc, mapped(sc, reductions))
     beaded(sc, reductions)

@@ -1,18 +1,28 @@
 """
 Holds the Level 2 Unsmoothed pass the methods page draws at each gauge,
-shipped as a Parquet file beside the pass schedule. `Example` reads that
-file back and copies the passes again out of the samples `tidemark fetch
-swot` kept, which is what `tidemark excerpt` and the `data:excerpt` task
-run, and `docs:render` writes what the page's widget draws of each pass.
+beside the pass the 1.0 presentation narrates at Bar Harbor, shipped as
+a Parquet file beside the pass schedule. `Example` reads that file back
+and copies the passes again out of the samples `tidemark fetch swot` kept,
+which is what `tidemark excerpt` and the `data:excerpt` task run, and
+`docs:render` writes what the page's widget draws of each pass.
 """
 
 from importlib.resources import files
 from numpy               import column_stack, ones
 from numpy.linalg        import lstsq
 from pathlib             import Path
-from polars              import Int64, col, len as count, read_parquet, scan_parquet
-from pydantic            import BaseModel
-from typing              import ClassVar, Self
+from polars              import (
+    Int64,
+    LazyFrame,
+    all_horizontal,
+    col,
+    concat,
+    len as count,
+    read_parquet,
+    scan_parquet
+)
+from pydantic import BaseModel
+from typing   import ClassVar, Self
 
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface, Variant
@@ -35,7 +45,8 @@ class Example(BaseModel, extra="forbid"):
     within `radius_m` of the gauge meet every condition, and its height is
     their median, so a pass the method reads stands for the gauge's typical
     pass. Of two passes equally near to a millimeter, the one keeping more
-    usable samples stands.
+    usable samples stands. It also holds the samples of the pass `TALK`
+    names, whatever its height.
 
     Constructing one validates the table against `ExampleSchema`.
     """
@@ -44,6 +55,18 @@ class Example(BaseModel, extra="forbid"):
     STATION : ClassVar[str] = "NWLON_8413320"
     """
     The Bar Harbor gauge, whose pass the methods page opens on.
+    """
+
+    TALK: ClassVar[dict[str, object]] = {
+        "cycle_number" : 11,
+        "pass_number"  : 520,
+        KEY            : STATION
+    }
+    """
+    The gauge, the cycle, and the number of the pass the presentation under
+    `docs/classroom/presentations/1.0/` narrates, which `docs:render` writes
+    on its own as `talk.json`, its distance to the coast read from the Level
+    2 file's `distance_to_coast` as the presentation measured it.
     """
 
     samples: ExampleFrame
@@ -82,10 +105,10 @@ class Example(BaseModel, extra="forbid"):
     @classmethod
     def computed(cls, catalog: Catalog | None = None) -> Self:
         """
-        Copies each gauge's pass out of the Level 2 Unsmoothed samples of
-        the samples table, kept around the gauges `catalog` holds, or the
-        catalog the package ships, reading each height and its quality band
-        as the default settings read them.
+        Copies each gauge's pass and the pass `TALK` names out of the Level
+        2 Unsmoothed samples of the samples table, kept around the gauges
+        `catalog` holds, or the catalog the package ships, reading each
+        height and its quality band as the default settings read them.
 
         Returns:
             The example, holding no row where the fetch kept no pass giving
@@ -133,7 +156,7 @@ class Example(BaseModel, extra="forbid"):
             ).filter(
                 table.unsmoothed.rows
             ).join(
-                nearest,
+                concat([nearest, LazyFrame([cls.TALK])], how="diagonal_relaxed"),
                 how = "semi",
                 on  = keys
             ).with_columns(
@@ -159,12 +182,21 @@ class Example(BaseModel, extra="forbid"):
         """
         return files("tidemark.sources.swot") / "tables" / "example.parquet"
 
-    def document(self, catalog: Catalog, station: str) -> dict[str, object]:
+    def document(
+        self,
+        catalog : Catalog,
+        station : str,
+        pinned  : bool = False
+    ) -> dict[str, object]:
         """
         Gathers the samples the example holds at the gauge keyed `station`
-        the way the methods page's widget reads them, as `drawn` reads them,
-        leaving out each one the surface map classifies as land, which the
-        widget never draws.
+        the way the methods page's widget reads them, as `drawn` reads
+        them, leaving out each one the surface map classifies as land,
+        which the widget never draws. The pass is the one `TALK` names where
+        `pinned` is set, each sample's distance to the coast then read from
+        the Level 2 file's `distance_to_coast` in place of the distance to
+        the OpenStreetMap coastline, and the gauge's other pass otherwise,
+        unless `TALK` names the gauge's only pass.
 
         Each sample sits east and north of the gauge in meters, measured
         along and across true north as `Position.track_offsets` splits the
@@ -185,7 +217,10 @@ class Example(BaseModel, extra="forbid"):
         """
         config = PipelineConfig()
         gauge  = catalog.stations.filter(col(KEY) == station).row(0, named=True)
-        kept   = self.samples.filter(col(KEY) == station).with_columns(
+        talk   = all_horizontal(col(name) == value for name, value in self.TALK.items())
+        kept   = self.samples.filter(col(KEY) == station).filter(
+            talk if pinned else ~talk | talk.all()
+        ).with_columns(
             line = col("time").rank("dense").cast(Int64) - 1
         ).filter(
             col("ancillary_surface_classification_flag") != Surface.LAND
@@ -228,7 +263,9 @@ class Example(BaseModel, extra="forbid"):
             },
 
             "samples": {
-                "coast"    : kept["coastline_distance"].round(1).to_list(),
+                "coast"    : kept[
+                    "distance_to_coast" if pinned else "coastline_distance"
+                ].round(1).to_list(),
                 "cross"    : kept["cross_track_distance"].round(1).to_list(),
                 "distance" : kept["distance"].round(1).to_list(),
                 "east"     : east.round(1).tolist(),

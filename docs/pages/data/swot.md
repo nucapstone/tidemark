@@ -179,6 +179,7 @@ The package ships the samples of each pass [Reducing a Pass](../methods/heights.
 | `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
 | `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
 | `distance` | *The distance in meters of the sample from the gauge* |
+| `distance_to_coast` | *The distance in meters along the surface to the nearest coast the Level 2 file gives, negative on the land side* |
 | `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
 | `latitude` | *Where the sample sits in degrees north* |
 | `longitude` | *Where the sample sits in degrees east, from -180 to 180* |

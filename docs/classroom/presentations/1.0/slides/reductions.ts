@@ -4,7 +4,8 @@
  * heights widget keeps too.
  */
 import { PACE }  from '../../../../.vitepress/lib/shared/heights/pace.ts'
-import * as pass from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import type * as pass from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import { NARRATED }     from '../talk/pass.ts'
 
 /**
  * One beat's reduction of the pass: its settings, the samples within reach,
@@ -35,16 +36,16 @@ const PLAN = [
 ] as const satisfies readonly State['step'][]
 
 /**
- * Each beat's reduction, as `pass.reductionOf` holds it for the beat's
+ * Each beat's reduction, as `NARRATED.reductionOf` holds it for the beat's
  * settings, and the moment each sample a beat takes away goes: as the closing
  * reach ring passes it, as a front runs out from the gauge for the shore's
  * kilometer, or in turn from the median's far tails, all on one even ease.
  */
 export function states(): State[] {
   const made = PLAN.map(step => {
-    const settings = { ...pass.DEFAULTS, ...step, surfaces: [...pass.DEFAULTS.surfaces] }
-    const chosen   = pass.selected(settings)
-    const red      = pass.reductionOf(settings)
+    const settings = { ...NARRATED.defaults, ...step, surfaces: [...NARRATED.defaults.surfaces] }
+    const chosen   = NARRATED.selected(settings)
+    const red      = NARRATED.reductionOf(settings)
     return {
       kept   : new Set(chosen.usable.filter((_, k) => red.kept[k])),
       red,

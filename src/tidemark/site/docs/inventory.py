@@ -152,6 +152,17 @@ class Outputs(RootModel[list[Output]]):
                 for station in example().stations
             ),
             Document.json(
+                command = "excerpt",
+                name    = "talk",
+                page    = RENDERED / "talk.json",
+                tables  = (Example.destination(),),
+                value   = lambda: example().document(
+                    catalog(),
+                    Example.STATION,
+                    pinned = True
+                )
+            ),
+            Document.json(
                 name  = "faces",
                 page  = RENDERED / "faces.json",
                 value = lambda: identity.faces.model_dump(mode="json")

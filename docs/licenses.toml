@@ -151,6 +151,7 @@ assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "docs/.vitepress/lib/rendered/pass-*.json",
+    "docs/.vitepress/lib/rendered/talk.json",
     "src/tidemark/sources/swot/licenses/ODbL.txt",
     "src/tidemark/sources/swot/tables/example.parquet"
 ]
@@ -291,6 +292,7 @@ files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "docs/.vitepress/lib/rendered/pass-*.json",
     "docs/.vitepress/lib/rendered/schedule.json",
+    "docs/.vitepress/lib/rendered/talk.json",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -418,6 +420,7 @@ assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "docs/.vitepress/lib/rendered/pass-*.json",
+    "docs/.vitepress/lib/rendered/talk.json",
     "src/tidemark/sources/swot/tables/example.parquet"
 ]
 license        = "ODbL-1.0"
