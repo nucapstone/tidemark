@@ -1,0 +1,154 @@
+/* The motions the posters of the Data overview's Credits play while a reader holds a source or a
+   poster, each running once over the poster's one duration from rest back to rest, so a hold let go
+   ends its run where it started. The gauge's three waves drift one length apart, the craft crosses
+   the poster and comes back in from the far side, the struck disk sends a ring out as its datum's
+   dashes step one place, the gulf's depth steps swell one after another, the tide's line draws
+   itself in again as the arrows down from it shrink and grow back, and the folded map's outer panels
+   slide in over the middle ones and out again. */
+/* How far the tip of an arrow of the Datums poster rises toward the tide's line as the arrow
+   shrinks. */
+@property --tm-poster-rise {
+  syntax   : '*';
+  inherits : true;
+}
+
+@theme {
+  --animate-poster-b1         : poster-b1 var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-b2         : poster-b2 var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-b3         : poster-b3 var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-center     : poster-center var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-center-arm : poster-center-arm var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-center-tip : poster-center-tip var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-dash       : poster-dash var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-fold-in    : poster-fold-in var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-fold-out   : poster-fold-out var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-pass       : poster-pass var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-ring       : poster-ring var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-side       : poster-side var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-side-arm   : poster-side-arm var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-side-tip   : poster-side-tip var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-trace      : poster-trace var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-w1         : poster-w1 var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-w2         : poster-w2 var(--tm-time-poster) var(--tm-sine) infinite;
+  --animate-poster-w3         : poster-w3 var(--tm-time-poster) var(--tm-sine) infinite;
+
+  @keyframes poster-w1 {
+    to { translate: calc(-1 * var(--tm-space-80)) 0; }
+  }
+
+  @keyframes poster-w2 {
+    to { translate: var(--tm-space-104) 0; }
+  }
+
+  @keyframes poster-w3 {
+    to { translate: calc(-1 * var(--tm-space-128)) 0; }
+  }
+
+  @keyframes poster-pass {
+    49.9% { translate: var(--tm-space-368) 0; }
+    50%   { translate: calc(-1 * var(--tm-space-368)) 0; }
+  }
+
+  @keyframes poster-ring {
+    0% {
+      opacity : 0;
+      scale   : var(--tm-scale-94);
+    }
+
+    25% { opacity: var(--tm-opacity-100); }
+
+    100% {
+      opacity : 0;
+      scale   : var(--tm-scale-140);
+    }
+  }
+
+  @keyframes poster-dash {
+    to { translate: var(--tm-space-44) 0; }
+  }
+
+  @keyframes poster-b1 {
+    20% { stroke-width: var(--tm-space-30); }
+    45% { stroke-width: var(--tm-space-16); }
+  }
+
+  @keyframes poster-b2 {
+    15%, 60% { stroke-width: var(--tm-space-36); }
+    35%      { stroke-width: var(--tm-space-52); }
+  }
+
+  @keyframes poster-b3 {
+    30%, 75% { stroke-width: var(--tm-space-58); }
+    50%      { stroke-width: var(--tm-space-78); }
+  }
+
+  @keyframes poster-trace {
+    10% {
+      clip-path : inset(0 0 0 0) stroke-box;
+      opacity   : 0;
+    }
+
+    10.1% {
+      clip-path : inset(0 100% 0 0) stroke-box;
+      opacity   : var(--tm-opacity-100);
+    }
+
+    35%, 100% { clip-path: inset(0 0 0 0) stroke-box; }
+  }
+
+  @keyframes poster-side {
+    10%, 35% { scale: var(--tm-scale-100) var(--tm-scale-45); }
+    60%      { scale: var(--tm-scale-100); }
+  }
+
+  @keyframes poster-side-tip {
+    10%, 35% { translate: 0 calc(-1 * var(--tm-poster-rise)); }
+    60%      { translate: 0 0; }
+  }
+
+  @keyframes poster-side-arm {
+    10%, 35% { opacity: var(--tm-opacity-70); }
+    60%      { opacity: var(--tm-opacity-100); }
+  }
+
+  @keyframes poster-center {
+    10%, 60% { scale: var(--tm-scale-100) var(--tm-scale-45); }
+    85%      { scale: var(--tm-scale-100); }
+  }
+
+  @keyframes poster-center-tip {
+    10%, 60% { translate: 0 calc(-1 * var(--tm-poster-rise)); }
+    85%      { translate: 0 0; }
+  }
+
+  @keyframes poster-center-arm {
+    10%, 60% { opacity: var(--tm-opacity-70); }
+    85%      { opacity: var(--tm-opacity-100); }
+  }
+
+  @keyframes poster-fold-in {
+    25%, 45% { translate: var(--tm-space-68) 0; }
+  }
+
+  @keyframes poster-fold-out {
+    35%, 55% { translate: calc(-1 * var(--tm-space-68)) 0; }
+  }
+}
+
+/* The wall of the Credits, two kinds abreast, each pair of lists over its pair of posters with the
+   posters meeting in the middle, and on a phone each list taking the whole width above the posters. */
+@utility credits-wall {
+  --tm-poster           : min(100%, var(--tm-space-160));
+  grid-template-areas   : 'l0 l1' 'p0 p1' 'l2 l3' 'p2 p3' 'l4 l5' 'p4 p5';
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+
+  @container (width < 30rem) {
+    --tm-poster         : 100%;
+    grid-template-areas : 'l0 l0' 'l1 l1' 'p0 p1' 'l2 l2' 'l3 l3' 'p2 p3' 'l4 l4' 'l5 l5' 'p4 p5';
+  }
+}
+
+/* A poster as wide as the wall sets it. */
+@utility credits-poster {
+  width : var(--tm-poster);
+}

@@ -16,27 +16,27 @@ const CLIP = 'tm-reel-plate'
 const NAMED = namedUnder('tm-reel')
 
 /**
- * The plate as a reel draws it through `framing`, kept inside its own box, every
- * level of the terrain the ruler's playhead shows traced once for every frame to
- * name.
+ * The plate as a reel draws it through `framing`, kept inside the reel's box
+ * `down` pixels tall, so its tinted depths and heights reach the reel's foot
+ * beneath the ruler, every level of the terrain the ruler's playhead shows
+ * traced once for every frame to name.
  */
 export class Plated {
   readonly #framing : Framing
+  readonly #kept    : string
   readonly #levels  : string
-  readonly #plate   : Plate
 
-  constructor(plate: Plate, framing: Framing, spec: Settling) {
+  constructor(plate: Plate, framing: Framing, spec: Settling, down: number) {
+    const box     = { height: svg.fmt(down / framing.scale), width: plate.width }
     this.#framing = framing
+    this.#kept    = svg.el('clipPath', { id: CLIP }, [svg.el('rect', box)])
     this.#levels  = traced(spec.ruler.playhead.terrain, plate, NAMED.terrain)
-    this.#plate   = plate
   }
 
   /**
    * The plate at the moment `frame` holds.
    */
   at(frame: Frame): string {
-    const { height, width } = this.#plate
-    const kept              = svg.el('clipPath', { id: CLIP }, [svg.el('rect', { height, width })])
-    return this.#framing.scaled(frame.drawn(NAMED, [kept, this.#levels], { 'clip-path': `url(#${CLIP})` }))
+    return this.#framing.scaled(frame.drawn(NAMED, [this.#kept, this.#levels], { 'clip-path': `url(#${CLIP})` }))
   }
 }

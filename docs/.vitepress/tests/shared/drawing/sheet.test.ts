@@ -166,4 +166,12 @@ describe('a sheet a rasterizer reads', () => {
     expect([...attributes, style!.tag])
       .toStrictEqual(['tr', String(drawn.box[2]), String(drawn.box[3]), drawn.label, 'style'])
   })
+
+  it.each([
+    { step: 0, written: '0' },
+    { step: 55, written: '0.55' }
+  ])('writes the declared opacity step $step as the number $written, since resvg reads no custom property', ({ step, written }) => {
+    const marked = { ...drawn, marks: [`<circle fill-opacity="${paint.opacityOf(step / 100)}"/>`] }
+    expect(rastered(marked, sheet)).toContain(`fill-opacity="${written}"`)
+  })
 })

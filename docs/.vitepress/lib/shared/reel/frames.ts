@@ -1,6 +1,6 @@
 import * as svg from '@tidemark/kit/drawing'
 
-import { type Drawing, of }        from '../drawing/paint.ts'
+import type { Drawing }           from '../drawing/paint.ts'
 import { Cycle }                   from '../front/cycle/cycle.ts'
 import { Network }                 from '../front/cycle/network.ts'
 import { SETTLING, type Settling } from '../front/cycle/schemas.ts'
@@ -30,28 +30,6 @@ export class Framing {
   constructor(across: number, down: number, width = REELING.width) {
     this.scale = width / across
     this.box   = [0, 0, width, Math.round(down * this.scale)]
-  }
-
-  /**
-   * Lays a frame on the reel's ground, a sheet of paper filling its box and
-   * carrying the faint edge the drawings' paper takes, so the frame reads as
-   * one card on either of GitHub's grounds.
-   *
-   * Args:
-   *   label : What the frame shows, which a reader hears in place of it.
-   *   marks : What stands on the ground.
-   *   box   : The frame's box in the pixels of the reel.
-   */
-  grounded(label: string, marks: readonly string[], box: svg.Box): Drawing {
-    const [, , across, down] = box
-    const paper              = svg.el('rect', {
-      class  : of('paper'),
-      height : down - 1,
-      width  : across - 1,
-      x      : 0.5,
-      y      : 0.5
-    })
-    return { box, label, marks: [paper, ...marks] }
   }
 
   /**

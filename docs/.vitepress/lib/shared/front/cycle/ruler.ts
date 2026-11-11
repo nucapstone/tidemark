@@ -177,9 +177,9 @@ export class Ruler {
    * How lit a pass's pin stands, from set back at 0 to lit fully at 1: lit
    * where it covers the place a reader points at and set back where it does
    * not, set back before its pass flies and lighting over the `lit.rise` days
-   * before it does, fading to a steady light after and set back again as the
-   * cycle's close reaches the day it flew, or at one level while nothing
-   * moves.
+   * before it does, or set back until it flies where `lit.rise` is zero,
+   * fading to a steady light after and set back again as the cycle's close
+   * reaches the day it flew, or at one level while nothing moves.
    */
   #lit(flight: Flight, { cycle, pointed }: Moment): number {
     const { fades, flown, rest, rise, waiting } = this.#spec.lit

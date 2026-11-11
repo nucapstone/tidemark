@@ -234,6 +234,7 @@ files          = [
     "docs/pages/figures/network_map.svg",
     "src/tidemark/sources/gauges/tables/stations.parquet"
 ]
+kind           = "Gauges"
 name           = "NOAA CO-OPS"
 producer       = "The data are NOAA's, produced by the National Ocean Service's Center for Operational Oceanographic Products and Services (CO-OPS)."
 provides       = "Gauge water levels"
@@ -255,6 +256,7 @@ files          = [
     "docs/pages/figures/network_map.svg",
     "src/tidemark/sources/gauges/tables/stations.parquet"
 ]
+kind           = "Gauges"
 name           = "USGS Water Data API"
 producer       = "The data are produced by the U.S. Geological Survey (USGS), whose provisional data statement at <https://waterdata.usgs.gov/provisional-data-statement/> opens: \"This information is preliminary or provisional and is subject to revision.\""
 provides       = "Gauge water levels"
@@ -276,6 +278,7 @@ files          = [
     "docs/pages/figures/network_map.svg",
     "src/tidemark/sources/gauges/tables/stations.parquet"
 ]
+kind           = "Gauges"
 name           = "NERACOOS ERDDAP"
 producer       = "Each dataset names the Gulf of Maine Research Institute (GMRI) or Brown University as its institution and declares the license quoted below on its own page, as the Bath gauge's dataset does, and NERACOOS serves them through its ERDDAP."
 provides       = "Gauge water levels"
@@ -304,6 +307,7 @@ files          = [
     "src/tidemark/sources/swot/tables/looks.parquet",
     "src/tidemark/sources/swot/manifests/parts.json"
 ]
+kind           = "Satellites"
 name           = "SWOT Level 2 at PO.DAAC"
 producer       = "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through NASA's Physical Oceanography Distributed Active Archive Center (PO.DAAC)."
 provides       = "Satellite heights"
@@ -318,6 +322,7 @@ terms          = "https://www.earthdata.nasa.gov/earth-observation-data/data-use
 acknowledgment = "\"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project.\" CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>."
 assets         = ["site.tar", "swot-l3-unsmoothed.tar.zst"]
 modified       = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part. `correction` sums `mss`, `ocean_tide`, `dac`, and `internal_tide`. `height` adds `ssha_unfiltered` to `correction`. `gauge_distance` holds each sample's distance to the nearest gauge. `coastline_distance` holds each sample's distance to the OpenStreetMap coastline. It also adds global attributes naming these modifications, the producer, the license, and the digest of that coastline."
+kind           = "Satellites"
 name           = "SWOT Level 3 at AVISO"
 producer       = "The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark."
 provides       = "Satellite heights"
@@ -331,6 +336,7 @@ terms          = "https://www.aviso.altimetry.fr/fileadmin/documents/data/Licens
 [sources.ngs2026]
 assets         = ["catalog.tar.zst", "site.tar"]
 files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/sources/gauges/tables/stations.parquet"]
+kind           = "Survey Marks"
 name           = "NGS Data Explorer"
 producer       = "NOAA's National Geodetic Survey serves each survey mark's datasheet through its Data Explorer API."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -340,6 +346,7 @@ terms          = "https://www.usa.gov/government-copyright"
 
 [sources.ngs2019]
 assets         = ["geoid.tar.zst"]
+kind           = "Datums"
 name           = "GEOID18 at PROJ's CDN"
 producer       = "GEOID18 is produced by NOAA's National Geodetic Survey (NGS), which publishes it at <https://geodesy.noaa.gov/GEOID/GEOID18/>, and the PROJ project serves it converted to GeoTIFF."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -352,6 +359,7 @@ terms          = "https://cdn.proj.org/us_noaa_README.txt"
 acknowledgment = "The conversions between vertical datums obtained through the use of original VDatum originate with NOAA/NOS."
 assets         = ["catalog.tar.zst", "site.tar"]
 files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/sources/gauges/tables/stations.parquet"]
+kind           = "Datums"
 name           = "VDatum"
 producer       = "NOAA's National Ocean Service publishes VDatum, whose web service gives each conversion beside its uncertainty."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -360,6 +368,7 @@ short          = "VDatum"
 terms          = "https://www.usa.gov/government-copyright"
 
 [sources.ngs2025]
+kind           = "Datums"
 name           = "NGS's HTDP"
 producer       = "NOAA's National Geodetic Survey publishes the tool and the velocity model it moves a position through, which the heights page compares against without shipping any of its output."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -369,6 +378,7 @@ terms          = "https://www.usa.gov/government-copyright"
 
 [sources.blewitt2018]
 assets         = ["gnss.tar.zst"]
+kind           = "Survey Marks"
 name           = "Nevada Geodetic Laboratory"
 producer       = "The table is produced by the Nevada Geodetic Laboratory (NGL) at the University of Nevada, Reno, from the GNSS stations whose data it processes."
 provides       = "Datums, survey marks, and GNSS stations"
@@ -388,6 +398,7 @@ files          = [
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg"
 ]
+kind           = "Coastlines"
 name           = "U.S. Census Bureau's cartographic boundary files"
 producer       = "The U.S. Census Bureau publishes the states' boundaries, simplified for display at 1:500,000 and clipped to the shoreline."
 provides       = "Maps and relief"
@@ -404,6 +415,7 @@ files          = [
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg"
 ]
+kind           = "Coastlines"
 name           = "Statistics Canada's cartographic boundary file"
 producer       = "Statistics Canada publishes the provinces' boundaries as of the census's geographic reference date."
 provides       = "Maps and relief"
@@ -424,6 +436,7 @@ files          = [
     "src/tidemark/sources/swot/tables/example.parquet"
 ]
 license        = "ODbL-1.0"
+kind           = "Coastlines"
 name           = "OpenStreetMap coastline"
 producer       = "The coastline is derived by osmdata.openstreetmap.de, through osmcoastline, from the ways OpenStreetMap's contributors tag `natural=coastline`."
 provides       = "Maps and relief"
@@ -439,6 +452,7 @@ terms          = "https://www.openstreetmap.org/copyright"
 acknowledgment = "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain."
 assets         = ["site.tar"]
 files          = ["docs/.vitepress/lib/data/land.json"]
+kind           = "Coastlines"
 name           = "Natural Earth"
 producer       = "Natural Earth publishes the land, the minor islands, and the lakes the site's cards draw beyond the Gulf of Maine."
 provides       = "Maps and relief"
@@ -453,6 +467,7 @@ terms          = "https://www.naturalearthdata.com/about/terms-of-use/"
 acknowledgment = "Amante, C. and B.W. Eakins, 2009. ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24. National Geophysical Data Center, NOAA. doi:10.7289/V5C8276M."
 assets         = ["site.tar"]
 files          = ["docs/.vitepress/lib/data/depths.json"]
+kind           = "Seafloor"
 name           = "NOAA's ETOPO1"
 producer       = "NOAA's National Geophysical Data Center produced the model, which its National Centers for Environmental Information publish."
 provides       = "Maps and relief"
@@ -470,6 +485,7 @@ files          = [
     "docs/public/terrain/soundings.svg"
 ]
 license        = "CC-BY-4.0"
+kind           = "Seafloor"
 name           = "GMRT"
 producer       = "The Global Multi-Resolution Topography Synthesis is hosted at the Lamont-Doherty Earth Observatory of Columbia University."
 provides       = "Maps and relief"

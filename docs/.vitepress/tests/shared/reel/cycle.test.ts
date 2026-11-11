@@ -3,18 +3,25 @@ import fs from 'node:fs'
 import sharp                    from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import { SOUNDINGS }       from '../../../lib/shared/front/aloft/terrain.ts'
-import { PALETTE }         from '../../../lib/shared/identity/palette.ts'
-import { Reel }            from '../../../lib/shared/reel/reel.ts'
-import { REELING }         from '../../../lib/shared/reel/schemas.ts'
-import * as markup         from '../../common/harness/markup.ts'
-import { FRAMES, sheetOf } from '../../common/reel/frames.ts'
+import { opacityOf }               from '../../../lib/shared/drawing/paint.ts'
+import { SOUNDINGS }               from '../../../lib/shared/front/aloft/terrain.ts'
+import { PALETTE }                 from '../../../lib/shared/identity/palette.ts'
+import { Reel }                    from '../../../lib/shared/reel/reel.ts'
+import { REELING }                 from '../../../lib/shared/reel/schemas.ts'
+import * as markup                 from '../../common/harness/markup.ts'
+import { FRAMES, GROUND, sheetOf } from '../../common/reel/frames.ts'
 
 const DRAWN = FRAMES.map(frame => frame.marks.join(''))
 /**
  * A frame with a pass's light standing on the water.
  */
 const LIT   = DRAWN.find(marks => marks.includes('tr-cycle-glow'))!
+
+/**
+ * The fill each pin in `marks` takes, in the order the frame draws them.
+ */
+const fillsOf = (marks: string): string[] =>
+  [...marks.matchAll(/class="tr-cycle-pin" fill-opacity="(?<fill>[^"]+)"/gu)].map(({ groups }) => groups!.fill!)
 
 describe('the file the README embeds', () => {
   it('stands committed as one loop of the lap a reel plays, at its width and inside its budget', async () => {
@@ -54,11 +61,42 @@ describe('the lines the reel runs', () => {
 })
 
 describe('the box the plate stands in', () => {
-  it('keeps the plate’s layers inside its own box, clear of the ruler beneath it', () => {
-    const held   = markup.elementsIn(DRAWN[0]!)
-    const layers = markup.carrying(held, 'class', 'tr-terrain')
-    const kept   = String(markup.attributeOf(layers.node, 'clip-path'))
-    expect(markup.carrying(held, 'id', kept.slice('url(#'.length, -1)).node.tag).toBe('clipPath')
+  it('keeps the plate’s layers inside the reel’s whole box, reaching its foot beneath the ruler', () => {
+    const held    = markup.elementsIn(DRAWN[0]!)
+    const layers  = markup.carrying(held, 'class', 'tr-terrain')
+    const kept    = String(markup.attributeOf(layers.node, 'clip-path')).slice('url(#'.length, -1)
+    const at      = held.findIndex(({ node }) => markup.attributeOf(node, 'id') === kept)
+    const [scale] = /scale\((?<scale>[\d.]+)\)/u.exec(DRAWN[0]!)!.slice(1).map(Number)
+    const tall    = Number(markup.attributeOf(held[at + 1]!.node, 'height')) * scale!
+    expect([held[at]!.node.tag, Math.round(tall)]).toStrictEqual(['clipPath', FRAMES[0]!.box[3]])
+  })
+})
+
+describe('the band the ruler stands in', () => {
+  it('lays a wash from the plate’s own height to the reel’s foot, over the plate and beneath the ruler', () => {
+    const band = /<rect class="tr-reel-band" height="(?<height>[\d.]+)" width="(?<width>\d+)" y="(?<y>[\d.]+)"/u
+      .exec(DRAWN[0]!)!.groups!
+    expect([Number(band.y) + Number(band.height), Number(band.width),
+      DRAWN[0]!.indexOf('tr-reel-band') < DRAWN[0]!.indexOf('tr-cycle-axis')])
+      .toStrictEqual([FRAMES[0]!.box[3], REELING.width, true])
+  })
+
+  it('washes the band in the reel’s ground, which the plate shows through', async () => {
+    const rule = /\.tr-reel-band\s*\{\s*fill:\s*(?<fill>#[0-9a-f]+);\s*fill-opacity:\s*(?<opacity>[\d.]+);/u
+      .exec(await sheetOf())!.groups!
+    expect(rule.fill).toBe(GROUND)
+    expect(Number(rule.opacity)).toBeGreaterThan(0)
+    expect(Number(rule.opacity)).toBeLessThan(1)
+  })
+})
+
+describe('the pins on the ruler', () => {
+  it('draws each pin hollow until the satellite reaches its pass', () => {
+    expect(new Set(fillsOf(DRAWN[0]!))).toStrictEqual(new Set([opacityOf(0)]))
+  })
+
+  it('fills a pin once the satellite reaches its pass', () => {
+    expect(DRAWN.flatMap(fillsOf).some(fill => fill !== opacityOf(0))).toBe(true)
   })
 })
 

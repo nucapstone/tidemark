@@ -108,8 +108,9 @@ interface Rings {
  * that pin's number stands near, and a number below its pin a further
  * `named.cap` down, so its letters rather than its baseline keep that distance.
  * A pin stands lit at `lit.rest` while nothing moves, at `lit.waiting` before
- * its pass flies, lighting fully over the `lit.rise` days before it does, and
- * at `lit.flown` once it has, plus the rest of the way to fully lit fading by
+ * its pass flies, lighting fully over the `lit.rise` days before it does or
+ * staying there until it flies where `lit.rise` is zero, and at `lit.flown`
+ * once it has, plus the rest of the way to fully lit fading by
  * `lit.fades` a day after it flies, until the cycle's close sets it back to
  * `lit.waiting` as it carries off the rings. As a pass flies, a ring bursts
  * from its pin over `burst.days` days, from `burst.from` across to `burst.from

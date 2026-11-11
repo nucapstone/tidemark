@@ -1,5 +1,13 @@
 import * as svg from '@tidemark/kit/drawing'
-import { type GeoGeometryObjects, type GeoPermissibleObjects, geoBounds, geoMercator, geoPath } from 'd3-geo'
+import {
+  type GeoGeometryObjects,
+  type GeoPermissibleObjects,
+  type GeoStreamWrapper,
+  geoBounds,
+  geoMercator,
+  geoPath,
+  geoTransform
+} from 'd3-geo'
 
 import { closure }                     from '../../common/closure.ts'
 import coastline                       from '../../../data/coastline.json' with { type: 'json' }
@@ -44,6 +52,30 @@ const PLATE = 'tm-coast-plate'
  * The shore as one shape the projection can trace or test a gauge against.
  */
 export const SHORE: GeoGeometryObjects = { coordinates: coastline.map(ring => [ring]), type: 'MultiPolygon' }
+
+/**
+ * A transform passing each ring of the coast on with every point nearer than
+ * `gap` to the last one kept left out, and leaving out a ring that keeps fewer
+ * than three, `gap` counted in the units of the plane the coast is projected
+ * onto.
+ */
+export function thinning(gap: number): GeoStreamWrapper {
+  let kept: svg.Point[] = []
+  return geoTransform({
+    lineEnd() {
+      if (kept.length < 3) return
+      this.stream.lineStart()
+      for (const [x, y] of kept) this.stream.point(x, y)
+      this.stream.lineEnd()
+    },
+    lineStart() {
+      kept = []
+    },
+    point(x, y) {
+      if (kept.length === 0 || svg.distance(kept.at(-1)!, [x, y]) >= gap) kept.push([x, y])
+    }
+  })
+}
 
 /**
  * The sites near enough to cover one another, gathered through every chain of

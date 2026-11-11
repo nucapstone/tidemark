@@ -44,6 +44,11 @@ const StationCatalog = defineAsyncComponent(async () =>
  */
 const CoastMap = defineAsyncComponent(async () => (await import('../../shared/coast-map.tsx')).CoastMap)
 /**
+ * The Credits of the Data overview, loaded only on that page, since it draws
+ * the Gulf of Maine's coast on one of its posters.
+ */
+const Credits = defineAsyncComponent(async () => (await import('../credits/credits.tsx')).Credits)
+/**
  * The figure of a fresh clone, loaded only on the Data overview, since
  * it draws each instrument and wires every kind of data to its services.
  */
@@ -235,6 +240,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   coast           : () => <CoastMap />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
+  credits         : ({ words }) => <Credits>{{ default: words }}</Credits>,
   cycle           : () => <NetworkCycle />,
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
   establish       : () => <loaded.EstablishZ />,

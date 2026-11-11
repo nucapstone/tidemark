@@ -1,9 +1,11 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { clonedOf, withClone } from '../../../lib/config/clone.ts'
+import { clonedOf }            from '../../../lib/config/clone.ts'
+import { creditedOf }          from '../../../lib/config/credits.ts'
 import { frontPage }           from '../../../lib/config/front-page.ts'
 import { buildSidebar }        from '../../../lib/config/navigation.ts'
 import { buildPlates }         from '../../../lib/config/plates.ts'
+import { withPlaced }          from '../../../lib/config/placements.ts'
 import { pagesDir }            from '../../../lib/shared/site/paths.ts'
 
 /**
@@ -22,6 +24,11 @@ export interface Site {
  */
 export const cloned = await clonedOf(import.meta.url, pagesDir(import.meta.url))
 /**
+ * What the Credits of the Data overview read, rendered once as the
+ * configuration renders it.
+ */
+export const credited = await creditedOf(pagesDir(import.meta.url))
+/**
  * The sidebar the configuration builds from the site's own pages.
  */
 export const sidebar = await buildSidebar(pagesDir(import.meta.url))
@@ -31,9 +38,10 @@ export const sidebar = await buildSidebar(pagesDir(import.meta.url))
 export const plates = await buildPlates(sidebar, pagesDir(import.meta.url))
 /**
  * The frontmatter the configuration gives the Data overview, which
- * carries the commands its figure of a fresh clone shows.
+ * carries the commands its figure of a fresh clone shows and what its Credits
+ * read.
  */
-export const overview = withClone({ frontmatter: {}, relativePath: 'data/index.md' }, cloned)!.frontmatter!
+export const overview = withPlaced({ frontmatter: {}, relativePath: 'data/index.md' }, { clone: cloned, credits: credited })!.frontmatter!
 
 export function built(): Site {
   return { frontmatter: frontPage(import.meta.url, plates), sidebar }
