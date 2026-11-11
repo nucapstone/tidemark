@@ -211,12 +211,12 @@ def summarized(
 ) -> DataFrame:
     """
     Summarizes the differences of `frame` for each value of `keys`, from
-    the passes holding at least `min_samples` samples of that value, by
-    the samples and the passes behind them, the median absolute deviation,
-    and the share beyond three of them, the limit past which Lichtman and
-    colleagues counted a gauge difference an outlier once its slope with the
-    water level came out, counted here before any slope comes out, leaving
-    out each value resting on fewer than `min_passes` passes.
+    the passes holding at least `min_samples` samples of that value at one
+    gauge, by the samples and the passes behind them, the median absolute
+    deviation, and the share beyond three of them, the limit past which
+    Lichtman and colleagues counted a gauge difference an outlier once its
+    slope with the water level came out, counted here before any slope comes
+    out, leaving out each value resting on fewer than `min_passes` passes.
 
     Args:
         config : The settings naming the fewest samples and passes.
@@ -228,7 +228,7 @@ def summarized(
 
     return (
         frame.filter(
-            col("difference").len().over(*keys, "cycle_number", "pass_number")
+            col("difference").len().over(*keys, KEY, "cycle_number", "pass_number")
             >= config.min_samples
         )
         .group_by(keys)

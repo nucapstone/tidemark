@@ -236,21 +236,24 @@ def test_summaries_pool_the_good_band_about_its_own_median(
 def test_summarized_leaves_out_thin_passes_and_rows():
     """
     Asserts that a pass holding fewer than `min_samples` samples of a value
-    counts toward nothing, that a value resting on fewer than `min_passes`
-    passes stays out, and that the rest report their samples, passes, median
-    absolute deviation, and share beyond three of them.
+    at one gauge counts toward nothing, however many it holds across the
+    gauges, that a value resting on fewer than `min_passes` passes stays
+    out, and that the rest report their samples, passes, median absolute
+    deviation, and share beyond three of them.
     """
     rows = [
         {
             "band"         : "good",
             "cycle_number" : 1,
             "difference"   : difference,
-            "pass_number"  : number
+            "pass_number"  : number,
+            KEY            : station
         }
-        for number, differences in (
-            (1, [0.0, 0.1, -0.1, 0.0]),
-            (2, [0.0, 0.1, -0.1, 0.9]),
-            (3, [0.5])
+        for number, station, differences in (
+            (1, BATH, [0.0, 0.1, -0.1, 0.0]),
+            (2, BATH, [0.0, 0.1, -0.1, 0.9]),
+            (3, BATH, [0.5]),
+            (3, "NWLON_8418150", [0.5])
         )
         for difference in differences
     ] + [
@@ -258,7 +261,8 @@ def test_summarized_leaves_out_thin_passes_and_rows():
             "band"         : "bad",
             "cycle_number" : 1,
             "difference"   : 0.0,
-            "pass_number"  : 1
+            "pass_number"  : 1,
+            KEY            : BATH
         }
         for _ in range(4)
     ]

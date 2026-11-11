@@ -34,7 +34,7 @@ TERMS       = {
     "product_version"          : "v3.0",
     "quality_flag"             : "good",
     "solid_earth_tide"         : 0.2,
-    "ssh_karin"                : -27.0,
+    "ssh_karin"                : -26.0,
     "ssh_karin_2"              : -27.0,
     "ssh_karin_2_quality"      : "good",
     "ssh_karin_quality"        : "good",
