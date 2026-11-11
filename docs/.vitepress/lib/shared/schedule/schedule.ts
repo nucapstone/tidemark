@@ -89,6 +89,12 @@ export const PASSES: ReadonlyMap<number, Pass> = new Map(shipped.passes.map(one 
 export const RADIUS = shipped.radius
 const SCHEDULED     = new Map(shipped.gauges.map(one => [one.station, one]))
 /**
+ * The distances in meters a window search reads, meaning the reach a fetch
+ * keeps samples within by default, the spacing of the 2 km grid, and the
+ * farthest a sample of a line lies from the track.
+ */
+export const SEARCHED = shipped.search
+/**
  * The distances in meters off the nadir track where each half swath begins and
  * ends, from JPL's `SWOT Science Data Products User Handbook`.
  */

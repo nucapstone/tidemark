@@ -68,6 +68,7 @@ describe('the pass heights widget', () => {
     async () => {
       const widget = mount(PassHeights)
       const before = readOf(widget)[1]
+      await stepped(widget, 'Coast distance', 'Home')
       await stepped(widget, 'Radius', 'Home')
       expect(readOf(widget)[1]).toMatch(/within 1\.00 km$/u)
       const ocean = widget.findAll('[data-switch-root]').find(one => one.text() === 'Open ocean')!

@@ -1303,9 +1303,9 @@ def test_a_part_stating_another_wording_of_the_modifications_is_added_to_again(
 ):
     """
     Asserts that a part whose `history` reads otherwise than the statement
-    `licenses.toml` declares is listed to add to, and takes that statement
-    once added to again, so a tar's parts and its `CREDITS.md` read the
-    same.
+    `docs/licenses.toml` declares is listed to add to, and takes that
+    statement once added to again, so a tar's parts and its `CREDITS.md`
+    read the same.
     """
     subset = AvisoSubset(reach=reach)
     subset.prepare()

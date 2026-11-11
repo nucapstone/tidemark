@@ -301,7 +301,7 @@ class Volume:
             *([f"The worktrees hold the build folders {builds}."] if builds else [])
         ]
 
-        return Verdict(advice=("disk",), details={"disk": " ".join(said)})
+        return Verdict.detailed("disk", " ".join(said))
 
 
 def main():

@@ -33,16 +33,17 @@ def test_a_kept_result_comes_back_as_the_table_it_was():
 
 
 @mark.usefixtures("data")
-def test_a_rerun_reads_every_subset_back_and_the_catalog_again():
+def test_a_rerun_reads_every_subset_back_and_the_shipped_files_again():
     """
-    Asserts that a second run reads the catalog the package ships again and
-    reads back each subset drawn from it, since the catalog reads the same.
+    Asserts that a second run reads the catalog, the ratings, and each
+    gauge's series again and reads back each subset drawn from the catalog,
+    since the catalog reads the same.
     """
     Graph.over(None, steps.__name__).compute()
     graph = Graph.over(None, steps.__name__)
     graph.compute()
 
-    assert set(graph.declared) & set(graph.executed) == {"catalog"}
+    assert set(graph.declared) & set(graph.executed) == {"catalog", "ratings", "series"}
     assert [entry.step for entry in graph.kept] == ["anchors", "stations", "targets"]
 
 
@@ -62,16 +63,17 @@ def test_each_subset_returns_what_its_name_promises():
     )
 
 
-def test_only_the_catalog_is_read_again_on_every_run():
+def test_only_the_shipped_files_and_the_series_are_read_again_on_every_run():
     """
-    Asserts that the catalog alone is computed on every run, since the key
-    a result is kept under covers the package's Python files and no table
-    it ships, whereas each subset is read back while the catalog reads the
-    same.
+    Asserts that the catalog, the ratings, and the snapshot of each gauge's
+    series alone are computed on every run, since the key a result is kept
+    under covers the package's Python files and no file it ships or reads
+    under `data/`, whereas each subset is read back while the catalog reads
+    the same.
     """
     graph = built(steps.__name__)
 
-    assert set(graph.declared) - graph.reused == {"catalog"}
+    assert set(graph.declared) - graph.reused == {"catalog", "ratings", "series"}
 
 
 @mark.usefixtures("data")
@@ -96,13 +98,13 @@ def test_the_catalog_step_reads_the_shipped_table():
     assert_frame_equal(steps.catalog().stations, Catalog.shipped().stations)
 
 
-def test_the_module_declares_the_catalog_and_its_subsets():
+def test_the_module_declares_the_catalog_its_subsets_the_ratings_and_the_series():
     """
-    Asserts that the module declares the catalog and the three subsets drawn
-    from it.
+    Asserts that the module declares the catalog, the three subsets drawn
+    from it, the lab's ratings, and the snapshot of each gauge's series.
     """
     assert set(built(steps.__name__).declared) == {
-        "anchors", "catalog", "stations", "targets"
+        "anchors", "catalog", "ratings", "series", "stations", "targets"
     }
 
 

@@ -28,7 +28,7 @@ describe('slide 6’s reductions', () => {
     expect(new Set(made.map(state => state.red)).size).toBe(steps.size)
   })
 
-  it('reads on its second beat the reduction `pass.reductionOf` holds for the defaults', () => {
-    expect(states()[1]!.red).toBe(pass.reductionOf(pass.DEFAULTS))
+  it('reads on its second beat the reduction `pass.reductionOf` holds for the defaults with no coast filter', () => {
+    expect(states()[1]!.red).toBe(pass.reductionOf({ ...pass.DEFAULTS, coast: 0 }))
   })
 })

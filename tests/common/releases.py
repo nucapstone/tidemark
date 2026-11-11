@@ -25,7 +25,7 @@ from shutil import copyfile
 
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.site.citations.schemas   import Bibliography
-from tidemark.sources.storage.releases import Credit, Pack, Release
+from tidemark.sources.storage.releases import Credit, Milestone, Pack, Release
 from tidemark.sources.storage.store    import Store
 
 CREDIT = Credit(cut="This tar holds what a test packed.")
@@ -120,11 +120,7 @@ class Releasing:
                 )
             )
         process.register(
-            [
-                "gh", "api",
-                f"repos/{Release.repository()}/milestones",
-                "--paginate", "--slurp"
-            ],
+            ["gh", *Milestone.listing()],
             occurrences = len(Pack),
             returncode  = int(opened is None),
             stderr = "error connecting to api.github.com" if opened is None else "",

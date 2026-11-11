@@ -1,0 +1,164 @@
+[[ratings]]
+station = "NWLON_8410140"
+tier    = "high"
+reason  = "A NOAA station, which the lab assumes good"
+
+[[ratings]]
+station = "NWLON_8411060"
+tier    = "high"
+reason  = "A NOAA station, which the lab assumes good"
+
+[[ratings]]
+station = "NWLON_8413320"
+tier    = "high"
+reason  = "A NOAA station, which the lab assumes good"
+
+[[ratings]]
+station = "NWLON_8418150"
+tier    = "high"
+reason  = "A NOAA station, which the lab assumes good"
+
+[[ratings]]
+station = "8419317"
+tier    = "high"
+reason  = "A NOAA station, which the lab assumes good"
+
+[[ratings]]
+station = "NWLON_8419870"
+tier    = "high"
+reason  = "A NOAA station, which the lab assumes good"
+
+[[ratings]]
+station = "Greenstream_tide_ME_BKS"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Greenstream_tide_ME_BRB"
+tier    = "dropped"
+reason  = "Sits too far up its river"
+survey  = "network"
+
+[[ratings]]
+station = "Greenstream_tide_ME_BWD"
+tier    = "dropped"
+reason  = "Sits too far up its river"
+
+[[ratings]]
+station = "Greenstream_tide_ME_FPP"
+tier    = "high"
+reason  = "Surveyed from a base station on a benchmark"
+survey  = "benchmark"
+
+[[ratings]]
+station = "Greenstream_tide_ME_RKL"
+tier    = "high"
+reason  = "Surveyed from a base station on a benchmark"
+survey  = "benchmark"
+
+[[ratings]]
+station = "Hohonu_tide_Bath_ME"
+tier    = "lower"
+reason  = "Surveyed with a lower grade technique"
+
+[[ratings]]
+station = "Hohonu_tide_Boothbay_Harbor_ME"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Cape_Neddick_River_York_ME"
+tier    = "lower"
+reason  = "Surveyed with a lower grade technique"
+
+[[ratings]]
+station = "Hohonu_tide_Chebague_Island_ME"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_East_Boothbay_ME"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Fore_River_Portland_ME"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_GMRI_Pier_Portland_ME"
+tier    = "dropped"
+reason  = "Not trusted by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Jordans_Pier_ME"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Kennebunkport_ME_KBT"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_ME_JON"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Machias_radar"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Machias_ultrasonic"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Port_Clyde_ME"
+tier    = "high"
+reason  = "Rated high quality by the lab"
+
+[[ratings]]
+station = "Hohonu_tide_Scarborough_ME"
+tier    = "dropped"
+reason  = "Has had data quality issues"
+
+[[ratings]]
+station = "Hohonu_tide_Stonington_Harbor_ME"
+tier    = "lower"
+reason  = "Surveyed through a real-time network"
+survey  = "network"
+
+[[ratings]]
+station = "USGS_tide_Augusta_ME"
+tier    = "dropped"
+reason  = "Sits inland on the Kennebec"
+
+[[ratings]]
+station = "USGS_tide_Gardiner_ME"
+tier    = "dropped"
+reason  = "Sits inland on the Kennebec"
+
+[[ratings]]
+station = "USGS_tide_Hallowell_ME"
+tier    = "dropped"
+reason  = "Sits inland on the Kennebec"
+
+[[ratings]]
+station = "USGS_tide_Saco_ME"
+tier    = "high"
+reason  = "The USGS anchor at Camp Ellis, which the lab keeps"
+
+[[ratings]]
+station = "brown_tide_ME_RLB"
+tier    = "pending"
+reason  = "Not yet rated by the lab"
+
+[[ratings]]
+station = "brown_tide_ME_RPL"
+tier    = "lower"
+reason  = "Likely surveyed through a real-time network, which the lab has not confirmed"
+survey  = "network"

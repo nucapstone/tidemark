@@ -4,54 +4,16 @@ reports under `--check`, the published release it declines to record, and
 the status each mode exits with.
 """
 
-from collections.abc    import Callable
-from common.cli         import invoke
+from common.cli         import Rebuilding, invoke
 from common.releases    import Releasing
 from importlib.metadata import version
 from pathlib            import Path
 from pytest             import MonkeyPatch, fixture, mark, param
 
-from tidemark.analysis.pipeline.graph import Graph
-from tidemark.site.identity.terminal  import relative
-from tidemark.sources.storage.store   import Fingerprint
-from tidemark.sources.swot.origins    import Origins
-from tidemark.sources.swot.schedule   import Schedule
-
-type Rebuilding = Callable[[Schedule], list[Origins | None]]
-
-
-@fixture
-def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
-    """
-    Hands a test the means to pose what a rebuild would compute, without
-    reading a fetched pass.
-
-    Returns:
-        A function pointing `Schedule.computed` at the schedule it is given,
-        read back whole, as a graph whose cache keeps every table reads it,
-        and handing back the list each rebuild's record lands in.
-    """
-    def point(live: Schedule) -> list[Origins | None]:
-        """
-        Points `Schedule.computed` at `live`, through a graph that computed
-        no step.
-
-        Returns:
-            The record each rebuild was handed, as the rebuilds run.
-        """
-        handed = []
-        monkeypatch.setattr(
-            Schedule,
-            "computed",
-            classmethod(
-                lambda cls, graph=None, recorded=None: handed.append(recorded) or live
-            )
-        )
-        monkeypatch.setattr(Graph, "executed", property(lambda self: []))
-
-        return handed
-
-    return point
+from tidemark.site.identity.terminal import relative
+from tidemark.sources.storage.store  import Fingerprint
+from tidemark.sources.swot.origins   import Origins
+from tidemark.sources.swot.schedule  import Schedule
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])

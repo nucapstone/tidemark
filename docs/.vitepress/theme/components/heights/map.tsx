@@ -4,6 +4,7 @@ import { type VNode } from 'vue'
 import * as pass              from '../../../lib/shared/heights/pass.ts'
 import type { Stage }         from '../../../lib/shared/heights/pace.ts'
 import { HEIGHTS }            from '../../../lib/shared/heights/schemas.ts'
+import { LOOK }               from '../../shared/drawn.tsx'
 import { delayed }            from './bins.tsx'
 import { type Frame, mapped } from './frame.ts'
 import { PARTS }              from './parts.ts'
@@ -56,9 +57,9 @@ export function disc(
     <path class={PARTS.edge()} clip-path='url(#tm-pass-sea)' d={svg.trail([from!, to!])} />,
     <circle class={PARTS.ring()} cx={svg.fmt(cx)} cy={svg.fmt(cy)} r={svg.fmt(reach / pass.PASS.radius * r)} />,
     <circle class={PARTS.gauge()} cx={svg.fmt(cx)} cy={svg.fmt(cy)} r={HEIGHTS.figure.gauge} />,
-    <text class={PARTS.label()} text-anchor='middle' x={svg.fmt(cx)} y={svg.fmt(cy - r - 14)}>N</text>,
+    <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(cx)} y={svg.fmt(cy - r - 14)}>N</text>,
     <path class={PARTS.bar()} d={svg.level(cy + r + 30, cx - r, cx - r + bar)} />,
-    <text class={PARTS.label()} x={svg.fmt(cx - r + bar + 8)} y={svg.fmt(cy + r + 34)}>
+    <text class={LOOK.label()} x={svg.fmt(cx - r + bar + 8)} y={svg.fmt(cy + r + 34)}>
       {`${HEIGHTS.figure.bar / 1000} km`}
     </text>
   ]

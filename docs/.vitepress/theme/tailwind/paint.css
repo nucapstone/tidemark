@@ -689,8 +689,9 @@
    removed the gauge, and under the pointer, the focus, or while its card is up the seat fills with the
    hue a quarter strong and rings in it whole. A gauge a map lets a reader reach grows from its own
    center while it is reached or its card is up, its reach staying the size it was drawn, so the pin
-   measures the same grown or not and its card never shifts, and the open gauge's ring thickens. On
-   the Station Catalog's chart, a pin the column leaves empty keeps a hollow, broken seat and a quiet
+   measures the same grown or not and its card never shifts, and the open gauge's ring thickens. On a
+   map a page picks a gauge on, the picked gauge's pin rings in the link and a place holding no gauge
+   the page offers fades. On the Station Catalog's chart, a pin the column leaves empty keeps a hollow, broken seat and a quiet
    mark, and a pin holding a value fills its seat in that value's hue with its mark knocked out of it,
    ringing a pier whose two gauges hold two values in the second, while each pin's hue arrives in the
    order the pins run along the coast. A pin the lit value leaves out dims, a gauge a reader holds
@@ -722,6 +723,19 @@
     &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(var(--tm-grown)); }
 
     &[data-open] .tr-seat { stroke-width: var(--tm-stroke-1\.6); }
+  }
+
+  [data-picking] &[data-picked] .tr-seat {
+    fill             : color-mix(in srgb, var(--tm-hue) var(--tm-share-26), var(--tm-page));
+    stroke           : var(--tm-link);
+    stroke-width     : var(--tm-stroke-2\.6);
+    stroke-dasharray : none;
+    paint-order      : stroke;
+  }
+
+  [data-picking] &[data-unoffered] {
+    cursor  : default;
+    opacity : var(--tm-opacity-30);
   }
 
   [data-catalog] & {

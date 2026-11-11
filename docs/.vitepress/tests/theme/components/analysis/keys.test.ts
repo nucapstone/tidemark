@@ -56,7 +56,7 @@ describe('the keys a change reaches', () => {
 
   test.for([
     { choice: 1, computes: 'Next run3 compute' },
-    { choice: 2, computes: 'Next run10 compute' }
+    { choice: 2, computes: 'Next run18 compute' }
   ])('compute $computes after choice $choice', async ({ choice, computes }) => {
     const widget = mount(KeyRecompute)
     await widget.findAll('[type=radio]')[choice]!.trigger('click')

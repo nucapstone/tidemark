@@ -560,6 +560,12 @@
                     },
                     {
                         "holds" :
+                            "The significant wave height in meters KaRIn measures, empty wherever `swh_karin_qual` does not read good",
+                        "name"  : "swh_karin",
+                        "held"  : {"l2": "expert"}
+                    },
+                    {
+                        "holds" :
                             "The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones",
                         "name"  : "temporality",
                         "held"  : {"l3": "attribute"}
@@ -816,7 +822,7 @@
         {
             "anchor"  : "the-samples-table",
             "code"    : false,
-            "columns" : 32,
+            "columns" : 33,
             "page"    : "data/swot.md",
             "row"     : "SWOT sample within reach of a gauge",
             "schema"  : "SampleSchema",

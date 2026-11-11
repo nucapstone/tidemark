@@ -6,14 +6,15 @@ Puts the week's data and site on the draft release of the open milestone,
 as the `gha:attach` task, on the repository `gh` resolves, from a checkout
 holding nothing uncommitted at the commit `main` heads. `Attachment` reads
 the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
-`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`, and
-`mise run data:excerpt -- --check`, and reads the draft again, keeping each
-file of a tar it carries whole with the digest of the file the pack holds
-and replacing every other, beside `NOTICE.md` and the site the `🌊 Pages`
-workflow built from that commit as `site.tar`, which it refuses while the
-site holds a source whose terms `licenses.toml` does not list. `gha:roll`
-runs it before it publishes, and a run between releases refreshes the
-draft's files alone.
+`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`,
+`mise run data:excerpt -- --check`, `mise run data:compare -- --check`,
+and `mise run data:measure -- --check`, and reads the draft again, keeping
+each file of a tar it carries whole with the digest of the file the pack
+holds and replacing every other, beside `NOTICE.md` and the site the `🌊
+Pages` workflow built from that commit as `site.tar`, which it refuses while
+the site holds a source whose terms `docs/licenses.toml` does not list.
+`gha:roll` runs it before it publishes, and a run between releases refreshes
+the draft's files alone.
 """
 
 from cyclopts   import App, Parameter
@@ -52,15 +53,17 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         """
         Runs each command `Pack.fetch` names once, under `refresh` where it
         is set, in the order of the packs, the catalog's check among them,
-        then `mise run data:pack`, then `mise run data:schedule -- --check`
-        and `mise run data:excerpt -- --check`, which rebuild the shipped
-        schedule and the example pass from exactly the parts `parts.json`
-        records against the store just packed, then reads the draft again,
-        replaces its `site.tar` with the site the `🌊 Pages` workflow
-        built from `head`, as `site` and `replace` set out, replaces its
-        `NOTICE.md` where it carries another than the pack's, and compares
-        each tar's files on the draft with the files the pack holds, as
-        `Shipment.compared` reads them. For each tar, it then:
+        then `mise run data:pack`, then `mise run data:schedule -- --check`,
+        `mise run data:excerpt -- --check`, `mise run data:compare --
+        --check`, and `mise run data:measure -- --check`, which rebuild the
+        shipped schedule, the example pass, the comparison, and the findings
+        from exactly the parts `parts.json` records against the store just
+        packed, then reads the draft again, replaces its `site.tar` with
+        the site the `🌊 Pages` workflow built from `head`, as `site` and
+        `replace` set out, replaces its `NOTICE.md` where it carries another
+        than the pack's, and compares each tar's files on the draft with the
+        files the pack holds, as `Shipment.compared` reads them. For each
+        tar, it then:
 
         1. Prints a line for each file it keeps
         2. Deletes every file of the tar the draft carries that it does not
@@ -92,7 +95,9 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
                 [command]
                 for command in (
                     "mise run data:pack", "mise run data:schedule -- --check",
-                    "mise run data:excerpt -- --check"
+                    "mise run data:excerpt -- --check",
+                    "mise run data:compare -- --check",
+                    "mise run data:measure -- --check"
                 )
                 if run(split(command)).returncode
             ),
@@ -149,8 +154,8 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where the site holds a source whose terms
-                        `licenses.toml` does not list, the checkout holds
-                        an uncommitted change, its `HEAD` is another
+                        `docs/licenses.toml` does not list, the checkout
+                        holds an uncommitted change, its `HEAD` is another
                         commit than `main`'s head, or the release of the
                         open milestone of the lowest version is published
                         or missing, as `Shipment.read` sets out, before
@@ -158,8 +163,9 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         """
         if refused := Licensing.shipped().refused(Release.site):
             raise SystemExit(
-                f"{Release.site} holds {', '.join(refused)}, whose terms licenses.toml "
-                "does not list, so mise run gha:attach fetched and sent nothing."
+                f"{Release.site} holds {', '.join(refused)}, whose terms "
+                f"{Licensing.file} does not list, so mise run gha:attach fetched "
+                "and sent nothing."
             )
 
         if check_output(["git", "status", "--porcelain"], text=True):

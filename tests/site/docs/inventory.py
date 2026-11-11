@@ -1,9 +1,10 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, the pages the
-identity and each table's columns sit on, the markers each page carries for
-the regions written onto it, the pin table and the notes it keeps, and the
-documents written from the package's own records.
+Markdown file, the paths the site imports each document from, the pages
+the identity and each table's columns sit on, the markers each page carries
+for the regions written onto it, the pin table and the notes it keeps,
+the documents written from the package's own records, and the row the site
+reference keeps for each file written for the site.
 """
 
 from common.graphs  import built
@@ -13,11 +14,12 @@ from operator       import attrgetter
 from pathlib        import Path
 from pydantic_core  import from_json
 from pytest         import fixture, mark, param
-from re             import compile
+from re             import MULTILINE, compile, findall
 from subprocess     import check_output
 
 from tidemark.analysis.pipeline.schemas import DeclaredStep
 from tidemark.site.docs.holdings        import Holding, Holdings
+from tidemark.site.docs.inventory       import RENDERED
 from tidemark.site.docs.outputs         import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.site.docs.records         import Identity
 from tidemark.site.docs.repository      import Pins
@@ -102,6 +104,25 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     }
 
     assert declared == {page: names for page, names in marked.items() if names}
+
+
+def test_every_file_written_for_the_site_takes_a_row_in_the_site_reference():
+    """
+    Asserts each tracked file under `lib/rendered/` is named in the first
+    cell of a row of `.claude/docs/docs-site.md`, so a file `docs:render`
+    starts writing for the site arrives with the row saying what it holds.
+    """
+    rows = set(
+        findall(
+            r"^\| `lib/rendered/([^`]+)`",
+            Path(".claude/docs/docs-site.md").read_text(encoding="utf-8"),
+            MULTILINE
+        )
+    )
+
+    tracked = check_output(["git", "ls-files", RENDERED], encoding="utf-8")
+
+    assert {Path(file).name for file in tracked.splitlines()} - rows == set()
 
 
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(

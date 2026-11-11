@@ -1,11 +1,12 @@
 """
 Holds `Origins`, the record of what each table the package ships was built
 from and the release each command rebuilt it for, meaning the SWOT parts
-`tidemark schedule` and `tidemark excerpt` read and the service answers
-`tidemark catalog` recorded, which each writes as `parts.json` in the
-manifests folder and reads back under `--check`, so a rebuild reads exactly
-what the shipped tables were built from, and never records a release already
-published.
+`tidemark schedule` and `tidemark excerpt` read, the SWOT parts and the
+gauge series `tidemark compare` and `tidemark measure` read, and the service
+answers `tidemark catalog` recorded, which each writes as `parts.json` in
+the manifests folder and reads back under `--check`, so a rebuild reads
+exactly what the shipped tables were built from, and never records a release
+already published.
 """
 
 from collections.abc     import Iterable, Mapping
@@ -19,6 +20,7 @@ from typing              import ClassVar, Literal, Self, get_args
 from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Failure, Notice, Screen, documented, relative
 from tidemark.sources.gauges.responses   import Responses
+from tidemark.sources.gauges.series      import Series
 from tidemark.sources.services.tapes     import Tape
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Milestone, Release
@@ -26,7 +28,7 @@ from tidemark.sources.storage.shipped    import Shipped
 from tidemark.sources.storage.store      import Fingerprint, Source, Store
 from tidemark.sources.swot.schemas       import Parts
 
-type Command = Literal["catalog", "excerpt", "schedule"]
+type Command = Literal["catalog", "compare", "excerpt", "measure", "schedule"]
 
 
 class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -37,13 +39,16 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     as `l2/expert`, beside the release each command rebuilt them for.
     """
 
-    sources: ClassVar[frozendict[str, Source]] = frozendict(
-        catalog  = Source.GAUGES,
-        excerpt  = Source.SWOT,
-        schedule = Source.SWOT
+    sources: ClassVar[frozendict[str, tuple[Source, ...]]] = frozendict(
+        catalog  = (Source.GAUGES,),
+        compare  = (Source.SWOT, Source.GAUGES),
+        excerpt  = (Source.SWOT,),
+        measure  = (Source.SWOT, Source.GAUGES),
+        schedule = (Source.SWOT,)
     )
     """
-    The source whose directory under `data/` holds what each command reads.
+    The sources whose directories under `data/` hold what each command
+    reads.
     """
 
     catalog: frozendict[str, Fingerprint] = frozendict()
@@ -52,11 +57,25 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     filing them, as `Responses` keeps them under `data/gauges/`.
     """
 
+    compare: frozendict[str, Fingerprint] = frozendict()
+    """
+    The SWOT parts `tidemark compare` read the samples and the nadir tracks
+    of, and each gauge's series it paired them with, each directory filed
+    below `data/` itself, such as `swot/l2/expert` or `gauges/8413320`.
+    """
+
     excerpt: frozendict[str, Fingerprint] = frozendict()
     """
     The parts `tidemark excerpt` copied the example pass out of, meaning the
     Level 2 Unsmoothed part of the pass beside the Expert part it takes its
     corrections from.
+    """
+
+    measure: frozendict[str, Fingerprint] = frozendict()
+    """
+    The SWOT parts `tidemark measure` read the samples of, and each gauge's
+    series it paired them with, each directory filed below `data/` itself,
+    as `compare` files them.
     """
 
     releases: frozendict[Command, str] = frozendict()
@@ -71,6 +90,21 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The parts `tidemark schedule` read the nadir tracks of, meaning every
     part of the file the settings name.
     """
+
+    def among(self, command: Command, parts: Parts) -> list[Path] | None:
+        """
+        Lists each part `parts` holds that `command` recorded reading, in
+        the order `parts` lists them.
+
+        Returns:
+            The paths, or `None` where the record holds nothing for the
+            directory `parts` keeps its parts in.
+        """
+        named = self.named(command, parts)
+
+        return None if named is None else [
+            path for path in parts.passes if path.name in named
+        ]
 
     @classmethod
     def destination(cls) -> Path:
@@ -96,7 +130,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ]
 
     @classmethod
-    def folder(cls, command: Command, parts: Parts | Responses) -> str:
+    def folder(cls, command: Command, parts: Parts | Responses | Series) -> str:
         """
         Names the directory `parts` keeps what `command` read in below the
         `root` of `command`, such as `l2/expert`, which the record files
@@ -107,7 +141,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def kept(
         self,
         command : Command,
-        read    : Mapping[Parts | Responses, Iterable[Path]]
+        read    : Mapping[Parts | Responses | Series, Iterable[Path]]
     ) -> Self:
         """
         Records what `command` read in place of what it recorded before, as
@@ -165,15 +199,30 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return None if recorded is None else frozenset(recorded.digests)
 
+    def names(self, command: Command, fetches: Iterable[Parts]) -> set[str]:
+        """
+        Names each part `command` recorded reading across the directories
+        `fetches` keep their parts in.
+        """
+        return {name for fetch in fetches for name in self.named(command, fetch) or ()}
+
     def parts(self, command: str) -> Mapping[str, Fingerprint]:
         """
         Reads the SWOT parts the command named `command` recorded, under
-        each directory holding them, and none for any command reading no
-        part.
+        each directory holding them below `data/swot/`, such as `l2/expert`,
+        and none for any command reading no part.
         """
-        return (
-            getattr(self, command) if self.sources.get(command) is Source.SWOT else {}
-        )
+        if command not in self.sources:
+            return {}
+
+        root = self.root(command)
+        swot = Store().directory(Source.SWOT)
+
+        return {
+            (root / folder).relative_to(swot).as_posix(): recorded
+            for folder, recorded in getattr(self, command).items()
+            if (root / folder).is_relative_to(swot)
+        }
 
     def released(self, command: Command, *, check: bool) -> Failure | Notice | None:
         """
@@ -239,14 +288,15 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def responses(self, command: str) -> int:
         """
         Counts the service answers the command named `command` recorded,
-        leaving out the index filing them.
+        leaving out the index filing them, none for a command reading
+        anything beside the answers it records.
         """
         return sum(
             name != Tape.index
             for recorded in (
                 getattr(self, command) if self.sources.get(
                     command
-                ) is Source.GAUGES else {}
+                ) == (Source.GAUGES,) else {}
             ).values()
             for name in recorded.digests
         )
@@ -255,16 +305,20 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def restoring(cls, command: Command, path: Path, problem: str) -> Failure:
         """
         Writes the failure line for `path`, which `command` recorded, naming
-        the rebuild alone where `command` recorded service answers and
-        otherwise the fetch that seeds or fetches a part again before it.
+        the rebuild alone where `command` records the service answers it
+        reads, and otherwise the fetch that seeds or fetches the SWOT part
+        or the gauge's series at `path` again before it.
         """
+        fetched = (
+            "swot" if path.is_relative_to(Store().directory(Source.SWOT)) else "gauges"
+        )
         anchor, remedy = (
-            (
-                "fetch-swot",
-                f"mise run data:fetch:swot, then mise run data:{command}"
+            (command, f"mise run data:{command}")
+            if cls.sources[command] == (Source.GAUGES,)
+            else (
+                f"fetch-{fetched}",
+                f"mise run data:fetch:{fetched}, then mise run data:{command}"
             )
-            if cls.sources[command] is Source.SWOT
-            else (command, f"mise run data:{command}")
         )
 
         return Failure(
@@ -277,9 +331,12 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def root(cls, command: Command) -> Path:
         """
-        Locates the directory under `data/` holding what `command` reads.
+        Locates the directory under `data/` holding what `command` reads, or
+        `data/` itself for a command reading under several sources.
         """
-        return Store().directory(cls.sources[command])
+        match cls.sources[command]:
+            case (source,) : return Store().directory(source)
+            case _         : return Store().root
 
     @classmethod
     def shipped(cls) -> Self:

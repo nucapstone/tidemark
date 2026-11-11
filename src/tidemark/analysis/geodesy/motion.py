@@ -47,7 +47,7 @@ class MidasTable(Dated):
     )
     """
     How the fetch cuts the tar's files, which `Credit.text` sets above the
-    notices `licenses.toml` lists under the tar.
+    notices `docs/licenses.toml` lists under the tar.
     """
 
     each                 = "station"

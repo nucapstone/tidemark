@@ -110,6 +110,45 @@
             "task"    : {"forwards": false, "name": "data:clean"}
         },
         {
+            "name": "tidemark compare",
+
+            "summary":
+                "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each gauge's median residual, the median absolute deviation, and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
+
+            "usage": "tidemark compare [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes the comparison from exactly the SWOT parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the comparison has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:compare"}
+        },
+        {
             "name"    : "tidemark downloads",
             "summary" :
                 "Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.",
@@ -442,6 +481,45 @@
             "task": {"forwards": false, "name": "data:login:usgs"}
         },
         {
+            "name": "tidemark measure",
+
+            "summary":
+                "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
+
+            "usage": "tidemark measure [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:measure"}
+        },
+        {
             "name": "tidemark pack",
 
             "summary":
@@ -619,12 +697,25 @@
                 },
                 {
                     "accepts"    : "A whole number",
-                    "default"    : "0",
+                    "default"    : "1",
                     "flag"       : false,
                     "help"       :
-                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, zero by default, which keeps every sample and leaves to the Level 3 editing and the surface map the samples nearest the coast.",
-                    "left"       : "Default `0`",
+                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample.",
+                    "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "4",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest passes a row of the findings tables rests on, each holding at least `min_samples` samples at one gauge, 4 by default, the fewest passes any gauge held in the project's comparison of the High Rate pixel cloud with Level 2 and Level 3 Unsmoothed.",
+                    "left"       : "Default `4`",
+                    "name"       : "--min-passes",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -635,7 +726,7 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
@@ -798,6 +889,19 @@
                         "The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km.",
                     "left"       : "Default `50000`",
                     "name"       : "--unsmoothed-reach-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "30",
+                    "flag"       : false,
+                    "help"       :
+                        "The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings.",
+                    "left"       : "Default `30`",
+                    "name"       : "--window-minutes",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],

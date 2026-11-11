@@ -129,8 +129,9 @@ export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'kit', 'offset', 'pass', 'plate', 'rail', 'sandbox', 'tides', 'averaging',
-  'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute'
+  'establish', 'install', 'kit', 'offset', 'pairing', 'pass', 'plate', 'rail', 'residuals', 'sandbox', 'tides',
+  'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute',
+  'traced', 'crossing', 'spreads'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

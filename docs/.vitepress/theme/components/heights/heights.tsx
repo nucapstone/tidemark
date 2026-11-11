@@ -1,7 +1,7 @@
-import { Choice, Grip, Switch, leftAt }                                          from '@tidemark/kit/controls'
-import { lerp }                                                                  from '@tidemark/kit/drawing'
-import { refDebounced }                                                          from '@vueuse/core'
-import { type Ref, type VNode, computed, defineComponent, reactive, ref, toRef } from 'vue'
+import { Choice, Grip, Switch, leftAt }                    from '@tidemark/kit/controls'
+import { lerp }                                            from '@tidemark/kit/drawing'
+import { refDebounced }                                    from '@vueuse/core'
+import { computed, defineComponent, reactive, ref, toRef } from 'vue'
 
 import * as pass       from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }     from '../../../lib/shared/heights/schemas.ts'
@@ -83,21 +83,6 @@ const Slider = defineComponent({
 })
 
 /**
- * The reduction a reader picks, as a radio group of two.
- */
-function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduction>): VNode {
-  return (
-    <div aria-label='Reduction' class={PARTS.choice()} {...choice.group}>
-      {REDUCTIONS.map(reduction =>
-    <label class={PARTS.option()} {...choice.option(reduction)}>
-            {choice.radio(reduction)}
-            {spoken(reduction)}
-          </label>)}
-    </div>
-  )
-}
-
-/**
  * The widget on the heights page, one Level 2 pass at its gauge reduced to one
  * height under the settings a reader moves, drawn as the pass's cells around
  * the gauge beside the usable samples stacked in centimeter bins about the
@@ -134,7 +119,7 @@ export const PassHeights = defineComponent({
       <div class={PARTS.base()}>
         <div aria-label="The selection's settings" class={PARTS.settings()} role='group'>
           <div class={PARTS.picks()}>
-            {reductionChoice(chosen, choice)}
+            {choice.pills('Reduction', spoken)}
             <div aria-label='Surfaces' class={PARTS.surfaces()} role='group'>
               {pass.SURFACES.map(surface =>
             <Switch

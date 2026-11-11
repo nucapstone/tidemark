@@ -30,7 +30,7 @@ runs:
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name : Install mise tools
-      uses : jdx/mise-action@8418fedb1110381a0d3ba51a7a415d7c1b884550
+      uses : jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
       with:
         cache_max_age_days : '0'
         cache_save         : ${{ inputs.save == 'true' }}

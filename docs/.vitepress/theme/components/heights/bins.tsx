@@ -4,6 +4,7 @@ import { type VNode } from 'vue'
 import * as pass                              from '../../../lib/shared/heights/pass.ts'
 import type { Stage }                         from '../../../lib/shared/heights/pace.ts'
 import { HEIGHTS }                            from '../../../lib/shared/heights/schemas.ts'
+import { LOOK }                               from '../../shared/drawn.tsx'
 import { type Frame, binAt, mapped, stackAt } from './frame.ts'
 import { PARTS }                              from './parts.ts'
 
@@ -122,7 +123,7 @@ function axis(frame: Frame, bins: Binned): VNode[] {
       const end = Math.abs(cm) === HEIGHTS.figure.reach
       return (
         <text
-          class={PARTS.label()}
+          class={LOOK.label()}
           text-anchor={end ? cm < 0 ? 'start' : 'end' : 'middle'}
           x={svg.fmt(end ? cm < 0 ? left : right : binAt(frame, cm))}
           y={base + 18}
@@ -132,8 +133,8 @@ function axis(frame: Frame, bins: Binned): VNode[] {
       )
     }),
     <path class={PARTS.height()} d={svg.plumb(binAt(frame, 0), top - 4, base)} />,
-    bins.below ? <text class={PARTS.label()} x={left} y={top - 10}>{`◂ ${bins.below} below`}</text> : null,
-    bins.above ? <text class={PARTS.label()} text-anchor='end' x={right} y={top - 10}>{`${bins.above} above ▸`}</text> : null
+    bins.below ? <text class={LOOK.label()} x={left} y={top - 10}>{`◂ ${bins.below} below`}</text> : null,
+    bins.above ? <text class={LOOK.label()} text-anchor='end' x={right} y={top - 10}>{`${bins.above} above ▸`}</text> : null
   ].filter(part => part !== null)
 }
 
@@ -150,11 +151,11 @@ function rows(frame: Frame, reduced: pass.Reduced): VNode[] {
     const y     = frame.rows + (place + 0.5) * row
     const long  = Math.max(10, (reach ?? 0) / widest * (right - left))
     return [
-      <text class={PARTS.label()} x={margin + 8} y={svg.fmt(y + 4)}>{name}</text>,
+      <text class={LOOK.label()} x={margin + 8} y={svg.fmt(y + 4)}>{name}</text>,
       reach === null ? null : (
         <rect class={kind} data-interval={key} {...svg.formatted({ height: 10, rx: 5, width: long, x: left, y: y - 5 })} />
       ),
-      <text class={PARTS.label()} x={svg.fmt(left + (reach === null ? 0 : long) + 10)} y={svg.fmt(y + 4)}>{pass.centimeters(reach)}</text>
+      <text class={LOOK.label()} x={svg.fmt(left + (reach === null ? 0 : long) + 10)} y={svg.fmt(y + 4)}>{pass.centimeters(reach)}</text>
     ].filter(part => part !== null)
   })
 }

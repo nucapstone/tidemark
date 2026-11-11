@@ -23,11 +23,12 @@ files          = [
     "src/tidemark/**/*.json",
     "src/tidemark/**/*.parquet",
     "src/tidemark/**/*.py",
-    "src/tidemark/**/*.svg"
+    "src/tidemark/**/*.svg",
+    "src/tidemark/**/*.toml"
 ]
 name           = "MIT License"
 redistribution = "Permitted on that condition, for any use."
-scope          = "the code, the site, the tables the package computes, and the code and the icons the site's bundle carries from each package `licenses.toml` lists under it, each under its own copyright line"
+scope          = "the code, the site, the tables the package computes, and the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it, each under its own copyright line"
 text           = ["LICENSE.md"]
 
 [[licenses.MIT.holders]]
@@ -178,7 +179,7 @@ assets         = ["site.tar"]
 files          = ["docs/public/licenses/isc.txt"]
 name           = "ISC License"
 redistribution = "Permitted on that condition, for any use."
-scope          = "the code and the icons the site's bundle carries from each package `licenses.toml` lists under it"
+scope          = "the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it"
 text           = ["docs/public/licenses/isc.txt"]
 
 [[licenses.ISC.holders]]
@@ -204,7 +205,7 @@ assets         = ["site.tar"]
 files          = ["docs/public/licenses/bsd-3-clause.txt"]
 name           = "BSD 3-Clause License"
 redistribution = "Permitted on those conditions, for any use."
-scope          = "the code the site's bundle carries from each package `licenses.toml` lists under it"
+scope          = "the code the site's bundle carries from each package `docs/licenses.toml` lists under it"
 text           = ["docs/public/licenses/bsd-3-clause.txt"]
 
 [[licenses."BSD-3-Clause".holders]]
@@ -217,7 +218,7 @@ asks           = "A copy keeps no notice, as the dedication waives every right i
 assets         = ["site.tar"]
 name           = "Creative Commons Zero 1.0 Universal"
 redistribution = "Permitted for any use."
-scope          = "the glyphs the front page draws from the package `licenses.toml` lists under it"
+scope          = "the glyphs the front page draws from the package `docs/licenses.toml` lists under it"
 
 [[licenses."CC0-1.0".holders]]
 packages   = ["@iconify-json/simple-icons"]

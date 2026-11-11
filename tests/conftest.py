@@ -40,6 +40,8 @@ from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from tidemark.analysis.geodesy.coast      import Coastline
+from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.findings   import Findings
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.inventory         import Outputs
@@ -54,6 +56,7 @@ from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage.releases    import Release
 from tidemark.sources.storage.store       import Store
+from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
 from tidemark.sources.swot.aviso          import AvisoPass
 from tidemark.sources.swot.example        import Example
@@ -245,7 +248,7 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     """
     Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
     beside a link to the repository's `docs/references.bib`, which a tar's
-    credits read their citations from, and to `licenses.toml` and the
+    credits read their citations from, and to `docs/licenses.toml` and the
     license texts it names, which they read their notices from.
 
     Returns:
@@ -639,6 +642,45 @@ def stale(tmp_path: Path) -> StaleRegion:
     )
 
 
+def shipping(monkeypatch: MonkeyPatch, record: type[Tables], tmp_path: Path) -> Path:
+    """
+    Points every read and write of `record`'s Parquet files at copies inside
+    `tmp_path` and returns that directory.
+    """
+    for table in record.model_fields:
+        record.destination(table).copy(tmp_path / f"{table}.parquet")
+
+    monkeypatch.setattr(
+        record,
+        "destination",
+        classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
+    )
+
+    return tmp_path
+
+
+@fixture
+def compared(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
+    """
+    Points every read and write of the comparison's Parquet files at copies
+    inside `tmp_path` and returns that directory, so a test rebuilds the
+    comparison without touching the files the package ships, nor the record
+    of what it read, which `recorded` points there too.
+    """
+    return shipping(monkeypatch, Comparison, tmp_path)
+
+
+@fixture
+def measured(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
+    """
+    Points every read and write of the departures' Parquet files at copies
+    inside `tmp_path` and returns that directory, so a test rebuilds the
+    departures without touching the files the package ships, nor the record
+    of what it read, which `recorded` points there too.
+    """
+    return shipping(monkeypatch, Findings, tmp_path)
+
+
 @fixture
 def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Path:
     """
@@ -663,16 +705,7 @@ def scheduled(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     the schedule without touching the files the package ships, nor the
     record of the parts it read, which `recorded` points there too.
     """
-    for table in Schedule.model_fields:
-        Schedule.destination(table).copy(tmp_path / f"{table}.parquet")
-
-    monkeypatch.setattr(
-        Schedule,
-        "destination",
-        classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
-    )
-
-    return tmp_path
+    return shipping(monkeypatch, Schedule, tmp_path)
 
 
 @fixture

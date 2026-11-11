@@ -15,6 +15,8 @@
                 "**/theme/shared/*.tsx",
                 "**/theme/components/gauges/throttle/painter.ts",
                 "**/theme/components/heights/parts.ts",
+                "**/theme/components/pairing/parts.ts",
+                "**/theme/components/residuals/parts.ts",
                 "**/theme/components/schedule/lattice/holding.ts",
                 "**/theme/components/studies/sources/shapes.ts",
                 "**/theme/components/swot/window/parts.ts",

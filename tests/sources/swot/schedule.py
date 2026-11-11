@@ -13,16 +13,17 @@ from polars          import col, concat, lit, read_parquet, when
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 
-from tidemark.analysis.geodesy.sphere import Position
-from tidemark.analysis.pipeline.graph import Graph
-from tidemark.site.docs.outputs       import Bullets
-from tidemark.sources.gauges.catalog  import Catalog
-from tidemark.sources.gauges.frames   import KEY
-from tidemark.sources.storage.store   import Fingerprint
-from tidemark.sources.swot.frames     import Half
-from tidemark.sources.swot.origins    import Origins
-from tidemark.sources.swot.schedule   import Schedule
-from tidemark.sources.swot.schemas    import Reach, Subset
+from tidemark.analysis.geodesy.sphere  import Position
+from tidemark.analysis.pipeline.config import PipelineConfig, Variant
+from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.site.docs.outputs        import Bullets
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.storage.store    import Fingerprint
+from tidemark.sources.swot.frames      import Half
+from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.schedule    import Schedule
+from tidemark.sources.swot.schemas     import Reach, Subset
 
 
 def answering() -> tuple[Graph, list[tuple[tuple[str, ...], dict[str, object]]]]:
@@ -377,7 +378,8 @@ def test_the_document_draws_every_gauge_the_counts_hold():
     counts hold, with where it sits across each pass near it and every look
     due there, each instant in milliseconds since the Unix epoch, and that
     each pass's ground track runs as longitude and latitude pairs in the
-    order the table holds its lines.
+    order the table holds its lines, beside the distances a window search
+    reads.
     """
     shipped  = Schedule.shipped()
     document = shipped.document
@@ -401,6 +403,11 @@ def test_the_document_draws_every_gauge_the_counts_hold():
         shipped.cycles["start"][0].timestamp() * 1000
     )
     assert document["swath"] == {"inner": Half.INNER, "outer": Half.OUTER}
+    assert document["search"] == {
+        "reach"   : PipelineConfig().reach_m,
+        "spacing" : Variant.SPACING,
+        "widest"  : Reach.WIDEST
+    }
 
 
 def test_the_document_gives_a_gauge_no_pass_is_near_empty_lists():

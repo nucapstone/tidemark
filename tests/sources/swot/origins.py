@@ -18,6 +18,7 @@ from typing             import get_args
 
 from tidemark.site.identity.terminal   import Failure, Notice
 from tidemark.sources.gauges.responses import Responses
+from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.services.tapes   import Tape
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.origins     import Command, Origins
@@ -74,6 +75,41 @@ def test_a_record_names_the_parts_a_command_read_under_their_directory():
     )
     assert kept.schedule["l2/expert"].manifest == '{"fetch": "expert"}\n'
     assert (kept.named("excerpt", subset), Origins.shipped()) == (None, kept)
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_names_every_part_a_command_read_across_its_fetches():
+    """
+    Asserts that `names` joins the parts a command recorded reading in the
+    directory of each fetch it is handed, and names none for a command that
+    recorded nothing there.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept("measure", {subset: paths})
+
+    assert (
+        kept.names("measure", [subset, subset]),
+        kept.names("compare", [subset])
+    ) == (
+        {"a.nc", "b.nc"},
+        set()
+    )
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
+    """
+    Asserts that a record of `tidemark schedule` reading one part lists that
+    part's path alone among the parts the store holds, and lists nothing for
+    a command that recorded nothing there.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept("schedule", {subset: paths[:1]})
+
+    assert (kept.among("schedule", subset), kept.among("excerpt", subset)) == (
+        paths[:1],
+        None
+    )
 
 
 @mark.parametrize(
@@ -224,6 +260,36 @@ def test_a_record_of_the_catalog_files_its_answers_below_the_gauges():
         "mise run data:catalog",
         []
     )
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_of_the_comparison_files_its_parts_and_series_below_the_data():
+    """
+    Asserts that what the comparison recorded files the SWOT parts and
+    the gauge's series under their directories below `data/` itself, reads
+    back the parts alone under their directories below `data/swot/` and no
+    service answer, and that a range gone from the store names the fetch of
+    the gauges before the rebuild, whereas a part gone names the SWOT fetch.
+    """
+    subset, paths = parts(("a.nc",))
+    series        = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    series.directory.mkdir(parents=True)
+    (ranged := series.directory / "2026-10.parquet").write_bytes(b"range")
+    kept = Origins().kept("compare", {subset: paths, series: [ranged]})
+
+    assert list(kept.compare) == ["swot/l2/expert", "gauges/Hohonu_tide_Bath_ME"]
+    assert (list(kept.parts("compare")), kept.responses("compare")) == (
+        ["l2/expert"],
+        0
+    )
+
+    ranged.unlink()
+    paths[0].unlink()
+
+    assert sorted(failure.remedy for failure in kept.failures("compare")) == [
+        "mise run data:fetch:gauges, then mise run data:compare",
+        "mise run data:fetch:swot, then mise run data:compare"
+    ]
 
 
 LINE = Version(CURRENT)

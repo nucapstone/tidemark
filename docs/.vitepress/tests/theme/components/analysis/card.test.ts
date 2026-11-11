@@ -84,11 +84,11 @@ describe('the well of the card', () => {
 
   test('counts one step in the singular', async () => {
     const drawn = graph()
-    await drawn.point('ground_tracks')
+    await drawn.point('traces')
     expect(row('Read by')).toBeUndefined()
     expect(card()!.querySelector('[data-side] [title]')!.getAttribute('title'))
-      .toBe('Reads 2 steps')
-    await drawn.point('distances')
+      .toBe('Reads 3 steps')
+    await drawn.point('cycles')
     expect(row('Read by')!.querySelector('[title]')!.getAttribute('title')).toBe('Read by 1 step')
   })
 

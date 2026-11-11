@@ -11,11 +11,13 @@ import { ticking } from '../../lib/shared/drawing/frames.ts'
  * What a diagram is set in: a figure holding no selectable words, the drawing
  * on the raised plate with the hairline edge, the words naming what it shows
  * in a slot of their own beneath, and the plain line saying what the drawing
- * assumes.
+ * assumes. A chart drawn from data fills a plate of its own edge to edge and
+ * writes its scale and its notes in the quiet numerals, set in capitals.
  */
 export const LOOK = tv({
   slots: {
     base    : 'tr my-24 grid gap-12 select-none',
+    chart   : 'wide-children overflow-hidden rounded-8 border border-rule bg-raised',
     drawing : 'block h-auto w-full',
     label   : 'fill-quiet font-numerals text-11 tracking-0.1 uppercase',
     named   : 'fill-quiet caps',
@@ -52,21 +54,32 @@ const WIDE_FROM = 520
 
 /**
  * The width of the column a drawing stands in, read from the element around
- * it, and which of its two layouts the drawing sets out at that width.
+ * it, and which of its two layouts the drawing sets out at that width, the
+ * wide one from `wide` pixels, judged at the wide column's width until the
+ * column has been measured.
  */
-export function useColumn(): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, narrow: Readonly<Ref<boolean>> } {
+export function useColumn(wide = WIDE_FROM): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, narrow: Readonly<Ref<boolean>> } {
   const box       = ref<HTMLElement>()
   const { width } = useElementSize(box)
   const across    = computed(() => Math.round(width.value) || COLUMNS.wide)
-  const narrow    = computed(() => width.value > 0 && width.value < WIDE_FROM)
+  const narrow    = computed(() => across.value < wide)
   return { across, box, narrow }
 }
 
 /**
- * The one of a drawing's two layouts its column sets it out at.
+ * The one of a drawing's two layouts its column sets it out at, and where
+ * `across` gives the column's width, that layout `width` pixels wide at it, so
+ * a unit the layout sets is a pixel on the page and the drawing's words render
+ * at the size their classes set.
  */
-export const useLayout = <Laid extends Readonly<Record<'narrow' | 'wide', unknown>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>): ComputedRef<Laid[keyof Laid]> =>
-  computed(() => layouts[narrow.value ? 'narrow' : 'wide'] as Laid[keyof Laid])
+export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>): ComputedRef<Laid[keyof Laid]>
+export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>, across: ComputedRef<number>): ComputedRef<Laid[keyof Laid] & { width: number }>
+export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object>>>(layouts: Laid, narrow: Readonly<Ref<boolean>>, across?: ComputedRef<number>): ComputedRef<Laid[keyof Laid]> {
+  return computed(() => {
+    const laid = layouts[narrow.value ? 'narrow' : 'wide'] as Laid[keyof Laid]
+    return across ? { ...laid, width: across.value } : laid
+  })
+}
 
 /**
  * How far across `element` a pointer stands, as a share of its width.

@@ -407,6 +407,32 @@ class SeriesSchema(TableSchema):
             if column.metadata and "datum" in column.metadata
         }
 
+    @classmethod
+    def failed(cls) -> Expr:
+        """
+        Matches a reading a QARTOD test failed, which the aggregate flag
+        `qartod_qc_rollup` records.
+        """
+        return col("qartod_qc_rollup").eq_missing(QartodFlag.FAIL)
+
+    @classmethod
+    def no_distance(cls) -> Expr:
+        """
+        Matches a reading at the level a gauge reports when its sensor
+        measures no distance, which sits at the sensor's own elevation
+        above every water level, read as the highest level above NAVD 88 the
+        series reports where readings on more than one day share it, so a
+        water level's peak, which one day reaches, matches nothing.
+        """
+        level = col("navd88_meters")
+        top   = level.eq_missing(level.max())
+
+        return top & ((
+            col("time").dt.date()
+                       .filter(top)
+                       .n_unique()
+        ) > 1)
+
 
 class StationSchema(TableSchema):
     """

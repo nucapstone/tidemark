@@ -18,6 +18,12 @@ surface heights against the water levels Maine's tide gauges record.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
+│ compare      Rebuilds the comparison of SWOT with the gauges the package     │
+│              ships from the passes tidemark fetch swot kept and the series   │
+│              tidemark fetch gauges kept, meaning each gauge's median         │
+│              residual, the median absolute deviation, and the passes behind  │
+│              them beside the lab's rating of the gauge, and the readings     │
+│              each screen removes from each gauge's series.                   │
 │ downloads    Prints how many times GitHub has served the tar of AVISO's      │
 │              Level 3 Unsmoothed product each published release carries, one  │
 │              row per release, newest first, through gh, writing nothing. A   │
@@ -32,6 +38,11 @@ surface heights against the water levels Maine's tide gauges record.
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │
 │              ~/.netrc.                                                       │
+│ measure      Rebuilds how far SWOT departs from each gauge, the tables the   │
+│              package ships, from the samples tidemark fetch swot kept and    │
+│              the series tidemark fetch gauges kept, meaning each product's   │
+│              departure at each gauge for each correction and quality band,   │
+│              and that departure across the gauges under each condition.      │
 │ pack         Packs the files each source's fetch keeps under data/ into the  │
 │              Zstandard tars a release carries, one for each source and one   │
 │              for each SWOT file, in data/packs/, each file under its path    │

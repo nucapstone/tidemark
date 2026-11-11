@@ -1,0 +1,203 @@
+"""
+Pins how `Pairing` pairs each pass with the gauge's level at its instant,
+covering the linear interpolation, the window between the readings on either
+side, the readings a QARTOD test failed, a reading taken at the instant of a
+pass, a reading at the no-distance level, a gauge whose series the fetch has
+not kept, and a gauge the lab drops.
+"""
+
+from common.matchup import BATH, FAIL, GOOD, Paired
+from common.series  import utc
+from polars         import DataFrame
+from pytest         import approx, mark, param
+
+from tidemark.analysis.matchup.pairing import Pairing
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.sources.gauges.frames    import KEY, QartodFlag
+from tidemark.sources.gauges.ratings   import Ratings
+from tidemark.sources.gauges.series    import ErddapSeries
+from tidemark.sources.storage.store    import Snapshot, Store
+
+
+def test_a_dropped_gauge_levels_no_pass(paired: Paired):
+    """
+    Asserts that a gauge the lab drops sets no level beside any of its
+    passes.
+    """
+    pairing = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)])
+
+    assert pairing.model_copy(update={"dropped": True}).leveled.is_empty()
+
+
+def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
+    """
+    Asserts that `over` sets no pairing beside a gauge whose series the
+    fetch has not kept.
+    """
+    heights = DataFrame(
+        {
+            "cycle_number"       : [1],
+            "height_navd88_2010" : [1.0],
+            "pass_number"        : [0],
+            KEY    : [BATH],
+            "time" : [utc(2025, 6, 1, 0, 0)]
+        }
+    )
+
+    assert Pairing.over(
+        PipelineConfig(),
+        heights,
+        Ratings(ratings=[]),
+        [Snapshot.of(ErddapSeries(station=BATH))]
+    ) == []
+
+
+@mark.parametrize(
+    ("flags", "levels", "minutes", "passes", "window", "taken"),
+    [
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 60],
+            [(30, 1.0)],
+            30,
+            [],
+            id = "gap-past-window"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 60],
+            [(30, 1.0)],
+            60,
+            [(60.0, 0.3)],
+            id = "gap-inside-window"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [10, 16],
+            [(2, 1.0)],
+            30,
+            [],
+            id = "before-first-reading"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 6],
+            [(9, 1.0)],
+            30,
+            [],
+            id = "after-last-reading"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 6],
+            [(1, 1.0), (4, 1.0)],
+            30,
+            [(6.0, 0.1), (6.0, 0.4)],
+            id = "two-passes-in-one-gap"
+        ),
+        param(
+            [GOOD] * 2,
+            [0.0, 0.6],
+            [0, 6],
+            [(2, 1.0)],
+            30,
+            [(6.0, 0.2)],
+            id = "interpolated"
+        ),
+        param(
+            [GOOD, FAIL, GOOD],
+            [0.0, 9.9, 1.2],
+            [0, 6, 12],
+            [(3, 0.0)],
+            30,
+            [(12.0, 0.3)],
+            id = "qartod-failed"
+        ),
+        param(
+            [GOOD] * 3,
+            [0.0, 0.6, 1.2],
+            [0, 6, 12],
+            [(6, 1.0)],
+            30,
+            [(6.0, 0.6)],
+            id = "at-a-reading"
+        ),
+        param(
+            [GOOD] * 5,
+            [0.0, 9.0, 1.2, 9.0, 0.0],
+            [0, 6, 12, 1440, 1446],
+            [(6, 1.0), (1449, 1.0)],
+            30,
+            [(12.0, 0.6)],
+            id = "no-distance"
+        )
+    ]
+)
+def test_a_pass_takes_the_level_between_the_readings_either_side(
+    paired  : Paired,
+    flags   : list[QartodFlag],
+    levels  : list[float],
+    minutes : list[int],
+    passes  : list[tuple[int, float]],
+    window  : int,
+    taken   : list[tuple[float, float]]
+):
+    """
+    Asserts that each pass takes the level interpolated between the readings
+    either side of it that the screens keep, beside the gap between them,
+    and that a pass before the first reading, after the last, or inside a
+    gap longer than the window pairs with no level.
+    """
+    pairs = paired(flags, levels, minutes, passes, window).pairs
+
+    assert pairs.select("gap_minutes", "level_navd88").rows() == [
+        (gap, approx(level)) for gap, level in taken
+    ]
+
+
+def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
+    """
+    Asserts that a pass two minutes into a six-minute gap holds its keys and
+    height beside the level a third of the way from one reading to the next,
+    the gap, and the height less that level.
+    """
+    pairs = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0)]).pairs
+
+    assert pairs.row(0, named=True) | {"time": None} == {
+        "cycle_number"       : 1,
+        "gap_minutes"        : 6.0,
+        "height_navd88_2010" : 1.0,
+        "level_navd88"       : approx(0.2),
+        "pass_number"        : 0,
+        "residual"           : approx(0.8),
+        "station"            : BATH,
+        "time"               : None
+    }
+
+
+@mark.parametrize(
+    ("levels", "minutes", "removed"),
+    [
+        ([0.0, 9.0, 0.6, 9.0], [0, 6, 1446, 1452], {"no_distance": 1, "qartod": 2}),
+        ([0.0, 9.0, 0.6, 9.0], [0, 6, 12, 18], {"no_distance": 0, "qartod": 2})
+    ]
+)
+def test_removed_counts_what_each_screen_removes(
+    paired  : Paired,
+    levels  : list[float],
+    minutes : list[int],
+    removed : dict[str, int]
+):
+    """
+    Asserts that `qartod` counts the readings whose aggregate flag is a
+    failure and no other, and that `no_distance` counts each other reading
+    at the highest level only where readings on more than one day share it.
+    """
+    flags = [GOOD, FAIL, FAIL, QartodFlag.SUSPECT]
+
+    assert paired(flags, levels, minutes, [(3, 0.0), (1449, 0.0)]).removed == removed

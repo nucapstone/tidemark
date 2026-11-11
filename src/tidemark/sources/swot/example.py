@@ -19,9 +19,9 @@ from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface, Va
 from tidemark.site.identity.terminal   import Item, Sheet
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.storage.tables   import unmatched
 from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schedule    import unmatched
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
 
 

@@ -7,6 +7,7 @@ run.
 """
 
 from collections.abc import Sequence
+from enum            import StrEnum, auto
 from filecmp         import cmpfiles
 from json            import dumps, loads
 from os              import environ
@@ -24,8 +25,6 @@ from tidemark.sources.storage.shipped    import Shipped
 from tidemark.sources.storage.store      import Store
 from tidemark.sources.swot.schemas       import Parts
 from tidemark.tooling.repo.clones        import Clone
-
-type Checked = Literal["excerpt", "render", "schedule", "snapshots"]
 
 
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -69,6 +68,19 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             lines   = [line for line in ran.stdout.splitlines() if line.strip()],
             passed  = ran.returncode == 0
         )
+
+
+class Checked(StrEnum):
+    """
+    Names each check a replay runs inside its clone.
+    """
+
+    COMPARE   = auto()
+    EXCERPT   = auto()
+    MEASURE   = auto()
+    RENDER    = auto()
+    SCHEDULE  = auto()
+    SNAPSHOTS = auto()
 
 
 class Differing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -189,10 +201,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
-        "excerpt"   : ("mise", "run", "data:excerpt", "--", "--check"),
-        "render"    : ("mise", "run", "docs:render", "--", "--check"),
-        "schedule"  : ("mise", "run", "data:schedule", "--", "--check"),
-        "snapshots" : (
+        Checked.COMPARE   : ("mise", "run", "data:compare", "--", "--check"),
+        Checked.EXCERPT   : ("mise", "run", "data:excerpt", "--", "--check"),
+        Checked.MEASURE   : ("mise", "run", "data:measure", "--", "--check"),
+        Checked.RENDER    : ("mise", "run", "docs:render", "--", "--check"),
+        Checked.SCHEDULE  : ("mise", "run", "data:schedule", "--", "--check"),
+        Checked.SNAPSHOTS : (
             "mise", "run", "site:test", "--", "--update=none", "figures.test.ts"
         )
     }

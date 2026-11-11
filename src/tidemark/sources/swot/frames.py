@@ -21,7 +21,7 @@ out as `_quality`.
 from collections.abc import Mapping
 from enum            import StrEnum, auto, nonmember
 from functools       import reduce
-from operator        import add
+from operator        import add, sub
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
 from polars                import Boolean, Expr, Float64, Int64, List, col, lit, when
@@ -34,6 +34,19 @@ RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
 """
 The terms a Level 3 height adds back to `ssha_unfiltered`, in the order they
 are added.
+"""
+
+CRUST = ("solid_earth_tide", "pole_tide", "load_tide_fes")
+"""
+The tides that move the crust a gauge stands on, which the Level 2 pass
+height and `surfaced` subtract in the order they are named.
+"""
+
+GOOD = ("good", "eclipse")
+"""
+The values of a Level 3 `quality_flag` the DUACS Level 3 handbook
+recommends keeping, 0 and 3 (§2.5), the first of them also the good band of
+a Level 2 height.
 """
 
 
@@ -144,15 +157,17 @@ def banded(flag: str) -> Any:
     )
 
 
-def carried(**given: Any) -> Any:
+def carried(*, masked: str | None = None, **given: Any) -> Any:
     """
     Declares a column holding a term of a correction the Level 2 Expert file
     holds as a variable, which an Unsmoothed sample takes from the Expert
     sample nearest it, as `Subset.carried` finds it, and which stays empty
-    wherever the fetch kept no Expert part of the pass, with `given` naming
-    the rest of what the column declares.
+    wherever the fetch kept no Expert part of the pass, or wherever the
+    Expert flag `masked` names reads anything but 0, the value JPL D-56407
+    names good (§4.2.3), with `given` naming the rest of what the column
+    declares.
     """
-    return sourced(Held.EXPERT, Level.L2, nullable=True, **given)
+    return sourced(Held.EXPERT, Level.L2, masked=masked, nullable=True, **given)
 
 
 def coastal() -> Any:
@@ -217,12 +232,17 @@ def numbered() -> Any:
     )
 
 
-def sourced(kind: Held, *levels: Level, **given: Any) -> Any:
+def sourced(kind: Held, *levels: Level, masked: str | None = None, **given: Any) -> Any:
     """
     Declares a column whose value a granule of each of `levels` holds as
-    `kind`, with `given` naming the rest of what the column declares.
+    `kind`, kept only where the flag `masked` names reads good, with `given`
+    naming the rest of what the column declares.
     """
-    return Field(metadata={"held": dict.fromkeys(levels, kind)}, **given)
+    return Field(
+        metadata = {"held": dict.fromkeys(levels, kind)}
+        | ({"masked": masked} if masked else {}),
+        **given
+    )
 
 
 class PassSchema(TableSchema):
@@ -310,6 +330,22 @@ class PartSchema(PassSchema):
         )
 
     @classmethod
+    def masks(cls, level: Level, *kinds: Held) -> dict[str, str]:
+        """
+        Pairs each column of `level` held as one of `kinds` that a flag
+        masks with the flag, which a read decodes beside it.
+
+        Returns:
+            The flag each such column names, under that column's name.
+        """
+        return {
+            name: column.metadata["masked"]
+            for name, column in cls.to_schema().columns.items()
+            if "masked" in (column.metadata or {})
+            and column.metadata["held"].get(level) in kinds
+        }
+
+    @classmethod
     def stored(cls, level: Level, *kinds: Held) -> list[str]:
         """
         Lists what a part of `level` holds of the table's columns, the
@@ -323,7 +359,8 @@ class PartSchema(PassSchema):
                 {
                     *cls.held(Held.VARIABLE, level),
                     *cls.bands(level).values(),
-                    *(name for kind in kinds for name in cls.held(kind, level))
+                    *(name for kind in kinds for name in cls.held(kind, level)),
+                    *cls.masks(level, *kinds).values()
                 }
             )
         ]
@@ -501,6 +538,13 @@ class SampleSchema(PartSchema):
             "with every correction applied"
         )
     )
+    swh_karin: float = carried(
+        description = (
+            "The significant wave height in meters KaRIn measures, empty wherever "
+            "`swh_karin_qual` does not read good"
+        ),
+        masked = "swh_karin_qual"
+    )
     temporality: str = sourced(
         Held.ATTRIBUTE,
         Level.L3,
@@ -580,12 +624,10 @@ class SampleSchema(PartSchema):
         match level:
             case Level.L2:
                 measures = [
-                    (
-                        col(config.height)
-                        + col("height_cor_xover")
-                        - col("solid_earth_tide")
-                        - col("pole_tide")
-                        - col("load_tide_fes")
+                    reduce(
+                        sub,
+                        map(col, CRUST),
+                        col(config.height) + col("height_cor_xover")
                     ).alias("height_ellipsoid"),
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
@@ -604,18 +646,14 @@ class SampleSchema(PartSchema):
                         - col("load_tide_fes")
                     ).alias("height_ellipsoid"),
                     lit(None, Float64).alias("sample_uncertainty"),
-                    col("quality_flag").is_in(["good", "eclipse"]).alias("quality"),
+                    col("quality_flag").is_in(GOOD).alias("quality"),
                     lit(None, Boolean).alias("surface")
                 ]
 
         return [
             lit(level).alias("product"),
             *measures,
-            (
-                col("coastline_distance") >= config.min_coast_distance_m
-                if config.min_coast_distance_m
-                else lit(True)
-            ).alias("coast")
+            config.seaward(col("coastline_distance")).alias("coast")
         ]
 
 

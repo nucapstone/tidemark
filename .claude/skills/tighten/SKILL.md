@@ -1,7 +1,7 @@
 ---
 name: tighten
 description: Adversarial, exhaustive compaction review of Python source in a tidemark worktree, existing above all to replace hand-rolled code with the primitive the installed stack already provides, presuming missed compactions until a second clean round proves otherwise.
-argument-hint: <scope, e.g. "src/tidemark/matchup/" or "everything uncommitted on 12/gauge-catalog">
+argument-hint: <scope, e.g. "src/tidemark/analysis/matchup/" or "everything uncommitted on 12/gauge-catalog">
 ---
 
 You are performing an adversarial, exhaustive compaction review on `tidemark` Python source. The scope is the non-flag portion of: **$ARGUMENTS**

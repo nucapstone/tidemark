@@ -24,6 +24,10 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
+  [sectionPage('methods', 'residuals')]  : [
+    { after: 'Pairing a Pass',          draw: 'pairing'              },
+    { after: 'Each Gauge Against SWOT', draw: 'residuals', wraps: true }
+  ],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
@@ -42,6 +46,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { draw: 'flags', region: 'flags'                         },
     { after: 'The CO-OPS Throttle', draw: 'throttle'           },
     { after: 'The Ranges on Disk', draw: 'lanes', wraps: true }
+  ],
+
+  [sectionPage('findings', 'offsets')]: [
+    { after: 'Every Gauge’s Offset',       draw: 'residuals' },
+    { after: 'One Gauge, Pass by Pass',    draw: 'traced'    },
+    { after: 'One Pass Across the Gauges', draw: 'crossing'  },
+    { after: 'The Spread of the Errors',   draw: 'spreads'   }
   ],
 
   [sectionPage('studies', 'errors')]: [

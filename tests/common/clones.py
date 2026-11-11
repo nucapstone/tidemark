@@ -1,14 +1,17 @@
 """
 Holds `cloned`, which makes a directory a git clone of its own, so a run
 recorded there reads its revision from that clone, `tagging`, which commits
-files to a repository under a tag, and `RecordedRun`, one run of the steps
-the package ships recorded in such a clone.
+files to a repository under a tag, `RecordedRun`, one run of the steps the
+package ships recorded in such a clone, and `tided`, which saves the water
+levels at Bar Harbor that run pairs its passes with.
 """
 
 from collections.abc import Mapping
 from common.geodesy  import converting
 from common.granules import revisit
 from common.samples  import surrounding
+from common.series   import saved_levels, whole_month
+from common.services import Answering
 from common.tasks    import IDENTITY
 from functools       import partial
 from pathlib         import Path
@@ -19,20 +22,21 @@ from typing          import Self
 
 from tidemark.analysis.pipeline.config import Level
 from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.samples     import Samples
 
 
 class RecordedRun(BaseModel, extra="forbid", frozen=True):
     """
-    One run of the steps the package ships, recorded in a clone of its
-    own that holds the pass over the Bar Harbor gauge `revisit` keeps in
-    two cycles, with eight Level 3 samples near the gauge on the first and
-    eight Level 2 samples on the second, which the `samples` step reads
-    as the case wrote them rather than staging the parts again, beside the
-    geoid grid and the GNSS table `converting` writes, held as what the run
-    returned under the name of each step beside the clone's `data/runs/`,
-    which holds the run's record.
+    One run of the steps the package ships, recorded in a clone of its own
+    that holds the pass over the Bar Harbor gauge `revisit` keeps in two
+    cycles, with eight Level 3 samples near the gauge on the first and eight
+    Level 2 samples on the second, which the `samples` step reads as the
+    case wrote them rather than staging the parts again, beside the geoid
+    grid and the GNSS table `converting` writes and the water levels at Bar
+    Harbor `tided` saves, held as what the run returned under the name of
+    each step beside the clone's `data/runs/`, which holds the run's record.
     """
 
     results : dict[str, object]
@@ -54,6 +58,7 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
             converting(patch)
             surrounding(8, Level.L3)
             surrounding(8, Level.L2, cycle_number=30, start=-27.2)
+            tided(patch)
 
             return cls(results=Graph.over(recorded=True).compute(), runs=Store().runs)
 
@@ -92,3 +97,21 @@ def tagging(directory: Path, files: Mapping[str, bytes], tag: str):
     git(["git", "add", *files])
     git(["git", *IDENTITY, "commit", "--message", f"Hold {tag}"])
     git(["git", "tag", tag])
+
+
+def tided(patch: MonkeyPatch):
+    """
+    Saves a six-minute water level at Bar Harbor across the first three
+    hours of 2025-03-04 and 2025-03-25, the two days the pass `revisit`
+    keeps crosses the gauge, answering the Data API through `patch`.
+    """
+    saved_levels(
+        Answering(patch),
+        whole_month(2025, 3),
+        Catalog.shipped().series("NWLON_8413320")[0],
+        *(
+            (f"2025-03-{day:02} {minute // 60:02}:{minute % 60:02}", 1.0, "v")
+            for day in (4, 25)
+            for minute in range(0, 180, 6)
+        )
+    )

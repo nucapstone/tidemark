@@ -1,6 +1,7 @@
 import { type VNode, defineAsyncComponent } from 'vue'
 
 import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
+import * as findings    from './findings.ts'
 import { drawnLater }   from './later.ts'
 import * as loaded      from './loaded.ts'
 import { sources }      from './sources.tsx'
@@ -41,7 +42,7 @@ const StationCatalog = defineAsyncComponent(async () =>
  * The gauge map, loaded only on the page that carries it, since it draws the
  * coastline every gauge stands on.
  */
-const CoastMap = defineAsyncComponent(async () => (await import('../gauges/map/coast-map.tsx')).CoastMap)
+const CoastMap = defineAsyncComponent(async () => (await import('../../shared/coast-map.tsx')).CoastMap)
 /**
  * The figure of a fresh clone, loaded only on the Data overview, since
  * it draws each instrument and wires every kind of data to its services.
@@ -72,6 +73,16 @@ const FetchLanes = defineAsyncComponent(async () => (await import('../gauges/lan
  * overview, the one page that sets it.
  */
 const DataKey = defineAsyncComponent(async () => (await import('../tables/keyed.tsx')).DataKey)
+/**
+ * The pairing drawing, loaded only on the residuals page, since it carries
+ * the window the comparison pairs a pass within.
+ */
+const PairingWindow = defineAsyncComponent(async () => (await import('../pairing/pairing.tsx')).PairingWindow)
+/**
+ * The residuals figure, loaded only on the residuals page, since it carries
+ * every gauge's summary of its residuals.
+ */
+const GaugeResiduals = defineAsyncComponent(async () => (await import('../residuals/residuals.tsx')).GaugeResiduals)
 /**
  * The plate opening the section that sets out one table, loaded only on the
  * pages that set out the tables.
@@ -222,6 +233,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
   clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
   coast           : () => <CoastMap />,
+  crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
   cycle           : () => <NetworkCycle />,
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
@@ -239,12 +251,14 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   lattice         : () => <AnchorLattice />,
   lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
   offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
+  pairing         : () => <PairingWindow />,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
   pass            : () => <PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
+  residuals       : ({ words }) => <GaugeResiduals>{{ default: words }}</GaugeResiduals>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,
@@ -252,11 +266,13 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   series          : () => <Series />,
   sound           : () => <SoundAir />,
   sources         : ({ at }) => sources(at),
+  spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
   swath           : () => <SwathShape />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   throttle        : () => <CoopsThrottle />,
   tides           : () => <VanDeCasteele />,
   title           : () => <Title />,
+  traced          : ({ words }) => <findings.GaugeTraces>{{ default: words }}</findings.GaugeTraces>,
   'two-ways'      : () => <TwoWays />,
   window          : () => <WindowSearch />,
   'wrong-height'  : () => <WrongHeight />

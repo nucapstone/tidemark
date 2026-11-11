@@ -3,9 +3,13 @@ Copies the Level 2 pass the methods page draws into the package from the
 samples the fetch kept, or reports whether a copy would differ from it. The
 `data:excerpt` task runs this command.
 
-The help for `--verbose` sits in its annotation rather than in the `Args`
-block below, for the reason `tidemark.tooling.cli.logs` sets out.
+The help for `--check` and for `--verbose` sits in each one's annotation
+rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
+sets out.
 """
+
+from cyclopts import Parameter
+from typing   import Annotated
 
 from tidemark.site.identity.logs     import pool
 from tidemark.site.identity.terminal import Failure, Guide, documented, relative
@@ -17,7 +21,27 @@ from tidemark.tooling.cli.logs       import Verbose
 from tidemark.tooling.cli.screen     import screen
 
 
-def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
+def excerpt(
+    *,
+    check   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Copies the pass without writing it, prints a line where the copy "
+                "differs from the one the package ships, and exits 1 where it does. "
+                "Where the store lacks a part `parts.json` records for the pass or "
+                "holds it under another SHA-256, it prints a failure line naming "
+                "each such part and exits 1 before copying anything. Where the "
+                "release `parts.json` records for the pass has published and the "
+                "record its tag holds names other parts, it prints a failure line "
+                "naming that release and exits 1 before copying anything, so the "
+                "check `mise run gha:attach` runs fails before the release rolls "
+                "rather than after it."
+            )
+        )
+    ] = False,
+    verbose : Verbose = False
+) -> int:
     """
     Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of
     cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of
@@ -44,19 +68,6 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     the milestones or none open ships a later release, the line names the
     next open milestone in place of its release. Where `gh` cannot list the
     releases, it prints a notice saying so and goes on.
-
-    Args:
-        check: Copies the pass without writing it, prints a line where
-               the copy differs from the one the package ships, and exits
-               1 where it does. Where the store lacks a part `parts.json`
-               records for the pass or holds it under another SHA-256,
-               it prints a failure line naming each such part and exits
-               1 before copying anything. Where the release `parts.json`
-               records for the pass has published and the record its tag
-               holds names other parts, it prints a failure line naming that
-               release and exits 1 before copying anything, so the check
-               `mise run gha:attach` runs fails before the release rolls
-               rather than after it.
 
     Examples:
         Copy the pass once a fetch of the Level 2 Unsmoothed file has kept
