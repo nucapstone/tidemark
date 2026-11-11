@@ -78,10 +78,6 @@ Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), an
 
 <!-- /tidemark-statistics-targets -->
 
-### Passes Far Above the Water
-
-The passes along one or two of SWOT's tracks over four gauges read far above the water. At Camp Ellis, every one of the 37 passes with the pass number 35 sits between 237 and 255 m above the gauge's level, and the screen sets aside all of them and 2 more, leaving a bias of 4.6 cm beside a median of 3.5 cm, where the 37 passes kept would carry the bias to about 45 m. At each of the two Machias gauges, the 9 passes with the pass number 7 sit between 153 and 166 m above the level, and once the screen sets them aside with 3 more at the radar and 4 more at the ultrasonic sensor, the bias falls from about 15 and 14 m to about 31 cm, beside medians of 20.1 and 16.2 cm. At Bucksport, the 26 passes with the pass numbers 242 and 313 sit between 98 and 173 m above the gauge's level and outnumber the 20 others, so the median of every residual there lands about 107 m above the gauge and their median absolute deviation reaches about 64 m. The screen measures each pass's distance from that median in units of that deviation, so it keeps every pass at Bucksport and leaves its bias at about 73 m, because a screen measured from the median cannot set aside the gross passes at a gauge where they are the majority.
-
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
