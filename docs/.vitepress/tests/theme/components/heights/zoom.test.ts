@@ -1,0 +1,73 @@
+// @vitest-environment happy-dom
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }   from 'vitest'
+import { nextTick }               from 'vue'
+
+import * as pass           from '../../../../lib/shared/heights/pass.ts'
+import { PassHeights }     from '../../../../theme/components/heights/heights.tsx'
+import { COAST }           from '../../../../theme/components/heights/places.ts'
+import { GAUGES }          from '../../../../theme/components/heights/reading.ts'
+import { asking, test }    from '../../../common/harness/mounting.ts'
+import { meters, readOf, reducing, stepped } from '../../../common/heights/reading.ts'
+
+/**
+ * Plays every zoom as the crossfade a reader preferring reduced motion
+ * meets, recording no motion, since happy-dom runs no animation.
+ */
+async function still(): Promise<void> {
+  await asking('reduce')
+  vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({ cancel: () => {}, playState: 'finished' }) as unknown as Animation)
+}
+
+/**
+ * Whether the drawing stands zoomed in over the map.
+ */
+const opened = (widget: VueWrapper): boolean => widget.get('[role=group][aria-label^="The pass at"]').attributes('data-open') === ''
+
+/**
+ * Presses the pin of the gauge keyed `key` with the keys, as Enter does.
+ */
+async function pressing(widget: VueWrapper, key: string): Promise<void> {
+  const title = COAST.find(one => one.key === key)!.title
+  await widget.get(`button[aria-label="${title}, open its pass"]`).trigger('click', { detail: 0 })
+  await vi.dynamicImportSettled()
+  await nextTick()
+}
+
+describe('the coast’s map', () => {
+  test('offers a pin for each gauge the page holds a pass at, west to east', () => {
+    expect(new Set(COAST.map(one => one.key))).toStrictEqual(GAUGES)
+  })
+
+  test('opens on the map, zooms into the held gauge’s drawing on a press, and back out on the arrow', async () => {
+    await still()
+    const widget = mount(PassHeights)
+    expect(opened(widget)).toBe(false)
+    await pressing(widget, pass.PASS.station)
+    expect(opened(widget)).toBe(true)
+    await widget.get('button[aria-label="Back to the map"]').trigger('click')
+    expect(opened(widget)).toBe(false)
+  })
+
+  test('reads another gauge’s pass on a press and opens it on that pass’s own defaults', async () => {
+    await still()
+    const widget = mount(PassHeights)
+    const other  = COAST.find(one => one.key !== pass.PASS.station)!
+    const gauged = new pass.Gauged((await import(`../../../../lib/rendered/pass-${other.key}.json`) as { default: pass.Document }).default)
+    await stepped(widget, 'Radius', 'Home')
+    await pressing(widget, other.key)
+    await reducing()
+    expect(opened(widget)).toBe(true)
+    expect(widget.get('[role=group][aria-label^="The pass at"]').attributes('aria-label')).toBe(`The pass at ${other.title}`)
+    expect(widget.text()).not.toContain(`Pass ${pass.PASS.number} · Cycle ${pass.PASS.cycle}`)
+    expect(readOf(widget)[0]).toBe(meters(gauged.reductionOf(gauged.defaults).height))
+  })
+
+  test('zooms back out on Escape', async () => {
+    await still()
+    const widget = mount(PassHeights)
+    await pressing(widget, pass.PASS.station)
+    await widget.get('[role=group][aria-label^="The pass at"]').trigger('keydown', { key: 'Escape' })
+    expect(opened(widget)).toBe(false)
+  })
+})

@@ -7,6 +7,12 @@ import type { Loads, Weighed } from '../lib/config/weighing.ts'
  */
 const BUDGET = '100 kB'
 /**
+ * The visuals whose data may weigh past `BUDGET`, the pass's gauge picker
+ * gathering the gauges by the passes the shipped schedule finds covering
+ * each.
+ */
+const BUDGETS: Readonly<Record<string, string>> = { pass: '151 kB' }
+/**
  * The kilobytes each limit on what a reader loads sits above what the build
  * weighs, brotlied.
  */
@@ -45,12 +51,12 @@ export default [
   { limit: above(46.26), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
   { limit: above(97.07), name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(281.04), name: `The first load of ${page}`, path: built(files) })),
+  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(296.69), name: `The first load of ${page}`, path: built(files) })),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({
       gzip  : true,
-      limit : BUDGET,
+      limit : BUDGETS[key] ?? BUDGET,
       name  : `The data ${key} reads`,
       path  : built(weighed.data)
     }))
