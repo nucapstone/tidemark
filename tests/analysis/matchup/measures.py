@@ -206,47 +206,13 @@ def test_summaries_pool_the_good_band_about_its_own_median(
     assert pooled["difference"].to_list() == approx([0.05, -0.05], abs=1e-6)
 
 
-@mark.parametrize(
-    ("passes", "summary"),
-    [
-        param(
-            [
-                (BATH, 1, [0.0, 0.1, -0.1, 0.0]),
-                (BATH, 2, [0.0, 0.1, -0.1, 0.9]),
-                (BATH, 3, [0.5])
-            ],
-            [{
-                "band"    : "good",
-                "beyond"  : approx(1 / 8),
-                "mad"     : approx(0.1),
-                "passes"  : 2,
-                "samples" : 8
-            }],
-            id = "thin-pass"
-        ),
-        param(
-            [
-                (BATH, 1, [0.0, 0.1, -0.1]),
-                (WELLS, 1, [0.0, 0.1]),
-                (BATH, 2, [0.0, 0.1, -0.1]),
-                (WELLS, 2, [0.0, 0.1])
-            ],
-            [],
-            id = "thin-at-each-gauge"
-        )
-    ]
-)
-def test_summarized_leaves_out_thin_passes_and_rows(
-    passes  : list[tuple[str, int, list[float]]],
-    summary : list[dict[str, object]]
-):
+def test_summarized_leaves_out_thin_passes_and_rows():
     """
     Asserts that a pass holding fewer than `min_samples` samples of a value
-    at one gauge counts toward nothing, even where the gauges it crossed
-    hold that many together, that a value resting on fewer than `min_passes`
-    passes stays out, and that the rest report their samples, passes, median
-    absolute deviation, and share beyond three of them, apart from the rows
-    of another band.
+    at one gauge counts toward nothing, however many it holds across the
+    gauges, that a value resting on fewer than `min_passes` passes stays
+    out, and that the rest report their samples, passes, median absolute
+    deviation, and share beyond three of them.
     """
     rows = [
         {
@@ -256,7 +222,12 @@ def test_summarized_leaves_out_thin_passes_and_rows(
             "pass_number"  : number,
             KEY            : station
         }
-        for station, number, differences in passes
+        for number, station, differences in (
+            (1, BATH, [0.0, 0.1, -0.1, 0.0]),
+            (2, BATH, [0.0, 0.1, -0.1, 0.9]),
+            (3, BATH, [0.5]),
+            (3, "NWLON_8418150", [0.5])
+        )
         for difference in differences
     ] + [
         {
@@ -269,8 +240,18 @@ def test_summarized_leaves_out_thin_passes_and_rows(
         for _ in range(4)
     ]
 
-    assert summarized(
-        config = PipelineConfig(min_passes=2, min_samples=4),
+    summary = summarized(
+        config = PipelineConfig(min_passes=2, min_samples=2),
         frame  = DataFrame(rows),
         keys   = ["band"]
-    ).to_dicts() == summary
+    )
+
+    assert summary.to_dicts() == [
+        {
+            "band"    : "good",
+            "beyond"  : approx(1 / 8),
+            "mad"     : approx(0.1),
+            "passes"  : 2,
+            "samples" : 8
+        }
+    ]
