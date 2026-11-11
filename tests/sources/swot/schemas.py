@@ -639,6 +639,34 @@ def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
         subset.read(subset.directory / "drifted.nc")
 
 
+@mark.parametrize(
+    ("flag", "waves"),
+    [param(0, 2.5, id="good"), param(1, None, id="suspect")]
+)
+def test_a_read_keeps_the_wave_height_only_where_its_flag_reads_good(
+    subset : Subset,
+    flag   : int,
+    waves  : float | None
+):
+    """
+    Asserts that `SampleSchema.masks` pairs `swh_karin` with
+    `swh_karin_qual`, and that a read keeps each sample's wave height where
+    that flag reads 0 and leaves it empty where it reads anything else.
+    """
+    with open_dataset(
+        whole(subset.directory / "pass.nc"),
+        engine = "netcdf4"
+    ) as granule:
+        flagged = granule.load()
+
+    flagged["swh_karin"].values[:]      = 2.5
+    flagged["swh_karin_qual"].values[:] = flag
+    flagged.to_netcdf(subset.directory / "flagged.nc", engine="netcdf4")
+
+    assert SampleSchema.masks(Level.L2, *Held) == {"swh_karin": "swh_karin_qual"}
+    assert set(subset.read(subset.directory / "flagged.nc")["swh_karin"]) == {waves}
+
+
 @mark.usefixtures("archive")
 def test_a_part_names_its_pass_its_level_and_its_file_on_every_row(subset: Subset):
     """

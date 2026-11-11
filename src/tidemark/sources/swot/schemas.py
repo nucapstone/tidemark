@@ -22,7 +22,7 @@ from netCDF4            import Dataset as File
 from numpy              import array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame, Expr, Series, String, col, concat, lit
+from polars             import DataFrame, Expr, Series, String, col, concat, lit, when
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
 from shutil             import rmtree
@@ -1335,6 +1335,11 @@ class Parts(Request):
         )
 
         return self.carried(path, samples).with_columns(
+            *(
+                when(col(flag) == 0).then(col(name)).alias(name)
+                for name, flag in SampleSchema.masks(self.level, *Held).items()
+                if flag in names
+            ),
             file  = lit(self.variant),
             level = lit(self.level)
         ).match_to_schema(
@@ -1705,8 +1710,7 @@ class Subset(Parts):
     unread: ClassVar[dict[Variant, tuple[str, ...]]] = {
         Variant.EXPERT     : (
             "dynamic_ice_flag", "height_cor_xover_qual", "internal_tide_hret",
-            "ocean_tide_non_eq", "rain_flag",
-            "swh_karin", "swh_karin_qual"
+            "ocean_tide_non_eq", "rain_flag"
         ),
         Variant.UNSMOOTHED : (
             "height_cor_xover_qual", "ssha_karin_2", "ssha_karin_2_qual"

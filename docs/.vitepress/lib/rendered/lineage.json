@@ -12,17 +12,18 @@
         "command"   : "compare",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 905, "l2/unsmoothed": 905, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
 
         "steps": [
-            "catalog", "crossings", "geoid", "gnss", "heights",
-            "pairings", "pairs", "parts", "ratings", "residuals",
-            "samples", "screens", "series", "stations", "tracks"
+            "catalog", "crossings", "distances", "geoid", "gnss", "ground_tracks",
+            "heights", "pairings", "pairs", "parts", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "traces", "tracks"
         ],
 
         "tables": [
             "src/tidemark/analysis/matchup/tables/residuals.parquet",
-            "src/tidemark/analysis/matchup/tables/screens.parquet"
+            "src/tidemark/analysis/matchup/tables/screens.parquet",
+            "src/tidemark/analysis/matchup/tables/traces.parquet"
         ]
     },
 
@@ -46,6 +47,24 @@
         ]
     },
 
+    "spreads.json": {
+        "command"   : "measure",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+
+        "steps": [
+            "catalog", "crossings", "departures", "geoid", "gnss", "heights",
+            "measurements", "pairings", "pairs", "parts", "ratings", "residuals",
+            "samples", "series", "spreads", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/matchup/tables/departures.parquet",
+            "src/tidemark/analysis/matchup/tables/spreads.parquet"
+        ]
+    },
+
     "stations.json": {
         "command"   : "catalog",
         "release"   : "1.2.0",
@@ -53,5 +72,24 @@
         "parts"     : {},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/gauges/tables/stations.parquet"]
+    },
+
+    "traces.json": {
+        "command"   : "compare",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+
+        "steps": [
+            "catalog", "crossings", "distances", "geoid", "gnss", "ground_tracks",
+            "heights", "pairings", "pairs", "parts", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "traces", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/matchup/tables/residuals.parquet",
+            "src/tidemark/analysis/matchup/tables/screens.parquet",
+            "src/tidemark/analysis/matchup/tables/traces.parquet"
+        ]
     }
 }

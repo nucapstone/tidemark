@@ -3,9 +3,9 @@ import { PAUSES }               from '@tidemark/kit/drawing'
 import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import * as gauges     from '../../../../../lib/shared/gauges/map/stations.ts'
-import { CoastMap }    from '../../../../../theme/components/gauges/map/coast-map.tsx'
-import { after, test } from '../../../../common/harness/mounting.ts'
+import * as gauges     from '../../../lib/shared/gauges/map/stations.ts'
+import { CoastMap }    from '../../../theme/shared/coast-map.tsx'
+import { after, test } from '../../common/harness/mounting.ts'
 
 const ANCHOR  = gauges.STATIONS.find(station => station.anchor)!.station
 const MACHIAS = 'Hohonu_tide_Machias_radar'

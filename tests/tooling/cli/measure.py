@@ -1,0 +1,168 @@
+"""
+Pins the `tidemark measure` command, covering what it writes, what it
+records reading, what it reports under `--check`, the record a check hands
+its rebuild, and the status each mode exits with.
+"""
+
+from common.cli         import Rebuilding, invoke
+from importlib.metadata import version
+from pathlib            import Path
+from pytest             import MonkeyPatch, fixture, mark, param
+
+from tidemark.analysis.matchup.findings import Findings
+from tidemark.site.identity.terminal    import relative
+from tidemark.sources.storage.store     import Fingerprint
+from tidemark.sources.swot.origins      import Origins
+
+
+@fixture
+def handed(measured: Path, rebuilding: Rebuilding) -> list[Origins | None]:
+    """
+    Points the rebuild at the findings the package ships.
+
+    Returns:
+        The record each rebuild was handed, as the rebuilds run.
+    """
+    return rebuilding(Findings.shipped())
+
+
+@mark.parametrize("flags", [("--check",), ()], ids=["checking", "writing"])
+@mark.usefixtures("data")
+def test_the_measure_check_alone_rebuilds_from_the_record_parts_json_holds(
+    flags  : tuple[str, ...],
+    handed : list[Origins | None]
+):
+    """
+    Asserts that `tidemark measure --check` hands its rebuild the record
+    `parts.json` holds, so the rebuild reads exactly the parts it names, and
+    that a rebuild writing the departures hands it none.
+    """
+    invoke("measure", *flags)
+
+    assert handed == [Origins.shipped() if flags else None]
+
+
+@mark.parametrize(
+    "folder, remedy",
+    [
+        param("swot/l2/expert", "mise run data:fetch:swot", id="part"),
+        param("gauges/Hohonu_tide_Bath_ME", "mise run data:fetch:gauges", id="range")
+    ]
+)
+@mark.usefixtures("measured", "data")
+def test_the_measure_check_names_each_recorded_read_the_store_lacks_before_computing(
+    folder      : str,
+    monkeypatch : MonkeyPatch,
+    remedy      : str
+):
+    """
+    Asserts that `tidemark measure --check` exits 1 naming each SWOT part
+    or range of a gauge's series `parts.json` records that the store lacks,
+    beside the fetch that keeps it again, before it computes anything.
+    """
+    Origins(
+        measure = frozendict(
+            {
+                folder: Fingerprint(
+                    digests  = frozendict({"absent": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+    monkeypatch.setattr(Findings, "computed", None)
+    result = invoke("measure", "--check")
+
+    assert (
+        result.code,
+        "is missing" in result.reported,
+        remedy in result.reported
+    ) == (
+        1, True, True
+    )
+
+
+@mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
+@mark.usefixtures("measured")
+def test_the_measure_command_exits_on_whether_the_departures_match(
+    dropped    : int,
+    rebuilding : Rebuilding
+):
+    """
+    Asserts that `tidemark measure --check` exits zero when a rebuild
+    matches the departures the package ships and 1 when a row has gone from
+    it, printing a line for the table that differs.
+    """
+    shipped = Findings.shipped()
+    rebuilding(
+        shipped.model_copy(update={"departures": shipped.departures.slice(dropped)})
+    )
+    result = invoke("measure", "--check")
+
+    assert result.code == dropped
+    assert ("departures holds" in result.output) == bool(dropped)
+
+
+def test_the_measure_command_refuses_a_rebuild_that_paired_no_sample(
+    measured   : Path,
+    rebuilding : Rebuilding
+):
+    """
+    Asserts that the command exits 1 where no sample pairs with a gauge's
+    level, printing a failure line that names the fetch to run and writing
+    nothing, so a rebuild never empties the departures the package ships.
+    """
+    shipped = Findings.shipped()
+    before  = (measured / "departures.parquet").read_bytes()
+    rebuilding(shipped.model_copy(update={"departures": shipped.departures.clear()}))
+    result = invoke("measure")
+
+    assert result.code == 1
+    assert result.reported.endswith(
+        "holds no sample paired with a gauge's level · mise run data:fetch:swot"
+    )
+    assert (measured / "departures.parquet").read_bytes() == before
+
+
+@mark.usefixtures("data")
+def test_the_measure_command_writes_only_when_it_is_not_checking(
+    measured    : Path,
+    monkeypatch : MonkeyPatch,
+    rebuilding  : Rebuilding,
+    recorded    : Path
+):
+    """
+    Asserts that a rebuild writes the departures it computed and closes on
+    `Wrote` beside the folder holding it, over a ledger counting the rows
+    and the samples it wrote beside the steps it computed and read back, and
+    that the check mode leaves every file as it found it.
+    """
+    shipped    = Findings.shipped()
+    departures = shipped.departures.slice(1)
+
+    rebuilding(shipped.model_copy(update={"departures": departures}))
+    invoke("measure", "--check")
+
+    assert Findings.shipped().departures.equals(shipped.departures)
+    assert not recorded.exists()
+
+    monkeypatch.chdir(measured.parent)
+    result = invoke("measure")
+
+    assert result.output.split()[:2] == ["Wrote", relative(measured)]
+    assert (
+        f"departures.parquet {len(departures):,} gauge and product "
+        f"{departures.filter(corrected=False)['samples'].sum():,} samples"
+    ) in result.unwrapped
+    pooled = shipped.spreads.filter(condition="all", corrected=False)["samples"].sum()
+
+    assert (
+        f"spreads.parquet {len(shipped.spreads):,} condition and bin "
+        f"{pooled:,} samples"
+    ) in result.unwrapped
+    assert result.unwrapped.endswith("Read tidemark.fyi/findings/")
+    assert Findings.shipped().departures.equals(departures)
+    assert (Origins.shipped().measure, Origins.shipped().releases) == (
+        Origins().kept("measure", Findings.parts()).measure,
+        {"measure": version("tidemark")}
+    )

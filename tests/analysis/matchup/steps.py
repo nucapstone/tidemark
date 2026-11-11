@@ -1,21 +1,26 @@
 """
 Pins the matchup steps, covering the gauges the pairs leave out, the
 readings each screen counts, the one read of each series both take, and each
-gauge's summary of its residuals, an anchor's uncertain mark among it.
+gauge's summary of its residuals, an anchor's uncertain mark among it, and
+the row each condition of the spreads across the gauges ships.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Paired
+from common.matchup import BATH, FAIL, GOOD, Measuring, Paired
+from common.series  import utc
+from datetime       import timedelta
 from polars         import DataFrame, lit
 from pytest         import mark
 from unittest.mock  import patch
 
 from tidemark.analysis.matchup         import steps
+from tidemark.analysis.matchup.frames  import Condition
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Rating, Ratings, Tier
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 
 def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
@@ -142,3 +147,76 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
         "uncertain" : uncertain
     }
 
+
+def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measuring):
+    """
+    Asserts that the spreads hold a row for every condition, and that the
+    `all` row of each correction counts every sample across the passes.
+    """
+    config  = PipelineConfig(min_passes=2, min_samples=2)
+    measure = measured(
+        [
+            {"pass_number": number, "time": utc(2025, 6, 1) + timedelta(minutes=at)}
+            for number in (7, 8)
+            for at in (1, 2)
+        ],
+        config    = config,
+        corrected = (False, True)
+    )
+
+    with patch.object(steps.Measure, "over", return_value=[measure]):
+        spreads = steps.measurements(
+            config    = config,
+            ratings   = rated(Tier.HIGH),
+            residuals = DataFrame({"mad": [0.05], KEY: [BATH]}),
+            samples   = None,
+            series    = [],
+            stations  = DataFrame({"anchor": [False], KEY: [BATH]})
+        )["spreads"]
+
+    found = {(row["condition"], row["corrected"]): row for row in spreads.to_dicts()}
+
+    assert {condition for condition, _ in found} == set(Condition)
+    assert [found["all", corrected]["samples"] for corrected in (False, True)] == [4, 4]
+
+
+def test_traces_set_each_pair_beside_its_height_and_heading():
+    """
+    Asserts that each pair keeps its own instant beside every column the
+    heights table gives its pass, and that a pass flying within a quarter
+    turn of north counts northbound, whereas one flying toward the south
+    does not, even where its heading wraps past north.
+    """
+    keys  = {KEY: [BATH] * 2, "cycle_number": [1, 1], "pass_number": [7, 270]}
+    pairs = DataFrame(
+        keys
+        | {
+            "gap_minutes"        : [6.0] * 2,
+            "time"               : ["pair"] * 2,
+            "height_navd88_2010" : [0.5, 0.6],
+            "level_navd88"       : [0.4, 0.4],
+            "residual"           : [0.1, 0.2]
+        }
+    )
+    heights = DataFrame(keys).with_columns(
+        *(
+            lit(None).alias(name)
+            for name in PassHeightSchema.to_schema().columns
+            if name not in {*keys, "height_ellipsoid", "time"}
+        ),
+        height_ellipsoid = lit(-28.0),
+        time             = lit("height")
+    )
+    tracks = DataFrame(
+        {
+            "pass_number"      : [7, 7, 270, 270],
+            "velocity_heading" : [350.0, 10.0, 170.0, 200.0]
+        }
+    )
+
+    traced = steps.traces(tracks, heights, pairs)
+
+    assert traced["northbound"].to_list() == [True, False]
+    assert traced["time"].to_list() == ["pair", "pair"]
+    assert traced["height_ellipsoid"].to_list() == [-28.0, -28.0]
+    assert traced["residual"].to_list() == [0.1, 0.2]

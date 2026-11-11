@@ -33,7 +33,7 @@ from tidemark.sources.storage.store    import Store
 type Answerer = Callable[..., None]
 CHECKS        = (
     "mise run data:schedule -- --check", "mise run data:excerpt -- --check",
-    "mise run data:compare -- --check"
+    "mise run data:compare -- --check", "mise run data:measure -- --check"
 )
 RELEASED = {
     "description" : "",

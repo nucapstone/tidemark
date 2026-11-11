@@ -9,6 +9,7 @@
         "celadon"        : 50.0,
         "celadon-deep"   : 26.0,
         "celadon-ink"    : 32.5,
+        "celadon-mid"    : 39.0,
         "chambray"       : 50.0,
         "dark"           : 50.0,
         "dark-lift"      : 52.5,
@@ -22,6 +23,7 @@
         "muted-ink"      : 45.0,
         "muted-lift"     : 56.0,
         "october"        : 50.0,
+        "october-lift"   : 57.5,
         "seacaller"      : 50.0,
         "seacaller-lift" : 62.5,
         "toronto"        : 50.0,
@@ -45,6 +47,7 @@
         "celadon"        : "#8cc5a3",
         "celadon-deep"   : "#364f40",
         "celadon-ink"    : "#4c6d59",
+        "celadon-mid"    : "#638d74",
         "chambray"       : "#7db3e0",
         "dark"           : "#1a1a1a",
         "dark-lift"      : "#232323",
@@ -58,6 +61,7 @@
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a5a5a5",
         "october"        : "#c67533",
+        "october-lift"   : "#d08a56",
         "seacaller"      : "#4b8488",
         "seacaller-lift" : "#78a2a5",
         "toronto"        : "#5069ad",
@@ -153,11 +157,13 @@
         "cashmere-ink"   : "color-mix(in oklch, #e3c3a3, black 35%)",
         "celadon-deep"   : "color-mix(in oklch, #8cc5a3, black 48%)",
         "celadon-ink"    : "color-mix(in oklch, #8cc5a3, black 35%)",
+        "celadon-mid"    : "color-mix(in oklch, #8cc5a3, black 22%)",
         "dark-lift"      : "color-mix(in oklch, #1a1a1a, white 5%)",
         "dark-sink"      : "color-mix(in oklch, #1a1a1a, black 25%)",
         "ground-lift"    : "color-mix(in oklch, #f2f1ee, white 50%)",
         "muted-ink"      : "color-mix(in oklch, #999999, black 10%)",
         "muted-lift"     : "color-mix(in oklch, #999999, white 12%)",
+        "october-lift"   : "color-mix(in oklch, #c67533, white 15%)",
         "seacaller-lift" : "color-mix(in oklch, #4b8488, white 25%)",
         "toronto-deep"   : "color-mix(in oklch, #5069ad, black 22%)",
         "toronto-haze"   :
@@ -253,6 +259,7 @@
         "celadon"        : "dark",
         "celadon-deep"   : "ground",
         "celadon-ink"    : "ground",
+        "celadon-mid"    : "dark",
         "chambray"       : "dark",
         "dark"           : "ground",
         "dark-lift"      : "ground",
@@ -266,6 +273,7 @@
         "muted-ink"      : "dark",
         "muted-lift"     : "dark",
         "october"        : "dark",
+        "october-lift"   : "dark",
         "seacaller"      : "dark",
         "seacaller-lift" : "dark",
         "toronto"        : "ground",
@@ -295,7 +303,7 @@
     "ladders": {
         "apricot"   : ["apricot-deep", "apricot-ink", "apricot"],
         "cashmere"  : ["cashmere-deep", "cashmere-ink", "cashmere"],
-        "celadon"   : ["celadon-deep", "celadon-ink", "celadon"],
+        "celadon"   : ["celadon-deep", "celadon-ink", "celadon-mid", "celadon"],
         "chambray"  : ["chambray"],
         "dark"      : ["dark-sink", "dark", "dark-lift"],
         "eureka"    : ["eureka"],
@@ -303,7 +311,7 @@
         "ground"    : ["ground", "ground-lift"],
         "heath"     : ["heath"],
         "muted"     : ["muted-ink", "muted", "muted-lift"],
-        "october"   : ["october"],
+        "october"   : ["october", "october-lift"],
         "seacaller" : ["seacaller", "seacaller-lift"],
         "toronto"   : [
             "toronto-night", "toronto-deep", "toronto",
@@ -427,6 +435,7 @@
         "celadon"        : "Celadon",
         "celadon-deep"   : "Celadon Deep",
         "celadon-ink"    : "Celadon Ink",
+        "celadon-mid"    : "Celadon Mid",
         "chambray"       : "Chambray",
         "dark"           : "Near Black",
         "dark-lift"      : "Near Black Lift",
@@ -440,6 +449,7 @@
         "muted-ink"      : "Mid Gray Ink",
         "muted-lift"     : "Mid Gray Lift",
         "october"        : "October",
+        "october-lift"   : "October Lift",
         "seacaller"      : "Seacaller",
         "seacaller-lift" : "Seacaller Lift",
         "toronto"        : "Toronto",
@@ -547,6 +557,17 @@
             }
         },
 
+        "celadon-mid": {
+            "color" : "celadon",
+            "name"  : "mid",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#638d74",
+                "share"  : 22,
+                "toward" : "black"
+            }
+        },
+
         "dark-lift": {
             "color" : "dark",
             "name"  : "lift",
@@ -598,6 +619,17 @@
                 "chroma" : 1,
                 "hex"    : "#a5a5a5",
                 "share"  : 12,
+                "toward" : "white"
+            }
+        },
+
+        "october-lift": {
+            "color" : "october",
+            "name"  : "lift",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#d08a56",
+                "share"  : 15,
                 "toward" : "white"
             }
         },
@@ -737,6 +769,13 @@
                 "hex"    : "#4c6d59",
                 "share"  : 35,
                 "toward" : "black"
+            },
+
+            "mid": {
+                "chroma" : 1,
+                "hex"    : "#638d74",
+                "share"  : 22,
+                "toward" : "black"
             }
         },
 
@@ -775,6 +814,15 @@
                 "chroma" : 1,
                 "hex"    : "#a5a5a5",
                 "share"  : 12,
+                "toward" : "white"
+            }
+        },
+
+        "october": {
+            "lift": {
+                "chroma" : 1,
+                "hex"    : "#d08a56",
+                "share"  : 15,
                 "toward" : "white"
             }
         },
@@ -847,6 +895,7 @@
         "celadon"        : "As declared",
         "celadon-deep"   : "48% toward black",
         "celadon-ink"    : "35% toward black",
+        "celadon-mid"    : "22% toward black",
         "chambray"       : "As declared",
         "dark"           : "As declared",
         "dark-lift"      : "5% toward white",
@@ -860,6 +909,7 @@
         "muted-ink"      : "10% toward black",
         "muted-lift"     : "12% toward white",
         "october"        : "As declared",
+        "october-lift"   : "15% toward white",
         "seacaller"      : "As declared",
         "seacaller-lift" : "25% toward white",
         "toronto"        : "As declared",
@@ -1116,6 +1166,7 @@
         "celadon"       : ["celadon-shown · dark", "celadon-text · dark", "series 3"],
         "celadon-deep"  : ["celadon-text · light"],
         "celadon-ink"   : ["celadon-shown · light"],
+        "celadon-mid"   : [],
         "chambray"      : ["series 5"],
         "dark"          : ["ink · light", "page · dark"],
         "dark-lift"     : ["elevated · dark", "raised · dark", "sheer · dark"],
@@ -1129,8 +1180,9 @@
         "muted-ink"   : ["muted-shown · light"],
         "muted-lift"  : ["quiet · dark"],
         "october"     : ["october-shown · both"],
-        "seacaller"   : ["seacaller-shown · light", "series 6"],
-        "seacaller-lift": ["seacaller-shown · dark"],
+        "october-lift"   : [],
+        "seacaller"      : ["seacaller-shown · light", "series 6"],
+        "seacaller-lift" : ["seacaller-shown · dark"],
         "toronto": ["logo.svg", "title.svg", "touch.svg", "favicon.svg", "series 1"],
 
         "toronto-deep": [

@@ -110,6 +110,31 @@
     },
     {
         "kind" : "table",
+        "name" : "departures",
+
+        "says":
+            "Measures how far each product's samples depart from each gauge the lab keeps, for each correction and quality band",
+
+        "promises": {
+            "model"     : "DepartureSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `level`, `file`, `corrected`, and `band`",
+                "`beyond` lies between 0 and 1",
+                "`file` is `Basic`, `Expert`, `Unsmoothed`, or `WindWave`",
+                "`level` is `l2` or `l3`",
+                "`mad` is 0 or more",
+                "`passes` is 1 or more",
+                "`samples` is 1 or more",
+                "`tier` is `dropped`, `high`, `lower`, or `pending`",
+                "Only `correlation`, `residual_mad`, and `slope` may be empty",
+                "It carries exactly its 14 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["measurements"]
+    },
+    {
+        "kind" : "table",
         "name" : "distances",
 
         "says":
@@ -208,6 +233,14 @@
         },
 
         "reads": ["crossings", "cycles"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "measurements",
+        "promises" : null,
+        "says"     :
+            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, four gauges at a time, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
+        "reads"    : ["ratings", "residuals", "samples", "series", "stations"]
     },
     {
         "kind"     : "object",
@@ -336,6 +369,32 @@
         "reads"    : ["catalog"]
     },
     {
+        "kind" : "table",
+        "name" : "spreads",
+
+        "says":
+            "Measures how far the samples of every gauge the lab keeps depart from their gauge's median under each condition, for each product and correction",
+
+        "promises": {
+            "model"     : "SpreadSchema",
+            "sentences" : [
+                "No two rows share the same `level`, `file`, `corrected`, `condition`, and `bin`",
+                "`beyond` lies between 0 and 1",
+                "`file` is `Basic`, `Expert`, `Unsmoothed`, or `WindWave`",
+                "`level` is `l2` or `l3`",
+                "`mad` is 0 or more",
+                "`passes` is 1 or more",
+                "`samples` is 1 or more",
+                "`condition` is `all`, `baseline`, `coast`, `cross_track`, `nearest`, or `waves`",
+                "`gauges` is 1 or more",
+                "No column is ever empty",
+                "It carries exactly its 10 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["measurements"]
+    },
+    {
         "kind"     : "table",
         "name"     : "stations",
         "says"     : "Gathers every gauge the catalog covers",
@@ -384,6 +443,37 @@
         },
 
         "reads": ["catalog"]
+    },
+    {
+        "kind" : "table",
+        "name" : "traces",
+
+        "says":
+            "Sets each pair beside every column the heights table gives the pass at that gauge and the direction the satellite flew, north wherever the median cosine of the pass's `velocity_heading`, in degrees clockwise from true north, is positive",
+
+        "promises": {
+            "model"     : "TraceSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "`cross_track_distance`, where filled, lies between −60,000 and 60,000",
+                "`half_swath`, where filled, is `left` or `right`",
+                "`mad` is 0 or more",
+                "`mean_distance` is 0 or more",
+                "`product` is `l2` or `l3`",
+                "`sample_uncertainty`, where filled, is 0 or more",
+                "`samples` is 1 or more",
+                "`spread_excess`, where filled, is 0 or more",
+                "`uncertainty`, where filled, is 0 or more",
+                "`uncertainty_analytic`, where filled, is 0 or more",
+                "`uncertainty_bootstrap`, where filled, is 0 or more",
+                "`uncertainty_swot`, where filled, is 0 or more",
+                "`gap_minutes` is 0 or more",
+                "Only `cross_track_distance`, `frame_shift`, `geoid_height`, `gnss_station`, `half_swath`, `height_navd88`, `land_shift`, `rate_up_nad83`, `sample_uncertainty`, `spread_excess`, `uncertainty`, `uncertainty_analytic`, `uncertainty_bootstrap`, and `uncertainty_swot` may be empty",
+                "It carries exactly its 30 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["ground_tracks", "heights", "pairs"]
     },
     {
         "kind" : "table",

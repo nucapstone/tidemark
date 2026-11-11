@@ -137,6 +137,19 @@ export async function pointing(selector: string, kind = 'mouse'): Promise<void> 
 }
 
 /**
+ * Moves a mouse to `at` in the drawing units of `drawing`, laid out on the
+ * page at the size its view box names, as a reader pointing across a chart,
+ * and waits for the page to answer.
+ */
+export async function pointingAt(drawing: Element, [x, y]: readonly [number, number]): Promise<void> {
+  const [, , width, height] = drawing.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
+  vi.spyOn(drawing, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height, width, x: 0, y: 0 }))
+  Object.defineProperty(drawing, 'viewBox', { configurable: true, value: { baseVal: { height, width } } })
+  drawing.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }))
+  await nextTick()
+}
+
+/**
  * Holds the site's moving drawings, or plays them again, as the switch in the
  * bar does, and waits for the page to answer.
  *

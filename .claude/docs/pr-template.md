@@ -129,6 +129,14 @@ The merged PRs on `main` are the corpus a later draft reads for section order an
 | One that drifts | Opens correctly on an adjacency change reaching three subpackages, which is the kind of point no single bullet absorbs neatly, then adds a paragraph accounting for which figures re-rendered and another reporting a matchup count of 412 against 398 | *Both added paragraphs describe behavior, and both are deleted before the body is presented* |
 | One that folds | Names a real boundary (*"The History Can Trail the Last Deploy by One Total"*), in that the Pages cache can hand a run the history from before the previous deploy, yet the whole point is one clause of the bullet that writes the history | *Folded into that bullet as its closing clause, and with no other note surviving, the section omitted* |
 
+## Overlap With Another Issue
+
+A branch that lands work another issue's spec names records the overlap in two places, so whoever picks that issue up later reads what already landed before starting it.
+
+- The body carries one `####` subsection under Implementation Notes naming each overlapped issue, what of its scope this branch landed, and what it leaves to that issue
+- Each overlapped issue still open takes one comment linking the pull request and stating the same, drafted beside the publish recipe and posted only with its approval, once `gh pr create` returns the number the link needs
+- A closed issue the branch reaches takes the subsection alone, since nobody picks it up again
+
 ## Close Comments
 
 A close comment on an issue or PR is the user's own voice recording a decision they made, so it reaches for first-person agency rather than third-person observation.

@@ -2,6 +2,7 @@
 import { type DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
+import { centimeters }               from '../../../../lib/shared/common/lengths.ts'
 import { WIDGETS }                   from '../../../../lib/shared/identity/schemas.ts'
 import * as residuals                from '../../../../lib/shared/residuals/residuals.ts'
 import { GaugeResiduals }            from '../../../../theme/components/residuals/residuals.tsx'
@@ -26,11 +27,19 @@ const ANCHORED: Readonly<Record<string, number>> = { end: 1, middle: 0.5, start:
 const offset = (gauge: residuals.Gauge): boolean => gauge.offset !== null
 
 describe('the residuals figure', () => {
-  test('opens at ±1 m, one row for each gauge under the anchors and the targets', () => {
+  test('opens at ±100 cm, one row for each gauge under the anchors and the targets', () => {
     const widget = mount(GaugeResiduals)
-    expect(pickedIn(widget).text()).toBe('±1 m')
+    expect(pickedIn(widget).text()).toBe('±100 cm')
     expect(widget.findAll('[data-part=section]').map(section => section.text())).toStrictEqual(['Anchors', 'Targets'])
     expect(widget.findAll('[data-part=row]')).toHaveLength(residuals.GAUGES.length)
+  })
+
+  test('names each section above the hairline that opens it, the targets set apart from the anchors', () => {
+    const widget   = mount(GaugeResiduals)
+    const labels   = widget.findAll('[data-part=section]').map(label => Number(label.attributes('y')))
+    const dividers = widget.findAll('[data-part=divider]').map(line => Number(/^M[\d.]+ ([\d.]+)/u.exec(line.attributes('d')!)![1]))
+    for (const [index, label] of labels.entries()) expect(label).toBeLessThan(dividers[index]!)
+    expect(labels[1]! - labels[0]!).toBeGreaterThan(residuals.TUNINGS.wide.heading + residuals.TUNINGS.wide.parted)
   })
 
   test('marks a gauge the lab rates other than high hollow, and an uncertain anchor\'s offset', () => {
@@ -45,7 +54,7 @@ describe('the residuals figure', () => {
     const widget = mount(GaugeResiduals)
     const saco   = residuals.GAUGES.find(gauge => gauge.uncertain)!
     expect(widget.find(`[aria-label^="${residuals.namedOf(saco)}."]`).attributes('aria-label')).toContain(
-      `NAVD 88 offset ±${residuals.spoken(saco.offset!)}.`)
+      `NAVD 88 offset ±${centimeters(saco.offset!)}.`)
   })
 
   test('sets the tier word beside a lower quality gauge', () => {
@@ -76,12 +85,12 @@ describe('the residuals figure\'s table and key', () => {
     expect(rows.map(cells => cells.slice(0, -1))).toStrictEqual(gauges.map(gauge => [
       residuals.namedOf(gauge),
       residuals.kindOf(gauge),
-      residuals.spoken(gauge.median),
-      residuals.spoken(gauge.mad),
+      centimeters(gauge.median, { signed: true }),
+      centimeters(gauge.mad),
       String(gauge.passes)
     ]))
     expect(rows.filter((_, at) => offset(gauges[at]!)).map(cells => cells.at(-1)))
-      .toStrictEqual(gauges.filter(offset).map(gauge => `±${residuals.spoken(gauge.offset!)}`))
+      .toStrictEqual(gauges.filter(offset).map(gauge => `±${centimeters(gauge.offset!)}`))
     expect(rows.filter((_, at) => !offset(gauges[at]!)).map(cells => cells.at(-1)))
       .toStrictEqual(gauges.filter(gauge => !offset(gauge)).map(() => ''))
   })
@@ -122,21 +131,23 @@ describe('the residuals figure at the column\'s width', () => {
     })
 
   const { narrow, wide } = residuals.TUNINGS
-  const stacked = { anchor: 'start', below: narrow.worded, x: narrow.inset }
+  const stacked = { anchor: undefined, below: narrow.worded, x: narrow.inset }
+  const rated   = residuals.GAUGES.find(gauge => gauge.tier === 'lower')!
+  const beside  = { anchor: undefined, below: residuals.linesOf(rated).length * wide.lined, x: wide.inset }
 
   test.each([
     [342, 'narrow', 268, stacked],
-    [622, 'narrow', 548, stacked],
-    [688, 'narrow', 614, stacked],
-    [775, 'narrow', 701, stacked],
-    [776, 'wide', 360, { anchor: 'end', below: wide.middle + 4 - wide.named, x: wide.left - wide.gap }]
+    [395, 'narrow', 321, stacked],
+    [396, 'wide', 170, beside],
+    [688, 'wide', 462, beside],
+    [776, 'wide', 550, beside]
   ] as const)('draws a %i pixel column at its own width in the %s layout, its plot %i pixels across, the words beside a name set where it sets them', async (across, _, plot, words) => {
     const resize = resizing()
     const widget = mount(GaugeResiduals, { attachTo: document.body })
     const lower  = widget.find(`[aria-label^="${residuals.namedOf(residuals.GAUGES.find(gauge => gauge.tier === 'lower')!)}."]`)
     await resize(across)
     const [name, label] = [lower.find('text'), lower.find('[data-part=label]')]
-    const [from, to]    = [residuals.spoken(-100), residuals.spoken(100)]
+    const [from, to]    = [centimeters(-100, { trimmed: true }), centimeters(100, { trimmed: true })]
       .map(said => Number(widget.findAll('svg[role=list] > text').find(tick => tick.text() === said)!.attributes('x')))
     expect(widget.find('svg[role=list]').attributes('viewBox')).toMatch(new RegExp(`^0 0 ${across} `, 'u'))
     expect(widget.findAll('[data-part=row]')).toHaveLength(residuals.GAUGES.length)

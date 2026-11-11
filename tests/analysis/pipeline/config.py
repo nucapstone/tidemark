@@ -226,7 +226,7 @@ def test_reads_the_table(manifest: ManifestWriter):
 
     assert config.radius_m             == 250
     assert config.reference            is Reference.ELLIPSOID
-    assert config.min_coast_distance_m == 0
+    assert config.min_coast_distance_m == 1
 
 
 @mark.usefixtures("data")
