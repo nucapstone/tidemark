@@ -37,7 +37,7 @@ def test_each_band_reads_a_bit_mask_a_part_holds_and_the_table_leaves_out(
         "height_cor_xover_qual", "internal_tide_hret", "ocean_tide_non_eq",
         "rain_flag", "ssh_karin_2_qual", "ssh_karin_qual",
         "ssha_karin_2", "ssha_karin_2_qual", "ssha_karin_2_quality",
-        "swh_karin", "swh_karin_qual", "swh_karin_quality"
+        "swh_karin_qual", "swh_karin_quality"
     ]
 )
 def test_the_samples_table_leaves_out_what_no_step_reads(name: str):

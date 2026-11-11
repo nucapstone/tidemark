@@ -55,6 +55,14 @@ class Tables(BaseModel, extra="forbid"):
         """
         return files(cls.__module__.rpartition(".")[0]) / "tables" / f"{table}.parquet"
 
+    @classmethod
+    def destinations(cls) -> tuple[Path, ...]:
+        """
+        Locates the file each table of the record is written to, as
+        `destination` locates it.
+        """
+        return tuple(map(cls.destination, cls.model_fields))
+
     def drift(self, live: Self) -> list[str]:
         """
         Compares these tables against `live` one table at a time, with these

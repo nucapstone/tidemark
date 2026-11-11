@@ -152,6 +152,7 @@ Each Level 2 height's quality flag is a set of bits naming what lowered the qual
 | `ssh_karin_quality` | *The quality band `ssh_karin_qual` falls in* |
 | `ssh_karin_uncert` | *The one-sigma random error in meters of either sea surface height* |
 | `ssha_unfiltered` | *The sea surface height anomaly in meters, calibrated and edited and with every correction applied* |
+| `swh_karin` | *The significant wave height in meters KaRIn measures, empty wherever `swh_karin_qual` does not read good* |
 | `temporality` | *The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones* |
 | `time` | *The instant the sample was measured at, in UTC* |
 

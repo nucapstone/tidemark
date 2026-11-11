@@ -79,16 +79,16 @@ describe('the well of the card', () => {
       .toStrictEqual(['stations', 'tracks'])
     expect(row('Reads')!.querySelector('[title] .visually-hidden')!.textContent).toBe('4 steps above')
     expect(row('Read by')!.querySelector('[title] .visually-hidden')!.textContent)
-      .toBe('10 steps below')
+      .toBe('14 steps below')
   })
 
   test('counts one step in the singular', async () => {
     const drawn = graph()
-    await drawn.point('ground_tracks')
+    await drawn.point('traces')
     expect(row('Read by')).toBeUndefined()
     expect(card()!.querySelector('[data-side] [title]')!.getAttribute('title'))
       .toMatch(/steps above$/u)
-    await drawn.point('distances')
+    await drawn.point('cycles')
     expect(row('Read by')!.querySelector('[title]')!.getAttribute('title')).toBe('1 step below')
   })
 

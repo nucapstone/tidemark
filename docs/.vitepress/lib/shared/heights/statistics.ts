@@ -17,10 +17,17 @@ export function median(values: ArrayLike<number>): number {
 }
 
 /**
+ * The median absolute deviation of `values` about their median.
+ */
+export function deviation(values: readonly number[]): number {
+  const middle = median(values)
+  return median(values.map(value => Math.abs(value - middle)))
+}
+
+/**
  * The spread of `values` as a standard deviation, read as their median
  * absolute deviation scaled to equal it over normally distributed values.
  */
 export function spread(values: readonly number[]): number {
-  const middle = median(values)
-  return NORMAL * median(values.map(value => Math.abs(value - middle)))
+  return NORMAL * deviation(values)
 }

@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Rebuild how far SWOT departs from each gauge, the tables the package ships, from the samples and series under `data/`"
+
+tidemark measure "$@"

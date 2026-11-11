@@ -261,7 +261,7 @@ Every command the build runs goes through its mise task or through `mise x --`, 
 
 Before the first function lands on a new data source, characterize the data once it is fetched, meaning the variables, the dimensions, the time cadence, the null pattern, and the flags, so the code and its docstrings can be concrete from the start.
 
-The user routinely adds scope mid-build, so absorb the addition into the current branch and note any interpretation it introduces in the running departure note, which `/deliver` → Step 2 classifies.
+The user routinely adds scope mid-build, so absorb the addition into the current branch and note any interpretation it introduces in the running departure note, which `/deliver` → Step 2 classifies. Where an addition, a board pick, or a ruling reaches into work another issue's spec names (*a default a tuning issue owns, a figure a later issue plans*), say so to the user when it comes up and offer the option that stays inside this issue first, and record each overlap the user accepts in the departure note beside the issue it reaches, so `/deliver` carries it into the PR body and a comment on that issue, per `.claude/docs/pr-template.md` → Overlap With Another Issue.
 
 ## Step 7: Test
 

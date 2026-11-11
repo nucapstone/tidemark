@@ -1,19 +1,105 @@
 """
-Declares the tables the comparison of SWOT with the gauges computes, which
-`tidemark run` writes, meaning `PairSchema` for each pass paired with the
-gauge's level at its instant, `ScreenSchema` for how many readings each
-screen removes from each gauge, and `ResidualSchema` for each gauge's
-summary of its residuals, beside `Matched`, the pairs and the screens one
-read of each gauge's series gives.
+Declares the tables the comparison of SWOT with the gauges computes,
+which `tidemark run` writes under `data/runs/` and `tidemark compare`
+and `tidemark measure` ship. `PairSchema` holds each pass paired with the
+gauge's level at its instant, `ScreenSchema` how many readings each screen
+removes from each gauge, `ResidualSchema` each gauge's summary of its
+residuals, and `TraceSchema` each pair beside every step its height took
+to NAVD 88. `DepartureSchema` holds how far each product's samples depart
+from each gauge, and `SpreadSchema` that spread across the gauges under
+each condition `Condition` names and bins. `Matched` and `Measured` are the
+tables one read of each gauge's series gives, and `labeled` names each bin
+by its edges.
 """
 
-from pandera.polars        import Field
+from enum           import StrEnum, auto
+from pandera.polars import Field
 from pandera.typing.polars import DataFrame
-from typing                import TypedDict
+from polars                import Expr, String, col, format, lit, when
+from typing                import Any, TypedDict
 
-from tidemark.sources.gauges.frames  import Instant, KEY, TableSchema, catalog_key
-from tidemark.sources.gauges.ratings import Tier
-from tidemark.sources.swot.frames    import PassSchema
+from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
+from tidemark.sources.gauges.ratings   import Tier
+from tidemark.sources.swot.frames      import PassHeightSchema, PassSchema
+
+
+def rated() -> Any:
+    """
+    Declares the column naming the tier the lab rates a row's gauge in,
+    which every table summarizing one gauge carries.
+    """
+    return Field(description="The tier the lab rates the gauge in", isin=list(Tier))
+
+
+class Condition(StrEnum):
+    """
+    Names each condition the spreads bin the samples by, `all` holding every
+    sample in one bin.
+    """
+
+    ALL         = auto()
+    BASELINE    = auto()
+    COAST       = auto()
+    CROSS_TRACK = auto()
+    NEAREST     = auto()
+    WAVES       = auto()
+
+    @property
+    def binned(self) -> Expr:
+        """
+        Names the bin of this condition each sample falls in, by the
+        kilometers from the nadir track in steps of 10 from 10 to 60, where
+        the DUACS Level 3 handbook counts a pixel valid (Table 2), the
+        meters to the coast at 0, 1,000, 2,000, and 5,000, the minutes to
+        the nearer gauge reading at 1, 3, 6, and 15, the wave height in
+        thirds of every sample holding one, or the processing baseline, with
+        `all` holding every sample in one bin.
+        """
+        edges = {"include_intervals": True, "labels": False}
+
+        match self:
+            case Condition.ALL      : return lit(self)
+            case Condition.BASELINE : return col("baseline").cast(String)
+            case Condition.COAST:
+                return labeled(
+                    binned = col("coast").bin_intervals([0, 1000, 2000, 5000], **edges)
+                )
+            case Condition.CROSS_TRACK:
+                return labeled(
+                    binned = col("cross_track").bin_intervals(
+                        range(10, 70, 10),
+                        **edges
+                    )
+                )
+            case Condition.NEAREST:
+                return labeled(
+                    binned = col("nearest_minutes").bin_intervals(
+                        [1, 3, 6, 15],
+                        **edges
+                    )
+                )
+            case Condition.WAVES: return labeled(col("waves").bin_quantiles(3, **edges))
+
+
+def labeled(binned: Expr) -> Expr:
+    """
+    Names each bin of `binned`, the struct `Expr.bin_intervals` or
+    `Expr.bin_quantiles` gives under `include_intervals`, by its edges as
+    `[left, right)`, an open edge written `-inf` or `inf`, leaving a value
+    in no bin empty.
+    """
+    left, right = (
+        (
+            binned.struct.field(edge)
+                  .round(2)
+                  .cast(String)
+        ) for edge in ("left", "right")
+    )
+
+    return when(binned.struct.field("bin").is_not_null()).then(
+        format("[{}, {})", left.fill_null("-inf"), right.fill_null("inf"))
+    )
 
 
 class PairSchema(PassSchema):
@@ -54,6 +140,49 @@ class PairSchema(PassSchema):
         unique = [KEY, "cycle_number", "pass_number"]
 
 
+class ProductSchema(TableSchema):
+    """
+    The columns naming one product a sample is read from and whether its
+    last correction is applied, which every table measuring the samples'
+    departures shares.
+    """
+
+    beyond: float = Field(
+        description = (
+            "The share of the samples departing from their median by more than "
+            "three median absolute deviations"
+        ),
+        in_range = {"max_value": 1, "min_value": 0}
+    )
+    corrected: bool = Field(
+        description = (
+            "Whether the height adds `height_cor_xover` on Level 2 or keeps the "
+            "calibration `ssha_unfiltered` carries on Level 3"
+        )
+    )
+    file: str = Field(
+        description = "The file of its level the samples were read from",
+        isin        = list(Variant)
+    )
+    level: str = Field(
+        description = "The level of SWOT product the samples were read from",
+        isin        = list(Level)
+    )
+    mad: float = Field(
+        description = (
+            "The median absolute deviation in meters of the samples' height above "
+            "the mean sea surface less the gauge's level, once each gauge's median "
+            "comes out"
+        ),
+        ge = 0
+    )
+    passes: int = Field(
+        description = "The passes the samples come from, each holding enough samples",
+        ge          = 1
+    )
+    samples: int = Field(description="The samples paired with a gauge's level", ge=1)
+
+
 class ResidualSchema(TableSchema):
     """
     The residuals table, one row for each gauge with a paired pass,
@@ -73,12 +202,9 @@ class ResidualSchema(TableSchema):
     )
     median : float = Field(description="The median of the gauge's residuals, in meters")
     passes : int   = Field(description="The passes paired with the gauge", ge=1)
-    station : str  = catalog_key()
-    tier    : str  = Field(
-        description = "The tier the lab rates the gauge in",
-        isin        = list(Tier)
-    )
-    uncertain: bool = Field(
+    station   : str  = catalog_key()
+    tier      : str  = rated()
+    uncertain : bool = Field(
         description = (
             "Whether the uncertainty of the anchor's NAVD 88 offset exceeds the "
             "median absolute deviation of its residuals"
@@ -120,9 +246,115 @@ class ScreenSchema(TableSchema):
         unique = [KEY, "screen"]
 
 
-PairFrame     = DataFrame[PairSchema]
-ResidualFrame = DataFrame[ResidualSchema]
-ScreenFrame   = DataFrame[ScreenSchema]
+class DepartureSchema(ProductSchema):
+    """
+    The departures table, one row for each gauge, product, correction,
+    and quality band holding enough passes, measuring how far the samples'
+    height above the mean sea surface departs from the gauge's level once
+    the gauge's median comes out.
+    """
+
+    anchor: bool = Field(
+        description = (
+            "Whether an agency established the gauge's vertical reference, so "
+            "its departure measures SWOT's own error"
+        )
+    )
+    band: str = Field(
+        description = (
+            "The quality band of the samples, `ssh_karin_quality` on Level 2 and "
+            "`quality_flag` on Level 3"
+        )
+    )
+    correlation: float = Field(
+        description = (
+            "The Pearson correlation of each sample's departure with the gauge's "
+            "level"
+        ),
+        nullable = True
+    )
+    residual_mad: float = Field(
+        description = (
+            "The median absolute deviation in meters of the gauge's residuals, one "
+            "height per pass, as the residuals table reports it"
+        ),
+        nullable = True
+    )
+    slope: float = Field(
+        description = (
+            "The least squares slope of each sample's departure against the "
+            "gauge's level, in meters per meter"
+        ),
+        nullable = True
+    )
+    station : str = catalog_key()
+    tier    : str = rated()
+
+    class Config:
+        """
+        Refuses a second row for one gauge, product, correction, and band.
+        """
+
+        unique = [KEY, "level", "file", "corrected", "band"]
+
+
+class SpreadSchema(ProductSchema):
+    """
+    The spreads table, one row for each product, correction, condition,
+    and bin of that condition holding enough passes, measuring how far the
+    samples of every gauge depart from their gauge's median.
+    """
+
+    bin: str = Field(
+        description = (
+            "The bin of the condition, an interval in kilometers, meters, minutes, "
+            "or meters of wave height, the `crid` of a Level 2 pass or the "
+            "`product_version` of a Level 3 pass, or `all` for every sample"
+        )
+    )
+    condition: str = Field(
+        description = (
+            "The condition the samples are binned by, `cross_track` for the "
+            "distance from the nadir track, `coast` for the distance to the "
+            "coast, `nearest` for the minutes to the nearer gauge reading, `waves` "
+            "for the significant wave height, `baseline` for the processing "
+            "baseline, and `all` for every sample in one bin"
+        ),
+        isin = list(Condition)
+    )
+    gauges: int = Field(description="The gauges the samples sit near", ge=1)
+
+    class Config:
+        """
+        Refuses a second row for one product, correction, condition, and
+        bin.
+        """
+
+        unique = ["level", "file", "corrected", "condition", "bin"]
+
+
+class TraceSchema(PairSchema, PassHeightSchema):
+    """
+    The traces table, one row for each pair the pairs table holds, beside
+    every column the heights table gives the pass at that gauge, so each
+    step of the height's conversion to NAVD 88 sits beside the level it is
+    set against, and the direction the satellite flew.
+    """
+
+    northbound: bool = Field(
+        description = (
+            "Whether the satellite flew north over the gauge, read from the "
+            "`velocity_heading` of the pass's ground track"
+        )
+    )
+
+
+DepartureFrame = DataFrame[DepartureSchema]
+PairFrame      = DataFrame[PairSchema]
+ResidualFrame  = DataFrame[ResidualSchema]
+ScreenFrame    = DataFrame[ScreenSchema]
+SpreadFrame    = DataFrame[SpreadSchema]
+TraceFrame     = DataFrame[TraceSchema]
 
 
 class Matched(TypedDict):
@@ -139,4 +371,21 @@ class Matched(TypedDict):
     screens: ScreenFrame
     """
     The readings each screen removes from each gauge's series.
+    """
+
+
+class Measured(TypedDict):
+    """
+    The departures and the spreads one read of each gauge's samples and
+    series gives, which the analysis graph splits into a step apiece.
+    """
+
+    departures: DepartureFrame
+    """
+    How far each product's samples depart from each gauge.
+    """
+
+    spreads: SpreadFrame
+    """
+    How far the samples of every gauge depart under each condition.
     """

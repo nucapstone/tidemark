@@ -38,6 +38,11 @@ surface heights against the water levels Maine's tide gauges record.
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │
 │              ~/.netrc.                                                       │
+│ measure      Rebuilds how far SWOT departs from each gauge, the tables the   │
+│              package ships, from the samples tidemark fetch swot kept and    │
+│              the series tidemark fetch gauges kept, meaning each product's   │
+│              departure at each gauge for each correction and quality band,   │
+│              and that departure across the gauges under each condition.      │
 │ pack         Packs the files each source's fetch keeps under data/ into the  │
 │              Zstandard tars a release carries, one for each source and one   │
 │              for each SWOT file, in data/packs/, each file under its path    │

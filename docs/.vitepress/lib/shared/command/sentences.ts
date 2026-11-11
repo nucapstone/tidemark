@@ -84,6 +84,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
   { name: 'Log in to USGS', subcommand: 'tidemark login usgs' },
+  { name: 'Rebuild the departures', subcommand: 'tidemark measure' },
   { name: 'Pack the data', subcommand: 'tidemark pack' },
   { name: 'Play a talk', subcommand: 'tidemark present' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
@@ -206,6 +207,11 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark login usgs': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
     { lead: ' USGS' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark measure': [
+    { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'how far SWOT departs from each gauge' },
+    { flag: '--check', off: ' from', on: ' against', turns: false }, ' the samples and the series the fetches kept',
+    { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
   ],
   'tidemark pack': [
     { lead: 'Pack' }, ' each source’s files under `data/` into the tar a release carries for it.'

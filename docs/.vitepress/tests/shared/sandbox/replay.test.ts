@@ -13,6 +13,7 @@ const REPLAYED: Replayed = {
   checks: {
     compare   : { command: 'mise run data:compare -- --check', lines: [], passed: true },
     excerpt   : { command: 'mise run data:excerpt -- --check', lines: [], passed: true },
+    measure   : { command: 'mise run data:measure -- --check', lines: [], passed: true },
     render    : { command: 'mise run docs:render -- --check', lines: [], passed: true },
     schedule  : { command: 'mise run data:schedule -- --check', lines: ['looks holds 3309 rows', 'cycles holds 57 rows'], passed: false },
     snapshots : { command: 'mise run site:test', lines: [], passed: true }

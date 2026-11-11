@@ -15,6 +15,18 @@ from typing              import Self
 from tidemark.sources.gauges.frames import KEY
 
 
+class Survey(StrEnum):
+    """
+    The methods the lab names for surveying a gauge, where a base station on
+    a benchmark corrects the receiver at the gauge under `BENCHMARK`, and a
+    real-time network of Continuously Operating Reference Stations corrects
+    it under `NETWORK`.
+    """
+
+    BENCHMARK = auto()
+    NETWORK   = auto()
+
+
 class Tier(StrEnum):
     """
     The tiers the lab rates a gauge in, where a gauge it does not trust is
@@ -47,6 +59,12 @@ class Rating(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The tier the lab rates the gauge in.
     """
 
+    survey: Survey | None = None
+    """
+    The method the lab names for the gauge's survey, or `None` where it names
+    none.
+    """
+
 
 class Ratings(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -74,11 +92,12 @@ class Ratings(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def frame(self) -> DataFrame:
         """
         Lays the ratings out as a table, one row per gauge, holding the
-        `station` key, the `tier`, and the `reason`.
+        `station` key, the `tier`, the `survey`, and the `reason`.
         """
         return DataFrame([rating.model_dump() for rating in self.ratings]).select(
             KEY,
             "tier",
+            "survey",
             "reason"
         )
 

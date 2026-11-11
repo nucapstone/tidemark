@@ -1,24 +1,26 @@
 """
-Defines the fixtures the matchup tests share, meaning `paired`, which
-saves readings of the Hohonu gauge at Bath and pairs passes with them, and
-`comparison` and `document`, the comparison the package ships and what the
-site's figures draw from it, each read once for every case that only reads
-it.
+Defines the fixtures the matchup tests share, meaning `paired`, which saves
+readings of the Hohonu gauge at Bath and pairs passes with them, `rising`,
+two good readings of it six minutes apart, `measured`, which sets samples
+beside them, and `comparison` and `document`, the comparison the package
+ships and what the site's figures draw from it, each read once for every
+case that only reads it.
 """
 
-from collections.abc import Sequence
-from common.matchup  import BATH, Paired
+from collections.abc import Mapping, Sequence
+from common.matchup  import BATH, GOOD, Measuring, Paired, TERMS
 from common.series   import saved, utc
 from common.services import erddap_readings
 from datetime        import timedelta
-from polars          import DataFrame
+from polars          import DataFrame, concat
 from pytest          import fixture
 
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.measures   import Measure, surfaced
 from tidemark.analysis.matchup.pairing    import Pairing
-from tidemark.analysis.pipeline.config    import PipelineConfig
+from tidemark.analysis.pipeline.config    import Height, Level, PipelineConfig
 from tidemark.sources.gauges.catalog      import Catalog
-from tidemark.sources.gauges.series       import ErddapSeries
+from tidemark.sources.gauges.series       import ErddapSeries, GaugeSeries
 from tidemark.sources.storage.store       import Store
 
 
@@ -81,3 +83,52 @@ def paired(data: Store) -> Paired:
         )
 
     return pairing
+
+
+@fixture
+def rising(paired: Paired) -> GaugeSeries:
+    """
+    Saves two good readings of the Hohonu gauge at Bath six minutes apart,
+    the level rising from 0 to 0.6 m, which every sample measured between
+    them pairs with.
+    """
+    return paired([GOOD, GOOD], [0.0, 0.6], [0, 6], []).series
+
+
+@fixture
+def measured(rising: GaugeSeries) -> Measuring:
+    """
+    Builds the factory that sets SWOT samples beside the readings of
+    `rising`.
+
+    Returns:
+        A function taking the changes each sample makes to `TERMS`, the
+        settings, the default ones unless given, the level the samples read
+        at, Level 2 unless given, and whether each copy of the samples takes
+        the level's last correction, one copy without it unless given, which
+        returns the `Measure` of those samples at the gauge.
+    """
+    def measure(
+        rows      : Sequence[Mapping[str, object]],
+        *,
+        config    : PipelineConfig = PipelineConfig(),
+        corrected : Sequence[bool] = (False,),
+        level     : Level          = Level.L2
+    ) -> Measure:
+        # An empty `rows` still keeps every column `TERMS` names.
+        samples = DataFrame([TERMS | dict(row) for row in rows or [{}]]).head(len(rows))
+
+        return Measure(
+            config = config,
+            near   = concat(
+                [
+                    samples.select(
+                        surfaced(level, corrected=each, height=Height.SSH_KARIN_2)
+                    )
+                    for each in corrected
+                ]
+            ).lazy(),
+            series = rising
+        )
+
+    return measure

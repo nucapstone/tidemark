@@ -53,6 +53,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Ranges on Disk', draw: 'lanes', wraps: true }
   ],
 
+  [sectionPage('findings', 'offsets')]: [
+    { after: 'Every Gauge’s Offset',       draw: 'residuals' },
+    { after: 'One Gauge, Pass by Pass',    draw: 'traced'    },
+    { after: 'One Pass Across the Gauges', draw: 'crossing'  },
+    { after: 'The Spread of the Errors',   draw: 'spreads'   }
+  ],
+
   [sectionPage('studies', 'errors')]: [
     { after: 'The Four Error Sources',      draw: 'four-sources', wraps: true },
     { after: 'Taking the Sources Together', draw: 'averaging'    }

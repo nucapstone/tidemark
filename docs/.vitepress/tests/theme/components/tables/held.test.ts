@@ -40,7 +40,7 @@ describe('the levels holding the samples’ columns', () => {
 
   test('read as the Expert source’s only the columns `Held.EXPERT` declares', () => {
     expect(heldBy('expert').map(column => column.name).toSorted())
-      .toStrictEqual(['dac', 'distance_to_coast', 'load_tide_fes', 'mean_sea_surface_cnescls', 'ocean_tide_fes', 'pole_tide', 'solid_earth_tide'])
+      .toStrictEqual(['dac', 'distance_to_coast', 'load_tide_fes', 'mean_sea_surface_cnescls', 'ocean_tide_fes', 'pole_tide', 'solid_earth_tide', 'swh_karin'])
   })
 
   test('fold the page’s own table shut beneath the sheet', () => {
