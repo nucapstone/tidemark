@@ -40,9 +40,9 @@ def catalog(*, check: bool = False) -> int:
 
     A rebuild records each service's answers under `data/gauges/catalog/`
     and writes the answers it recorded and the release they ship in to the
-    `parts.json` holding the schedule's and the example pass's. It stops
-    first where that release is already published, naming the `mise run
-    bump` moving past it, as `tidemark schedule` does.
+    `parts.json` holding the schedule's and the example's. It stops first
+    where that release is already published, naming the `mise run bump`
+    moving past it, as `tidemark schedule` does.
 
     Args:
         check: Rebuilds the table from the answers `parts.json` records

@@ -66,8 +66,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     excerpt: frozendict[str, Fingerprint] = frozendict()
     """
-    The parts `tidemark excerpt` copied the example pass out of, meaning the
-    Level 2 Unsmoothed part of the pass beside the Expert part it takes its
+    The parts `tidemark excerpt` copied the example out of, meaning the
+    Level 2 Unsmoothed part of each pass beside the Expert part it takes its
     corrections from.
     """
 

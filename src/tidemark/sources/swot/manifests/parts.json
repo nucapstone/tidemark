@@ -8386,27 +8386,88 @@
         }
     },
     "excerpt"  : {
-        "l2/expert"     : {
+        "l2/expert": {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"dac\",\n    \"distance_to_coast\",\n    \"dynamic_ice_flag\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"internal_tide_hret\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"load_tide_fes\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"mean_sea_surface_cnescls\",\n    \"ocean_tide_fes\",\n    \"ocean_tide_non_eq\",\n    \"pole_tide\",\n    \"rain_flag\",\n    \"solid_earth_tide\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"swh_karin\",\n    \"swh_karin_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Expert\",\n  \"version\": \"D\"\n}",
 
             "digests": {
-                "SWOT_L2_LR_SSH_Expert_011_520_20240304T100537_20240304T105705_PGD0_02.nc":
-                    "23e42f911d37aff614c41d2c976dcb6e2533163924644e7c39b7f8c81526c6e9"
+                "SWOT_L2_LR_SSH_Expert_001_548_20230809T184207_20230809T190406_PGD0_02.nc" :
+                    "1d823432ab6c6a7ba10cad0e9dde9d624cefc4f7cc0b347506eda307efcbe886",
+                "SWOT_L2_LR_SSH_Expert_002_548_20230830T152024_20230830T161152_PGD0_02.nc" :
+                    "c47ba0f0469baa66779968c6d690391d8b44064faa64be54136547079bb16502",
+                "SWOT_L2_LR_SSH_Expert_009_548_20240123T163559_20240123T172727_PGD0_02.nc" :
+                    "d6d2a181e97e2efc3b8ac04abcf613feab0333b40b14fc07f748d7f6818dc0ef",
+                "SWOT_L2_LR_SSH_Expert_010_007_20240125T052812_20240125T061940_PGD0_02.nc" :
+                    "c273a435b1166f880ca769519cec26aada0b5bc27c2c82de28d26a25167cc88c",
+                "SWOT_L2_LR_SSH_Expert_014_270_20240427T015904_20240427T024950_PGD0_01.nc" :
+                    "ed8c21ca512575a8285f6e0b37f74839a9d5d11810b0d042e06cde7dde73aae4",
+                "SWOT_L2_LR_SSH_Expert_015_035_20240509T131405_20240509T140533_PGD0_01.nc" :
+                    "0baab24d35f826c2ce1ebd8ad0aa9bf81f0acf355215649a483375138e1639a5",
+                "SWOT_L2_LR_SSH_Expert_019_270_20240809T094427_20240809T103513_PGD0_02.nc" :
+                    "c24ec744fac087166fe82c79eee9847512f301796ffdd6249ec495badc652152",
+                "SWOT_L2_LR_SSH_Expert_021_035_20240911T174433_20240911T183601_PGD0_02.nc" :
+                    "5f495b89229329d61990a91c3beb75283db16b09a902635ba6e0a01c00d46df5",
+                "SWOT_L2_LR_SSH_Expert_023_548_20241110T190705_20241110T195833_PGD0_01.nc" :
+                    "41c397949b6c636cde2db659d70c4b4ebe0ce16ac5ddeb3cf283f637053c2b91",
+                "SWOT_L2_LR_SSH_Expert_024_007_20241112T075918_20241112T085046_PGD0_01.nc" :
+                    "28c6660455a9b6cd68f7c264f107344e8d65e1e859b7fa62e5db4c8ace88ba39",
+                "SWOT_L2_LR_SSH_Expert_025_285_20241213T030735_20241213T035808_PGD0_01.nc" :
+                    "1801f5ab20eff617f6a9e1f3588c1dfc055cc86b67b24fc239075eabfea6130c",
+                "SWOT_L2_LR_SSH_Expert_034_520_20250627T072225_20250627T081353_PID0_01.nc" :
+                    "9d1f35bcc285037923f9a57f41cb56ca36d87da56d4a1fcc9a9e9d75d44ad4b8",
+                "SWOT_L2_LR_SSH_Expert_038_313_20250911T085355_20250911T094439_PID0_01.nc" :
+                    "6b7502d620dc4493fdc1b7d866b419a13bdd49cb4ae740b80f7f680f12351968",
+                "SWOT_L2_LR_SSH_Expert_040_007_20251012T040032_20251012T045200_PID0_01.nc" :
+                    "f304b903aefa16207de23c24d3b847898b2bdd36ff6afb567e487d4e91583a59",
+                "SWOT_L2_LR_SSH_Expert_042_520_20251211T052300_20251211T061428_PID0_01.nc" :
+                    "1be112038e28586ecc2289368047ee2ff14a8542ff546b118f982a76157a31f1",
+                "SWOT_L2_LR_SSH_Expert_049_285_20260427T210923_20260427T220002_PID0_01.nc" :
+                    "a07e832b83660823b106d8b0f4ac97485714dd8fc056343b54db2f9884ef1968"
             }
         },
-        "l2/unsmoothed" : {
+
+        "l2/unsmoothed": {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"ssha_karin_2\",\n    \"ssha_karin_2_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Unsmoothed\",\n  \"version\": \"D\"\n}",
 
             "digests": {
-                "SWOT_L2_LR_SSH_Unsmoothed_011_520_20240304T100538_20240304T105704_PGD0_02.nc":
-                    "2620258acbdd3857f36fb2862aa4cec890bb8adfc643bd754253f20e7c07cd7a"
+                "SWOT_L2_LR_SSH_Unsmoothed_001_548_20230809T184204_20230809T190408_PGD0_02.nc" :
+                    "a0a4fc1799a66982a4798ae8cd41410c961517e07f44569f998793ccadabf2b0",
+                "SWOT_L2_LR_SSH_Unsmoothed_002_548_20230830T152025_20230830T161152_PGD0_02.nc" :
+                    "563846be4103a4a0a07c926f57c0751bcc58c9384b07ba58d327b6d4d17fed0e",
+                "SWOT_L2_LR_SSH_Unsmoothed_009_548_20240123T163559_20240123T172726_PGD0_02.nc" :
+                    "04d1445674dc3269523cf9bc66cdc239c2bc4c73f3608655c47b66872e8f7fa9",
+                "SWOT_L2_LR_SSH_Unsmoothed_010_007_20240125T052813_20240125T061940_PGD0_02.nc" :
+                    "04d64af4de299288bcd549443afeed39ee0391fb6e94ec0935c9ac3343a32400",
+                "SWOT_L2_LR_SSH_Unsmoothed_014_270_20240427T015905_20240427T024953_PGD0_01.nc" :
+                    "7437830a09fcde84707819b1f2060a4d34dcc379775eaceb403513010154f901",
+                "SWOT_L2_LR_SSH_Unsmoothed_015_035_20240509T131406_20240509T140533_PGD0_01.nc" :
+                    "bb72c78084404a6eb03254bdb26348d09fdf4f67ab318fd8b254ccee8eb37465",
+                "SWOT_L2_LR_SSH_Unsmoothed_019_270_20240809T094428_20240809T103515_PGD0_02.nc" :
+                    "92fb3231644508998d00a3dd2dc4b272db24062a4ab5715e271d73de6162235b",
+                "SWOT_L2_LR_SSH_Unsmoothed_021_035_20240911T174434_20240911T183601_PGD0_02.nc" :
+                    "19d89a666d8f6486ab289351aafd39e83d87ca2d40cd01e9e6ea79fbb1a50a6b",
+                "SWOT_L2_LR_SSH_Unsmoothed_023_548_20241110T190706_20241110T195832_PGD0_01.nc" :
+                    "71c3850d991519a94fa56d74726a3d9d13bb79ce06acbac7dfc2b5d514c09ad1",
+                "SWOT_L2_LR_SSH_Unsmoothed_024_007_20241112T075919_20241112T085046_PGD0_01.nc" :
+                    "8fc5448856a114099797b2a0d6ac03a1d540988c1b76969c0008932cf214ff59",
+                "SWOT_L2_LR_SSH_Unsmoothed_025_285_20241213T030732_20241213T035807_PGD0_01.nc" :
+                    "61f4870bc38c0d21a19ecc5c9912c2760a294baae14433c2320a33ba9ac94ee8",
+                "SWOT_L2_LR_SSH_Unsmoothed_034_520_20250627T072226_20250627T081353_PID0_01.nc" :
+                    "f79d1009895fa6cf31860c0f37d7a4cbebfe0f3499a520cd4034b29dec417f08",
+                "SWOT_L2_LR_SSH_Unsmoothed_038_313_20250911T085353_20250911T094439_PID0_01.nc" :
+                    "393e80d2e94dd4e067629f9ef5bcac88c1cbee738f0e95817df963698b22dd10",
+                "SWOT_L2_LR_SSH_Unsmoothed_040_007_20251012T040033_20251012T045200_PID0_01.nc" :
+                    "40b439d775612813f001b5a8a46007f13e5b135a033d4fb014b72a5c19bd65f2",
+                "SWOT_L2_LR_SSH_Unsmoothed_042_520_20251211T052300_20251211T061427_PID0_01.nc" :
+                    "d64be191e4cc5e56d48f26f8f6e6e08fd4eabda4d0dd78d52e39d83d20f28133",
+                "SWOT_L2_LR_SSH_Unsmoothed_049_285_20260427T210920_20260427T220001_PID0_01.nc" :
+                    "9f3b0e1491b12dccfd1a7232ff9beecd7b37b4b47364cc39b179b1f651e794eb"
             }
         }
     },
     "measure"  : {
-        "gauges/8419317": {
+        "gauges/8419317"                 : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8419317\"\n}",
 
@@ -8825,8 +8886,7 @@
                     "140bd1fb35f9b5c5b9bb7792a22a28b1185b05d627acfb8948939cc5dff9462f"
             }
         },
-
-        "gauges/Greenstream_tide_ME_BKS": {
+        "gauges/Greenstream_tide_ME_BKS" : {
             "manifest":
                 "{\n  \"dataset\": \"Greenstream_tide_ME_BKS\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8841,8 +8901,7 @@
                     "2db0231ee1be8124ae2a77fd12f692349a8a5c9e2db56e16666b86bf99060637"
             }
         },
-
-        "gauges/Greenstream_tide_ME_BRB": {
+        "gauges/Greenstream_tide_ME_BRB" : {
             "manifest":
                 "{\n  \"dataset\": \"Greenstream_tide_ME_BRB\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8857,8 +8916,7 @@
                     "5c1a7bc53f9ee156ac8e56f564dc5aa5b2a7d8872d46284d547c641959b60aeb"
             }
         },
-
-        "gauges/Greenstream_tide_ME_BWD": {
+        "gauges/Greenstream_tide_ME_BWD" : {
             "manifest":
                 "{\n  \"dataset\": \"Greenstream_tide_ME_BWD\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8873,8 +8931,7 @@
                     "8409368c14f8e61b055b0e085936fdc4f41b79b91deb571067458fdaf44e58c3"
             }
         },
-
-        "gauges/Greenstream_tide_ME_FPP": {
+        "gauges/Greenstream_tide_ME_FPP" : {
             "manifest":
                 "{\n  \"dataset\": \"Greenstream_tide_ME_FPP\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8889,8 +8946,7 @@
                     "0f6a8bd1dcb6e300828e42af8ca53361df98931be1b20d83526140f76ac6de03"
             }
         },
-
-        "gauges/Greenstream_tide_ME_RKL": {
+        "gauges/Greenstream_tide_ME_RKL" : {
             "manifest":
                 "{\n  \"dataset\": \"Greenstream_tide_ME_RKL\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8905,8 +8961,7 @@
                     "481218750c357476688991d1a6789e6a2ad9be59f2a21cb609f0682f2fb144f4"
             }
         },
-
-        "gauges/Hohonu_tide_Bath_ME": {
+        "gauges/Hohonu_tide_Bath_ME"     : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Bath_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8921,8 +8976,7 @@
                     "afc69de78ed40ef8e79836ae7fb56c748fbdfa2fd32e7a469ef490187c7cd5bb"
             }
         },
-
-        "gauges/Hohonu_tide_Boothbay_Harbor_ME": {
+        "gauges/Hohonu_tide_Boothbay_Harbor_ME"         : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Boothbay_Harbor_ME\",\n  \"variables\": [\n    \"mllw_meters\",\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8937,8 +8991,7 @@
                     "f4dd6b25ef672ef102d5d7f5ad6fa7556087ba3b0a993ba8821aaa87df013c60"
             }
         },
-
-        "gauges/Hohonu_tide_Cape_Neddick_River_York_ME": {
+        "gauges/Hohonu_tide_Cape_Neddick_River_York_ME" : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Cape_Neddick_River_York_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8953,8 +9006,7 @@
                     "0520943f4fb01b11645fd37f9c0cf13fdf94d3f7cf1b461618a28f2553f9683f"
             }
         },
-
-        "gauges/Hohonu_tide_Chebague_Island_ME": {
+        "gauges/Hohonu_tide_Chebague_Island_ME"         : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Chebague_Island_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8969,8 +9021,7 @@
                     "6596df92e66637c399001d6b4a372795f6a453590cd5fe1a5fc5addf5fa4bd6c"
             }
         },
-
-        "gauges/Hohonu_tide_East_Boothbay_ME": {
+        "gauges/Hohonu_tide_East_Boothbay_ME"           : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_East_Boothbay_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -8985,8 +9036,7 @@
                     "9f777827ea122660c1c2e6072cd1ce816e72280071fafe0e640c10b758b9bab4"
             }
         },
-
-        "gauges/Hohonu_tide_Fore_River_Portland_ME": {
+        "gauges/Hohonu_tide_Fore_River_Portland_ME"     : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Fore_River_Portland_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9001,8 +9051,7 @@
                     "683daf3996122de57aaefa129147cab7b944aa0f79d441cc6012617a1ba25f40"
             }
         },
-
-        "gauges/Hohonu_tide_GMRI_Pier_Portland_ME": {
+        "gauges/Hohonu_tide_GMRI_Pier_Portland_ME"      : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_GMRI_Pier_Portland_ME\",\n  \"variables\": [\n    \"mllw_meters\",\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9011,8 +9060,7 @@
                     "db6ebd1c786920acb71818407cf3bc4b7a2312420bed2b22683a322582ce041a"
             }
         },
-
-        "gauges/Hohonu_tide_Jordans_Pier_ME": {
+        "gauges/Hohonu_tide_Jordans_Pier_ME"            : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Jordans_Pier_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9027,8 +9075,7 @@
                     "24bdac26612d9c6b17174664825b32b3d587028c905a9bb498ce5f0d39980ab1"
             }
         },
-
-        "gauges/Hohonu_tide_Kennebunkport_ME_KBT": {
+        "gauges/Hohonu_tide_Kennebunkport_ME_KBT"       : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Kennebunkport_ME_KBT\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9043,8 +9090,7 @@
                     "bde636f367f58be02cd4b8f0e7aa6d9d1889ae5498b3d83f3046c482673d7a57"
             }
         },
-
-        "gauges/Hohonu_tide_ME_JON": {
+        "gauges/Hohonu_tide_ME_JON"               : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_ME_JON\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9059,8 +9105,7 @@
                     "3572e5393ae5e49536cd56432fa432484b284269a6ff32c6496f38379054fc1f"
             }
         },
-
-        "gauges/Hohonu_tide_Machias_radar": {
+        "gauges/Hohonu_tide_Machias_radar"        : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Machias_radar\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9075,8 +9120,7 @@
                     "7538ff88e38d22e465270b71c8e0ab2d6c0678119013ff231516bbc5d4031f58"
             }
         },
-
-        "gauges/Hohonu_tide_Machias_ultrasonic": {
+        "gauges/Hohonu_tide_Machias_ultrasonic"   : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Machias_ultrasonic\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9091,8 +9135,7 @@
                     "7492b7a53056e13a19bf0a4fa95cf5c9fcbceae9d507dd4c5f2f15450f1f3997"
             }
         },
-
-        "gauges/Hohonu_tide_Port_Clyde_ME": {
+        "gauges/Hohonu_tide_Port_Clyde_ME"        : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Port_Clyde_ME\",\n  \"variables\": [\n    \"mllw_meters\",\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9105,8 +9148,7 @@
                     "20e4c193e7ee7acec6a3f472b6a001afe0f6e6b81a62320d55d9a5d7db3fdb3d"
             }
         },
-
-        "gauges/Hohonu_tide_Scarborough_ME": {
+        "gauges/Hohonu_tide_Scarborough_ME"       : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Scarborough_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"time\"\n  ]\n}",
 
@@ -9121,8 +9163,7 @@
                     "7d4d4b501f1e25d0d7b278fbe2465b067bd322e8bd27792d6a47ee5f988fe8ff"
             }
         },
-
-        "gauges/Hohonu_tide_Stonington_Harbor_ME": {
+        "gauges/Hohonu_tide_Stonington_Harbor_ME" : {
             "manifest":
                 "{\n  \"dataset\": \"Hohonu_tide_Stonington_Harbor_ME\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -9137,8 +9178,7 @@
                     "4041f200a6dd1639c2655d1973869e16bb875bab093fc0a23f31542876cfd708"
             }
         },
-
-        "gauges/NWLON_8410140": {
+        "gauges/NWLON_8410140"          : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8410140\"\n}",
 
@@ -9889,8 +9929,7 @@
                     "b5c3f23d79602a8225ae674366b3c203444bf93602adc80ef3aca2d0d500e08c"
             }
         },
-
-        "gauges/NWLON_8411060": {
+        "gauges/NWLON_8411060"          : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8411060\"\n}",
 
@@ -10285,8 +10324,7 @@
                     "c1feae2415771804edaa17a83bc66b1c8d37d383f009ba3ab04c8d5cef6c5edd"
             }
         },
-
-        "gauges/NWLON_8413320": {
+        "gauges/NWLON_8413320"          : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8413320\"\n}",
 
@@ -10947,8 +10985,7 @@
                     "b44ecc2a23ed63fe73996fe0639d50eee52fe7b7883476fbdf74f06514dbc4c0"
             }
         },
-
-        "gauges/NWLON_8418150": {
+        "gauges/NWLON_8418150"          : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8418150\"\n}",
 
@@ -11699,8 +11736,7 @@
                     "43d59fc709ff16cb40367727ff62c6b12fdb1fb06ea3773ae5e4aedb86fd1d60"
             }
         },
-
-        "gauges/NWLON_8419870": {
+        "gauges/NWLON_8419870"          : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8419870\"\n}",
 
@@ -11909,8 +11945,7 @@
                     "4f81dac21f6a127009354781d8c1a9b62d479252211ecff34ea072148fe63289"
             }
         },
-
-        "gauges/USGS_tide_Augusta_ME": {
+        "gauges/USGS_tide_Augusta_ME"   : {
             "manifest":
                 "{\n  \"accuracy\": 0.08,\n  \"altitude\": 0.54,\n  \"columns\": [\n    \"time\",\n    \"gage_feet\",\n    \"navd88_meters\",\n    \"last_modified\",\n    \"usgs_qualifiers\",\n    \"verified\"\n  ],\n  \"location\": \"USGS-01049320\",\n  \"method\": \"GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System\"\n}",
 
@@ -11947,8 +11982,7 @@
                     "aa2dbcd206fa55122af44f5c21ae5f707ee343be35bde2065a22e4070450deb3"
             }
         },
-
-        "gauges/USGS_tide_Gardiner_ME": {
+        "gauges/USGS_tide_Gardiner_ME"  : {
             "manifest":
                 "{\n  \"accuracy\": 0.1,\n  \"altitude\": -0.9,\n  \"columns\": [\n    \"time\",\n    \"gage_feet\",\n    \"navd88_meters\",\n    \"last_modified\",\n    \"usgs_qualifiers\",\n    \"verified\"\n  ],\n  \"location\": \"USGS-01049505\",\n  \"method\": \"GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System\"\n}",
 
@@ -11983,8 +12017,7 @@
                     "fe3206292278fbecf7e4e45a2808582f872725f7055e2ff8f6a7d6adebdaccd0"
             }
         },
-
-        "gauges/USGS_tide_Hallowell_ME": {
+        "gauges/USGS_tide_Hallowell_ME" : {
             "manifest":
                 "{\n  \"accuracy\": 0.01,\n  \"altitude\": 0.0,\n  \"columns\": [\n    \"time\",\n    \"gage_feet\",\n    \"navd88_meters\",\n    \"last_modified\",\n    \"usgs_qualifiers\",\n    \"verified\"\n  ],\n  \"location\": \"USGS-01049330\",\n  \"method\": \"Differentially corrected Global Positioning System.\"\n}",
 
@@ -12013,8 +12046,7 @@
                     "896a511dfeb5039e442060d2ab799c08f83e39861d647734109bd9325884fe0b"
             }
         },
-
-        "gauges/USGS_tide_Saco_ME": {
+        "gauges/USGS_tide_Saco_ME"      : {
             "manifest":
                 "{\n  \"accuracy\": 4.3,\n  \"altitude\": 0.0,\n  \"columns\": [\n    \"time\",\n    \"gage_feet\",\n    \"navd88_meters\",\n    \"last_modified\",\n    \"usgs_qualifiers\",\n    \"verified\"\n  ],\n  \"location\": \"USGS-432742070225401\",\n  \"method\": \"Interpolated from Digital Elevation Model\"\n}",
 
@@ -12045,8 +12077,7 @@
                     "4fcb31f3899989005e44ab6b4d63d431507803de01979b65311c9a14609e040d"
             }
         },
-
-        "gauges/brown_tide_ME_RLB": {
+        "gauges/brown_tide_ME_RLB"      : {
             "manifest":
                 "{\n  \"dataset\": \"brown_tide_ME_RLB\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -12059,8 +12090,7 @@
                     "3af77619ac2f6d3307d119a9924072bbe0c1ffaf51356501ae40c71ef9ab144e"
             }
         },
-
-        "gauges/brown_tide_ME_RPL": {
+        "gauges/brown_tide_ME_RPL"      : {
             "manifest":
                 "{\n  \"dataset\": \"brown_tide_ME_RPL\",\n  \"variables\": [\n    \"navd88_meters\",\n    \"navd88_meters_qartod_flat_line_test\",\n    \"navd88_meters_qartod_gross_range_test\",\n    \"navd88_meters_qartod_rate_of_change_test\",\n    \"navd88_meters_qartod_spike_test\",\n    \"qartod_qc_rollup\",\n    \"time\"\n  ]\n}",
 
@@ -12073,8 +12103,7 @@
                     "1a22acc5c6891c2f8b5a4f60e51ee842cd3eb14aa26a8dab37ec294cd1601c43"
             }
         },
-
-        "swot/l2/expert": {
+        "swot/l2/expert"                : {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"dac\",\n    \"distance_to_coast\",\n    \"dynamic_ice_flag\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"internal_tide_hret\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"load_tide_fes\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"mean_sea_surface_cnescls\",\n    \"ocean_tide_fes\",\n    \"ocean_tide_non_eq\",\n    \"pole_tide\",\n    \"rain_flag\",\n    \"solid_earth_tide\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"swh_karin\",\n    \"swh_karin_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Expert\",\n  \"version\": \"D\"\n}",
 
@@ -13897,8 +13926,7 @@
                     "44e1a5364e373ec2750596136a35c6d31f8db356ab1e6696b70733f8cece8b63"
             }
         },
-
-        "swot/l2/unsmoothed": {
+        "swot/l2/unsmoothed"            : {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"ssha_karin_2\",\n    \"ssha_karin_2_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Unsmoothed\",\n  \"version\": \"D\"\n}",
 
@@ -15721,8 +15749,7 @@
                     "c6581ead4e8946252d101e87d8e6ae73cadb0574dcedb7e21d1b5a3c6432ce24"
             }
         },
-
-        "swot/l3/unsmoothed": {
+        "swot/l3/unsmoothed"            : {
             "manifest":
                 "{\n  \"attributes\": [\n    \"cycle_number\",\n    \"pass_number\",\n    \"product_version\",\n    \"temporality\"\n  ],\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"variables\": [\n    \"calibration\",\n    \"cross_track_distance\",\n    \"dac\",\n    \"internal_tide\",\n    \"latitude\",\n    \"longitude\",\n    \"mss\",\n    \"ocean_tide\",\n    \"quality_flag\",\n    \"ssha_unedited\",\n    \"ssha_unfiltered\",\n    \"time\"\n  ],\n  \"version\": \"3.0\"\n}",
 
@@ -16721,7 +16748,7 @@
     "releases" : {
         "catalog"  : "1.2.0",
         "compare"  : "1.3.0",
-        "excerpt"  : "1.2.0",
+        "excerpt"  : "1.3.0",
         "measure"  : "1.3.0",
         "schedule" : "1.2.0"
     },

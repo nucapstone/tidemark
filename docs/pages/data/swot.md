@@ -164,14 +164,17 @@ The coastline this page reads is a derivative database under the [Open Database 
 
 <!-- /tidemark-offer -->
 
-### The Example Pass
+### The Example Passes
 
-The package ships the samples of the pass [Reducing a Pass](../methods/heights.md#reducing-a-pass) draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of the gauge, before any condition removes one. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+The package ships the samples of each pass [Reducing a Pass](../methods/heights.md#reducing-a-pass) draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of its gauge, before any condition removes one, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes what the figure reads of each pass to a file of its own, so a reader's browser loads a gauge's pass only once they open it. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
 <!-- tidemark-example -->
 
 | **Column** | **Holds** |
 |---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
 | `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
 | `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
 | `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |

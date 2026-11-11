@@ -84,6 +84,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
+        example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         schedule     = cache(Schedule.shipped)
         licensing    = cache(Licensing.shipped)
@@ -133,12 +134,22 @@ class Outputs(RootModel[list[Output]]):
                 page  = RENDERED / "holdings.json",
                 value = lambda: holdings.document
             ),
-            Document.json(
-                command = "excerpt",
-                name    = "example",
-                page    = RENDERED / "example.json",
-                tables  = (Example.destination(),),
-                value   = lambda: Example.drawn().document(catalog())
+            *(
+                Document.json(
+                    command = "excerpt",
+                    name    = station,
+                    page    = (
+                        RENDERED / "example.json"
+                        if station == Example.STATION
+                        else RENDERED / f"pass-{station}.json"
+                    ),
+                    tables = (Example.destination(),),
+                    value  = partial(
+                        lambda key: example().document(catalog(), key),
+                        station
+                    )
+                )
+                for station in example().stations
             ),
             Document.json(
                 name  = "faces",

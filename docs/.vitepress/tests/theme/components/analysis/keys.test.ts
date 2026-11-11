@@ -86,7 +86,7 @@ describe('a step pressed on the first run', () => {
 
   test.for([
     { choice: 1, computes: 'Next run3 compute' },
-    { choice: 2, computes: 'Next run10 compute' }
+    { choice: 2, computes: 'Next run18 compute' }
   ])('clears on a second press back to choice $choice, $computes, its choice pressed again', async ({ choice, computes }) => {
     const widget = mount(KeyRecompute)
     await widget.findAll('[type=radio]')[choice]!.trigger('click')

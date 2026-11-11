@@ -64,7 +64,7 @@ def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path
 
     assert result.code == 1
     assert result.reported.endswith(
-        f"holds no sample of pass {Example.PASS} · mise run data:fetch:swot"
+        "holds no pass giving a height at any gauge · mise run data:fetch:swot"
     )
     assert (excerpted / "example.parquet").read_bytes() == before
 
@@ -99,7 +99,7 @@ def test_the_excerpt_command_stages_each_part_before_it_copies(
     table.unsmoothed.directory.mkdir(parents=True)
     part = whole(
         table.unsmoothed.directory
-        / kin(listed(Example.PASS)[0], Variant.UNSMOOTHED).name,
+        / kin(listed(214)[0], Variant.UNSMOOTHED).name,
         variant = Variant.UNSMOOTHED
     )
     monkeypatch.setattr(import_module("tidemark.tooling.cli.excerpt"), "pool", opened)
@@ -126,9 +126,10 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     invoke("excerpt", "--check")
 
     assert (excerpted / "example.parquet").read_bytes() == before
+    gauges = len(Example(samples=samples).stations)
     assert (
-        f"example.parquet {len(samples):,} sample pass {Example.PASS} of cycle "
-        f"{Example.CYCLE} Read tidemark.fyi/methods/heights"
+        f"example.parquet {len(samples):,} sample the passes at {gauges} gauges "
+        "Read tidemark.fyi/methods/heights"
     ) in invoke("excerpt").unwrapped
     assert Example.shipped().samples.equals(samples)
     assert Origins.shipped().excerpt.keys() == {"l2/expert", "l2/unsmoothed"}
