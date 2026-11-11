@@ -1,5 +1,5 @@
-import { type Point, fmt }   from '@tidemark/kit/drawing'
-import { type VNode }        from 'vue'
+import { type Point, distance, fmt } from '@tidemark/kit/drawing'
+import { type VNode }                from 'vue'
 
 import { GAUGES, GOAL, type Gauge, REACH, stepOf } from '../../../lib/shared/comparison/gauges.ts'
 import { SHORE, mapping }                        from '../../../lib/shared/gauges/map/coast.ts'
@@ -15,12 +15,15 @@ const STEM = 46
 const PER  = STEM / REACH
 
 /**
- * A plate of the coast north up: the land's outline and each gauge's pin,
- * pushed apart until none sits nearer than the plate's `apart`.
+ * A plate of the coast north up: the land's outline, each gauge's pin,
+ * pushed apart until none sits nearer than the plate's `apart`, and the
+ * radius a press reaches around each pin, halfway to the nearest other pin
+ * and never past half of `apart`.
  */
 interface Plate {
-  land : string
-  pins : readonly Point[]
+  land    : string
+  pins    : readonly Point[]
+  reaches : readonly number[]
 }
 
 const PLATES = new Map<string, Plate>()
@@ -49,7 +52,8 @@ function plateOf(width: number, height: number, margin: number, apart: number): 
       }
     }
   }
-  const plate = { land: trace(SHORE), pins }
+  const reaches = pins.map(one => Math.min(apart, ...pins.filter(other => other !== one).map(other => distance(one, other))) / 2)
+  const plate   = { land: trace(SHORE), pins, reaches }
   PLATES.set(key, plate)
   return plate
 }
@@ -84,7 +88,8 @@ const keyOf = (w: number, h: number): VNode => (
  * above the gauge and down where below, as long as its median out to the
  * reach and broken at its end past it, pin and stem in the hue of the
  * median's step and set off from the land by a hairline of the ground, and
- * one ring gliding from pin to pin. A press on a pin picks its gauge.
+ * one ring gliding from pin to pin. A press inside a pin's reach picks its
+ * gauge.
  */
 export function coastOf(take: Take, w: number, h: number, margin: number, apart: number): VNode {
   const plate    = plateOf(w, h, margin, apart)
@@ -105,10 +110,12 @@ export function coastOf(take: Take, w: number, h: number, margin: number, apart:
         const tip    = up * Math.max(Math.min(REACH, Math.abs(one.median)) * PER, 0.01)
         return (
           <g class='cursor-pointer' data-station={one.station} transform={`translate(${fmt(x)} ${fmt(y)})`} {...take.picked.pressing(one)}>
-            <rect class='fill-transparent' height={fmt(Math.abs(tip) + 16)} width={14} x={-7} y={fmt(Math.min(0, tip) - 8)} />
-            <line class={[step.pen, on ? 'stroke-3' : 'stroke-2', 'duration-settle ease-glide motion-safe:transition-[stroke-width]']} x1={0} x2={0} y1={0} y2={fmt(tip)} />
-            {Math.abs(one.median) > REACH && [3, 7].map(back => <line class={[step.pen, 'stroke-2']} x1={-4} x2={4} y1={fmt(tip - up * back)} y2={fmt(tip - up * (back - 2))} />)}
-            <g class={GLIDE} style={placed(0, 0, on ? 1.25 : 1)}>{markOf(one, 4.5, `${step.fill} stroke-raised stroke-1`)}</g>
+            <g class='pointer-events-none'>
+              <line class={[step.pen, on ? 'stroke-3' : 'stroke-2', 'duration-settle ease-glide motion-safe:transition-[stroke-width]']} x1={0} x2={0} y1={0} y2={fmt(tip)} />
+              {Math.abs(one.median) > REACH && [3, 7].map(back => <line class={[step.pen, 'stroke-2']} x1={-4} x2={4} y1={fmt(tip - up * back)} y2={fmt(tip - up * (back - 2))} />)}
+              <g class={GLIDE} style={placed(0, 0, on ? 1.25 : 1)}>{markOf(one, 4.5, `${step.fill} stroke-raised stroke-1`)}</g>
+            </g>
+            <circle class='fill-transparent' data-part='hit' r={fmt(plate.reaches[index]!)} />
           </g>
         )
       })}

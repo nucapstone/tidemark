@@ -3,11 +3,11 @@ import { PAUSES }           from '@tidemark/kit/drawing'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import * as compared            from '../../../../lib/shared/comparison/gauges.ts'
-import { OPENS_AT, passNamed }  from '../../../../lib/shared/findings/traces.ts'
-import { ElevationsCompared }   from '../../../../theme/components/comparison/comparison.tsx'
-import { cm }                   from '../../../../theme/components/comparison/parts.tsx'
-import { after, test }          from '../../../common/harness/mounting.ts'
+import * as compared             from '../../../../lib/shared/comparison/gauges.ts'
+import { OPENS_AT, passNamed }   from '../../../../lib/shared/findings/traces.ts'
+import { ElevationsCompared }    from '../../../../theme/components/comparison/comparison.tsx'
+import { cm }                    from '../../../../theme/components/comparison/parts.tsx'
+import { after, resizing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * A gauge other than the one the figure opens on whose screen sets a pass
@@ -81,5 +81,21 @@ describe('reaching a gauge with a pointer', () => {
     await column(next!).trigger('pointerleave')
     await after(PAUSES.reach)
     expect([early, held, moved, rider().includes(compared.gaugeOf(OPENS_AT)!.label)]).toStrictEqual([false, true, true, true])
+  })
+})
+
+describe('the reach each pin on the coast takes', () => {
+  test.for([358, 688])('gives every pin on the coast in a column %i wide a reach of its own, none overlapping another', async width => {
+    const resize = resizing()
+    const widget = mount(ElevationsCompared)
+    await resize(width)
+    const pins = widget.find('svg[aria-label^="Each gauge on the coast"]').findAll('g[data-station]').map(pin => {
+      const [x, y] = pin.attributes('transform')!.match(/-?[\d.]+/gu)!.map(Number)
+      return { r: Number(pin.find('[data-part=hit]').attributes('r')), x: x!, y: y! }
+    })
+    expect(pins).toHaveLength(compared.GAUGES.length)
+    expect(Math.min(...pins.map(pin => pin.r))).toBeGreaterThan(0)
+    // Each center and radius rounds to a tenth, so two reaches meeting halfway may cross by a quarter pixel.
+    expect(pins.every((one, at) => pins.slice(at + 1).every(other => one.r + other.r <= Math.hypot(one.x - other.x, one.y - other.y) + 0.25))).toBe(true)
   })
 })

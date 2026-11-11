@@ -54,6 +54,31 @@ const passesTable = (crossed: readonly Crossed[]): VNode[] => [
 ]
 
 /**
+ * Each pass of `crossed` as a mark a press shows alone, its line from the
+ * brook's level to SWOT's height at the harbor's level across, set by `x` and
+ * `y`, and the band a press lands in, reaching halfway to the pass beside it
+ * on either side and never past 9 pixels.
+ */
+function passesOf(on: Ref<number | null>, paint: string, x: (value: number) => number, y: (value: number) => number, crossed: readonly Crossed[]): VNode[] {
+  const spans = svg.reaches(crossed.map(({ harbor }) => x(harbor)), 9)
+  return crossed.map(({ harbor, trace }, at) => {
+    const [before, after] = spans[at]!
+    const [from, to]      = [x(harbor) - before, x(harbor) + after]
+    const [top, bottom]   = [Math.min(y(trace.height), y(trace.level)) - 10, Math.max(y(trace.height), y(trace.level)) + 10]
+    return (
+      <g class={['cursor-pointer outline-none', GLIDE, litAt(on, at) ? 'opacity-100' : 'opacity-35']} data-part='pass' {...pressOf(on, at, `Pass of ${trace.time.slice(0, 10)}`)}>
+        <g class='pointer-events-none'>
+          <path class='stroke-ink stroke-1' d={svg.plumb(x(harbor), y(trace.height), y(trace.level))} />
+          <circle class={['stroke-ink stroke-1.5', paint]} cx={svg.fmt(x(harbor))} cy={svg.fmt(y(trace.level))} r={4} />
+          <circle class='fill-apricot-shown stroke-raised stroke-1.5' cx={svg.fmt(x(harbor))} cy={svg.fmt(y(trace.height))} r={5} />
+        </g>
+        <path class='fill-transparent' d={svg.polygon([[from, top], [to, top], [to, bottom], [from, bottom]])} data-part='hit' />
+      </g>
+    )
+  })
+}
+
+/**
  * The brook's level hour by hour against the harbor's, a scatter whose points
  * would lie on the diagonal were the two the same water, with SWOT's height
  * and the brook's level at each pass the screen keeps joined by a line, a
@@ -83,14 +108,6 @@ function brookOf(figured: Figure, on: Ref<number | null>, crossed: readonly Cros
   const y      = (value: number): number => svg.lerp(h - 22, 8, (value - AXES.up[0]) / (AXES.up[1] - AXES.up[0]))
   const shown  = on.value === null ? null : crossed[on.value] ?? null
   const slope  = Math.atan2(y(AXES.across[1]) - y(AXES.across[0]), x(AXES.across[1]) - x(AXES.across[0])) / svg.DEGREE
-  const pass   = ({ harbor, trace }: Crossed, at: number): VNode => (
-    <g class={['cursor-pointer outline-none', GLIDE, litAt(on, at) ? 'opacity-100' : 'opacity-35']} data-part='pass' {...pressOf(on, at, `Pass of ${trace.time.slice(0, 10)}`)}>
-      <path class='stroke-ink stroke-1' d={svg.plumb(x(harbor), y(trace.height), y(trace.level))} />
-      <circle class={['stroke-ink stroke-1.5', paint]} cx={svg.fmt(x(harbor))} cy={svg.fmt(y(trace.level))} r={4} />
-      <circle class='fill-apricot-shown stroke-raised stroke-1.5' cx={svg.fmt(x(harbor))} cy={svg.fmt(y(trace.height))} r={5} />
-      <rect class='fill-transparent' height={svg.fmt(Math.abs(y(trace.height) - y(trace.level)) + 20)} width={18} x={svg.fmt(x(harbor) - 9)} y={svg.fmt(Math.min(y(trace.height), y(trace.level)) - 10)} />
-    </g>
-  )
   return figureOf(figured, 'brook', [
     headOf(side, hours.length, narrow),
     cardOf(narrow ? 'Against the harbor' : 'Level at the gauge against the harbor', 'cm, NAVD 88', (
@@ -108,7 +125,7 @@ function brookOf(figured: Figure, on: Ref<number | null>, crossed: readonly Cros
           {hours.map(hour => <circle cx={svg.fmt(x(hour.neighbor))} cy={svg.fmt(y(hour.level))} r={1.8} />)}
         </g>
         {!narrow && <text class={LOOK.label()} x={left + 4} y={svg.fmt(y(Math.min(...hours.map(hour => hour.level)) - 65))}>the brook, each hour</text>}
-        {crossed.map(pass)}
+        {passesOf(on, paint, x, y, crossed)}
       </svg>
     ), footOf(
       shown === null ? 'Press a pass' : `${shown.trace.time.slice(0, 10)} · ${narrow ? 'SWOT less gauge' : `SWOT ${cm(shown.trace.height)} · brook ${cm(shown.trace.level)}`}`,

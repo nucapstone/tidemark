@@ -41,7 +41,7 @@ const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
  * each visual reads, held gzipped in the chunks holding it.
  */
 export default [
-  { limit: above(35.89), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
+  { limit: above(39.05), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
   { limit: above(46.26), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
   { limit: above(94.55), name: 'The entry every page loads', path: built(LOADS.entry) },

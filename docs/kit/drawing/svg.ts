@@ -230,6 +230,22 @@ export function range(from: number, to: number, step: number): number[] {
 }
 
 /**
+ * How far each of `centers` reaches toward the one before it and the one
+ * after it along their axis, halfway to that neighbor and never past `half`,
+ * in the order `centers` takes. Two neighbors' spans meet without overlapping.
+ */
+export function reaches(centers: readonly number[], half: number): [before: number, after: number][] {
+  const order = centers.map((_, at) => at).toSorted((one, other) => centers[one]! - centers[other]!)
+  const spans = centers.map((): [number, number] => [half, half])
+  for (const [from, to] of order.slice(0, -1).map((at, index) => [at, order[index + 1]!] as const)) {
+    const gap = Math.min(half, (centers[to]! - centers[from]!) / 2)
+    spans[from]![1] = gap
+    spans[to]![0]   = gap
+  }
+  return spans
+}
+
+/**
  * Builds a document's root, writing `box` as its viewBox beside the SVG
  * namespace.
  */

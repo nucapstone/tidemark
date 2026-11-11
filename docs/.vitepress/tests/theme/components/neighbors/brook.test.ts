@@ -5,7 +5,7 @@ import { describe, expect } from 'vitest'
 import { HOURLY, HOURS, crossedAt } from '../../../../lib/shared/neighbors/neighbors.ts'
 import { BrookAgainstHarbor }       from '../../../../theme/components/neighbors/brook.tsx'
 import { cm }                       from '../../../../theme/components/neighbors/parts.tsx'
-import { test }                     from '../../../common/harness/mounting.ts'
+import { resizing, test }           from '../../../common/harness/mounting.ts'
 
 /**
  * Where each circle of `circles` sits in the drawing, across and down.
@@ -73,5 +73,20 @@ describe('the brook against the harbor', () => {
 
   test('folds every pass it marks shut as a table', () => {
     expect(mount(BrookAgainstHarbor).findAll('details tbody tr')).toHaveLength(crossedAt(HOURLY).length)
+  })
+})
+
+describe('the band each pass of the brook takes', () => {
+  test.for([358, 688])('gives every pass in a column %i wide a band of its own, none overlapping another', async width => {
+    const resize = resizing()
+    const widget = mount(BrookAgainstHarbor)
+    await resize(width)
+    const bands  = widget.findAll('[data-part=pass] [data-part=hit]').map(hit => {
+      const [from, , to] = hit.attributes('d')!.match(/-?[\d.]+/gu)!.map(Number)
+      return [from!, to!] as const
+    }).toSorted(([one], [other]) => one - other)
+    expect(bands).toHaveLength(crossedAt(HOURLY).length)
+    expect(Math.min(...bands.map(([from, to]) => to - from))).toBeGreaterThan(0)
+    expect(bands.slice(1).every(([from], at) => from >= bands[at]![1])).toBe(true)
   })
 })

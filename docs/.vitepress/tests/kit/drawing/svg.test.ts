@@ -145,6 +145,16 @@ describe('ticks', () => {
   })
 })
 
+describe('reaches', () => {
+  it.each([
+    { centers: [0, 40, 100], expected: [[9, 9], [9, 9], [9, 9]], name: 'reaches its full half where its neighbors sit apart' },
+    { centers: [10, 0, 4],   expected: [[3, 9], [9, 2], [2, 3]], name: 'stops halfway to a near neighbor, in the order the centers take' },
+    { centers: [5, 5],       expected: [[9, 0], [0, 9]],         name: 'meets a neighbor at the same place without reaching past it' }
+  ])('$name', ({ centers, expected }) => {
+    expect(svg.reaches(centers, 9)).toStrictEqual(expected)
+  })
+})
+
 describe('scoped', () => {
   it('gives every id and every reference to one the same suffix, and nothing else', () => {
     const drawn = '<clipPath id="tr-paper"/><g clip-path="url(#tr-paper)"><textPath href="#tr-path"/>'
