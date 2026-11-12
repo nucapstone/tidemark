@@ -19,16 +19,18 @@ out as `_quality`.
 """
 
 from collections.abc import Mapping
+from datetime        import timedelta
 from enum            import StrEnum, auto, nonmember
 from functools       import reduce
 from operator        import add, sub
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
-from polars                import Boolean, Expr, Float64, Int64, List, col, lit, when
+from polars                import Boolean, Expr, Float64, Int64, List, String, col, lit, when
 from typing                import Any, Self
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
+from tidemark.sources.swot.exceptions  import Unattributed
 
 RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
 """
@@ -119,6 +121,20 @@ class Temporality(StrEnum):
     FORWARD = auto()
     REPROC  = auto()
 
+    @classmethod
+    def processed(cls, crid: Expr) -> Expr:
+        """
+        Reads the temporality of a Level 2 pass from its `crid`, whose
+        second character JPL's `SWOT Science Data Products User Handbook`,
+        JPL D-109532, spells `G` for reprocessing and `I` for forward
+        processing (§5.4.1), leaving any other character empty.
+        """
+        return crid.str.slice(1, 1).replace_strict(
+            {"G": cls.REPROC, "I": cls.FORWARD},
+            default      = None,
+            return_dtype = String
+        )
+
 
 class Orbit(StrEnum):
     """
@@ -129,12 +145,14 @@ class Orbit(StrEnum):
     cycle `DAILY_FROM` holds, to 578.
 
     Each orbit numbers its passes on a scheme of its own, so a pass number
-    names a track only beside its orbit.
+    names a track only beside its orbit, and `REPEAT` holds the days the
+    21-day orbit takes to fly every track once.
     """
 
     DAILY      = auto()
     NOMINAL    = auto()
     DAILY_FROM = nonmember(400)
+    REPEAT     = nonmember(timedelta(days=21))
 
     @classmethod
     def flown(cls, cycle_number: int) -> Self:
@@ -290,11 +308,17 @@ class PartSchema(PassSchema):
         Builds a column for each global attribute the table reads from a
         pass of `level`, holding on every row the value `attributes` gives
         it.
+
+        Raises:
+            Unattributed: When `attributes` lacks one the table reads,
+                          naming each it lacks.
         """
-        return [
-            lit(attributes[name]).alias(name)
-            for name in cls.held(Held.ATTRIBUTE, level)
-        ]
+        held = cls.held(Held.ATTRIBUTE, level)
+
+        if missing := [name for name in held if name not in attributes]:
+            raise Unattributed(missing)
+
+        return [lit(attributes[name]).alias(name) for name in held]
 
     @classmethod
     def bands(cls, level: Level | None = None) -> dict[str, str]:

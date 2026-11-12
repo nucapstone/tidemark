@@ -447,7 +447,7 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
 @mark.parametrize(
     "named, saved",
     [
-        param((), 16, id="every step"),
+        param((), 17, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -645,7 +645,7 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     """
     assert set(Graph.over(config, recorded=True).saved) == {
         "coasts", "counts", "crossings", "cycles", "departures", "distances",
-        "ground_tracks", "heights", "hourly", "looks", "pairs",
+        "ground_tracks", "heights", "hourly", "jumps", "looks", "pairs",
         "residuals", "screens", "selection", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
@@ -845,6 +845,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "ground_tracks" : ("distances", "tracks"),
         "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "hourly"        : ("neighbors", "pairs", "series"),
+        "jumps"         : ("measurements",),
         "looks"         : ("crossings", "cycles"),
         "measurements"  : (
             "pairs", "ratings", "residuals", "samples", "series", "stations"

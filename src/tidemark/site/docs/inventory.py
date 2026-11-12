@@ -216,6 +216,14 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document.json(
                 command = "measure",
+                name    = "jumps",
+                page    = RENDERED / "jumps.json",
+                steps   = tuple(Findings.model_fields),
+                tables  = Findings.destinations(),
+                value   = lambda: findings().jumped
+            ),
+            Document.json(
+                command = "measure",
                 name    = "spreads",
                 page    = RENDERED / "spreads.json",
                 steps   = tuple(Findings.model_fields),
@@ -350,6 +358,20 @@ class Outputs(RootModel[list[Output]]):
                 {
                     "anchors" : lambda: comparison().statistics(True, catalog()),
                     "targets" : lambda: comparison().statistics(False, catalog())
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/jumps.md"),
+                "jumps-",
+                {
+                    "sensors"  : lambda: findings().changed(
+                        comparison().labels(catalog()),
+                        True
+                    ),
+                    "switches" : lambda: findings().changed(
+                        comparison().labels(catalog()),
+                        False
+                    )
                 }
             ),
             *Region.each(

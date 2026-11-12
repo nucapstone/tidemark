@@ -1,22 +1,25 @@
 """
 Holds the measurement of how far SWOT departs from each gauge the package
-ships, one Parquet file for each product's departure at each gauge and one
-for that departure across the gauges under each condition. `Findings` reads
-those files back and computes them again from the samples and the series
-the fetches kept, which is what `tidemark measure` and the `data:measure`
-task run.
+ships, one Parquet file for each product's departure at each gauge, one for
+that departure across the gauges under each condition, and one for the jump
+it makes across each known change. `Findings` reads those files back and
+computes them again from the samples and the series the fetches kept, which
+is what `tidemark measure` and the `data:measure` task run.
 """
 
 from pathlib import Path
-from polars  import col
+from polars  import DataFrame, String, col, concat_str, format, lit
 from typing  import Self
 
+from tidemark.analysis.matchup.changes    import Kind
 from tidemark.analysis.matchup.comparison import reads
-from tidemark.analysis.matchup.frames     import Condition, DepartureFrame, SpreadFrame
+from tidemark.analysis.matchup.frames     import Condition, DepartureFrame, JumpFrame, SpreadFrame
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.site.docs.outputs           import Table
 from tidemark.site.identity.logs          import pool
 from tidemark.site.identity.terminal      import Sheet
+from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.series       import Series
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.origins        import Origins
@@ -27,13 +30,15 @@ from tidemark.sources.swot.schemas        import Parts
 class Findings(Tables):
     """
     How far SWOT departs from the gauges, meaning each product's departure
-    at each gauge for each correction and quality band, and that departure
-    across the gauges under each condition.
+    at each gauge for each correction and quality band, that departure
+    across the gauges under each condition, and the jump it makes across
+    each switch in SWOT's processing and each change to a gauge's sensor.
 
     Constructing one validates each table against its schema.
     """
 
     departures : DepartureFrame
+    jumps      : JumpFrame
     spreads    : SpreadFrame
 
     @property
@@ -59,6 +64,29 @@ class Findings(Tables):
         return {"spreads": spreads}
 
     @property
+    def jumped(self) -> dict[str, object]:
+        """
+        Writes what the site's jumps figure draws, one entry for each
+        change, product, and correction at each gauge and across the gauges,
+        the jump and its interval in centimeters and the days the change
+        spans as dates.
+
+        Returns:
+            The entries under `jumps`, in the order the table keeps, by the
+            change's first day, the change, the level, and the gauge, the row
+            across the gauges first, then the file and the correction.
+        """
+        jumps = (
+            self.jumps.with_columns(
+                (col("jump", "low", "high") * 100).round(1),
+                col("start", "end").dt.to_string()
+            )
+            .to_dicts()
+        )
+
+        return {"jumps": jumps}
+
+    @property
     def ledger(self) -> Sheet:
         """
         Lists each table as the ledger `tidemark measure` closes on, naming
@@ -75,11 +103,91 @@ class Findings(Tables):
                     "gauge and product",
                     f"{departures['samples'].sum():,} samples"
                 ),
+                "jumps"      : (
+                    "change, gauge, and product",
+                    f"{self.jumps['change'].n_unique():,} changes"
+                ),
                 "spreads"    : (
                     "condition and bin",
                     f"{spreads['samples'].sum():,} samples"
                 )
             }
+        )
+
+    def changed(self, labels: DataFrame, sensor: bool) -> str:
+        """
+        Writes the jumps across each change to a gauge's sensor at each
+        gauge it touches, or across each switch in SWOT's processing
+        over every gauge together, as a table of one row for each change
+        and product, the passes on either side beside the jump with the
+        product's last correction applied and left out, each in centimeters
+        to a tenth beside its 95% interval, with a true minus sign.
+
+        Args:
+            labels : The label the site gives each gauge, under `label`,
+                     beside its key.
+            sensor : Whether the table covers the sensor changes or the
+                     processing switches.
+        """
+        named   = {"Applied": True, "Left Out": False}
+        widened = (
+            self.jumps.filter(
+                (col("kind") == Kind.SENSOR) == sensor,
+                col(KEY).is_not_null() == sensor
+            )
+            .with_columns(
+                format(
+                    "{} ({} to {})",
+                    *((col(name) * 100).round(1) for name in ("jump", "low", "high"))
+                )
+                .str.replace_all("-", "\N{MINUS SIGN}")
+                .alias("said"),
+                col("corrected").replace_strict(
+                    list(named.values()),
+                    list(named),
+                    return_dtype = String
+                ),
+                product = concat_str(
+                    lit("Level "),
+                    col("level").str.slice(1),
+                    lit(" "),
+                    col("file")
+                )
+            )
+            .join(labels, how="left", on=KEY)
+            .pivot(
+                "corrected",
+                index = [
+                    "change", "label", "product", "start",
+                    "end", "days", "before", "after"
+                ],
+                values = "said"
+            )
+            .sort("start", "label", "product", descending=[False, False, True])
+        )
+
+        return str(
+            Table(
+                headers = [
+                    "Change",
+                    *(["Gauge"] if sensor else []),
+                    "Product", "From", "To", "Window", "Passes",
+                    *named
+                ],
+                rows = [
+                    [
+                        row["change"],
+                        *([row["label"]] if sensor else []),
+                        row["product"],
+                        str(row["start"]),
+                        str(row["end"]),
+                        f"{row['days']} days",
+                        f"{row['before']} and {row['after']}",
+                        *(row.get(header) or "" for header in named)
+                    ]
+                    for row in widened.iter_rows(named=True)
+                ]
+            )
         )
 
     @classmethod

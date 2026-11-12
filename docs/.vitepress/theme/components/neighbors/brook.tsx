@@ -4,7 +4,8 @@ import { type Ref, type VNode, defineComponent, ref } from 'vue'
 import { figure }                                 from '../../../lib/shared/common/lengths.ts'
 import { AXES, type Crossed, HOURLY, HOURLY_CROSSED, HOURLY_SIDE, HOURS, type Side } from '../../../lib/shared/neighbors/neighbors.ts'
 import { LOOK }                                   from '../../shared/drawn.tsx'
-import { GLIDE, type Figure, cardOf, cm, correlationOf, figureOf, footOf, litAt, paintOf, pressOf, readoutOf, swatched, useFigure } from './parts.tsx'
+import { GLIDE, type Figure, cardOf, figureOf, footOf, litAt, pressOf, useFigure } from '../../shared/cards.tsx'
+import { cm, correlationOf, paintOf, readoutOf, swatched } from './parts.tsx'
 
 /**
  * The ticks of an axis spanning `span`, every whole 200 cm inside it.

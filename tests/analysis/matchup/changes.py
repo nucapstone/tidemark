@@ -1,0 +1,206 @@
+"""
+Pins how each known change reads and the jump it makes, covering the
+processing switches the samples hold, the sensor changes the package ships,
+the step a jump measures and its interval, the windows on either side, the
+gauges each change touches, and the median of a resample.
+"""
+
+from collections.abc import Callable
+from common.matchup  import STEPPED, SWITCHED
+from datetime        import date, timedelta
+from numpy           import array
+from numpy.random    import default_rng
+from polars          import DataFrame, Expr, col
+from pytest          import approx, mark, param
+
+from tidemark.analysis.matchup.changes import Change, Changes, Kind, resampled
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Span
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.swot.frames      import Orbit
+
+type Stepped = Callable[..., DataFrame]
+
+SWITCH = Change(
+    days  = Span(date(2025, 4, 29), date(2025, 5, 1)),
+    kind  = Kind.TEMPORALITY,
+    level = Level.L2,
+    name  = "reproc to forward"
+)
+"""
+The switch `stepped` lays its samples out across.
+"""
+
+
+def test_a_processing_change_touches_only_its_level(stepped: Stepped):
+    """
+    Asserts that a Level 2 switch leaves the Level 3 samples out.
+    """
+    samples = stepped().vstack(stepped(level=Level.L3))
+
+    assert set(
+        DataFrame(SWITCH.jumps(PipelineConfig(), samples))["level"]
+    ) == {Level.L2}
+
+
+@mark.parametrize(
+    ("kind", "columns"),
+    [
+        param(Kind.SENSOR, {}, id="sensor"),
+        param(
+            Kind.TEMPORALITY,
+            {Level.L2: "temporality", Level.L3: "temporality"},
+            id = "temporality"
+        ),
+        param(Kind.VERSION, {Level.L3: "baseline"}, id="version")
+    ]
+)
+def test_each_kind_reads_its_column_at_each_level(
+    kind    : Kind,
+    columns : dict[Level, str]
+):
+    """
+    Asserts that a temporality switch is read at both levels, a version
+    change at Level 3 alone, and a sensor change from no column.
+    """
+    assert kind.columns == columns
+
+
+@mark.parametrize("jump", [0.0, 0.05, -0.2])
+def test_a_jump_measures_the_step_across_the_switch(jump: float, stepped: Stepped):
+    """
+    Asserts that the jump across the switch is the step the samples take,
+    within an interval holding it, at each gauge and across both together,
+    each side holding the same whole repeats of the orbit.
+    """
+    rows = DataFrame(SWITCH.jumps(PipelineConfig(), stepped(jump)))
+
+    assert rows[KEY].to_list() == [None, *STEPPED]
+    assert rows["jump"].to_list() == approx([jump] * 3, abs=0.01)
+    assert (rows["low"] < jump).all() and (rows["high"] > jump).all()
+    assert set(rows["days"]) == {PipelineConfig().jump_cycles * Orbit.REPEAT.days}
+
+
+def test_a_sensor_change_touches_only_its_gauges(stepped: Stepped):
+    """
+    Asserts that a sensor change at one gauge measures that gauge alone, at
+    every level, with no row across the gauges.
+    """
+    change = Change(
+        days     = SWITCH.days,
+        kind     = Kind.SENSOR,
+        name     = "Radar replaced",
+        stations = (STEPPED[0],)
+    )
+    samples = stepped().vstack(stepped(level=Level.L3))
+
+    assert (
+        DataFrame(change.jumps(PipelineConfig(), samples))
+        .select(KEY, "level")
+        .sort("level")
+        .rows()
+    ) == [
+        (STEPPED[0], Level.L2),
+        (STEPPED[0], Level.L3)
+    ]
+
+
+@mark.parametrize(
+    ("kept", "config"),
+    [
+        param(col("time") >= SWITCHED, PipelineConfig(), id="no side before"),
+        param(
+            col("time") < SWITCHED + timedelta(days=15),
+            PipelineConfig(),
+            id = "no whole repeat"
+        ),
+        param(
+            col("time") < SWITCHED + timedelta(days=28),
+            PipelineConfig(min_passes=12),
+            id = "too few passes"
+        )
+    ]
+)
+def test_a_side_too_thin_measures_no_jump(
+    config  : PipelineConfig,
+    kept    : Expr,
+    stepped : Stepped
+):
+    """
+    Asserts that no jump is measured where either side holds no samples, no
+    whole repeat of the orbit, or fewer passes than `min_passes`, the single
+    repeat after the switch holding ten.
+    """
+    assert SWITCH.jumps(config, stepped().filter(kept)) == []
+
+
+def test_a_window_shortens_to_the_repeats_the_shorter_side_spans(stepped: Stepped):
+    """
+    Asserts that a switch whose samples run on for only 50 days after it
+    takes two whole repeats on either side rather than the setting's four.
+    """
+    samples = stepped().filter(col("time") < SWITCHED + timedelta(days=50))
+
+    assert set(DataFrame(SWITCH.jumps(PipelineConfig(), samples))["days"]) == {42}
+
+
+def test_resamples_draw_the_same_medians_from_one_seed(stepped: Stepped):
+    """
+    Asserts that two resamplings from generators seeded alike draw the same
+    medians.
+    """
+    side = stepped().head(200)
+
+    assert (
+        resampled(50, default_rng(3), side) == resampled(50, default_rng(3), side)
+    ).all()
+
+
+@mark.parametrize(
+    ("differences", "median"),
+    [
+        param([0.3, 0.1, 0.2], 0.2, id="odd"),
+        param([0.4, 0.1, 0.3, 0.2], 0.25, id="even")
+    ]
+)
+def test_a_resample_drawing_every_pass_once_takes_the_plain_median(
+    differences : list[float],
+    median      : float
+):
+    """
+    Asserts that a resample drawing each of one-sample passes once takes the
+    plain median, averaging the middle two of an even count.
+    """
+    side = DataFrame(
+        {
+            "cycle_number" : [1] * len(differences),
+            "difference"   : differences,
+            "pass_number"  : list(range(len(differences)))
+        }
+    )
+
+    class Once:
+        """
+        Draws every pass exactly once in each resample.
+        """
+
+        def multinomial(self, n: int, pvals: list[float], size: int) -> array:
+            """
+            Draws each of the `n` passes once in each of `size` resamples,
+            whatever `pvals` gives each.
+            """
+            return array([[1] * n] * size)
+
+    assert resampled(2, Once(), side).tolist() == approx([median] * 2)
+
+
+def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):
+    """
+    Asserts that the samples' one switch from reprocessed to forward passes
+    reads as a change spanning the days from the last reprocessed pass to
+    the first forward one, and that the shipped sensor changes sit beside
+    it.
+    """
+    changes = Changes.read(stepped())
+
+    assert changes.changes[0] == SWITCH
+    assert {change.kind for change in changes.changes[1:]} == {Kind.SENSOR}

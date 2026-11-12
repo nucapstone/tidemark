@@ -18,10 +18,11 @@ from hamilton.function_modifiers import cache
 from operator import attrgetter
 from polars   import DataFrame, Float64, Int64, col, concat, corr, lit
 
+from tidemark.analysis.matchup.changes   import Changes
 from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, DepartureSchema, HourlyFrame, HourlySchema
-from tidemark.analysis.matchup.frames    import Matched, Measured, PairFrame, PairSchema, ResidualFrame, ResidualSchema
-from tidemark.analysis.matchup.frames    import ScreenFrame, ScreenSchema, SpreadFrame, SpreadSchema, TraceFrame
-from tidemark.analysis.matchup.frames    import TraceSchema
+from tidemark.analysis.matchup.frames    import JumpFrame, JumpSchema, Matched, Measured, PairFrame, PairSchema
+from tidemark.analysis.matchup.frames    import ResidualFrame, ResidualSchema, ScreenFrame, ScreenSchema, SpreadFrame
+from tidemark.analysis.matchup.frames    import SpreadSchema, TraceFrame, TraceSchema
 from tidemark.analysis.matchup.measures  import Measure, deviation, screened, summarized
 from tidemark.analysis.matchup.neighbors import Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing, gathered
@@ -124,7 +125,12 @@ def measurements(
             how = "diagonal_relaxed"
         )
         .select(SpreadSchema.columns())
-        .sort("level", "file", "corrected", "condition", "bin")
+        .sort("level", "file", "corrected", "condition", "bin"),
+        "jumps"      : DataFrame(
+            Changes.read(pooled).jumps(config, pooled) if gauges else [],
+            schema = JumpSchema.empty().schema
+        )
+        .sort("start", "change", "level", KEY, "file", "corrected", nulls_last=False)
     }
 
 
@@ -385,6 +391,20 @@ def pairings(
         .select(ScreenSchema.columns())
         .sort(KEY, "screen")
     }
+
+
+@checked
+def jumps(measurements: Measured) -> JumpFrame:
+    """
+    Measures how far each product's samples move across each known change,
+    each switch in how SWOT's passes were processed and each change to a
+    gauge's sensor, for each correction.
+
+    Args:
+        measurements: The departures, the spreads, and the jumps one read of
+                      each gauge's samples gives.
+    """
+    return measurements["jumps"]
 
 
 @checked
