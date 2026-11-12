@@ -7,12 +7,14 @@ import { Layout }   from '../../../../../lib/shared/front/cycle/layout.ts'
 import { SETTLING } from '../../../../../lib/shared/front/cycle/schemas.ts'
 import { Crossing } from '../../../../../lib/shared/front/cycle/sky.ts'
 import {
-  CARD, CROSSING, FLIGHT, MIDDLE, NETWORK, animating, animationOf, made, sky, sought
+  CARD, CROSSING, FLIGHT, MIDDLE, NETWORK, PARTS, animating, animationOf, calls, made, sky, sought
 } from '../../../../common/front/skied.ts'
 import { mounted } from '../../../../common/front/widget.ts'
 import { test }    from '../../../../common/harness/mounting.ts'
 
 const at = (days: number): Cycle => new Cycle(NETWORK, FLIGHT.day + days, 2)
+
+const ONCE = Array.from({ length: PARTS }, () => 1)
 
 beforeEach(animating)
 
@@ -24,16 +26,15 @@ afterEach(() => {
 describe('the flares on the card', () => {
   test('stands one rig of four parts for each pass, each animation paused', async () => {
     const { widget } = await sky()
-    expect(widget.findAll('.tr-cycle-flare').length).toBe(NETWORK.flights.length)
-    expect(made.length).toBe(NETWORK.flights.length * 4)
-    expect(made.every(({ animation: one }) => one.pause.mock.calls.length === 1)).toBe(true)
+    expect(widget.findAll('.tr-cycle-flare')).toHaveLength(NETWORK.flights.length)
+    expect(calls(one => one.pause)).toStrictEqual(ONCE)
     widget.unmount()
   })
 
   test('cancels its animations as it leaves the page', async () => {
     const { widget } = await sky()
     widget.unmount()
-    expect(made.every(({ animation: one }) => one.cancel.mock.calls.length === 1)).toBe(true)
+    expect(calls(one => one.cancel)).toStrictEqual(ONCE)
   })
 
   test('waits for a card with a size', async () => {
@@ -133,14 +134,15 @@ describe('the flares as the clock runs', () => {
 
   test('touches no frames and makes no node as the clock runs', async () => {
     const { playing, widget } = await sky()
-    const framed = made.map(({ animation: one }) => one.effect.setKeyframes.mock.calls.length)
+    const framed = calls(one => one.effect.setKeyframes)
+    expect(framed).toHaveLength(PARTS)
     const spies  = [vi.spyOn(document, 'createElement'), vi.spyOn(document, 'createElementNS')]
     playing.cycle.value = at(0.1)
     await nextTick()
     playing.cycle.value = at(0.2)
     await nextTick()
     expect(spies.map(spy => spy.mock.calls.length)).toStrictEqual([0, 0])
-    expect(made.map(({ animation: one }) => one.effect.setKeyframes.mock.calls.length)).toStrictEqual(framed)
+    expect(calls(one => one.effect.setKeyframes)).toStrictEqual(framed)
     widget.unmount()
   })
 })
