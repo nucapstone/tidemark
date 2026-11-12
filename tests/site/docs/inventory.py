@@ -108,21 +108,34 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
 
 def test_every_file_written_for_the_site_takes_a_row_in_the_site_reference():
     """
-    Asserts each tracked file under `lib/rendered/` is named in the first
-    cell of a row of `.claude/docs/docs-site.md`, so a file `docs:render`
-    starts writing for the site arrives with the row saying what it holds.
+    Asserts each tracked file under `lib/rendered/` matches a path or a
+    pattern the first cell of a row of `.claude/docs/docs-site.md` names,
+    so a file `docs:render` starts writing for the site arrives with the row
+    saying what it holds.
     """
-    rows = set(
-        findall(
-            r"^\| `lib/rendered/([^`]+)`",
+    named = {
+        pattern
+        for cell in findall(
+            r"^\| ([^|]+)\|",
             Path(".claude/docs/docs-site.md").read_text(encoding="utf-8"),
             MULTILINE
         )
-    )
+        for pattern in findall(r"`lib/rendered/([^`]+)`", cell)
+    }
 
-    tracked = check_output(["git", "ls-files", RENDERED], encoding="utf-8")
+    tracked = {
+        Path(file).name
+        for file in check_output(
+            ["git", "ls-files", RENDERED],
+            encoding = "utf-8"
+        ).splitlines()
+    }
 
-    assert {Path(file).name for file in tracked.splitlines()} - rows == set()
+    assert {
+        name
+        for name in tracked
+        if not any(Path(name).full_match(pattern) for pattern in named)
+    } == set()
 
 
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(

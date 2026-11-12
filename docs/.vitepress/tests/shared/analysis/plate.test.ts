@@ -23,6 +23,13 @@ describe('the drawing itself', () => {
     expect(marked(drawn, 'tr-dag-reach')).toHaveLength(analysis.STEPS.length)
   })
 
+  it('stands each step’s name at the middle of its box', () => {
+    const drawn = plate.analysisGraph()
+    const boxes = marked(drawn, 'tr-dag-box').map(outline)
+    expect(read(marked(drawn, 'tr-dag-name'), 'x').map(Number))
+      .toStrictEqual(boxes.map(([x, , width]) => x! + width! / 2))
+  })
+
   it('lays a bar on the border each edge leaves from and the one it lands on', () => {
     expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tr-dag-sill'))
       .toHaveLength(analysis.edges(graphs.CHAIN).length * 2)

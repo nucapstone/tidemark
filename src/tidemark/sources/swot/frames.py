@@ -952,11 +952,11 @@ class LookSchema(PassSchema):
         unique = [KEY, "cycle_number", "pass_number"]
 
 
-class ExampleSchema(TableSchema):
+class ExampleSchema(PassSchema):
     """
     The example table, one row for each sample of the Level 2 Unsmoothed
-    pass the methods page draws that sits within reach of its gauge, as a
-    selection reads it before any condition removes a sample.
+    pass the methods page draws at each gauge that sits within reach of the
+    gauge, as a selection reads it before any condition removes a sample.
     """
 
     ancillary_surface_classification_flag: str = Field(
@@ -965,6 +965,7 @@ class ExampleSchema(TableSchema):
         isin     = list(Surface),
         nullable = True
     )
+
     coastline_distance   : float = coastal()
     cross_track_distance : float = Field(
         description = (
@@ -975,6 +976,12 @@ class ExampleSchema(TableSchema):
     distance: float = Field(
         description = "The distance in meters of the sample from the gauge",
         ge          = 0
+    )
+    distance_to_coast: float = Field(
+        description = (
+            "The distance in meters along the surface to the nearest coast the Level 2 "
+            "file gives, negative on the land side"
+        )
     )
     height_ellipsoid: float = Field(
         description = (
@@ -997,6 +1004,7 @@ class ExampleSchema(TableSchema):
         description = "The one-sigma random error in meters the product states",
         nullable    = True
     )
+    station: str  = catalog_key()
     time: Instant = Field(description="The instant the sample was measured at, in UTC")
 
 

@@ -4,6 +4,7 @@ import path         from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect }     from '@playwright/test'
 
+import { READY }                     from '../../lib/shared/site/constants.ts'
 import { docsDir }                   from '../../lib/shared/site/paths.ts'
 import { test }                      from '../common/browser/fixtures.ts'
 import { ANNOTATION, violationLine } from '../common/browser/violation.ts'
@@ -15,7 +16,9 @@ const built = globSync('**/*.html', {
 
 for (const name of built.toSorted()) {
   test(name, async ({ page }, info) => {
-    await page.goto(`/${name}`, { waitUntil: 'networkidle' })
+    await page.goto(`/${name}`)
+    await page.locator(`html[${READY}]`).waitFor({ state: 'attached' })
+    await page.evaluate(async () => { await document.fonts.ready })
     await expect(page.locator('html.dark'), 'the page shows the scheme of its project')
       .toHaveCount(Number(info.project.name === 'dark'))
     expect(page.frames(), 'axe runs here without its frame testing').toHaveLength(1)

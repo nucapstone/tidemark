@@ -3,7 +3,7 @@ import { Menu }              from '@tidemark/kit/controls'
 import { tv }                from 'tailwind-variants/lite'
 import { defineComponent }   from 'vue'
 
-import { offered }    from '../common/places.ts'
+import { offered }    from '../../../shared/places.ts'
 import { Reading }    from './reading.ts'
 import { SwathSpots } from './spots.tsx'
 import { SpanStrip }  from './strip.tsx'

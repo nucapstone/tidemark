@@ -22,13 +22,13 @@ interface Pointing {
 /**
  * The parts of the plate, its cell, which the drawing fills so the coast runs
  * on past the gauges to the cell's own edges and which takes the plate's own
- * shape once the plate stacks over the card, the drawing, and a mark the
- * keyboard's focus stops at over each place, which draws nothing and takes no
- * pointer, which reaches the plate itself.
+ * shape once the plate stacks over the card, the drawing, on a layer of its
+ * own, and a mark the keyboard's focus stops at over each place, which draws
+ * nothing and takes no pointer, which reaches the plate itself.
  */
 const PARTS = tv({
   slots: {
-    drawing : 'block size-full min-h-0 flex-auto overflow-hidden rounded-8',
+    drawing : 'block size-full min-h-0 flex-auto overflow-hidden rounded-8 will-change-transform',
     map     : 'relative flex min-h-0 self-stretch max-80:aspect-drawn @max-784:col-span-full @max-784:aspect-drawn',
     target  : 'pointer-events-none fill-none focus-visible:outline-none'
   }

@@ -214,9 +214,9 @@
 @utility tr-cycle-flare {
   --tr-flare-arm  : var(--tm-space-2);
   --tr-flare-core : color-mix(in srgb, var(--tm-apricot-deep) var(--tm-share-40), var(--tm-dark));
-  --tr-flare-halo : color-mix(in srgb, var(--tm-apricot) var(--tm-share-78), transparent);
-  --tr-flare-head : var(--tm-space-6);
-  --tr-flare-span : var(--tm-space-40);
+  --tr-flare-halo : color-mix(in srgb, var(--tm-apricot) var(--tm-share-70), transparent);
+  --tr-flare-head : var(--tm-space-5);
+  --tr-flare-span : var(--tm-space-34);
   --tr-flare-tint : color-mix(in srgb, var(--tm-trace-hue) var(--tm-share-24), var(--tm-apricot-deep));
 
   position         : absolute;
@@ -230,9 +230,9 @@
   @variant dark {
     --tr-flare-arm  : var(--tm-space-1);
     --tr-flare-core : var(--tm-ground-lift);
-    --tr-flare-halo : color-mix(in srgb, var(--tr-flare-tint) var(--tm-share-40), transparent);
-    --tr-flare-head : var(--tm-space-4);
-    --tr-flare-span : var(--tm-space-26);
+    --tr-flare-halo : color-mix(in srgb, var(--tr-flare-tint) var(--tm-share-34), transparent);
+    --tr-flare-head : var(--tm-space-3);
+    --tr-flare-span : var(--tm-space-22);
     --tr-flare-tint : color-mix(in srgb, var(--tm-trace-hue) var(--tm-share-52), var(--tm-ground-lift));
   }
 }
@@ -360,7 +360,8 @@
   }
 }
 
-/* A step's box on the page's ground, and the name inside it, set in the numerals' face. */
+/* A step's box on the page's ground, and the name inside it, centered and set in capitals in the
+   numerals' face. */
 @utility tr-dag-box {
   fill         : var(--tm-page);
   stroke       : var(--tm-rule);
@@ -371,6 +372,8 @@
   @apply font-numerals;
   fill              : var(--tm-ink);
   dominant-baseline : central;
+  text-anchor       : middle;
+  text-transform    : uppercase;
 }
 
 /* An edge, drawn round from the hue of the step it leaves into the hue of the step it reaches, and

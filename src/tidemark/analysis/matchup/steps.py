@@ -47,7 +47,7 @@ def measurements(
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
-    the gauge's level at the sample's instant, four gauges at a time,
+    the gauge's level at the sample's instant, several gauges at a time,
     leaving out each pass the screen sets aside at that gauge, and measures
     how far each product's height above the mean sea surface departs from
     that level once the gauge's median comes out, at each gauge and across
@@ -355,7 +355,7 @@ def pairings(
     Pairs each pass over every gauge the lab keeps with the gauge's level
     at the pass's instant, and counts the readings each screen removes from
     each gauge's series over the days its passes span, reading each series
-    once for both and four gauges at a time.
+    once for both and several gauges at a time.
 
     The screens count every reading of a gauge the lab does not trust
     and, at every other gauge, each reading a QARTOD test failed and each

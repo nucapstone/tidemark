@@ -85,6 +85,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
+        example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         schedule     = cache(Schedule.shipped)
         licensing    = cache(Licensing.shipped)
@@ -134,6 +135,23 @@ class Outputs(RootModel[list[Output]]):
                 page  = RENDERED / "holdings.json",
                 value = lambda: holdings.document
             ),
+            *(
+                Document.json(
+                    command = "excerpt",
+                    name    = station,
+                    page    = (
+                        RENDERED / "example.json"
+                        if station == Example.STATION
+                        else RENDERED / f"pass-{station}.json"
+                    ),
+                    tables = (Example.destination(),),
+                    value  = partial(
+                        lambda key: example().document(catalog(), key),
+                        station
+                    )
+                )
+                for station in example().stations
+            ),
             Document.json(
                 name  = "credited",
                 page  = RENDERED / "credits.json",
@@ -141,10 +159,14 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document.json(
                 command = "excerpt",
-                name    = "example",
-                page    = RENDERED / "example.json",
+                name    = "talk",
+                page    = RENDERED / "talk.json",
                 tables  = (Example.destination(),),
-                value   = lambda: Example.drawn().document(catalog())
+                value   = lambda: example().document(
+                    catalog(),
+                    Example.STATION,
+                    pinned = True
+                )
             ),
             Document.json(
                 name  = "faces",
@@ -306,7 +328,7 @@ class Outputs(RootModel[list[Output]]):
             *identity.regions(),
             Region(
                 name     = "example",
-                page     = Path("docs/pages/methods/heights.md"),
+                page     = Path("docs/pages/data/swot.md"),
                 rendered = lambda: Columns(model=ExampleSchema).table
             ),
             Region(

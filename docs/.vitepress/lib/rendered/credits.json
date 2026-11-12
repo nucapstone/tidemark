@@ -131,7 +131,7 @@
         },
         {
             "acknowledgment" :
-                "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The package and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the example pass, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut.",
+                "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The package and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the example passes, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut.",
             "citation"       :
                 "OpenStreetMap contributors 2026. \"Coastlines.\" *osmdata.openstreetmap.de*. <https://osmdata.openstreetmap.de/data/coastlines.html>.",
             "key"            : "osm2026",

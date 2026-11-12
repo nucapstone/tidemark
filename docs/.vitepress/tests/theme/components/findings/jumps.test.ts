@@ -2,11 +2,11 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import * as jumps      from '../../../../lib/shared/findings/jumps.ts'
-import { type Product, productOf } from '../../../../lib/shared/findings/spreads.ts'
-import { ChangeJumps } from '../../../../theme/components/findings/jumps.tsx'
+import * as jumps                    from '../../../../lib/shared/findings/jumps.ts'
+import { type Product, productOf }   from '../../../../lib/shared/findings/spreads.ts'
+import { ChangeJumps }               from '../../../../theme/components/findings/jumps.tsx'
 import { optionsIn, pick, pickedIn } from '../../../common/harness/controls.ts'
-import { test }        from '../../../common/harness/mounting.ts'
+import { resizing, test }            from '../../../common/harness/mounting.ts'
 
 /**
  * The jumps of `product`, with the correction applied where `corrected`.
@@ -62,5 +62,29 @@ describe('the jump at each change', () => {
     const product = jumps.PRODUCTS[0]!
     const rows    = new Set(jumps.JUMPS.filter(jump => productOf(jump) === product.key).map(jump => `${jump.change} ${jump.station}`))
     expect(mount(ChangeJumps).findAll('details tbody tr')).toHaveLength(rows.size)
+  })
+})
+
+describe('a press on a change', () => {
+  test('dims every other change a press leaves out, and holds the press through a key that does not press', async () => {
+    const widget = mount(ChangeJumps)
+    await pick(optionsIn(widget)[1]!)
+    const rows   = widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]')
+    await rows[0]!.trigger('click')
+    await rows[0]!.trigger('keydown', { key: 'a' })
+    expect(rows[0]!.attributes('aria-pressed')).toBe('true')
+    expect(rows.slice(1).map(row => row.classes('opacity-40'))).toStrictEqual(rows.slice(1).map(() => true))
+  })
+
+  test('names each card shortly in a narrow column, the change a press holds at each gauge beneath', async () => {
+    const resize = resizing()
+    const widget = mount(ChangeJumps)
+    await resize(390)
+    const first  = widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]')[0]!
+    await first.trigger('click')
+    const change = headlines(jumps.PRODUCTS[0]!)[0]!
+    expect(widget.text()).toContain('Each change')
+    expect(widget.text()).toContain('Each gauge')
+    expect(widget.findAll('svg[role=group]')[1]!.findAll('[data-part=row]')).toHaveLength(gaugesOf(jumps.PRODUCTS[0]!, change).length)
   })
 })

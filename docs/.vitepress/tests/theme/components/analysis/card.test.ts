@@ -73,13 +73,13 @@ describe('the card a step opens', () => {
 })
 
 describe('the well of the card', () => {
-  test('names the steps a step reads and those reading it, beside how many lie each way', async () => {
+  test('names the steps a step reads and those reading it, beside how many each row names', async () => {
     await graph().point('crossings')
     expect([...row('Reads')!.querySelectorAll('span:nth-of-type(2) > span')].map(chip => chip.textContent))
       .toStrictEqual(['stations', 'tracks'])
-    expect(row('Reads')!.querySelector('[title] .visually-hidden')!.textContent).toBe('4 steps above')
+    expect(row('Reads')!.querySelector('[title] .visually-hidden')!.textContent).toBe('Reads 2 steps')
     expect(row('Read by')!.querySelector('[title] .visually-hidden')!.textContent)
-      .toBe('16 steps below')
+      .toBe('Read by 4 steps')
   })
 
   test('counts one step in the singular', async () => {
@@ -87,9 +87,9 @@ describe('the well of the card', () => {
     await drawn.point('traces')
     expect(row('Read by')).toBeUndefined()
     expect(card()!.querySelector('[data-side] [title]')!.getAttribute('title'))
-      .toMatch(/steps above$/u)
+      .toBe('Reads 3 steps')
     await drawn.point('cycles')
-    expect(row('Read by')!.querySelector('[title]')!.getAttribute('title')).toBe('1 step below')
+    expect(row('Read by')!.querySelector('[title]')!.getAttribute('title')).toBe('Read by 1 step')
   })
 
   test('leaves the well off a step that reads no step and that no step reads', () => {
