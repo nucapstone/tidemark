@@ -23,6 +23,15 @@ describe('the passes reaching each place', () => {
       .toStrictEqual([found.TRACES.length, found.keptOf(found.TRACES).length])
   })
 
+  it.each([
+    { from: 0,                               to: schedule.SWATH.inner / 1000, zone: 'gap'   },
+    { from: schedule.SWATH.inner / 1000, to: schedule.SWATH.outer / 1000, zone: 'swath' },
+    { from: schedule.SWATH.outer / 1000, to: Infinity,                    zone: 'edge'  }
+  ])('sets a place in the $zone where it sits $from to $to km off the track', ({ from, to, zone }) => {
+    const off = coverage.LANES.flatMap(lane => lane.cells).filter(cell => cell.zone === zone).map(cell => Math.abs(cell.km))
+    expect([off.length > 0, Math.min(...off) >= from, Math.max(...off) <= to]).toStrictEqual([true, true, true])
+  })
+
   it('sets a pass pairing past the 60 km the schedule measures past the swath’s edge', () => {
     const edges = coverage.LANES.flatMap(lane => lane.cells).filter(cell => cell.zone === 'edge')
     expect([edges.every(cell => cell.paired > 0), edges.every(cell => Math.abs(cell.km) > schedule.SWATH.outer / 1000)])
@@ -49,7 +58,16 @@ describe('the cycles of the orbit', () => {
 
   it('dates a cycle past the schedule one orbit after the one before it', () => {
     const [last, past] = coverage.CYCLES.slice(coverage.SCHEDULED - 1, coverage.SCHEDULED + 1)
-    expect(past!.start - last!.start).toBe(21 * 86_400_000)
+    const [first, final] = [shipped.cycles[0]!, shipped.cycles.at(-1)!]
+    expect(past!.start - last!.start).toBe((final.start - first.start) / (shipped.cycles.length - 1))
+  })
+
+  it('marks as paired in each cycle every gauge a pass the screen keeps pairs at', () => {
+    const counts = coverage.CYCLES.map(one => [
+      one.gauges.filter(gauge => gauge.state === 'paired').length,
+      new Set(found.TRACES.filter(trace => trace.cycle === one.cycle).filter(trace => !trace.screened).map(trace => trace.station)).size
+    ])
+    expect(counts.filter(([marked, kept]) => marked !== kept)).toStrictEqual([])
   })
 
   it('marks a gauge paired in a cycle only where a pass the screen keeps pairs there', () => {

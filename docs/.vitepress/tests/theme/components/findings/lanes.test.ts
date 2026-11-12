@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect }                 from 'vitest'
+import { describe, expect, vi }             from 'vitest'
 import { nextTick }                         from 'vue'
 
 import { LANES, type Lane }                     from '../../../../lib/shared/findings/coverage.ts'
@@ -108,15 +108,37 @@ describe('the filter in the lanes’ head', () => {
       .toStrictEqual(['Under the swath', 'In the gap beneath', 'Past the swath’s edge', 'Reaches it, never pairs'])
   })
 
-  test('picks the next place east from the map and resets to the place it opened on', async () => {
+  test('picks the next place east from the map and resets to the place it opened on, its reset disabled while it stands there', async () => {
     const page   = await mounted()
     const opened = shownIn(page)[0]
+    const reset  = (): string | undefined => page.get('[data-filter=reset]').attributes('aria-disabled')
     await page.get('[data-filter=key]').trigger('click')
     await flushPromises()
     await after(2 * FRAME)
+    const homed = reset()
     await page.get('[data-map]').trigger('keydown', { key: 'ArrowRight' })
-    const moved = shownIn(page)[0]
+    const [moved, away] = [shownIn(page)[0], reset()]
     await page.get('[data-filter=reset]').trigger('click')
-    expect([moved === opened, shownIn(page)[0]]).toStrictEqual([false, opened])
+    expect([moved === opened, shownIn(page)[0], homed, away, reset()]).toStrictEqual([false, opened, 'true', 'false', 'true'])
+  })
+})
+
+describe('the filter over where each gauge sits', () => {
+  test('sizes its words for the widest name and detail of any place, the same on every pick', async () => {
+    document.documentElement.style.setProperty('--tm-text-11.2', '10px')
+    document.documentElement.style.setProperty('--tm-tracking-0.1', '3em')
+    const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+    const page  = await mounted()
+    const sized = (): [number, number, number] => {
+      const named = page.get<HTMLElement>('[data-filter=key] .grid')
+      const [title, detail] = named.findAll('span').map(one => one.text().length)
+      return [Number(named.element.style.width.replace('px', '')), title! * 9, detail! * 39]
+    }
+    const opened = sized()
+    await pressing(page, NONE)
+    const moved = sized()
+    expect(moved[0]).toBe(opened[0])
+    expect(Math.min(...[opened, moved].flatMap(([room, title, detail]) => [room - title, room - detail]))).toBeGreaterThanOrEqual(0)
   })
 })

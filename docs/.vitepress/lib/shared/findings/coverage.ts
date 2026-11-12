@@ -6,6 +6,8 @@ import { footOf }    from '../schedule/passes.ts'
 import * as schedule from '../schedule/schedule.ts'
 import { TRACES }    from './traces.ts'
 
+export { REPEAT, SEARCHED } from '../schedule/schedule.ts'
+
 /**
  * Where a place sits across one pass: under a half swath, in the gap beneath
  * the satellite, or past the swath's outer edge.
@@ -154,7 +156,7 @@ function stateOf(station: string, cycle: number): State {
 
 /**
  * Every cycle from the first to the last any pass pairs in, a cycle past
- * the schedule's last dated one repeat of the 21-day orbit after the one
+ * the schedule's last dated one mean repeat of the orbit after the one
  * before it.
  */
 export const CYCLES: readonly Cycle[] = Array.from(
@@ -174,7 +176,7 @@ export const CYCLES: readonly Cycle[] = Array.from(
       missing  : looks.filter(look => !look.seen).length,
       numbers  : NUMBERS.map(number => ({ lost: lost.has(number), number, paired: paired.has(number) })),
       paired   : traces.length,
-      start    : schedule.CYCLES[index]?.start ?? last.start + (cycle - last.cycle) * 21 * 86_400_000,
+      start    : schedule.CYCLES[index]?.start ?? last.start + (cycle - last.cycle) * schedule.REPEAT,
       stations : new Set(traces.map(trace => trace.station)).size
     }
   }

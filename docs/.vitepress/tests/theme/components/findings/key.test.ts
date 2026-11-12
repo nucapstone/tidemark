@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
-import { describe, expect, vi } from 'vitest'
-import { computed }             from 'vue'
+import { beforeEach, describe, expect, vi } from 'vitest'
+import { computed }                         from 'vue'
 
-import { wholeWidth }   from '../../../../theme/components/findings/key.tsx'
 import { facing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * The pixels each letter takes on the canvas the names are measured on.
  */
 const EACH = { width: 9 }
+/**
+ * The measure under test, imported afresh before each test, so each test
+ * meets a module that has listened to no page's faces yet.
+ */
+let wholeWidth: typeof import('../../../../theme/components/findings/key.tsx').wholeWidth
 
 /**
  * Stands a canvas in for the one happy-dom lacks, each name as wide as its
@@ -20,6 +24,12 @@ const measuring = (): void => {
 }
 
 describe('a gauge’s name measured for the filter', () => {
+  beforeEach(async () => {
+    vi.resetModules()
+    const fresh = await import('../../../../theme/components/findings/key.tsx')
+    wholeWidth  = fresh.wholeWidth
+  })
+
   test('measures the name again once a face loads, holding no width while the faces load', async () => {
     void facing('loading')
     measuring()

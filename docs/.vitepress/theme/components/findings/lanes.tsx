@@ -3,7 +3,7 @@ import * as svg                    from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import { type Cell, LANES, type Lane, NUMBERS, type Zone } from '../../../lib/shared/findings/coverage.ts'
-import { SWATH }                              from '../../../lib/shared/schedule/schedule.ts'
+import { SEARCHED, SWATH }                    from '../../../lib/shared/schedule/schedule.ts'
 import { cardOf, figureOf, useFigure }        from '../../shared/cards.tsx'
 import { LOOK }                               from '../../shared/drawn.tsx'
 import { tableOf }                            from './figure.tsx'
@@ -15,7 +15,7 @@ import type { Roster }                        from './plate.tsx'
  * pass's lane takes down the drawing, the room above the first lane, and
  * the room right of the lanes, in pixels.
  */
-const REACH = 75
+const REACH = SEARCHED.widest / 1000
 const LANE  = 46
 const TOP   = 30
 const RIGHT = 40
@@ -123,10 +123,11 @@ const listed = (numbers: readonly number[]): string =>
   numbers.length < 2 ? numbers.join('') : `${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)!}`
 
 /**
- * Writes the line under a place's name on the filter: how many passes pair
- * there and how many of those the screen keeps.
+ * Writes the line under the name of the place `station` stands at on the
+ * filter: how many passes pair there and how many of those the screen keeps.
  */
-function captionOf(lane: Lane): string {
+function captionOf(station: string): string {
+  const lane   = laneOf(station)
   const paired = lane.cells.filter(cell => cell.paired > 0).length
   return paired > 0 ? `${paired} ${paired === 1 ? 'pass' : 'passes'}, ${lane.kept} kept` : 'No pass pairs'
 }
@@ -268,8 +269,8 @@ export const PassLanes = defineComponent({
         <div>
           {slots.default?.()}
           {figureOf(figured, 'lanes', [
-            <GaugeFilter detail={captionOf(lane)} home={HOME} marks={MARKS} name={lane.place.title} picked={mine}
-              roster={ROSTER} onUpdate:picked={pick} />,
+            <GaugeFilter detailOf={captionOf} home={HOME} marks={MARKS} picked={mine} roster={ROSTER}
+              onUpdate:picked={pick} />,
             cardOf('Where each gauge sits across each pass', '', (
               <svg aria-label='Where each gauge sits across each pass, and which pair' class={LOOK.drawing()} role='group'
                 viewBox={`0 0 ${width.value} ${lay.value.height}`}>

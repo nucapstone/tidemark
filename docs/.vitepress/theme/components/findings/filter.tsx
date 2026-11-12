@@ -4,7 +4,7 @@ import { type PropType, type VNode, computed, defineComponent } from 'vue'
 
 import * as found                                      from '../../../lib/shared/findings/traces.ts'
 import { mapOf, resetOf, useCard }                     from './card.tsx'
-import { usePort, wholeWidth }                         from './key.tsx'
+import { capsWidth, usePort, wholeWidth }              from './key.tsx'
 import { CompactMonth, passWord }                      from './month.tsx'
 import { HOMED, STATION, home, useAddress, useFamily } from './page.ts'
 import { type Roster, TRACING, gaugeMark }             from './plate.tsx'
@@ -52,37 +52,41 @@ export const PageFilter = defineComponent({
 
 /**
  * A figure's gauge filter over every gauge `roster` holds, set in the
- * figure's head: the picked gauge's mark beside its name over `detail`,
- * which opens a card of the gauges on the coast, beside the figure's key of
- * `marks`. It writes a new pick back as `update:picked`, and its reset sets
- * the gauge back on `home`.
+ * figure's head: the picked gauge's mark beside its name over the detail
+ * `detailOf` writes for it, which opens a card of the gauges on the coast,
+ * beside the figure's key of `marks`. Its words take the room the widest
+ * name and the widest detail of any gauge in `roster` need, so a pick moves
+ * nothing beside them. It writes a new pick back as `update:picked`, and
+ * its reset sets the gauge back on `home`.
  */
 export const GaugeFilter = defineComponent({
   emits : { 'update:picked': (station: string) => station.length > 0 },
   name  : 'GaugeFilter',
 
   props: {
-    detail : { required: true, type: String },
-    home   : { required: true, type: String },
-    marks  : { default: () => [], type: Array as PropType<readonly Named[]> },
-    name   : { required: true, type: String },
-    picked : { required: true, type: String },
-    roster : { required: true, type: Object as PropType<Roster> }
+    detailOf : { required: true, type: Function as PropType<(station: string) => string> },
+    home     : { required: true, type: String },
+    marks    : { default: () => [], type: Array as PropType<readonly Named[]> },
+    picked   : { required: true, type: String },
+    roster   : { required: true, type: Object as PropType<Roster> }
   },
 
   setup(props, { emit }) {
     const card   = useCard()
     const pick   = (station: string): void => { emit('update:picked', station) }
-    const anchor = computed(() => props.roster.gauges.find(one => one.station === props.picked)?.anchor ?? false)
+    const gauge  = computed(() => props.roster.gauges.find(one => one.station === props.picked)!)
+    const room   = computed(() => Math.max(...props.roster.gauges.flatMap(one =>
+      [wholeWidth(one.name), capsWidth(props.detailOf(one.station))])))
     return (): VNode => (
-      <Filter detail={props.detail} label='Filter: change the gauge' marks={props.marks} narrow={card.narrow.value}
-        pad={card.pad.value} room={wholeWidth(props.name)} title={props.name} width={card.inner.value}>
+      <Filter detail={props.detailOf(props.picked)} label='Filter: change the gauge' marks={props.marks}
+        narrow={card.narrow.value} pad={card.pad.value} room={room.value} title={gauge.value.name}
+        width={card.inner.value}>
         {{
           default : () => mapOf(props.roster, props.picked, card.inner.value, pick),
           foot    : () => resetOf(props.picked === props.home, 'Reset gauge', () => { pick(props.home) }),
           glyph   : () => (
             <svg aria-hidden='true' class='ml-8 shrink-0' height='20' viewBox='-10 -10 20 20' width='20'>
-              {gaugeMark(anchor.value, 6)}
+              {gaugeMark(gauge.value.anchor, 6)}
             </svg>
           )
         }}

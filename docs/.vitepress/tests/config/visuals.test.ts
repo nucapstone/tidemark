@@ -76,6 +76,11 @@ describe('the stamps each built page sets', () => {
     expect(() => { stampedOnce(paged('traced', 1, 2) + paged('ring', 1, 1), 'offsets.md') })
       .toThrow('offsets.md stamps traced more often than it draws it')
   })
+
+  it('fails a page stamping a visual it never draws', () => {
+    expect(() => { stampedOnce(paged('traced', 0, 1), 'offsets.md') })
+      .toThrow('offsets.md stamps traced more often than it draws it')
+  })
 })
 
 describe('the version a build records as unreleased', () => {

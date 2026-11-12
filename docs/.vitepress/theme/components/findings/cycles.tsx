@@ -3,15 +3,11 @@ import { fixed, fmt }   from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref, useId } from 'vue'
 
 import { CYCLES, type Cycle, SCHEDULED, type State } from '../../../lib/shared/findings/coverage.ts'
-import { ZONE }                        from '../../../lib/shared/schedule/schedule.ts'
+import { REPEAT, ZONE }                from '../../../lib/shared/schedule/schedule.ts'
 import { cardOf, figureOf, useFigure } from '../../shared/cards.tsx'
 import { LOOK }                        from '../../shared/drawn.tsx'
 import { Swap, tableOf }               from './figure.tsx'
 
-/**
- * The 21 days of one cycle, in milliseconds.
- */
-const REPEAT = 21 * 86_400_000
 /**
  * The month each column of the calendar opens in, as its label writes it.
  */
@@ -26,7 +22,7 @@ const DATE = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', 
 const MOST = Math.max(...CYCLES.map(one => one.paired))
 /**
  * Each year a cycle starts in, and the row and column each cycle takes in it,
- * one column for each 21 days from the year's first.
+ * one column for each repeat of the orbit from the year's first.
  */
 const YEARS  = [...new Set(CYCLES.map(one => new Date(one.start).getUTCFullYear()))]
 const PLACED = CYCLES.map(one => {

@@ -246,7 +246,7 @@ export const jumps: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
  * the gauge's hue under the swath and the sand's in the gap beneath it.
  */
 export const lanes: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
-  const reach = 75
+  const reach = coverage.SEARCHED.widest / 1000
   const pitch = (h - 100) / coverage.NUMBERS.length
   const xOf   = (km: number): number => svg.lerp(x + 20, x + w - 20, (svg.clamp(km, -reach, reach) + reach) / (2 * reach))
   return [
@@ -273,7 +273,7 @@ export const lanes: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
 export const cycles: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const years = [...new Set(coverage.CYCLES.map(one => new Date(one.start).getUTCFullYear()))]
   const most  = Math.max(...coverage.CYCLES.map(one => one.paired))
-  const span  = 21 * 86_400_000
+  const span  = coverage.REPEAT
   const [cw, ch] = [(w - 40) / 18, (h - 110) / years.length]
   return [
     ...coverage.CYCLES.flatMap(one => {

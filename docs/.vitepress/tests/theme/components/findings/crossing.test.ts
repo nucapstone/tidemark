@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }                        from 'vitest'
+import { type DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi }                                    from 'vitest'
 
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
@@ -137,5 +137,14 @@ describe('one pass across the gauges, pressed and along time', () => {
     expect(widget.findAll('details tbody tr')).toHaveLength(shown.traces.length)
     expect(PASS.value).toBe(LONE.key)
     expect(shown.traces.some(trace => trace.station === found.OPENS_AT)).toBe(true)
+  })
+})
+
+describe('one pass across the gauges, under the page’s filter', () => {
+  test('sets the page’s filter in the figure’s head once it loads', async () => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(widget.find('[data-visual=crossing] [data-filter=head]').exists()).toBe(true)
   })
 })
