@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
+import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
-import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
-import * as found        from '../../../../lib/shared/findings/traces.ts'
-import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
-import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
-import { test }          from '../../../common/findings/page.ts'
+import * as gauges                           from '../../../../lib/shared/findings/gauges.ts'
+import * as found                            from '../../../../lib/shared/findings/traces.ts'
+import { PassAcross }                        from '../../../../theme/components/findings/crossing.tsx'
+import { PASS, STATION }                     from '../../../../theme/components/findings/page.ts'
+import { cardRead, signed, spotsRead, test } from '../../../common/findings/page.ts'
+import { after }                             from '../../../common/harness/mounting.ts'
 
 /**
  * Mounts the figure on the gauge `station` and the pass `key`, as the page's
@@ -17,11 +19,6 @@ function mounted(station: string, key: string): VueWrapper {
   PASS.value    = key
   return mount(PassAcross)
 }
-
-/**
- * Writes a length in centimeters with its sign.
- */
-const signed = (value: number): string => found.centimeters(value, { signed: true })
 
 /**
  * Names a gauge's bar as a screen reader reads it, opening on the words
@@ -137,5 +134,49 @@ describe('one pass across the gauges, pressed and along time', () => {
     expect(widget.findAll('details tbody tr')).toHaveLength(shown.traces.length)
     expect(PASS.value).toBe(LONE.key)
     expect(shown.traces.some(trace => trace.station === found.OPENS_AT)).toBe(true)
+  })
+})
+
+describe('one pass across the gauges, its card', () => {
+  test.for([['anchor', true], ['target', false]] as const)('opens a card naming the gauge a pointer rests on '
+     + 'as an %s, with its numbers', async ([kind, anchor]) => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const trace  = found.OPENS.traces
+      .filter(each => gauges.tracedOf(each.station).where.anchor === anchor)
+      .find(each => barOf(widget, each.station))!
+    await barOf(widget, trace.station).trigger('pointerenter')
+    expect(cardRead()).toStrictEqual({
+      title : `${found.namedOf(trace.station)}, ${kind}`,
+      rows  : [
+        ['SWOT - Gauge', `${signed(trace.residual)} ±${found.centimeters(trace.uncertainty)}`],
+        ['SWOT', found.centimeters(trace.height)],
+        ['Gauge', found.centimeters(trace.level)],
+        ['Median across the gauges', signed(found.offsetOf(found.OPENS.traces))],
+        ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
+      ]
+    })
+  })
+
+  test.for([['kept', false], ['set aside', true]] as const)('opens SWOT less a gauge the screen keeps or sets '
+     + 'aside on the spot of its bar, here %s', async ([, screened]) => {
+    const crossing = gauges.CROSSED.find(each => each.traces.some(trace => trace.screened))!
+    const widget   = mounted(crossing.traces[0]!.station, crossing.key)
+    const trace    = crossing.traces
+      .filter(each => each.screened === screened)
+      .find(each => barOf(widget, each.station))!
+    const bar      = barOf(widget, trace.station)
+    await bar.trigger('pointerenter')
+    const fill     = bar.find('rect[height="12"]').classes().find(name => name.startsWith('fill-'))!
+    expect(spotsRead()[0]).toContain(fill.replace('fill-', 'bg-'))
+  })
+
+  test('closes the card a beat after the pointer leaves the gauge', async () => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const bar    = barOf(widget, found.OPENS.traces[0]!.station)
+    await bar.trigger('pointerenter')
+    await bar.trigger('pointerleave')
+    expect(cardRead()).not.toBeNull()
+    await after(PAUSES.station)
+    expect(cardRead()).toBeNull()
   })
 })

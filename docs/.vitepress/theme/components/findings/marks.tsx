@@ -1,3 +1,4 @@
+import type { Card }       from '@tidemark/kit/chrome'
 import type * as svg       from '@tidemark/kit/drawing'
 import { quantile }        from 'd3-array'
 import type { Ref, VNode } from 'vue'
@@ -144,12 +145,14 @@ export function groupingOf(one: Traced, key: Grouped): Grouping {
 }
 
 /**
- * What every chart of the figure reads: the page's family, the gauge it
- * shows, how its passes group, which of them the dropped groups leave kept,
- * and those kept, the gauge's pass the page picks where the gauge holds it,
- * and how far either side of its usual residual the charts reach.
+ * What every chart of the figure reads: the card a pass opens, the page's
+ * family, the gauge it shows, how its passes group, which of them the
+ * dropped groups leave kept, and those kept, the gauge's pass the page picks
+ * where the gauge holds it, and how far either side of its usual residual the
+ * charts reach.
  */
 export interface Charting {
+  readonly card     : Card<found.Trace>
   readonly family   : Family
   readonly grouping : Grouping
   readonly held     : readonly found.Trace[]

@@ -1,14 +1,34 @@
-import { PAUSES, lerp }                             from '@tidemark/kit/drawing'
+import { Card }                                    from '@tidemark/kit/chrome'
+import { PAUSES, lerp }                            from '@tidemark/kit/drawing'
 import { useSettled }                              from '@tidemark/kit/motion'
 import { type VNode, Transition, defineComponent } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
+import * as found      from '../../../lib/shared/findings/traces.ts'
 import { declared }    from '../../../lib/shared/identity/declared.ts'
 import { LOOK }        from '../../shared/drawn.tsx'
 import type { Family } from './page.ts'
 
 export { figureOf, footOf } from '../../shared/cards.tsx'
 
+/**
+ * One row of the card a mark of a figure opens, its name beside its value,
+ * after the class of the spot the figure draws it with, where the figure
+ * draws it at all.
+ */
+export interface Fact {
+  readonly name  : string
+  readonly value : string
+  readonly spot? : string
+}
+
+/**
+ * The row every card on the offsets page closes on, the median anchor offset.
+ */
+export const ANCHORED: Fact = {
+  name  : 'Median anchor offset',
+  value : centimeters(found.ANCHOR_OFFSET, { signed: true })
+}
 /**
  * The classes of a mark that travels to its new place along the site's
  * settle and glide, set by its transform alone, so the browser carries it
@@ -177,6 +197,26 @@ export const cardOf = (name: string, value: string, body: VNode, foot: VNode | n
 )
 
 /**
+ * Sets the card a mark of a figure opens, `title` in the card's band over
+ * each of `facts` on a row of its own, its spot and name at the start and its
+ * value at the end, an empty slot of the spot's width where a fact has none.
+ */
+export const factsCard = (title: string, facts: readonly Fact[], card: Card<found.Trace>): VNode => (
+  <div {...card.seated} class='pointer-events-none w-station-card'>
+    <span class='tm-card-band block px-12 pt-8 pb-6 font-title text-15'>{title}</span>
+    <ul class='m-0 grid list-none gap-4 px-12 py-8 text-12'>
+      {facts.map(({ name, spot = '', value }) => (
+        <li class='m-0 flex items-center gap-8'>
+          <span aria-hidden='true' class={['inline-block size-8 shrink-0 rounded-pill', spot]} />
+          <span class='flex-1 caps text-quiet'>{name}</span>
+          <span class='font-numerals text-ink tabular-nums'>{value}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+)
+
+/**
  * Sets two cards beside each other where the column runs wide, and one over
  * the other where it runs narrow.
  */
@@ -202,3 +242,9 @@ export const tableOf = (
     </tbody>
   </table>
 ]
+
+/**
+ * Holds the card a mark of a figure on the offsets page opens, which closes a
+ * beat after the pointer leaves the mark.
+ */
+export const useFacts = (): Card<found.Trace> => new Card(PAUSES.station)

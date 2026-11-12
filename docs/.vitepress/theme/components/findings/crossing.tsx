@@ -1,4 +1,4 @@
-import { Reach, WORDS }                from '@tidemark/kit/chrome'
+import { type Card, Reach, WORDS }     from '@tidemark/kit/chrome'
 import * as svg                        from '@tidemark/kit/drawing'
 import { type VNode, defineComponent } from 'vue'
 
@@ -74,6 +74,27 @@ function crossingReadout(family: Family, crossing: found.Crossing): VNode {
 }
 
 /**
+ * Sets the card a gauge's bar opens, naming the gauge as an anchor or a
+ * target over SWOT less the gauge with its uncertainty, after the spot of the
+ * bar's hue, SWOT's height and the gauge's level on NAVD 88, the median
+ * across the gauges on `crossing`, and the median anchor offset.
+ */
+function gaugeCard(trace: found.Trace, crossing: found.Crossing, card: Card<found.Trace>): VNode {
+  const kind = gauges.tracedOf(trace.station).where.anchor ? 'anchor' : 'target'
+  return drawn.factsCard(`${found.namedOf(trace.station)}, ${kind}`, [
+    {
+      name  : 'SWOT - Gauge',
+      spot  : trace.screened ? 'bg-quiet' : HUES[hueOf(gauges.departureOf(trace))].spot,
+      value : `${signed(trace.residual)} ±${centimeters(trace.uncertainty)}`
+    },
+    { name: 'SWOT', value: centimeters(trace.height) },
+    { name: 'Gauge', value: centimeters(trace.level) },
+    { name: 'Median across the gauges', value: signed(found.offsetOf(crossing.traces)) },
+    drawn.ANCHORED
+  ], card)
+}
+
+/**
  * Opens the line at the bars' foot on the gauge reached or picked, its name,
  * its usual residual, and how far this pass sits from it.
  */
@@ -136,9 +157,15 @@ interface Place {
  * Draws one gauge's row of the bars: its name, its bar from its usual
  * residual in the quiet ink where the screen sets the pass aside there, and
  * how far it sits from it, a pointer resting on the row reaching the gauge
- * and a press picking it for the page.
+ * and opening `card` on it, and a press picking it for the page.
  */
-function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: Place): VNode {
+function barOf(
+  family : Family,
+  trace  : found.Trace,
+  reach  : Reach<string>,
+  card   : Card<found.Trace>,
+  place  : Place
+): VNode {
   const { names, width, x, y } = place
   const away  = gauges.departureOf(trace)
   const [end, zero] = [x(away), x(0)]
@@ -155,7 +182,14 @@ function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: 
     <g aria-label={label}
       class={['cursor-pointer', drawn.MOVE]} data-part='bar' key={trace.station} role='button'
       style={{ transform: drawn.at(0, y) }} onClick={() => { family.station.value = trace.station }}
-      onPointerenter={() => { reach.hold(trace.station) }} onPointerleave={reach.release}>
+      onPointerenter={(event: PointerEvent) => {
+        reach.hold(trace.station)
+        card.open(trace, event.currentTarget as SVGElement)
+      }}
+      onPointerleave={() => {
+        reach.release()
+        card.release()
+      }}>
       <rect class={on ? 'veil-ink/6' : 'fill-transparent'} height={ROW - 2} width={width} />
       <text class={['fill-ink text-13', on ? 'font-600' : '']} x={0} y={18}>
         {shown}
@@ -175,9 +209,16 @@ function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: 
 /**
  * Draws every gauge on `crossing` as one bar from its usual residual, sorted
  * from the furthest below to the furthest above, each row traveling to its
- * new place as the pass changes.
+ * new place as the pass changes, a pointer on a row opening `card` on its
+ * gauge.
  */
-function barsOf(family: Family, crossing: found.Crossing, reach: Reach<string>, width: number): VNode {
+function barsOf(
+  family   : Family,
+  crossing : found.Crossing,
+  reach    : Reach<string>,
+  card     : Card<found.Trace>,
+  width    : number
+): VNode {
   const sorted = crossing.traces.toSorted((a, b) => gauges.departureOf(a) - gauges.departureOf(b))
   const names  = family.narrow.value ? Math.round(width * 0.36) : 230
   const [left, right] = [names + 56, width - 50]
@@ -190,7 +231,8 @@ function barsOf(family: Family, crossing: found.Crossing, reach: Reach<string>, 
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       <path class='pen-celadon-shown stroke-2' d={svg.plumb(x(0), 16, tall)} />
       <text class='caps fill-celadon-text' text-anchor='middle' x={svg.fmt(x(0))} y={10}>Its usual</text>
-      {sorted.map((trace, index) => barOf(family, trace, reach, { names, width, x, y: 22 + index * ROW }))}
+      {sorted.map((trace, index) =>
+        barOf(family, trace, reach, card, { names, width, x, y: 22 + index * ROW }))}
     </svg>
   )
 }
@@ -201,8 +243,8 @@ function barsOf(family: Family, crossing: found.Crossing, reach: Reach<string>, 
  * its gauges sit from their usual residual, over every such pass along time
  * as a stem of how its gauges lean, the pass shown in the ink, and over its
  * gauges sorted from below their usual to above under the tally of each
- * side, a press on a gauge picking it for the page, with every gauge's
- * numbers folded shut as a table.
+ * side, a pointer on a gauge opening a card of its numbers and a press
+ * picking it for the page, with every gauge's numbers folded shut as a table.
  */
 export const PassAcross = defineComponent({
   name  : 'PassAcross',
@@ -211,6 +253,7 @@ export const PassAcross = defineComponent({
   setup(_, { slots }) {
     const family = useFamily()
     const reach  = new Reach(family.station)
+    const card   = drawn.useFacts()
     return () => {
       const crossing = gauges.crossedOf(family.crossing.value, family.station.value)
       const width    = family.full.value
@@ -219,7 +262,7 @@ export const PassAcross = defineComponent({
       const gauged   = (
         <div class='grid gap-12'>
           {tallyOf(crossing, width)}
-          {barsOf(family, crossing, reach, width)}
+          {barsOf(family, crossing, reach, card, width)}
         </div>
       )
       const day      = `${found.dayOf(crossing)} · pass ${crossing.pass}`
@@ -231,6 +274,7 @@ export const PassAcross = defineComponent({
             drawn.cardOf('Every pass, along time', counted, timelineOf(crossing, width)),
             drawn.cardOf('Each gauge against its usual', day, gauged, gaugeLine(crossing, reach.shown.value))
           ], () => gaugesTable(crossing))}
+          {card.shown(trace => gaugeCard(trace, crossing, card))}
         </div>
       )
     }

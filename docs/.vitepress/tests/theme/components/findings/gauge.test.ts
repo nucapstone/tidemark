@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { PAUSES }                             from '@tidemark/kit/drawing'
+import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect }                   from 'vitest'
 
-import * as gauges         from '../../../../lib/shared/findings/gauges.ts'
-import * as found          from '../../../../lib/shared/findings/traces.ts'
-import { GaugeGrouped }    from '../../../../theme/components/findings/gauge.tsx'
-import { PASS, STATION }   from '../../../../theme/components/findings/page.ts'
-import { optionsIn, pick } from '../../../common/harness/controls.ts'
-import { test }            from '../../../common/findings/page.ts'
+import * as gauges                           from '../../../../lib/shared/findings/gauges.ts'
+import * as found                            from '../../../../lib/shared/findings/traces.ts'
+import { GaugeGrouped }                      from '../../../../theme/components/findings/gauge.tsx'
+import { PASS, STATION }                     from '../../../../theme/components/findings/page.ts'
+import { cardRead, signed, spotsRead, test } from '../../../common/findings/page.ts'
+import { optionsIn, pick }                   from '../../../common/harness/controls.ts'
+import { after }                             from '../../../common/harness/mounting.ts'
 
 /**
  * Reads the number the figure leads with.
@@ -25,6 +27,19 @@ const keptIn = (widget: VueWrapper): string => widget.find('[data-visual=gauge] 
 const chipsOf = (widget: VueWrapper): [string, string][] =>
   widget.findAll('button[aria-pressed]')
     .map(chip => [chip.findAll('span')[1]!.text(), chip.attributes('aria-pressed')!])
+
+/**
+ * Points at `trace` on the time chart `chart` names, the levels first and the
+ * residuals second, through the group around the last mark the chart draws
+ * for it, SWOT's dot on the levels chart, which takes the pointer.
+ */
+async function pointAt(widget: VueWrapper, trace: found.Trace, chart: number): Promise<DOMWrapper<Element>> {
+  const mark = new DOMWrapper(widget.findAll('svg[role=group]')[chart]!
+    .findAll(`g[aria-label^="${found.passNamed(trace)},"]`)
+    .at(-1)!.element.parentElement!)
+  await mark.trigger('pointerenter')
+  return mark
+}
 
 /**
  * The passes at the gauge the page opens on.
@@ -111,5 +126,53 @@ describe('one gauge’s picked pass', () => {
     await widget.vm.$nextTick()
     expect(widget.findAll('.border-t').at(-1)!.text())
       .toContain(`${found.dayOf(trace)} · pass ${trace.pass}`)
+  })
+})
+
+describe('one gauge’s card', () => {
+  test.for([['levels', 0], ['residuals', 1]] as const)('opens a card naming the pass a pointer rests on '
+     + 'in the %s chart, with its numbers and no group of its own while the passes stand as one',
+  async ([, chart]) => {
+    const widget = mount(GaugeGrouped)
+    const trace  = OPENED.passes[0]!
+    await pointAt(widget, trace, chart)
+    expect(cardRead()).toStrictEqual({
+      title : found.passNamed(trace),
+      rows  : [
+        ['SWOT', `${found.centimeters(trace.height)} ±${found.centimeters(trace.uncertainty)}`],
+        ['Gauge', found.centimeters(trace.level)],
+        ['SWOT - Gauge', signed(trace.residual)],
+        ['Gauge’s offset', signed(OPENED.usual)],
+        ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
+      ]
+    })
+  })
+
+  test('opens each row on the spot the charts draw it with, the gauge’s level a ring '
+     + 'and the offsets on none', async () => {
+    const widget = mount(GaugeGrouped)
+    await pointAt(widget, OPENED.passes[0]!, 0)
+    expect(spotsRead().map(spot => spot.replace('inline-block size-8 shrink-0 rounded-pill', '').trim()))
+      .toStrictEqual(['bg-toronto-shown', 'border-1.5 border-quiet', 'bg-toronto-shown', '', ''])
+  })
+
+  test('names the median of the pass’s own group where the passes group by way', async () => {
+    const widget = mount(GaugeGrouped)
+    await pick(optionsIn(widget)[2]!)
+    const south  = OPENED.passes.filter(each => !each.northbound)
+    await pointAt(widget, south[0]!, 1)
+    expect(cardRead()!.rows[3]).toStrictEqual(['Median, South', signed(found.offsetOf(south))])
+  })
+
+  test('closes the card a beat after the pointer leaves the pass, which a press still picks', async () => {
+    const widget = mount(GaugeGrouped)
+    const trace  = OPENED.passes.at(-1)!
+    const mark   = await pointAt(widget, trace, 0)
+    await mark.trigger('pointerleave')
+    expect(cardRead()).not.toBeNull()
+    await after(PAUSES.station)
+    expect(cardRead()).toBeNull()
+    await mark.find('g').trigger('click')
+    expect(PASS.value).toBe(found.keyOf(trace))
   })
 })

@@ -1,12 +1,13 @@
+import type { Card }     from '@tidemark/kit/chrome'
 import * as svg          from '@tidemark/kit/drawing'
 import { extent, ticks } from 'd3-array'
 import type { VNode }    from 'vue'
 
-import { figure }      from '../../../lib/shared/common/lengths.ts'
-import type { Traced } from '../../../lib/shared/findings/gauges.ts'
-import * as found      from '../../../lib/shared/findings/traces.ts'
-import * as figured    from './figure.tsx'
-import * as marks      from './marks.tsx'
+import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
+import type { Traced }         from '../../../lib/shared/findings/gauges.ts'
+import * as found              from '../../../lib/shared/findings/traces.ts'
+import * as figured            from './figure.tsx'
+import * as marks              from './marks.tsx'
 
 /**
  * Lays out a chart over time `tall` pixels high across `width`, placing each
@@ -57,6 +58,17 @@ const axesOf = ({ bottom, grid, left, right, top, x, y, years }: Frame, tall: nu
 ]
 
 /**
+ * Opens `card` on `trace` beside its mark while the pointer rests on it,
+ * closing it a beat after the pointer leaves.
+ */
+const carded = (card: Card<found.Trace>, trace: found.Trace, mark: VNode): VNode => (
+  <g onPointerenter={(event: PointerEvent) => { card.open(trace, event.currentTarget as SVGElement) }}
+    onPointerleave={card.release}>
+    {mark}
+  </g>
+)
+
+/**
  * Draws the pass picked as a hairline down a time chart at its instant.
  */
 function pickedRule(frame: Frame, trace: found.Trace | undefined): VNode | null {
@@ -73,7 +85,10 @@ function pickedRule(frame: Frame, trace: found.Trace | undefined): VNode | null 
  * Draws the gauge's level and SWOT's height at each pass on NAVD 88 over
  * time, the level a ring and the height a dot in its group's hue.
  */
-export function levelsChart({ family, grouping, keeps, one, picked }: marks.Charting, width: number): VNode {
+export function levelsChart(
+  { card, family, grouping, keeps, one, picked } : marks.Charting,
+  width                                          : number
+): VNode {
   const tall  = 170
   const frame = timeFrame(one, width, tall, one.passes.flatMap(trace => [trace.level, trace.height]))
   return (
@@ -81,21 +96,21 @@ export function levelsChart({ family, grouping, keeps, one, picked }: marks.Char
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       {axesOf(frame, tall)}
       {pickedRule(frame, picked)}
-      {one.passes.map((trace, index) => marks.markOf(
+      {one.passes.map((trace, index) => carded(card, trace, marks.markOf(
         family.pass,
         trace,
         keeps[index]!,
         [frame.x(trace.time), frame.y(trace.level)],
         'ring',
         2.2
-      ))}
-      {one.passes.map((trace, index) => marks.markOf(
+      )))}
+      {one.passes.map((trace, index) => carded(card, trace, marks.markOf(
         family.pass,
         trace,
         keeps[index]!,
         [frame.x(trace.time), frame.y(trace.height)],
         grouping.hues[grouping.at[index]!]!
-      ))}
+      )))}
       <text class='caps fill-quiet' x={frame.left} y={frame.top - 4}>○ Gauge · ● SWOT</text>
     </svg>
   )
@@ -122,8 +137,8 @@ function apart(wanted: readonly number[], gap = 14): number[] {
  * year, each named at the chart's end.
  */
 export function residualsChart(
-  { family, grouping, keeps, one, picked, reach } : marks.Charting,
-  width                                           : number
+  { card, family, grouping, keeps, one, picked, reach } : marks.Charting,
+  width                                                 : number
 ): VNode {
   const tall   = 150
   const frame  = timeFrame(one, width - 46, tall, [one.usual - reach, one.usual + reach, 0])
@@ -140,13 +155,13 @@ export function residualsChart(
       {axesOf(frame, tall)}
       <path class='pen-celadon-shown stroke-2' d={svg.level(frame.y(0), frame.left, frame.right)} />
       {pickedRule(frame, picked)}
-      {one.passes.map((trace, index) => marks.markOf(
+      {one.passes.map((trace, index) => carded(card, trace, marks.markOf(
         family.pass,
         trace,
         keeps[index]!,
         [frame.x(trace.time), frame.y(svg.clamp(trace.residual, one.usual - reach, one.usual + reach))],
         grouping.hues[grouping.at[index]!]!
-      ))}
+      )))}
       <text class={['caps fill-celadon-text', figured.MOVE]} style={{ transform: figured.at(0, ys[0]!) }}
         x={frame.right + 4}>
         Gauge
@@ -172,3 +187,30 @@ export function residualsChart(
   )
 }
 
+/**
+ * Sets the card a pass on either time chart opens, naming the pass over
+ * SWOT's height with its uncertainty and the gauge's level on NAVD 88, SWOT
+ * less the gauge, the median of the pass's group where the passes group by
+ * year or by way, the gauge's offset, and the median anchor offset, each
+ * the charts draw after the spot they draw it with.
+ */
+export function passCard(trace: found.Trace, { card, grouping, one }: marks.Charting): VNode {
+  const group   = grouping.at[one.passes.indexOf(trace)]!
+  const spot    = marks.HUES[grouping.hues[group]!].spot
+  const peers   = one.passes.filter((_, index) => grouping.at[index] === group)
+  const grouped = grouping.key === 'none'
+    ? []
+    : [{
+      name  : `Median, ${grouping.names[group]!}`,
+      spot  : marks.HUES[grouping.medians[group]!].spot,
+      value : centimeters(found.offsetOf(peers), { signed: true })
+    }]
+  return figured.factsCard(found.passNamed(trace), [
+    { name: 'SWOT', spot, value: `${centimeters(trace.height)} ±${centimeters(trace.uncertainty)}` },
+    { name: 'Gauge', spot: 'border-1.5 border-quiet', value: centimeters(trace.level) },
+    { name: 'SWOT - Gauge', spot, value: centimeters(trace.residual, { signed: true }) },
+    ...grouped,
+    { name: 'Gauge’s offset', value: centimeters(one.usual, { signed: true }) },
+    figured.ANCHORED
+  ], card)
+}
