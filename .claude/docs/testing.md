@@ -226,9 +226,25 @@ Every version below is the one `uv.lock` resolves today, so verify a claim about
 | rich | A runtime dependency | The two consoles `Terminal.console` builds for the app in `src/tidemark/tooling/cli/__init__.py`, the bar, the ledger, and the lines `tidemark.site.identity.terminal` draws, the prompt each `tidemark login` command reads a credential through, and the two consoles `invoke` captures from, declared under `[project].dependencies` because the package constructs each itself rather than reaching one through cyclopts |
 | pytest-mpl | Proposed, not installed | Figure comparison against a committed baseline, a bounded pick the first figure issue makes |
 
+## Test Tiers
+
+A change meets the tests at two tiers, the fast check locally and the full suite in CI, so a failure only the full suite catches surfaces on the pull request rather than in a local run.
+
+| **Tier** | **Command** | **Runs** |
+|---|---|---|
+| Fast check | `mise check`, covering `gha:lint`, `lock:check`, `py:lint`, `site:lint`, `site:typecheck`, `py:affected`, and `site:affected` | *In each build round and before every commit* |
+| Full suite | Every row of `🌊 CI` and `🌊 Site`, which `mise verify` runs locally | *On every push to a pull request, for each workflow whose paths the change reaches, and locally only where a skill names a full run, such as the clone `/deliver` proves through `mise stamp`* |
+
+- `py:affected` runs the tests `pytest-testmon` records as executing the Python changed since its last passing run, through `--testmon-forceselect` because `addopts` passes `-m`, which otherwise switches selection off, and under `COVERAGE_CORE=ctrace` because testmon's per-test contexts fail under coverage's `sysmon` core on Python 3.15. `TESTMON_DATAFILE` in the `[env]` block of `.mise/config.toml` keeps the record under `.cache/testmon/`
+- Testmon traces only the Python a test process runs, so the task keys every file outside that record (*the fixtures and snapshots, the tables, `pyproject.toml`, `uv.lock`, `.mise/`, `.github/`, `.claude/` beyond its Python, the pages under `docs/`*) and runs every test once through `--testmon-noselect` whenever that key moves, which also refreshes the record
+- `site:affected` runs `vitest --changed` against the commit the branch left `main` at, since a bare `--changed` reads only uncommitted files, and `forceRerunTriggers` in `docs/.vitepress/config/vitest.config.ts` runs every site test once a file outside Vite's module graph changes (*the suite's config and plugins, `bun.lock`, a stylesheet, a snapshot, a page, `pyproject.toml`, `.mise/`, the tables*)
+- Neither selected run measures coverage, builds the site, runs `repo:audit`, or exercises the orderings a full shuffled run reaches, which CI covers on every push
+- A pull request is ready only once CI is green on its head SHA, and a failing row goes back to a fresh builder as a finding, per `/build` → Step 14a
+- `mise stamp` runs `mise verify` unless a passing run already holds the same tree on disk, tool versions, platform, and day, which `/deliver` reads to skip a second full sweep of a commit it already proved
+
 ## Heavy Runs
 
-A heavy run means `mise verify`, `mise test`, `mise cover`, a `site:` test task, `pytest`, Vitest, or a Playwright run, and every agent and skill that starts one keeps the bullets below.
+A heavy run means `mise verify`, `mise stamp`, `mise check`, `mise test`, `mise cover`, a `site:` test task, `pytest`, Vitest, or a Playwright run, and every agent and skill that starts one keeps the bullets below.
 
 - Wait on it in the foreground or watch it with a `Monitor`, and stop it with `TaskStop` before the turn ends otherwise, because a run left in the background past the end of a turn holds the machine's cores with nothing reading its result
 - Pass no worker or job count (*`-n 4`, `--numprocesses=4`, `--maxWorkers`, `--workers`, `MISE_JOBS`*), because the `--numprocesses=auto` in `[tool.pytest].addopts` and each runner's own default size the run, and `PYTEST_XDIST_AUTO_NUM_WORKERS` sets how many workers `auto` starts on a machine sharing its cores

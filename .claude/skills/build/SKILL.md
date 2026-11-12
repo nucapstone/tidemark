@@ -57,7 +57,7 @@ These rules supersede the procedure below wherever the two conflict.
 
 3. Present tightening findings before applying them, because every tightening round ends with a numbered list of findings rendered in the response body, and approval comes before any edit. Raise that approval through an `AskUserQuestion` modal rather than waiting for typed text, following the shape in **The Approval Modal** below, so the common case clears on a single Enter and the freeform replies the user has always used (*"All but #3", "Yes to both"*) arrive through the modal's auto *"Other"* option. Never apply a finding before the findings list has rendered and the modal has returned a selection. Under `--no-user` the list still renders in the response body before the first edit, and the round takes **Approve all** in the modal's place, raising neither `AskUserQuestion` nor its nudge, per **Mode Selection** → Unattended Mode.
 
-4. No autonomous staging or commits, whereas routine local work (*editing files, running tests, `uv sync`, `mise verify`, a fetch task*) proceeds without approval. `git add`, `git commit`, and anything that touches GitHub state require explicit approval per `CLAUDE.md` → Agent Authorization. The one exception is `--no-user`, where `/commit` stages and commits locally without its modal once every round through Step 13b is complete, and again for each revision a fresh builder lands under `--revise`, whereas every write to GitHub keeps the approval `CLAUDE.md` → Agent Authorization gives it in either mode.
+4. No autonomous staging or commits, whereas routine local work (*editing files, running tests, `uv sync`, `mise check`, a fetch task*) proceeds without approval. `git add`, `git commit`, and anything that touches GitHub state require explicit approval per `CLAUDE.md` → Agent Authorization. The one exception is `--no-user`, where `/commit` stages and commits locally without its modal once every round through Step 13b is complete, and again for each revision a fresh builder lands under `--revise`, whereas every write to GitHub keeps the approval `CLAUDE.md` → Agent Authorization gives it in either mode.
 
 5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/rules/code-comments.md`, and `.claude/rules/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a safety net rather than the first line of defense.
 
@@ -154,7 +154,7 @@ The build opens on a readiness gate, because a build missing any of these has no
 
 The log records only the choices made in the user's place, so a round whose findings are all applied under **Approve all** adds no entry. `/deliver` sets the log out in its readiness report, where the user reverses any entry on the branch before the merge, and the PR body states each choice as the change's own, per `.claude/rules/writing-style.md` → The Process Stays Out.
 
-A session may launch the build as a background [subagent](https://code.claude.com/docs/en/sub-agents) through the `Agent` tool, with `subagent_type: "builder"` and no `model` parameter, since a per-call model overrides the definition's pin, as a fresh subagent rather than a fork, with a prompt naming the issue, `--no-user`, the memory directory Step 2 reads, and a brief written from the template `brief.md` beside this skill holds, since the main conversation's auto memory reaches a subagent only as its `MEMORY.md` index. `.claude/agents/builder.md` holds that type, the one definition keeping its prompt cache for an hour. A background subagent carries neither `AskUserQuestion` nor the `TaskCreate` and `TaskUpdate` tools Step 1 calls for, so it keeps Step 1's list as the log's `tasks`, and each stop reaches that session as the subagent's report, covering the recipe that item 1 reports for a missing worktree, the page of takes a build writes for a visual decision, its commit, and a failure a step names. Under auto mode the report travels through `SubagentHandback`, which carries only what the build passes it, so the build passes each stop's message whole, as a report near 200 words counted with `wc -w` on a scratch copy, naming the commits, `mise verify` on the final commit, anything waiting on the user, and a pointer to the log, with every other detail left in the log. The user answers each stop through a modal that the launching session raises, except a visual decision, whose pick the user writes as feedback on the board that session publishes. That session writes the answer into the log's `directions` and starts a fresh builder under `--revise` rather than sending the stopped one a message, since a message reaching a builder idle past its cache's life rewrites its whole context.
+A session may launch the build as a background [subagent](https://code.claude.com/docs/en/sub-agents) through the `Agent` tool, with `subagent_type: "builder"` and no `model` parameter, since a per-call model overrides the definition's pin, as a fresh subagent rather than a fork, with a prompt naming the issue, `--no-user`, the memory directory Step 2 reads, and a brief written from the template `brief.md` beside this skill holds, since the main conversation's auto memory reaches a subagent only as its `MEMORY.md` index. `.claude/agents/builder.md` holds that type, the one definition keeping its prompt cache for an hour. A background subagent carries neither `AskUserQuestion` nor the `TaskCreate` and `TaskUpdate` tools Step 1 calls for, so it keeps Step 1's list as the log's `tasks`, and each stop reaches that session as the subagent's report, covering the recipe that item 1 reports for a missing worktree, the page of takes a build writes for a visual decision, its commit, and a failure a step names. Under auto mode the report travels through `SubagentHandback`, which carries only what the build passes it, so the build passes each stop's message whole, as a report near 200 words counted with `wc -w` on a scratch copy, naming the commits, `mise check` on the final commit, anything waiting on the user, and a pointer to the log, with every other detail left in the log. The user answers each stop through a modal that the launching session raises, except a visual decision, whose pick the user writes as feedback on the board that session publishes. That session writes the answer into the log's `directions` and starts a fresh builder under `--revise` rather than sending the stopped one a message, since a message reaching a builder idle past its cache's life rewrites its whole context.
 
 A build running as a subagent writes the takes of a visual decision as one page, `$issue.html` in the parent-level `docs/boards/`, and stops without publishing it, and the session that launched it publishes every build's page on its one board, a tab apiece, since a build publishing to a board another build has changed since its read is refused until it merges that build's sections into its own source. The launching session also runs `/deliver` itself, push and pull request included, since a builder pushes nothing. A permission prompt the build meets surfaces in the launching session.
 
@@ -169,7 +169,7 @@ A fresh builder takes `--revise` to carry on from a stopped one, whether the sto
 1. Read the issue once, the log's `tasks`, `decisions`, `findings`, and `directions`, and `git diff` for any uncommitted work, which is the stopped build's own and stays wherever it holds
 2. Render each entry of `findings` and `directions`, then apply them under **Approve all**
 3. Carry on through any task the log's `tasks` hold open, in Step 1's order
-4. Run the round check over what it changed and `mise verify`, land the revision through `/commit`, and run step 1 of Step 14a over it
+4. Run the round check over what it changed, land the revision through `/commit` once `mise check` is green, and run step 1 of Step 14a over it
 5. Stop at that commit with the same compact report, leaving what it applied marked in the log
 
 ---
@@ -202,7 +202,7 @@ The list must include, in order:
 18. Run the `/style` cross-check to resolve every formatter finding and the judgment calls the formatter leaves (*short name: /style cross-check*)
 19. Run the writing-style cross-check against every `.md` file, docstring, and `#` comment in the file roster, applying `.claude/rules/writing-style.md` (*short name: Writing-style cross-check*)
 20. Audit test coverage by walking each branch and behavioral surface of the new logic against the spec, surface gaps and borderline cases to the user, and apply the approved additions under `tests/` (*short name: Coverage audit*)
-21. Verify with a single `mise verify`, reading the formatter's output verbatim (*short name: Verify gate*)
+21. Run the fast check with a single `mise check`, reading the formatter's output verbatim, and leave the full suite to CI (*short name: Fast check*)
 22. Land the `docs/` and README updates the change needs, meaning the page that describes the method or the figure the change produced, hunt each page the change touches for a widget to put on the board, and scan the README for a task, a path, or a claim the change made stale (*short name: Docs + README scan*)
 23. Run the claims adjudication through `/adjudicate` when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Adjudicate claims*)
 24. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
@@ -296,19 +296,11 @@ The same sub-step discipline applies to **Phase A** and to **Steps 10a, 10b, 10c
 
 ### The Round Check
 
-After a round applies its findings, the build checks only what the round touched rather than running every gate again, because a defect one round introduces is carried into every round after it, whereas the whole suite and every other check run at Step 13.
+After a round applies its findings, the build checks only what the round touched rather than running every gate again, because a defect one round introduces is carried into every round after it, whereas the full suite runs in CI on every push.
 
 1. Before the round's first edit, record the suite's collected names with `mkdir -p .cache/build && mise collect > .cache/build/$issue.tests`
 2. After the edits, run `mise format`, which rewrites only what the round touched, since every other file already holds the house style the `🪻 Prose` row gates
-3. Run the test modules covering the touched files, through `mise test` for the package and `mise run site:test` for the site:
-
-   - `tests/` mirrors the source, so `src/tidemark/sources/gauges/catalog.py` maps to `tests/sources/gauges/catalog.py`, `.claude/hooks/bash.py` to `tests/hooks/bash.py`, and a task under `.mise/tasks/` to its module under `tests/tasks/`
-   - A touched test module runs itself
-   - A file a test reads as data (*`advice.toml`, `.mise/config.toml`, a page `docs:render` writes, the label registry*) runs each module `grep -rl <path> tests` names
-   - A touch to `tests/conftest.py` or `tests/common/` runs the whole suite
-   - A touch to a folder's own `tests/<folder>/conftest.py` runs every module in that folder
-   - A file under `docs/.vitepress/` runs the test file sharing its name under `docs/.vitepress/tests/` through `mise run site:test -- <name>`, which Vitest takes as a filter on the path, so `lib/shared/identity/palette.ts` runs `tests/shared/identity/palette.test.ts` alone
-
+3. Run `mise check`, which runs the lints, the type check, and the tests reaching what the round changed, through `pytest-testmon`'s record for the package and `vitest --changed` for the site, per `.claude/docs/testing.md` → Test Tiers
 4. Compare the collected names with `mise collect | comm -23 .cache/build/$issue.tests -`, where each line printed is a test the round removed, and restore any the round did not mean to remove before it reports, since `prose format` can move an undecorated test to an earlier position in its file, and an edit that cuts out a span of the file around that position removes the test with it while every check stays green
 
 Never claim the tightening has *"reached the floor"*, *"hit primitive surface"*, exhausted *"real wins"*, or *"we're done"*. Report the findings (*or the empty list*) for the current round and stop, letting the user's trigger or silence decide whether further rounds are warranted.
@@ -406,15 +398,15 @@ Apply `.claude/rules/writing-style.md` to the README, every `docs/` page, every 
 
 Walk each branch and behavioral surface of the new logic against the spec and confirm a test pins it, since a missed branch reads as a silent gap rather than a visible error. Read `mise cover`'s report for the lines the suite never reaches, then walk the spec requirement by requirement asking which test would fail if that requirement broke, and sweep the borderline cases the data invites (*a gauge with a gap at the pass instant, a pass whose swath misses the station, a height on the wrong side of the datum, an empty search result*). Present the gaps as a numbered list, each with a one-line description of what the test would pin and where it lands under `tests/`, and raise the approval modal before adding any. A proposed test pins behavior the session already confirmed correct rather than behavior assumed correct, and a branch that genuinely cannot be exercised takes the carve-out Step 7 describes rather than a contrived test.
 
-## Step 13: Verify
+## Step 13: Fast Check
 
-Run the project's own gate, which runs the whole suite and every other check once before `/commit`, in the foreground and with no worker count, as every heavy run in this skill takes per `.claude/docs/testing.md` → Heavy Runs:
+Run the project's fast check once before `/commit`, in the foreground and with no worker count, as every heavy run in this skill takes per `.claude/docs/testing.md` → Heavy Runs:
 
 ```bash
-mise verify
+mise check
 ```
 
-Show the user the raw formatter output and the exact commands that produced it rather than only summarizing, capturing the real exit code without masking it behind a pipe. The fresh-clone proof of the six-month rule runs in `/deliver` → Step 3 alone, in both modes, so this step clones nothing. Steps 13a and 13b run the round check over what they change, and where either changes a file, `mise verify` runs again after them, so the last run before the commit comes after the last edit. If any gate fails, fix the underlying issue rather than the check, re-run the gate, and re-derive Round 3 against any touched file before continuing.
+The check runs the lints, the type check, and the tests reaching what the branch changed, while the full suite, coverage, the built site's checks, and `repo:audit` run in CI on every push, per `.claude/docs/testing.md` → Test Tiers, so no full `mise verify` runs before a commit. Show the user the raw formatter output and the exact commands that produced it rather than only summarizing, capturing the real exit code without masking it behind a pipe. The fresh-clone proof of the six-month rule runs in `/deliver` → Step 3 alone, in both modes, so this step clones nothing. Steps 13a and 13b run the round check over what they change, and where either changes a file, `mise check` runs again after them, so the last run before the commit comes after the last edit. If any gate fails, fix the underlying issue rather than the check, re-run the gate, and re-derive Round 3 against any touched file before continuing.
 
 ## Step 13a: Docs and README Scan
 
@@ -430,7 +422,7 @@ The skill returns a disagreement for each pair of statements that cannot both be
 
 ## Step 14: Invoke `/commit` and `/deliver`
 
-When the verification gate is green, present a one-paragraph completion summary (*the file roster, the test-count delta, the figures produced, any running-departure-note lines, the formatter result*), then raise a **Proceed** modal before handing off, following the message-then-nudge-then-modal sequence in **The Approval Modal**, so the summary is on screen before the modal opens. The question asks whether to proceed to `/commit`, leading with **Proceed to `/commit`** so a single Enter enters the commit flow, carrying a second **Stop here** option that ends the build with the changes sitting in the worktree and no commit made.
+When the fast check is green, present a one-paragraph completion summary (*the file roster, the test-count delta, the figures produced, any running-departure-note lines, the formatter result*), then raise a **Proceed** modal before handing off, following the message-then-nudge-then-modal sequence in **The Approval Modal**, so the summary is on screen before the modal opens. The question asks whether to proceed to `/commit`, leading with **Proceed to `/commit`** so a single Enter enters the commit flow, carrying a second **Stop here** option that ends the build with the changes sitting in the worktree and no commit made.
 
 On a **Proceed to `/commit`** selection, invoke `/commit` directly via the `Skill` tool with no pre-formed message. `/commit` is the canonical place for drafting the commit message, running the local-path pre-flight, presenting the staged plan to the user, waiting for explicit approval, staging the right files, and running the local `git commit` itself. The build skill's contribution at this step is the file roster and any context the commit author would not see at a glance (*the running departure note, the test-count delta, the figure roster*), passed as the `Skill` tool's `args`.
 
@@ -466,6 +458,8 @@ This step runs under `--no-user` alone, after `/commit` lands the build's commit
    - The `merges` lens, for a revision touching a workflow, a lockfile, or a hook rule
    - No reviewer, for a revision changing wording alone or resolving a merge, which the session reads through `git show --remerge-diff` instead
 
+8. It runs `/deliver`, which pushes the branch, and reads CI on the pushed head SHA through `gh pr checks`, writing each failing row into `findings` with its failing line and starting a fresh builder under `--revise` the same way, since a build is done only once its fast check is green, its branch is pushed, and CI is green on that SHA
+
 The review of the session supervising the build may stand in for the revision's reviewer where the revision is small and a real run proved it, whereas the three reviews of the first commit never take a stand-in. Where the reviews carry no in-branch fix, no revision lands and no reviewer is recruited for one. A session whose agent list carries no `graybeard` or no `builder`, because the file or the `agents` link at the parent level arrived after the session started, launches `general-purpose` with the definition's body as its brief and `model: "opus"` in its place, and records the substitution in `decisions`. That agent keeps the model but neither the effort nor the removed tools, so the rules in its brief are all that keep it from writing.
 
 ### Supervising a Queue of Builds
@@ -473,6 +467,7 @@ The review of the session supervising the build may stand in for the revision's 
 A session supervising several builds keeps each one moving without the user, under the rules below.
 
 - Hold each brief to the readiness gate under **Mode Selection** → Unattended Mode before launching its builder, and where the brief misses any of its four lines, queue the issue per `CLAUDE.md` → The Decisions Queue and take up other work
+- Report a pull request ready only once CI is green on its head SHA, and send a CI failure back to a fresh builder as a finding, per step 8 of Step 14a
 - Park a builder that reports STUCK, recording its issue and evidence in the decisions queue, and never launch it again on the same brief
 - Move to another worktree the moment the current one waits on the user, so the open work keeps moving
 - Post one plain progress line each time an item lands or is parked, naming the issue, its branch, and the commit or the reason, so the conversation alone shows how far the queue has come

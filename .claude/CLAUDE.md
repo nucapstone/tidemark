@@ -228,7 +228,7 @@ PRs are linked to GitHub issues, and Claude does not propose branches, PRs, or a
 
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
-1. **Never commit locally without approval.** No agent runs `git commit` for the `tidemark` project, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The one exception is a run the user starts as `/build --no-user`, where `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce.
+1. **Never commit locally without approval.** No agent runs `git commit` here, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The one exception is a run the user starts as `/build --no-user`, where `/commit` stages and commits locally without its modal once every round before the commit is complete, and again for each revision the `graybeard` reviews produce.
 2. **Nothing reaches GitHub without approval, beyond an issue branch's delivery.** No agent modifies any GitHub resource without explicit approval, in either mode, beyond the rows the table below marks No.
 
 | **Operation** | **Waits for Approval** |
@@ -240,13 +240,13 @@ The rules below supersede the autonomy granted by auto mode, and both are absolu
 | An issue branch's `git push`, its `gh pr create`, a body replaced through `--body-file` | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
-Pushes go out in batches, one push per completed body of work rather than per small commit, because every push to an open PR re-runs the full check suite.
+Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
 
-An edit to `.claude/` that a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
+A `.claude/` edit a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
 
 ### The Approval Modal
 
-Every gate that waits on the user (*a staged commit plan, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on the published board is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
+Every gate that waits on the user (*a staged commit plan, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on it is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
 
 ### The Decisions Queue
 
@@ -258,13 +258,14 @@ A question only the user can decide waits in one queue while the session moves o
 - Leave a merge, a release, a new issue, and any outward action with no recommended option
 - Park a denied action in the queue and never retry it another way
 - Move to another worktree whenever the current one waits on the user
+- Hold only a choice the user must make in a modal, so a ready PR, a finished build, or any status is reported in the reply with the PR link and its CI state, never as a modal or acknowledgment-only options
 
 ### The Handoff File
 
-A session supervising open work (*pull requests in flight, builders it launched, relays and decisions awaiting a reply*) keeps one handoff file, the file `/handoff` writes before a clear and reads back after it, in the `handoff` folder beside the session's transcript and named for the session, so the open work stays written down through an unplanned compaction or a clear.
+A session supervising open work (*pull requests in flight, builders it launched, relays and decisions awaiting a reply*) keeps one handoff file, which `/handoff` writes before a clear and reads back after it, named for the session in the `handoff` folder beside its transcript, so the open work survives an unplanned compaction or a clear.
 
-- Write the file in full, in the table shape `/handoff` → The Handoff File sets, at the first item the session opens, then update it in the same turn the session reports an item opening, changing, or closing, editing the lines that changed
-- Keep those edits to one write per turn, since the folder sits in Claude Code's own directory for the project, outside every checkout, and every write there passes the auto-mode classifier
+- Write the file in full, in the table shape `/handoff` → The Handoff File sets, at the first item the session opens, then edit the lines that changed in the same turn the session reports an item opening, changing, or closing
+- Keep those edits to one write per turn, since the folder sits outside every checkout and each write there passes the auto-mode classifier
 - `/handoff` then only finalizes the file, and no message tells the user to type `/clear` other than the line its Write step 8 ends on
 
 ---
@@ -309,7 +310,7 @@ Run every operation through its task, passing any further arguments after the ta
 
 Building tasks is part of development, so an operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks worth building first are the ones that shorten the local loop and the ones a workflow or a remote machine calls, since a CI row and a laptop then run the same command. Which tasks take an alias follows `.claude/docs/taxonomy.md` → Mise Tasks.
 
-After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
+After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same commit, since the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version, whereas `uv add` writes a lower bound onto the entry and appends out of order.
 
 ---
 
@@ -317,10 +318,10 @@ After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before 
 
 Tests live under `tests/` and run through `pytest` under the `[tool.pytest]` table in `pyproject.toml`, with the strategy, the fixture layout, the marks, and the packages at `.claude/docs/testing.md`. A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 
-Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
+Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. Where a PR touches code hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*), and where none exists, name the constraint in the PR body's Implementation Notes for a reviewer reading a coverage failure.
 
+Each change passes `mise check` before its commit, CI runs the suites on every push, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
 
-A heavy run, such as `mise verify` or a Vitest run, waits in the foreground or under a `Monitor` and takes no worker count, per `.claude/docs/testing.md` → Heavy Runs.
 ---
 
 ## The Class

@@ -2,15 +2,16 @@
 Defines the fixtures the hook tests share, covering the checkout the hooks
 resolve a written file against, the workspace above a posed worktree and the
 linked `.claude` directory it carries, a directory outside every checkout,
-the free space the disk advisory reads, the project folder holding a
-session's transcript and the handoff folder beside it, and a checkout whose
-branch carries an unfinished build's log.
+the free space the disk advisory reads, either stubbed or the host's own,
+the project folder holding a session's transcript and the handoff folder
+beside it, and a checkout whose branch carries an unfinished build's log.
 """
 
 from common.hooks import Project, ROOT, SCRATCH
 from json         import dumps
 from pathlib      import Path
 from pytest       import FixtureRequest, MonkeyPatch, fixture
+from shutil       import disk_usage
 from types        import SimpleNamespace
 
 from hooks       import sweep
@@ -67,6 +68,16 @@ def free(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     left = getattr(request, "param", 2**50)
     monkeypatch.setattr(sweep, "disk_usage", lambda path: SimpleNamespace(free=left))
+
+
+@fixture
+def hosted(monkeypatch: MonkeyPatch):
+    """
+    Restores the free space the host's own volume reports in place of the
+    stub the autouse `free` sets, so a verdict built in process reads the
+    disk state a hook run as a command reads.
+    """
+    monkeypatch.setattr(sweep, "disk_usage", disk_usage)
 
 
 @fixture(autouse=True)

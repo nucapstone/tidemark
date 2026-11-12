@@ -2,7 +2,7 @@ Build issue <N> in <absolute worktree path>, on branch <branch>, under `/build <
 
 Scope: <the paths the change stays inside, such as `.claude/` and `tests/hooks/`>
 Files: <each file or folder the change touches>
-Test: <the command that proves the change, such as `mise verify`>
-Stop: <the condition that ends the build, such as every requirement in place with `mise verify` green and one commit, or STUCK>
+Test: <the command that proves the change, such as `mise check`>
+Stop: <the condition that ends the build, such as every requirement in place with `mise check` green and one commit, or STUCK>
 
 <Any direction the spec leaves open, each settled choice the build keeps, and anything the build leaves out.>

@@ -1,0 +1,32 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "affected"
+#MISE description = "Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, or every test where a file outside that record changed, passing any further arguments to `pytest`"
+
+source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
+
+untraced=(
+  .claude
+  .github
+  .mise
+  ":(exclude,glob).claude/**/*.py"
+  ":(glob)**/fixtures/**"
+  ":(glob)**/tables/**"
+  ":(glob)docs/**/*.md"
+  pyproject.toml
+  uv.lock
+)
+index=$TESTMON_DATAFILE.index
+stamp=$TESTMON_DATAFILE.untraced
+
+mkdir -p "${TESTMON_DATAFILE%/*}"
+staged_from_disk "$index"
+key=$(
+  GIT_INDEX_FILE=$index git ls-files --stage -- "${untraced[@]}" \
+    | git hash-object --stdin
+)
+
+select=--testmon-forceselect
+[[ "$(cat "$stamp" 2> /dev/null)" == "$key" ]] || select=--testmon-noselect
+
+COVERAGE_CORE=ctrace pytest "$select" "$@"
+echo "$key" > "$stamp"

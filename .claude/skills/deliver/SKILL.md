@@ -72,10 +72,11 @@ Before a single word of the body is drafted, clone the branch into a fresh tempo
 scratch=$(mktemp -d /tmp/tidemark-$ARGUMENTS-repro.XXXXXX)
 git clone --branch <branch> ~/Projects/tidemark/.bare "$scratch/repo"
 cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
-mise trust && mise install && mise x -- tidemark && mise verify
+mise trust && mise install && mise x -- tidemark
+VERIFY_STAMPS=~/Projects/tidemark/worktrees/<NN>-<slug>/.cache/verify mise stamp
 ```
 
-The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces, and its `mise verify` waits in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs. Where the branch adds a fetch task or a figure builder, run that task and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. Once the clone reproduces, rename it by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. This clone runs once, before the push, and never again after the push or the merge.
+The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces. `mise stamp` runs `mise verify` unless a passing run already holds the same key, meaning the tree on disk, the tool versions, the platform, and the day, and records each passing run in the worktree's `.cache/verify`, so a second delivery of an unchanged commit installs and runs `tidemark` again without a second full sweep. That sweep is the one full local run a delivery keeps, and it waits in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs. Where the branch adds a fetch task or a figure builder, run that task and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. Once the clone reproduces, rename it by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. This clone runs once, before the push, and never again after the push or the merge.
 
 ## Step 4: Choose What the Notes Carry
 
@@ -158,7 +159,7 @@ Present the draft and the recipe together in one message, the body rendered once
 Lead with what the recipe itself does not carry:
 
 1. A one-sentence summary of spec versus implementation (*"All requirements met as written"* or *"N requirements met, M departed"*)
-2. The Step 3 result, naming the scratch clone and that `mise verify` and the named tasks reproduced every figure
+2. The Step 3 result, naming the scratch clone and that `mise stamp` and the named tasks reproduced every figure
 3. The assignee and the milestone the PR mirrors from the issue, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through a later commit on the branch before the merge
@@ -194,6 +195,7 @@ The delivery then ends on a readiness report rather than on a merge, because the
 4. The approvals `.github/rulesets/main.json` requires, beside `reviewDecision`
 5. Each issue the closing issue's `blockedBy` lists, with its state, per `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies
 6. The issues `closingIssuesReferences` resolves to
+7. Whether the pull request is ready, which it is only once every check row passed on the head commit of line 1, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
 
 ```bash
 gh pr view <N> --repo nucapstone/tidemark \

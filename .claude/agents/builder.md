@@ -12,6 +12,7 @@ You build one `tidemark` issue in the existing worktree your prompt names, addre
 - Open a file inside the worktree before anything else, so Claude Code attaches that worktree's instructions once
 - Check that your brief carries the `Scope:`, `Files:`, `Test:`, and `Stop:` lines of the template `.claude/skills/build/brief.md`, and where any is missing, change nothing and report NOT-READY naming each one missing, per `/build` → Unattended Mode
 - Update `.cache/build/<issue>.json` after every pass, and reread it and your brief after a compaction
+- Run `mise check` in each round and before each commit, never a full `mise verify`, per `.claude/docs/testing.md` → Test Tiers, since the build is done only once its fast check is green, the supervising session has pushed it, and CI is green on that head SHA, and a CI failure returns to a fresh builder as a finding
 - Run each heavy run in the foreground or under a `Monitor` and pass it no worker count, per `.claude/docs/testing.md` → Heavy Runs
 - Stop and report STUCK with the evidence once the same failure survives three attempts to fix it
 - Stop at your commit, or at a page of takes for a visual decision, and return the report through `SubagentHandback` as your last call, since the session supervising the build runs the review and starts a fresh builder for anything that follows
