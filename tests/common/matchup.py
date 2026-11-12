@@ -2,9 +2,10 @@
 Holds `flagged`, which saves a gauge's readings under their QARTOD flags,
 `Paired` and `Measuring`, the types of the factories the `paired` and
 `measured` fixtures return, which the matchup tests annotate them with,
-beside the gauge the fixture saves readings of, the aggregate QARTOD
-flags those readings take, and `TERMS`, one SWOT sample holding every term
-`surfaced` reads at either level.
+beside the gauge the fixture saves readings of, the aggregate QARTOD flags
+those readings take, the gauges the `stepped` fixture lays samples out at
+and the instant their processing switches, and `TERMS`, one SWOT sample
+holding every term `surfaced` reads at either level.
 """
 
 from collections.abc import Callable, Sequence
@@ -21,6 +22,8 @@ type Paired    = Callable[..., Pairing]
 BATH           = "Hohonu_tide_Bath_ME"
 FAIL           = QartodFlag.FAIL
 GOOD           = QartodFlag.GOOD
+STEPPED        = ("Hohonu_tide_Machias_radar", BATH)
+SWITCHED       = utc(2025, 5, 1)
 TERMS          = {
     "calibration"          : 0.02,
     "coastline_distance"   : 1500.0,
@@ -46,6 +49,7 @@ TERMS          = {
     "ssh_karin_quality"        : "good",
     "ssha_unfiltered"          : 0.3,
     "swh_karin"                : 1.5,
+    "temporality"              : "forward",
     "time": utc(2025, 6, 1)
 }
 """

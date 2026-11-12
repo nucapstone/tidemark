@@ -2,20 +2,23 @@
 Pins `Findings`, how far SWOT departs from the gauges the package ships,
 covering the tables it reads back, the gauges they leave out, the rows the
 fewest passes keep, the samples the ledger counts, what the site's spread
-figure draws from them, and the samples a rebuild from a record reads.
+and jumps figures draw from them, the jumps tables the jumps page sets, and
+the samples a rebuild from a record reads.
 """
 
 from contextlib import nullcontext
-from polars     import col
-from pytest     import MonkeyPatch, fixture, mark
+from polars     import DataFrame, col
+from pytest     import MonkeyPatch, fixture, mark, param
 from types      import SimpleNamespace
 
-from tidemark.analysis.matchup.findings import Findings
-from tidemark.analysis.pipeline.config  import PipelineConfig
-from tidemark.sources.gauges.frames     import KEY
-from tidemark.sources.gauges.ratings    import Ratings
-from tidemark.sources.storage.tables    import Tables
-from tidemark.sources.swot.samples      import Samples
+from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.pipeline.config    import PipelineConfig
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.frames       import KEY
+from tidemark.sources.gauges.ratings      import Ratings
+from tidemark.sources.storage.tables      import Tables
+from tidemark.sources.swot.samples        import Samples
 
 
 @fixture(scope="module")
@@ -24,6 +27,14 @@ def findings() -> Findings:
     Reads the findings the package ships.
     """
     return Findings.shipped()
+
+
+@fixture(scope="module")
+def labels(catalog: Catalog, comparison: Comparison) -> DataFrame:
+    """
+    Separates out the label the site gives each gauge beside its key.
+    """
+    return comparison.labels(catalog)
 
 
 @mark.parametrize("table", list(Findings.model_fields))
@@ -40,6 +51,36 @@ def test_the_shipped_findings_hold_each_table_its_schema_checks(
 
     assert Findings.schemas()[table].validate(shipped).equals(shipped)
     assert Findings.folder().parts[-2:] == ("matchup", "tables")
+
+
+def centimeters(said: str) -> float:
+    """
+    Reads the number a cell or a line of the jumps page opens on, a length
+    in centimeters written with a true minus sign.
+    """
+    return float(said.partition(" ")[0].replace("\N{MINUS SIGN}", "-"))
+
+
+@mark.parametrize(
+    ("table", "passes"),
+    [
+        param("departures", ["passes"], id="departures"),
+        param("jumps", ["before", "after"], id="jumps"),
+        param("spreads", ["passes"], id="spreads")
+    ]
+)
+def test_every_shipped_row_rests_on_the_fewest_passes(
+    findings : Findings,
+    passes   : list[str],
+    table    : str
+):
+    """
+    Asserts that no row of any table rests on fewer passes than `min_passes`
+    sets by default, on either side of a change for a jump.
+    """
+    shipped = getattr(findings, table)
+
+    assert min(shipped[name].min() for name in passes) >= PipelineConfig().min_passes
 
 
 def test_a_rebuild_from_a_record_reads_only_the_samples_it_names(
@@ -75,15 +116,6 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_it_names(
     assert (
         updated, handed
     ) == ([None], [{"samples": ("narrowed", {"measure expert"})}])
-
-
-@mark.parametrize("table", list(Findings.model_fields))
-def test_every_shipped_row_rests_on_the_fewest_passes(findings: Findings, table: str):
-    """
-    Asserts that no row of either table rests on fewer passes than
-    `min_passes` sets by default.
-    """
-    assert getattr(findings, table)["passes"].min() >= PipelineConfig().min_passes
 
 
 def test_a_rebuild_missing_a_row_drifts_from_the_shipped_findings(findings: Findings):
@@ -133,6 +165,55 @@ def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     ]
 
 
+def test_the_jumps_document_writes_each_jump_in_centimeters(findings: Findings):
+    """
+    Asserts that the jumps figure's document holds every row of the jumps
+    table, each jump and its interval in centimeters to a tenth and the days
+    its change spans as dates.
+    """
+    rows  = findings.jumped["jumps"]
+    first = findings.jumps.row(0, named=True)
+
+    assert len(rows) == findings.jumps.height
+    assert [rows[0]["jump"], rows[0]["low"], rows[0]["start"]] == [
+        round(first["jump"] * 100, 1),
+        round(first["low"] * 100, 1),
+        first["start"].isoformat()
+    ]
+
+
+@mark.parametrize("sensor", [True, False], ids=["sensors", "switches"])
+def test_each_jumps_table_holds_one_row_per_change_and_product(
+    findings : Findings,
+    labels   : DataFrame,
+    sensor   : bool
+):
+    """
+    Asserts that the table of sensor changes holds one row for each change,
+    gauge, and product, and the table of processing switches one row for
+    each switch and product across every gauge, each naming the jump with
+    the correction applied and left out, the jumps under Applied being the
+    ones the table holds with the correction applied.
+    """
+    kept = findings.jumps.filter(
+        (col("kind") == "sensor") == sensor,
+        col(KEY).is_not_null() == sensor
+    )
+    lines   = findings.changed(labels, sensor).splitlines()
+    applied = lines[0].split(" | ").index("**Applied**")
+
+    assert len(lines) == 2 + (
+        kept.select("change", KEY, "level", "file")
+            .n_unique()
+    )
+    assert "**Applied** | **Left Out**" in lines[0]
+    assert sorted(
+        centimeters(line.split(" | ")[applied]) for line in lines[2:]
+    ) == sorted(
+        (kept.filter("corrected")["jump"] * 100).round(1)
+    )
+
+
 def test_the_ledger_counts_each_sample_once_across_both_corrections(findings: Findings):
     """
     Asserts that the ledger names as many samples as the rows without the
@@ -143,8 +224,30 @@ def test_the_ledger_counts_each_sample_once_across_both_corrections(findings: Fi
 
     assert [item.rest for item in findings.ledger.items] == [
         ("gauge and product", f"{counted:,} samples"),
+        (
+            "change, gauge, and product",
+            f"{findings.jumps['change'].n_unique():,} changes"
+        ),
         ("condition and bin", f"{pooled:,} samples")
     ]
+
+
+def test_the_sensors_paragraph_names_each_sensor_s_jump(
+    findings : Findings,
+    labels   : DataFrame
+):
+    """
+    Asserts that the paragraph above the table of sensor changes names the
+    jump at each sensor with the correction applied.
+    """
+    assert sorted(
+        centimeters(said) for said in findings.raised(labels).split("moving by ")[1:]
+    ) == sorted(
+        (findings.jumps.filter(
+            col("kind") == "sensor",
+            "corrected"
+        )["jump"] * 100).round(1)
+    )
 
 
 def test_the_shipped_departures_hold_no_gauge_the_lab_drops(findings: Findings):
@@ -153,3 +256,32 @@ def test_the_shipped_departures_hold_no_gauge_the_lab_drops(findings: Findings):
     package ships.
     """
     assert set(findings.departures[KEY]).isdisjoint(Ratings.shipped().dropped)
+
+
+def test_the_switches_paragraph_lists_each_jump_leaving_out_zero(
+    findings : Findings,
+    labels   : DataFrame
+):
+    """
+    Asserts that the paragraph above the table of processing switches names
+    the largest jump across every gauge with the correction applied and
+    lists one line for each jump at a gauge whose interval leaves out zero
+    with the correction applied, each opening on that jump.
+    """
+    written = findings.switched(labels)
+    across  = findings.jumps.filter(
+        col("kind") != "sensor",
+        col(KEY).is_null(),
+        "corrected"
+    )
+    outside = findings.jumps.filter(
+        col("kind") != "sensor",
+        col(KEY).is_not_null(),
+        "corrected",
+        (col("low") > 0) | (col("high") < 0)
+    )
+
+    assert f"by more than {abs(across['jump']).max() * 100:.1f} cm" in written
+    assert sorted(
+        centimeters(line[2:]) for line in written.splitlines() if line.startswith("- ")
+    ) == sorted((outside["jump"] * 100).round(1))

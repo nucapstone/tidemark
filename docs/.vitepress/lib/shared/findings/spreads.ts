@@ -85,18 +85,26 @@ export const SPREADS = shipped.spreads as readonly Spread[]
 /**
  * Every product the spreads file holds a bin of, Level 3 first.
  */
-export const PRODUCTS: readonly Product[] = [...new Set(SPREADS.map(productOf))]
-  .toSorted((a, b) => b.localeCompare(a))
-  .map(key => {
-    const [level, file] = key.split(' ') as [string, string]
-    return { correction: CORRECTIONS[level] ?? 'correction', key, label: `${LEVELS[level]?.name ?? level} ${file}` }
-  })
+export const PRODUCTS: readonly Product[] = productsIn(SPREADS)
 
 /**
- * The key a product's spreads go under, its level and its file.
+ * The key a product's rows go under, its level and its file.
  */
-function productOf(spread: Pick<Spread, 'file' | 'level'>): string {
-  return `${spread.level} ${spread.file}`
+export function productOf(row: Pick<Spread, 'file' | 'level'>): string {
+  return `${row.level} ${row.file}`
+}
+
+/**
+ * Every product `rows` hold a row of, Level 3 first, each beside the words it
+ * reads under and the correction it leaves for last.
+ */
+export function productsIn(rows: readonly Pick<Spread, 'file' | 'level'>[]): Product[] {
+  return [...new Set(rows.map(productOf))]
+    .toSorted((a, b) => b.localeCompare(a))
+    .map(key => {
+      const [level, file] = key.split(' ') as [string, string]
+      return { correction: CORRECTIONS[level] ?? 'correction', key, label: `${LEVELS[level]?.name ?? level} ${file}` }
+    })
 }
 
 /**

@@ -502,6 +502,15 @@ class PipelineConfig(
     coast.
     """
 
+    jump_cycles: Annotated[int, Field(ge=1, le=12)] = 4
+    """
+    The most repeats of SWOT's 21-day orbit each window around a known
+    change holds when `tidemark measure` measures the jump the change
+    makes, 4 by default and from 1 to 12, so every track is crossed about
+    as often on either side of the change. A window shortens to the whole
+    repeats the samples on the shorter side span.
+    """
+
     max_deviations: Annotated[float, Field(gt=0)] = 3.0
     """
     The most standard deviations a pass's residual may sit from the median
@@ -525,9 +534,10 @@ class PipelineConfig(
     min_passes: Annotated[int, Field(ge=2)] = 4
     """
     The fewest passes a row of the findings tables rests on, each holding
-    at least `min_samples` samples at one gauge, 4 by default, the fewest
-    passes any gauge held in the project's comparison of the High Rate pixel
-    cloud with Level 2 and Level 3 Unsmoothed.
+    at least `min_samples` samples at one gauge, and the fewest each window
+    around a known change holds for a jump, 4 by default, the fewest passes
+    any gauge held in the project's comparison of the High Rate pixel cloud
+    with Level 2 and Level 3 Unsmoothed.
     """
 
     min_samples: Annotated[int, Field(ge=2)] = 5
@@ -577,15 +587,16 @@ class PipelineConfig(
 
     resamples: Annotated[int, Field(ge=2)] = 1000
     """
-    The resamples the bootstrap draws of each pass's samples, 1,000 by
-    default and at least 2, since the standard error of one resample is
-    undefined.
+    The resamples the bootstrap draws of each pass's samples, and of the
+    whole passes on either side of a known change for a jump's interval,
+    1,000 by default and at least 2, since the standard error of one
+    resample is undefined.
     """
 
     seed: Annotated[int, Field(ge=0)] = 0
     """
-    The seed the bootstrap's random draws start from, so a run draws the
-    same resamples every time.
+    The seed the random draws of the bootstrap and of each jump's resamples
+    start from, so a run draws the same resamples every time.
     """
 
     surfaces: Surfaces = [Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN]

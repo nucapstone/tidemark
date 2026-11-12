@@ -1,0 +1,11 @@
+[[changes]]
+days     = [2024-09-27, 2024-10-02]
+kind     = "sensor"
+name     = "Both sensors raised"
+stations = ["Hohonu_tide_Machias_radar", "Hohonu_tide_Machias_ultrasonic"]
+
+[[changes]]
+days     = [2025-10-20, 2025-10-20]
+kind     = "sensor"
+name     = "Radar replaced"
+stations = ["Hohonu_tide_Machias_radar"]
