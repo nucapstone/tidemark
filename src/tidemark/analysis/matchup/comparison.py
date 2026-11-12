@@ -353,6 +353,13 @@ class Comparison(Tables):
                  .sort("bias")
         )
 
+    def labels(self, catalog: Catalog) -> DataFrame:
+        """
+        Separates out the label the site gives each gauge, under `label`,
+        beside its key, as `named` writes it.
+        """
+        return self.named(catalog).select(KEY, "label")
+
     def named(self, catalog: Catalog) -> DataFrame:
         """
         Sets each gauge's summary, every difference in centimeters,

@@ -73,6 +73,14 @@ anything.
 │                              radiometer reads land, the height Hay and       │
 │                              colleagues read beside the coast. [choices:     │
 │                              ssh-karin, ssh-karin-2] [default: ssh-karin-2]  │
+│ --jump-cycles INT            The most repeats of SWOT's 21-day orbit each    │
+│                              window around a known change holds when         │
+│                              tidemark measure measures the jump the change   │
+│                              makes, 4 by default and from 1 to 12, so every  │
+│                              track is crossed about as often on either side  │
+│                              of the change. A window shortens to the whole   │
+│                              repeats the samples on the shorter side span.   │
+│                              [default: 4]                                    │
 │ --max-deviations FLOAT       The most standard deviations a pass's residual  │
 │                              may sit from the median of every residual at    │
 │                              its gauge for the comparison to keep the pass,  │
@@ -93,10 +101,12 @@ anything.
 │                              keeps every sample. [default: 1]                │
 │ --min-passes INT             The fewest passes a row of the findings tables  │
 │                              rests on, each holding at least min_samples     │
-│                              samples at one gauge, 4 by default, the fewest  │
-│                              passes any gauge held in the project's          │
-│                              comparison of the High Rate pixel cloud with    │
-│                              Level 2 and Level 3 Unsmoothed. [default: 4]    │
+│                              samples at one gauge, and the fewest each       │
+│                              window around a known change holds for a jump,  │
+│                              4 by default, the fewest passes any gauge held  │
+│                              in the project's comparison of the High Rate    │
+│                              pixel cloud with Level 2 and Level 3            │
+│                              Unsmoothed. [default: 4]                        │
 │ --min-samples INT            The fewest usable samples a level keeps of one  │
 │                              pass at one gauge for that pass to give a       │
 │                              height, by default 5 and at least 2, since one  │
@@ -133,12 +143,15 @@ anything.
 │                              from mean lower low water. [choices: ellipsoid, │
 │                              navd88] [default: navd88]                       │
 │ --resamples INT              The resamples the bootstrap draws of each       │
-│                              pass's samples, 1,000 by default and at least   │
-│                              2, since the standard error of one resample is  │
+│                              pass's samples, and of the whole passes on      │
+│                              either side of a known change for a jump's      │
+│                              interval, 1,000 by default and at least 2,      │
+│                              since the standard error of one resample is     │
 │                              undefined. [default: 1000]                      │
-│ --seed INT                   The seed the bootstrap's random draws start     │
-│                              from, so a run draws the same resamples every   │
-│                              time. [default: 0]                              │
+│ --seed INT                   The seed the random draws of the bootstrap and  │
+│                              of each jump's resamples start from, so a run   │
+│                              draws the same resamples every time. [default:  │
+│                              0]                                              │
 │ --surfaces CHOICE...         The surface types a selection keeps a Level 2   │
 │                              sample over, by default open ocean and          │
 │                              continental water. [choices:                    │

@@ -38,9 +38,9 @@ from tidemark.analysis.pipeline.config import Quality, Variant
 from tidemark.site.identity.terminal   import Item, Sheet
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.services.schemas import Fetched, Retrieved
-from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded
+from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded, ago
 from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
-from tidemark.sources.swot.exceptions  import Unserved
+from tidemark.sources.swot.exceptions  import Unattributed, Unserved
 from tidemark.sources.swot.frames      import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 
 # Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
@@ -1325,14 +1325,30 @@ class Parts(Request):
         Returns:
             The samples in every column `SampleSchema` declares, each column
             the part's level holds nothing for empty.
+
+        Raises:
+            Unattributed: When the part carries no global attribute the
+                          table reads, naming how long ago the part was
+                          written and the fetch that keeps it again.
         """
-        names   = self.stored
-        samples = concat(
-            [self.sampled(
-                self.decoded(names, path, group),
-                names
-            ) for group in self.groups]
-        )
+        names = self.stored
+
+        try:
+            samples = concat(
+                [self.sampled(
+                    self.decoded(names, path, group),
+                    names
+                ) for group in self.groups]
+            )
+        except Unattributed as unattributed:
+            (missing,) = unattributed.args
+            written    = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+
+            raise Unattributed(
+                f"{path.parent} was written {ago(written)}, before its parts "
+                f"carried {', '.join(missing)}, which `mise run data:fetch:swot -- "
+                f"{self.level} --refresh` fetches again"
+            ) from None
 
         return self.carried(path, samples).with_columns(
             *(

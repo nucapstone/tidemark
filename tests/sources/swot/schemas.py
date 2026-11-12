@@ -38,7 +38,7 @@ from tidemark.sources.storage.releases import Pack, Release, Seeded
 from tidemark.sources.storage.store    import Evidence, Replacement, Replacements, Store
 from tidemark.sources.swot             import schemas
 from tidemark.sources.swot.aviso       import AvisoSubset
-from tidemark.sources.swot.exceptions  import Unserved
+from tidemark.sources.swot.exceptions  import Unattributed, Unserved
 from tidemark.sources.swot.frames      import Held, Orbit, SampleSchema, TrackSchema
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Granule, Listing, OpendapPass, Parts, Reach, Subset, Tally, Window
@@ -283,6 +283,24 @@ def test_a_directory_holds_each_part_by_its_cycle_and_its_pass(
     assert subset.model_copy(
         update = {"reach": subset.reach.widened(1000)}
     ).holding == {}
+
+
+def test_a_fetch_empties_what_a_stopped_fetch_left_in_its_partial_directory(
+    subset: Subset
+):
+    """
+    Asserts that a fetch opens its `.partial` directory empty, so a file a
+    fetch that stopped left there never stands in for a pass, and that the
+    directory is gone once the fetch ends.
+    """
+    left = subset.directory / ".partial" / "stray.nc"
+    left.parent.mkdir(parents=True)
+    left.write_bytes(b"left by a fetch that stopped")
+
+    with subset.partial() as scratch:
+        assert list(scratch.iterdir()) == []
+
+    assert not scratch.exists()
 
 
 @mark.parametrize(
@@ -538,22 +556,28 @@ def test_a_fetch_sends_its_requests_on_a_pool_as_wide_as_it_is_given(
     assert pools.call_args_list == [call(width)]
 
 
-def test_a_fetch_empties_what_a_stopped_fetch_left_in_its_partial_directory(
-    subset: Subset
-):
+def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
     """
-    Asserts that a fetch opens its `.partial` directory empty, so a file a
-    fetch that stopped left there never stands in for a pass, and that the
-    directory is gone once the fetch ends.
+    Asserts that a flag holding a code its `flag_values` never declare fails
+    the read rather than reading as empty, so a change to the flags the
+    product publishes stops the fetch that meets it, even where the code
+    lies past the flag's `valid_max`, which a read masking values outside
+    the valid range would take as missing.
     """
-    left = subset.directory / ".partial" / "stray.nc"
-    left.parent.mkdir(parents=True)
-    left.write_bytes(b"left by a fetch that stopped")
+    flag = "ancillary_surface_classification_flag"
 
-    with subset.partial() as scratch:
-        assert list(scratch.iterdir()) == []
+    with open_dataset(
+        whole(subset.directory / "pass.nc"),
+        engine = "netcdf4"
+    ) as granule:
+        drifted = granule.load()
 
-    assert not scratch.exists()
+    drifted[flag].values[:]          = 9
+    drifted[flag].attrs["valid_max"] = drifted[flag].dtype.type(6)
+    drifted.to_netcdf(subset.directory / "drifted.nc", engine="netcdf4")
+
+    with raises(InvalidOperationError, match="incomplete mapping"):
+        subset.read(subset.directory / "drifted.nc")
 
 
 @mark.parametrize(
@@ -615,28 +639,21 @@ def test_a_lookup_that_fails_moves_on_to_the_next_pass_on_its_track(
     assert archive.asked == []
 
 
-def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
+def test_a_granule_reads_its_pass_out_of_the_listing():
     """
-    Asserts that a flag holding a code its `flag_values` never declare fails
-    the read rather than reading as empty, so a change to the flags the
-    product publishes stops the fetch that meets it, even where the code
-    lies past the flag's `valid_max`, which a read masking values outside
-    the valid range would take as missing.
+    Asserts that a granule reads its cycle, pass, CRID, product counter,
+    download address, and time span out of the UMM record the search
+    returns, and names its file after the end of that address.
     """
-    flag = "ancillary_surface_classification_flag"
+    granule = Granule.model_validate(result(counter=2, crid="PID0"))
 
-    with open_dataset(
-        whole(subset.directory / "pass.nc"),
-        engine = "netcdf4"
-    ) as granule:
-        drifted = granule.load()
-
-    drifted[flag].values[:]          = 9
-    drifted[flag].attrs["valid_max"] = drifted[flag].dtype.type(6)
-    drifted.to_netcdf(subset.directory / "drifted.nc", engine="netcdf4")
-
-    with raises(InvalidOperationError, match="incomplete mapping"):
-        subset.read(subset.directory / "drifted.nc")
+    assert (granule.cycle_number, granule.pass_number) == (29, 214)
+    assert (granule.crid, granule.counter) == ("PID0", 2)
+    assert granule.url.startswith("https://archive.swot.podaac.earthdata.nasa.gov/")
+    assert granule.name == granule.url.rsplit("/", 1)[-1]
+    assert granule.name.endswith("_PID0_02.nc")
+    assert granule.start == datetime(2025, 3, 12, 23, 14, tzinfo=UTC)
+    assert granule.end > granule.start
 
 
 @mark.parametrize(
@@ -743,23 +760,6 @@ def test_the_listing_keeps_the_file_to_read_for_each_pass(
     assert (granule.crid, granule.counter) == kept
 
 
-def test_a_granule_reads_its_pass_out_of_the_listing():
-    """
-    Asserts that a granule reads its cycle, pass, CRID, product counter,
-    download address, and time span out of the UMM record the search
-    returns, and names its file after the end of that address.
-    """
-    granule = Granule.model_validate(result(counter=2, crid="PID0"))
-
-    assert (granule.cycle_number, granule.pass_number) == (29, 214)
-    assert (granule.crid, granule.counter) == ("PID0", 2)
-    assert granule.url.startswith("https://archive.swot.podaac.earthdata.nasa.gov/")
-    assert granule.name == granule.url.rsplit("/", 1)[-1]
-    assert granule.name.endswith("_PID0_02.nc")
-    assert granule.start == datetime(2025, 3, 12, 23, 14, tzinfo=UTC)
-    assert granule.end > granule.start
-
-
 def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     answering : Answering,
     tmp_path  : Path
@@ -814,6 +814,17 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     )
 
 
+def test_a_line_carrying_no_instant_is_left_out_of_the_track(
+    emptied : Path,
+    subset  : Subset
+):
+    """
+    Asserts that a line whose instant the product filled with nothing is
+    left out of a part's track, while the other line keeps its row.
+    """
+    assert subset.track(emptied)["latitude_nadir"].to_list() == approx([44.4])
+
+
 @mark.parametrize(
     ("kilometers", "azimuth", "within"),
     [
@@ -851,15 +862,16 @@ def test_the_samples_within_reach_are_marked(
     ).tolist() == [within]
 
 
-def test_a_line_carrying_no_instant_is_left_out_of_the_track(
+def test_a_line_the_product_filled_with_nothing_is_left_out(
     emptied : Path,
     subset  : Subset
 ):
     """
-    Asserts that a line whose instant the product filled with nothing is
-    left out of a part's track, while the other line keeps its row.
+    Asserts that the samples on a line within reach whose instant the
+    product filled with nothing are left out of the table, since such a line
+    carries no measurement, while the other line keeps its samples.
     """
-    assert subset.track(emptied)["latitude_nadir"].to_list() == approx([44.4])
+    assert subset.read(emptied)["ssh_karin"].to_list() == [5.0, 6.0, 7.0]
 
 
 @mark.network
@@ -899,16 +911,27 @@ def test_a_pass_with_no_sample_within_reach_is_kept_empty(granules: list[Granule
     assert subset.read(part).height == 0
 
 
-def test_a_line_the_product_filled_with_nothing_is_left_out(
-    emptied : Path,
-    subset  : Subset
+def test_a_part_kept_before_it_carried_an_attribute_names_its_age_and_the_fetch(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
 ):
     """
-    Asserts that the samples on a line within reach whose instant the
-    product filled with nothing are left out of the table, since such a line
-    carries no measurement, while the other line keeps its samples.
+    Asserts that reading a part kept without an attribute the table reads
+    fails on a line naming how long ago the part was written and the fetch
+    that keeps it again, rather than on a `KeyError`.
     """
-    assert subset.read(emptied)["ssh_karin"].to_list() == [5.0, 6.0, 7.0]
+    with open_dataset(parted(granules[0], subset), engine="netcdf4") as kept:
+        stale = kept.load()
+
+    del stale.attrs["crid"]
+    stale.to_netcdf(subset.directory / "stale.nc", engine="netcdf4")
+
+    with raises(
+        Unattributed,
+        match = r"written today, before its parts carried crid, .*-- l2"
+    ):
+        subset.read(subset.directory / "stale.nc")
 
 
 def test_a_part_names_each_flag_and_bands_each_quality(samples: DataFrame):
