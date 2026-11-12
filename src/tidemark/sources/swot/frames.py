@@ -977,12 +977,6 @@ class ExampleSchema(PassSchema):
         description = "The distance in meters of the sample from the gauge",
         ge          = 0
     )
-    distance_to_coast: float = Field(
-        description = (
-            "The distance in meters along the surface to the nearest coast the Level 2 "
-            "file gives, negative on the land side"
-        )
-    )
     height_ellipsoid: float = Field(
         description = (
             "The sea surface height in meters above the WGS 84 ellipsoid, as a "

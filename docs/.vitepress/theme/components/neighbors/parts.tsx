@@ -1,4 +1,3 @@
-
 import type { VNode } from 'vue'
 
 import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'

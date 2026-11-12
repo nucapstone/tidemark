@@ -111,7 +111,7 @@ patterns = [".claude/settings.json", ".claude/hooks/**"]
 
 [[rules]]
 advice   = "tasks"
-patterns = [".mise/tasks/**"]
+patterns = [".mise/lib/**", ".mise/tasks/**"]
 
 [[rules]]
 advice   = "workflows"

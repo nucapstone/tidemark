@@ -64,6 +64,20 @@ export const test = base.extend<{ frame: Frame, page: void }>({
 })
 
 /**
+ * Sets the page's faces at `status` for the one test, since happy-dom
+ * carries no `document.fonts`, which every browser the site serves does.
+ *
+ * Returns:
+ *   The promise the faces' `ready` resolves, already settled.
+ */
+export function facing(status: FontFaceSetLoadStatus = 'loaded'): Promise<FontFaceSet> {
+  const ready = Promise.resolve({ status } as FontFaceSet)
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { ready, status } })
+  onTestFinished(() => { Reflect.deleteProperty(document, 'fonts') })
+  return ready
+}
+
+/**
  * Moves the stopped clock on, and waits for whatever it closes to leave the
  * page.
  */

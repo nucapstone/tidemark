@@ -36,7 +36,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The one exception is `/build --no-user`, which commits locally without asking once every round is complete, per Agent Authorization below.
 
-**Nothing reaches GitHub without approval.** Every push, PR creation, PR edit, comment, label, release, ruleset, milestone, and `gh api` mutation waits for an explicit go-ahead, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the push, `gh pr create`, and body replacements Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
 **The user merges every pull request.** No agent runs `gh pr merge` unless the user hands it a specific pull request to merge, because a squash onto `main` is the one step in the flow that no later edit walks back, so an approval to commit or to push never extends to it. A delivery ends at a readiness report instead, per `/deliver` → Step 7.
 
@@ -179,7 +179,7 @@ Catching reinvention is the most important thing the compaction discipline does,
 2. Verify the call against the installed version with `mise x -- uv run --locked python -c "import inspect, <module>; print(inspect.signature(<module>.<name>))"` rather than from memory, since a plausible-looking API the pinned version does not carry is worse than the hand-rolled block it would replace
 3. Use the primitive where it exists, and roll your own only when no installed or maintained package fits the data, where a finding that proposes a new package takes the route the paragraph below sets out
 
-A maintained package replaces hand-rolled code wherever one covers the job with a strong primitive, with a Rust-backed package preferred where one fits (*polars over pandas*) and the reason for the choice recorded beside it, because a maintained package carries its own tests and fixes while the hand-rolled block carries none. A new dependency joins the group whose code reads it through the route `.claude/docs/reproducibility.md` → The Manifest sets out, and it reaches the user before any push rather than landing silently. A review round names the package, its version, the installed signature it verified, and why it beats the hand-rolled block, and passes it through that round's gate, while under `/build --no-user` the build adopts it and records the same in `decisions`, which `/deliver`'s publish recipe sets before the user. `typos` stays declined.
+A maintained package replaces hand-rolled code wherever one covers the job with a strong primitive, with a Rust-backed package preferred where one fits (*polars over pandas*) and the reason for the choice recorded beside it, because a maintained package carries its own tests and fixes while the hand-rolled block carries none. A new dependency joins the group whose code reads it through the route `.claude/docs/reproducibility.md` → The Manifest sets out, and it reaches the user before the merge rather than landing silently. A review round names the package, its version, the installed signature it verified, and why it beats the hand-rolled block, and passes it through that round's gate, while under `/build --no-user` the build adopts it and records the same in `decisions`, which the readiness report sets before the user. `typos` stays declined.
 
 A defect found in a dependency is worked around here and named plainly in a comment stating the defect and what the code does about it, never proposed as an upstream patch or tracked as a work item, because that work ships nothing to a reader.
 
@@ -228,29 +228,44 @@ PRs are linked to GitHub issues, and Claude does not propose branches, PRs, or a
 
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
-1. **Never commit locally without approval.** No agent runs `git commit` for the `tidemark` project, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The one exception is a run the user starts as `/build --no-user`, where `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce.
-2. **Nothing reaches GitHub without approval.** No agent pushes or modifies any GitHub resource (*an issue, a pull request, a review comment, a release, a label, a ruleset, a milestone, a branch, or any other server-side object*) without explicit approval, in either mode, which covers each command and task the table's first row names.
+1. **Never commit locally without approval.** No agent runs `git commit` here, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The one exception is a run the user starts as `/build --no-user`, where `/commit` stages and commits locally without its modal once every round before the commit is complete, and again for each revision the `graybeard` reviews produce.
+2. **Nothing reaches GitHub without approval, beyond an issue branch's delivery.** No agent modifies any GitHub resource without explicit approval, in either mode, beyond the rows the table below marks No.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
-| `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
+| `git commit`, `git add`, `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond a body replacement, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `gh pr merge`, a release, a new issue, a push to `main`, a force push | The user's own, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
-| `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
+| `git add` and `git commit` on its own branch inside a `/build --no-user` session, once every round is complete | No |
+| An issue branch's `git push`, its `gh pr create`, a body replaced through `--body-file` | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
-Pushes go out in batches, so approved work accumulates in local commits and reaches the branch as one push per completed body of work, never one push per small commit, because every push to an open PR re-runs the full check suite. An approval of a change is not an approval to push it, so the push waits for its batch or for an explicit go-ahead.
+Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
+
+A `.claude/` edit a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
 
 ### The Approval Modal
 
-Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, opening alone in the turn after the message it decides on, in the sequence `/build` → The Approval Modal sets out. A visual decision's board is the one gate that raises no modal, since the session publishes the board as an artifact, gives the user its link and the decisions still open on it in prose, and takes the user's written reply as the pick. Under `/build --no-user` the build takes each lead option itself, except at the publish recipe of `/deliver` and a visual decision's board, which still wait on the user, per `/build` → Mode Selection → Unattended Mode.
+Every gate that waits on the user (*a staged commit plan, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on it is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
+
+### The Decisions Queue
+
+A question only the user can decide waits in one queue while the session moves on.
+
+- Append it to `.cache/decisions/pending.md` at the workspace root as one line, `date | worktree | question | recommended | blocks`
+- Ask the queue in one batched modal at the end of a work block, never mid-build
+- Mark *"(Recommended)"* only on an option that stays reversible inside a branch, since an unattended modal may take it
+- Leave a merge, a release, a new issue, and any outward action with no recommended option
+- Park a denied action in the queue and never retry it another way
+- Move to another worktree whenever the current one waits on the user
+- Hold only a choice the user must make in a modal, so a ready PR, a finished build, or any status is reported in the reply with the PR link and its CI state, never as a modal or acknowledgment-only options
 
 ### The Handoff File
 
-A session supervising open work (*pull requests in flight, builders it launched, relays and decisions awaiting a reply*) keeps one handoff file, the file `/handoff` writes before a clear and reads back after it, in the `handoff` folder beside the session's transcript and named for the session, so the open work stays written down through an unplanned compaction or a clear.
+A session supervising open work (*pull requests in flight, builders it launched, relays and decisions awaiting a reply*) keeps one handoff file, which `/handoff` writes before a clear and reads back after it, named for the session in the `handoff` folder beside its transcript, so the open work survives an unplanned compaction or a clear.
 
-- Write the file in full, in the table shape `/handoff` → The Handoff File sets, at the first item the session opens, then update it in the same turn the session reports an item opening, changing, or closing, editing the lines that changed
-- Keep those edits to one write per turn, since the folder sits in Claude Code's own directory for the project, outside every checkout, and every write there passes the auto-mode classifier
+- Write the file in full, in the table shape `/handoff` → The Handoff File sets, at the first item the session opens, then edit the lines that changed in the same turn the session reports an item opening, changing, or closing
+- Keep those edits to one write per turn, since the folder sits outside every checkout and each write there passes the auto-mode classifier
 - `/handoff` then only finalizes the file, and no message tells the user to type `/clear` other than the line its Write step 8 ends on
 
 ---
@@ -295,7 +310,7 @@ Run every operation through its task, passing any further arguments after the ta
 
 Building tasks is part of development, so an operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks worth building first are the ones that shorten the local loop and the ones a workflow or a remote machine calls, since a CI row and a laptop then run the same command. Which tasks take an alias follows `.claude/docs/taxonomy.md` → Mise Tasks.
 
-After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
+After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same commit, since the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version, whereas `uv add` writes a lower bound onto the entry and appends out of order.
 
 ---
 
@@ -303,7 +318,9 @@ After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before 
 
 Tests live under `tests/` and run through `pytest` under the `[tool.pytest]` table in `pyproject.toml`, with the strategy, the fixture layout, the marks, and the packages at `.claude/docs/testing.md`. A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 
-Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
+Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. Where a PR touches code hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*), and where none exists, name the constraint in the PR body's Implementation Notes for a reviewer reading a coverage failure.
+
+Each change passes `mise check` before its commit, CI runs the suites on every push, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
 
 ---
 

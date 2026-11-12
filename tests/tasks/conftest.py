@@ -5,13 +5,13 @@ as `Shipment.read` makes it, `headed`, which answers each fetch of `main`
 and each read of the commit it heads, `listed`, which answers the read of
 every page of a GitHub listing a task makes through `gh`, `milestoned`,
 which answers the read of the open milestones `Milestone.opened` makes,
-`load_task`, which imports a task script as a module, and `placed`, which
-puts a stand-in for a command a bash task runs ahead of the real one on
-the path.
+`load_task`, which imports a task script as a module, `placed`, which puts
+a stand-in for a command a bash task runs ahead of the real one on the path,
+and `repository`, a scratch git repository on one commit.
 """
 
 from collections.abc   import Iterable, Sequence
-from common.tasks      import Drafter, Header, Lister, Placer, TaskLoader
+from common.tasks      import Drafter, Header, Lister, Placer, Repository, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
 from json              import dumps
 from os                import pathsep
@@ -184,3 +184,16 @@ def placed(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Place
         return folder
 
     return place
+
+
+@fixture
+def repository(tmp_path: Path) -> Repository:
+    """
+    Lays out a scratch git repository in `tmp_path` on one commit holding
+    its `.gitignore`.
+    """
+    made = Repository(tmp_path)
+    made.git("init", "--quiet")
+    made.committed({".gitignore": "/.cache/\n"})
+
+    return made

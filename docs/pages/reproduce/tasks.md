@@ -94,6 +94,7 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, or every test where any file but the Python under `src/`, `tests/`, and `.claude/` changed, passing any further arguments to `pytest`* |
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
 | `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
@@ -104,7 +105,7 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions, and `repo:stamp` runs `repo:verify` unless a passing run already holds the same tree, tool versions, platform, and day. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
 
 <!-- tidemark-tasks-repo -->
 
@@ -112,7 +113,9 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
+| `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
+| `mise stamp` | `repo:stamp` | *Run the full local CI sweep unless a passing run already holds the same tree, toolchain, platform, and day, recording each passing run under `VERIFY_STAMPS` or `.cache/verify`* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 
@@ -126,6 +129,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise run site:affected` | `site:affected` | *Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments* |
 | `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` under Playwright Test* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out* |
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |

@@ -12,7 +12,7 @@ The draft is published prose and takes the full conventions at `.claude/rules/wr
 
 ## Hard Rules
 
-1. Nothing reaches GitHub before the approval modal in Step 2 returns its lead option, because creating an issue, replacing a body, and adding or removing a blocking edge each modify GitHub per `CLAUDE.md` → Agent Authorization, and no mode of any skill lifts that approval.
+1. Nothing reaches GitHub before the approval modal in Step 2 returns its lead option, because creating an issue, changing a title or a label, and adding or removing a blocking edge each modify GitHub per `CLAUDE.md` → Agent Authorization, and no mode of any skill lifts that approval. The one exception is a replacement of an open issue's body alone, which `CLAUDE.md` → Agent Authorization lets run once Step 1's checks pass, with no modal.
 2. A teammate's issue stands as filed, so a number naming an issue opened by anyone other than the login `gh api user --jq .login` prints is refused before anything else runs.
 3. The body travels as a file through `--body-file` and never inside a tool parameter, because a spec's `### Requirements` heading is a line opening on `#` after a newline, which `CLAUDE.md` → Hard Rules forbids in any tool parameter.
 4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per invocation, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
@@ -58,7 +58,13 @@ Run each check below over the draft and fix what it finds in the draft itself, t
 
 2. Settle each `long requirement` finding by reading the requirement, since the lint reports it as a candidate rather than a failure. A requirement enumerating three or more paths or conditions takes them as a nested list per `.claude/rules/writing-style.md` → Lists, whereas one carrying a single line of reasoning stays whole.
 3. Run the grep recipes at `.claude/rules/writing-style.md` → Quick-Reference Checklist over the draft, then read it in full against `.claude/docs/spec-writing.md`, covering the lead, the voice a spec takes, what never appears in a spec, the cited sources, and every name `.claude/docs/taxonomy.md` governs.
-4. For a spec not yet filed, read the open milestone's open issues for one that already plans the same work, and stop on an overlap, because a teammate's issue stands as filed and the spec then cuts the overlap and names that issue in `depends`.
+4. For a spec not yet filed, look for an open issue that already plans the work before anything new is filed, since amending an issue in flight costs the user less than reading a new one:
+
+   - Run the shared issue search over the terms naming the draft's subject, `~/.claude/decisions/bin/fleet-issues <term>...`, which lists the open issues the draft might amend
+   - Read the open milestone's open issues as well, for one the search missed
+   - Where one of the user's own open issues already plans the work, fold the draft into it as a body replacement through this skill rather than filing it
+   - Where a teammate's issue overlaps, stop, because a teammate's issue stands as filed and the spec then cuts the overlap and names that issue in `depends`
+   - Combine two or more staged drafts that plan related work into one draft before any of them files
 5. Keep each `depends` entry that is an issue number, and stop on a slug, since a slug names a spec still under `docs/unfiled/`, which is filed through this skill before any spec that names it.
 6. For an issue number, propose a shorter title in Step 2 where the issue is open and its title runs past the limit, and set the title finding aside where the issue is closed, since the pull request that closed it and the squash commit on `main` already carry that title.
 
@@ -70,7 +76,7 @@ For a spec not yet filed, read the one open milestone, which the read refuses un
 gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title else error("not one open milestone") end'
 ```
 
-Render the body exactly as it will file, then the title, each label, the open milestone for a new issue, and each blocker, as the turn's final text. For an issue number, render the difference between the current body and the draft in place of the milestone. Then raise the approval modal per `/build` → The Approval Modal, leading with **File the issue** or **Replace the body** and carrying **Stop here**. A reply that reshapes the draft sends it back through Step 1 and presents it again.
+Render the body exactly as it will file, then the title, each label, the open milestone for a new issue, and each blocker, as the turn's final text. For an issue number, render the difference between the current body and the draft in place of the milestone. Then raise the approval modal per `/build` → The Approval Modal, leading with **File the issue** or **Replace the body** and carrying **Stop here**, except for a replacement of the body alone, which proceeds to Step 3 with no modal, per Hard Rule 1. A reply that reshapes the draft sends it back through Step 1 and presents it again.
 
 ## Step 3: File or Replace
 
