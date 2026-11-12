@@ -241,6 +241,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   identity        : () => <network.Identity />,
   inputs          : ({ words }) => <Inputs>{{ default: words }}</Inputs>,
   install         : () => <loaded.InstallTerminal />,
+  jumps           : ({ words }) => <findings.ChangeJumps>{{ default: words }}</findings.ChangeJumps>,
   keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
   kit             : ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,
   lattice         : () => <AnchorLattice />,

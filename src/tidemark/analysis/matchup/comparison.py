@@ -215,6 +215,13 @@ class Comparison(Tables):
             )
         )
 
+    def labels(self, catalog: Catalog) -> DataFrame:
+        """
+        Separates out the label the site gives each gauge, under `label`,
+        beside its key, as `named` writes it.
+        """
+        return self.named(catalog).select(KEY, "label")
+
     def most(self, catalog: Catalog) -> str:
         """
         Writes the sentence and the list the page sets out of the places
@@ -286,7 +293,7 @@ class Comparison(Tables):
             label, and under `hours` the hour, the gauge's level, and the
             neighbor's, in columns, for each gauge whose entry is `hourly`.
         """
-        labels   = self.named(catalog).select(KEY, "label")
+        labels   = self.labels(catalog)
         gap      = (col("level_navd88") - col("neighbor_navd88")) * 100
         residual = col("residual") * 100
         hours    = (
