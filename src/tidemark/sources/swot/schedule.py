@@ -72,14 +72,11 @@ class Schedule(Tables):
         Returns:
             The start of every cycle, then each gauge with where it sits
             across every pass near it, every look due there, and its
-            counts, then each pass's ground track as longitude and
-            latitude pairs beside the direction it flew at the middle line
-            of that track, then the radius of the sphere every distance is
-            measured on, then the bounds of a half swath, then the reach a
-            fetch keeps samples within by default, the spacing of the 2 km
-            grid, and the `Reach.WIDEST` a window search widens the reach
-            by, all in meters, and last the outline of each half swath
-            `swaths` gives, to a millionth of a degree.
+            counts, then the radius of the sphere every distance is
+            measured on, then the bounds of a half swath, and last the
+            reach a fetch keeps samples within by default, the spacing of
+            the 2 km grid, and the `Reach.WIDEST` a window search widens
+            the reach by, all in meters.
         """
         distances = self.distances.drop(KEY).pipe(partitioned, self.distances[KEY])
         looks     = self.looks.select(
@@ -103,24 +100,13 @@ class Schedule(Tables):
                 for gauge in self.counts.to_dicts()
             ],
 
-            "passes": self.ground_tracks.group_by(
-                "pass_number",
-                maintain_order = True
-            ).agg(
-                heading = col("velocity_heading").get(
-                    col("velocity_heading").len() // 2
-                ),
-                track = concat_list("longitude", "latitude")
-            ).to_dicts(),
-
             "radius" : Reach.RADIUS,
             "search" : {
                 "reach"   : PipelineConfig().reach_m,
                 "spacing" : Variant.SPACING,
                 "widest"  : Reach.WIDEST
             },
-            "swath"  : {"inner": Half.INNER, "outer": Half.OUTER},
-            "swaths" : [outline.round(6).tolist() for outline in self.swaths]
+            "swath"  : {"inner": Half.INNER, "outer": Half.OUTER}
         }
 
     @property
@@ -157,6 +143,31 @@ class Schedule(Tables):
         }
 
         return self.tabled(notes)
+
+    @property
+    def passes(self) -> dict[str, object]:
+        """
+        Gathers the passes the way the site draws them over the coast.
+
+        Returns:
+            Each pass's ground track as longitude and latitude pairs beside
+            the direction it flew at the middle line of that track, then the
+            outline of each half swath `swaths` gives, to a hundred-thousandth
+            of a degree, about a meter on the ground.
+        """
+        return {
+            "passes": self.ground_tracks.group_by(
+                "pass_number",
+                maintain_order = True
+            ).agg(
+                heading = col("velocity_heading").get(
+                    col("velocity_heading").len() // 2
+                ),
+                track = concat_list("longitude", "latitude")
+            ).to_dicts(),
+
+            "swaths": [outline.round(5).tolist() for outline in self.swaths]
+        }
 
     @property
     def swaths(self) -> list[ndarray]:

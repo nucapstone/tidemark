@@ -1,4 +1,3 @@
-import type { Named }               from '@tidemark/kit/chrome'
 import type { Grip }                from '@tidemark/kit/controls'
 import { type Point, TAU, cross, xy } from '@tidemark/kit/drawing'
 import { useDriven }                from '@tidemark/kit/motion'
@@ -151,11 +150,3 @@ export const sketched = (drawing: VNode[]): VNode => (
  */
 export const screenedAt = (at: Point, r = 2.5, attributes: Record<string, string> = {}): VNode =>
   <path class='pen-quiet stroke-1.5' d={cross(at, r)} data-mark='screened' stroke-linecap='round' {...attributes} />
-
-/**
- * The key's entry for the cross of a pass the screen sets aside.
- */
-export const screenedKey = (): Named => ({
-  mark : sketched([screenedAt([10, 10], 4)]),
-  name : 'Set aside by the screen, out of every median'
-})

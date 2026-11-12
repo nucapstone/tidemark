@@ -70,11 +70,16 @@ export type Figure = ReturnType<typeof useFigure>
 
 /**
  * A figure as the site's figures stand, its parts one under the next in the
- * column measured for its width, with every value `table` sets folded shut
- * beneath.
+ * column `held` measures for its width, with every value `table` sets folded
+ * shut beneath.
  */
-export const figureOf = (figured: Figure, visual: string, parts: readonly (VNode | null)[], table: () => VNode[]): VNode => (
-  <div class={LOOK.base()} data-visual={visual} ref={figured.box}>
+export const figureOf = (
+  held   : { box: Ref<HTMLElement | undefined> },
+  visual : string,
+  parts  : readonly (VNode | null)[],
+  table  : () => VNode[]
+): VNode => (
+  <div class={LOOK.base()} data-visual={visual} ref={held.box}>
     {parts}
     {everyValue(table)}
   </div>
