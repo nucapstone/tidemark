@@ -21,6 +21,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'command-line'    : command,
   'crossing'        : findings.crossing,
   'cycle'           : cycle,
+  'filter'          : findings.filter,
   'first-soundings' : soundings,
   'inputs'          : inputs,
   'keyed'           : keyed,
@@ -35,6 +36,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'ring'            : ring,
   'spreads'         : findings.spread,
   'swath'           : swath,
+  'telescope'       : findings.telescope,
   'traced'          : findings.traced,
   'window'          : search
 }

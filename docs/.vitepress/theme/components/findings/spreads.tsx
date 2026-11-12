@@ -6,6 +6,7 @@ import { type VNode, computed, defineComponent, ref, watch } from 'vue'
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import * as spreads    from '../../../lib/shared/findings/spreads.ts'
 import { LOOK, useColumn } from '../../shared/drawn.tsx'
+import { tableOf } from './figure.tsx'
 import { PARTS, Scrub, gridded, sketched, titled } from './parts.tsx'
 
 /**
@@ -180,31 +181,23 @@ const keyed = (product: spreads.Product): VNode => markKey(PARTS.key(), [
 ])
 
 /**
- * Every bin of every condition for `product` as a table.
+ * Sets every bin of every condition for `product` as a table.
  */
-const table = (product: string): VNode[] => [
-  <table>
-    <thead>
-      <tr>{['Condition', 'Bin', 'Applied', 'Left out', 'Samples', 'Passes', 'Gauges'].map(head => <th>{head}</th>)}</tr>
-    </thead>
-    <tbody>
-      {spreads.CONDITIONS.flatMap(condition => spreads.binsOf(product, condition).map(bin => {
-        const held = bin.applied ?? bin.leftOut
-        return (
-          <tr>
-            <td>{spreads.AXES[condition].title}</td>
-            <td>{spreads.binNamed(condition, bin.bin)}</td>
-            <td>{bin.applied ? centimeters(bin.applied.mad) : ''}</td>
-            <td>{bin.leftOut ? centimeters(bin.leftOut.mad) : ''}</td>
-            <td>{held?.samples.toLocaleString('en-US') ?? ''}</td>
-            <td>{held?.passes ?? ''}</td>
-            <td>{held?.gauges ?? ''}</td>
-          </tr>
-        )
-      }))}
-    </tbody>
-  </table>
-]
+const table = (product: string): VNode[] => tableOf(
+  ['Condition', 'Bin', 'Applied', 'Left out', 'Samples', 'Passes', 'Gauges'],
+  spreads.CONDITIONS.flatMap(condition => spreads.binsOf(product, condition).map(bin => {
+    const held = bin.applied ?? bin.leftOut
+    return [
+      spreads.AXES[condition].title,
+      spreads.binNamed(condition, bin.bin),
+      bin.applied ? centimeters(bin.applied.mad) : '',
+      bin.leftOut ? centimeters(bin.leftOut.mad) : '',
+      held?.samples.toLocaleString('en-US') ?? '',
+      held?.passes ?? '',
+      held?.gauges ?? ''
+    ]
+  }))
+)
 
 /**
  * The spread of SWOT less the gauge across every gauge, one panel for each

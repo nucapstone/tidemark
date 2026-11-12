@@ -1,0 +1,98 @@
+// @vitest-environment happy-dom
+import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect }                        from 'vitest'
+
+import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
+import * as found        from '../../../../lib/shared/findings/traces.ts'
+import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
+import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
+import { test }          from '../../../common/findings/page.ts'
+
+/**
+ * Mounts the figure on the gauge `station` and the pass `key`, as the page's
+ * filter picks them.
+ */
+function mounted(station: string, key: string): VueWrapper {
+  STATION.value = station
+  PASS.value    = key
+  return mount(PassAcross)
+}
+
+/**
+ * Writes a length in centimeters with its sign.
+ */
+const signed = (value: number): string => found.centimeters(value, { signed: true })
+
+/**
+ * Names a gauge's bar as a screen reader reads it.
+ */
+const said = (trace: found.Trace): string =>
+  `${found.namedOf(trace.station)}, ${signed(gauges.departureOf(trace))} from usual`
+
+/**
+ * Finds the bar of the gauge `station` on `widget`.
+ */
+const barOf = (widget: VueWrapper, station: string): DOMWrapper<Element> => widget.findAll('[data-part=bar]')
+  .find(bar => bar.attributes('aria-label')!.startsWith(found.namedOf(station)))!
+
+/**
+ * The pass of fewer than three gauges at the gauge the figures open on.
+ */
+const LONE = found.CROSSINGS
+  .find(each => each.traces.length < 3 && each.traces.some(trace => trace.station === found.OPENS_AT))!
+
+describe('one pass across the gauges, its readout and its bars', () => {
+  test('reads out the median of how far its gauges sit from their usual, '
+     + 'and how many sit on its side', () => {
+    const away   = found.median(found.OPENS.traces.map(gauges.departureOf))
+    const side   = found.OPENS.traces
+      .filter(trace => Math.sign(gauges.departureOf(trace)) === Math.sign(away))
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const shown  = widget.find('[data-visual=crossing] > div:first-child').text()
+    expect(shown).toMatch(/gauges (?:above|below) their usual$/u)
+    expect(shown.startsWith(`${signed(away)}${side.length} of ${found.OPENS.traces.length} gauges`))
+      .toBe(true)
+  })
+
+  test('sorts its gauges from the furthest below their usual to the furthest above', () => {
+    const sorted = found.OPENS.traces.toSorted((a, b) => gauges.departureOf(a) - gauges.departureOf(b))
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    expect(widget.findAll('[data-part=bar]').map(bar => bar.attributes('aria-label')))
+      .toStrictEqual(sorted.map(said))
+  })
+})
+
+describe('one pass across the gauges, pressed and along time', () => {
+  test('picks the gauge a press on its bar names for the whole page', async () => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const other  = found.OPENS.traces.find(trace => trace.station !== found.OPENS_AT)!
+    await barOf(widget, other.station).trigger('click')
+    expect([STATION.value, PASS.value]).toStrictEqual([other.station, found.OPENS.key])
+  })
+
+  test('opens the foot line on the gauge a pointer rests on, '
+     + 'its usual and how far this pass sits from it', async () => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const other  = found.OPENS.traces.find(trace => trace.station !== found.OPENS_AT)!
+    const usual  = signed(gauges.tracedOf(other.station).usual)
+    await barOf(widget, other.station).trigger('pointerenter')
+    expect(widget.text()).toContain(`${found.namedOf(other.station)} · usual ${usual}`)
+    expect(STATION.value).toBe(found.OPENS_AT)
+  })
+
+  test('draws every pass of three gauges or more along time as a stem no press picks', () => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const at     = gauges.LEANS.findIndex(each => each.crossing === found.OPENS)
+    expect(widget.findAll('[data-part=stem]')).toHaveLength(gauges.LEANS.length)
+    expect(widget.findAll('svg[role=img] [role=button]')).toHaveLength(0)
+    expect(widget.text()).toContain(`${at + 1} of ${gauges.LEANS.length}`)
+  })
+
+  test('shows the crossing of three gauges or more nearest a pass of fewer, holding its gauge', () => {
+    const shown  = gauges.crossedOf(LONE, found.OPENS_AT)
+    const widget = mounted(found.OPENS_AT, LONE.key)
+    expect(widget.findAll('details tbody tr')).toHaveLength(shown.traces.length)
+    expect(PASS.value).toBe(LONE.key)
+    expect(shown.traces.some(trace => trace.station === found.OPENS_AT)).toBe(true)
+  })
+})

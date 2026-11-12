@@ -50,6 +50,14 @@
 /* A stroke that keeps its width on the page however far the drawing around it is scaled. */
 @utility unscaled { vector-effect: non-scaling-stroke; }
 
+/* A page-colored edge drawn behind a figure's words, so they stay legible over the lines beneath them. */
+@utility edged {
+  @apply stroke-3;
+  stroke          : var(--tm-page);
+  stroke-linejoin : round;
+  paint-order     : stroke;
+}
+
 /* A fill of one color laid over the clear beneath it at one of the declared shares, the wash a
    mark in a drawing takes. */
 @utility veil-* { fill: color-mix(in srgb, --value(--color-*) --modifier(--share-*), transparent); }
