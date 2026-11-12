@@ -8,7 +8,7 @@ is what `tidemark measure` and the `data:measure` task run.
 """
 
 from pathlib import Path
-from polars  import DataFrame, String, col, concat_str, format, lit
+from polars  import DataFrame, Expr, String, col, concat_str, format, lit, max_horizontal, min_horizontal
 from typing  import Self
 
 from tidemark.analysis.matchup.changes    import Kind
@@ -16,6 +16,7 @@ from tidemark.analysis.matchup.comparison import reads
 from tidemark.analysis.matchup.frames     import Condition, DepartureFrame, JumpFrame, SpreadFrame
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.pipeline.promises  import Promises
 from tidemark.site.docs.outputs           import Table
 from tidemark.site.identity.logs          import pool
 from tidemark.site.identity.terminal      import Sheet
@@ -120,8 +121,8 @@ class Findings(Tables):
         gauge it touches, or across each switch in SWOT's processing
         over every gauge together, as a table of one row for each change
         and product, the passes on either side beside the jump with the
-        product's last correction applied and left out, each in centimeters
-        to a tenth beside its 95% interval, with a true minus sign.
+        product's last correction applied and left out, each as `labeled`
+        writes it beside its 95% interval.
 
         Args:
             labels : The label the site gives each gauge, under `label`,
@@ -131,30 +132,21 @@ class Findings(Tables):
         """
         named   = {"Applied": True, "Left Out": False}
         widened = (
-            self.jumps.filter(
+            self.labeled(labels)
+            .filter(
                 (col("kind") == Kind.SENSOR) == sensor,
                 col(KEY).is_not_null() == sensor
             )
             .with_columns(
-                format(
-                    "{} ({} to {})",
-                    *((col(name) * 100).round(1) for name in ("jump", "low", "high"))
-                )
-                .str.replace_all("-", "\N{MINUS SIGN}")
-                .alias("said"),
+                format("{} ({} to {})", "said_jump", "said_low", "said_high").alias(
+                    "said"
+                ),
                 col("corrected").replace_strict(
                     list(named.values()),
                     list(named),
                     return_dtype = String
-                ),
-                product = concat_str(
-                    lit("Level "),
-                    col("level").str.slice(1),
-                    lit(" "),
-                    col("file")
                 )
             )
-            .join(labels, how="left", on=KEY)
             .pivot(
                 "corrected",
                 index = [
@@ -219,6 +211,36 @@ class Findings(Tables):
         return super().computed(graph, overrides)
 
     @staticmethod
+    def holds() -> Expr:
+        """
+        Reads whether each jump's 95% interval holds zero.
+        """
+        return col("low").le(0) & col("high").ge(0)
+
+    def labeled(self, labels: DataFrame) -> DataFrame:
+        """
+        Sets beside each jump the label the site gives its gauge, under
+        `label`, the product it was measured on as the site names it, under
+        `product`, and the jump and the ends of its interval as `said`
+        writes them, under `said_jump`, `said_low`, and `said_high`.
+
+        Args:
+            labels: The label the site gives each gauge, under `label`,
+                    beside its key.
+        """
+        return self.jumps.with_columns(
+            *(self.said(col(name)).alias(f"said_{name}") for name in (
+                "jump", "low", "high"
+            )),
+            product = concat_str(
+                lit("Level "),
+                col("level").str.slice(1),
+                lit(" "),
+                col("file")
+            )
+        ).join(labels, how="left", on=KEY)
+
+    @staticmethod
     def parts(config: PipelineConfig | None = None) -> dict[Parts | Series, list[Path]]:
         """
         Gathers what a rebuild reads under `config`, or under the default
@@ -229,3 +251,131 @@ class Findings(Tables):
         it, leaving out any keeping nothing.
         """
         return reads(Samples.over(config=config).fetches)
+
+    @staticmethod
+    def passes() -> list[Expr]:
+        """
+        Reads the fewest and the most passes on either side of the jumps.
+        """
+        return [
+            min_horizontal("before", "after").min().alias("fewest"),
+            max_horizontal("before", "after").max().alias("most")
+        ]
+
+    def raised(self, labels: DataFrame) -> str:
+        """
+        Writes the paragraph the jumps page opens its sensor changes on,
+        whether each 95% interval of a sensor change holds zero with the
+        correction applied, the jump at each sensor, named as its gauge's
+        label names it after the place, and the fewest and the most passes
+        on either side.
+
+        Args:
+            labels: The label the site gives each gauge, under `label`,
+                    beside its key.
+        """
+        rows = self.labeled(labels).filter(col("kind") == Kind.SENSOR, "corrected")
+        held = rows.select(self.holds().all()).item()
+        each = (
+            rows.sort("label")
+                .select(
+                    format(
+                        "the {} sensor's residual moving by {} cm",
+                        col("label").str.split(", ").list.last(),
+                        "said_jump"
+                    )
+                )
+                .to_series()
+                .to_list()
+        )
+        fewest, most = rows.select(self.passes()).row(0)
+
+        return (
+            f"Raising both sensors at Machias "
+            f"{'left zero inside' if held else 'moved zero outside'} each gauge's "
+            f"95% interval with the crossover correction applied, "
+            f"{Promises.listed(each)} over {fewest} to {most} passes a side, whereas "
+            f"the Level 3 product holds too few passes at Machias to reach "
+            f"`min-passes` on at least one side."
+        )
+
+    @staticmethod
+    def said(value: Expr) -> Expr:
+        """
+        Writes a length in meters as centimeters to a tenth, with a true
+        minus sign.
+        """
+        return (
+            (value * 100).round(1)
+                         .cast(String)
+                         .str.replace_all("-", "\N{MINUS SIGN}")
+        )
+
+    def switched(self, labels: DataFrame) -> str:
+        """
+        Writes the paragraph the jumps page sets above its table of the
+        processing switches, the largest jump across every gauge with the
+        correction applied and whether each interval holds zero, the largest
+        with the correction left out beside its interval, the fewest and
+        the most passes on either side at each gauge and across every gauge,
+        and each jump at a gauge whose interval leaves out zero with the
+        correction applied.
+
+        Args:
+            labels: The label the site gives each gauge, under `label`,
+                    beside its key.
+        """
+        rows          = self.labeled(labels).filter(col("kind") != Kind.SENSOR)
+        across        = rows.filter(col(KEY).is_null())
+        largest, held = across.filter("corrected").select(
+            self.said(col("jump").abs().max()),
+            self.holds().all()
+        ).row(0)
+        product, dropped, jump, near, far = (
+            across.filter(~col("corrected"))
+                  .sort(col("jump").abs())
+                  .tail(1)
+                  .select(
+                      "product",
+                      col("jump").lt(0).alias("dropped"),
+                      self.said(col("jump").abs()),
+                      self.said(min_horizontal(col("low", "high").abs())).alias("near"),
+                      self.said(max_horizontal(col("low", "high").abs())).alias("far")
+                  )
+                  .row(0)
+        )
+        each        = rows.filter(col(KEY).is_not_null())
+        fewer, more = each.select(self.passes()).row(0)
+        least, most = across.select(self.passes()).row(0)
+        outside     = (
+            each.filter("corrected", ~self.holds())
+                .sort("label", "level")
+                .select(
+                    format(
+                        "- {} cm on {} at {}, over {} passes before and {} after",
+                        "said_jump",
+                        "product",
+                        "label",
+                        "before",
+                        "after"
+                    )
+                )
+                .to_series()
+                .to_list()
+        )
+
+        return (
+            f"With each product's last correction applied, no switch from "
+                f"reprocessed to forward passes moves SWOT less the gauge across "
+                f"every gauge by more than {largest} cm, and "
+                f"{'each' if held else 'not every'} 95% interval holds zero. With the "
+                f"correction left out, the {product} heights "
+                f"{'drop' if dropped else 'rise'} by {jump} cm across the switch, by "
+                f"between {near} and {far} cm, so the crossover correction of the "
+                f"forward passes takes up a step their uncorrected heights make. The "
+                f"jump at each gauge spreads wider, since its windows hold {fewer} to "
+                f"{more} passes where the windows across every gauge hold {least} to "
+                f"{most}, and with the correction applied the jumps below leave zero "
+                f"outside their intervals:\n\n"
+            + "\n".join(outside)
+        )

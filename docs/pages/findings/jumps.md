@@ -4,7 +4,7 @@ A change in how the Surface Water and Ocean Topography (*SWOT*) passes were proc
 
 ## The Known Changes
 
-Each Level 2 pass names how it was processed in the second letter of its composite release identifier, `crid`, which JPL's user handbook spells `G` for a reprocessed pass and `I` for one processed as it arrived (§5.4.1)[^swot2025]. Each Level 3 pass carries the same split as its `temporality`, `reproc` or `forward`, beside its `product_version`[^aviso2024]. Hay and colleagues found the reprocessed version C of the Level 2 product moved SWOT's mean difference from GNSS buoys by about 10 cm against version B[^hay2025], so a switch from one processing to the next can move the residuals at every gauge together. The table reads each switch from the passes themselves, spanning the days from the last pass of one processing to the first of the next. On Level 3 the switch falls where the Level 2 processing beneath the files moves from Version C to Version D after cycle 32, pass 223, as [Level 3's Differences](../data/swot.md#level-3-s-differences) sets out, so its jump measures both changes together.
+Each Level 2 pass names how it was processed in the second letter of its composite release identifier, `crid`, which JPL's user handbook spells `G` for a reprocessed pass and `I` for one processed as it arrived (§5.4.1)[^swot2025]. Each Level 3 pass carries the same split as its `temporality`, `reproc` or `forward`, beside its `product_version`[^aviso2024]. Hay and colleagues found the reprocessed version C of the Level 2 product moved SWOT's mean difference from GNSS buoys by about 10 cm against version B[^hay2025], so a switch from one processing to the next can move the residuals at every gauge together. The table reads each switch from the passes themselves, spanning the days from the last pass of one processing to the first of the next. On Level 3 the last reprocessed pass is pass 35 of cycle 32, on 2025-04-29, and the first forward pass is pass 214 of the same cycle, on 2025-05-05, so the switch comes before the Level 2 processing beneath the files moves from Version C to Version D after pass 223, as [Level 3's Differences](../data/swot.md#level-3-s-differences) sets out. Pass 214 falls on the switch's last day and is left out, so every pass in the window after the switch follows both changes and the Level 3 jump measures them together.
 
 The two sensors at Machias were both raised between 2024-09-27 and 2024-10-02, and the radar was replaced on 2025-10-20, as the gauge's installation history on the Hohonu dashboard records them. `changes.toml` beside the shipped tables declares each, and a sensor change is measured at its own gauge alone.
 
@@ -22,7 +22,15 @@ The figure below sets each jump as a point on its 95% interval, each switch in S
 
 ## The Processing Switches
 
-With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.7 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.6 cm across the switch, by between 6.1 and 45.6 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied two intervals leave out zero, Bath's at −21.0 cm on Level 2 and −26.6 cm on Level 3 over 5 and 4 passes a side, and Cutler Farris Wharf's at 4.8 cm on Level 3.
+<!-- tidemark-jumps-switched -->
+
+With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.7 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.6 cm across the switch, by between 6.1 and 45.6 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied the jumps below leave zero outside their intervals:
+
+- 4.8 cm on Level 3 Unsmoothed at Cutler Farris Wharf, over 10 passes before and 11 after
+- −21.0 cm on Level 2 Unsmoothed at Maine Maritime Museum, Bath, over 5 passes before and 5 after
+- −26.6 cm on Level 3 Unsmoothed at Maine Maritime Museum, Bath, over 4 passes before and 4 after
+
+<!-- /tidemark-jumps-switched -->
 
 <!-- tidemark-jumps-switches -->
 
@@ -36,7 +44,13 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 ## The Sensor Changes at Machias
 
-Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar's residual moving by 5.6 cm and the ultrasonic sensor's by −9.0 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side. No jump is measured at the radar's replacement on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it. Town Pier in Jonesport stepped down by 39.3 cm the same day, as [Levels Published High](statistics.md#levels-published-high) sets out from its neighbor and its passes, and the switches agree with placing that step in the gauge, since each falls in April or May of 2025 and moves the residual across every gauge by at most 1.7 cm.
+<!-- tidemark-jumps-raised -->
+
+Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar sensor's residual moving by 5.6 cm and the ultrasonic sensor's residual moving by −9.0 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side.
+
+<!-- /tidemark-jumps-raised -->
+
+No jump is measured at the radar's replacement on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it. Town Pier in Jonesport stepped down the same day, as [Levels Published High](statistics.md#levels-published-high) sets out from its neighbor and its passes, and the switches agree with placing that step in the gauge, since each falls months before it and moves SWOT less the gauge across every gauge by far less than that step, as [The Processing Switches](#the-processing-switches) sets out.
 
 <!-- tidemark-jumps-sensors -->
 

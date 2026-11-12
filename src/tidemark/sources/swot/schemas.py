@@ -1347,7 +1347,7 @@ class Parts(Request):
             raise Unattributed(
                 f"{path.parent} was written {ago(written)}, before its parts "
                 f"carried {', '.join(missing)}, which `mise run data:fetch:swot -- "
-                f"{self.level}` fetches again"
+                f"{self.level} --refresh` fetches again"
             ) from None
 
         return self.carried(path, samples).with_columns(

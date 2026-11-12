@@ -31,15 +31,23 @@ The switch `stepped` lays its samples out across.
 """
 
 
-def test_a_processing_change_touches_only_its_level(stepped: Stepped):
+class Drawn:
     """
-    Asserts that a Level 2 switch leaves the Level 3 samples out.
+    Draws each pass the times `counts` gives it in every resample.
     """
-    samples = stepped().vstack(stepped(level=Level.L3))
 
-    assert set(
-        DataFrame(SWITCH.jumps(PipelineConfig(), samples))["level"]
-    ) == {Level.L2}
+    def __init__(self, counts: list[int]):
+        """
+        Holds the times each pass is drawn.
+        """
+        self.counts = counts
+
+    def multinomial(self, n: int, pvals: list[float], size: int) -> array:
+        """
+        Draws each pass the times `counts` gives it in each of `size`
+        resamples, whatever `n` and `pvals` give.
+        """
+        return array([self.counts] * size)
 
 
 @mark.parametrize(
@@ -78,30 +86,18 @@ def test_a_jump_measures_the_step_across_the_switch(jump: float, stepped: Steppe
     assert rows["jump"].to_list() == approx([jump] * 3, abs=0.01)
     assert (rows["low"] < jump).all() and (rows["high"] > jump).all()
     assert set(rows["days"]) == {PipelineConfig().jump_cycles * Orbit.REPEAT.days}
+    assert set(zip(rows["before"], rows["after"], strict=True)) == {(42, 42)}
 
 
-def test_a_sensor_change_touches_only_its_gauges(stepped: Stepped):
+def test_a_processing_change_touches_only_its_level(stepped: Stepped):
     """
-    Asserts that a sensor change at one gauge measures that gauge alone, at
-    every level, with no row across the gauges.
+    Asserts that a Level 2 switch leaves the Level 3 samples out.
     """
-    change = Change(
-        days     = SWITCH.days,
-        kind     = Kind.SENSOR,
-        name     = "Radar replaced",
-        stations = (STEPPED[0],)
-    )
     samples = stepped().vstack(stepped(level=Level.L3))
 
-    assert (
-        DataFrame(change.jumps(PipelineConfig(), samples))
-        .select(KEY, "level")
-        .sort("level")
-        .rows()
-    ) == [
-        (STEPPED[0], Level.L2),
-        (STEPPED[0], Level.L3)
-    ]
+    assert set(
+        DataFrame(SWITCH.jumps(PipelineConfig(), samples))["level"]
+    ) == {Level.L2}
 
 
 @mark.parametrize(
@@ -131,6 +127,30 @@ def test_a_side_too_thin_measures_no_jump(
     repeat after the switch holding ten.
     """
     assert SWITCH.jumps(config, stepped().filter(kept)) == []
+
+
+def test_a_sensor_change_touches_only_its_gauges(stepped: Stepped):
+    """
+    Asserts that a sensor change at one gauge measures that gauge alone, at
+    every level, with no row across the gauges.
+    """
+    change = Change(
+        days     = SWITCH.days,
+        kind     = Kind.SENSOR,
+        name     = "Radar replaced",
+        stations = (STEPPED[0],)
+    )
+    samples = stepped().vstack(stepped(level=Level.L3))
+
+    assert (
+        DataFrame(change.jumps(PipelineConfig(), samples))
+        .select(KEY, "level")
+        .sort("level")
+        .rows()
+    ) == [
+        (STEPPED[0], Level.L2),
+        (STEPPED[0], Level.L3)
+    ]
 
 
 def test_a_window_shortens_to_the_repeats_the_shorter_side_spans(stepped: Stepped):
@@ -178,19 +198,33 @@ def test_a_resample_drawing_every_pass_once_takes_the_plain_median(
         }
     )
 
-    class Once:
-        """
-        Draws every pass exactly once in each resample.
-        """
+    assert resampled(2, Drawn([1] * len(differences)), side).tolist() == approx(
+        [median] * 2
+    )
 
-        def multinomial(self, n: int, pvals: list[float], size: int) -> array:
-            """
-            Draws each of the `n` passes once in each of `size` resamples,
-            whatever `pvals` gives each.
-            """
-            return array([[1] * n] * size)
 
-    assert resampled(2, Once(), side).tolist() == approx([median] * 2)
+@mark.parametrize(
+    ("counts", "median"),
+    [
+        param([1, 1], 0.25, id="each pass once"),
+        param([2, 0], 0.15, id="first pass twice")
+    ]
+)
+def test_a_resample_draws_each_pass_whole(counts: list[int], median: float):
+    """
+    Asserts that a resample weighs every sample of a pass by the times the
+    pass is drawn, so drawing the first of two passes twice takes the median
+    of its own samples alone.
+    """
+    side = DataFrame(
+        {
+            "cycle_number" : [1] * 4,
+            "difference"   : [0.4, 0.1, 0.3, 0.2],
+            "pass_number"  : [2, 1, 2, 1]
+        }
+    )
+
+    assert resampled(2, Drawn(counts), side).tolist() == approx([median] * 2)
 
 
 def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):

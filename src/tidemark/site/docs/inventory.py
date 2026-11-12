@@ -364,9 +364,13 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
                 {
+                    "raised": lambda: findings().raised(comparison().labels(catalog())),
                     "sensors"  : lambda: findings().changed(
                         comparison().labels(catalog()),
                         True
+                    ),
+                    "switched" : lambda: findings().switched(
+                        comparison().labels(catalog())
                     ),
                     "switches" : lambda: findings().changed(
                         comparison().labels(catalog()),
