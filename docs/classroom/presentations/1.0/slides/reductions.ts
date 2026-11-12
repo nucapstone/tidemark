@@ -24,22 +24,29 @@ export interface State {
 }
 
 /**
+ * The coast distance `tidemark run` takes by default, which the talk narrows
+ * pass 520's samples at from its third beat on.
+ */
+const { coast } = NARRATED.defaults
+
+/**
  * The settings each beat reduces pass 520's samples with.
  */
-const PLAN = [
+const PLAN: readonly State['step'][] = [
   { coast: 0, radius: 10_000, reduction: 'median' },
   { coast: 0, radius: 5000, reduction: 'median' },
-  { coast: 1000, radius: 5000, reduction: 'median' },
-  { coast: 1000, radius: 5000, reduction: 'median' },
-  { coast: 1000, radius: 5000, reduction: 'clipped' },
-  { coast: 1000, radius: 5000, reduction: 'clipped' }
-] as const satisfies readonly State['step'][]
+  { coast, radius: 5000, reduction: 'median' },
+  { coast, radius: 5000, reduction: 'median' },
+  { coast, radius: 5000, reduction: 'clipped' },
+  { coast, radius: 5000, reduction: 'clipped' }
+]
 
 /**
  * Each beat's reduction, as `NARRATED.reductionOf` holds it for the beat's
  * settings, and the moment each sample a beat takes away goes: as the closing
- * reach ring passes it, as a front runs out from the gauge for the shore's
- * kilometer, or in turn from the median's far tails, all on one even ease.
+ * reach ring passes it, as a front runs out from the gauge over the samples
+ * the coast and surface conditions leave out, or in turn from the median's
+ * far tails, all on one even ease.
  */
 export function states(): State[] {
   const made = PLAN.map(step => {

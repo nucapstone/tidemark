@@ -65,8 +65,7 @@ class Example(BaseModel, extra="forbid"):
     """
     The gauge, the cycle, and the number of the pass the presentation under
     `docs/classroom/presentations/1.0/` narrates, which `docs:render` writes
-    on its own as `talk.json`, its distance to the coast read from the Level
-    2 file's `distance_to_coast` as the presentation measured it.
+    on its own as `talk.json`.
     """
 
     samples: ExampleFrame
@@ -190,13 +189,11 @@ class Example(BaseModel, extra="forbid"):
     ) -> dict[str, object]:
         """
         Gathers the samples the example holds at the gauge keyed `station`
-        the way the methods page's widget reads them, as `drawn` reads
-        them, leaving out each one the surface map classifies as land,
-        which the widget never draws. The pass is the one `TALK` names where
-        `pinned` is set, each sample's distance to the coast then read from
-        the Level 2 file's `distance_to_coast` in place of the distance to
-        the OpenStreetMap coastline, and the gauge's other pass otherwise,
-        unless `TALK` names the gauge's only pass.
+        the way the methods page's widget reads them, as `drawn` reads them,
+        leaving out each one the surface map classifies as land, which the
+        widget never draws. The pass is the one `TALK` names where `pinned`
+        is set, and the gauge's other pass otherwise, unless `TALK` names
+        the gauge's only pass.
 
         Each sample sits east and north of the gauge in meters, measured
         along and across true north as `Position.track_offsets` splits the
@@ -263,9 +260,7 @@ class Example(BaseModel, extra="forbid"):
             },
 
             "samples": {
-                "coast"    : kept[
-                    "distance_to_coast" if pinned else "coastline_distance"
-                ].round(1).to_list(),
+                "coast"    : kept["coastline_distance"].round(1).to_list(),
                 "cross"    : kept["cross_track_distance"].round(1).to_list(),
                 "distance" : kept["distance"].round(1).to_list(),
                 "east"     : east.round(1).tolist(),

@@ -98,10 +98,10 @@ def test_a_copy_keeps_the_pass_nearest_the_median_of_the_gauges_heights(
 
 
 @mark.parametrize(
-    ("pinned", "drawn", "count", "coast"),
+    ("pinned", "drawn", "count"),
     [
-        (False, (29, 215), 5, 10_000.0),
-        (True, (11, 520), PipelineConfig().min_samples - 1, 4000.0)
+        (False, (29, 215), 5),
+        (True, (11, 520), PipelineConfig().min_samples - 1)
     ],
     ids = ["gauge", "talk"]
 )
@@ -110,21 +110,20 @@ def test_a_copy_keeps_the_talks_pass_beside_the_median_and_the_document_reads_ea
     catalog : Catalog,
     pinned  : bool,
     drawn   : tuple[int, int],
-    count   : int,
-    coast   : float
+    count   : int
 ):
     """
-    Asserts that a copy keeps the pass `Example.TALK` names beside the
-    pass nearest the median at its gauge, though it holds too few samples
-    to give a height and lies far off that median, and that the document
-    reads the pinned pass alone where asked, its distance to the coast the
-    Level 2 file's, and the median pass alone otherwise, its distance to the
-    OpenStreetMap coastline.
+    Asserts that a copy keeps the pass `Example.TALK` names beside the pass
+    nearest the median at its gauge, though it holds too few samples to give
+    a height and lies far off that median, and that the document reads the
+    pinned pass alone where asked and the median pass alone otherwise, each
+    sample's distance to the coast the OpenStreetMap coastline's rather than
+    the Level 2 file's.
     """
     kept(
         Level.L2,
         [
-            one | {"distance_to_coast": 4000.0}
+            one | {"coastline_distance": 4000.0, "distance_to_coast": 9000.0}
             for one in [
                 *passed(-24.0, 214),
                 *passed(-20.0, 215),
@@ -153,7 +152,7 @@ def test_a_copy_keeps_the_talks_pass_beside_the_median_and_the_document_reads_ea
         )
     ) == {(11, 520), (29, 215)}
     assert (document["cycle"], document["number"]) == drawn
-    assert document["samples"]["coast"] == [coast] * count
+    assert document["samples"]["coast"] == [4000.0] * count
 
 
 @mark.usefixtures("data")
