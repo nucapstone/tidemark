@@ -11,16 +11,17 @@ residuals and neighbors figures draw from them.
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, col, concat_str, corr, when
+from polars          import DataFrame, Float64, Int64, List, String, col, concat_str, corr, format, when
 from typing          import Self
 
 from tidemark.analysis.matchup.frames    import HourlyFrame, ResidualFrame, ScreenFrame, TraceFrame
 from tidemark.analysis.matchup.neighbors import Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import Graph
-from tidemark.site.docs.outputs          import Table
+from tidemark.analysis.pipeline.promises import Promises
+from tidemark.site.docs.outputs          import Bullets, Table
 from tidemark.site.identity.logs         import pool
-from tidemark.site.identity.terminal     import Sheet
+from tidemark.site.identity.terminal     import Sheet, Unit
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.series      import Series
@@ -28,6 +29,7 @@ from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.storage.tables     import Tables
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Samples
+from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Subset
 
 
@@ -72,6 +74,22 @@ class Comparison(Tables):
         }
 
         return self.tabled(notes)
+
+    @property
+    def paired(self) -> DataFrame:
+        """
+        Gathers, for each gauge the traces hold, the pass number of every
+        pass paired there, each once and in order, and how many of its
+        passes the screen keeps.
+        """
+        return self.traces.group_by(KEY).agg(
+            kept = (
+                col("screened").not_()
+                               .sum()
+                               .cast(Int64)
+            ),
+            pass_numbers = col("pass_number").unique().sort()
+        )
 
     @property
     def traced(self) -> dict[str, object]:
@@ -175,6 +193,42 @@ class Comparison(Tables):
         )
 
         return {"gauges": gauges, "window": PipelineConfig().window_minutes}
+
+    def gapped(self, catalog: Catalog, schedule: Schedule) -> str:
+        """
+        Writes the list the page sets out of each place no swath covers and
+        no pass pairs at, from south to north.
+
+        Args:
+            catalog  : The station catalog naming each gauge.
+            schedule : The pass schedule counting the passes whose swath
+                       covers each gauge.
+        """
+        return str(
+            Bullets(
+                items = (
+                    catalog.listed.join(schedule.uncovered, how="semi", on=KEY)
+                           .join(self.paired, how="anti", on=KEY)
+                           .sort("latitude", maintain_order=True)
+                )["listed"]
+                .to_list()
+            )
+        )
+
+    def most(self, catalog: Catalog) -> str:
+        """
+        Writes the sentence and the list the page sets out of the places
+        paired on the most pass numbers, the sentence counting those pass
+        numbers.
+        """
+        placed = self.placed(catalog)
+        many   = col("pass_numbers").list.len()
+        most   = placed.select(many.max()).item()
+
+        return (
+            f"Each gauge below pairs on {most} pass numbers, the most of any:\n\n"
+            f"{Bullets(items=placed.filter(many == most)['listed'].to_list())}"
+        )
 
     def named(self, catalog: Catalog) -> DataFrame:
         """
@@ -296,6 +350,69 @@ class Comparison(Tables):
         nothing.
         """
         return reads((*Samples.over(config=config).fetches, Subset.over(config=config)))
+
+    def placed(self, catalog: Catalog) -> DataFrame:
+        """
+        Sets each gauge the traces hold beside its place as `Catalog.listed`
+        names it, ordered by name.
+        """
+        return self.paired.join(catalog.listed, on=KEY).sort("name", KEY)
+
+    def reached(self, catalog: Catalog, schedule: Schedule) -> str:
+        """
+        Writes the sentence and the list the page sets out of each place
+        no swath covers where passes still pair, from south to north, each
+        beside the pass numbers paired there and the passes the screen
+        keeps.
+
+        Args:
+            catalog  : The station catalog naming each gauge.
+            schedule : The pass schedule counting the passes whose swath
+                       covers each gauge.
+        """
+        places = (
+            self.placed(catalog)
+                .join(schedule.uncovered, how="semi", on=KEY)
+                .with_columns(col("pass_numbers").cast(List(String)))
+                .sort("latitude", maintain_order=True)
+        )
+        radius = PipelineConfig().radius_m / 1000
+        lines  = [
+            f"{place['listed']}, on passes {Promises.listed(place['pass_numbers'])}, "
+            f"{Unit.PASS.amount(place['kept'])} the screen keeps"
+            for place in places.to_dicts()
+        ]
+
+        return (
+            f"Heights within {radius:g} km of each gauge below still pair with its "
+            f"level, though no swath covers it:\n\n{Bullets(items=lines)}"
+        )
+
+    def single(self, catalog: Catalog) -> str:
+        """
+        Writes the sentence and the list the page sets out of each place
+        paired on one pass number alone, each beside that pass, in the order
+        of its number, or the sentence stating no place is.
+        """
+        alone  = col("pass_numbers").list.first()
+        places = self.placed(catalog).filter(col("pass_numbers").list.len() == 1)
+
+        if places.is_empty():
+            return (
+                "The comparison pairs each gauge it holds on two or more pass numbers, "
+                "so no gauge rests on one pass number alone."
+            )
+
+        return "Each gauge below pairs on one pass number alone:\n\n" + str(
+            Bullets(
+                items = (
+                    places.sort(alone, "name")
+                          .select(format("{}, on pass {}", "listed", alone))
+                          .to_series()
+                          .to_list()
+                )
+            )
+        )
 
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """

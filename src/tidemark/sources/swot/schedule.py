@@ -5,8 +5,8 @@ of every cycle to every look due at each gauge. `Schedule` reads those
 files back and computes them again from the passes `tidemark fetch swot`
 kept, which is what `tidemark schedule` and the `data:schedule` task run.
 `docs:render` writes what the site's schedule page draws from them, the half
-swaths `Schedule.swaths` outlines among them, and the lists the Findings
-page on coverage sets out.
+swaths `Schedule.swaths` outlines among them, and the sentence counting the
+looks held that the Findings page on coverage sets out.
 """
 
 from numpy               import ndarray, radians
@@ -15,7 +15,6 @@ from polars              import (
     Series,
     col,
     concat_list,
-    concat_str,
     format,
     lit,
     when
@@ -25,11 +24,11 @@ from typing import Self
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import PipelineConfig, Variant
 from tidemark.analysis.pipeline.graph  import Graph
-from tidemark.site.docs.outputs        import Bullets, Table
+from tidemark.site.docs.outputs        import Table
 from tidemark.site.identity.logs       import pool
 from tidemark.site.identity.terminal   import Sheet, Unit
 from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY, StationSchema
+from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.storage.tables   import Tables
 from tidemark.sources.swot.frames      import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
 from tidemark.sources.swot.origins     import Origins
@@ -199,6 +198,13 @@ class Schedule(Tables):
             ).partition_by("pass_number", maintain_order=True)
         ]
 
+    @property
+    def uncovered(self) -> DataFrame:
+        """
+        Narrows the counts to the key of each gauge no swath covers.
+        """
+        return self.counts.filter(col("passes") == 0).select(KEY)
+
     @classmethod
     def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
         """
@@ -223,56 +229,16 @@ class Schedule(Tables):
 
         return super().computed(graph, overrides)
 
-    def gapped(self, catalog: Catalog) -> str:
-        """
-        Writes the list the page sets out of each place no pass covers, from
-        south to north.
-        """
-        return str(
-            Bullets(
-                items = self.named(catalog).filter(
-                    col("pass_numbers").list.len() == 0
-                ).sort("latitude", maintain_order=True)["listed"].to_list()
-            )
-        )
-
-    def most(self, catalog: Catalog) -> str:
-        """
-        Writes the sentence and the list the page sets out of the places the
-        most pass numbers cover, the sentence counting those pass numbers.
-        """
-        most   = self.counts["pass_numbers"].list.len().max()
-        places = self.named(catalog).filter(col("pass_numbers").list.len() == most)
-
-        return (
-            "Every other gauge a pass covers is seen by two or more pass "
-            f"numbers, and each gauge below by {most}, the most of any:\n\n"
-            f"{Bullets(items=places['listed'].to_list())}"
-        )
-
     def named(self, catalog: Catalog) -> DataFrame:
         """
-        Pairs each gauge the counts hold with the name the catalog gives it,
-        its latitude, and the way a list on the page names it, which marks
-        an anchor as one.
+        Pairs each gauge the counts hold with its name, its latitude, and
+        the way a list on the page names it, as `Catalog.listed` gives them.
 
         Returns:
             The counts beside each gauge's name, latitude, and listing,
             ordered by name.
         """
-        return self.counts.join(
-            catalog.stations.select(
-                KEY,
-                "latitude",
-                "name",
-                listed = concat_str(
-                    "name",
-                    when(StationSchema.anchored()).then(lit(", an anchor")),
-                    ignore_nulls = True
-                )
-            ),
-            on = KEY
-        ).sort("name", KEY)
+        return self.counts.join(catalog.listed, on=KEY).sort("name", KEY)
 
     @staticmethod
     def parts(config: PipelineConfig | None = None) -> Subset:
@@ -332,24 +298,6 @@ class Schedule(Tables):
                         ).iter_rows()
                     )
                 ]
-            )
-        )
-
-    def single(self, catalog: Catalog) -> str:
-        """
-        Writes the list the page sets out of each place one pass number
-        alone covers, each beside that pass, in the order of its number.
-        """
-        alone = col("pass_numbers").list.first()
-
-        return str(
-            Bullets(
-                items = self.named(catalog).filter("single_pass_number").sort(
-                    alone,
-                    "name"
-                ).select(
-                    format("{}, on pass {}", "listed", alone)
-                ).to_series().to_list()
             )
         )
 

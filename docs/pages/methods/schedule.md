@@ -124,7 +124,7 @@ The error the gauges on one pass share takes a shape across the swath, an offset
 
 ## Across the Network
 
-[Passes Over the Network](../findings/coverage.md) lists the gauges one pass number alone covers beside those the most pass numbers cover, the looks the fetched passes hold against those due, and the Kennebec gauges no pass covers, each written by [`mise run docs:render`](../reproduce/tasks.md#docs) from the schedule this page sets out.
+[Passes Over the Network](../findings/coverage.md) lists the pass numbers the comparison pairs at each gauge, the looks the fetched passes hold against those due, and the Kennebec gauges no swath covers, each written by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
 ## The Tables It Ships
 

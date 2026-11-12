@@ -1,31 +1,28 @@
 # Passes Over the Network
 
-A gauge is compared against the Surface Water and Ocean Topography (SWOT) satellite only on the passes whose swath covers it, and [The Pass Schedule](../methods/schedule.md) sets out how those passes decide how often and how well each gauge is compared. The lists below hold the gauges and passes of the schedule the package ships, which [`mise run docs:render`](../reproduce/tasks.md#docs) writes here and [`mise run data:schedule`](../reproduce/tasks.md#data) computes again from the passes a fresh clone fetches.
+A gauge is compared against the Surface Water and Ocean Topography (SWOT) satellite on each pass whose heights within 5 km of the gauge pair with its level, and [The Pass Schedule](../methods/schedule.md) sets out the passes whose swath covers each gauge and the looks due there. The lists below hold the pass numbers the shipped comparison pairs at each gauge and the looks of the shipped schedule, which [`mise run docs:render`](../reproduce/tasks.md#docs) writes here and [`mise run data:compare`](../reproduce/tasks.md#data) and [`mise run data:schedule`](../reproduce/tasks.md#data) compute again from the passes and the series a fresh clone fetches.
 
 ## Pass Numbers per Gauge
 
-We found the gauges below that one pass number alone covers, each place on a line of its own, so two sensors at one place share a line, and [One Pass Number Alone](../methods/schedule.md#one-pass-number-alone) sets out why the schedule flags each:
+We counted the pass numbers the comparison pairs at each gauge, each place on a line of its own, so two sensors at one place share a line, and [One Pass Number Alone](../methods/schedule.md#one-pass-number-alone) sets out why a gauge seen on one pass number alone is flagged. A pass pairs at a gauge wherever enough of its heights lie within 5 km of the gauge, which holds at some gauges in the gap beneath the satellite as well.
 
-<!-- tidemark-schedule-single -->
+<!-- tidemark-paired-single -->
 
-- Stonington Harbor, ME, on pass 7
-- Verona Bridge, Bucksport, ME, on pass 7
-- Machias, ME, on pass 285
-- Department of Marine Resources, Boothbay Harbor, ME, on pass 313
-- Cutler Farris Wharf, an anchor, on pass 520
+The comparison pairs each gauge it holds on two or more pass numbers, so no gauge rests on one pass number alone.
 
-<!-- /tidemark-schedule-single -->
+<!-- /tidemark-paired-single -->
 
-<!-- tidemark-schedule-most -->
+<!-- tidemark-paired-most -->
 
-Every other gauge a pass covers is seen by two or more pass numbers, and each gauge below by 4, the most of any:
+Each gauge below pairs on 4 pass numbers, the most of any:
 
 - Apprenticeshop, Rockland, ME
+- Jordan's Pier, Milbridge, ME
 - Lindsey Brook, Rockland, Maine
 - Port Clyde, St. George, ME
 - Rockland Public Landing, Rockland, ME
 
-<!-- /tidemark-schedule-most -->
+<!-- /tidemark-paired-most -->
 
 ## Looks Held
 
@@ -39,18 +36,27 @@ Of the 3,309 looks due at the gauges, which count two sensors at one place apart
 
 ## The Kennebec Gap
 
-No pass covers the gauges below, all of them on the Kennebec, listed from its mouth up the river:
+No swath covers the gauges below and no pass pairs at them, all of them on the Kennebec, listed from its mouth up the river:
 
-<!-- tidemark-schedule-gapped -->
+<!-- tidemark-paired-gapped -->
 
-- Fort Popham, Phippsburg, ME
 - Back River Bridge, Arrowsic, ME
-- Maine Maritime Museum, Bath, Maine
 - Bowdoinham, ME
 - Kennebec River at Gardiner, ME, an anchor
 - Kennebec River at Hallowell, ME, an anchor
 - Kennebec River at Calumet Bridge at Augusta, ME, an anchor
 
-<!-- /tidemark-schedule-gapped -->
+<!-- /tidemark-paired-gapped -->
 
-The nadir tracks of passes 313 and 548 both run within 10 km of every one of them, so each gauge falls in [the gap beneath the satellite](../methods/schedule.md#distance-across-the-swath) on both passes, while every other pass leaves them more than 80 km away. The inner edge of pass 548's swath still leaves heights within 5 km of Fort Popham and a few within 5 km of Back River Bridge, whereas the gauges further up the river have none.
+The nadir tracks of passes 313 and 548 both run within 10 km of every gauge on the Kennebec, so each falls in [the gap beneath the satellite](../methods/schedule.md#distance-across-the-swath) on both passes, while every other pass leaves them more than 80 km away.
+
+<!-- tidemark-paired-reached -->
+
+Heights within 5 km of each gauge below still pair with its level, though no swath covers it:
+
+- Fort Popham, Phippsburg, ME, on passes 313 and 548, 23 passes the screen keeps
+- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, 81 passes the screen keeps
+
+<!-- /tidemark-paired-reached -->
+
+Each gauge whose passes pair there stands in the tables of [Statistics and Biases](statistics.md).

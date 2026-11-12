@@ -15,8 +15,8 @@ from importlib.resources import files
 from more_itertools      import partition
 from operator            import attrgetter, call
 from pathlib             import Path
-from polars              import Decimal, String, col, concat_str, format as formatted, from_dicts, read_parquet
-from polars              import selectors, struct, when
+from polars              import DataFrame, Decimal, String, col, concat_str, format as formatted, from_dicts, lit
+from polars              import read_parquet, selectors, struct, when
 from pydantic            import BaseModel, ValidationError
 from re     import sub
 from typing import Self
@@ -99,6 +99,23 @@ class Catalog(BaseModel, extra="forbid"):
                     rest  = ("station", note)
                 )
             ]
+        )
+
+    @property
+    def listed(self) -> DataFrame:
+        """
+        Names each gauge the way a list on a page names it, marking an
+        anchor as one, beside its name and its latitude.
+        """
+        return self.stations.select(
+            KEY,
+            "latitude",
+            "name",
+            listed = concat_str(
+                "name",
+                when(StationSchema.anchored()).then(lit(", an anchor")),
+                ignore_nulls = True
+            )
         )
 
     @property
