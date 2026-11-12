@@ -14,6 +14,11 @@ describe('the spreads `tidemark measure` ships', () => {
       .toBe(true)
   })
 
+  it('names a product of a level it does not know by its key, leaving the correction general', () => {
+    expect(spreads.productsIn([{ file: 'Unsmoothed', level: 'l9' }]))
+      .toStrictEqual([{ correction: 'correction', key: 'l9 Unsmoothed', label: 'l9 Unsmoothed' }])
+  })
+
   it('orders each condition’s bins from their lowest edge, each beside both series', () => {
     const bins = spreads.binsOf('l3 Unsmoothed', 'cross_track')
     expect(bins[0]!.bin).toMatch(/^\[-inf, /u)

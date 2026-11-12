@@ -86,6 +86,8 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Brook Against the Harbor', draw: 'brook'  }
   ],
 
+  [sectionPage('findings', 'jumps')]: [{ after: 'The Jump at Each Change', draw: 'jumps' }],
+
   [sectionPage('methods', 'graph')]: [
     { after: 'Declaring a Step',    draw: 'graph'    },
     { after: "Each Step's Key",     draw: 'recompute' },

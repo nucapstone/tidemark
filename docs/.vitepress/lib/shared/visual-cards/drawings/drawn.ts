@@ -28,6 +28,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'filter'          : findings.filter,
   'first-soundings' : soundings,
   'inputs'          : inputs,
+  'jumps'           : findings.jumps,
   'keyed'           : keyed,
   'kit'             : walk,
   'lattice'         : lattice,

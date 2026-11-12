@@ -99,3 +99,13 @@ describe('the band each pass of the brook takes', () => {
     expect(widget.text()).toContain(`${trace.time.slice(0, 10)} · SWOT less gauge`)
   })
 })
+
+describe('the brook in a narrow column', () => {
+  test('names the day and SWOT less the gauge alone for the pass a press holds', async () => {
+    const resize = resizing()
+    const widget = mount(BrookAgainstHarbor)
+    await resize(358)
+    await widget.findAll('[data-part=pass]')[0]!.trigger('click')
+    expect(widget.text()).toContain(`${crossedAt(HOURLY)[0]!.trace.time.slice(0, 10)} · SWOT less gauge`)
+  })
+})

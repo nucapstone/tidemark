@@ -8,6 +8,12 @@ import { defineAsyncComponent } from 'vue'
 export const BrookAgainstHarbor = defineAsyncComponent(async () =>
   (await import('../neighbors/brook.tsx')).BrookAgainstHarbor)
 /**
+ * The findings figure of the jump across each known change, loaded apart from
+ * the page holding it, since it carries every jump `tidemark measure` ships.
+ */
+export const ChangeJumps = defineAsyncComponent(async () =>
+  (await import('../findings/jumps.tsx')).ChangeJumps)
+/**
  * The findings figure of one pass across the gauges, loaded apart from the
  * page holding it, since it carries every pass at every gauge.
  */

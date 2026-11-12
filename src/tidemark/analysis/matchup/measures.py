@@ -22,7 +22,7 @@ from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
-from tidemark.sources.swot.frames      import CRUST, GOOD
+from tidemark.sources.swot.frames      import CRUST, GOOD, Temporality
 from tidemark.sources.swot.samples     import Samples
 
 CENTERED = col("difference") - (
@@ -95,7 +95,7 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return paired.with_columns(
             difference = CENTERED.cast(Float32)
-        ).drop("above", "time")
+        ).drop("above")
 
     @property
     def summaries(self) -> tuple[DataFrame, DataFrame] | None:
@@ -128,7 +128,7 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             frame.filter(col("band").is_in(GOOD))
             .with_columns(difference=CENTERED)
             .select(
-                col("level", "file", "baseline", KEY).cast(Categorical),
+                col("level", "file", "baseline", "temporality", KEY).cast(Categorical),
                 "corrected",
                 "cycle_number",
                 "pass_number",
@@ -136,7 +136,8 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "cross_track",
                 "coast",
                 col("nearest_minutes").cast(Float32),
-                "waves"
+                "waves",
+                "time"
             )
         )
 
@@ -292,6 +293,11 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
     the Level 2 Expert `load_tide_fes`, taking out `calibration` unless
     `corrected`, as the DUACS Level 3 handbook sets each term out (§6.1),
     where the solid Earth and pole tides are already out.
+
+    Each sample's processing baseline is the `crid` of a Level 2 pass and
+    the `product_version` of a Level 3 one, and its temporality is read
+    from the `crid` through `Temporality.processed` on Level 2 and from the
+    part's own `temporality` on Level 3.
     """
     match level:
         case Level.L2:
@@ -301,6 +307,7 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
                 col(height) - col("mean_sea_surface_cnescls")
             ) + (col("height_cor_xover") if corrected else lit(0))
             band, baseline = col(height.band), col("crid")
+            temporality    = Temporality.processed(baseline)
         case Level.L3:
             above = (
                 col("ssha_unfiltered")
@@ -311,6 +318,7 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
                 - (lit(0) if corrected else col("calibration"))
             )
             band, baseline = col("quality_flag"), col("product_version")
+            temporality    = col("temporality")
 
     return [
         "level", "file",
@@ -321,5 +329,6 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
         (col("cross_track_distance").abs() / 1000).cast(Float32).alias("cross_track"),
         col("coastline_distance").cast(Float32).alias("coast"),
         col("swh_karin").cast(Float32).alias("waves"),
-        baseline.alias("baseline")
+        baseline.alias("baseline"),
+        temporality.alias("temporality")
     ]

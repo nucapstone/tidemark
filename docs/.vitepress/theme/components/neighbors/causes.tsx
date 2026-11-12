@@ -3,8 +3,9 @@ import * as svg    from '@tidemark/kit/drawing'
 import { type Ref, type VNode, defineComponent, onMounted, ref } from 'vue'
 
 import { HOURLY, HOURLY_SIDE, SIDES, type Side } from '../../../lib/shared/neighbors/neighbors.ts'
-import { LOOK, figureOf, footOf, sketched } from '../../shared/drawn.tsx'
-import { GLIDE, type Figure, cardOf, cm, correlationOf, litAt, paintOf, pressOf, sidesTable, swatched, useFigure } from './parts.tsx'
+import { LOOK, sketched }           from '../../shared/drawn.tsx'
+import { GLIDE, type Figure, cardOf, figureOf, footOf, litAt, pressOf, useFigure } from '../../shared/cards.tsx'
+import { cm, correlationOf, paintOf, sidesTable, swatched } from './parts.tsx'
 
 /**
  * The diamond the gauge's level above SWOT takes on each bar.
