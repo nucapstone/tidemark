@@ -14,6 +14,11 @@ const TRUSTED = GAUGES.filter(gauge => gauge.anchor).filter(gauge => !gauge.unce
  */
 const latitudeOf = (station: string): number => STATIONS.find(each => each.station === station)!.latitude
 
+/**
+ * Rounds a length in centimeters to its tenth.
+ */
+const tenths = (value: number): number => Math.round(value * 10) / 10
+
 describe('the traces `tidemark compare` ships', () => {
   it('reads one trace for each value of every column, in centimeters', () => {
     expect(found.TRACES).toHaveLength(shipped.passes.station.length)
@@ -113,5 +118,13 @@ describe('the words the figures set', () => {
     const { heights, level, residual } = found.standsOf(trace)
     expect([heights[4] - level, residual * 10])
       .toStrictEqual([expect.closeTo(residual, 9), expect.closeTo(Math.round(trace.residual * 10), 9)])
+  })
+
+  it.for(found.TRACES.slice(0, 40))('stands the pass at $station on the ellipsoid, '
+                                  + 'then the frame, then the geoid taken out', trace => {
+    const [ellipsoid, frame, geoid] = [tenths(trace.ellipsoid), tenths(trace.frame), tenths(-trace.geoid)]
+    expect(found.standsOf(trace).heights.slice(0, 3)).toStrictEqual(
+      [ellipsoid, ellipsoid + frame, ellipsoid + frame + geoid].map(value => expect.closeTo(value, 9))
+    )
   })
 })

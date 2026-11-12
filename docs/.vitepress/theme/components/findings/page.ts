@@ -15,6 +15,15 @@ export const STATION = ref(found.OPENS_AT)
 export const PASS = ref(found.OPENS.key)
 
 /**
+ * Moves the pass, where the gauge `station` does not hold it, to the
+ * gauge's middle pass, the one its trace falls back on.
+ */
+function follow(station: string): void {
+  PASS.value = found.keyOf(gauges.traceAt(gauges.tracedOf(station), PASS.value))
+}
+watch(STATION, follow, { flush: 'sync' })
+
+/**
  * Whether the page stands on the gauge and the pass it opens on.
  */
 export const HOMED = computed(() => STATION.value === found.OPENS_AT && PASS.value === found.OPENS.key)
@@ -47,8 +56,9 @@ export function useAddress(): void {
     const asked = new URLSearchParams(location.search)
     const gauge = asked.get('gauge')
     const named = asked.get('pass')?.replace('-', '/')
-    if (gauge && gauges.TRACED.some(one => one.station === gauge)) STATION.value = gauge
     if (named && found.CROSSINGS.some(one => one.key === named)) PASS.value = named
+    if (gauge && gauges.TRACED.some(one => one.station === gauge)) STATION.value = gauge
+    follow(STATION.value)
   })
   watch([STATION, PASS], ([gauge, key]) => {
     const url = new URL(location.href)

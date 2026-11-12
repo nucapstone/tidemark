@@ -54,19 +54,6 @@ describe('the page filter opening', () => {
     expect(document.activeElement).toBe(widget.get('[data-filter=key] button').element)
   })
 
-  test('moves the focus into the card only once its motion ends', async () => {
-    const ended = Promise.withResolvers<void>()
-    const motion = { finished: ended.promise } as unknown as Animation
-    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([motion])
-    const widget = mounted()
-    await opening(widget)
-    const dialog = widget.get('[role=dialog]').element
-    expect(document.activeElement).not.toBe(dialog)
-    ended.resolve()
-    await flushPromises()
-    expect(document.activeElement).toBe(dialog)
-  })
-
   test('opens at once under reduced motion', async () => {
     await asking('reduce')
     const widget = mounted()
@@ -90,6 +77,38 @@ describe('the page filter opening', () => {
   })
 })
 
+describe('the page filter motion', () => {
+  test('moves the focus into the card only once its motion ends', async () => {
+    const ended = Promise.withResolvers<void>()
+    const motion = { finished: ended.promise } as unknown as Animation
+    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([motion])
+    const widget = mounted()
+    await opening(widget)
+    const dialog = widget.get('[role=dialog]').element
+    expect(document.activeElement).not.toBe(dialog)
+    ended.resolve()
+    await flushPromises()
+    expect(document.activeElement).toBe(dialog)
+  })
+
+  test('keeps the focus on the key where a close lands mid-open and settles first', async () => {
+    const [opened, closed] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    vi.spyOn(HTMLElement.prototype, 'getAnimations')
+      .mockReturnValueOnce([{ finished: opened.promise } as unknown as Animation])
+      .mockReturnValueOnce([{ finished: closed.promise } as unknown as Animation])
+    const widget = mounted()
+    await opening(widget)
+    await widget.get('[aria-label="Close the filters"]').trigger('click')
+    await flushPromises()
+    closed.resolve()
+    await flushPromises()
+    opened.resolve()
+    await flushPromises()
+    expect(openIn(widget)).toBe(false)
+    expect(document.activeElement).toBe(widget.get('[data-filter=key] button').element)
+  })
+})
+
 describe('the page filter picking', () => {
   test('picks the gauge to the east with the arrow key', async () => {
     const widget = mounted()
@@ -104,6 +123,9 @@ describe('the page filter picking', () => {
     expect(STATION.value).toBe(west.station)
   })
 
+})
+
+describe('the page filter calendar', () => {
   test('picks the gauge’s first pass where a press lands at the span strip’s west end', async () => {
     const widget = mounted()
     await opening(widget)
@@ -125,6 +147,19 @@ describe('the page filter picking', () => {
       .toBe(day.attributes('data-day'))
   })
 
+  test('turns the month to the pass the page picks', async () => {
+    const widget = mounted()
+    await opening(widget)
+    const trace  = gauges.tracedOf(STATION.value).passes
+      .find(one => one.time.slice(0, 7) !== found.OPENS.time.slice(0, 7))!
+    PASS.value = found.keyOf(trace)
+    await flushPromises()
+    expect(widget.find(`button[data-day="${found.dayOf(trace)}"][aria-pressed=true]`).exists()).toBe(true)
+  })
+
+})
+
+describe('the page filter reset', () => {
   test('keeps its reset disabled at the pair the page opens on, and resets to it', async () => {
     const widget = mounted()
     expect(resetIn(widget)).toBe('true')

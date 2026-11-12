@@ -2,6 +2,7 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
+import { figure }        from '../../../../lib/shared/common/lengths.ts'
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
 import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
@@ -20,6 +21,13 @@ const readoutOf = (widget: VueWrapper): string[] =>
 const stepsOf = (widget: VueWrapper): string[] =>
   widget.findAll('svg[aria-label^="From the ellipsoid"] text.caps').map(step => step.text())
 
+/**
+ * Reads the change each step down the telescope's panels makes, in its
+ * panel's unit.
+ */
+const valuesOf = (widget: VueWrapper): string[] =>
+  widget.findAll('svg[aria-label^="From the ellipsoid"] text.tabular-nums').map(step => step.text())
+
 describe('where one pass’s number comes from', () => {
   test('reads out the residual, the gauge, and the day and pass on lines of their own', () => {
     const trace = gauges.traceAt(gauges.tracedOf(found.OPENS_AT), found.OPENS.key)
@@ -33,6 +41,18 @@ describe('where one pass’s number comes from', () => {
   test('traces the pass in three panels, from the ellipsoid to the gauge', () => {
     expect(stepsOf(mount(PassTelescope)))
       .toStrictEqual(['Ellipsoid', 'Frame', 'Geoid out', 'Medians', 'Land', 'SWOT', 'Gauge'])
+  })
+
+  test('closes each panel’s steps on the next height, in meters, then in centimeters', () => {
+    const trace = gauges.traceAt(gauges.tracedOf(found.OPENS_AT), found.OPENS.key)
+    const { heights: [ellipsoid, frame, geoid, navd, swot], residual } = found.standsOf(trace)
+    const steps = [
+      [0, ellipsoid, 100], [ellipsoid, frame, 100], [frame, geoid, 100],
+      [geoid, navd, 1], [navd, swot, 1],
+      [0, swot, 1], [swot, residual, 1]
+    ] as const
+    expect(valuesOf(mount(PassTelescope)))
+      .toStrictEqual(steps.map(([from, to, scale]) => figure((to - from) / scale, { signed: true })))
   })
 
   test('moves the readout to the gauge and the pass the page picks', async () => {

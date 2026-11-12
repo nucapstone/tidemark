@@ -135,11 +135,12 @@ export const GaugeGrouped = defineComponent({
           {slots.default?.()}
           {figured.figureOf('gauge', family, [
             figured.head(family, keptReadout(shown)),
-            <div aria-label='Filters every chart below reads'
-              class='grid gap-10 rounded-8 border border-rule bg-raised px-14 py-10' role='group'>
-              <span class='caps text-ink'>Filters · every chart below</span>
+            <div class='grid gap-10'>
               {choice.pills('Group the passes', value => marks.GROUPED[value])}
-              <div class='flex min-h-28 flex-wrap items-center gap-8'>{chips}</div>
+              <div aria-label='The groups every chart keeps' class='flex min-h-28 flex-wrap items-center gap-8'
+                role='group'>
+                {chips}
+              </div>
             </div>,
             figured.cardOf('The gauge and SWOT on NAVD 88', 'cm', levelsChart(shown, width)),
             figured.cardOf('SWOT less the gauge', 'cm', residualsChart(shown, width)),

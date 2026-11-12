@@ -70,11 +70,23 @@ describe('one gauge pass by pass', () => {
     expect(keptIn(widget)).toContain(`Median of ${OPENED.passes.length} passes,`)
   })
 
+})
+
+describe('one gauge’s picked pass', () => {
   test('picks the pass a reader presses, naming it at the pile’s foot', async () => {
     const widget = mount(GaugeGrouped)
     const trace  = OPENED.passes[0]!
     await widget.find(`g[aria-label^="${found.passNamed(trace)}"]`).trigger('click')
     expect(PASS.value).toBe(found.keyOf(trace))
     expect(widget.findAll('.border-t').at(-1)!.text()).toContain(`pass ${trace.pass}`)
+  })
+
+  test('names the pass the page picks at the pile’s foot', async () => {
+    const widget = mount(GaugeGrouped)
+    const trace  = OPENED.passes.at(-1)!
+    PASS.value = found.keyOf(trace)
+    await widget.vm.$nextTick()
+    expect(widget.findAll('.border-t').at(-1)!.text())
+      .toContain(`${found.dayOf(trace)} · pass ${trace.pass}`)
   })
 })
