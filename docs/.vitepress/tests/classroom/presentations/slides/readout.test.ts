@@ -29,4 +29,12 @@ describe('slide 6’s readout', () => {
       expect(shown).toStrictEqual(states().slice(0, 3).map(counted))
     }
   )
+
+  test('names on its third beat the samples out to sea of the coastline', () => {
+    staging()
+    const scene = staged(SLIDES.find(entry => entry.slide.name === 'From a Pass to One Height')!.slide)
+    scene.go(2, true)
+    vi.advanceTimersToNextFrame()
+    expect(scene.svg.querySelector('.tk-small.tk-end')!.textContent).toBe('usable, out to sea of the coastline')
+  })
 })
