@@ -130,7 +130,7 @@ A clear made before this session wrote any handoff file leaves no file to read b
 
 1. Check every row against its live source before acting on it, meaning `gh` for an issue, a pull request, or a check, `git -C` for a `HEAD` or a branch, `ListAgents` for an agent, `CronList` for a timer, `test -e` for a path, and the previous transcript the hooks report from the clear record for anything the file names as said before the clear
 2. Turn each row that cannot be checked into a question for the user rather than acting on it
-3. Start again each timer the file records that `CronList` no longer reports, from the schedule the file records, and relaunch each agent `ListAgents` no longer reports from its brief, a build from its `.cache/build/<N>.json` log, rather than resuming it
+3. Start again each timer the file records that `CronList` no longer reports, from the schedule the file records, and relaunch each agent `ListAgents` no longer reports from its brief, a build from its `.cache/build/<N>.json` log, rather than resuming it, once its brief passes the readiness gate `/build` → Unattended Mode sets, while a builder the file records as STUCK stays parked, per `/build` → Supervising a Queue of Builds
 4. Recreate each row of the task table through `TaskCreate`, with its subject and description, and set its status through `TaskUpdate`, where the session carries those tools
 5. Junk any older `<name>.prev.md` by moving it to a name ending in `.junk` under `/tmp`, never through `rm`, then rename `<name>.md` to `<name>.prev.md`, so the folder keeps one previous generation:
 

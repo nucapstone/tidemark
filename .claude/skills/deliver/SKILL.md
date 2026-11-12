@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Prepare the delivery artifacts for a completed issue, adversarially comparing the implementation against its spec, proving the six-month rule from a fresh clone, drafting the PR body and keeping only the notes no Key Changes bullet can absorb, and presenting the publish recipe (push + `gh pr create`) for explicit approval
+description: Prepare the delivery artifacts for a completed issue, adversarially comparing the implementation against its spec, proving the six-month rule from a fresh clone, drafting the PR body and keeping only the notes no Key Changes bullet can absorb, and running the publish recipe (push + `gh pr create`) once its gate passes
 argument-hint: <issue number, e.g. 12>
 ---
 
@@ -75,7 +75,7 @@ cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
 mise trust && mise install && mise x -- tidemark && mise verify
 ```
 
-The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces. Where the branch adds a fetch task or a figure builder, run that task and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. Once the clone reproduces, rename it by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. This clone runs once, before the push, and never again after the push or the merge.
+The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces, and its `mise verify` waits in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs. Where the branch adds a fetch task or a figure builder, run that task and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. Once the clone reproduces, rename it by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. This clone runs once, before the push, and never again after the push or the merge.
 
 ## Step 4: Choose What the Notes Carry
 
@@ -153,7 +153,7 @@ The lint already covers every local path `.claude/docs/pr-template.md` → The L
 
 ## Step 7: Present the Publish Recipe
 
-Present the draft and the recipe together in one message, the body rendered once as the exact Markdown the scratch file holds and the recipe's commands beneath it. The `--body-file` call carries only the path, so the rendered body is what the user reviews and the recipe is what publishes it. The recipe follows `.claude/docs/git-workflow.md` → Opening the PR. Both `git push` and `gh pr create` are GitHub-mutating, so neither runs without explicit approval per `CLAUDE.md` → Agent Authorization.
+Present the draft and the recipe together in one message, the body rendered once as the exact Markdown the scratch file holds and the recipe's commands beneath it. The `--body-file` call carries only the path, so the rendered body is what the user reviews and the recipe is what publishes it. The recipe follows `.claude/docs/git-workflow.md` → Opening the PR. A push of the issue branch, `gh pr create`, and the body edit the recipe ends on run without a modal per `CLAUDE.md` → Agent Authorization, so the message sets out what is about to publish and the recipe runs in the same turn.
 
 Lead with what the recipe itself does not carry:
 
@@ -161,7 +161,7 @@ Lead with what the recipe itself does not carry:
 2. The Step 3 result, naming the scratch clone and that `mise verify` and the named tasks reproduced every figure
 3. The assignee and the milestone the PR mirrors from the issue, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
-5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through `/commit` before choosing **Push and open the PR**
+5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through a later commit on the branch before the merge
 
 Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the edit writing the ⚓ Files to Review section from the number the create call returns, per `.claude/docs/git-workflow.md` → Opening the PR, which every pull request takes, the weekly bump included:
 
@@ -184,7 +184,7 @@ The title is single-quoted, because it backticks its code tokens and a double-qu
 
 The milestone passes by its title through `--milestone`, which resolves open milestones alone, and the one an open issue carries is always open, because `mise run gha:roll` moves every open issue and pull request into the next milestone before it closes the released one.
 
-Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build under `--no-user` has stopped at its commit by this point, so the session supervising it runs this skill and raises the modal, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees` and report the returned PR URL. Rename every other scratch directory this delivery made the way Step 3 renames its clone. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then run the recipe's commands in order, with no modal, per `CLAUDE.md` → Agent Authorization. A build under `--no-user` has stopped at its commit by this point, so the session supervising it runs this skill, per `/build` → Mode Selection → Unattended Mode. Once the commands return, verify with `gh pr view <N> --json milestone,labels,assignees` and report the returned PR URL. Rename every other scratch directory this delivery made the way Step 3 renames its clone. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
 The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge:
 

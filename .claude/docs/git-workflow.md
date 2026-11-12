@@ -121,7 +121,7 @@ Where the merge carried a consolidation worth naming, the title closes on it aft
 
 ## Opening the PR
 
-Every command below that reaches GitHub waits for explicit approval per `CLAUDE.md` → Agent Authorization, and the branch is pushed only once `mise verify` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
+The push and `gh pr create` below run without a modal per `CLAUDE.md` → Agent Authorization, whereas every other command reaching GitHub waits for approval, and the branch is pushed only once `mise verify` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
 
 1. Confirm the assignee and the milestone the PR mirrors from the issue:
 

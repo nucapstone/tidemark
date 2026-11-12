@@ -36,7 +36,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The one exception is `/build --no-user`, which commits locally without asking once every round is complete, per Agent Authorization below.
 
-**Nothing reaches GitHub without approval.** Every push, PR creation, PR edit, comment, label, release, ruleset, milestone, and `gh api` mutation waits for an explicit go-ahead, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the push, `gh pr create`, and body replacements Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
 **The user merges every pull request.** No agent runs `gh pr merge` unless the user hands it a specific pull request to merge, because a squash onto `main` is the one step in the flow that no later edit walks back, so an approval to commit or to push never extends to it. A delivery ends at a readiness report instead, per `/deliver` → Step 7.
 
@@ -229,21 +229,35 @@ PRs are linked to GitHub issues, and Claude does not propose branches, PRs, or a
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
 1. **Never commit locally without approval.** No agent runs `git commit` for the `tidemark` project, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The one exception is a run the user starts as `/build --no-user`, where `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce.
-2. **Nothing reaches GitHub without approval.** No agent pushes or modifies any GitHub resource (*an issue, a pull request, a review comment, a release, a label, a ruleset, a milestone, a branch, or any other server-side object*) without explicit approval, in either mode, which covers each command and task the table's first row names.
+2. **Nothing reaches GitHub without approval, beyond an issue branch's delivery.** No agent modifies any GitHub resource without explicit approval, in either mode, beyond the rows the table below marks No.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
-| `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
+| `git commit`, `git add`, `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond a body replacement, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `gh pr merge`, a release, a new issue, a push to `main`, a force push | The user's own, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
-| `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
+| `git add` and `git commit` on its own branch inside a `/build --no-user` session, once every round is complete | No |
+| An issue branch's `git push`, its `gh pr create`, a body replaced through `--body-file` | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
-Pushes go out in batches, so approved work accumulates in local commits and reaches the branch as one push per completed body of work, never one push per small commit, because every push to an open PR re-runs the full check suite. An approval of a change is not an approval to push it, so the push waits for its batch or for an explicit go-ahead.
+Pushes go out in batches, one push per completed body of work rather than per small commit, because every push to an open PR re-runs the full check suite.
+
+An edit to `.claude/` that a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
 
 ### The Approval Modal
 
-Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, opening alone in the turn after the message it decides on, in the sequence `/build` → The Approval Modal sets out. A visual decision's board is the one gate that raises no modal, since the session publishes the board as an artifact, gives the user its link and the decisions still open on it in prose, and takes the user's written reply as the pick. Under `/build --no-user` the build takes each lead option itself, except at the publish recipe of `/deliver` and a visual decision's board, which still wait on the user, per `/build` → Mode Selection → Unattended Mode.
+Every gate that waits on the user (*a staged commit plan, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on the published board is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
+
+### The Decisions Queue
+
+A question only the user can decide waits in one queue while the session moves on.
+
+- Append it to `.cache/decisions/pending.md` at the workspace root as one line, `date | worktree | question | recommended | blocks`
+- Ask the queue in one batched modal at the end of a work block, never mid-build
+- Mark *"(Recommended)"* only on an option that stays reversible inside a branch, since an unattended modal may take it
+- Leave a merge, a release, a new issue, and any outward action with no recommended option
+- Park a denied action in the queue and never retry it another way
+- Move to another worktree whenever the current one waits on the user
 
 ### The Handoff File
 
@@ -305,6 +319,8 @@ Tests live under `tests/` and run through `pytest` under the `[tool.pytest]` tab
 
 Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
 
+
+A heavy run, such as `mise verify` or a Vitest run, waits in the foreground or under a `Monitor` and takes no worker count, per `.claude/docs/testing.md` → Heavy Runs.
 ---
 
 ## The Class
