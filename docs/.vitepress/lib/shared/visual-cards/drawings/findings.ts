@@ -10,11 +10,11 @@ import { type Drawing, rule } from '../frame/kit.ts'
 /**
  * One Gauge, Pass by Pass as Portland's residual at every pass along the
  * years, each a point in the hue of the way the satellite flew, under a
- * dashed line at their median, the offset.
+ * dashed line at the median of the passes the screen keeps, the offset.
  */
 export const traced: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const traces = found.tracesAt(found.OPENS_AT)
-  const { mad, median } = found.spreadOf(traces.map(trace => trace.residual))
+  const { mad, median } = found.spreadOf(found.keptOf(traces))
   const times  = traces.map(trace => Date.parse(trace.time))
   const [first, last] = [Math.min(...times), Math.max(...times)]
   const reach  = Math.max(10, 5 * mad)

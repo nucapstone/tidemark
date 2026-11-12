@@ -67,6 +67,10 @@ describe('one pass across the gauges, its readout and its bars', () => {
       .toContain(`of ${crossing.traces.filter(trace => !trace.screened).length} gauges`)
     expect(widget.findAll('details tbody tr').filter(row => row.findAll('td').at(-1)!.text() === 'Set aside'))
       .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
+    const kept  = crossing.traces.filter(trace => !trace.screened)
+    const below = kept.filter(trace => gauges.departureOf(trace) < 0).length
+    expect(widget.find('svg[role=img][aria-label$=" above"]').attributes('aria-label'))
+      .toBe(`${below} gauges below their usual, ${kept.length - below} above`)
   })
 
   test('sorts its gauges from the furthest below their usual to the furthest above', () => {
