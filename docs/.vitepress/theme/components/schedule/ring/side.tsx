@@ -6,7 +6,7 @@ import type { VNode }                 from 'vue'
 import * as network        from '../../../../lib/shared/schedule/network.ts'
 import * as schedule       from '../../../../lib/shared/schedule/schedule.ts'
 import { arrowOf }         from '../common/arrow.tsx'
-import { offered, toneOf } from '../common/places.ts'
+import { offered, toneOf } from '../../../shared/places.ts'
 import type { Held }       from './picked.tsx'
 import type { Reading }    from './reading.ts'
 

@@ -164,6 +164,31 @@ The coastline this page reads is a derivative database under the [Open Database 
 
 <!-- /tidemark-offer -->
 
+### The Example Passes
+
+The package ships the samples of each pass [Reducing a Pass](../methods/heights.md#reducing-a-pass) draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of its gauge, before any condition removes one, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes what the figure reads of each pass to a file of its own, so a reader's browser loads a gauge's pass only once they open it. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+
+<!-- tidemark-example -->
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
+| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
+| `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
+| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
+| `distance` | *The distance in meters of the sample from the gauge* |
+| `distance_to_coast` | *The distance in meters along the surface to the nearest coast the Level 2 file gives, negative on the land side* |
+| `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
+| `latitude` | *Where the sample sits in degrees north* |
+| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
+| `quality` | *The quality band of the height* |
+| `sample_uncertainty` | *The one-sigma random error in meters the product states* |
+| `time` | *The instant the sample was measured at, in UTC* |
+
+<!-- /tidemark-example -->
+
 ## Level 3's Differences
 
 AVISO builds its Level 3 product from the same Level 2 low rate product, applying the corrections to one sea surface height anomaly, calibrating each pass against the nadir altimeters, and reducing each pixel's flags to a single value, so a Level 3 row of the samples table differs from a Level 2 row in the ways below. Each difference comes from the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) for version 3.0 of the product, which also lists the product's known limitations near a coast.

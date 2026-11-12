@@ -1,9 +1,9 @@
 {
     "example.json": {
         "command"   : "excerpt",
-        "release"   : "1.2.0",
+        "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 1, "l2/unsmoothed": 1},
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -27,6 +27,213 @@
             "src/tidemark/analysis/matchup/tables/screens.parquet",
             "src/tidemark/analysis/matchup/tables/traces.parquet"
         ]
+    },
+
+    "pass-8419317.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Greenstream_tide_ME_FPP.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Greenstream_tide_ME_RKL.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Bath_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Boothbay_Harbor_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Cape_Neddick_River_York_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Chebague_Island_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_East_Boothbay_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Fore_River_Portland_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Jordans_Pier_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Kennebunkport_ME_KBT.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_ME_JON.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Machias_radar.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Machias_ultrasonic.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Port_Clyde_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-Hohonu_tide_Stonington_Harbor_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-NWLON_8410140.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-NWLON_8411060.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-NWLON_8418150.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-NWLON_8419870.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-USGS_tide_Saco_ME.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-brown_tide_ME_RLB.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
+    },
+
+    "pass-brown_tide_ME_RPL.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
 
     "residuals.json": {
@@ -95,6 +302,15 @@
         "parts"     : {},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/gauges/tables/stations.parquet"]
+    },
+
+    "talk.json": {
+        "command"   : "excerpt",
+        "release"   : "1.3.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "steps"     : [],
+        "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
 
     "traces.json": {

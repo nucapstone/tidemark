@@ -1,8 +1,8 @@
 import type { Offering } from '@tidemark/kit/controls'
 
-import { keyMark }   from '../../../../lib/shared/gauges/map/pins.ts'
-import * as gauges   from '../../../../lib/shared/gauges/map/stations.ts'
-import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
+import { keyMark }   from '../../lib/shared/gauges/map/pins.ts'
+import * as gauges   from '../../lib/shared/gauges/map/stations.ts'
+import * as schedule from '../../lib/shared/schedule/schedule.ts'
 
 /**
  * The places a schedule widget's menu offers, gathered under how many passes

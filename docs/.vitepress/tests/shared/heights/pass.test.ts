@@ -57,7 +57,7 @@ describe('the pass the widget draws', () => {
   })
 
   it('runs the swath’s outer edge across the circle, a swath’s width from the track', () => {
-    const [from, to] = pass.edge()
+    const [from, to] = pass.OPENING.edge()
     expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(2 * pass.PASS.radius)
   })
 })
@@ -110,7 +110,7 @@ describe('the reduction', () => {
 
   it('reduces the real pass at the default settings to the median of its usable samples', () => {
     const reduced = pass.reduced(pass.selected(pass.DEFAULTS).usable, 'median', 100)
-    expect(reduced.height).toBeCloseTo(-24.014, 3)
+    expect(reduced.height).toBeCloseTo(-25.040, 3)
   })
 })
 

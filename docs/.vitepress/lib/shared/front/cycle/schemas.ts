@@ -159,7 +159,7 @@ export interface Tracing {
  * to `glint.spent`. The flare fades in over the first `burn.rise` of its crossing
  * and starts to fade out at `burn.fall` of it at the latest. Its core starts at
  * `core.start` opacity, reaches `core.near` at `core.lead` of the crossing ahead of
- * the glint, full opacity at the glint, `core.near` as the glint closes, and
+ * the glint, `core.peak` at the glint, `core.near` as the glint closes, and
  * `core.end` at the finish. Its thread is as long as `thread.seconds` of its flight,
  * scaling from `thread.from` to `thread.near` of that length at the glint, at
  * `thread.ink.start`, `thread.ink.near`, and `thread.ink.end` opacity. Each of
@@ -172,7 +172,7 @@ export interface Tracing {
  */
 interface Sky {
   burn   : { fall: number, rise: number }
-  core   : { end: number, lead: number, near: number, start: number }
+  core   : { end: number, lead: number, near: number, peak: number, start: number }
   glint  : { at: number, fall: number, least: number, rise: number, spent: number, turn: { from: number, to: number } }
   lane   : { from: number, span: number }
   stars  : {
@@ -250,10 +250,10 @@ export const SETTLING: Settling = {
 
   sky: {
     burn   : { fall: 0.9, rise: 0.04 },
-    core   : { end: 0.3, lead: 0.1, near: 0.5, start: 0.4 },
+    core   : { end: 0.25, lead: 0.1, near: 0.42, peak: 0.85, start: 0.34 },
     glint  : { at: 0.46, fall: 0.16, least: 0.1, rise: 0.13, spent: 0.25, turn: { from: -45, to: 24 } },
     lane   : { from: 0.24, span: 0.52 },
-    thread : { from: 0.15, ink: { end: 0.35, near: 1, start: 0.5 }, near: 0.6, seconds: 0.24 },
+    thread : { from: 0.15, ink: { end: 0.28, near: 0.8, start: 0.4 }, near: 0.6, seconds: 0.24 },
 
     stars: {
       bright      : 0.95,

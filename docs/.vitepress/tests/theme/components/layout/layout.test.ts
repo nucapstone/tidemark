@@ -1,14 +1,39 @@
-import DefaultTheme                 from 'vitepress/theme-without-fonts'
-import { describe, expect, it, vi } from 'vitest'
-import { type VNode, h, isVNode }   from 'vue'
-import { renderToString }           from 'vue/server-renderer'
+// @vitest-environment happy-dom
+import { flushPromises, mount }             from '@vue/test-utils'
+import DefaultTheme                         from 'vitepress/theme-without-fonts'
+import { describe, expect, it, vi }         from 'vitest'
+import { Suspense, type VNode, h, isVNode } from 'vue'
+import { renderToString }                   from 'vue/server-renderer'
 
-import { Layout }   from '../../../../theme/components/layout/layout.tsx'
-import { NotFound } from '../../../../theme/components/orbit/not-found.tsx'
-import { Figure }   from '../../../../theme/components/provenance/stamp.tsx'
+import { READY }          from '../../../../lib/shared/site/constants.ts'
+import { Layout, filled } from '../../../../theme/components/layout/layout.tsx'
+import { NotFound }       from '../../../../theme/components/orbit/not-found.tsx'
+import { Figure }         from '../../../../theme/components/provenance/stamp.tsx'
+import { test }           from '../../../common/harness/mounting.ts'
+
+/**
+ * The gates a planted component waits on before it loads, the outer one and
+ * the one it holds inside it, which a test opens one at a time, and whether
+ * the page was marked ready when the inner one mounted.
+ */
+const gates = vi.hoisted(() => ({ inner: Promise.withResolvers<void>(), outer: Promise.withResolvers<void>(), seen: [] as boolean[] }))
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
-vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
+vi.mock('vitepress/theme-without-fonts', async () => {
+  const vue   = await import('vue')
+  const inner = vue.defineAsyncComponent(async () => {
+    await gates.inner.promise
+    return vue.defineComponent(() => {
+      vue.onMounted(() => { gates.seen.push(document.documentElement.dataset.ready !== undefined) })
+      return () => vue.h('p', { id: 'inner' })
+    })
+  })
+  const outer = vue.defineAsyncComponent(async () => {
+    await gates.outer.promise
+    return () => vue.h('main', [vue.h(inner)])
+  })
+  return { default: { Layout: () => vue.h(outer) } }
+})
 
 const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
 
@@ -21,11 +46,11 @@ vi.mock('vitepress', () => ({
 }))
 
 const slots = (): Record<string, () => VNode> =>
-  (Layout() as VNode & { children: Record<string, () => VNode> }).children
+  (filled() as VNode & { children: Record<string, () => VNode> }).children
 
 describe('the layout', () => {
-  it('fills the default theme’s own layout rather than replacing it', () => {
-    expect(Layout().type).toBe(DefaultTheme.Layout)
+  it('fills the default theme’s own layout rather than replacing it, under a suspense boundary', () => {
+    expect([Layout().type, filled().type]).toStrictEqual([Suspense, DefaultTheme.Layout])
   })
 
   it('sets the monogram in the bar, named for a screen reader', () => {
@@ -67,5 +92,22 @@ describe('what a page closes on', () => {
     open.frontmatter  = {}
     open.relativePath = 'data/stations.md'
     expect(slots()['doc-after']!()).toBeNull()
+  })
+})
+
+describe('marking the page ready', () => {
+  test('marks the page ready only once a late component and the late one inside it have rendered', async () => {
+    document.documentElement.removeAttribute(READY)
+    const page  = mount(Layout, { attachTo: document.body })
+    const ready = () => [document.documentElement.hasAttribute(READY), page.find('#inner').exists()]
+    await flushPromises()
+    expect(ready()).toStrictEqual([false, false])
+    gates.outer.resolve()
+    await flushPromises()
+    expect(ready()).toStrictEqual([false, false])
+    gates.inner.resolve()
+    await flushPromises()
+    expect(ready()).toStrictEqual([true, true])
+    expect(gates.seen, 'the mark waits on the late component’s mounted hook').toStrictEqual([false])
   })
 })

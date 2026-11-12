@@ -1,35 +1,12 @@
-import { type Point, reaches }  from '@tidemark/kit/drawing'
-import { useMemoize }           from '@vueuse/core'
-import { deviation }            from 'd3-array'
-import { randomInt, randomLcg } from 'd3-random'
+import { type Point, reaches } from '@tidemark/kit/drawing'
+import { useMemoize }          from '@vueuse/core'
 
-import shipped            from '../../rendered/example.json' with { type: 'json' }
-import { recent }         from './recent.ts'
-import { HEIGHTS }        from './schemas.ts'
-import { median, spread } from './statistics.ts'
+import shipped                                 from '../../rendered/example.json' with { type: 'json' }
+import { recent }                              from './recent.ts'
+import { type Reduced, type Reduction, reduced } from './reduction.ts'
+import { HEIGHTS }                             from './schemas.ts'
 
-/**
- * How the samples of a pass reduce to one height, as `Reduction` in
- * `tidemark.analysis.pipeline.config` names each.
- */
-export type Reduction = 'clipped' | 'median'
-
-/**
- * One height a pass gives at its gauge, beside the samples it rests on.
- * `kept` marks each usable sample the reduction keeps, `spread` is their
- * standard deviation read through the median absolute deviation, and each
- * uncertainty is in meters, `swot` empty where no sample states its random
- * error.
- */
-export interface Reduced {
-  readonly analytic  : number
-  readonly bootstrap : number
-  readonly count     : number
-  readonly height    : number
-  readonly kept      : readonly boolean[]
-  readonly spread    : number
-  readonly swot      : number | null
-}
+export { type Reduced, type Reduction, kept, reduced } from './reduction.ts'
 
 /**
  * One sample of the pass, meaning where it sits east and north of the gauge,
@@ -81,84 +58,166 @@ export interface Selected {
  * every sample of the pass is usable, so about 3.5 MB at most.
  */
 export const HELD = 128
-/**
- * How many pixels of the Unsmoothed file share one resolution cell, since each
- * pixel of 250 meters is a quarter of a cell of 500 meters (JPL D-56407
- * §4.1.3), so a quarter of the samples count as independent.
- */
-const OVERSAMPLED = 4
 
 /**
- * The pass the page draws, as `Example.document` in `tidemark.sources.swot.example`
- * gathers it, without its samples.
+ * One gauge's pass as `Example.document` in `tidemark.sources.swot.example`
+ * writes it, the shape of every document `docs:render` writes for the page.
  */
-export const PASS = {
-  cycle   : shipped.cycle,
-  day     : shipped.day,
-  edge    : shipped.edge,
-  gauge   : shipped.gauge,
-  grid    : { cross: paired(shipped.grid.cross), line: paired(shipped.grid.line), origin: paired(shipped.grid.origin) },
-  number  : shipped.number,
-  radius  : shipped.radius,
-  station : shipped.station
+export type Document = typeof shipped
+
+/**
+ * One pass at one gauge, read from its document: the pass without its
+ * samples, the settings the widget opens on, the default `tidemark run` takes
+ * for each, how many resamples the bootstrap draws, every sample the document
+ * gathers, which leaves out each one over land, each cell reaching halfway to
+ * its neighbor on either side along its line and never past half a pixel,
+ * and every surface type a sample sits over, in alphabetical order.
+ */
+export class Gauged {
+  readonly pass      : {
+    cycle   : number
+    day     : string
+    edge    : number
+    gauge   : string
+    grid    : { cross: Point, line: Point, origin: Point }
+    number  : number
+    radius  : number
+    station : string
+  }
+
+  readonly defaults  : Settings
+  readonly resamples : number
+  readonly samples   : readonly Sample[]
+  readonly surfaces  : readonly string[]
+
+  /**
+   * The pass reduced under `settings` by `reduced`, made once for each coast
+   * distance, radius, reduction, and list of surfaces whatever its `fewest`,
+   * and held among the `HELD` reductions read or made most recently, as
+   * `recent` keeps them.
+   */
+  readonly reductionOf = useMemoize(
+    (settings: Settings): Reduced => reduced(this.selected(settings).usable, settings.reduction, this.resamples),
+    {
+      cache  : recent<Reduced>(HELD),
+      getKey : ({ coast, radius, reduction, surfaces }) => JSON.stringify([coast, radius, reduction, surfaces])
+    }
+  )
+
+  constructor(document: Document) {
+    const { cross, line, origin } = document.grid
+    this.pass = {
+      cycle   : document.cycle,
+      day     : document.day,
+      edge    : document.edge,
+      gauge   : document.gauge,
+      grid    : { cross: paired(cross), line: paired(line), origin: paired(origin) },
+      number  : document.number,
+      radius  : document.radius,
+      station : document.station
+    }
+    const { reduction, resamples, ...defaults } = document.defaults
+    this.defaults  = { ...defaults, reduction: reduction as Reduction }
+    this.resamples = resamples
+    this.samples   = celled(document)
+    this.surfaces  = [...new Set(this.samples.map(sample => sample.surface))].toSorted()
+  }
+
+  /**
+   * The corners of a sample's cell, east and north of the gauge in meters,
+   * reaching half a line either way along the track and as far as `left` and
+   * `right` across it.
+   */
+  cell(sample: Sample): Point[] {
+    const [lineEast, lineNorth]   = this.pass.grid.line
+    const [crossEast, crossNorth] = this.pass.grid.cross
+    return [[-1, -sample.left], [1, -sample.left], [1, sample.right], [-1, sample.right]].map(([along, across]) => [
+      sample.east + along! * lineEast / 2 + across! * crossEast,
+      sample.north + along! * lineNorth / 2 + across! * crossNorth
+    ])
+  }
+
+  /**
+   * The swath's outer edge as a line, east and north of the gauge in meters,
+   * from a line before the pass's first to one after its last.
+   */
+  edge(): [Point, Point] {
+    const lines = this.samples.map(sample => sample.line)
+    return [Math.min(...lines) - 20, Math.max(...lines) + 20].map(line => this.placed(line, this.pass.edge)) as [Point, Point]
+  }
+
+  /**
+   * Separates out the samples within the radius `settings` names, then those
+   * among them over a surface it admits and at least its coast distance out
+   * to sea, where a coast distance of zero keeps every sample, as
+   * `Samples.nearby` in `tidemark.sources.swot.samples` keeps one.
+   */
+  selected({ coast, radius, surfaces }: Settings): Selected {
+    const within = this.samples.filter(sample => sample.distance <= radius)
+    const usable = within.filter(sample =>
+      surfaces.includes(sample.surface)
+      && (!coast || sample.coast >= coast))
+    return { usable, within }
+  }
+
+  /**
+   * Where `line` and `cross` meters across the swath sit east and north of
+   * the gauge, through the grid the document fits.
+   */
+  private placed(line: number, cross: number): Point {
+    const { cross: across, line: along, origin } = this.pass.grid
+    return [origin[0] + line * along[0] + cross * across[0], origin[1] + line * along[1] + cross * across[1]]
+  }
 }
+
+/**
+ * The pass the page opens on, at the gauge `Example.STATION` names.
+ */
+export const OPENING = new Gauged(shipped)
+
+/**
+ * The opening pass without its samples.
+ */
+export const PASS = OPENING.pass
 
 /**
  * The settings the widget opens on, the default `tidemark run` takes for each.
  */
-export const DEFAULTS: Settings = {
-  coast     : shipped.defaults.coast,
-  fewest    : shipped.defaults.fewest,
-  radius    : shipped.defaults.radius,
-  reduction : shipped.defaults.reduction as Reduction,
-  surfaces  : shipped.defaults.surfaces
-}
+export const DEFAULTS: Settings = OPENING.defaults
 
 /**
  * How many resamples the bootstrap draws, the default `tidemark run` takes.
  */
-export const RESAMPLES = shipped.defaults.resamples
+export const RESAMPLES = OPENING.resamples
 
 /**
- * Every sample of the pass the document gathers, which leaves out each one over
- * land, each cell reaching halfway to its neighbor on either side along its
- * line, and never past half a pixel.
+ * Every sample of the opening pass the document gathers.
  */
-export const SAMPLES: readonly Sample[] = celled()
+export const SAMPLES: readonly Sample[] = OPENING.samples
 
 /**
- * Every surface type a sample the widget draws sits over, in alphabetical
+ * Every surface type a sample of the opening pass sits over, in alphabetical
  * order.
  */
-export const SURFACES: readonly string[] = [...new Set(SAMPLES.map(sample => sample.surface))].toSorted()
+export const SURFACES: readonly string[] = OPENING.surfaces
 
 /**
- * The pass reduced under `settings` by `reduced`, made once for each coast
- * distance, radius, reduction, and list of surfaces whatever its `fewest`,
- * which slide 6 of the talk and the heights widget both read, and held among
- * the `HELD` reductions read or made most recently, as `recent` keeps them.
+ * The opening pass reduced under `settings`, which slide 6 of the talk and
+ * the visual cards read, as `Gauged.reductionOf` makes it.
  */
-export const reductionOf = useMemoize(
-  (settings: Settings): Reduced => reduced(selected(settings).usable, settings.reduction, RESAMPLES),
-  {
-    cache  : recent<Reduced>(HELD),
-    getKey : ({ coast, radius, reduction, surfaces }) => JSON.stringify([coast, radius, reduction, surfaces])
-  }
-)
+export const reductionOf = OPENING.reductionOf
 
 /**
- * The corners of a sample's cell, east and north of the gauge in meters,
- * reaching half a line either way along the track and as far as `left` and
- * `right` across it.
+ * The corners of a sample's cell on the opening pass, as `Gauged.cell`
+ * places them.
  */
-export function cell(sample: Sample): Point[] {
-  const [lineEast, lineNorth]   = PASS.grid.line
-  const [crossEast, crossNorth] = PASS.grid.cross
-  return [[-1, -sample.left], [1, -sample.left], [1, sample.right], [-1, sample.right]].map(([along, across]) => [
-    sample.east + along! * lineEast / 2 + across! * crossEast,
-    sample.north + along! * lineNorth / 2 + across! * crossNorth
-  ])
-}
+export const cell = (sample: Sample): Point[] => OPENING.cell(sample)
+
+/**
+ * The opening pass's samples within the radius and those meeting every
+ * condition, as `Gauged.selected` keeps them.
+ */
+export const selected = (settings: Settings): Selected => OPENING.selected(settings)
 
 /**
  * A length in meters as the uncertainties write it, in centimeters to two
@@ -167,88 +226,10 @@ export function cell(sample: Sample): Point[] {
 export const centimeters = (meters: number | null): string => meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`
 
 /**
- * The swath's outer edge as a line, east and north of the gauge in meters,
- * from a line before the pass's first to one after its last.
+ * Every sample of `document`, each with the reach of its cell toward the
+ * neighbor before it and after it on its line.
  */
-export function edge(): [Point, Point] {
-  const lines = SAMPLES.map(sample => sample.line)
-  return [Math.min(...lines) - 20, Math.max(...lines) + 20].map(line => placed(line, PASS.edge)) as [Point, Point]
-}
-
-/**
- * Marks each of `heights` that `reduction` keeps, every one for the median and
- * for the clipped reduction only those within two standard deviations of their
- * median.
- */
-export function kept(heights: readonly number[], reduction: Reduction): boolean[] {
-  if (reduction === 'median') return heights.map(() => true)
-  const middle = median(heights)
-  const reach  = 2 * spread(heights)
-  return heights.map(height => Math.abs(height - middle) <= reach)
-}
-
-/**
- * Reduces the usable samples of the pass to one height, by the rules
- * `Gathered.reduced` in `tidemark.sources.swot.heights` keeps. Every uncertainty reads
- * a quarter of the samples as independent, as `OVERSAMPLED` sets out. The analytic
- * and the product's own scale a spread by √(π/2) over the root of the
- * independent samples. The bootstrap takes the standard error of the reduction
- * over `resamples` resamples of every usable sample, scaled by the root of the
- * count over the independent samples, drawing from a generator seeded with
- * `seed`.
- *
- * Args:
- *   usable    : The samples that meet every condition.
- *   reduction : The reduction the height takes.
- *   resamples : How many resamples the bootstrap draws.
- *   seed      : The seed the bootstrap's generator starts from.
- */
-export function reduced(usable: readonly Sample[], reduction: Reduction, resamples: number, seed = HEIGHTS.seed): Reduced {
-  const heights     = usable.map(sample => sample.height)
-  const marked      = kept(heights, reduction)
-  const held        = usable.filter((_, at) => marked[at])
-  const values      = held.map(sample => sample.height)
-  const independent = values.length / OVERSAMPLED
-  const sigma       = spread(values)
-  const scale       = Math.sqrt(Math.PI / 2 / independent)
-  const errors      = held.flatMap(sample => sample.error === null ? [] : [sample.error])
-  const draw        = randomInt.source(randomLcg(seed))(heights.length)
-  const draws       = Array.from({ length: resamples }, () => {
-    const drawn = Array.from(heights, () => heights[draw()]!)
-    const mask  = kept(drawn, reduction)
-    return median(drawn.filter((_, at) => mask[at]))
-  })
-  return {
-    analytic  : scale * sigma,
-    bootstrap : deviation(draws)! * Math.sqrt(OVERSAMPLED),
-    count     : values.length,
-    height    : median(values),
-    kept      : marked,
-    spread    : sigma,
-    swot      : errors.length > 0 ? scale * median(errors) : null
-  }
-}
-
-/**
- * Separates out the samples within the radius `settings` names, then those
- * among them over a surface it admits and at least its coast distance out to
- * sea, where a coast distance of zero keeps every sample, as `Samples.nearby`
- * in `tidemark.sources.swot.samples` keeps one.
- */
-export function selected({ coast, radius, surfaces }: Settings): Selected {
-  const within = SAMPLES.filter(sample => sample.distance <= radius)
-  const usable = within.filter(sample =>
-    surfaces.includes(sample.surface)
-    && (!coast || sample.coast >= coast))
-  return { usable, within }
-}
-
-/**
- * Every sample as the document gathers it, each with the reach of its cell
- * toward the neighbor before it and after it on its line.
- */
-function celled(): Sample[] {
-  const { samples } = shipped
+function celled({ samples }: Document): Sample[] {
   const all: Sample[] = samples.height.map((height, at) => ({
     coast    : samples.coast[at]!,
     cross    : samples.cross[at]!,
@@ -267,15 +248,6 @@ function celled(): Sample[] {
     for (const [at, sample] of line.entries()) [sample.left, sample.right] = spans[at]!
   }
   return all
-}
-
-/**
- * Where `line` and `cross` meters across the swath sit east and north of the
- * gauge, through the grid the document fits.
- */
-function placed(line: number, cross: number): Point {
-  const { cross: across, line: along, origin } = PASS.grid
-  return [origin[0] + line * along[0] + cross * across[0], origin[1] + line * along[1] + cross * across[1]]
 }
 
 /**

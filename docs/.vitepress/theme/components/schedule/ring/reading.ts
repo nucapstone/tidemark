@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 
 import * as network  from '../../../../lib/shared/schedule/network.ts'
 import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
-import { toneOf }    from '../common/places.ts'
+import { toneOf }    from '../../../shared/places.ts'
 import type { Held } from './picked.tsx'
 
 /**

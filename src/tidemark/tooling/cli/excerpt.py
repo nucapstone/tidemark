@@ -1,7 +1,7 @@
 """
-Copies the Level 2 pass the methods page draws into the package from the
-samples the fetch kept, or reports whether a copy would differ from it. The
-`data:excerpt` task runs this command.
+Copies the Level 2 pass the methods page draws at each gauge into the
+package from the samples the fetch kept, or reports whether a copy would
+differ from it. The `data:excerpt` task runs this command.
 
 The help for `--check` and for `--verbose` sits in each one's annotation
 rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
@@ -27,12 +27,12 @@ def excerpt(
         bool,
         Parameter(
             help = (
-                "Copies the pass without writing it, prints a line where the copy "
+                "Copies the passes without writing them, prints a line where the copy "
                 "differs from the one the package ships, and exits 1 where it does. "
-                "Where the store lacks a part `parts.json` records for the pass or "
+                "Where the store lacks a part `parts.json` records for the passes or "
                 "holds it under another SHA-256, it prints a failure line naming "
                 "each such part and exits 1 before copying anything. Where the "
-                "release `parts.json` records for the pass has published and the "
+                "release `parts.json` records for the passes has published and the "
                 "record its tag holds names other parts, it prints a failure line "
                 "naming that release and exits 1 before copying anything, so the "
                 "check `mise run gha:attach` runs fails before the release rolls "
@@ -43,18 +43,19 @@ def excerpt(
     verbose : Verbose = False
 ) -> int:
     """
-    Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of
-    cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of
-    the samples table into the package, once it has brought the table up to
-    date with the passes `tidemark fetch swot` kept, on every processor core
-    at once.
+    Copies the samples within 10 km of each gauge on the Level 2 Unsmoothed
+    pass the methods page draws there, the one whose height stands nearest
+    the median of the heights above the ellipsoid the gauge's Level 2 passes
+    give, out of the samples table into the package, once it has brought the
+    table up to date with the passes `tidemark fetch swot` kept, on every
+    processor core at once.
 
     A copy closes on the folder it wrote beside the time the command took,
     over a ledger naming the file and how many samples it holds. Where the
-    fetch kept no sample of that pass, it prints a failure line saying so
-    and exits 1 without writing anything.
+    fetch kept no pass giving a height at any gauge, it prints a failure
+    line saying so and exits 1 without writing anything.
 
-    A copy also records in the package's `parts.json` the part of the pass
+    A copy also records in the package's `parts.json` the part of each pass
     it copied and the Expert part its samples take their corrections from,
     each by name beside its SHA-256 and the `manifest.json` of the directory
     holding it, and the version of the package as the release whose tars
@@ -100,7 +101,7 @@ def excerpt(
             Failure(
                 item    = relative(Store().directory(Source.SWOT)),
                 link    = documented("reproduce/commands#tidemark-fetch-swot"),
-                problem = f"holds no sample of pass {Example.PASS}",
+                problem = "holds no pass giving a height at any gauge",
                 remedy  = "mise run data:fetch:swot"
             )
         )
@@ -108,7 +109,7 @@ def excerpt(
 
     if not check:
         live.write()
-        recorded.kept("excerpt", Example.parts()).write()
+        recorded.kept("excerpt", live.parts()).write()
         shown.closed(
             guide = Guide(read="methods/heights"),
             sheet = live.ledger,

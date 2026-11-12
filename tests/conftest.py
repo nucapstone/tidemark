@@ -305,10 +305,10 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
 @fixture
 def excerpted(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     """
-    Points every read and write of the example pass's Parquet file at a copy
-    inside `tmp_path` and returns that directory, so a test copies the pass
-    without touching the file the package ships, nor the record of the parts
-    it was copied out of, which `recorded` points there too.
+    Points every read and write of the example passes' Parquet file at a
+    copy inside `tmp_path` and returns that directory, so a test copies the
+    passes without touching the file the package ships, nor the record of
+    the parts it was copied out of, which `recorded` points there too.
     """
     Example.destination().copy(tmp_path / "example.parquet")
 

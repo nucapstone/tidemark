@@ -27,14 +27,22 @@ export function driving(
 }
 
 /**
+ * The share of the spacing a rate sets that a frame may come early by and still
+ * count as the next, since a browser stamps each frame a little either side of
+ * the display's beat, some to the whole millisecond.
+ */
+const EARLY = 1 / 8
+
+/**
  * Runs `step` on each of the browser's frames with the seconds since the frame
  * before and the frame's own time, or on at most `fps` frames a second where a
- * rate is given. A stall, such as a tab left in the background, counts as
- * `stall` at most, so nothing a drawing moves jumps when the tab returns. It
- * says whether it is running, and the first frame after a start counts no
- * time, so a drawing stopped and started again plays on from where it stood.
- * The one callback it hands the browser is made once, so a frame allocates
- * nothing of its own.
+ * rate is given, a frame up to `EARLY` of the spacing early counting as on
+ * time, so the steps keep an even beat. A stall, such as a tab left in the
+ * background, counts as `stall` at most, so nothing a drawing moves jumps when
+ * the tab returns. It says whether it is running, and the first frame after a
+ * start counts no time, so a drawing stopped and started again plays on from
+ * where it stood. The one callback it hands the browser is made once, so a
+ * frame allocates nothing of its own.
  */
 export function ticking(
   step      : (seconds: number, now: number) => void,
@@ -43,7 +51,7 @@ export function ticking(
   fps?      : number
 ): { active: Pausable['isActive'], start: () => void, stop: () => void } {
   const active  = shallowRef(false)
-  const spacing = fps ? 1000 / fps : 0
+  const spacing = fps ? 1000 / fps * (1 - EARLY) : 0
   let handle    = 0
   let last      = 0
   const frame   = (now: number): void => {

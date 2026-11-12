@@ -1,6 +1,6 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, the schedule's and the example pass's checks
+run once and before the pack, the schedule's and the example passes' checks
 after the pack, the site the `🌊 Pages` workflow built from `main`'s head,
 each file of each tar it keeps on the draft read again after the pack, every
 other file of the tar it deletes from the draft before it uploads the files

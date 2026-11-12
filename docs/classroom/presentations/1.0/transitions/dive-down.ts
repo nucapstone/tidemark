@@ -7,13 +7,13 @@
 import * as svg       from '@tidemark/kit/drawing'
 import { cubicInOut } from '@tidemark/kit/drawing'
 
-import { PASS }                                  from '../../../../.vitepress/lib/shared/heights/pass.ts'
 import { BY_STATION, GAUGES }                    from '../../stage/gauges.ts'
 import { across, down, opacityOf }               from '../../stage/svg.ts'
 import * as geometry                             from '../../transition/geometry.ts'
 import { type Mask, type Reading, maskOf, take } from '../../transition/take.ts'
 import type { Moment }                           from '../../transition/transition.ts'
 import { kilometerAt }                           from '../slides/swaths.ts'
+import { NARRATED }                              from '../talk/pass.ts'
 import { DIVE }                                  from '../talk/sounds.ts'
 
 /**
@@ -69,16 +69,16 @@ const moved = (x: number, y: number, scale: string): string =>
  * radius slide 6 draws spans that slide's map.
  */
 function parted({ defs, from, incoming, outgoing, to }: Reading): Parts {
-  const outline     = from.querySelector<SVGPathElement>(`.tk-swath-outline[data-pass="${PASS.number}"]`)!
+  const outline     = from.querySelector<SVGPathElement>(`.tk-swath-outline[data-pass="${NARRATED.pass.number}"]`)!
   const { a, c, u } = geometry.stripOf(outline, from)
   const ends        = [-1, 1]
     .map((side): svg.Point => [c[0] + side * a * u[0], c[1] + side * a * u[1]])
     .toSorted((one, other) => one[1] - other[1])
   const [near, far] = ends as [svg.Point, svg.Point]
   const crossing    = (40 - near[1]) / (far[1] - near[1])
-  const station     = BY_STATION.get(PASS.station)!
+  const station     = BY_STATION.get(NARRATED.pass.station)!
   const mark        = geometry.boxOf(from.querySelectorAll('.gauge')[GAUGES.indexOf(station)]!, outgoing)
-  const span        = PASS.radius / 1000 * kilometerAt(station)
+  const span        = NARRATED.pass.radius / 1000 * kilometerAt(station)
   const sea         = geometry.boxOf(to.querySelector('circle.tk-sea')!, incoming)
   const reach       = geometry.boxOf(to.querySelector('.tk-six-ring')!, incoming).w / 2
   const center      = geometry.boxOf(to.querySelector('.tk-six-gauge')!, incoming)
