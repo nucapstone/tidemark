@@ -17,6 +17,11 @@ export default defineConfig({
   plugins  : [stylesheets(), components(), placedModule({})],
   test     : {
     expect              : { requireAssertions: true },
+    forceRerunTriggers  : [
+      '**/.github/*.md', '**/.mise/**', '**/.vitepress/**/*.{css,snap}', '**/.vitepress/config/**',
+      '**/.vitepress/lib/config/**', '**/bun.lock', '**/kit/**/*.css', '**/package.json', '**/pages/**/*.md',
+      '**/pyproject.toml', '**/tables/**', '**/{vitest,vite}.config.*'
+    ],
     include             : ['.vitepress/tests/**/*.test.ts'],
     isolate             : false,
     pool                : 'threads',

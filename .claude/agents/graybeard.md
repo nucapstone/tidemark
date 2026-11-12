@@ -45,6 +45,7 @@ mise trust && mise x -- uv sync
 - The mirror carries the unpushed commit from the shared clone and every branch on GitHub from the fetch, so no worktree and no ref in the shared clone moves
 - `git add -A` in the export stages it as the index, so `git diff` afterwards shows a mutation you made and nothing else, and `git show ":${file}" > "$file"` restores a file from that index with no commit and no pathspec checkout
 - A lens running a site task runs `mise run site:install` in the export first
+- Each suite, mutation run, or other heavy run waits in the foreground or under a `Monitor` and takes no worker count, per `.claude/docs/testing.md` → Heavy Runs, so no run outlives the turn that started it
 - Until `mise trust` and `uv sync` finish, the hooks cannot start inside the export and every call there reports a non-blocking error, so the setup runs before anything else
 - Once the report is written, rename the scratch directory by its full path with `mv <that directory> <that directory>.junk`, so the sweep removes the mirror and the export when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch
 

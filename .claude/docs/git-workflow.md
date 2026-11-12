@@ -105,7 +105,7 @@ When pull requests have merged to `main` since the branch was cut, which happens
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
 5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
 6. Regenerate the rendered pages with `mise run docs:render`, since a page may take a region from a declaration either side changed
-7. Run `mise verify`, and present the resolution to the user before committing it through `/commit`
+7. Run `mise check`, and present the resolution to the user before committing it through `/commit`
 8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
 
 ```text
@@ -121,7 +121,7 @@ Where the merge carried a consolidation worth naming, the title closes on it aft
 
 ## Opening the PR
 
-Every command below that reaches GitHub waits for explicit approval per `CLAUDE.md` → Agent Authorization, and the branch is pushed only once `mise verify` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
+The push and `gh pr create` below run without a modal per `CLAUDE.md` → Agent Authorization, whereas every other command reaching GitHub waits for approval, and the branch is pushed once `mise check` is green, leaving the full suite to the CI run the push starts, so the pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers.
 
 1. Confirm the assignee and the milestone the PR mirrors from the issue:
 

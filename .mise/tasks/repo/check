@@ -1,0 +1,12 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "check"
+#MISE depends     = [
+#MISE   "gha:lint",
+#MISE   "lock:check",
+#MISE   "py:affected",
+#MISE   "py:lint",
+#MISE   "site:affected",
+#MISE   "site:lint",
+#MISE   "site:typecheck"
+#MISE ]
+#MISE description = "Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`"
