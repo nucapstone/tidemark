@@ -7,12 +7,13 @@ each level's height and reads the conditions a selection sets.
 
 from common.samples import sample
 from pandera.errors import SchemaError
-from polars         import DataFrame, Float64, lit
+from polars         import DataFrame, Float64, col, lit
 from pytest         import approx, mark, param, raises
 
 from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
+from tidemark.sources.swot.exceptions  import Unattributed
 from tidemark.sources.swot.frames      import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema
-from tidemark.sources.swot.frames      import SampleSchema, TrackSchema
+from tidemark.sources.swot.frames      import SampleSchema, Temporality, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -242,6 +243,39 @@ def test_a_level_3_sample_naming_another_directory_fails_its_schema():
     with raises(SchemaError, match="temporality"):
         SampleSchema.to_schema().columns["temporality"].validate(
             DataFrame({"temporality": ["other"]})
+        )
+
+
+@mark.parametrize(
+    ("crid", "temporality"),
+    [
+        param("PGD0", Temporality.REPROC, id="reprocessed"),
+        param("PID0", Temporality.FORWARD, id="forward"),
+        param("PXD0", None, id="other")
+    ]
+)
+def test_a_level_2_crid_reads_as_the_temporality_its_second_letter_spells(
+    crid        : str,
+    temporality : Temporality | None
+):
+    """
+    Asserts that a Level 2 `crid` reads as reprocessed where its second
+    letter is `G`, as forward where it is `I`, and as nothing elsewhere.
+    """
+    read = DataFrame({"crid": [crid]}).select(Temporality.processed(col("crid")))
+
+    assert read.item() == temporality
+
+
+def test_a_part_missing_an_attribute_the_table_reads_is_refused_by_name():
+    """
+    Asserts that the attributes of a Level 3 part lacking `temporality` are
+    refused with an error naming it, rather than a `KeyError`.
+    """
+    with raises(Unattributed, match="temporality"):
+        SampleSchema.attributed(
+            {"cycle_number": 1, "pass_number": 2, "product_version": "v3.0"},
+            Level.L3
         )
 
 
