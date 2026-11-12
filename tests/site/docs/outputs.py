@@ -18,6 +18,21 @@ from tidemark.site.citations.schemas import Bibliography
 from tidemark.site.docs.outputs      import Bullets, Document, Footnotes, Layout, Noted, Region, Table
 
 
+def test_a_document_is_written_into_a_folder_it_makes(tmp_path: Path):
+    """
+    Asserts a file the task writes whole under a folder that does not stand
+    yet is written there, the folder made around it.
+    """
+    document = Document.json(
+        name  = "pane",
+        page  = tmp_path / "start" / "pane.json",
+        value = lambda: {"a": 1}
+    )
+
+    assert document.write() is True
+    assert document.page.read_text(encoding="utf-8") == '{"a": 1}\n'
+
+
 def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
     """
     Asserts a file the task writes whole is created on the first run, drifts

@@ -5,19 +5,27 @@ declares, beside `License`, one license's terms and what they cover,
 license that share copyright lines, and `DataSource`, one source's terms
 and where its data ship. `tidemark pack` writes each tar's notice and the
 release's `NOTICE.md` through them, `docs:render` writes the data page's
-credits, the README's list of licenses, and the site's `CREDITS.md`, and
-`repo:audit` compares the checkout with them.
+credits, each source's entry in the Credits widget, the README's list
+of licenses, and the site's `CREDITS.md`, and `repo:audit` compares the
+checkout with them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
 from pathlib         import Path, PurePosixPath
 from pydantic        import BaseModel, model_validator
 from tomllib         import loads
-from typing          import ClassVar, Self
+from typing          import ClassVar, Literal, Self, get_args
 
-from tidemark.site.citations.schemas import Bibliography
+from tidemark.site.citations.schemas import Bibliography, Cited
 from tidemark.sources.storage.store  import Store
 from tidemark.tooling.repo.checks    import Check
+
+type Kind = Literal[
+    "Gauges", "Satellites", "Datums", "Survey Marks", "Coastlines", "Seafloor"
+]
+"""
+Each kind of source the Credits widget sets apart, in the order it sets them.
+"""
 
 
 class Covering(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -111,6 +119,11 @@ class DataSource(Covering):
     citing it, beside the terms a copy of its data keeps.
     """
 
+    kind: Kind
+    """
+    The kind of source the Credits widget sets it under.
+    """
+
     name: str
     """
     The source, as a credits file's heading names it.
@@ -182,6 +195,22 @@ class DataSource(Covering):
         has them.
         """
         return f"[{self.short}]({self.terms})" if self.established else self.short
+
+    def credit(self, entry: Cited, key: str) -> dict[str, object]:
+        """
+        Writes the source's entry in the Credits widget, under `key` and
+        its kind, by its short name beside the year of `entry`, with the
+        citation `entry` writes, its acknowledgment, and its producer.
+        """
+        return {
+            "acknowledgment" : self.acknowledgment,
+            "citation"       : entry.reference,
+            "key"            : key,
+            "kind"           : self.kind,
+            "producer"       : self.producer,
+            "short"          : self.short,
+            "year"           : entry.year
+        }
 
     def credited(self, key: str) -> str:
         """
@@ -463,6 +492,21 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             for entry in self.licenses.values()
             for holder in entry.holders
             for package in holder.packages
+        }
+
+    def credited(self, bibliography: Bibliography) -> dict[str, object]:
+        """
+        Writes what the Credits widget sets, each kind in its order and each
+        source's entry, as `DataSource.credit` writes it, in the order of
+        their keys.
+        """
+        entries = bibliography.entries
+        return {
+            "kinds"   : list(get_args(Kind.__value__)),
+            "sources" : [
+                source.credit(entries[key], key)
+                for key, source in sorted(self.sources.items())
+            ]
         }
 
     def expression(self, shipped: Collection[str]) -> str:

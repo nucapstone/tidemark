@@ -10,6 +10,7 @@ palette's own.
 """
 
 from io          import StringIO
+from pathlib     import PurePath
 from pydantic    import ValidationError
 from pytest      import MonkeyPatch, mark, param, raises
 from re          import findall, search
@@ -17,6 +18,7 @@ from rich.prompt import Confirm
 from rich.style  import Style
 from rich.text   import Text
 
+from tidemark.site.identity.marks    import Marks
 from tidemark.site.identity.schemas  import (
     Color, Emblem, Ink, Mark, Mix, Pair, Palette, RampStep, Report, Role, Roles, Sizing, Terminal,
     channels, contrast
@@ -25,6 +27,8 @@ from tidemark.site.identity.terminal import Failure, Sheet, Status
 
 SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
 LOGO    = SHIPPED["emblems"]["docs/assets/logo.svg"]
+PANES   = Marks().panes
+WORDS   = [PurePath(path).name for path in PANES]
 
 
 def resized(**size: object) -> dict[str, object]:
@@ -483,13 +487,14 @@ def test_each_description_sits_on_its_own_field():
 
 def test_each_emblem_is_sized_along_its_side():
     """
-    Asserts the title is sized by its width, and the logo, the touch icon,
-    and the favicon by their height.
+    Asserts the title and each pane of Where to Start are sized by their
+    width, and the logo, the touch icon, and the favicon by their height.
     """
     assert {
         path: emblem.size.side for path, emblem in Palette.shipped().emblems.items()
     } == {
         "docs/assets/logo.svg"    : "height",
+        **dict.fromkeys(PANES, "width"),
         "docs/assets/title.svg"   : "width",
         "docs/assets/touch.svg"   : "height",
         "docs/public/favicon.svg" : "height"
@@ -502,11 +507,16 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     the colors it names under either scheme, the monogram and the title's
     streaks in Toronto beside the title's letters in Toronto Haze and its
     glints in Toronto Pale, the touch icon's monogram in Cararra on its
-    square of Toronto, and the favicon's monogram in Toronto Pale under a
-    dark scheme.
+    square of Toronto, the favicon's monogram in Toronto Pale under a dark
+    scheme, and each pane's word in Toronto Deep on Cararra, turning to
+    Cararra on Toronto Night under a dark scheme.
     """
     assert Palette.shipped().carried == {
         "docs/assets/logo.svg"    : {"#5069ad"},
+        **dict.fromkeys(
+            PANES,
+            {"#1f2a4b", "#37497b", "#5069ad", "#7c91c4", "#9babd3", "#f2f1ee"}
+        ),
         "docs/assets/title.svg"   : {"#5069ad", "#8792ac", "#9babd3"},
         "docs/assets/touch.svg"   : {"#5069ad", "#f2f1ee"},
         "docs/public/favicon.svg" : {"#5069ad", "#9babd3"}
@@ -711,12 +721,15 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         ),
         param(
             "toronto",
-            ["logo.svg", "title.svg", "touch.svg", "favicon.svg", "series 1"],
+            ["logo.svg", *WORDS, "title.svg", "touch.svg", "favicon.svg", "series 1"],
             id = "marks"
         ),
         param(
             "toronto-deep",
-            ["deep · light", "link · light", "toronto-shown · light", "tint · light"],
+            [
+                "deep · light", "link · light", "toronto-shown · light", "tint · light",
+                *WORDS
+            ],
             id = "translucent-over-a-role"
         ),
         param(

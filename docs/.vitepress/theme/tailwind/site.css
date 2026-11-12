@@ -7,9 +7,11 @@
 @import './shapes.css';
 @import '@tidemark/kit/styles.css';
 @import './motion.css';
+@import './credits.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/**/*.tsx';
+@source '../components/credits/posters.ts';
 @source '../../lib/shared/offset/*.ts';
 @source '../shared/*.tsx';
 @source '../components/gauges/throttle/painter.ts';

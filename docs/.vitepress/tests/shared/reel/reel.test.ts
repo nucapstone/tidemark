@@ -6,25 +6,24 @@ import { describe, expect, it } from 'vitest'
 
 import { PAINTS, of }               from '../../../lib/shared/drawing/paint.ts'
 import { PALETTE, SCHEMES }         from '../../../lib/shared/identity/palette.ts'
-import { Framing, type Motion }     from '../../../lib/shared/reel/frames.ts'
+import type { Motion }              from '../../../lib/shared/reel/frames.ts'
 import { Reel }                     from '../../../lib/shared/reel/reel.ts'
 import { REELING }                  from '../../../lib/shared/reel/schemas.ts'
 import { colorAt, timing, widthOf } from '../../common/reel/gif.ts'
 
 /**
  * The box of a reel small enough to encode in a case, a few pixels across,
- * beside that reel and the framing that fills it a pixel to each unit.
+ * beside that reel.
  */
 const BOX: svg.Box = [0, 0, 24, 12]
-const FRAMING      = new Framing(BOX[2], BOX[3], BOX[2])
 const SMALL        = { ...REELING, width: BOX[2] }
 
 /**
  * A motion of one frame for each of `marks`, each frame the mark laid alone on
- * the reel's ground.
+ * the ground resvg fills it with.
  */
 const motionOf = (marks: readonly string[]): Motion => () =>
-  marks.map(mark => FRAMING.grounded('A swatch', [mark], BOX))
+  marks.map(mark => ({ box: BOX, label: 'A swatch', marks: [mark] }))
 
 /**
  * A mark that fills a small reel's frame in the paint `mark` names.

@@ -12,7 +12,7 @@
         {
             "files" : [
                 "**/kit/**/*.tsx", "**/theme/components/**/*.tsx",
-                "**/theme/shared/*.tsx",
+                "**/theme/shared/*.tsx", "**/theme/components/credits/posters.ts",
                 "**/theme/components/gauges/throttle/painter.ts",
                 "**/theme/components/heights/parts.ts",
                 "**/theme/components/pairing/parts.ts",

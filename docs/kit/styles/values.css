@@ -84,13 +84,17 @@
   --tm-scale-0: 0%;
   --tm-scale-15: 15%;
   --tm-scale-40: 40%;
+  --tm-scale-45: 45%;
   --tm-scale-50: 50%;
   --tm-scale-55: 55%;
+  --tm-scale-90: 90%;
+  --tm-scale-94: 94%;
   --tm-scale-100: 100%;
   --tm-scale-108: 108%;
   --tm-scale-110: 110%;
   --tm-scale-125: 125%;
   --tm-scale-130: 130%;
+  --tm-scale-140: 140%;
   --tm-scale-170: 170%;
   --tm-scale-240: 240%;
   --tm-leading-1: 1;
@@ -308,6 +312,7 @@
   --tm-space-30: 30px;
   --tm-space-31: 31px;
   --tm-space-32: 32px;
+  --tm-space-33: 33px;
   --tm-space-34: 34px;
   --tm-space-35\.2: 35.2px;
   --tm-space-36: 36px;
@@ -505,6 +510,7 @@
   --tm-window: 100vw;
   --tm-wordmark: min(512px, 86%);
   --tm-dash-bench: 2 3;
+  --tm-dash-border: 5 4;
   --tm-dash-branch: 3 4;
   --tm-dash-datum: 8 5;
   --tm-dash-dotted: 1.5 3.5;
@@ -563,6 +569,7 @@
   --tm-time-lead: 220ms;
   --tm-time-miss: 1300ms;
   --tm-time-move: 180ms;
+  --tm-time-poster: 3200ms;
   --tm-time-pulse: 1100ms;
   --tm-time-rise: 450ms;
   --tm-time-settle: 480ms;
@@ -603,6 +610,7 @@
     --tm-time-lead: 1ms;
     --tm-time-miss: 1ms;
     --tm-time-move: 1ms;
+    --tm-time-poster: 1ms;
     --tm-time-pulse: 1ms;
     --tm-time-rise: 1ms;
     --tm-time-settle: 1ms;

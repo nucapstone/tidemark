@@ -6,7 +6,7 @@ import * as findings                      from './findings.ts'
 import { inputs, soundings }              from './front.ts'
 import { pass, search, swath }            from './pass.ts'
 import { calendar, cycle, lattice, ring } from './schedule.ts'
-import { keyed, rail }                    from './tables.ts'
+import { credits, keyed, rail }           from './tables.ts'
 import { walk }                           from './walk.ts'
 
 /**
@@ -22,6 +22,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'coast'           : coast,
   'command-line'    : command,
   'compared'        : findings.compared,
+  'credits'         : credits,
   'crossing'        : findings.crossing,
   'cycle'           : cycle,
   'first-soundings' : soundings,

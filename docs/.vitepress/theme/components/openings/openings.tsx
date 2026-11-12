@@ -4,6 +4,7 @@ import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
 import * as findings    from './findings.ts'
 import { drawnLater }   from './later.ts'
 import * as loaded      from './loaded.ts'
+import * as network     from './network.ts'
 import { sources }      from './sources.tsx'
 
 /**
@@ -17,16 +18,6 @@ export interface Placed {
   words? : () => VNode[]
 }
 
-/**
- * The pair of panels closing the account of the height from orbit, loaded
- * only on the network page, the one page that sets them.
- */
-const Anchors = drawnLater(async () => (await import('../network/anchors.tsx')).anchors)
-/**
- * The survey's wait beside the satellite's repeat, loaded only on the network
- * page, as each of that page's drawings of the two networks is.
- */
-const Cadence = drawnLater(async () => (await import('../network/ways.tsx')).cadence)
 /**
  * The calendar of a gauge's looks, loaded only on the schedule page, since it
  * carries the pass schedule the page draws from.
@@ -43,6 +34,11 @@ const StationCatalog = defineAsyncComponent(async () =>
  * coastline every gauge stands on.
  */
 const CoastMap = defineAsyncComponent(async () => (await import('../../shared/coast-map.tsx')).CoastMap)
+/**
+ * The Credits of the Data overview, loaded only on that page, since it draws
+ * the Gulf of Maine's coast on one of its posters.
+ */
+const Credits = defineAsyncComponent(async () => (await import('../credits/credits.tsx')).Credits)
 /**
  * The figure of a fresh clone, loaded only on the Data overview, since
  * it draws each instrument and wires every kind of data to its services.
@@ -84,11 +80,6 @@ const PairingWindow = defineAsyncComponent(async () => (await import('../pairing
  */
 const GaugeResiduals = defineAsyncComponent(async () => (await import('../residuals/residuals.tsx')).GaugeResiduals)
 /**
- * How far SWOT departs from each gauge, loaded only on the network page, since
- * it carries every pass at every gauge and the coastline.
- */
-const ElevationsCompared = defineAsyncComponent(async () => (await import('../comparison/comparison.tsx')).ElevationsCompared)
-/**
  * The plate opening the section that sets out one table, loaded only on the
  * pages that set out the tables.
  */
@@ -97,11 +88,6 @@ const TablePlate = defineAsyncComponent(async () => (await import('../tables/pla
  * The rail of the pass schedule's tables, loaded only on the schedule page.
  */
 const TableRail = defineAsyncComponent(async () => (await import('../tables/rail.tsx')).TableRail)
-/**
- * The sum of the three lengths behind a gauge's elevation, loaded only on the
- * network page, as each of that page's drawings of the two networks is.
- */
-const Identity = drawnLater(async () => (await import('../network/ways.tsx')).identity)
 /**
  * The inputs the comparison reads, loaded only on the front page, the one
  * page that sets them.
@@ -231,18 +217,19 @@ const Team = defineAsyncComponent(async () => (await import('../front/team/team.
  */
 const TwoWays = drawnLater(async () => (await import('../network/ways.tsx')).twoWays)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
-  anchors         : () => <Anchors />,
+  anchors         : () => <network.Anchors />,
   averaging       : () => <PassAveraging />,
-  cadence         : () => <Cadence />,
+  cadence         : () => <network.Cadence />,
   calendar        : ({ words }) => <Calendar>{{ default: words }}</Calendar>,
   catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
   clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
   coast           : () => <CoastMap />,
   brook           : () => <findings.BrookAgainstHarbor />,
   causes          : () => <findings.TwoCauses />,
-  compared        : () => <ElevationsCompared />,
+  compared        : () => <network.ElevationsCompared />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
+  credits         : ({ words }) => <Credits>{{ default: words }}</Credits>,
   cycle           : () => <NetworkCycle />,
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
   establish       : () => <loaded.EstablishZ />,
@@ -251,7 +238,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
   graph           : () => <loaded.AnalysisGraph />,
   held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,
-  identity        : () => <Identity />,
+  identity        : () => <network.Identity />,
   inputs          : ({ words }) => <Inputs>{{ default: words }}</Inputs>,
   install         : () => <loaded.InstallTerminal />,
   keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
