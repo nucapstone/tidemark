@@ -1,6 +1,7 @@
 import * as svg              from '@tidemark/kit/drawing'
 import { centimeters }       from '../../common/lengths.ts'
 import * as gauges           from '../../comparison/gauges.ts'
+import * as jumped           from '../../findings/jumps.ts'
 import * as spreads          from '../../findings/spreads.ts'
 import * as found            from '../../findings/traces.ts'
 import * as neighbors        from '../../neighbors/neighbors.ts'
@@ -149,5 +150,31 @@ export const brook: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
     caps('Level against the harbor', [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
     caps(`${hours.length} hours at the brook`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
+ * The Jump at Each Change as each change's jump across every gauge in the
+ * first product a point on the line of its interval, the calibration or the
+ * crossover correction applied, about a dashed line at zero.
+ */
+export const jumps: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const product = jumped.PRODUCTS[0]!.key
+  const rows    = jumped.JUMPS.filter(jump => jump.corrected && jump.station === null && spreads.productOf(jump) === product)
+  const reach   = jumped.reachOf(rows)
+  const xOf     = (value: number): number => svg.lerp(x + 20, x + w - 20, (value + reach) / (2 * reach))
+  const pitch   = (h - 110) / Math.max(1, rows.length)
+  return [
+    svg.el('path', { 'd': svg.plumb(xOf(0), y + 50, y + h - 40), 'stroke': pen.quiet, 'stroke-dasharray': '8 5', 'stroke-width': 2 }),
+    ...rows.flatMap((jump, at) => {
+      const middle = y + 60 + pitch * (at + 0.5)
+      return [
+        svg.el('path', { 'd': svg.level(middle, xOf(jump.low), xOf(jump.high)), 'stroke': pen.pass, 'stroke-width': 3 }),
+        svg.circle([xOf(jump.jump), middle], 6, { fill: pen.pass })
+      ]
+    }),
+    caps('The jump at each change', [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${rows.length} ${rows.length === 1 ? 'switch' : 'switches'}, every gauge`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }

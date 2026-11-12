@@ -2,15 +2,17 @@
 Defines the fixtures the matchup tests share, meaning `paired`, which saves
 readings of the Hohonu gauge at Bath and pairs passes with them, `rising`,
 two good readings of it six minutes apart, `measured`, which sets samples
-beside them, and `comparison` and `document`, the comparison the package
-ships and what the site's figures draw from it, each read once for every
-case that only reads it.
+beside them, `stepped`, which lays out samples stepping across a switch
+in SWOT's processing, and `comparison` and `document`, the comparison the
+package ships and what the site's figures draw from it, each read once for
+every case that only reads it.
 """
 
-from collections.abc import Mapping, Sequence
-from common.matchup  import BATH, GOOD, Measuring, Paired, TERMS, flagged
+from collections.abc import Callable, Mapping, Sequence
+from common.matchup  import BATH, GOOD, Measuring, Paired, STEPPED, SWITCHED, TERMS, flagged
 from common.series   import utc
 from datetime        import timedelta
+from numpy.random    import default_rng
 from polars          import DataFrame, concat
 from pytest          import fixture
 
@@ -19,6 +21,7 @@ from tidemark.analysis.matchup.measures   import Measure, surfaced
 from tidemark.analysis.matchup.pairing    import Pairing
 from tidemark.analysis.pipeline.config    import Height, Level, PipelineConfig
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.series       import GaugeSeries
 from tidemark.sources.storage.store       import Store
 
@@ -38,6 +41,53 @@ def document(catalog: Catalog, comparison: Comparison) -> dict[str, object]:
     comparison the package ships.
     """
     return comparison.document(catalog)
+
+
+@fixture(scope="session")
+def stepped() -> Callable[..., DataFrame]:
+    """
+    Builds the factory that lays out paired samples at two gauges, one pass
+    every two days from 2025-01-01, each pass holding ten samples at each
+    gauge, whose differences step up once the satellite's processing moves
+    from reprocessed to forward on 2025-05-01.
+
+    Returns:
+        A function taking the size of the step in meters, the level,
+        and the passes, which returns one row per sample as the jumps read them,
+        each difference the step plus a spread of 3 cm drawn from seed 1.
+    """
+    def samples(
+        jump   : float = 0.05,
+        level  : Level = Level.L2,
+        passes : int   = 120
+    ) -> DataFrame:
+        random = default_rng(1)
+        times  = [utc(2025, 1, 1) + timedelta(days=2 * each) for each in range(passes)]
+
+        return DataFrame(
+            [
+                {
+                    "baseline"     : "PGD0" if time < SWITCHED else "PID0",
+                    "corrected"    : False,
+                    "cycle_number" : each // 10,
+                    "difference"   : random.normal(
+                        0,
+                        0.03
+                    ) + (jump if time >= SWITCHED else 0),
+                    "file"         : "Unsmoothed",
+                    "level"        : level,
+                    "pass_number"  : each,
+                    "temporality"  : "reproc" if time < SWITCHED else "forward",
+                    "time"         : time,
+                    KEY            : station
+                }
+                for each, time in enumerate(times)
+                for station in STEPPED
+                for _ in range(10)
+            ]
+        )
+
+    return samples
 
 
 @fixture

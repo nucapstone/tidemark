@@ -236,6 +236,32 @@
     },
     {
         "kind" : "table",
+        "name" : "jumps",
+
+        "says":
+            "Measures how far each product's samples move across each known change, each switch in how SWOT's passes were processed and each change to a gauge's sensor, for each correction",
+
+        "promises": {
+            "model"     : "JumpSchema",
+            "sentences" : [
+                "No two rows share the same `change`, `level`, `station`, `file`, and `corrected`",
+                "`after` is 1 or more",
+                "`before` is 1 or more",
+                "`days` is 21 or more",
+                "`file` is `Basic`, `Expert`, `Unsmoothed`, or `WindWave`",
+                "`kind` is `sensor`, `temporality`, or `version`",
+                "`level` is `l2` or `l3`",
+                "`samples_after` is 1 or more",
+                "`samples_before` is 1 or more",
+                "Only `station` may be empty",
+                "It carries exactly its 16 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["measurements"]
+    },
+    {
+        "kind" : "table",
         "name" : "looks",
 
         "says":

@@ -6,10 +6,10 @@ source's files or one SWOT file's travel in, which seeds a store from the
 release `Release.carrying` reads, printing what it seeded as `Seeded`,
 carries the `Credit` of its source, travels in `Pieces` wherever it is
 too large for one release file, is written again only where `Packed` reads
-otherwise, and is sent to a draft only where `Compared` reads otherwise.
-`tidemark pack`, which the `data:pack` task runs, writes the tars
-`gha:attach` puts on each weekly draft release, and `tidemark fetch` seeds
-from them.
+otherwise, and is sent to a draft only where `Compared` reads otherwise,
+and `ago`, which names how many days before now an instant sits. `tidemark
+pack`, which the `data:pack` task runs, writes the tars `gha:attach` puts on
+each weekly draft release, and `tidemark fetch` seeds from them.
 """
 
 from collections.abc    import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -743,10 +743,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
         Names the release and how many days ago it was published, such as
         `release 0.4.0, published 2 days ago`.
         """
-        days = (datetime.now(UTC) - self.published).days
-        ago  = "today" if not days else f"{days} {'day' if days == 1 else 'days'} ago"
-
-        return f"release {self.tag}, published {ago}"
+        return f"release {self.tag}, published {ago(self.published)}"
 
     @property
     def reached(self) -> bool:
@@ -1210,3 +1207,13 @@ class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             status = Status.FINISHED if self.taken else Status.UNCHANGED,
             word   = "Seeded"
         )
+
+
+def ago(instant: datetime) -> str:
+    """
+    Writes how many whole days before now `instant` sits, such as `2 days
+    ago`, or `today` within a day of now.
+    """
+    days = (datetime.now(UTC) - instant).days
+
+    return "today" if not days else f"{days} {'day' if days == 1 else 'days'} ago"

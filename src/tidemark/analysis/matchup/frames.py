@@ -7,18 +7,20 @@ removes from each gauge, `HourlySchema` the hourly levels of each gauge set
 beside a neighbor and the neighbor's, `ResidualSchema` each gauge's summary
 of its residuals, and `TraceSchema` each pair beside every step its height
 took to NAVD 88. `DepartureSchema` holds how far each product's samples
-depart from each gauge, and `SpreadSchema` that spread across the gauges
-under each condition `Condition` names and bins. `Matched` and `Measured`
-are the tables one read of each gauge's series gives, and `labeled` names
-each bin by its edges.
+depart from each gauge, `SpreadSchema` that spread across the gauges under
+each condition `Condition` names and bins, and `JumpSchema` how far it moves
+across each known change. `Matched` and `Measured` are the tables one read
+of each gauge's series gives, and `labeled` names each bin by its edges.
 """
 
+from datetime       import date
 from enum           import StrEnum, auto
 from pandera.polars import Field
 from pandera.typing.polars import DataFrame
 from polars                import Expr, String, col, format, lit, when
 from typing                import Any, TypedDict
 
+from tidemark.analysis.matchup.changes import Kind
 from tidemark.analysis.pipeline.config import Level, Variant
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
 from tidemark.sources.gauges.ratings   import Tier
@@ -131,6 +133,103 @@ class HourlySchema(TableSchema):
         """
 
         unique = [KEY, "time"]
+
+
+class JumpSchema(TableSchema):
+    """
+    The jumps table, one row for each known change, product, and correction
+    at each gauge it touches with enough passes on both sides, and across
+    the gauges for a processing change, measuring how far the samples'
+    median difference from the gauge moves across the change.
+    """
+
+    after: int = Field(
+        description = "The passes in the window after the change",
+        ge          = 1
+    )
+    before: int = Field(
+        description = "The passes in the window before the change",
+        ge          = 1
+    )
+    change: str = Field(
+        description = (
+            "What changed, the temporality or the version a processing change "
+            "moves from and to, or the sensor change as the gauge's installation "
+            "history records it"
+        )
+    )
+    corrected: bool = Field(
+        description = (
+            "Whether the height adds `height_cor_xover` on Level 2 or keeps the "
+            "calibration `ssha_unfiltered` carries on Level 3"
+        )
+    )
+    days: int = Field(
+        description = (
+            "The days each window holds, whole repeats of the 21-day orbit, on "
+            "either side of the days the change spans"
+        ),
+        ge = 21
+    )
+    end  : date = Field(description="The last day the change spans, left out")
+    file : str  = Field(
+        description = "The file of its level the samples were read from",
+        isin        = list(Variant)
+    )
+    high: float = Field(
+        description = (
+            "The upper end in meters of the jump's 95% interval, from resamples of "
+            "whole passes on each side"
+        )
+    )
+    jump: float = Field(
+        description = (
+            "The median difference of the samples from the gauge's level in the "
+            "window after the change less the median in the window before, in meters"
+        )
+    )
+    kind: str = Field(
+        description = (
+            "What the change changed, `temporality` for a switch between the "
+            "reprocessed passes and those processed as they arrived, `version` for "
+            "a new version of the Level 3 product, and `sensor` for a change to a "
+            "gauge's sensor"
+        ),
+        isin = list(Kind)
+    )
+    level: str = Field(
+        description = "The level of SWOT product the samples were read from",
+        isin        = list(Level)
+    )
+    low: float = Field(
+        description = (
+            "The lower end in meters of the jump's 95% interval, from resamples of "
+            "whole passes on each side"
+        )
+    )
+    samples_after: int = Field(
+        description = "The samples in the window after the change",
+        ge          = 1
+    )
+    samples_before: int = Field(
+        description = "The samples in the window before the change",
+        ge          = 1
+    )
+    start   : date = Field(description="The first day the change spans, left out")
+    station : str  = Field(
+        description = (
+            "Which gauge the row measures, named as the station catalog files it, "
+            "empty for every gauge together"
+        ),
+        nullable = True
+    )
+
+    class Config:
+        """
+        Refuses a second row for one change, gauge, product, and correction.
+        """
+
+        unique = ["change", "level", KEY, "file", "corrected"]
 
 
 class PairSchema(PassSchema):
@@ -431,6 +530,7 @@ class TraceSchema(PairSchema, PassHeightSchema):
 
 DepartureFrame = DataFrame[DepartureSchema]
 HourlyFrame    = DataFrame[HourlySchema]
+JumpFrame      = DataFrame[JumpSchema]
 PairFrame      = DataFrame[PairSchema]
 ResidualFrame  = DataFrame[ResidualSchema]
 ScreenFrame    = DataFrame[ScreenSchema]
@@ -457,13 +557,19 @@ class Matched(TypedDict):
 
 class Measured(TypedDict):
     """
-    The departures and the spreads one read of each gauge's samples and
-    series gives, which the analysis graph splits into a step apiece.
+    The departures, the spreads, and the jumps one read of each gauge's
+    samples and series gives, which the analysis graph splits into a step
+    apiece.
     """
 
     departures: DepartureFrame
     """
     How far each product's samples depart from each gauge.
+    """
+
+    jumps: JumpFrame
+    """
+    How far each product's samples move across each known change.
     """
 
     spreads: SpreadFrame
