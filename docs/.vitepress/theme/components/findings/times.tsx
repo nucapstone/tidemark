@@ -69,17 +69,19 @@ const carded = (card: Card<found.Trace>, trace: found.Trace, mark: VNode): VNode
 )
 
 /**
- * Draws the pass picked as a hairline down a time chart at its instant.
+ * Draws a hairline down a time chart at the pass picked, dashed in the ink,
+ * and at the pass a pointer rests on while `card` holds it, solid in the
+ * quiet ink.
  */
-function pickedRule(frame: Frame, trace: found.Trace | undefined): VNode | null {
-  return trace
-    ? (
-      <g class={figured.MOVE} style={{ transform: figured.at(frame.x(trace.time), 0) }}>
-        <path class='pen-ink stroke-1 dash-guide' d={svg.plumb(0, frame.top, frame.bottom)} />
-      </g>
-    )
-    : null
-}
+const rulesOf = (frame: Frame, picked: found.Trace | undefined, card: Card<found.Trace>): VNode[] =>
+  ([['picked', picked, 'pen-ink dash-guide'], ['reached', card.held.value, 'pen-quiet']] as const)
+    .flatMap(([part, trace, look]) => trace
+      ? [
+        <g class={figured.MOVE} data-part={part} style={{ transform: figured.at(frame.x(trace.time), 0) }}>
+          <path class={[look, 'stroke-1']} d={svg.plumb(0, frame.top, frame.bottom)} />
+        </g>
+      ]
+      : [])
 
 /**
  * Draws the gauge's level and SWOT's height at each pass on NAVD 88 over
@@ -95,7 +97,7 @@ export function levelsChart(
     <svg aria-label={`The gauge’s level and SWOT’s height at each pass at ${one.name}`}
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       {axesOf(frame, tall)}
-      {pickedRule(frame, picked)}
+      {rulesOf(frame, picked, card)}
       {one.passes.map((trace, index) => carded(card, trace, marks.markOf(
         family.pass,
         trace,
@@ -154,7 +156,7 @@ export function residualsChart(
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       {axesOf(frame, tall)}
       <path class='pen-celadon-shown stroke-2' d={svg.level(frame.y(0), frame.left, frame.right)} />
-      {pickedRule(frame, picked)}
+      {rulesOf(frame, picked, card)}
       {one.passes.map((trace, index) => carded(card, trace, marks.markOf(
         family.pass,
         trace,

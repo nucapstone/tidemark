@@ -164,6 +164,19 @@ describe('one gauge’s card', () => {
     expect(cardRead()!.rows[3]).toStrictEqual(['Median, South', signed(found.offsetOf(south))])
   })
 
+})
+
+describe('one gauge’s card, as the pointer moves', () => {
+  test('draws a line down both time charts at the pass a pointer rests on until its card closes', async () => {
+    const widget = mount(GaugeGrouped)
+    const mark   = await pointAt(widget, OPENED.passes[0]!, 1)
+    const lines  = (): number => widget.findAll('[data-part=reached]').length
+    expect(lines()).toBe(2)
+    await mark.trigger('pointerleave')
+    await after(PAUSES.station)
+    expect(lines()).toBe(0)
+  })
+
   test('closes the card a beat after the pointer leaves the pass, which a press still picks', async () => {
     const widget = mount(GaugeGrouped)
     const trace  = OPENED.passes.at(-1)!

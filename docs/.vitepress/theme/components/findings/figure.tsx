@@ -197,12 +197,15 @@ export const cardOf = (name: string, value: string, body: VNode, foot: VNode | n
 )
 
 /**
- * Sets the card a mark of a figure opens, `title` in the card's band over
- * each of `facts` on a row of its own, its spot and name at the start and its
+ * Sets the card a mark of a figure opens, docked in the window's lower right
+ * corner just above the filter's key, one layer over it, so it covers none
+ * of the marks a reader points across: `title` in the card's band over each
+ * of `facts` on a row of its own, its spot and name at the start and its
  * value at the end, an empty slot of the spot's width where a fact has none.
  */
 export const factsCard = (title: string, facts: readonly Fact[], card: Card<found.Trace>): VNode => (
-  <div {...card.seated} class='pointer-events-none w-station-card'>
+  <div class='tm-card pointer-events-none fixed right-16 bottom-104 w-station-card' id={card.id} role='tooltip'
+    style={{ zIndex: 'calc(var(--vp-z-index-local-nav) + 1)' }}>
     <span class='tm-card-band block px-12 pt-8 pb-6 font-title text-15'>{title}</span>
     <ul class='m-0 grid list-none gap-4 px-12 py-8 text-12'>
       {facts.map(({ name, spot = '', value }) => (
@@ -244,7 +247,7 @@ export const tableOf = (
 ]
 
 /**
- * Holds the card a mark of a figure on the offsets page opens, which closes a
- * beat after the pointer leaves the mark.
+ * Holds what the card a mark of a figure on the offsets page opens shows,
+ * which it lets go a beat after the pointer leaves the mark.
  */
 export const useFacts = (): Card<found.Trace> => new Card(PAUSES.station)
