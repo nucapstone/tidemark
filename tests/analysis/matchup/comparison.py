@@ -24,8 +24,10 @@ from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schemas        import Subset
 
 BROOK      = "brown_tide_ME_RLB"
+FORE       = "Hohonu_tide_Fore_River_Portland_ME"
 JONESPORT  = "Hohonu_tide_ME_JON"
 STONINGTON = "Hohonu_tide_Stonington_Harbor_ME"
+STEPPED    = (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16))
 
 
 @mark.parametrize("table", list(Comparison.model_fields))
@@ -337,6 +339,17 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
     assert document["hours"][BROOK]["level"][0] == round(first["level_navd88"] * 100, 1)
 
 
+def test_the_outlined_paragraph_states_the_far_threshold():
+    """
+    Asserts that the paragraph the comparison method closes its statistics
+    on states how far below zero a target's bias sits for the statistics
+    page to trace it.
+    """
+    assert "whose bias sits further below zero than the RMSD at any anchor to " in (
+        Comparison.outlined()
+    )
+
+
 def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
     """
     Asserts that no gauge the lab drops, the three USGS gauges up the
@@ -361,47 +374,6 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
     assert (sides.filter(col(KEY) != BROOK)["drift"] < 2).all()
 
 
-def test_the_statistics_table_leaves_an_undefined_statistic_empty(
-    catalog    : Catalog,
-    comparison : Comparison
-):
-    """
-    Asserts that a gauge whose standard deviation and correlation are
-    undefined, as at a gauge a single pass pairs, takes an empty cell for
-    each rather than a number.
-    """
-    first   = comparison.residuals[KEY][0]
-    emptied = comparison.model_copy(
-        update = {
-            "residuals": comparison.residuals.with_columns(
-                (
-                    when(col(KEY) == first)
-                    .then(None)
-                    .otherwise(col(name))
-                    .alias(name)
-                )
-                for name in ("correlation", "deviation")
-            )
-        }
-    )
-    anchor = comparison.residuals.row(0, named=True)["anchor"]
-    table  = Table.read(emptied.statistics(anchor, catalog))
-    label  = next(
-        entry["label"] for entry in emptied.document(
-            catalog
-        )["gauges"] if entry[KEY] == first
-    )
-    cells = dict(
-        zip(
-            table.headers,
-            next(row for row in table.rows if row[0] == label),
-            strict = True
-        )
-    )
-
-    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
-
-
 @mark.parametrize(
     ("written", "said"),
     [
@@ -417,7 +389,8 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
                 "Milbridge, and Town Pier in Jonesport sit",
                 "by about as much as its passes do. We compared",
                 "At Stonington Harbor, Jordan's Pier, and Town Pier, the published "
-                "level sits well above NAVD 88 as the NOAA stations nearby read it, "
+                "level sits well above NAVD 88 as the 2 NOAA CO-OPS stations nearby "
+                "read it, "
                 "by a steady height at Stonington Harbor and Jordan's Pier and by "
                 "one that steps once at Town Pier, whereas at Lindsey Brook, the "
                 "level does not follow the tide."
@@ -427,9 +400,11 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
         param(
             "published",
             [
-                "Stonington Harbor's hourly level averages 79.5 cm above Bar "
-                "Harbor's over the hours the two share from 2025-06-09.",
-                "Jordan's Pier's hourly level averages 73.3 cm",
+                "Bar Harbor's hourly level sits on NAVD 88 through [its offset from "
+                "mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington "
+                "Harbor's hourly level averages 79.5 cm above Bar Harbor's over the "
+                "hours the two share from 2025-06-09. Jordan's Pier's hourly level "
+                "averages 73.3 cm",
                 "varies by less than 2 cm",
                 "within 5 cm of the median residual",
                 "no wider than at the anchors, so each residual"
@@ -510,8 +485,46 @@ def test_each_paragraph_states_the_shipped_numbers(
             id = "unowned"
         ),
         param(
+            "residuals",
+            col(KEY) == FORE,
+            {"bias": -0.14},
+            "opened",
+            "The 5 targets",
+            id = "past the widest anchor"
+        ),
+        param(
+            "residuals",
+            col(KEY) == FORE,
+            {"bias": -0.10},
+            "opened",
+            "The 4 targets",
+            id = "within the widest anchor"
+        ),
+        param(
             "hourly",
-            (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16)),
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "biased",
+            ", whereas no neighbor accounts for the bias at Town Pier in Jonesport.",
+            id = "one side untraced"
+        ),
+        param(
+            "hourly",
+            col(KEY) == STONINGTON,
+            {
+                "level_navd88": col("level_navd88") + when(
+                    col("time") < utc(2025, 10, 1)
+                ).then(0.05).when(col("time") > utc(2026, 7, 15)).then(-0.05).otherwise(
+                    0
+                )
+            },
+            "published",
+            "spread no wider than at the anchors.",
+            id = "drifting"
+        ),
+        param(
+            "hourly",
+            STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
             "when its level rose by 160.7 cm.",
@@ -519,7 +532,7 @@ def test_each_paragraph_states_the_shipped_numbers(
         ),
         param(
             "hourly",
-            (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16)),
+            STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
             "The passes show a step of 40.6 cm,",
@@ -532,6 +545,14 @@ def test_each_paragraph_states_the_shipped_numbers(
             "stepped",
             "the step makes up part of its standard deviation.",
             id = "part"
+        ),
+        param(
+            "residuals",
+            col(KEY) == JONESPORT,
+            {"deviation": 0.07},
+            "stepped",
+            "the step makes up part of its standard deviation.",
+            id = "under half the square"
         ),
         param(
             "residuals",
@@ -560,6 +581,140 @@ def test_each_paragraph_changes_where_its_comparison_fails(
     changed = moved(comparison, rows, table, **columns)
 
     assert said in getattr(changed, written)(catalog, neighbors)
+
+
+@mark.parametrize(
+    ("kept", "dropped", "said"),
+    [
+        param(
+            [],
+            [],
+            {
+                "biased": "No target's bias sits further below zero than the RMSD "
+                          "at any anchor.",
+
+                "opened": "No target's bias sits further below zero than the RMSD "
+                          "at any anchor."
+            },
+            id = "none"
+        ),
+        param(
+            [STONINGTON],
+            [],
+            {
+                "biased": "The bias far below zero at Stonington Harbor sits in the "
+                          "gauge's published level rather than in SWOT, since the "
+                          "gauge's level departs from a neighboring gauge's by about "
+                          "as much as its passes do. We compared this gauge with its "
+                          "neighbor over the hours both series hold across the days "
+                          "its passes span, as hourly means of the readings the "
+                          "screens keep, and found the cause in each record. At "
+                          "Stonington Harbor, the published level sits well above "
+                          "NAVD 88 as the NOAA CO-OPS station nearby read it, by a "
+                          "steady height at Stonington Harbor.",
+
+                "opened": "The one target whose bias sits further below zero than "
+                          "the RMSD at any anchor follows the tables."
+            },
+            id = "one"
+        ),
+        param(
+            [BROOK],
+            [BROOK],
+            {
+                "biased": "No neighbor accounts for the bias far below zero at "
+                          "Lindsey Brook in Rockland.",
+
+                "opened": "The one target whose bias sits further below zero than "
+                          "the RMSD at any anchor follows the tables."
+            },
+            id = "one with no neighbor"
+        ),
+        param(
+            [BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT],
+            [],
+            {
+                "biased" : "We compared each of these gauges with its neighbor",
+                "opened" : "The 4 targets whose bias sits further below zero than "
+                           "the RMSD at any anchor follow the tables."
+            },
+            id = "many"
+        )
+    ]
+)
+def test_the_far_paragraphs_count_none_one_or_many_targets(
+    catalog    : Catalog,
+    comparison : Comparison,
+    dropped    : list[str],
+    kept       : list[str],
+    neighbors  : Neighbors,
+    said       : dict[str, str]
+):
+    """
+    Asserts that the opening and the paragraph on the large biases write
+    a true sentence where `far` picks out no target, take a singular noun
+    where it picks out one, and count the targets where it picks out more,
+    each far target outside `kept` moved to a bias of zero and each entry
+    for a gauge in `dropped` left out.
+    """
+    far     = comparison.far(catalog, neighbors)[KEY]
+    changed = moved(
+        bias       = 0.0,
+        rows       = col(KEY).is_in(far) & ~col(KEY).is_in(kept),
+        comparison = comparison,
+        table      = "residuals"
+    )
+    entries = Neighbors(
+        neighbors = [
+            entry for entry in neighbors.neighbors if entry.station not in dropped
+        ]
+    )
+
+    assert [
+        written for written, phrase in said.items()
+        if phrase not in getattr(changed, written)(catalog, entries)
+    ] == []
+
+
+def test_the_statistics_table_leaves_an_undefined_statistic_empty(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that a gauge whose standard deviation and correlation are
+    undefined, as at a gauge a single pass pairs, takes an empty cell for
+    each rather than a number.
+    """
+    first   = comparison.residuals[KEY][0]
+    emptied = comparison.model_copy(
+        update = {
+            "residuals": comparison.residuals.with_columns(
+                (
+                    when(col(KEY) == first)
+                    .then(None)
+                    .otherwise(col(name))
+                    .alias(name)
+                )
+                for name in ("correlation", "deviation")
+            )
+        }
+    )
+    anchor = comparison.residuals.row(0, named=True)["anchor"]
+    table  = Table.read(emptied.statistics(anchor, catalog))
+    label  = next(
+        entry["label"] for entry in emptied.document(
+            catalog
+        )["gauges"] if entry[KEY] == first
+    )
+    cells = dict(
+        zip(
+            table.headers,
+            next(row for row in table.rows if row[0] == label),
+            strict = True
+        )
+    )
+
+    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
 
 
 def test_the_traced_document_writes_every_pass_by_column_in_centimeters(

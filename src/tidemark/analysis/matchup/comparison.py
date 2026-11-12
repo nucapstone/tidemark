@@ -33,6 +33,12 @@ from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Samples
 from tidemark.sources.swot.schemas       import Parts, Reach, Subset
 
+FAR = "further below zero than the RMSD at any anchor"
+"""
+How far below zero a target's bias sits for `Comparison.far` to pick it out,
+as the pages write it.
+"""
+
 
 class Comparison(Tables):
     """
@@ -116,15 +122,20 @@ class Comparison(Tables):
         Writes the paragraph the statistics page opens its large target
         biases on, naming each target `far` picks out that a neighbor
         accounts for, and each one no neighbor does, then each target by the
-        cause its neighbor shows, a level well above NAVD 88, by a steady
+        cause its neighbor shows, a level well above NAVD 88 as the stations
+        beside them read it, counted by who operates them, by a steady
         height or by one that steps once, or a level that does not follow
-        the tide.
+        the tide. Where `far` picks out no target, the paragraph says so.
 
         Args:
             catalog   : The station catalog naming each gauge.
             neighbors : Each gauge set beside a neighbor.
         """
-        far           = self.far(catalog, neighbors)
+        far = self.far(catalog, neighbors)
+
+        if far.is_empty():
+            return f"No target's bias sits {FAR}."
+
         traced, other = (
             far.filter(col("traced") == kept)["located"].to_list()
             for kept in (True, False)
@@ -137,6 +148,19 @@ class Comparison(Tables):
                 ("drawn", neighbors.drawn)
             )
         }
+        nearby = (
+            self.sides(catalog, neighbors)
+                .filter(col(KEY).is_in(far[KEY]), ~col(KEY).is_in(neighbors.drawn))
+                .group_by("neighbor_operator")
+                .agg(col("neighbor").n_unique())
+                .sort("neighbor_operator")
+        )
+        stations = Promises.listed(
+            [
+                f"{operator} station" if count == 1 else f"{count} {operator} stations"
+                for operator, count in nearby.iter_rows()
+            ]
+        )
         heights = Promises.listed(
             [
                 f"{height} at {Promises.listed(placed[cause])}"
@@ -152,29 +176,39 @@ class Comparison(Tables):
             for places, cause in (
                 (
                     placed["steady"] + placed["stepped"],
-                    "the published level sits well above NAVD 88 as the NOAA "
-                    f"stations nearby read it, {heights}"
+                    "the published level sits well above NAVD 88 as the "
+                    f"{stations} nearby read it, {heights}"
                 ),
                 (placed["drawn"], "the level does not follow the tide")
             )
             if places
         )
+        each      = "the" if len(traced) == 1 else "each"
+        accounted = (
+            f"The {'bias' if len(traced) == 1 else 'biases'} far below zero at "
+                f"{Promises.listed(traced)} {'sits' if len(traced) == 1 else 'sit'} "
+                f"in {each} gauge's published level rather than in SWOT, since "
+                f"{each} gauge's level departs from a neighboring gauge's by about "
+                f"as much as its passes do"
+        )
+        opening = (
+            f"{accounted}, whereas no neighbor accounts for the bias at "
+                f"{Promises.listed(other)}."
+            if traced and other
+            else f"{accounted}."
+            if traced
+            else f"No neighbor accounts for the bias far below zero at "
+                f"{Promises.listed(other)}."
+        )
+        compared = sum(map(len, placed.values()))
 
-        return (
-            f"The biases far below zero at {Promises.listed(traced)} sit in "
-                f"each gauge's published level rather than in SWOT, since each "
-                f"gauge's level departs from a neighboring gauge's by about as "
-                f"much as its passes do"
-            + (
-                f", whereas no neighbor accounts for the bias at "
-                    f"{Promises.listed(other)}."
-                if other
-                else "."
-            )
-            + " We compared each of these gauges with its neighbor over the hours "
-                "both series hold across the days its passes span, as hourly means of "
-                "the readings the screens keep, and found the cause in each record. "
-                f"{caused[0].upper()}{caused[1:]}."
+        return opening + (
+            f" We compared {'this gauge' if compared == 1 else 'each of these gauges'} "
+                "with its neighbor over the hours both series hold across the days its "
+                "passes span, as hourly means of the readings the screens keep, and "
+                f"found the cause in each record. {caused[0].upper()}{caused[1:]}."
+            if caused
+            else ""
         )
 
     def brook(self, catalog: Catalog, neighbors: Neighbors) -> str:
@@ -291,12 +325,12 @@ class Comparison(Tables):
 
     def far(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """
-        Picks out each target whose bias sits further below zero than
-        the RMSD at any anchor, from the lowest bias up, beside whether a
-        neighbor accounts for it, under `traced`, meaning the gauge is set
-        beside a neighbor and on each side of its record the gauge's level
-        less the neighbor's lies within that RMSD of the median residual
-        with its sign turned.
+        Picks out each target whose bias sits `FAR`, meaning below the
+        largest RMSD at an anchor with its sign turned, from the lowest
+        bias up, beside whether a neighbor accounts for it, under `traced`,
+        meaning the gauge is set beside a neighbor and on each side of its
+        record the gauge's level less the neighbor's lies within that RMSD
+        of the median residual with its sign turned.
 
         Args:
             catalog   : The station catalog naming each gauge.
@@ -417,15 +451,37 @@ class Comparison(Tables):
     def opened(self, catalog: Catalog, neighbors: Neighbors) -> str:
         """
         Writes the sentence the statistics page closes its opening on,
-        counting the targets `far` picks out.
+        counting the targets `far` picks out, or saying it picks out none.
 
         Args:
             catalog   : The station catalog naming each gauge.
             neighbors : Each gauge set beside a neighbor.
         """
+        count = self.far(catalog, neighbors).height
+
+        if not count:
+            return f"No target's bias sits {FAR}."
+
         return (
-            f"The {self.far(catalog, neighbors).height} targets whose bias sits "
-            f"further below zero than the RMSD at any anchor follow the tables."
+            f"The {'one target' if count == 1 else f'{count} targets'} whose bias "
+            f"sits {FAR} {'follows' if count == 1 else 'follow'} the tables."
+        )
+
+    @staticmethod
+    def outlined() -> str:
+        """
+        Writes the paragraph the comparison method closes its statistics
+        on, pointing to the statistics page and stating how far below zero a
+        target's bias sits for the page to trace it.
+        """
+        return (
+            "[Statistics and Biases](../findings/statistics.md) sets out each "
+            "gauge's statistics as the `residuals` table holds them, the anchors "
+            f"apart from the targets, and traces each target whose bias sits {FAR} "
+            "to the gauge's own published level where a neighboring gauge "
+            "accounts for it. Rebuild the table with [`mise run data:compare`]"
+            "(../reproduce/tasks.md#data), and that page's tables follow it "
+            "through `mise run docs:render`."
         )
 
     @staticmethod
@@ -445,13 +501,15 @@ class Comparison(Tables):
         """
         Writes the paragraph the statistics page sets out each gauge in
         whose level stands a steady height above its neighbor's, meaning
-        neither stepped nor drawn hour by hour, from the highest: the mean
-        of the gauge's level less the neighbor's and the first day the
-        two share, the whole centimeters the quarters of each span stay
-        within and each mean stays within of the median residual with its
-        sign turned, and whether the residuals spread no wider than at any
-        anchor. The residual reads as the gauge's own share alone where they
-        do, and where each span's quarters and its mean both stay within the
+        neither stepped nor drawn hour by hour. It opens on the mark each
+        neighbor's level reaches NAVD 88 through, where the catalog names
+        one, then sets out each gauge from the highest: the mean of the
+        gauge's level less the neighbor's and the first day the two share,
+        the whole centimeters the quarters of each span stay within and
+        each mean stays within of the median residual with its sign turned,
+        and whether the residuals spread no wider than at any anchor.
+        The residual reads as the gauge's own share alone where they do,
+        and where each span's quarters and its mean both stay within the
         standard deviation of its residuals.
 
         Args:
@@ -470,6 +528,16 @@ class Comparison(Tables):
             narrow = (col("deviation") <= widest).all(),
             owned  = (max_horizontal("drift", "matched") < col("deviation")).all()
         ).row(0)
+        marked = (
+            f"{place}'s hourly level sits on NAVD 88 through [its offset from mark "
+            f"`{mark}`](../data/stations.md#the-navd-88-offset)."
+            for place, mark in (
+                sides.filter(col("neighbor_mark").is_not_null())
+                     .select("neighbor_place", "neighbor_mark")
+                     .unique(maintain_order=True)
+                     .iter_rows()
+            )
+        )
         each = (
             f"{side['place']}'s hourly level averages {self.said(side['gap'])} cm "
             f"above {side['neighbor_place']}'s over the hours the two share from "
@@ -482,8 +550,8 @@ class Comparison(Tables):
         )
 
         return (
-            f"{' '.join(each)} Each difference varies by less than {bound:.0f} "
-                f"cm across the quarters of its span, and each lies within "
+            f"{' '.join((*marked, *each))} Each difference varies by less than "
+                f"{bound:.0f} cm across the quarters of its span, and each lies within "
                 f"{within:.0f} cm of the median residual the table gives the "
                 f"gauge, with the sign turned. The residuals at each gauge spread "
                 f"{spread}"
@@ -526,14 +594,25 @@ class Comparison(Tables):
         Returns:
             One row per side, ordered by the gauge's key and then by time,
             naming the gauge and the neighbor by key, by label, and by place,
-            beside the kilometers between them, under `apart`, and how far
+            beside who operates each and the mark the catalog reads its NAVD
+            88 offset from, under `operator` and `mark`, the kilometers
+            between them, under `apart`, and how far
             `gap` lies from the median residual with its sign turned, under
             `matched`.
         """
         labels = (
             self.named(catalog)
                 .select(KEY, "label", "located", "place")
-                .join(catalog.stations.select(KEY, "latitude", "longitude"), on=KEY)
+                .join(
+                    catalog.stations.select(
+                        KEY,
+                        "latitude",
+                        "longitude",
+                        "operator",
+                        mark = "navd88_offset_mark"
+                    ),
+                    on = KEY
+                )
         )
         quarter = (
             (col("time") - col("time").min())

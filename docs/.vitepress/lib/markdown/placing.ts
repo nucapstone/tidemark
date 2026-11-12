@@ -10,6 +10,8 @@ import { type Core, htmlBlock, marker } from './tokens.ts'
 
 type Tokens = Core['tokens']
 
+export const SCROLLED_MARK = 'tm-scrolled'
+
 /**
  * What the site's search renders a page under, which keeps every region a
  * page defers in the words it indexes.
@@ -169,4 +171,23 @@ export function placeFigures(md: MarkdownRenderer, placed = PLACED, deferred: De
 export async function indexed(source: string, env: MarkdownEnv, md: MarkdownRenderer): Promise<string> {
   const html = await md.renderAsync(source, Object.assign(env, { [INDEXED]: true }))
   return env.frontmatter?.search === false ? '' : html
+}
+
+/**
+ * Sets each table a page writes inside a block of its own, which scrolls
+ * sideways where the table's columns run wider than the text column, so the
+ * table itself can span the column and never carry the page sideways. The
+ * rule wraps whatever the renderer already writes for the table's opening and
+ * closing tags, keeping the `tabindex` VitePress sets on the table.
+ *
+ * Args:
+ *   md: The renderer VitePress builds for the site.
+ */
+export function scrolledMark(md: MarkdownRenderer): void {
+  const { table_close: closing, table_open: opening } = md.renderer.rules
+  const written = (rule: typeof opening): NonNullable<typeof opening> =>
+    rule ?? ((tokens, index, options, _env, self) => self.renderToken(tokens, index, options))
+
+  md.renderer.rules.table_open  = (...args) => `<div class="${SCROLLED_MARK}">${written(opening)(...args)}`
+  md.renderer.rules.table_close = (...args) => `${written(closing)(...args)}</div>`
 }

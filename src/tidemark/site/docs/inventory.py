@@ -368,6 +368,11 @@ class Outputs(RootModel[list[Output]]):
                 }
             ),
             *Region.each(
+                Path("docs/pages/methods/comparison.md"),
+                "comparison-",
+                {"outlined": Comparison.outlined}
+            ),
+            *Region.each(
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {

@@ -35,7 +35,11 @@ The `residuals` table summarizes each gauge's residuals by the statistics the pu
 
 Every statistic reads only the passes a **robust screen** keeps at each gauge. The screen sets aside each pass whose residual sits more than three standard deviations from the median of every residual at the gauge, with the standard deviation read as the median absolute deviation of those residuals scaled by 1.4826, which equals the standard deviation of residuals that follow a normal curve while the passes it sets aside barely move it. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out[^lichtman2025]. In each table of [Statistics and Biases](../findings/statistics.md), *"Passes"* counts the passes a row's statistics read and *"Screened"* the passes the screen sets aside, and the limit is the `max-deviations` setting, which [`tidemark run`](../reproduce/commands.md#tidemark-run) lists beside its default.
 
-[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits far below zero to the gauge's own published level. Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), and that page's tables follow it through `mise run docs:render`.
+<!-- tidemark-comparison-outlined -->
+
+[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits further below zero than the RMSD at any anchor to the gauge's own published level where a neighboring gauge accounts for it. Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), and that page's tables follow it through `mise run docs:render`.
+
+<!-- /tidemark-comparison-outlined -->
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
