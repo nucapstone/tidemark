@@ -1,0 +1,122 @@
+// @vitest-environment happy-dom
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect }                 from 'vitest'
+import { nextTick }                         from 'vue'
+
+import { LANES, type Lane }                     from '../../../../lib/shared/findings/coverage.ts'
+import { PassLanes }                            from '../../../../theme/components/findings/lanes.tsx'
+import { FRAME, after, facing, resizing, test } from '../../../common/harness/mounting.ts'
+
+/**
+ * The page's body, which holds the figure and the card its filter sets on
+ * the page.
+ */
+type Page = DOMWrapper<HTMLElement>
+
+/**
+ * Mounts the figure on the page with its faces loaded.
+ */
+async function mounted(): Promise<Page> {
+  void facing()
+  mount(PassLanes, { attachTo: document.body })
+  await nextTick()
+  return new DOMWrapper(document.body)
+}
+
+/**
+ * Reads the place the filter names and the sentence beneath the lanes.
+ */
+const shownIn = (page: Page): [string, string] =>
+  [page.get('[data-filter=key] .font-title').text(), page.get('[data-visual=lanes] p[aria-live]').text()]
+
+/**
+ * The place a dot stands for, read from its label.
+ */
+const placeOf = (label: string): string => label.split(',')[0]!
+
+/**
+ * Counts the passes that pair at a place in the gap beneath the satellite.
+ */
+const gapped = (lane: Lane): number => lane.cells.filter(cell => cell.zone === 'gap' && cell.paired > 0).length
+/**
+ * A place every pass reaching it leaves without a pair, and a place one pass
+ * reaches without a pair beside the passes pairing there.
+ */
+const NONE = LANES.find(lane => lane.cells.every(cell => cell.paired === 0))!
+const ONE  = LANES.find(lane => lane.cells.filter(cell => cell.paired === 0).length === 1)!
+
+/**
+ * Presses the first dot of `lane`'s place.
+ */
+async function pressing(page: Page, lane: Lane): Promise<void> {
+  await page.get(`[data-visual=lanes] g[role=button][aria-label^="${lane.place.title},"]`).trigger('click')
+}
+
+describe('where each gauge sits across each pass', () => {
+  test('draws a dot for every pass at every place it reaches, and a row for each in its table', async () => {
+    const page  = await mounted()
+    const cells = LANES.reduce((sum, lane) => sum + lane.cells.length, 0)
+    expect([page.findAll('[data-visual=lanes] g[role=button]').length, page.findAll('[data-visual=lanes] details tbody tr').length])
+      .toStrictEqual([cells, cells])
+  })
+
+  test('opens on a place two passes pair at in the gap beneath the satellite', async () => {
+    const [name, said] = shownIn(await mounted())
+    expect([gapped(LANES.find(one => one.place.title === name)!) > 1, said.startsWith('Pairs')]).toStrictEqual([true, true])
+  })
+
+  test('picks the place of the dot pressed, ringing its dots and naming it in the filter', async () => {
+    const page  = await mounted()
+    const other = page.findAll('[data-visual=lanes] g[role=button]')
+      .find(dot => placeOf(dot.attributes('aria-label')!) !== shownIn(page)[0])!
+    await other.trigger('click')
+    const name  = placeOf(other.attributes('aria-label')!)
+    const lane  = LANES.find(one => one.place.title === name)!
+    expect([shownIn(page)[0], page.findAll('[data-visual=lanes] g.pointer-events-none').length])
+      .toStrictEqual([name, lane.cells.length])
+  })
+})
+
+describe('the lanes at a place few passes pair at', () => {
+  test('names a place no pass pairs at as one', async () => {
+    const page = await mounted()
+    await pressing(page, NONE)
+    expect([page.get('[data-filter=key] .caps').text(), shownIn(page)[1].startsWith('No pass pairs here.')]).toStrictEqual(['No pass pairs', true])
+  })
+
+  test('names the one pass reaching a place without a pair', async () => {
+    const page = await mounted()
+    await pressing(page, ONE)
+    expect(shownIn(page)[1]).toMatch(/ Pass \d+ reaches it without a pair\.$/v)
+  })
+
+  test('numbers each lane bare in a narrow column', async () => {
+    const resize = resizing()
+    const page   = await mounted()
+    await resize(390)
+    expect(page.findAll('[data-visual=lanes] svg[role=group] > g > text').map(text => text.text()).slice(0, 2))
+      .toStrictEqual(['7', '35'])
+  })
+})
+
+describe('the filter in the lanes’ head', () => {
+  test.override({ frame: 'clocked' })
+
+  test('keys every mark the lanes draw', async () => {
+    const page = await mounted()
+    expect(page.findAll('[data-filter=head] .tm-mark-key-row').map(row => row.text()))
+      .toStrictEqual(['Under the swath', 'In the gap beneath', 'Past the swath’s edge', 'Reaches it, never pairs'])
+  })
+
+  test('picks the next place east from the map and resets to the place it opened on', async () => {
+    const page   = await mounted()
+    const opened = shownIn(page)[0]
+    await page.get('[data-filter=key]').trigger('click')
+    await flushPromises()
+    await after(2 * FRAME)
+    await page.get('[data-map]').trigger('keydown', { key: 'ArrowRight' })
+    const moved = shownIn(page)[0]
+    await page.get('[data-filter=reset]').trigger('click')
+    expect([moved === opened, shownIn(page)[0]]).toStrictEqual([false, opened])
+  })
+})

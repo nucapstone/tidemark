@@ -13,9 +13,10 @@ interface Around {
  * What stands at the end of the line a widget's table folds shut on, beside the
  * fold rather than inside its summary, since a summary is a control and holds
  * no control of its own, the stamp of the visual a section's figure draws,
- * which the figure provides.
+ * which the figure provides, or nothing where a drawing provides `null` for
+ * the lines it sets as examples rather than as its own.
  */
-export const STAMPED: InjectionKey<() => VNode> = Symbol('stamped')
+export const STAMPED: InjectionKey<(() => VNode) | null> = Symbol('stamped')
 /**
  * The slot a drawing standing over a section or a region takes its words in,
  * empty where it stands beside none.

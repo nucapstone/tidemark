@@ -1,4 +1,4 @@
-import { Choice, Grip, Menu, Meter, Pager, Stack, Switch, leftAt } from '@tidemark/kit/controls'
+import { Choice, Filter, Grip, Menu, Meter, Pager, Stack, Switch, leftAt } from '@tidemark/kit/controls'
 import * as svg                    from '@tidemark/kit/drawing'
 import { useCycleList, useVModel } from '@vueuse/core'
 import { type Ref, type VNode, computed, defineComponent, ref } from 'vue'
@@ -87,9 +87,29 @@ const Radius = defineComponent({
 })
 
 /**
+ * A filter naming the gauge and the radius about it in its own head, beside
+ * a key of the ring's hues, whose card sets the radius, bound to `km`.
+ */
+const ringFilter = (name: string, km: Ref<number>): VNode => (
+  <Filter detail={`${km.value} km about it`} label='Filter: change the radius'
+    marks={HUES.map(hue => ({
+      mark : (
+        <span class='tm-mark-key-mark'>
+          <svg viewBox='0 0 18 18'><circle cx='9' cy='9' fill={palette.swatch(hue)} r='6' /></svg>
+        </span>
+      ),
+      name : palette.NAMES[hue]
+    }))}
+    title={name} width={300}>
+    {{ default: () => <Radius km={km.value} onUpdate:km={(value: number) => { km.value = value }} /> }}
+  </Filter>
+)
+
+/**
  * The controls a gauge's widget sets around its plate: a menu picking the
  * gauge from the gathering the schedule page offers, the Identity page's own
  * switch for the first chart series, a grip sizing the ring around the gauge,
+ * a filter in the plate's head opening the same grip,
  * a choice of the ring's hue beside a meter reading that hue's contrast, and a
  * pager stepping through the facts the catalog keeps on the gauge, one at a
  * time in a stack.
@@ -118,6 +138,7 @@ const Controls = defineComponent({
           {ringed(station.value, radius.value, palette.swatch(hue.value))}
         </div>
         {part('grip', <Radius km={radius.value} onUpdate:km={(km: number) => { radius.value = km }} />)}
+        {part('filter', ringFilter(station.value.name, radius))}
         {part('choice', <div class={PARTS.head()}>
           <span class={PARTS.caps()}>Ring</span>
           {picking(hues, HUES, 'Ring', swatch, name => palette.NAMES[name])}
@@ -153,6 +174,14 @@ export const CONTROLS: Scened = {
     choice: {
       'Swatches'     : picked(HUES, 'Hues', swatch, name => palette.NAMES[name]),
       'Three Across' : picked(SCHEMES, 'Schemes', scheme => scheme, scheme => scheme)
+    },
+    filter: {
+      'A Radius in the Head': defineComponent({
+        setup() {
+          const km = ref(20)
+          return () => ringFilter('Portland, ME', km)
+        }
+      })
     },
     grip: {
       'A Radius': defineComponent({

@@ -51,7 +51,6 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('findings', 'offsets')]: [
-    { after: 'Offsets and Spreads',        draw: 'filter'    },
     { after: 'Every Gauge’s Offset',       draw: 'residuals' },
     { after: 'One Gauge, Pass by Pass',    draw: 'traced'    },
     { after: 'From Ellipsoid to Residual', draw: 'telescope' },
@@ -81,6 +80,11 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('findings', 'statistics')]: [
     { after: 'The Large Target Biases',      draw: 'causes' },
     { after: 'The Brook Against the Harbor', draw: 'brook'  }
+  ],
+
+  [sectionPage('findings', 'coverage')]: [
+    { after: 'Pass Numbers per Gauge', draw: 'pass-lanes' },
+    { after: 'Looks Held', draw: 'cycle-slots' }
   ],
 
   [sectionPage('findings', 'jumps')]: [{ after: 'The Jump at Each Change', draw: 'jumps' }],

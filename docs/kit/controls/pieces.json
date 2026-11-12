@@ -57,6 +57,22 @@
             "sources"  : ["pager.tsx"]
         },
         {
+            "key"      : "filter",
+            "machine"  : "dialog",
+            "name"     : "Filter",
+            "replaces" :
+                "A key fixed to the window's corner, beside a card whose focus, Escape, and outside press are written by hand.",
+            "use"      :
+                "A figure names what it shows in its own head and opens a card that changes it, beside the key to its marks.",
+            "examples" : [{
+                "name" : "A Radius in the Head",
+                "says" :
+                    "The trigger opens the card, the focus stays inside it, and Escape or a press outside hands the focus back."
+            }],
+            "exports"  : ["Filter"],
+            "sources"  : ["filter.tsx"]
+        },
+        {
             "key"      : "grip",
             "name"     : "Grip",
             "replaces" :

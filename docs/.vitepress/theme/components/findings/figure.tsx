@@ -1,6 +1,6 @@
-import { PAUSES, lerp }                             from '@tidemark/kit/drawing'
-import { useSettled }                              from '@tidemark/kit/motion'
-import { type VNode, Transition, defineComponent } from 'vue'
+import { PAUSES, lerp }                                                  from '@tidemark/kit/drawing'
+import { useSettled }                                                    from '@tidemark/kit/motion'
+import { type VNode, Transition, defineAsyncComponent, defineComponent } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import { declared }    from '../../../lib/shared/identity/declared.ts'
@@ -20,7 +20,7 @@ export const MOVE = 'motion-safe:transition duration-settle ease-glide'
 /**
  * The classes of words and panels fading on one spot along the site's settle.
  */
-export const FADE = 'motion-safe:transition-opacity duration-settle ease-glide'
+const FADE = 'motion-safe:transition-opacity duration-settle ease-glide'
 /**
  * The classes a `<Transition>` takes to fade its words or panel out as the
  * next fades in on the same spot.
@@ -132,7 +132,7 @@ const Counted = defineComponent({
  * column's start where it runs narrow and with its end elsewhere.
  */
 export const stacked = (family: Family, lead: VNode, lines: readonly VNode[]): VNode => (
-  <div class={['grid min-w-0 content-start gap-4', family.narrow.value ? 'text-start' : 'text-end']}>
+  <div class={['grid min-w-0 content-start gap-4', family.narrow.value ? 'text-start' : 'text-end']} data-readout>
     {lead}{lines}
   </div>
 )
@@ -153,11 +153,21 @@ export const readout = (
 )
 
 /**
- * Sets the readout over a figure's cards, at the column's end where it runs
- * wide.
+ * The offsets page's filter, loaded apart from the figures holding it, since
+ * it carries every pass at every gauge.
  */
-export const head = (family: Family, shown: VNode): VNode =>
-  <div class={family.narrow.value ? 'grid' : 'flex justify-end'}>{shown}</div>
+const PageFilter = defineAsyncComponent(async () => (await import('./filter.tsx')).PageFilter)
+
+/**
+ * Sets the page's filter and the readout over a figure's cards, the filter
+ * at the column's start and the readout at its end where it runs wide, and
+ * the readout under the filter where it runs narrow.
+ */
+export const head = (family: Family, shown: VNode): VNode => (
+  <div class={family.narrow.value ? 'grid gap-12' : 'flex items-start justify-between gap-16'}>
+    <PageFilter />{shown}
+  </div>
+)
 
 /**
  * Lays one card of a figure on the house plate with the hairline edge, its

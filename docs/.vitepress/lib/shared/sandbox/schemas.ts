@@ -50,8 +50,9 @@ export interface Visual {
    */
   page     : string
   /**
-   * Whether it sets the region's table folded shut beneath it, whose line the
-   * stamp then stands at the end of.
+   * Whether it sets a table folded shut beneath it, one of its own or the
+   * region's own where it wraps its section, whose line the stamp then stands
+   * at the end of.
    */
   valued   : boolean
   /**

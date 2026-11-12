@@ -32,17 +32,27 @@ describe('the module graph of every registry a visual is drawn from', () => {
   })
 
   it.each([
-    { data: ['passes.json', 'schedule.json', 'stations.json'], key: 'ring',     valued: true  },
-    { data: ['example.json', 'passes.json', 'schedule.json', 'stations.json'], key: 'pass', valued: false },
-    { data: [],                                                key: 'palette',  valued: true  },
-    { data: [],                                                key: 'identity', valued: false },
-    { data: [],                                                key: 'measurement_sum', valued: false },
-    { data: ['passes.json', 'schedule.json', 'stations.json'], key: 'network_map', valued: false }
-  ])('reads $data for $key, which sets a values line: $valued', ({ data, key, valued }) => {
-    expect(readOf(scan, key)).toStrictEqual({ data, valued })
+    { data: ['passes.json', 'schedule.json', 'stations.json'], key: 'ring',     table: 'region' },
+    { data: ['example.json', 'passes.json', 'schedule.json', 'stations.json'], key: 'pass', table: null },
+    { data: [],                                                key: 'palette',  table: 'region' },
+    { data: [],                                                key: 'identity', table: null },
+    { data: [],                                                key: 'measurement_sum', table: null },
+    { data: ['passes.json', 'schedule.json', 'stations.json'], key: 'network_map', table: null }
+  ])('reads $data for $key, whose values line takes its table from: $table', ({ data, key, table }) => {
+    expect(readOf(scan, key)).toStrictEqual({ data, table })
+  })
+
+  it.each([
+    { key: 'traced', table: 'own' },
+    { key: 'crossing', table: 'own' },
+    { key: 'pass-lanes', table: 'own' },
+    { key: 'rail', table: null },
+    { key: 'kit', table: 'shut' }
+  ])('reads where $key sets its values line from through each binding it reads: $table', ({ key, table }) => {
+    expect(readOf(scan, key).table).toBe(table)
   })
 
   it('reads nothing for a name no registry holds', () => {
-    expect(readOf(scan, 'a drawing nothing defines')).toStrictEqual({ data: [], valued: false })
+    expect(readOf(scan, 'a drawing nothing defines')).toStrictEqual({ data: [], table: null })
   })
 })
