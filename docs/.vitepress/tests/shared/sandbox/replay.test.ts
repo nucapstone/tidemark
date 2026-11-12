@@ -91,6 +91,6 @@ describe('the rows the glass names what a replay found in', () => {
   })
 
   it('names the file a visual reads and what comparing its files waits on in the one row where no replay ran', () => {
-    expect(findingsOf(visual('ring'), null)[0]![1].says).toContain('nothing has rebuilt `schedule.json` or compared the files it feeds')
+    expect(findingsOf(visual('ring'), null)[0]![1].says).toContain('nothing has rebuilt `passes.json` or compared the files it feeds')
   })
 })

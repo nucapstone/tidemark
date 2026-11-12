@@ -1,4 +1,4 @@
-import * as svg from '@tidemark/kit/drawing'
+import * as svg                  from '@tidemark/kit/drawing'
 import { leastIndex, mean, min } from 'd3-array'
 
 import shipped from '../../rendered/traces.json' with { type: 'json' }
@@ -41,15 +41,17 @@ export interface Spread {
 }
 
 /**
- * One step of a pass's height on its way to the residual, the words naming
- * it, the sign it enters with, its value in centimeters, and whether it is a
- * total the steps above it reach.
+ * Where a pass's height stands after each step it takes to NAVD 88, in
+ * centimeters to a tenth: above the ellipsoid, in the NAD83(2011) frame, with
+ * the geoid height taken out, at the median of the pass's samples on NAVD 88,
+ * and moved to epoch 2010.0 by the land's motion, which is SWOT's height. The
+ * gauge's level and the residual stand on the same tenths, so SWOT's height
+ * less the level is the residual exactly.
  */
-export interface Step {
-  readonly label : string
-  readonly sign  : '' | '+' | '−' | '='
-  readonly total : boolean
-  readonly value : number
+export interface Stands {
+  readonly heights  : readonly [ellipsoid: number, frame: number, geoid: number, navd: number, swot: number]
+  readonly level    : number
+  readonly residual : number
 }
 
 /**
@@ -83,15 +85,16 @@ export interface Trace {
  * Each gauge's latitude, which orders the gauges a pass crossed from south
  * to north.
  */
-const LATITUDES: ReadonlyMap<string, number> = new Map(STATIONS.map(station => [station.station, station.latitude]))
+const LATITUDES: ReadonlyMap<string, number> =
+  new Map(STATIONS.map(station => [station.station, station.latitude]))
 /**
- * How far from zero, in centimeters, a pass's residual at a gauge may fall
- * before the crossing figure draws it hollow at its edge with its value.
+ * How far from zero, in centimeters, a pass's residual at a gauge reaches on
+ * the crossing's card before the card holds it there.
  */
-export const LIMIT = 100
+const LIMIT = 100
 /**
- * A residual held inside `LIMIT` either side of zero, where the crossing
- * figure draws a gauge past it.
+ * A residual held inside `LIMIT` either side of zero, as the crossing's card
+ * draws it.
  */
 export const clipped = (residual: number): number => svg.clamp(residual, -LIMIT, LIMIT)
 /**
@@ -128,7 +131,8 @@ export function spreadOf(values: readonly number[]): Spread {
  * The median anchor offset, the median over every anchor whose NAVD 88 offset
  * the comparison trusts of that anchor's median residual, in centimeters.
  */
-export const ANCHOR_OFFSET = median(GAUGES.filter(gauge => gauge.anchor && !gauge.uncertain).map(gauge => gauge.median))
+export const ANCHOR_OFFSET =
+  median(GAUGES.filter(gauge => gauge.anchor && !gauge.uncertain).map(gauge => gauge.median))
 
 /**
  * The Pearson correlation of `xs` with `ys`, and `NaN` where either holds no
@@ -152,9 +156,9 @@ export const CROSSINGS: readonly Crossing[] = [...Map.groupBy(TRACES, keyOf)]
     cycle   : traces[0]!.cycle,
     heading : headingOf(traces[0]!),
     key,
-    pass    : traces[0]!.pass,
-    time    : min(traces, trace => trace.time)!,
-    traces  : traces.toSorted((a, b) => (LATITUDES.get(a.station) ?? 0) - (LATITUDES.get(b.station) ?? 0))
+    pass   : traces[0]!.pass,
+    time   : min(traces, trace => trace.time)!,
+    traces : traces.toSorted((a, b) => (LATITUDES.get(a.station) ?? 0) - (LATITUDES.get(b.station) ?? 0))
   }))
   .toSorted((a, b) => a.time.localeCompare(b.time))
 
@@ -162,7 +166,8 @@ export const CROSSINGS: readonly Crossing[] = [...Map.groupBy(TRACES, keyOf)]
  * The crossing the figure opens on, the one crossing the most gauges, the
  * latest of those where several cross as many.
  */
-export const OPENS = CROSSINGS.reduce((best, crossing) => crossing.traces.length >= best.traces.length ? crossing : best)
+export const OPENS =
+  CROSSINGS.reduce((best, crossing) => crossing.traces.length >= best.traces.length ? crossing : best)
 
 /**
  * The residuals of the passes among `traces` the screen keeps, which every
@@ -175,7 +180,8 @@ export const keptOf = (traces: readonly Pick<Trace, 'residual' | 'screened'>[]):
  * The offset of `traces`, the median of the residuals of the passes the
  * screen keeps.
  */
-export const offsetOf = (traces: readonly Pick<Trace, 'residual' | 'screened'>[]): number => median(keptOf(traces))
+export const offsetOf = (traces: readonly Pick<Trace, 'residual' | 'screened'>[]): number =>
+  median(keptOf(traces))
 
 /**
  * The index of the pass among `traces` whose residual sits nearest the
@@ -209,11 +215,18 @@ export function keyOf(trace: Pick<Trace, 'cycle' | 'pass'>): string {
 }
 
 /**
+ * Writes the day `one` fell on, as its time's first ten characters.
+ */
+export const dayOf = ({ time }: Pick<Trace, 'time'>): string => time.slice(0, 10)
+
+/**
  * The words naming a pass, its day, its cycle and pass, and the way the
  * satellite flew.
  */
-export const namedPass = ({ cycle, heading, pass, time }: Pick<Crossing, 'cycle' | 'heading' | 'pass' | 'time'>): string =>
-  `${time.slice(0, 10)}, cycle ${cycle}, pass ${pass}, ${heading}bound`
+const namedPass = (
+  { cycle, heading, pass, time }: Pick<Crossing, 'cycle' | 'heading' | 'pass' | 'time'>
+): string =>
+  `${dayOf({ time })}, cycle ${cycle}, pass ${pass}, ${heading}bound`
 
 /**
  * The words naming a pass at a gauge, its day, its cycle and pass, and the way
@@ -224,27 +237,29 @@ export const passNamed = (trace: Trace): string => namedPass({ ...trace, heading
 /**
  * The words the product a trace came from reads under.
  */
-export const productOf = (trace: Pick<Trace, 'product'>): string => LEVELS[trace.product]?.name ?? trace.product
+export const productOf = (trace: Pick<Trace, 'product'>): string =>
+  LEVELS[trace.product]?.name ?? trace.product
 
 /**
- * Each step of `trace`'s height from the ellipsoid to its residual, in the
- * order `tidemark compare` takes them.
+ * Rounds `trace`'s steps to tenths of a centimeter and stands each height on
+ * the tenths of the steps before it.
  */
-export const stepsOf = (trace: Trace): Step[] => [
-  { label: 'SWOT’s height above the WGS 84 ellipsoid', sign: '', total: false, value: trace.ellipsoid },
-  { label: 'The change of frame from ITRF2014 to NAD83(2011)', sign: '+', total: false, value: trace.frame },
-  { label: 'The GEOID18 geoid height, taken out', sign: '−', total: false, value: trace.geoid },
-  { label: 'The height on NAVD 88 at the pass', sign: '=', total: true, value: trace.navd },
-  { label: 'The land’s motion back to epoch 2010.0', sign: '+', total: false, value: trace.land },
-  { label: 'SWOT’s height on NAVD 88', sign: '=', total: true, value: trace.height },
-  { label: 'The gauge’s level, interpolated to the pass', sign: '−', total: false, value: trace.level },
-  { label: 'The residual, SWOT - Gauge', sign: '=', total: true, value: trace.residual }
-]
+export function standsOf(trace: Trace): Stands {
+  const [ellipsoid, frame, geoid, navd, swot, residual] = [
+    trace.ellipsoid, trace.frame, -trace.geoid, trace.navd, trace.height, trace.residual
+  ].map(value => Math.round(value * 10)) as [number, number, number, number, number, number]
+  return {
+    heights  : [ellipsoid, ellipsoid + frame, ellipsoid + frame + geoid, navd, swot]
+      .map(tenths => tenths / 10) as [number, number, number, number, number],
+    level    : (swot - residual) / 10,
+    residual : residual / 10
+  }
+}
 
 /**
  * Every gauge holding a trace, ordered by name.
  */
-export const STATIONS_TRACED: readonly string[] = [...new Set(TRACES.map(trace => trace.station))]
+const STATIONS_TRACED: readonly string[] = [...new Set(TRACES.map(trace => trace.station))]
   .toSorted((a, b) => namedOf(a).localeCompare(namedOf(b)))
 
 /**

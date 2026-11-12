@@ -1,8 +1,8 @@
-import { DEGREE, type Point } from '@tidemark/kit/drawing'
-
 import { kindOf }  from '../gauges/map/pins.ts'
 import shipped     from '../../rendered/schedule.json' with { type: 'json' }
 import * as gauges from '../gauges/map/stations.ts'
+
+export { HALVES, northbound, type Pass, PASSES, SWATHS } from './passes.ts'
 
 /**
  * The places a menu lists under one heading, which counts the pass numbers
@@ -20,17 +20,6 @@ export interface Gathered {
  */
 export type Look = Scheduled['looks'][number]
 
-/**
- * One pass whose nadir track runs within 60 km of a gauge, meaning its number,
- * the direction it flew over the ground in degrees clockwise from true north,
- * and its ground track as longitude and latitude pairs in the order it flew
- * them.
- */
-export interface Pass {
-  heading : number
-  number  : number
-  track   : readonly Point[]
-}
 
 /**
  * One place the catalog names, meaning every gauge at one position under one
@@ -75,14 +64,6 @@ export const CYCLES: readonly { cycle: number, start: number }[] = shipped.cycle
 }))
 const KILOMETERS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 /**
- * Every pass whose nadir track runs within 60 km of a gauge, under its number.
- */
-export const PASSES: ReadonlyMap<number, Pass> = new Map(shipped.passes.map(one => [one.pass_number, {
-  heading : one.heading,
-  number  : one.pass_number,
-  track   : one.track.map(([longitude, latitude]) => [longitude!, latitude!] as const)
-}]))
-/**
  * The radius in meters of the sphere every distance in the schedule is
  * measured on.
  */
@@ -99,13 +80,6 @@ export const SEARCHED = shipped.search
  * ends, from JPL's `SWOT Science Data Products User Handbook`.
  */
 export const SWATH = shipped.swath
-/**
- * The outline of each half swath of every pass that covers a gauge, as
- * longitude and latitude pairs running out along its inner edge and back
- * along its outer edge.
- */
-export const SWATHS: readonly (readonly Point[])[] = shipped.swaths.map(outline =>
-  outline.map(([longitude, latitude]) => [longitude!, latitude!] as const))
 /**
  * The time zone the gauges keep, which every date and hour the page states is
  * written in.
@@ -124,12 +98,6 @@ const DAY = new Intl.DateTimeFormat('en-CA', {
   timeZone : ZONE,
   year     : 'numeric'
 })
-/**
- * Each pass's two half swaths under its number, which `SWATHS` lists after one
- * another in the order `PASSES` runs.
- */
-export const HALVES: ReadonlyMap<number, readonly (readonly Point[])[]> = new Map([...PASSES.keys()]
-  .map((number, index) => [number, SWATHS.slice(2 * index, 2 * index + 2)]))
 const HOUR = new Intl.DateTimeFormat('en-US', {
   hour         : 'numeric',
   minute       : '2-digit',
@@ -242,11 +210,6 @@ export const kilometers = (side: Side): string =>
 export const lookSaid = (look: Look): string => look.seen
   ? `Pass ${look.pass_number} came over ${DATE.format(look.time)} at ${HOUR.format(look.time)}.`
   : `Pass ${look.pass_number} was due ${DATE.format(look.time)}. The fetched passes hold no look from it.`
-
-/**
- * Whether a pass flew north over the gauges rather than south.
- */
-export const northbound = (pass: Pass): boolean => Math.cos(pass.heading * DEGREE) > 0
 
 /**
  * How many times a cycle the passes covering a place come over it, to the
