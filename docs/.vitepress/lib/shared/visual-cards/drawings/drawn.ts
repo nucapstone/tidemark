@@ -15,10 +15,13 @@ import { walk }                           from './walk.ts'
  */
 export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'anchors'         : anchors.anchors,
+  'brook'           : findings.brook,
   'calendar'        : calendar,
+  'causes'          : findings.causes,
   'catalog'         : stations,
   'coast'           : coast,
   'command-line'    : command,
+  'compared'        : findings.compared,
   'credits'         : credits,
   'crossing'        : findings.crossing,
   'cycle'           : cycle,

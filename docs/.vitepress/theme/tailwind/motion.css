@@ -20,6 +20,10 @@
   --transition-delay-lead          : var(--tm-time-lead);
   --transition-delay-rest-returns  : calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
 
+  /* A run of marks gliding to new places sets out across the time an arrival takes, each at its own
+     share of the run. */
+  --transition-delay-swept : calc(var(--tm-share, 0) * var(--tm-time-arrive));
+
   --perspective-coin : calc(9 * var(--tm-key-mark));
 
   --animate-card-arrives : rises var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag) both,

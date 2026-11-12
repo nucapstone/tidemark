@@ -1,5 +1,6 @@
+import type { Named }               from '@tidemark/kit/chrome'
 import type { Grip }                from '@tidemark/kit/controls'
-import { type Point, TAU, xy }      from '@tidemark/kit/drawing'
+import { type Point, TAU, cross, xy } from '@tidemark/kit/drawing'
 import { useDriven }                from '@tidemark/kit/motion'
 import { useElementSize }           from '@vueuse/core'
 import { tv }                       from 'tailwind-variants/lite'
@@ -134,3 +135,27 @@ export function useTurning(seconds: number, write: (phase: number) => void, plat
   useDriven(() => loop, plate)
   onMounted(() => { write(phase) })
 }
+
+/**
+ * A mark of a figure drawn small for its key.
+ */
+export const sketched = (drawing: VNode[]): VNode => (
+  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
+)
+
+/**
+ * A pass the comparison's screen sets aside, drawn at `at` as a cross of the
+ * quiet ink reaching `r` along each diagonal, in place of the point every
+ * other pass takes, carrying any further `attributes` a figure marks its
+ * passes by.
+ */
+export const screenedAt = (at: Point, r = 2.5, attributes: Record<string, string> = {}): VNode =>
+  <path class='pen-quiet stroke-1.5' d={cross(at, r)} data-mark='screened' stroke-linecap='round' {...attributes} />
+
+/**
+ * The key's entry for the cross of a pass the screen sets aside.
+ */
+export const screenedKey = (): Named => ({
+  mark : sketched([screenedAt([10, 10], 4)]),
+  name : 'Set aside by the screen, out of every median'
+})

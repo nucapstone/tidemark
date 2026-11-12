@@ -261,7 +261,7 @@
                         "styles" : ["bold", "cyan", "on-black"]
                     },
                     {
-                        "text"   : " kept, meaning each gauge's median         │",
+                        "text"   : " kept, meaning the statistics of each      │",
                         "styles" : []
                     }
                 ],
@@ -270,7 +270,7 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "residual, the median absolute deviation, and the passes behind  │",
+                            "gauge's residuals and the passes behind them beside the lab's   │",
                         "styles" : []
                     }
                 ],
@@ -279,7 +279,7 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "them beside the lab's rating of the gauge, and the readings     │",
+                            "rating of the gauge, and the readings each screen removes from  │",
                         "styles" : []
                     }
                 ],
@@ -288,7 +288,7 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "each screen removes from each gauge's series.                   │",
+                            "each gauge's series.                                            │",
                         "styles" : []
                     }
                 ],

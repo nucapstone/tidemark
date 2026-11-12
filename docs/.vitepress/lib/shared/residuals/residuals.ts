@@ -12,18 +12,17 @@ export type Axis = (typeof AXES)[number]
 /**
  * One gauge's summary of its residuals as `tidemark compare` ships it, the
  * median and the median absolute deviation in centimeters, the passes behind
- * them, the sensor the catalog names for it, empty where no source states one,
- * and the uncertainty of its NAVD 88 offset in centimeters, empty where the
- * catalog measures no offset for the gauge.
+ * them, the label the site names it by, and the uncertainty of its NAVD 88
+ * offset in centimeters, empty where the catalog measures no offset for the
+ * gauge.
  */
 export interface Gauge {
   readonly anchor    : boolean
+  readonly label     : string
   readonly mad       : number
   readonly median    : number
-  readonly name      : string
   readonly offset    : number | null
   readonly passes    : number
-  readonly sensor    : string | null
   readonly station   : string
   readonly tier      : string
   readonly uncertain : boolean
@@ -182,23 +181,13 @@ export const tallOf = (gauge: Gauge, tuning: Pick<Tuning, 'lined' | 'row' | 'sta
     : tuning.row + tuning.lined * (linesOf(gauge).length + (besideOf(gauge) ? 1 : 0) - 1)
 
 /**
- * The name the figure sets for a gauge, the place the catalog names it by
- * without its state, beside its sensor where another gauge shares the place.
- */
-export const namedOf = (gauge: Gauge, gauges: readonly Gauge[] = GAUGES): string => {
-  const place = gauge.name.replace(/, (ME|Maine)$/u, '')
-  const twin  = gauges.some(other => other !== gauge && other.name === gauge.name)
-  return twin && gauge.sensor ? `${place}, ${gauge.sensor}` : place
-}
-
-/**
- * The lines the wide layout sets a gauge's name on, each word joining the
+ * The lines the wide layout sets a gauge's label on, each word joining the
  * line before it while that line stays within `LINE` characters, and a comma
  * closing a line left off its end.
  */
-export function linesOf(gauge: Gauge, gauges: readonly Gauge[] = GAUGES): string[] {
+export function linesOf(gauge: Pick<Gauge, 'label'>): string[] {
   const lines: string[] = []
-  for (const word of namedOf(gauge, gauges).split(' ')) {
+  for (const word of gauge.label.split(' ')) {
     const last = lines.length - 1
     if (last >= 0 && lines[last]!.length + 1 + word.length <= LINE) lines[last] = `${lines[last]} ${word}`
     else lines.push(word)

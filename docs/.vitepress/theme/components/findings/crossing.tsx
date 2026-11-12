@@ -5,8 +5,8 @@ import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import * as found          from '../../../lib/shared/findings/traces.ts'
 import { GAUGES }          from '../../../lib/shared/residuals/residuals.ts'
-import { LOOK, useColumn } from '../../shared/drawn.tsx'
-import { HEADED, PARTS, type Row, Scrub, anchorOffsetKey, carding, gridded, hairline, legendCard, lined, passMark, pointAt, scaled, sketched, titled } from './parts.tsx'
+import { LOOK, screenedAt, screenedKey, sketched, useColumn } from '../../shared/drawn.tsx'
+import { HEADED, PARTS, type Row, Scrub, anchorOffsetKey, carding, gridded, hairline, legendCard, lined, passMark, passPointAt, pointAt, scaled, titled } from './parts.tsx'
 
 /**
  * Where the plot sits inside the plate, in pixels from each edge, and the
@@ -52,16 +52,19 @@ export const crossingNamed = (crossing: found.Crossing): string =>
 /**
  * One gauge on the crossing, a point with a bar of the height's own
  * uncertainty, a square at an anchor, drawn hollow at the plot's edge with its
- * value where its residual falls past `found.LIMIT` either side.
+ * value where its residual falls past `found.LIMIT` either side, as the
+ * screen's cross there too where the screen sets the pass aside at the
+ * gauge.
  */
 function marked(trace: found.Trace, at: number, y: (value: number) => number, edge: [number, number]): VNode[] {
   const square = ANCHORS.has(trace.station)
   if (Math.abs(trace.residual) <= found.LIMIT) return passMark(trace, trace.residual, at, value => y(found.clipped(value)), { square })
+  const point = [at, y(found.clipped(trace.residual))] as const
   return [
     <text class={LOOK.label()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
       {found.centimeters(trace.residual, { signed: true })}
     </text>,
-    pointAt(PARTS.level(), [at, y(found.clipped(trace.residual))], square)
+    trace.screened ? screenedAt(point) : pointAt(PARTS.level(), point, square)
   ]
 }
 
@@ -89,10 +92,11 @@ function laidOut(crossing: found.Crossing, width: number) {
 
 /**
  * SWOT less the gauge on NAVD 88 at every gauge one pass crossed, from south
- * to north under its title, beneath a dashed line at their median and a
- * dotted one at the median anchor offset, each gauge named on one tilted line
- * beneath its mark, cut to the room the plate leaves, and a line down the
- * plot through the gauge `pointing` names.
+ * to north under its title, beneath a dashed line at the median of those the
+ * screen keeps, where it keeps one, and a dotted one at the median anchor
+ * offset, each gauge named on one tilted line beneath its mark, cut to the
+ * room the plate leaves, and a line down the plot through the gauge
+ * `pointing` names.
  */
 function plate(crossing: found.Crossing, width: number, pointing: number | null, scrub: Scrub): VNode {
   const traces = crossing.traces
@@ -103,7 +107,7 @@ function plate(crossing: found.Crossing, width: number, pointing: number | null,
       {titled('SWOT - Gauge at each gauge the pass crossed', FRAME.left, width - FRAME.right)}
       {gridded(grid, y, FRAME.left, width - FRAME.right)}
       <text class={LOOK.label()} x={4} y={FRAME.top - 12}>cm</text>
-      <path class={HEADED[crossing.heading].run} d={svg.level(y(found.clipped(middle)), FRAME.left, width - FRAME.right)} />
+      {Number.isNaN(middle) ? null : <path class={HEADED[crossing.heading].run} d={svg.level(y(found.clipped(middle)), FRAME.left, width - FRAME.right)} />}
       <path class={PARTS.dotted()} d={svg.level(y(found.ANCHOR_OFFSET), FRAME.left, width - FRAME.right)} data-part='anchor-offset' />
       {pointing === null ? null : hairline(x(pointing), FRAME.top, bottom)}
       {traces.flatMap((trace, index) => [
@@ -127,16 +131,17 @@ function plate(crossing: found.Crossing, width: number, pointing: number | null,
  * The card a gauge on the crossing opens, its whole name over a column read
  * like the figure's key, a square where it is an `anchor`, each row the mark the figure draws beside its name
  * and its value: SWOT less the gauge with its uncertainty, SWOT's height and
- * the gauge's level on NAVD 88, the median across the gauges, and the median
- * anchor offset.
+ * the gauge's level on NAVD 88, the median across the gauges where the screen
+ * keeps one, and the median anchor offset.
  */
 export function gaugeCard(trace: found.Trace, crossing: found.Crossing, anchor: boolean, card: Card<found.Trace>): VNode {
   const heading = HEADED[crossing.heading]
+  const middle  = found.offsetOf(crossing.traces)
   const rows: Row[] = [
-    [sketched([pointAt(heading.point, [10, 10], anchor)]), 'SWOT - Gauge', `${found.centimeters(trace.residual, { signed: true })} ±${found.centimeters(trace.uncertainty)}`],
+    [sketched([passPointAt(trace, [10, 10], anchor)]), trace.screened ? 'SWOT - Gauge, set aside' : 'SWOT - Gauge', `${found.centimeters(trace.residual, { signed: true })} ±${found.centimeters(trace.uncertainty)}`],
     [sketched([<path class={heading.bar} d={svg.plumb(10, 3, 17)} />]), 'SWOT', found.centimeters(trace.height)],
     [sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), 'Gauge', found.centimeters(trace.level)],
-    [lined(heading.run), 'Median across the gauges', found.centimeters(found.offsetOf(crossing.traces), { signed: true })],
+    ...Number.isNaN(middle) ? [] : [[lined(heading.run), 'Median across the gauges', found.centimeters(middle, { signed: true })] as const],
     [lined(PARTS.dotted()), 'Median anchor offset', found.centimeters(found.ANCHOR_OFFSET, { signed: true })]
   ]
   return legendCard(`${found.namedOf(trace.station)}, ${anchor ? 'anchor' : 'target'}`, rows, card)
@@ -149,6 +154,7 @@ export const keyed = (crossing: found.Crossing): VNode => markKey(PARTS.key(), [
   { mark: sketched([<circle class={HEADED[crossing.heading].point} cx={10} cy={10} r={4} />]), name: 'A network gauge' },
   { mark: sketched([<rect class={HEADED[crossing.heading].point} height={8} width={8} x={6} y={6} />]), name: 'An agency anchor' },
   { mark: sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), name: `More than ${found.centimeters(found.LIMIT, { trimmed: true })} off` },
+  screenedKey(),
   { mark: sketched([<path class={HEADED[crossing.heading].run} d={svg.level(10, 2, 18)} />]), name: 'The median across the gauges' },
   anchorOffsetKey()
 ])

@@ -502,6 +502,17 @@ class PipelineConfig(
     coast.
     """
 
+    max_deviations: Annotated[float, Field(gt=0)] = 3.0
+    """
+    The most standard deviations a pass's residual may sit from the median
+    of every residual at its gauge for the comparison to keep the pass, 3
+    by default, each standard deviation read as the median absolute
+    deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the
+    `clipped` reduction reads one. Lichtman and colleagues counted a
+    difference between SWOT and a gauge an outlier past three median
+    absolute deviations, once its slope with the water level came out.
+    """
+
     min_coast_distance_m: Meters = 1
     """
     A distance in meters out to sea from the OpenStreetMap coastline that a
@@ -577,9 +588,7 @@ class PipelineConfig(
     same resamples every time.
     """
 
-    surfaces: Surfaces = [
-        Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN
-    ]
+    surfaces: Surfaces = [Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN]
     """
     The surface types a selection keeps a Level 2 sample over, by default
     open ocean and continental water.

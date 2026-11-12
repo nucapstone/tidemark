@@ -4,7 +4,8 @@ gauge's level at the sample's instant and measures how far each product's
 height above the mean sea surface departs from that level once the gauge's
 median comes out, for the steps in `tidemark.analysis.matchup.steps` to
 gather across every gauge, beside `summarized`, the summary both tables the
-steps ship take.
+steps ship take, and `screened`, the screen every step reading a gauge's
+passes sets its outlying passes aside by.
 """
 
 from collections.abc import Iterable, Iterator
@@ -12,6 +13,7 @@ from functools       import cached_property, reduce
 from operator        import sub
 from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, corr, cov, lit, struct
 from pydantic        import BaseModel, InstanceOf
+from statistics      import NormalDist
 from typing          import Self
 
 from tidemark.analysis.matchup.pairing import Pairing
@@ -144,18 +146,22 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         config   : PipelineConfig,
         ratings  : Ratings,
         samples  : Snapshot[Samples],
+        screened : DataFrame,
         series   : Iterable[Snapshot[GaugeSeries]],
         stations : StationFrame
     ) -> Iterator[Self]:
         """
         Sets each gauge's samples beside its series, one for each gauge the
-        lab keeps whose series `tidemark fetch gauges` has kept, reading no
-        sample until a caller reads `differences`.
+        lab keeps whose series `tidemark fetch gauges` has kept, leaving
+        out the samples of each pass the screen sets aside at that gauge and
+        reading no sample until a caller reads `differences`.
 
         Args:
             config   : The settings naming the radius and the window.
             ratings  : The lab's rating of each gauge.
             samples  : The snapshot of the samples table.
+            screened : Each pass the screen sets aside, under its gauge, its
+                       cycle, and its pass.
             series   : The snapshot of each gauge's series.
             stations : Every gauge the catalog holds.
         """
@@ -190,6 +196,14 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         for name, level in levels.items()
                         for corrected in (False, True)
                     ]
+                ).join(
+                    (
+                        screened.lazy()
+                                .filter(col(KEY) == snapshot.record.station)
+                                .drop(KEY)
+                    ),
+                    how = "anti",
+                    on  = ["cycle_number", "pass_number"]
                 ),
                 series = snapshot.record
             )
@@ -201,6 +215,24 @@ def deviation(values: Expr) -> Expr:
     own median is their median absolute deviation.
     """
     return (values - values.median()).abs()
+
+
+def screened(config: PipelineConfig) -> Expr:
+    """
+    Marks each pass whose residual sits more than `max_deviations` standard
+    deviations from the median of every residual at its gauge, each standard
+    deviation the median absolute deviation of every residual there scaled
+    by 1/Φ⁻¹(3/4), which the screen sets aside. A pass exactly that far off
+    stays, and where most of a gauge's residuals share one value, only the
+    passes at that value do.
+    """
+    departure = (col("residual") - col("residual").median().over(KEY)).abs()
+
+    return departure > (
+        config.max_deviations
+        * departure.median().over(KEY)
+        / NormalDist().inv_cdf(0.75)
+    )
 
 
 def summarized(

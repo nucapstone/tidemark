@@ -43,7 +43,7 @@ export const SECTIONS = [
           + 'satellite passes covering each gauge.'
   },
   {
-    asks  : 'How far SWOT sits from each gauge on NAVD 88, and how widely its errors spread',
+    asks  : 'How far SWOT sits from each gauge on NAVD 88, how widely its errors spread, and where the level a gauge publishes sets its residuals far from zero',
     label : 'Findings',
     slug  : 'findings',
     today : 'Sets every gauge’s offset beside the median anchor offset, traces one gauge and one pass '

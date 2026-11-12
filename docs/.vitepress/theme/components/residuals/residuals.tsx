@@ -5,7 +5,7 @@ import { type VNode, defineComponent, ref } from 'vue'
 
 import { centimeters }                from '../../../lib/shared/common/lengths.ts'
 import * as residuals                 from '../../../lib/shared/residuals/residuals.ts'
-import { LOOK, useColumn, useLayout } from '../../shared/drawn.tsx'
+import { LOOK, sketched, useColumn, useLayout } from '../../shared/drawn.tsx'
 import { PARTS }                      from './parts.ts'
 
 /**
@@ -20,7 +20,7 @@ const reachNamed = (axis: residuals.Axis): string => axis === 'all' ? 'All' : `Â
  * offset.
  */
 function described(gauge: residuals.Gauge): string {
-  const said = `${residuals.namedOf(gauge)}. ${residuals.kindOf(gauge)}. Median ${centimeters(gauge.median, { signed: true })}, `
+  const said = `${gauge.label}. ${residuals.kindOf(gauge)}. Median ${centimeters(gauge.median, { signed: true })}, `
     + `median absolute deviation ${centimeters(gauge.mad)}, over ${gauge.passes} passes.`
   return gauge.uncertain && gauge.offset !== null ? `${said} NAVD 88 offset Â±${centimeters(gauge.offset)}.` : said
 }
@@ -84,7 +84,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
       <title>{described(gauge)}</title>
       <rect class={PARTS.hit()} height={tall} width={width} x={0} y={y} />
       {stacked
-        ? <text class={PARTS.name()} x={inset} y={y + named}>{residuals.namedOf(gauge)}</text>
+        ? <text class={PARTS.name()} x={inset} y={y + named}>{gauge.label}</text>
         : lines.map((line, index) => (
             <text class={PARTS.name()} x={inset} y={y + named + index * lined}>{line}</text>
           ))}
@@ -189,21 +189,14 @@ function plate(axis: residuals.Axis, tuning: residuals.Tuning): VNode {
 }
 
 /**
- * A mark of the figure drawn small for its key.
- */
-const marked = (drawing: VNode[]): VNode => (
-  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
-)
-
-/**
  * The key to the figure's marks, each named once a reader reaches for it.
  */
 const key = (): VNode => markKey(PARTS.key(), [
-  { mark: marked([<circle class={PARTS.median()} cx={10} cy={10} r={5} />]), name: 'Median, rated high' },
-  { mark: marked([<circle class={PARTS.hollow()} cx={10} cy={10} r={5} />]), name: 'Median, lower quality or pending' },
-  { mark: marked([<path class={PARTS.spread()} d={svg.level(10, 2, 18)} stroke-linecap='round' />]), name: 'Median absolute deviation' },
-  { mark: marked([<rect class={PARTS.offset()} height={10} width={16} x={2} y={5} />]), name: 'NAVD 88 offset' },
-  { mark: marked([<path class={PARTS.past()} d={svg.polygon([[8, 5], [16, 10], [8, 15]])} />]), name: 'Past the axis' }
+  { mark: sketched([<circle class={PARTS.median()} cx={10} cy={10} r={5} />]), name: 'Median, rated high' },
+  { mark: sketched([<circle class={PARTS.hollow()} cx={10} cy={10} r={5} />]), name: 'Median, lower quality or pending' },
+  { mark: sketched([<path class={PARTS.spread()} d={svg.level(10, 2, 18)} stroke-linecap='round' />]), name: 'Median absolute deviation' },
+  { mark: sketched([<rect class={PARTS.offset()} height={10} width={16} x={2} y={5} />]), name: 'NAVD 88 offset' },
+  { mark: sketched([<path class={PARTS.past()} d={svg.polygon([[8, 5], [16, 10], [8, 15]])} />]), name: 'Past the axis' }
 ])
 
 /**
@@ -217,7 +210,7 @@ const table = (): VNode[] => [
     <tbody>
       {residuals.sectionsOf().flatMap(section => section.gauges).map(gauge => (
         <tr>
-          <td>{residuals.namedOf(gauge)}</td>
+          <td>{gauge.label}</td>
           <td>{residuals.kindOf(gauge)}</td>
           <td>{centimeters(gauge.median, { signed: true })}</td>
           <td>{centimeters(gauge.mad)}</td>

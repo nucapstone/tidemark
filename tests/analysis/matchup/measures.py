@@ -4,8 +4,8 @@ from the gauge's level, covering the height `surfaced` reads at each level
 with and without its last correction, the gauge's median taken out of each
 product, the samples the coast setting admits, a gauge holding no sample,
 the good band the spreads pool, the summary `summarized` gives and the
-passes and rows it leaves out, and the Expert medians each Level 3 sample
-takes from its pass.
+passes and rows it leaves out, the Expert medians each Level 3 sample takes
+from its pass, and the passes the screen sets aside at a gauge.
 """
 
 from common.matchup import BATH, Measuring, TERMS
@@ -28,6 +28,41 @@ WELLS = "Hohonu_tide_Wells_ME"
 """
 A second gauge a pass crosses beside Bath.
 """
+
+
+def nearby(
+    near     : DataFrame,
+    rising   : GaugeSeries,
+    screened : DataFrame | None = None
+) -> Measure:
+    """
+    Sets the samples `near` beside the readings of `rising` at the Hohonu
+    gauge at Bath, rated high, through `Measure.over`, leaving out each pass
+    `screened` names, or none where it names nothing.
+    """
+    table = SimpleNamespace(
+        expert     = SimpleNamespace(rows=col("file") == "Expert"),
+        level3     = SimpleNamespace(rows=col("level") == "l3"),
+        near       = lambda *_: near.lazy(),
+        unsmoothed = SimpleNamespace(
+            rows = (col("level") == "l2") & (col("file") == "Unsmoothed")
+        )
+    )
+    table.carrying = partial(Samples.carrying, table)
+    (measure,)     = Measure.over(
+        config  = PipelineConfig(),
+        ratings = Ratings(
+            ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
+        ),
+        samples  = SimpleNamespace(paths=[], record=table),
+        screened = DataFrame(
+            schema = {"cycle_number": int, "pass_number": int, KEY: str}
+        ) if screened is None else screened,
+        series   = [Snapshot.of(rising)],
+        stations = DataFrame({KEY: [BATH]})
+    )
+
+    return measure
 
 
 @mark.parametrize(
@@ -133,28 +168,36 @@ def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeri
             }
         ]
     )
-    table = SimpleNamespace(
-        expert     = SimpleNamespace(rows=col("file") == "Expert"),
-        level3     = SimpleNamespace(rows=col("level") == "l3"),
-        near       = lambda *_: near.lazy(),
-        unsmoothed = SimpleNamespace(
-            rows = (col("level") == "l2") & (col("file") == "Unsmoothed")
-        )
-    )
-    table.carrying = partial(Samples.carrying, table)
-    (measure,)     = Measure.over(
-        config  = PipelineConfig(),
-        ratings = Ratings(
-            ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
-        ),
-        samples  = SimpleNamespace(paths=[], record=table),
-        series   = [Snapshot.of(rising)],
-        stations = DataFrame({KEY: [BATH]})
-    )
-    level3 = measure.near.collect().filter(corrected=False, level="l3")
+    level3 = nearby(near, rising).near.collect().filter(corrected=False, level="l3")
 
     assert level3["waves"].to_list() == [1.5]
     assert level3["above"].to_list() == approx([0.3 + 0.1 + 0.5 + 0.01 - 0.04 - 0.02])
+
+
+@mark.parametrize(
+    ("station", "passes"),
+    [
+        param(BATH, [8], id="screened at the gauge"),
+        param(WELLS, [7, 8], id="screened elsewhere")
+    ]
+)
+def test_a_pass_the_screen_sets_aside_leaves_its_samples_out(
+    passes  : list[int],
+    rising  : GaugeSeries,
+    station : str
+):
+    """
+    Asserts that a gauge's samples leave out each pass the screen sets aside
+    at that gauge, whereas a pass the screen sets aside at another gauge
+    keeps its samples at this one.
+    """
+    measure = nearby(
+        near     = DataFrame([TERMS | {"pass_number": number} for number in (7, 8)]),
+        rising   = rising,
+        screened = DataFrame({"cycle_number": [1], "pass_number": [7], KEY: [station]})
+    )
+
+    assert sorted(set(measure.near.collect()["pass_number"])) == passes
 
 
 def test_differences_take_out_each_products_median(measured: Measuring):
