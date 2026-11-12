@@ -1,6 +1,6 @@
 # Passes Over the Network
 
-A gauge is compared against the Surface Water and Ocean Topography (SWOT) satellite only on the passes whose swath covers it, and [The Pass Schedule](../methods/schedule.md) sets out how those passes decide how often and how well each gauge is compared. The lists below hold the schedule it finds in the passes a fresh clone fetches, which [`mise run data:schedule`](../reproduce/tasks.md#data) computes again and [`mise run docs:render`](../reproduce/tasks.md#docs) writes here.
+A gauge is compared against the Surface Water and Ocean Topography (SWOT) satellite only on the passes whose swath covers it, and [The Pass Schedule](../methods/schedule.md) sets out how those passes decide how often and how well each gauge is compared. The lists below hold the gauges and passes of the schedule the package ships, which [`mise run docs:render`](../reproduce/tasks.md#docs) writes here and [`mise run data:schedule`](../reproduce/tasks.md#data) computes again from the passes a fresh clone fetches.
 
 ## Pass Numbers per Gauge
 
