@@ -5,9 +5,9 @@ import { type VNode, computed, defineComponent, ref, watch } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import * as spreads    from '../../../lib/shared/findings/spreads.ts'
-import { LOOK, useColumn } from '../../shared/drawn.tsx'
-import { tableOf } from './figure.tsx'
-import { PARTS, Scrub, gridded, sketched, titled } from './parts.tsx'
+import { LOOK, sketched, useColumn } from '../../shared/drawn.tsx'
+import { tableOf }                 from './figure.tsx'
+import { PARTS, Scrub, gridded, titled } from './parts.tsx'
 
 /**
  * The bin a reader reaches, by its condition and its place among that

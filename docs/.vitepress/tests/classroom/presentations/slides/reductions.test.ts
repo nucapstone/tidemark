@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { states } from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
-import * as pass  from '../../../../lib/shared/heights/pass.ts'
+import { states }   from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
+import { NARRATED } from '../../../../../classroom/presentations/1.0/talk/pass.ts'
+import * as pass    from '../../../../lib/shared/heights/pass.ts'
 
 describe('slide 6’s reductions', () => {
   it('holds one moment for each sample a beat takes away, sorted from the first to go', () => {
@@ -28,7 +29,28 @@ describe('slide 6’s reductions', () => {
     expect(new Set(made.map(state => state.red)).size).toBe(steps.size)
   })
 
-  it('reads on its second beat the reduction `pass.reductionOf` holds for the defaults with no coast filter', () => {
-    expect(states()[1]!.red).toBe(pass.reductionOf({ ...pass.DEFAULTS, coast: 0 }))
+  it('reads on its second beat the reduction `NARRATED.reductionOf` holds for the defaults with no coast filter', () => {
+    expect(states()[1]!.red).toBe(NARRATED.reductionOf({ ...NARRATED.defaults, coast: 0 }))
+  })
+
+  it('draws pass 520 of cycle 11 at Bar Harbor, measured on 4 March 2024', () => {
+    expect(NARRATED.pass).toMatchObject({ cycle: 11, day: '2024-03-04', gauge: 'Bar Harbor', number: 520 })
+  })
+
+  it.each([
+    { beat: 0, count: 3228, held: 'within', what: 'within 10 km' },
+    { beat: 1, count: 882, held: 'within', what: 'within 5 km' },
+    { beat: 2, count: 661, held: 'usable', what: 'usable a kilometer off the coast' },
+    { beat: 4, count: 636, held: 'kept', what: 'kept once clipped at two spreads' }
+  ] as const)('counts on beat $beat the $count samples $what the talk narrates', ({ beat, count, held }) => {
+    expect(states()[beat]![held].size).toBe(count)
+  })
+
+  it.each([
+    { name: 'bootstrap', written: '0.73 cm' },
+    { name: 'analytic', written: '0.50 cm' },
+    { name: 'swot', written: '0.15 cm' }
+  ] as const)('states the $name uncertainty the talk narrates, $written', ({ name, written }) => {
+    expect(pass.centimeters(states().at(-1)!.red[name])).toBe(written)
   })
 })

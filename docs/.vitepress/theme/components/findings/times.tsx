@@ -129,7 +129,7 @@ export function residualsChart(
   const frame  = timeFrame(one, width - 46, tall, [one.usual - reach, one.usual + reach, 0])
   const groups = grouping.names.flatMap((name, group) => {
     const passes = one.passes.filter((_, index) => grouping.at[index] === group && keeps[index])
-    return passes.length > 0
+    return found.keptOf(passes).length > 0
       ? [{ hue: grouping.medians[group]!, name, passes, value: found.offsetOf(passes) }]
       : []
   })

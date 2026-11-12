@@ -1,0 +1,50 @@
+# Comparing the Two Elevations
+
+The comparison the stakeholder asked for sets a Surface Water and Ocean Topography (*SWOT*) pass's water surface elevation against a gauge's, in the words a low-cost gauge's own record uses: the distance to water its sensor measures, the sensor elevation a survey establishes, and the water surface elevation the two give[^baranes2026]. The same comparison also checks a sensor elevation set from orbit, since the number it measures at a surveyed gauge is the error a pass would carry in setting the sensor elevation of a gauge no survey has reached.
+
+## The Same Water Twice
+
+A pass gives the water surface elevation $h_S$ from orbit, on NAVD 88 once the steps [From Samples to One Height](heights.md) sets out have run. A gauge gives its own as $h_g = z - d$, the sensor elevation $z$ less the distance to water $d$ the sensor measures, so the gauge's water surface elevation exists only once a survey has set $z$. Where a pass crosses a gauge, the two describe one surface at one moment, once [SWOT Against the Gauges](residuals.md) pairs the pass with the gauge's level at its instant. [Two Readings of One Surface](../background/network.md#two-readings-of-one-surface) draws how far each gauge's median residual sits from zero, and every pass behind it.
+
+## The Residual and Its Parts
+
+The residual is SWOT less the gauge, as [SWOT Against the Gauges](residuals.md) computes it,
+
+$$\Delta = h_S - h_g = (h_S + d) - z,$$
+
+so it also reads as how far the sensor elevation SWOT and the gauge's distance to water give, $h_S + d$, sits from the surveyed $z$. Fan and colleagues subtract the other way, the gauge less SWOT[^fan2026], so a mean difference they report carries the opposite sign of the same difference here. Each reading carries an error of its own, and the residual sums them as
+
+$$\Delta = \epsilon_S - \epsilon_z + \epsilon_d + \epsilon_m,$$
+
+for SWOT's error $\epsilon_S$, the survey's error $\epsilon_z$, the gauge's error in the distance to water $\epsilon_d$, and the mismatch $\epsilon_m$ in where and when the pass and the gauge read the water. An agency established the vertical reference of each NOAA station and USGS gauge, whose levels the comparison holds as the standard, so at one of those anchors $\epsilon_z$ and $\epsilon_d$ drop out and only $\epsilon_S$ and $\epsilon_m$ remain, except at an [uncertain anchor](residuals.md#screening-the-readings) such as Camp Ellis, whose NAVD 88 offset carries an uncertainty of its own. The anchors also fix the comparison's zero point, the one constant that shifting every elevation by the same amount would leave open, much as standard stars fix the zero point of a survey's brightness scale[^padmanabhan2008].
+
+The word bias means two things in the papers the method draws on. Fan and colleagues call the signed mean difference between SWOT and a gauge the bias[^fan2026], whereas SWOT's calibration calls the systematic error that stays constant across one swath a bias[^dibarboure2022], which this site calls a pass's offset and tilt once the part growing with the cross-track distance is added[^ubelmann2024]. In the statistics below, bias names the mean difference alone.
+
+## A Sensor Elevation From Orbit
+
+At a gauge no survey has reached, the pass and the gauge's own distance to water give the sensor elevation $h_S + d$ directly, which carries $\epsilon_S + \epsilon_d + \epsilon_m$ and no survey error. The residuals at the anchors therefore measure the part of that error SWOT and the mismatch contribute, which is the part the comparison can settle before a new gauge's distance to water enters it.
+
+## Each Gauge's Statistics
+
+The `residuals` table summarizes each gauge's residuals by the statistics the published comparisons of SWOT with gauges report, every difference in centimeters:
+
+- The mean difference as the bias, beside the standard deviation of the residuals about it[^fan2026]
+- The root-mean-square difference and the mean absolute difference[^lichtman2025]
+- The median and the median absolute deviation [SWOT Against the Gauges](residuals.md) draws, which a few stray passes barely move where the mean and the root-mean-square difference follow them
+- The correlation, Pearson's, between each pass's height and the gauge's level paired with it, which measures how closely the two follow the tide they share rather than how far apart they sit
+
+Every statistic reads only the passes a **robust screen** keeps at each gauge. The screen sets aside each pass whose residual sits more than three standard deviations from the median of every residual at the gauge, with the standard deviation read as the median absolute deviation of those residuals scaled by 1.4826, which equals the standard deviation of residuals that follow a normal curve while the passes it sets aside barely move it. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out[^lichtman2025]. In each table of [Statistics and Biases](../findings/statistics.md), *"Passes"* counts the passes a row's statistics read and *"Screened"* the passes the screen sets aside, and the limit is the `max-deviations` setting, which [`tidemark run`](../reproduce/commands.md#tidemark-run) lists beside its default.
+
+[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits far below zero to the gauge's own published level. Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), and that page's tables follow it through `mise run docs:render`.
+
+[^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
+
+[^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
+
+[^padmanabhan2008]: Padmanabhan et al. 2008. "An Improved Photometric Calibration of the Sloan Digital Sky Survey Imaging Data." *The Astrophysical Journal* 674(2): 1217–1233. <https://doi.org/10.1086/524677>
+
+[^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>
+
+[^ubelmann2024]: Ubelmann et al. 2024. "Data-Driven Calibration of SWOT's Systematic Errors: First In-Flight Assessment." *Remote Sensing* 16(19): 3558. <https://doi.org/10.3390/rs16193558>
+
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>

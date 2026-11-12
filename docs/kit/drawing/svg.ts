@@ -78,6 +78,13 @@ export function clamp(value: number, low = 0, high = 1): number {
   return Math.min(Math.max(value, low), high)
 }
 
+/**
+ * A cross of two strokes through `[x, y]`, each reaching `r` along both
+ * diagonals, the mark a figure draws for a value it sets aside.
+ */
+export const cross = ([x, y]: Point, r: number): string =>
+  `M${xy([x - r, y - r])} L${xy([x + r, y + r])} M${xy([x + r, y - r])} L${xy([x - r, y + r])}`
+
 export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(ax - bx, ay - by)
 
 /**
@@ -220,6 +227,22 @@ export const polygon = (points: readonly Point[]): string => `${trail(points)} Z
 export function range(from: number, to: number, step: number): number[] {
   const count = Math.floor((to - from) / step + SAME) + 1
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
+}
+
+/**
+ * How far each of `centers` reaches toward the one before it and the one
+ * after it along their axis, halfway to that neighbor and never past `half`,
+ * in the order `centers` takes. Two neighbors' spans meet without overlapping.
+ */
+export function reaches(centers: readonly number[], half: number): [before: number, after: number][] {
+  const order = centers.map((_, at) => at).toSorted((one, other) => centers[one]! - centers[other]!)
+  const spans = centers.map((): [number, number] => [half, half])
+  for (const [from, to] of order.slice(0, -1).map((at, index) => [at, order[index + 1]!] as const)) {
+    const gap = Math.min(half, (centers[to]! - centers[from]!) / 2)
+    spans[from]![1] = gap
+    spans[to]![0]   = gap
+  }
+  return spans
 }
 
 /**

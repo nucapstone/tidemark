@@ -218,6 +218,24 @@
     },
     {
         "kind" : "table",
+        "name" : "hourly",
+
+        "says":
+            "Sets the hourly level of each gauge `neighbors` names beside its neighbor's, over the days the gauge's passes span and the hours both series hold, each level the mean of the hour's readings the screens keep, leaving out a gauge with no pass or either series unfetched",
+
+        "promises": {
+            "model"     : "HourlySchema",
+            "sentences" : [
+                "No two rows share the same `station` and `time`",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["neighbors", "pairs", "series"]
+    },
+    {
+        "kind" : "table",
         "name" : "looks",
 
         "says":
@@ -239,15 +257,23 @@
         "name"     : "measurements",
         "promises" : null,
         "says"     :
-            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, four gauges at a time, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
-        "reads"    : ["ratings", "residuals", "samples", "series", "stations"]
+            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, several gauges at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
+        "reads"    : ["pairs", "ratings", "residuals", "samples", "series", "stations"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "neighbors",
+        "promises" : null,
+        "says"     :
+            "Reads each gauge the comparison sets beside a neighbor from the `neighbors.toml` the package ships, on every run",
+        "reads"    : []
     },
     {
         "kind"     : "object",
         "name"     : "pairings",
         "promises" : null,
         "says"     :
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both and four gauges at a time",
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both and several gauges at a time",
         "reads"    : ["heights", "ratings", "series"]
     },
     {
@@ -290,16 +316,22 @@
         "name" : "residuals",
 
         "says":
-            "Summarizes each gauge's residuals by their median and their median absolute deviation, each rounded to a tenth of a millimeter, and the passes behind them, beside whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
+            "Summarizes each gauge's residuals by the statistics the comparisons of SWOT with gauges report, each difference rounded to a tenth of a millimeter and the correlation to four places, over the passes the screen keeps, beside how many passes it keeps and how many it screens out, whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
 
         "promises": {
             "model"     : "ResidualSchema",
             "sentences" : [
-                "No two rows share a `station`", "`mad` is 0 or more",
+                "No two rows share a `station`",
+                "`correlation`, where filled, lies between −1 and 1",
+                "`deviation`, where filled, is 0 or more",
+                "`mad` is 0 or more",
+                "`mean_absolute` is 0 or more",
                 "`passes` is 1 or more",
+                "`rmsd` is 0 or more",
+                "`screened` is 0 or more",
                 "`tier` is `dropped`, `high`, `lower`, or `pending`",
-                "No column is ever empty",
-                "It carries exactly its 7 columns, each of its declared type"
+                "Only `correlation` and `deviation` may be empty",
+                "It carries exactly its 13 columns, each of its declared type"
             ]
         },
 
@@ -449,7 +481,7 @@
         "name" : "traces",
 
         "says":
-            "Sets each pair beside every column the heights table gives the pass at that gauge and the direction the satellite flew, north wherever the median cosine of the pass's `velocity_heading`, in degrees clockwise from true north, is positive",
+            "Sets each pair beside every column the heights table gives the pass at that gauge, whether the screen sets the pass aside there, and the direction the satellite flew, north wherever the median cosine of the pass's `velocity_heading`, in degrees clockwise from true north, is positive",
 
         "promises": {
             "model"     : "TraceSchema",
@@ -469,7 +501,7 @@
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`gap_minutes` is 0 or more",
                 "Only `cross_track_distance`, `frame_shift`, `geoid_height`, `gnss_station`, `half_swath`, `height_navd88`, `land_shift`, `rate_up_nad83`, `sample_uncertainty`, `spread_excess`, `uncertainty`, `uncertainty_analytic`, `uncertainty_bootstrap`, and `uncertainty_swot` may be empty",
-                "It carries exactly its 30 columns, each of its declared type"
+                "It carries exactly its 31 columns, each of its declared type"
             ]
         },
 

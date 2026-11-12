@@ -1,8 +1,10 @@
 import * as svg               from '@tidemark/kit/drawing'
 import { centimeters }        from '../../common/lengths.ts'
+import * as comparison        from '../../comparison/gauges.ts'
 import * as gauges            from '../../findings/gauges.ts'
 import * as spreads           from '../../findings/spreads.ts'
 import * as found             from '../../findings/traces.ts'
+import * as neighbors         from '../../neighbors/neighbors.ts'
 import { type Drawing, rule } from '../frame/kit.ts'
 
 /**
@@ -138,6 +140,35 @@ export const telescope: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => 
 }
 
 /**
+ * Two Readings of One Surface as every gauge's median residual a column from
+ * zero, lowest to highest, in the hue of its step, over the band of the goal,
+ * a column past the reach held at its edge.
+ */
+export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const hue   = { far: pen.warm, near: pen.sand, within: pen.cold } as const
+  const pitch = (w - 40) / comparison.LOW_TO_HIGH.length
+  const yOf   = (value: number): number =>
+    svg.lerp(y + h - 50, y + 60, (svg.clamp(value, -comparison.REACH, comparison.REACH) + comparison.REACH) / (2 * comparison.REACH))
+  const zero  = yOf(0)
+  return [
+    svg.el('rect', { 'fill': pen.cold, 'fill-opacity': 0.2, 'height': svg.fixed(yOf(-comparison.GOAL) - yOf(comparison.GOAL), 2), 'width': w - 40, 'x': x + 20, 'y': svg.fixed(yOf(comparison.GOAL), 2) }),
+    ...comparison.LOW_TO_HIGH.map((one, at) => {
+      const tip = yOf(one.median)
+      return svg.el('rect', {
+        fill   : hue[comparison.stepOf(one.median)],
+        height : svg.fixed(Math.max(1.5, Math.abs(tip - zero)), 2),
+        width  : svg.fixed(pitch * 0.62, 2),
+        x      : svg.fixed(x + 20 + pitch * (at + 0.19), 2),
+        y      : svg.fixed(Math.min(tip, zero), 2)
+      })
+    }),
+    caps(`±${comparison.GOAL} cm goal`, [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${comparison.GAUGES.length} gauges, lowest to highest`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
  * The offsets page's filter as every gauge holding a pass from west to east,
  * the gauge the page opens on ringed, over the day of the pass it opens on.
  */
@@ -152,5 +183,49 @@ export const filter: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
     caps(gauges.tracedOf(found.OPENS_AT).name, [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
     caps(`${found.dayOf(found.OPENS)}, pass ${found.OPENS.pass}`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
+ * Two Causes as each gauge publishing its level high a bar of its height above
+ * its neighbor in the gauge's series hue, the gauge's level above SWOT a
+ * diamond on it.
+ */
+export const causes: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const sides = neighbors.SIDES.filter(side => side.station !== neighbors.HOURLY)
+  const reach = Math.max(...sides.map(side => side.gap))
+  const xOf   = (value: number): number => svg.lerp(x + 20, x + w - 20, value / reach)
+  const pitch = (h - 110) / sides.length
+  return [
+    ...sides.flatMap((side, at) => {
+      const middle = y + 60 + pitch * (at + 0.5)
+      const above  = xOf(-(side.median ?? 0))
+      return [
+        svg.el('rect', { fill: pen.series[neighbors.STATIONS.indexOf(side.station)]!, height: svg.fixed(pitch * 0.4, 2), rx: 3, width: svg.fixed(xOf(side.gap) - xOf(0), 2), x: x + 20, y: svg.fixed(middle - pitch * 0.2, 2) }),
+        svg.el('path', { d: `M${svg.xy([above, middle - 9])} L${svg.xy([above + 8, middle])} L${svg.xy([above, middle + 9])} L${svg.xy([above - 8, middle])} Z`, fill: pen.pass })
+      ]
+    }),
+    caps('Level published high', [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${sides.length} sides above the neighbor`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
+ * Brook Against Harbor as the brook's level each hour a point against the
+ * harbor's, far above the diagonal the two would share were they one water.
+ */
+export const brook: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const hours = neighbors.HOURS[neighbors.HOURLY]!
+  const { across, up } = neighbors.AXES
+  const xOf   = (value: number): number => svg.lerp(x + 20, x + w - 20, (value - across[0]) / (across[1] - across[0]))
+  const yOf   = (value: number): number => svg.lerp(y + h - 50, y + 60, (value - up[0]) / (up[1] - up[0]))
+  return [
+    svg.el('path', { 'd': `M${svg.xy([xOf(across[0]), yOf(across[0])])} L${svg.xy([xOf(across[1]), yOf(across[1])])}`, 'stroke': pen.mid, 'stroke-dasharray': '8 5', 'stroke-width': 2 }),
+    ...hours.filter((_, at) => at % 4 === 0).map(hour =>
+      svg.circle([xOf(hour.neighbor), yOf(hour.level)], 2.4, { 'fill': pen.series[neighbors.STATIONS.indexOf(neighbors.HOURLY)]!, 'fill-opacity': 0.6 })),
+    caps('Level against the harbor', [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${hours.length} hours at the brook`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }

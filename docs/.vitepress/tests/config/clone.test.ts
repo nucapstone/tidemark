@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { withClone }            from '../../lib/config/clone.ts'
 import { HOLDINGS, PUBLISHERS } from '../../lib/shared/data/holdings.ts'
 import { RUNS }                 from '../../lib/shared/data/clone.ts'
-import { CLONE_KEY }            from '../../lib/shared/site/content-schemas.ts'
 import { projectFacts }         from '../../lib/shared/site/manifest.ts'
 import { cloned }               from '../common/front/front.ts'
 
@@ -36,13 +34,3 @@ describe('the commands the figure of a fresh clone shows', () => {
   })
 })
 
-describe('withClone', () => {
-  it('gives the Data overview the commands, keeping what the page itself set', () => {
-    expect(withClone({ frontmatter: { title: 'Kept' }, relativePath: 'data/index.md' }, cloned)?.frontmatter)
-      .toStrictEqual({ [CLONE_KEY]: cloned, title: 'Kept' })
-  })
-
-  it.each(['index.md', 'data/stations.md', 'data/tables.md'])('leaves %s as it was written', page => {
-    expect(withClone({ frontmatter: {}, relativePath: page }, cloned)).toBeUndefined()
-  })
-})

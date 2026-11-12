@@ -204,3 +204,17 @@ describe('the page filter address', () => {
     expect([STATION.value, PASS.value]).toEqual([found.OPENS_AT, found.OPENS.key])
   })
 })
+
+describe('the page filter sheet', () => {
+  test.for([
+    { pad: 13, width: 360, wide: 334 },
+    { pad: 14, width: 390, wide: 362 },
+    { pad: 19, width: 414, wide: 376 },
+    { pad: 16, width: 1024, wide: 362 }
+  ])('pads its card $pad px in a window $width wide, its map $wide px across', ({ pad, wide, width }) => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
+    const widget = mounted()
+    expect(widget.find('[style*=padding]').attributes('style')).toContain(`var(--tm-space-${pad}) var(--tm-space-${pad})`)
+    expect(widget.find(`svg[viewBox^="0 0 ${wide} "]`).exists()).toBe(true)
+  })
+})

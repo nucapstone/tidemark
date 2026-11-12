@@ -76,7 +76,7 @@ function laid({ keeps, one, reach }: marks.Charting, grouping: marks.Grouping, w
       base   : baseOf(row),
       from   : 14,
       hue    : grouping.medians[row]!,
-      median : x(passes.length > 0 ? found.offsetOf(passes) : one.usual),
+      median : x(found.keptOf(passes).length > 0 ? found.offsetOf(passes) : one.usual),
       name   : grouping.key === 'none' ? '' : grouping.names[row]!,
       room,
       to   : width - 14,

@@ -2,11 +2,9 @@ import { glob, readFile } from 'node:fs/promises'
 import path               from 'node:path'
 
 import { PACKAGE, PIECES } from '@tidemark/kit/pieces'
-import type { PageData }   from 'vitepress'
 import { parseSync }       from 'vite'
 
-import { KIT_KEY, type Readers } from '../shared/site/content-schemas.ts'
-import { withPlaced }            from './placements.ts'
+import type { Readers } from '../shared/site/content-schemas.ts'
 
 /**
  * Where the modules that may read the kit sit under `docs/`, meaning the
@@ -61,17 +59,3 @@ export async function readersOf(docs: string): Promise<Readers> {
   return Object.fromEntries([...readers].map(([key, files]) => [key, [...files].toSorted()]))
 }
 
-/**
- * Gives the page the catalog of the kit is placed on the modules reading
- * each piece, and leaves every other page as it was written.
- *
- * Args:
- *   page    : The page VitePress is about to render.
- *   readers : The modules `readersOf` reads.
- */
-export function withKit(
-  page    : Pick<PageData, 'frontmatter' | 'relativePath'>,
-  readers : Readers
-): Partial<PageData> | undefined {
-  return withPlaced(page, 'kit', KIT_KEY, readers)
-}

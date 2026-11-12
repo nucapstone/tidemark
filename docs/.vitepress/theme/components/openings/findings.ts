@@ -1,6 +1,13 @@
 import { defineAsyncComponent } from 'vue'
 
 /**
+ * The findings figure of the brook's level hour by hour against the harbor's,
+ * loaded apart from the page holding it, since it carries every hour at the
+ * brook.
+ */
+export const BrookAgainstHarbor = defineAsyncComponent(async () =>
+  (await import('../neighbors/brook.tsx')).BrookAgainstHarbor)
+/**
  * The findings figure of one pass across the gauges, loaded apart from the
  * page holding it, since it carries every pass at every gauge.
  */
@@ -32,3 +39,10 @@ export const PassTelescope = defineAsyncComponent(async () =>
  */
 export const SpreadPanels = defineAsyncComponent(async () =>
   (await import('../findings/spreads.tsx')).SpreadPanels)
+/**
+ * The findings figure of the four large target biases grouped by their cause,
+ * loaded apart from the page holding it, since it carries each gauge's level
+ * beside its neighbor's.
+ */
+export const TwoCauses = defineAsyncComponent(async () =>
+  (await import('../neighbors/causes.tsx')).TwoCauses)

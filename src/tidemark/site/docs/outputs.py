@@ -127,7 +127,8 @@ class Output(BaseModel, extra="forbid", frozen=True):
 
     def write(self) -> bool:
         """
-        Rewrites the page where it has drifted.
+        Rewrites the page where it has drifted, making its folder where none
+        stands yet.
 
         Returns:
             Whether it did.
@@ -135,6 +136,7 @@ class Output(BaseModel, extra="forbid", frozen=True):
         committed = self.committed
         rendered  = self.spliced(committed)
         if drifted := rendered != committed:
+            self.page.parent.mkdir(exist_ok=True, parents=True)
             self.page.write_text(rendered, encoding="utf-8")
         return drifted
 

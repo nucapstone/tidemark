@@ -16,6 +16,7 @@ from functools           import cache, cached_property, partial, reduce
 from importlib.resources import read_text
 from math                import ceil, exp
 from operator            import or_
+from pathlib             import PurePath
 from pydantic            import BaseModel, Field, InstanceOf, PositiveFloat, PositiveInt
 from typing              import ClassVar, Self
 from uharfbuzz           import Blob, Buffer, Face, Font, shape
@@ -148,6 +149,39 @@ class Monogram(BaseModel, extra="forbid", frozen=True):
         return cls(outline=Shape.read(drawn.find(f"{{{SVG}}}path").get("d")))
 
 
+def outlined(size: float, text: str) -> list[Shape]:
+    """
+    Shapes `text` in Young Serif through HarfBuzz at the type size `size`,
+    one outline per glyph where the face sets it on a baseline at zero,
+    turned the right way up for a file whose y runs down the page.
+    """
+    font   = Font(Face(Blob.from_file_path(Faces().title.file)))
+    scale  = size / font.face.upem
+    queued = Buffer()
+    queued.add_str(text)
+    queued.guess_segment_properties()
+    shape(font, queued)
+    glyphs = []
+    x      = 0.0
+    for info, position in zip(
+        queued.glyph_infos,
+        queued.glyph_positions,
+        strict = True
+    ):
+        outline = Shape()
+        font.draw_glyph_with_pen(info.codepoint, outline.path.getPen())
+        glyphs.append(
+            outline.moved(
+                scale,
+                (x + position.x_offset) * scale,
+                -position.y_offset * scale,
+                -scale
+            )
+        )
+        x += position.x_advance
+    return glyphs
+
+
 class Wordmark(BaseModel, extra="forbid", frozen=True):
     """
     The name set in Young Serif with the monogram standing in for its m,
@@ -209,39 +243,6 @@ class Wordmark(BaseModel, extra="forbid", frozen=True):
         return self.before | self.after
 
     @classmethod
-    def glyphs(cls) -> list[Shape]:
-        """
-        Shapes the name in Young Serif through HarfBuzz at `size`, one
-        outline per glyph where the face sets it, turned the right way up
-        for a file whose y runs down the page.
-        """
-        font   = Font(Face(Blob.from_file_path(Faces().title.file)))
-        scale  = cls.size / font.face.upem
-        queued = Buffer()
-        queued.add_str(cls.name)
-        queued.guess_segment_properties()
-        shape(font, queued)
-        glyphs = []
-        x      = 0.0
-        for info, position in zip(
-            queued.glyph_infos,
-            queued.glyph_positions,
-            strict = True
-        ):
-            outline = Shape()
-            font.draw_glyph_with_pen(info.codepoint, outline.path.getPen())
-            glyphs.append(
-                outline.moved(
-                    scale,
-                    (x + position.x_offset) * scale,
-                    -position.y_offset * scale,
-                    -scale
-                )
-            )
-            x += position.x_advance
-        return glyphs
-
-    @classmethod
     @cache
     def set(cls) -> Self:
         """
@@ -249,7 +250,7 @@ class Wordmark(BaseModel, extra="forbid", frozen=True):
         m by measuring each stem span by the columns of `bands` whose ink
         covers `fill` of the glyph's height, once per process.
         """
-        glyphs     = cls.glyphs()
+        glyphs     = outlined(cls.size, cls.name)
         at         = cls.name.index("m")
         face       = glyphs[at]
         start, end = face.columns(cls.bands, cls.fill)
@@ -288,16 +289,17 @@ class Wordmark(BaseModel, extra="forbid", frozen=True):
 class Drawing(BaseModel, extra="forbid", frozen=True):
     """
     One mark's file `across` wide and `down` tall from `left` and `top`,
-    filled in the class `k` where `back` is set, holding the water `lit`
-    lays beneath the monogram where the mark keeps it, and over it each
-    outline of `inked` in its class, moved by the translation beside it
-    where it needs one.
+    filled in the class `k` where `back` is set, its corners rounded by
+    `corner`, holding the water `lit` lays beneath the monogram where the
+    mark keeps it, and over it each outline of `inked` in its class, moved
+    by the translation beside it where it needs one.
     """
 
     across : float
     down   : float
     inked  : list[tuple[str, InstanceOf[Shape], tuple[float, float] | None]]
     back   : bool       = False
+    corner : float      = 0
     left   : float      = 0
     lit    : Lit | None = None
     top    : float      = 0
@@ -320,7 +322,7 @@ class Drawing(BaseModel, extra="forbid", frozen=True):
             SubElement(
                 root,
                 "rect",
-                {"class": "k"},
+                {"class": "k", **({"rx": tenths(self.corner)} if self.corner else {})},
                 height = tenths(self.down),
                 width  = tenths(self.across)
             )
@@ -647,6 +649,106 @@ class Masthead(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         )
 
 
+class Start(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The panes of the README's Where to Start, each a word set in Young Serif
+    and centered across a filled pane, standing on a waterline drawn at the
+    same height in every pane above the dashes its light breaks into, so the
+    panes set side by side read as one stretch of water.
+    """
+
+    across: PositiveFloat = 260
+    """
+    How wide each pane stands, in the file's units, one to a pixel where
+    the README shows it.
+    """
+
+    corner: PositiveFloat = 10
+    """
+    How far each corner of a pane is rounded.
+    """
+
+    cut: Cut = Cut(depth=36, shown=120)
+    """
+    How much of the water each pane keeps, the dashes spreading as they
+    would beneath a monogram `shown` pixels across.
+    """
+
+    down: PositiveFloat = 116
+    """
+    How tall each pane stands.
+    """
+
+    rise: PositiveFloat = 5
+    """
+    How far above the waterline each word's baseline stands.
+    """
+
+    size: PositiveFloat = 34
+    """
+    The type size each word is set at.
+    """
+
+    waterline: PositiveFloat = 70
+    """
+    How far down each pane the waterline runs.
+    """
+
+    weight: PositiveFloat = 2
+    """
+    How thick the waterline is drawn at its middle, thinning to a point at
+    either edge of the pane.
+    """
+
+    def drawing(self, path: str, water: Water) -> Drawing:
+        """
+        Lays out the pane filed under `path`, its word the file's name
+        capitalized and centered across the pane on its baseline `rise`
+        above the waterline, and beneath the waterline the dashes `water`
+        lays, centered under the pane's middle.
+        """
+        word   = reduce(or_, outlined(self.size, PurePath(path).stem.capitalize()))
+        middle = self.across / 2
+        spread = Shape.band(
+            bottom = self.waterline,
+            left   = middle - self.cut.shown / 2,
+            right  = middle + self.cut.shown / 2,
+            top    = self.waterline - self.size
+        )
+        return Drawing(
+            across = self.across,
+            back   = True,
+            corner = self.corner,
+            down   = self.down,
+            inked  = [
+                (
+                    "w",
+                    word.moved(
+                        1,
+                        middle - word.middle,
+                        self.waterline - self.rise
+                    ),
+                    None
+                )
+            ],
+            lit = Lit(
+                dashes = water.shimmer.laid(
+                    below   = self.waterline + self.weight / 2,
+                    cut     = self.cut,
+                    horizon = self.waterline,
+                    mark    = spread
+                ),
+                line = Shape.lens(
+                    left   = 0,
+                    right  = self.across,
+                    weight = self.weight,
+                    y      = self.waterline
+                ),
+                mark = spread
+            )
+        )
+
+
 class Marks(BaseModel, extra="forbid", frozen=True):
     """
     Everything a mark is drawn from, meaning the palette whose colors each
@@ -671,6 +773,7 @@ class Marks(BaseModel, extra="forbid", frozen=True):
         margin = 24
     )
     palette : Palette               = Field(default_factory=Palette.shipped)
+    start   : Start                 = Start()
     tiles   : frozendict[str, Tile] = frozendict(
         {
             "docs/assets/logo.svg"    : Tile(across=260, down=144, mark=211.7),
@@ -684,6 +787,18 @@ class Marks(BaseModel, extra="forbid", frozen=True):
         }
     )
     water: Water = Water()
+
+    @cached_property
+    def panes(self) -> list[str]:
+        """
+        Lists the path of each pane of Where to Start the palette files, in
+        the order the README sets them.
+        """
+        return [
+            path
+            for path in self.palette.emblems
+            if PurePath(path).parent == PurePath(self.palette.panes)
+        ]
 
     @cached_property
     def risen(self) -> str:
@@ -728,12 +843,14 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     def file(self, path: str) -> str:
         """
         Draws the mark the palette files under `path`, the title laid out on
-        the masthead and every other mark on its tile, opening on the sheet
-        its emblem colors it with. A path naming neither raises `KeyError`.
+        the masthead, a pane of Where to Start on its word, and every other
+        mark on its tile, opening on the sheet its emblem colors it with. A
+        path naming none of them raises `KeyError`.
         """
-        drawing = (
-            self.masthead.drawing(self.water)
-            if path == self.title
-            else self.tiles[path].drawing
-        )
+        if path == self.title:
+            drawing = self.masthead.drawing(self.water)
+        elif path in self.panes:
+            drawing = self.start.drawing(path, self.water)
+        else:
+            drawing = self.tiles[path].drawing
         return drawing.drawn(self.palette.sheet(path))

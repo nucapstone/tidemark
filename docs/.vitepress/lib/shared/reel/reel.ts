@@ -3,13 +3,13 @@ import { fileURLToPath } from 'node:url'
 
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
 
-import type { Drawing }          from '../drawing/paint.ts'
-import { rasterSheet, rastered } from '../drawing/sheet.ts'
-import { FACES, MATH }           from '../identity/faces.ts'
-import { fontsDir, repoRoot }    from '../site/paths.ts'
-import type { Motion }           from './frames.ts'
-import { REELING, type Reeling } from './schemas.ts'
-import { Toned }                 from './toned.ts'
+import type { Drawing }                    from '../drawing/paint.ts'
+import { groundOf, rasterSheet, rastered } from '../drawing/sheet.ts'
+import { FACES, MATH }                     from '../identity/faces.ts'
+import { fontsDir, repoRoot }              from '../site/paths.ts'
+import type { Motion }                     from './frames.ts'
+import { REELING, type Reeling }           from './schemas.ts'
+import { Toned }                           from './toned.ts'
 
 /**
  * The utilities a reel's own marks are painted by beyond the drawings', as a
@@ -19,8 +19,9 @@ export const SHEET = '../../../theme/tailwind/reel.css'
 
 /**
  * One drawing in motion as a GIF: every frame of one loop, rasterized by resvg
- * in one scheme and set in the faces `fonts` holds, then encoded by sharp as
- * one GIF that loops for good, written under the repository's `root`.
+ * in one scheme on that scheme's ground and set in the faces `fonts` holds,
+ * then encoded by sharp as one GIF that loops for good, written under the
+ * repository's `root`.
  */
 export class Reel {
   readonly fonts  : readonly string[]
@@ -101,8 +102,9 @@ export class Reel {
 
   #options(): ResvgRenderOptions {
     return {
-      fitTo : { mode: 'width', value: this.spec.width },
-      font  : {
+      background : groundOf(this.spec.scheme),
+      fitTo      : { mode: 'width', value: this.spec.width },
+      font       : {
         defaultFontFamily : FACES.text.family,
         fontFiles         : [...this.fonts],
         loadSystemFonts   : false

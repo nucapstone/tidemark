@@ -4,33 +4,40 @@ graph, which `tidemark run` computes and `tidemark compare` and `tidemark
 measure` ship. The steps read each gauge's series once beside the passes
 over it, both to pair each pass over a gauge the lab keeps with the gauge's
 level at the pass's instant and to count the readings each screen removes,
-summarize each gauge's residuals beside the lab's rating of it, and trace
-each pair through every step its height took to NAVD 88. They also pair
-every sample near a gauge with the gauge's level and measure how far each
-product departs from it, at each gauge and across the gauges under each
-condition.
+summarize each gauge's residuals over the passes lying near their median
+beside the lab's rating of the gauge, and trace each pair through every
+step its height took to NAVD 88, and set the hourly level of each gauge
+`neighbors.toml` names beside its neighbor's. They also pair every sample
+near a gauge with the gauge's level and measure how far each product
+departs from it, at each gauge and across the gauges under each condition,
+each reading the one screen `tidemark.analysis.matchup.measures.screened`
+declares.
 """
 
+from hamilton.function_modifiers import cache
 from operator import attrgetter
-from polars   import DataFrame, Int64, col, concat, lit
+from polars   import DataFrame, Float64, Int64, col, concat, corr, lit
 
-from tidemark.analysis.matchup.frames   import Condition, DepartureFrame, DepartureSchema, Matched, Measured, PairFrame
-from tidemark.analysis.matchup.frames   import PairSchema, ResidualFrame, ResidualSchema, ScreenFrame, ScreenSchema
-from tidemark.analysis.matchup.frames   import SpreadFrame, SpreadSchema, TraceFrame, TraceSchema
-from tidemark.analysis.matchup.measures import Measure, deviation, summarized
-from tidemark.analysis.matchup.pairing  import Pairing, gathered
-from tidemark.analysis.pipeline.config  import PipelineConfig
-from tidemark.analysis.pipeline.graph   import checked
-from tidemark.sources.gauges.frames     import KEY, StationFrame
-from tidemark.sources.gauges.ratings    import Ratings
-from tidemark.sources.gauges.series     import GaugeSeries
-from tidemark.sources.storage.store     import Snapshot
-from tidemark.sources.swot.frames       import GroundTrackFrame, PassHeightFrame
-from tidemark.sources.swot.samples      import Samples
+from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, DepartureSchema, HourlyFrame, HourlySchema
+from tidemark.analysis.matchup.frames    import Matched, Measured, PairFrame, PairSchema, ResidualFrame, ResidualSchema
+from tidemark.analysis.matchup.frames    import ScreenFrame, ScreenSchema, SpreadFrame, SpreadSchema, TraceFrame
+from tidemark.analysis.matchup.frames    import TraceSchema
+from tidemark.analysis.matchup.measures  import Measure, deviation, screened, summarized
+from tidemark.analysis.matchup.neighbors import Neighbors
+from tidemark.analysis.matchup.pairing   import Pairing, gathered
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.graph    import checked
+from tidemark.sources.gauges.frames      import KEY, StationFrame
+from tidemark.sources.gauges.ratings     import Ratings
+from tidemark.sources.gauges.series      import GaugeSeries
+from tidemark.sources.storage.store      import Snapshot
+from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFrame
+from tidemark.sources.swot.samples       import Samples
 
 
 def measurements(
     config    : PipelineConfig,
+    pairs     : PairFrame,
     ratings   : Ratings,
     residuals : ResidualFrame,
     samples   : Snapshot[Samples],
@@ -39,10 +46,11 @@ def measurements(
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
-    the gauge's level at the sample's instant, four gauges at a time,
-    and measures how far each product's height above the mean sea surface
-    departs from that level once the gauge's median comes out, at each gauge
-    and across the gauges under each condition.
+    the gauge's level at the sample's instant, several gauges at a time,
+    leaving out each pass the screen sets aside at that gauge, and measures
+    how far each product's height above the mean sea surface departs from
+    that level once the gauge's median comes out, at each gauge and across
+    the gauges under each condition.
 
     The departures sit beside the spread of the gauge's residuals, one
     height per pass, whether the gauge is an anchor, and the tier the lab
@@ -50,8 +58,10 @@ def measurements(
     the bins `Condition.binned` names for each condition.
 
     Args:
-        config    : The settings naming the radius, the window, and the
-                    fewest samples and passes a row rests on.
+        config    : The settings naming the radius, the window, how far
+                    off the screen keeps a pass, and the fewest samples and
+                    passes a row rests on.
+        pairs     : Each pass paired with the gauge's level at its instant.
         ratings   : The lab's rating of each gauge.
         residuals : Each gauge's summary of its residuals.
         samples   : The snapshot of the samples table.
@@ -63,7 +73,18 @@ def measurements(
             None,
             gathered(
                 read   = attrgetter("summaries"),
-                gauges = Measure.over(config, ratings, samples, series, stations)
+                gauges = Measure.over(
+                    config   = config,
+                    ratings  = ratings,
+                    samples  = samples,
+                    screened = pairs.filter(screened(config)).select(
+                        KEY,
+                        "cycle_number",
+                        "pass_number"
+                    ),
+                    series   = series,
+                    stations = stations
+                )
             )
         )
     )
@@ -108,6 +129,62 @@ def measurements(
 
 
 @checked
+def hourly(
+    config    : PipelineConfig,
+    neighbors : Neighbors,
+    pairs     : PairFrame,
+    series    : list[Snapshot[GaugeSeries]]
+) -> HourlyFrame:
+    """
+    Sets the hourly level of each gauge `neighbors` names beside its
+    neighbor's, over the days the gauge's passes span and the hours both
+    series hold, each level the mean of the hour's readings the screens
+    keep, leaving out a gauge with no pass or either series unfetched.
+
+    Args:
+        config    : The settings naming the window between two readings.
+        neighbors : Each gauge set beside a neighbor.
+        pairs     : Each pass paired with the gauge's level at its instant.
+        series    : The snapshot of each gauge's series.
+    """
+    fetched = {
+        snapshot.record.station: snapshot.record
+        for snapshot in series
+        if snapshot.paths
+    }
+    passes = pairs.partition_by(KEY, as_dict=True, include_key=False)
+
+    levels = gathered(
+        read = lambda entry: entry.leveled(
+            passes         = passes[(entry.station,)],
+            series         = fetched,
+            window_minutes = config.window_minutes
+        ),
+        gauges = [
+            entry
+            for entry in neighbors.neighbors
+            if (entry.station,)                 in passes
+            and {entry.neighbor, entry.station} <= fetched.keys()
+        ]
+    )
+
+    return (
+        concat([HourlySchema.empty(), *levels], how="diagonal_relaxed")
+        .select(HourlySchema.columns())
+        .sort(KEY, "time")
+    )
+
+
+@cache(behavior="recompute")
+def neighbors() -> Neighbors:
+    """
+    Reads each gauge the comparison sets beside a neighbor from the
+    `neighbors.toml` the package ships, on every run.
+    """
+    return Neighbors.shipped()
+
+
+@checked
 def pairs(pairings: Matched) -> PairFrame:
     """
     Pairs each pass over every gauge the lab keeps with the gauge's level at
@@ -121,17 +198,21 @@ def pairs(pairings: Matched) -> PairFrame:
 
 @checked
 def traces(
+    config        : PipelineConfig,
     ground_tracks : GroundTrackFrame,
     heights       : PassHeightFrame,
     pairs         : PairFrame
 ) -> TraceFrame:
     """
     Sets each pair beside every column the heights table gives the pass
-    at that gauge and the direction the satellite flew, north wherever the
-    median cosine of the pass's `velocity_heading`, in degrees clockwise
-    from true north, is positive.
+    at that gauge, whether the screen sets the pass aside there, and the
+    direction the satellite flew, north wherever the median cosine of the
+    pass's `velocity_heading`, in degrees clockwise from true north, is
+    positive.
 
     Args:
+        config        : The settings naming how far off the screen keeps
+                        a pass.
         ground_tracks : The ground track of every pass near a gauge.
         heights       : The height each pass gives at each gauge.
         pairs         : Each pass paired with the gauge's level at its
@@ -140,7 +221,8 @@ def traces(
     keys = [KEY, "cycle_number", "pass_number"]
 
     return (
-        pairs.join(heights.drop("time"), on=keys)
+        pairs.with_columns(screened=screened(config))
+        .join(heights.drop("time"), on=keys)
         .join(
             ground_tracks.group_by("pass_number").agg(
                 northbound = (
@@ -159,33 +241,65 @@ def traces(
 
 @checked
 def residuals(
+    config   : PipelineConfig,
     pairs    : PairFrame,
     ratings  : Ratings,
     stations : StationFrame
 ) -> ResidualFrame:
     """
-    Summarizes each gauge's residuals by their median and their median
-    absolute deviation, each rounded to a tenth of a millimeter, and the
-    passes behind them, beside whether the gauge is an anchor, the tier
-    the lab rates it in, and whether the uncertainty of an anchor's NAVD 88
-    offset exceeds the spread of its residuals, as the ±1.31 m USGS gives
-    the gage datum at Camp Ellis does.
+    Summarizes each gauge's residuals by the statistics the comparisons
+    of SWOT with gauges report, each difference rounded to a tenth of a
+    millimeter and the correlation to four places, over the passes the
+    screen keeps, beside how many passes it keeps and how many it screens
+    out, whether the gauge is an anchor, the tier the lab rates it in, and
+    whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread
+    of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis
+    does.
+
+    The screen keeps each pass `screened` leaves unmarked.
+
+    The statistics are the mean of the residuals as the bias and their
+    standard deviation, as Fan and colleagues report a bias as the signed
+    mean difference, the root-mean-square and the mean absolute differences
+    Lichtman and colleagues report, the median and the median absolute
+    deviation, which a few stray passes barely move, and the Pearson
+    correlation of the pass heights with the paired levels.
 
     Args:
+        config   : The settings naming how far off the screen keeps a pass.
         pairs    : Each pass paired with the gauge's level at its instant.
         ratings  : The lab's rating of each gauge.
         stations : Every gauge the catalog covers.
     """
-    residual = col("residual")
+    kept     = col("kept")
+    residual = col("residual").filter(kept)
 
     return (
-        pairs.group_by(KEY)
+        pairs.with_columns(kept=screened(config).not_())
+        .group_by(KEY)
         .agg(
-            mad    = deviation(residual).median(),
-            median = residual.median(),
-            passes = residual.len().cast(Int64)
+            bias        = residual.mean(),
+            correlation = corr(
+                col("height_navd88_2010").filter(kept),
+                col("level_navd88").filter(kept)
+            ).fill_nan(None),
+            deviation     = residual.std(),
+            mad           = deviation(residual).median(),
+            mean_absolute = residual.abs().mean(),
+            median        = residual.median(),
+            passes        = residual.len().cast(Int64),
+            rmsd          = (
+                residual.pow(2)
+                        .mean()
+                        .sqrt()
+            ),
+            screened = (
+                kept.not_()
+                    .sum()
+                    .cast(Int64)
+            )
         )
-        .with_columns(col("mad", "median").round(4))
+        .with_columns(col(Float64).round(4))
         .join(stations.select(KEY, "anchor", "navd88_offset_uncertainty_m"), on=KEY)
         .join(ratings.frame.select(KEY, "tier"), on=KEY)
         .with_columns(
@@ -235,7 +349,7 @@ def pairings(
     Pairs each pass over every gauge the lab keeps with the gauge's level
     at the pass's instant, and counts the readings each screen removes from
     each gauge's series over the days its passes span, reading each series
-    once for both and four gauges at a time.
+    once for both and several gauges at a time.
 
     The screens count every reading of a gauge the lab does not trust
     and, at every other gauge, each reading a QARTOD test failed and each

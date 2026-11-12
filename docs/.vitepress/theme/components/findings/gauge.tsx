@@ -11,16 +11,17 @@ import { pileChart }                   from './pile.tsx'
 import { levelsChart, residualsChart } from './times.tsx'
 
 /**
- * Sets the readout of the passes the figure keeps, their median over how
- * many they are and how widely half of them scatter about it.
+ * Sets the readout of the passes the figure keeps and the screen keeps, their
+ * median over how many they are and how widely half of them scatter about it.
  */
 function keptReadout({ family, held, one }: marks.Charting): VNode {
-  if (held.length === 0) return figured.readout(0, ['No pass kept'], family, 'text-quiet')
-  const { mad } = found.spreadOf(held.map(trace => trace.residual))
-  const of      = held.length < one.passes.length ? ` of ${one.passes.length}` : ''
+  const [kept, whole]   = [found.keptOf(held), found.keptOf(one.passes)]
+  if (kept.length === 0) return figured.readout(0, ['No pass kept'], family, 'text-quiet')
+  const { mad, median } = found.spreadOf(kept)
+  const of              = kept.length < whole.length ? ` of ${whole.length}` : ''
   return figured.readout(
-    found.offsetOf(held),
-    [`Median of ${held.length}${of} passes, half within ±${found.centimeters(mad)}`],
+    median,
+    [`Median of ${kept.length}${of} passes, half within ±${found.centimeters(mad)}`],
     family
   )
 }
@@ -30,11 +31,11 @@ function keptReadout({ family, held, one }: marks.Charting): VNode {
  */
 function pickedFoot({ picked: trace }: marks.Charting): VNode {
   return trace
-    ? figured.pressed(
+    ? figured.footOf(
       `${found.dayOf(trace)} · pass ${trace.pass} · ${found.headingOf(trace)}`,
       found.centimeters(trace.residual, { signed: true })
     )
-    : figured.pressed('Press a pass on any chart', '')
+    : figured.footOf('Press a pass on any chart', '')
 }
 
 /**
@@ -133,7 +134,7 @@ export const GaugeGrouped = defineComponent({
       return (
         <div>
           {slots.default?.()}
-          {figured.figureOf('gauge', family, [
+          {figured.figureOf(family, 'gauge', [
             figured.head(family, keptReadout(shown)),
             <div class='grid gap-10'>
               {choice.pills('Group the passes', value => marks.GROUPED[value])}

@@ -8,12 +8,11 @@ import * as residuals from '../../../lib/shared/residuals/residuals.ts'
  */
 const gauge = (median: number, mad: number, fields: Partial<residuals.Gauge> = {}): residuals.Gauge => ({
   anchor    : true,
+  label     : 'Somewhere',
   mad,
   median,
-  name      : 'Somewhere, ME',
   offset    : null,
   passes    : 10,
-  sensor    : null,
   station   : `station-${median}`,
   tier      : 'high',
   uncertain : false,
@@ -77,22 +76,12 @@ describe('the residuals figure\'s words', () => {
     expect(residuals.tallOf(gauge(0, 0, fields), residuals.TUNINGS[layout])).toBe(tall)
   })
 
-  it('names a gauge by its place, beside its sensor where another gauge shares the place', () => {
-    const gauges = [
-      gauge(1, 1, { name: 'Machias, ME', sensor: 'radar' }),
-      gauge(2, 1, { name: 'Machias, ME', sensor: 'ultrasonic' }),
-      gauge(3, 1, { name: 'Lindsey Brook, Rockland, Maine', sensor: 'radar' })
-    ]
-    expect(gauges.map(one => residuals.namedOf(one, gauges)))
-      .toStrictEqual(['Machias, radar', 'Machias, ultrasonic', 'Lindsey Brook, Rockland'])
-  })
-
   it.each([
-    ['Lindsey Brook, Rockland, Maine', ['Lindsey Brook', 'Rockland']],
-    ['Department of Marine Resources, Boothbay Harbor, ME', ['Department of Marine', 'Resources, Boothbay', 'Harbor']],
-    ['Chebeague Island, ME', ['Chebeague Island']]
-  ])('wraps the name %s onto the lines of the wide layout', (name, lines) => {
-    expect(residuals.linesOf(gauge(0, 0, { name }), [])).toStrictEqual(lines)
+    ['Lindsey Brook, Rockland', ['Lindsey Brook', 'Rockland']],
+    ['Department of Marine Resources, Boothbay Harbor', ['Department of Marine', 'Resources, Boothbay', 'Harbor']],
+    ['Chebeague Island', ['Chebeague Island']]
+  ])('wraps the label %s onto the lines of the wide layout', (label, lines) => {
+    expect(residuals.linesOf({ label })).toStrictEqual(lines)
   })
 
   it.each([

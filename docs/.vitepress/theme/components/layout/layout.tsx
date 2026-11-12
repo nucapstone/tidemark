@@ -1,7 +1,8 @@
-import { useData }                          from 'vitepress'
-import DefaultTheme                         from 'vitepress/theme-without-fonts'
-import { type VNode, defineAsyncComponent } from 'vue'
+import { useData }                                              from 'vitepress'
+import DefaultTheme                                             from 'vitepress/theme-without-fonts'
+import { Suspense, type VNode, defineAsyncComponent, nextTick } from 'vue'
 
+import { READY }       from '../../../lib/shared/site/constants.ts'
 import { CLOSING_KEY } from '../../../lib/shared/site/content-schemas.ts'
 import { Figure }      from '../provenance/stamp.tsx'
 import { MARKS }       from '../../shared/marks.tsx'
@@ -33,13 +34,19 @@ const closes = () => {
 }
 
 /**
+ * Sets the ready mark on the page's root element once the flush that renders
+ * the last late component ends, after each component's own mounted hooks run.
+ */
+const ready = (): void => { void nextTick(() => { document.documentElement.setAttribute(READY, '') }) }
+
+/**
  * The default theme's layout with the site's own pieces in its slots, meaning
  * the marks, the switch that holds and plays the drawings at the bar's end, the
  * drawing a page closes on, and the page a reader meets at an address the site
  * carries no page for. The front page is the site's own `Home`, which the
  * theme registers under the home layout's name.
  */
-export const Layout = (): VNode => (
+export const filled = (): VNode => (
   <DefaultTheme.Layout>
     {{
       'doc-after'             : closes,
@@ -49,3 +56,10 @@ export const Layout = (): VNode => (
     }}
   </DefaultTheme.Layout>
 )
+
+/**
+ * The filled layout under a suspense boundary, which counts each component the
+ * page loads late, nested ones included, and marks the page ready once the
+ * last of them renders.
+ */
+export const Layout = (): VNode => <Suspense onResolve={ready}>{{ default: filled }}</Suspense>

@@ -7,6 +7,12 @@ import type { Loads, Weighed } from '../lib/config/weighing.ts'
  */
 const BUDGET = '100 kB'
 /**
+ * The visuals whose data may weigh past `BUDGET`, the pass's gauge picker
+ * gathering the gauges by the passes the shipped schedule finds covering
+ * each.
+ */
+const BUDGETS: Readonly<Record<string, string>> = { pass: '151 kB' }
+/**
  * The kilobytes each limit on what a reader loads sits above what the build
  * weighs, brotlied.
  */
@@ -41,16 +47,16 @@ const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
  * each visual reads, held gzipped in the chunks holding it.
  */
 export default [
-  { limit: above(35.89), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
-  { limit: above(46.26), name: 'CSS', path: built(['assets/style.*.css']) },
+  { limit: above(39.52), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
+  { limit: above(49.47), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
-  { limit: above(94.55), name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(277.96), name: `The first load of ${page}`, path: built(files) })),
+  { limit: above(99.59), name: 'The entry every page loads', path: built(LOADS.entry) },
+  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(301.69), name: `The first load of ${page}`, path: built(files) })),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({
       gzip  : true,
-      limit : BUDGET,
+      limit : BUDGETS[key] ?? BUDGET,
       name  : `The data ${key} reads`,
       path  : built(weighed.data)
     }))

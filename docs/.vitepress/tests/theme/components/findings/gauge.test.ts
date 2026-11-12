@@ -60,16 +60,39 @@ describe('one gauge pass by pass', () => {
   test('drops a group from the passes the median reads and keeps it again on a second press', async () => {
     const widget = mount(GaugeGrouped)
     await pick(optionsIn(widget)[2]!)
-    const north  = OPENED.passes.filter(trace => trace.northbound)
+    const north  = found.keptOf(OPENED.passes.filter(trace => trace.northbound))
+    const kept   = found.keptOf(OPENED.passes)
     await widget.findAll('button[aria-pressed]')[1]!.trigger('click')
     expect([keptIn(widget), chipsOf(widget)[1]]).toStrictEqual([
-      expect.stringContaining(`Median of ${north.length} of ${OPENED.passes.length} passes`),
+      expect.stringContaining(`Median of ${north.length} of ${kept.length} passes`),
       ['South', 'false']
     ])
     await widget.findAll('button[aria-pressed]')[1]!.trigger('click')
-    expect(keptIn(widget)).toContain(`Median of ${OPENED.passes.length} passes,`)
+    expect(keptIn(widget)).toContain(`Median of ${kept.length} passes,`)
   })
 
+  test('names no median where a reader drops both groups', async () => {
+    const widget = mount(GaugeGrouped)
+    await pick(optionsIn(widget)[2]!)
+    await widget.findAll('button[aria-pressed]')[0]!.trigger('click')
+    await widget.findAll('button[aria-pressed]')[1]!.trigger('click')
+    expect(keptIn(widget)).toBe('No pass kept')
+  })
+})
+
+describe('one gauge’s screen', () => {
+  test('draws each pass the screen sets aside as a cross on the three charts of SWOT '
+     + 'and leaves it out of the median', async () => {
+    const one    = gauges.TRACED.find(each => each.passes.some(trace => trace.screened))!
+    STATION.value = one.station
+    const widget = mount(GaugeGrouped)
+    await widget.vm.$nextTick()
+    const set    = one.passes.filter(trace => trace.screened)
+    expect(widget.findAll('svg[role=group] [data-mark=screened]')).toHaveLength(set.length * 3)
+    expect(ledBy(widget)).toBe(found.centimeters(found.median(found.keptOf(one.passes)), { signed: true }))
+    expect(widget.findAll('details tbody tr').filter(row => row.text().endsWith('Set aside')))
+      .toHaveLength(set.length)
+  })
 })
 
 describe('one gauge’s picked pass', () => {

@@ -115,7 +115,7 @@ export class Crossing {
       core: [
         { offset: 0, opacity: core.start },
         { offset: at - core.lead, opacity: core.near },
-        { offset: at, opacity: 1 },
+        { offset: at, opacity: core.peak },
         { offset: shut, opacity: core.near },
         { offset: 1, opacity: core.end }
       ],

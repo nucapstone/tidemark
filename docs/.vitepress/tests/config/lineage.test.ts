@@ -33,7 +33,7 @@ describe('the module graph of every registry a visual is drawn from', () => {
 
   it.each([
     { data: ['passes.json', 'schedule.json', 'stations.json'], key: 'ring',     valued: true  },
-    { data: ['example.json'],                                  key: 'pass',     valued: false },
+    { data: ['example.json', 'passes.json', 'schedule.json', 'stations.json'], key: 'pass', valued: false },
     { data: [],                                                key: 'palette',  valued: true  },
     { data: [],                                                key: 'identity', valued: false },
     { data: [],                                                key: 'measurement_sum', valued: false },

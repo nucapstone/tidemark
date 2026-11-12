@@ -20,6 +20,10 @@
   --transition-delay-lead          : var(--tm-time-lead);
   --transition-delay-rest-returns  : calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
 
+  /* A run of marks gliding to new places sets out across the time an arrival takes, each at its own
+     share of the run. */
+  --transition-delay-swept : calc(var(--tm-share, 0) * var(--tm-time-arrive));
+
   --perspective-coin : calc(9 * var(--tm-key-mark));
 
   --animate-card-arrives : rises var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag) both,
@@ -168,4 +172,41 @@
               border-color var(--tm-time-hover) var(--tm-sine);
 
   [data-out] & { --tm-arrives: calc(var(--tm-time-lead) + var(--tm-at, 0) * var(--tm-time-stagger)); }
+}
+
+/* A reduced pass's motions, each part going or coming at its own moment, the delay its element
+   carries after a setting settles. A cell fades as the reach ring passes it, as the shore's front
+   reaches it, or as the clipping drops it, letting its edge go, so faded neighbors never overlap
+   into a brighter grid. A bead flies between its cell and its centimeter's bin, glides at once to a
+   new place in the bins, and falls out of its bin in the accent once the clipping drops it, taking
+   no pointer, so a bead waiting unseen on its cell leaves a press to the drawing beneath it. */
+@utility pass-cell {
+  @apply fill-toronto-shown stroke-toronto-shown stroke-1;
+
+  &:is([data-state='away'], [data-state='cut'], [data-state='clip']) { stroke-opacity: 0; }
+
+  &[data-state='away'] { opacity: var(--tm-opacity-7); }
+
+  &[data-state='cut'] { opacity: var(--tm-opacity-22); }
+
+  &[data-state='clip'] { fill-opacity: var(--tm-opacity-15); }
+
+  @variant motion-safe {
+    transition-property        : opacity, fill-opacity, stroke-opacity;
+    transition-duration        : var(--tm-time-enter);
+    transition-timing-function : var(--tm-glide);
+  }
+}
+
+@utility pass-bead {
+  @apply pointer-events-none fill-toronto-shown;
+
+  &:is([data-state='cell'], [data-state='out']) { opacity: var(--tm-opacity-0); }
+
+  &[data-state='out'] { @apply fill-apricot-shown; }
+
+  @variant motion-safe {
+    transition: translate var(--tm-time-travel) var(--tm-glide), opacity var(--tm-time-settle) var(--tm-glide),
+      fill var(--tm-time-fade) var(--tm-glide);
+  }
 }

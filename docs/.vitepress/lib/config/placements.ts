@@ -4,7 +4,11 @@ import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
 import { SANDBOX_PAGE }            from '../shared/sandbox/cabinet.ts'
 import { FRONT_PAGE }              from '../shared/site/constants.ts'
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
+import { docsDir }                 from '../shared/site/paths.ts'
 import { sectionPage }             from '../shared/site/routes.ts'
+import { clonedOf }                from './clone.ts'
+import { creditedOf }              from './credits.ts'
+import { readersOf }               from './kit.ts'
 
 /**
  * The widgets the identity page sets, each over the region `docs:render`
@@ -38,8 +42,9 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [SANDBOX_PAGE]                         : [{ after: 'The Cabinet', draw: 'sandbox' }],
 
   [sectionPage('data', 'index')]: [
-    { draw: 'clone', region: 'holdings' },
-    { draw: 'keyed', region: 'joins'    }
+    { draw: 'clone',   region: 'holdings' },
+    { draw: 'keyed',   region: 'joins'    },
+    { draw: 'credits', region: 'credits'  }
   ],
 
   [sectionPage('data', 'series')]: [
@@ -72,7 +77,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Distance and Survey',   draw: 'identity'                            },
     { after: 'Distance and Survey',   draw: 'cadence'                             },
     { after: 'The Height From Orbit', draw: 'establish', rests: 'measurement_sum' },
-    { after: 'The Height From Orbit', draw: 'anchors'                             }
+    { after: 'The Height From Orbit', draw: 'anchors'                             },
+    { after: 'Two Readings of One Surface', draw: 'compared'                      }
+  ],
+
+  [sectionPage('findings', 'statistics')]: [
+    { after: 'The Large Target Biases',      draw: 'causes' },
+    { after: 'The Brook Against the Harbor', draw: 'brook'  }
   ],
 
   [sectionPage('methods', 'graph')]: [
@@ -114,22 +125,42 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = Object.fro
 )
 
 /**
- * Gives a page that places the drawing `draw` what that drawing reads, set on
- * its frontmatter under `key`, and leaves every other page as it was written.
+ * What each drawing reads from the repository, under the drawing's own name,
+ * which is also the frontmatter key a page placing it carries it under.
+ */
+export type Reads = Partial<Readonly<Record<Opening, unknown>>>
+
+/**
+ * Reads once what each drawing placed on a page reads from the repository,
+ * meaning the commands the figure of a fresh clone shows and the citation of
+ * every source the Credits set out, each rendered as the site renders a page,
+ * and the modules reading each piece of the kit.
+ *
+ * Args:
+ *   metaUrl : Where the configuration sits.
+ *   srcDir  : The folder the site's pages sit in.
+ */
+export const readsOf = async (metaUrl: string, srcDir: string): Promise<Reads> => ({
+  clone   : await clonedOf(metaUrl, srcDir),
+  credits : await creditedOf(srcDir),
+  kit     : await readersOf(docsDir(metaUrl))
+})
+
+/**
+ * Gives a page what each drawing it places reads, set on its frontmatter
+ * under the drawing's name, and leaves a page placing none of them as it was
+ * written.
  *
  * Args:
  *   page  : The page VitePress is about to render.
- *   draw  : The drawing whose page takes `value`.
- *   key   : The frontmatter key the drawing reads `value` under.
- *   value : What the drawing reads from the repository.
+ *   reads : What each drawing reads, under its name.
  */
 export function withPlaced(
   page  : Pick<PageData, 'frontmatter' | 'relativePath'>,
-  draw  : Opening,
-  key   : string,
-  value : unknown
+  reads : Reads
 ): Partial<PageData> | undefined {
-  return PLACED[page.relativePath]?.some(placement => placement.draw === draw)
-    ? { frontmatter: { ...page.frontmatter, [key]: value } }
-    : undefined
+  const read = (PLACED[page.relativePath] ?? [])
+    .filter(({ draw }) => Object.hasOwn(reads, draw))
+    .map(({ draw }) => [draw, reads[draw]])
+  return read.length === 0 ? undefined : { frontmatter: { ...page.frontmatter, ...Object.fromEntries(read) } }
 }

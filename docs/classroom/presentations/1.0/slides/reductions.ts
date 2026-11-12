@@ -1,11 +1,11 @@
 /**
  * Each beat of slide 6 as a reduction of the pass by the heights widget's own
- * helpers, and the moment each sample a beat takes away goes, with the pace
- * every motion of the slide keeps.
+ * helpers, and the moment each sample a beat takes away goes, on the pace the
+ * heights widget keeps too.
  */
-import { clamp } from '@tidemark/kit/drawing'
-
-import * as pass from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import { PACE }  from '../../../../.vitepress/lib/shared/heights/pace.ts'
+import type * as pass from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import { NARRATED }     from '../talk/pass.ts'
 
 /**
  * One beat's reduction of the pass: its settings, the samples within reach,
@@ -24,19 +24,6 @@ export interface State {
 }
 
 /**
- * How long the reach ring takes to close, the shore's front to run out, and
- * the clipping to run through its samples, in seconds, all on a smoothstep,
- * whose pace never runs past one and a half times its mean, so the cells leave
- * at an even rate, and `at`, the share of the time the ease takes to reach `y`.
- */
-export const PACE = {
-  clip  : 0.6,
-  front : 0.6,
-  ring  : 0.75,
-
-  at: (y: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * clamp(y)) / 3)
-} as const
-/**
  * The settings each beat reduces pass 520's samples with.
  */
 const PLAN = [
@@ -49,16 +36,16 @@ const PLAN = [
 ] as const satisfies readonly State['step'][]
 
 /**
- * Each beat's reduction, as `pass.reductionOf` holds it for the beat's
+ * Each beat's reduction, as `NARRATED.reductionOf` holds it for the beat's
  * settings, and the moment each sample a beat takes away goes: as the closing
  * reach ring passes it, as a front runs out from the gauge for the shore's
  * kilometer, or in turn from the median's far tails, all on one even ease.
  */
 export function states(): State[] {
   const made = PLAN.map(step => {
-    const settings = { ...pass.DEFAULTS, ...step, surfaces: [...pass.DEFAULTS.surfaces] }
-    const chosen   = pass.selected(settings)
-    const red      = pass.reductionOf(settings)
+    const settings = { ...NARRATED.defaults, ...step, surfaces: [...NARRATED.defaults.surfaces] }
+    const chosen   = NARRATED.selected(settings)
+    const red      = NARRATED.reductionOf(settings)
     return {
       kept   : new Set(chosen.usable.filter((_, k) => red.kept[k])),
       red,

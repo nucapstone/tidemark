@@ -12,3 +12,9 @@
   stroke-linejoin : round;
   paint-order     : stroke;
 }
+
+/* The band the ruler stands in, a dark wash the plate shows through. */
+@utility tr-reel-band {
+  @apply fill-ground;
+  fill-opacity : var(--tm-opacity-70);
+}

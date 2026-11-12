@@ -20,20 +20,22 @@ surface heights against the water levels Maine's tide gauges record.
 │              git.                                                            │
 │ compare      Rebuilds the comparison of SWOT with the gauges the package     │
 │              ships from the passes tidemark fetch swot kept and the series   │
-│              tidemark fetch gauges kept, meaning each gauge's median         │
-│              residual, the median absolute deviation, and the passes behind  │
-│              them beside the lab's rating of the gauge, and the readings     │
-│              each screen removes from each gauge's series.                   │
+│              tidemark fetch gauges kept, meaning the statistics of each      │
+│              gauge's residuals and the passes behind them beside the lab's   │
+│              rating of the gauge, and the readings each screen removes from  │
+│              each gauge's series.                                            │
 │ downloads    Prints how many times GitHub has served the tar of AVISO's      │
 │              Level 3 Unsmoothed product each published release carries, one  │
 │              row per release, newest first, through gh, writing nothing. A   │
 │              tar a release carries in pieces counts as its most served       │
 │              piece, and a release carrying no such tar prints no row.        │
-│ excerpt      Copies the samples within 10 km of the Bar Harbor gauge on pass │
-│              520 of cycle 11, the Level 2 Unsmoothed pass the methods page   │
-│              draws, out of the samples table into the package, once it has   │
-│              brought the table up to date with the passes tidemark fetch     │
-│              swot kept, on every processor core at once.                     │
+│ excerpt      Copies the samples within 10 km of each gauge on the Level 2    │
+│              Unsmoothed pass the methods page draws there, the one whose     │
+│              height stands nearest the median of the heights above the       │
+│              ellipsoid the gauge's Level 2 passes give, out of the samples   │
+│              table into the package, once it has brought the table up to     │
+│              date with the passes tidemark fetch swot kept, on every         │
+│              processor core at once.                                         │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │

@@ -25,7 +25,7 @@ echo 'eval "$(mise activate bash)"' >> ~/.bashrc
 
 ### Clone and Install
 
-Once the activation line above is written, open a new terminal, since activation reaches only a shell started after it, then clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*), and install the rest:
+Once the activation line above is written, open a new terminal, since activation reaches only a shell started after it, then clone the repository and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git

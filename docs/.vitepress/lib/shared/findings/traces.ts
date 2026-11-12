@@ -5,7 +5,7 @@ import shipped from '../../rendered/traces.json' with { type: 'json' }
 
 import { centimeters }       from '../common/lengths.ts'
 import { LEVELS }            from '../command/sentences.ts'
-import { STATIONS, namesOf } from '../gauges/map/stations.ts'
+import { STATIONS }          from '../gauges/map/stations.ts'
 import { deviation, median } from '../heights/statistics.ts'
 import { GAUGES }            from '../residuals/residuals.ts'
 
@@ -59,7 +59,8 @@ export interface Stands {
  * took to NAVD 88 in centimeters, the median over the pass's kept samples of
  * what that step adds, beside the gauge's level, the residual, the height's
  * own uncertainty, the instant to the minute in UTC, the cycle, the pass, the
- * product it came from, and the direction the satellite flew.
+ * product it came from, the direction the satellite flew, and whether the
+ * comparison's screen sets the pass aside at the gauge.
  */
 export interface Trace {
   readonly cycle       : number
@@ -74,6 +75,7 @@ export interface Trace {
   readonly pass        : number
   readonly product     : string
   readonly residual    : number
+  readonly screened    : boolean
   readonly station     : string
   readonly time        : string
   readonly uncertainty : number
@@ -112,6 +114,7 @@ export const TRACES: readonly Trace[] = shipped.passes.station.map((station, ind
   pass        : shipped.passes.pass_number[index]!,
   product     : shipped.passes.product[index]!,
   residual    : shipped.passes.residual[index]!,
+  screened    : shipped.passes.screened[index]!,
   station,
   time        : shipped.passes.time[index]!,
   uncertainty : shipped.passes.uncertainty[index]!
@@ -167,16 +170,24 @@ export const OPENS =
   CROSSINGS.reduce((best, crossing) => crossing.traces.length >= best.traces.length ? crossing : best)
 
 /**
- * The offset of `traces`, the median of their residuals.
+ * The residuals of the passes among `traces` the screen keeps, which every
+ * median and spread the findings figures compute reads.
  */
-export const offsetOf = (traces: readonly Pick<Trace, 'residual'>[]): number =>
-  median(traces.map(trace => trace.residual))
+export const keptOf = (traces: readonly Pick<Trace, 'residual' | 'screened'>[]): number[] =>
+  traces.filter(trace => !trace.screened).map(trace => trace.residual)
 
 /**
- * The index of the pass among `traces` whose residual sits nearest their
- * median, the offset.
+ * The offset of `traces`, the median of the residuals of the passes the
+ * screen keeps.
  */
-export function middleOf(traces: readonly Pick<Trace, 'residual'>[]): number {
+export const offsetOf = (traces: readonly Pick<Trace, 'residual' | 'screened'>[]): number =>
+  median(keptOf(traces))
+
+/**
+ * The index of the pass among `traces` whose residual sits nearest the
+ * median of the passes the screen keeps, the offset.
+ */
+export function middleOf(traces: readonly Pick<Trace, 'residual' | 'screened'>[]): number {
   const offset = offsetOf(traces)
   // `@types/d3-array` types the index as possibly undefined, which `leastIndex` never returns.
   return leastIndex(traces, trace => Math.abs(trace.residual - offset))!
@@ -190,16 +201,11 @@ export function headingOf(trace: Pick<Trace, 'northbound'>): Heading {
 }
 
 /**
- * The name a figure sets for the gauge `station`, the place the catalog
- * names it by without its state, beside its sensor where two gauges share a
- * place.
+ * The name a figure sets for the gauge `station`, the label `tidemark compare`
+ * ships for it, or the station itself where the residuals hold no such gauge.
  */
-export function namedOf(station: string): string {
-  const gauge = GAUGES.find(each => each.station === station)
-  const place = namesOf({ name: gauge?.name ?? station }).name
-  const twin  = GAUGES.some(each => each !== gauge && each.name === gauge?.name)
-  return twin && gauge?.sensor ? `${place}, ${gauge.sensor}` : place
-}
+export const namedOf = (station: string): string =>
+  GAUGES.find(each => each.station === station)?.label ?? station
 
 /**
  * The key a pass at a gauge is picked by, its cycle and its pass.
@@ -253,7 +259,7 @@ export function standsOf(trace: Trace): Stands {
 /**
  * Every gauge holding a trace, ordered by name.
  */
-export const STATIONS_TRACED: readonly string[] = [...new Set(TRACES.map(trace => trace.station))]
+const STATIONS_TRACED: readonly string[] = [...new Set(TRACES.map(trace => trace.station))]
   .toSorted((a, b) => namedOf(a).localeCompare(namedOf(b)))
 
 /**

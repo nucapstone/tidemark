@@ -2,7 +2,7 @@
 Holds `Pairing`, which screens one gauge's water level series and pairs each
 pass over the gauge with the level interpolated to the pass's instant, for
 the steps in `tidemark.analysis.matchup.steps` to gather across every gauge
-through `gathered`, four gauges at a time.
+through `gathered`, several gauges at a time on a thread pool.
 """
 
 from collections.abc    import Callable, Iterable
@@ -213,8 +213,8 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
 def gathered[T](gauges: Iterable[object], read: Callable[[object], T]) -> list[T]:
     """
-    Reads each of `gauges` through `read`, four gauges at a time.
+    Reads each of `gauges` through `read` on a default thread pool.
     """
-    # Polars releases the GIL while it reads and joins, so four gauges run at once.
-    with ThreadPoolExecutor(max_workers=4) as threads:
+    # Polars releases the GIL while it reads and joins, so the gauges run at once.
+    with ThreadPoolExecutor() as threads:
         return list(threads.map(read, gauges))

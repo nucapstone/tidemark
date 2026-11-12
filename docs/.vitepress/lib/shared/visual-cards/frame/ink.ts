@@ -39,6 +39,11 @@ const LIFTED: Partial<Record<DeclaredName, PaletteName>> = {
 export const NIGHT = PALETTE['toronto-night']
 export const SINK  = PALETTE['dark-sink']
 /**
+ * The color `name` takes on a card's dark paper, a step lighter where its own
+ * shown step sits too dark there.
+ */
+export const lifted = (name: DeclaredName): string => PALETTE[LIFTED[name] ?? name]
+/**
  * The colors a visual's drawing takes on its card's night, each hue itself or
  * its lifted step, its tiles lifted toward Toronto's deep step.
  */
@@ -53,7 +58,7 @@ export const PEN: Pen = {
   pulse  : PALETTE['seacaller-lift'],
   quiet  : PALETTE['muted-lift'],
   sand   : PALETTE.cashmere,
-  series : SERIES.map(name => PALETTE[LIFTED[name] ?? name]),
+  series : SERIES.map(lifted),
   shore  : PALETTE.cashmere,
   solve  : PALETTE['ube-lift'],
   tile   : mix(PALETTE['toronto-deep'], NIGHT, 0.5),

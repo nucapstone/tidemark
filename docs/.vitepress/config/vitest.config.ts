@@ -19,13 +19,11 @@ export default defineConfig({
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],
     isolate             : false,
-    maxWorkers          : '100%',
     pool                : 'threads',
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
     setupFiles          : ['.vitepress/tests/common/harness/fresh.ts', '.vitepress/tests/common/harness/matchers.ts'],
-    testTimeout         : 30_000,
     unstubEnvs          : true,
     unstubGlobals       : true,
 

@@ -49,7 +49,7 @@ It sends the due date at noon UTC, because GitHub keeps only a calendar date for
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
 3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:catalog -- --check`, which asks no service and takes no `--refresh`, `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
 4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where the catalog's answers, the coastline, a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
-5. Runs `mise run data:schedule -- --check`, `mise run data:excerpt -- --check`, `mise run data:compare -- --check`, and `mise run data:measure -- --check`, which rebuild the shipped schedule, the example pass, the comparison, and the findings from exactly the parts `parts.json` records against the store just packed, and stops where any fails
+5. Runs `mise run data:schedule -- --check`, `mise run data:excerpt -- --check`, `mise run data:compare -- --check`, and `mise run data:measure -- --check`, which rebuild the shipped schedule, the example passes, the comparison, and the findings from exactly the parts `parts.json` records against the store just packed, and stops where any fails
 6. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
 7. Replaces the draft's `site.tar`, where it carries one, with the `github-pages` artifact of the newest successful `🌊 Pages` run on the commit checked out, refusing before the draft changes where no run kept its site
 8. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
@@ -131,7 +131,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 | *`data/provided/`* | It holds the stakeholder's files, which reach a clone by hand rather than through a fetch and are not the project's to share onward |
 | *`data/runs/`* | It holds the record of each run, which `tidemark run` computes again from the inputs the tars carry |
 | *`data/packs/`* | It holds the tars themselves, beside the record of what each was packed from |
-| *The station catalog, the pass schedule, and the example pass* | They ship with the package in git |
+| *The station catalog, the pass schedule, and the example passes* | They ship with the package in git |
 
 ### The Reach
 

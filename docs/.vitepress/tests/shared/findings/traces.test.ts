@@ -30,12 +30,16 @@ describe('the traces `tidemark compare` ships', () => {
       .toBe(true)
   })
 
-  it('reads each gauge’s median residual as the median the residuals table ships, to a tenth', () => {
+  it('reads each gauge’s offset as the median the residuals table ships, to a tenth', () => {
     for (const gauge of GAUGES) {
-      expect(
-        Math.abs(found.median(found.tracesAt(gauge.station).map(trace => trace.residual)) - gauge.median)
-      )
+      expect(Math.abs(found.offsetOf(found.tracesAt(gauge.station)) - gauge.median))
         .toBeLessThanOrEqual(0.11)
+    }
+  })
+
+  it('keeps at each gauge as many passes as the residuals table counts', () => {
+    for (const gauge of GAUGES) {
+      expect(found.keptOf(found.tracesAt(gauge.station))).toHaveLength(gauge.passes)
     }
   })
 })
@@ -72,10 +76,13 @@ describe('the crossings', () => {
       .toBe(Math.max(...found.CROSSINGS.map(crossing => crossing.traces.length)))
   })
 
-  it('takes the offset as the median residual and the middle pass as the one nearest it', () => {
-    const passes = [{ residual: 9 }, { residual: -2 }, { residual: 4 }, { residual: 5 }]
+  it('takes the offset as the median residual of the kept passes and the middle pass as the one nearest it', () => {
+    const passes = [9, -2, 4, 5].map(residual => ({ residual, screened: false }))
+    const kept   = [...passes, { residual: 240, screened: true }, { residual: 250, screened: true }]
     expect(found.offsetOf(passes)).toBe(4.5)
-    expect(found.middleOf(passes)).toBe(2)
+    expect(found.offsetOf(kept)).toBe(4.5)
+    expect(found.keptOf(kept)).toStrictEqual([9, -2, 4, 5])
+    expect(found.middleOf(kept)).toBe(2)
   })
 
   it('reads a pass as flying north or south from the heading the trace carries', () => {
@@ -85,14 +92,10 @@ describe('the crossings', () => {
 })
 
 describe('the words the figures set', () => {
-  it('names a gauge by its place, beside its sensor where two gauges share it', () => {
-    const twins = GAUGES.filter(gauge => GAUGES.filter(other => other.name === gauge.name).length > 1)
+  it('names a gauge by the label the residuals ship for it', () => {
     expect(found.namedOf('NWLON_8418150')).toBe('Portland')
-    expect(
-      twins.map(gauge => found.namedOf(gauge.station))
-        .every((name, index) => name.endsWith(twins[index]!.sensor!))
-    )
-      .toBe(true)
+    expect(GAUGES.map(gauge => found.namedOf(gauge.station)))
+      .toStrictEqual(GAUGES.map(gauge => gauge.label))
   })
 
   it('names a pass by its day, its cycle and pass, and its heading, '

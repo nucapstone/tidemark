@@ -1,5 +1,6 @@
+import { everyValue }                from '@tidemark/kit/chrome'
 import type { Grip }                from '@tidemark/kit/controls'
-import { type Point, TAU, xy }      from '@tidemark/kit/drawing'
+import { type Point, TAU, cross, xy } from '@tidemark/kit/drawing'
 import { useDriven }                from '@tidemark/kit/motion'
 import { useElementSize }           from '@vueuse/core'
 import { tv }                       from 'tailwind-variants/lite'
@@ -134,3 +135,48 @@ export function useTurning(seconds: number, write: (phase: number) => void, plat
   useDriven(() => loop, plate)
   onMounted(() => { write(phase) })
 }
+
+/**
+ * A mark of a figure drawn small for its key.
+ */
+export const sketched = (drawing: VNode[]): VNode => (
+  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
+)
+
+/**
+ * A pass the comparison's screen sets aside, drawn at `at` as a cross of the
+ * quiet ink reaching `r` along each diagonal, in place of the point every
+ * other pass takes, carrying any further `attributes` a figure marks its
+ * passes by.
+ */
+export const screenedAt = (at: Point, r = 2.5, attributes: Record<string, string> = {}): VNode =>
+  <path class='pen-quiet stroke-1.5' d={cross(at, r)} data-mark='screened' stroke-linecap='round' {...attributes} />
+
+/**
+ * Sets the line at a card's foot, a name in small capitals and its value in
+ * the numerals on one baseline, holding its room while either changes or
+ * stands empty.
+ */
+export const footOf = (name: string, value: string): VNode => (
+  <div class='flex min-h-20 items-baseline justify-between gap-12 border-t border-rule pt-8'>
+    <span class='min-w-0 truncate caps text-quiet'>{name}</span>
+    <span class='shrink-0 font-numerals text-13 text-ink uppercase tabular-nums'>{value}</span>
+  </div>
+)
+
+/**
+ * Stands a figure's parts one card under the next in the column `held`
+ * measures for its width, with every value it draws folded shut beneath as a
+ * table.
+ */
+export const figureOf = (
+  held   : { box: Ref<HTMLElement | undefined> },
+  visual : string,
+  parts  : readonly (VNode | null)[],
+  table  : () => VNode[]
+): VNode => (
+  <div class={LOOK.base()} data-visual={visual} ref={held.box}>
+    {parts}
+    {everyValue(table)}
+  </div>
+)

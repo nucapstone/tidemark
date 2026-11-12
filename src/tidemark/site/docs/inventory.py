@@ -12,6 +12,7 @@ from typing          import Self
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports
@@ -84,6 +85,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
+        example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         schedule     = cache(Schedule.shipped)
         tracked      = ("counts", "ground_tracks")
@@ -134,12 +136,38 @@ class Outputs(RootModel[list[Output]]):
                 page  = RENDERED / "holdings.json",
                 value = lambda: holdings.document
             ),
+            *(
+                Document.json(
+                    command = "excerpt",
+                    name    = station,
+                    page    = (
+                        RENDERED / "example.json"
+                        if station == Example.STATION
+                        else RENDERED / f"pass-{station}.json"
+                    ),
+                    tables = (Example.destination(),),
+                    value  = partial(
+                        lambda key: example().document(catalog(), key),
+                        station
+                    )
+                )
+                for station in example().stations
+            ),
+            Document.json(
+                name  = "credited",
+                page  = RENDERED / "credits.json",
+                value = lambda: licensing().credited(bibliography)
+            ),
             Document.json(
                 command = "excerpt",
-                name    = "example",
-                page    = RENDERED / "example.json",
+                name    = "talk",
+                page    = RENDERED / "talk.json",
                 tables  = (Example.destination(),),
-                value   = lambda: Example.drawn().document(catalog())
+                value   = lambda: example().document(
+                    catalog(),
+                    Example.STATION,
+                    pinned = True
+                )
             ),
             Document.json(
                 name  = "faces",
@@ -192,6 +220,14 @@ class Outputs(RootModel[list[Output]]):
                 name  = "reported",
                 page  = RENDERED / "reported.json",
                 value = lambda: Reports.shipped().listed
+            ),
+            Document.json(
+                command = "compare",
+                name    = "neighbors",
+                page    = RENDERED / "neighbors.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value = lambda: comparison().neighbored(catalog(), Neighbors.shipped())
             ),
             Document.json(
                 command = "compare",
@@ -271,7 +307,7 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name     = "credits",
                 page     = holdings.overview,
-                rendered = lambda: licensing().credits
+                rendered = lambda: f"{licensing().credits}\n\n{licensing().offered}"
             ),
             *(
                 Region(
@@ -280,8 +316,8 @@ class Outputs(RootModel[list[Output]]):
                     rendered = lambda: licensing().offered
                 )
                 for page in (
-                    "docs/pages/data/index.md", "docs/pages/data/swot.md",
-                    "docs/pages/methods/heights.md", "docs/pages/reproduce/commands.md",
+                    "docs/pages/data/swot.md", "docs/pages/methods/heights.md",
+                    "docs/pages/reproduce/commands.md",
                     "docs/pages/reproduce/sandbox/index.md"
                 )
             ),
@@ -293,7 +329,7 @@ class Outputs(RootModel[list[Output]]):
             *identity.regions(),
             Region(
                 name     = "example",
-                page     = Path("docs/pages/methods/heights.md"),
+                page     = Path("docs/pages/data/swot.md"),
                 rendered = lambda: Columns(model=ExampleSchema).table
             ),
             Region(
@@ -337,6 +373,14 @@ class Outputs(RootModel[list[Output]]):
                     "most"   : lambda: schedule().most(catalog()),
                     "sides"  : lambda: schedule().sides(catalog()),
                     "single" : lambda: schedule().single(catalog())
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/statistics.md"),
+                "statistics-",
+                {
+                    "anchors" : lambda: comparison().statistics(True, catalog()),
+                    "targets" : lambda: comparison().statistics(False, catalog())
                 }
             ),
             *Region.each(

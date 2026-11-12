@@ -53,14 +53,14 @@ describe('the residuals figure', () => {
   test('names an uncertain anchor\'s median, spread, passes, and offset to a screen reader', () => {
     const widget = mount(GaugeResiduals)
     const saco   = residuals.GAUGES.find(gauge => gauge.uncertain)!
-    expect(widget.find(`[aria-label^="${residuals.namedOf(saco)}."]`).attributes('aria-label')).toContain(
+    expect(widget.find(`[aria-label^="${saco.label}."]`).attributes('aria-label')).toContain(
       `NAVD 88 offset ±${centimeters(saco.offset!)}.`)
   })
 
   test('sets the tier word beside a lower quality gauge', () => {
     const widget = mount(GaugeResiduals)
     const lower  = residuals.GAUGES.find(gauge => gauge.tier === 'lower')!
-    expect(widget.find(`[aria-label^="${residuals.namedOf(lower)}."]`).findAll('[data-part=label]').map(label => label.text()))
+    expect(widget.find(`[aria-label^="${lower.label}."]`).findAll('[data-part=label]').map(label => label.text()))
       .toContain('lower quality')
   })
 
@@ -83,7 +83,7 @@ describe('the residuals figure\'s table and key', () => {
     const rows   = widget.findAll('details tbody tr').map(row => row.findAll('td').map(cell => cell.text()))
     expect(widget.find('details summary').text()).toBe('Every value as a table')
     expect(rows.map(cells => cells.slice(0, -1))).toStrictEqual(gauges.map(gauge => [
-      residuals.namedOf(gauge),
+      gauge.label,
       residuals.kindOf(gauge),
       centimeters(gauge.median, { signed: true }),
       centimeters(gauge.mad),
@@ -144,7 +144,7 @@ describe('the residuals figure at the column\'s width', () => {
   ] as const)('draws a %i pixel column at its own width in the %s layout, its plot %i pixels across, the words beside a name set where it sets them', async (across, _, plot, words) => {
     const resize = resizing()
     const widget = mount(GaugeResiduals, { attachTo: document.body })
-    const lower  = widget.find(`[aria-label^="${residuals.namedOf(residuals.GAUGES.find(gauge => gauge.tier === 'lower')!)}."]`)
+    const lower  = widget.find(`[aria-label^="${residuals.GAUGES.find(gauge => gauge.tier === 'lower')!.label}."]`)
     await resize(across)
     const [name, label] = [lower.find('text'), lower.find('[data-part=label]')]
     const [from, to]    = [centimeters(-100, { trimmed: true }), centimeters(100, { trimmed: true })]

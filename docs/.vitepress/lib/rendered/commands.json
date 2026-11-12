@@ -113,7 +113,7 @@
             "name": "tidemark compare",
 
             "summary":
-                "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each gauge's median residual, the median absolute deviation, and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
+                "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning the statistics of each gauge's residuals and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
 
             "usage": "tidemark compare [OPTIONS]",
 
@@ -160,7 +160,7 @@
             "name": "tidemark excerpt",
 
             "summary":
-                "Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
+                "Copies the samples within 10 km of each gauge on the Level 2 Unsmoothed pass the methods page draws there, the one whose height stands nearest the median of the heights above the ellipsoid the gauge's Level 2 passes give, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
 
             "usage": "tidemark excerpt [OPTIONS]",
 
@@ -170,7 +170,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the pass or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the pass has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Copies the passes without writing them, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the passes or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the passes has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -693,6 +693,19 @@
                     "positional" : false,
                     "required"   : false,
                     "choices"    : ["ssh-karin", "ssh-karin-2"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "3.0",
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clipped` reduction reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out.",
+                    "left"       : "Default `3.0`",
+                    "name"       : "--max-deviations",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
                     "readings"   : {}
                 },
                 {

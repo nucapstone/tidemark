@@ -150,10 +150,3 @@ export const titled = (title: string, left: number, right: number): VNode => (
     {title}
   </text>
 )
-
-/**
- * A mark of a figure drawn small for its key.
- */
-export const sketched = (drawing: VNode[]): VNode => (
-  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
-)

@@ -1,7 +1,11 @@
+import credited                    from '../../../rendered/credits.json' with { type: 'json' }
+import { HUES, type Kind }         from '../../data/credits.ts'
 import { HOLDINGS, JOINS, TABLES } from '../../data/holdings.ts'
 import * as svg                    from '@tidemark/kit/drawing'
 import { DATA }                    from '../../sandbox/schemas.ts'
+import { PLATE }                   from '../../schedule/ring.ts'
 import { JOINED, ROWS }            from '../../tables/drawings.ts'
+import { lifted }                  from '../frame/ink.ts'
 import * as kit                    from '../frame/kit.ts'
 
 type Table = (typeof TABLES)[number]
@@ -99,4 +103,35 @@ export const rail: kit.Drawing = ([x, y, , h], context) => {
         + caps(`${table.columns} columns`, [tx + 168, ty + 20], pen.quiet, { size: 13 })
     })
   ].join('')
+}
+
+/**
+ * The Credits as their wall, three kinds across and two down, each kind's
+ * name in its hue over a rule of the same hue, then a fine ink frame holding
+ * its sources by short name and year, the Coastlines frame holding the
+ * shore of the gulf beneath them.
+ */
+export const credits: kit.Drawing = ([x, y, w, h], { letters: { caps, said }, pen }) => {
+  const gap     = 28
+  const across  = (w - gap * 2) / 3
+  const down    = (h - gap) / 2
+  const grouped = Map.groupBy(credited.sources, source => source.kind)
+  return credited.kinds.map((kind, k) => {
+    const [fx, fy] = [x + (k % 3) * (across + gap), y + Math.floor(k / 3) * (down + gap)]
+    const hue      = lifted(HUES[kind as Kind])
+    const sources  = grouped.get(kind) ?? []
+    const under    = fy + 54 + sources.length * 26
+    const shore    = kind === 'Coastlines'
+      ? svg.el('svg', { height: svg.fixed(fy + down - 10 - under, 2), viewBox: `0 0 ${PLATE.width} ${PLATE.height}`, width: svg.fixed(across - 20, 2), x: svg.fixed(fx + 10, 2), y: svg.fixed(under, 2) }, [
+        svg.el('path', { 'd': PLATE.shore, 'fill': 'none', 'stroke': hue, 'stroke-linejoin': 'round', 'stroke-width': 1.6 })
+      ])
+      : ''
+    return [
+      caps(kind, [fx, fy + 14], hue, { size: 14 }),
+      svg.el('path', { 'd': svg.level(fy + 24, fx, fx + across), 'stroke': hue, 'stroke-width': 2 }),
+      svg.el('rect', { 'fill': 'none', 'height': svg.fixed(down - 34, 2), 'stroke': pen.ink, 'stroke-width': 1.2, 'width': svg.fixed(across, 2), 'x': svg.fixed(fx, 2), 'y': svg.fixed(fy + 34, 2) }),
+      ...sources.map((source, s) => said(`${source.short} ${source.year}`, [fx + 12, fy + 60 + s * 26], pen.ink, 16, 'text', 'start')),
+      shore
+    ].join('')
+  }).join('')
 }

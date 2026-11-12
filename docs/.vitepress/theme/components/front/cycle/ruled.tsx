@@ -10,12 +10,12 @@ import type { Stood }  from '../../../../lib/shared/front/cycle/stood.ts'
 /**
  * The parts beneath and across the widget, its ruler, and the sheet over the
  * plate and the ruler, beneath the card, that the lines from one to the other
- * run across, which takes no pointer.
+ * run across, which takes no pointer and stands on a layer of its own.
  */
 const PARTS = tv({
   slots: {
     ruler  : 'block w-full overflow-visible',
-    traces : 'pointer-events-none absolute inset-0 z-1 size-full overflow-visible'
+    traces : 'pointer-events-none absolute inset-0 z-1 size-full overflow-visible will-change-transform'
   }
 })
 

@@ -1,4 +1,3 @@
-import { everyValue }                              from '@tidemark/kit/chrome'
 import { PAUSES, lerp }                             from '@tidemark/kit/drawing'
 import { useSettled }                              from '@tidemark/kit/motion'
 import { type VNode, Transition, defineComponent } from 'vue'
@@ -7,6 +6,8 @@ import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import { declared }    from '../../../lib/shared/identity/declared.ts'
 import { LOOK }        from '../../shared/drawn.tsx'
 import type { Family } from './page.ts'
+
+export { figureOf, footOf } from '../../shared/drawn.tsx'
 
 /**
  * The classes of a mark that travels to its new place along the site's
@@ -182,33 +183,6 @@ export const cardOf = (name: string, value: string, body: VNode, foot: VNode | n
 export const pair = (family: Family, cards: readonly VNode[]): VNode => (
   <div class={['grid items-stretch gap-14', family.narrow.value ? 'grid-cols-1' : 'grid-cols-2']}>
     {cards}
-  </div>
-)
-
-/**
- * Sets the line a press opens at a card's foot, a name in small capitals and
- * its value in the numerals on one baseline, holding its room while empty.
- */
-export const pressed = (name: string, value: string): VNode => (
-  <div class='flex min-h-20 items-baseline justify-between gap-12 border-t border-rule pt-8'>
-    <span class='truncate caps text-quiet'>{name}</span>
-    <span class='shrink-0 font-numerals text-13 text-ink uppercase tabular-nums'>{value}</span>
-  </div>
-)
-
-/**
- * Stands a figure's parts one card under the next, measured for the
- * column's width, with every value it draws folded shut beneath as a table.
- */
-export const figureOf = (
-  visual : string,
-  family : Family,
-  parts  : readonly (VNode | null)[],
-  table  : () => VNode[]
-): VNode => (
-  <div class={LOOK.base()} data-visual={visual} ref={family.box}>
-    {parts}
-    {everyValue(table)}
   </div>
 )
 

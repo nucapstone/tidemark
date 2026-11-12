@@ -31,12 +31,13 @@ function passReadout(family: Family): VNode {
  * Lists every pass at the gauge `one` as a table, oldest first.
  */
 export const passesTable = (one: Traced): VNode[] => drawn.tableOf(
-  ['Day', 'Pass', 'Way', 'SWOT', 'Gauge', 'SWOT - Gauge'],
+  ['Day', 'Pass', 'Way', 'SWOT', 'Gauge', 'SWOT - Gauge', 'Screen'],
   one.passes.map(trace => [
     found.dayOf(trace),
     found.keyOf(trace),
     trace.northbound ? 'North' : 'South',
-    ...[trace.height, trace.level, trace.residual].map(value => found.centimeters(value, { signed: true }))
+    ...[trace.height, trace.level, trace.residual].map(value => found.centimeters(value, { signed: true })),
+    trace.screened ? 'Set aside' : 'Kept'
   ])
 )
 
@@ -56,7 +57,7 @@ export const PassTelescope = defineComponent({
     return () => (
       <div>
         {slots.default?.()}
-        {drawn.figureOf('pass', family, [
+        {drawn.figureOf(family, 'pass', [
           drawn.head(family, passReadout(family)),
           drawn.pair(family, [
             drawn.cardOf(

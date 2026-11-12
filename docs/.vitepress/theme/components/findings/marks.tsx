@@ -5,6 +5,7 @@ import type { Ref, VNode } from 'vue'
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import type { Traced } from '../../../lib/shared/findings/gauges.ts'
 import * as found      from '../../../lib/shared/findings/traces.ts'
+import { screenedAt }  from '../../shared/drawn.tsx'
 import * as figured    from './figure.tsx'
 import type { Family } from './page.ts'
 
@@ -168,9 +169,9 @@ export function reachOf(values: readonly number[], least: number): number {
 }
 
 /**
- * Draws one pass's mark on a chart, a dot in its group's hue or a ring, which
- * a press picks and which travels to its place and fades as its group is
- * dropped.
+ * Draws one pass's mark on a chart, a dot in its group's hue, the screen's
+ * cross where the screen sets the pass aside, or a ring, which a press picks
+ * and which travels to its place and fades as its group is dropped.
  */
 export function markOf(
   pass  : Ref<string>,
@@ -180,19 +181,24 @@ export function markOf(
   look   : Hue | 'ring',
   r      = 2.6
 ): VNode {
-  const on = found.keyOf(trace) === pass.value
+  const on   = found.keyOf(trace) === pass.value
+  const mark = (): VNode | (VNode | null)[] => {
+    if (look === 'ring') return <circle class={['fill-none stroke-1.5', on ? 'stroke-ink' : 'stroke-quiet']} r={r} />
+    if (trace.screened) {
+      return [screenedAt([0, 0], on ? r + 1 : r), on ? <circle class='fill-none stroke-ink stroke-1' r={r + 3} /> : null]
+    }
+    return (
+      <circle class={[on ? 'fill-ink' : HUES[look].dot, 'duration-settle motion-safe:transition-colors']}
+        r={on ? r + 1 : r} />
+    )
+  }
   return (
-    <g aria-label={`${found.passNamed(trace)}, ${centimeters(trace.residual, { signed: true })}`}
+    <g aria-label={`${found.passNamed(trace)}, ${centimeters(trace.residual, { signed: true })}${trace.screened ? ', set aside by the screen' : ''}`}
       class={['cursor-pointer', figured.MOVE, kept ? 'opacity-100' : 'pointer-events-none opacity-12']}
       role='button' style={{ transform: figured.at(x, y) }}
       onClick={() => { pass.value = found.keyOf(trace) }}>
       <circle class='fill-transparent' r={5} />
-      {look === 'ring'
-        ? <circle class={['fill-none stroke-1.5', on ? 'stroke-ink' : 'stroke-quiet']} r={r} />
-        : (
-          <circle class={[on ? 'fill-ink' : HUES[look].dot, 'duration-settle motion-safe:transition-colors']}
-            r={on ? r + 1 : r} />
-        )}
+      {mark()}
     </g>
   )
 }

@@ -29,8 +29,9 @@ const signed = (value: number): string => found.centimeters(value, { signed: tru
  * name is cut.
  */
 const said = (trace: found.Trace, drawn: string): string => {
-  const name = found.namedOf(trace.station)
-  return `${drawn}, ${signed(gauges.departureOf(trace))} from usual${drawn === name ? '' : `, ${name}`}`
+  const name  = found.namedOf(trace.station)
+  const aside = trace.screened ? ', set aside by the screen' : ''
+  return `${drawn}, ${signed(gauges.departureOf(trace))} from usual${aside}${drawn === name ? '' : `, ${name}`}`
 }
 
 /**
@@ -46,16 +47,26 @@ const LONE = found.CROSSINGS
   .find(each => each.traces.length < 3 && each.traces.some(trace => trace.station === found.OPENS_AT))!
 
 describe('one pass across the gauges, its readout and its bars', () => {
-  test('reads out the median of how far its gauges sit from their usual, '
-     + 'and how many sit on its side', () => {
-    const away   = found.median(found.OPENS.traces.map(gauges.departureOf))
-    const side   = found.OPENS.traces
-      .filter(trace => Math.sign(gauges.departureOf(trace)) === Math.sign(away))
+  test('reads out the median of how far the gauges the screen keeps sit from their usual, '
+     + 'and how many of them sit on its side', () => {
+    const kept   = found.OPENS.traces.filter(trace => !trace.screened)
+    const away   = found.median(kept.map(gauges.departureOf))
+    const side   = kept.filter(trace => Math.sign(gauges.departureOf(trace)) === Math.sign(away))
     const widget = mounted(found.OPENS_AT, found.OPENS.key)
     const shown  = widget.find('[data-visual=crossing] > div:first-child').text()
     expect(shown).toMatch(/gauges (?:above|below) their usual$/u)
-    expect(shown.startsWith(`${signed(away)}${side.length} of ${found.OPENS.traces.length} gauges`))
-      .toBe(true)
+    expect(shown.startsWith(`${signed(away)}${side.length} of ${kept.length} gauges`)).toBe(true)
+  })
+
+  test('draws a gauge the screen sets aside in the quiet ink and leaves it out of the readout', () => {
+    const crossing = gauges.CROSSED.find(each => each.traces.some(trace => trace.screened))!
+    const widget   = mounted(crossing.traces[0]!.station, crossing.key)
+    expect(widget.findAll('[data-part=bar] [data-mark=screened]'))
+      .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
+    expect(widget.find('[data-visual=crossing] > div:first-child').text())
+      .toContain(`of ${crossing.traces.filter(trace => !trace.screened).length} gauges`)
+    expect(widget.findAll('details tbody tr').filter(row => row.findAll('td').at(-1)!.text() === 'Set aside'))
+      .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
   })
 
   test('sorts its gauges from the furthest below their usual to the furthest above', () => {
@@ -73,6 +84,20 @@ describe('one pass across the gauges, its readout and its bars', () => {
     for (const bar of bars) expect(bar.attributes('aria-label')!.startsWith(bar.find('text').text())).toBe(true)
     const names = found.OPENS.traces.map(trace => found.namedOf(trace.station))
     for (const bar of cut) expect(names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`))).toBe(true)
+  })
+})
+
+describe('one pass across the gauges, leaning below and past its reach', () => {
+  test('says how many gauges sit below their usual where the crossing leans below', () => {
+    const crossing = gauges.CROSSED.find(each => gauges.leanOf(each) < 0)!
+    const widget   = mounted(crossing.traces[0]!.station, crossing.key)
+    expect(widget.find('[data-visual=crossing] > div:first-child').text()).toMatch(/gauges below their usual$/u)
+  })
+
+  test('holds a bar past its reach at the plot’s edge, its value marked toward the side it runs', () => {
+    const crossing = gauges.CROSSED.find(each => each.traces.some(trace => gauges.departureOf(trace) > 40))!
+    const widget   = mounted(crossing.traces[0]!.station, crossing.key)
+    expect(widget.findAll('[data-part=bar] text').some(label => label.text().startsWith('› '))).toBe(true)
   })
 })
 

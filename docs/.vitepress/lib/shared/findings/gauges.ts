@@ -1,7 +1,8 @@
 import { least } from 'd3-array'
 
-import { STATIONS, type Station } from '../gauges/map/stations.ts'
-import * as found                 from './traces.ts'
+import * as compared      from '../comparison/gauges.ts'
+import type { Station }   from '../gauges/map/stations.ts'
+import * as found         from './traces.ts'
 
 /**
  * A gauge holding a pass, with where it stands, its place name, its passes
@@ -16,17 +17,17 @@ export interface Traced {
 }
 
 /**
- * Every gauge holding a pass, west to east.
+ * Every gauge the comparison pairs that holds a pass, west to east.
  */
-export const TRACED: readonly Traced[] = found.STATIONS_TRACED
-  .flatMap(station => {
-    const where  = STATIONS.find(one => one.station === station)
-    const passes = found.tracesAt(station)
-    return where
-      ? [{ name: found.namedOf(station), passes, station, usual: found.offsetOf(passes), where }]
-      : []
-  })
-  .toSorted((a, b) => a.where.longitude - b.where.longitude)
+export const TRACED: readonly Traced[] = compared.GAUGES
+  .filter(one => one.traces.length > 0)
+  .map(({ label, station, traces, where }) => ({
+    name   : label,
+    passes : traces,
+    station,
+    usual  : found.offsetOf(traces),
+    where
+  }))
 
 /**
  * Finds the gauge `station`, falling back to the gauge the figures open on.
@@ -61,11 +62,19 @@ export const CROSSED: readonly found.Crossing[] =
   found.CROSSINGS.filter(crossing => crossing.traces.length >= 3)
 
 /**
+ * Measures how far the gauges on `crossing` the screen keeps sit from their
+ * usual residual, the median of their departures, and `NaN` where the screen
+ * keeps none.
+ */
+export const leanOf = (crossing: found.Crossing): number =>
+  found.median(crossing.traces.filter(trace => !trace.screened).map(departureOf))
+
+/**
  * Each pass of three gauges or more beside the median of how far its gauges
- * sit from their usual residual.
+ * the screen keeps sit from their usual residual.
  */
 export const LEANS: readonly { crossing: found.Crossing, lean: number }[] =
-  CROSSED.map(crossing => ({ crossing, lean: found.median(crossing.traces.map(departureOf)) }))
+  CROSSED.map(crossing => ({ crossing, lean: leanOf(crossing) }))
 
 /**
  * Finds the crossing of three gauges or more nearest `crossing` in time,

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { MOTION_KEY, PAUSED, useDriven, useMotion } from '@tidemark/kit/motion'
 import { mount }                                    from '@vue/test-utils'
-import { describe, expect, vi }                     from 'vitest'
+import { describe, expect, onTestFinished, vi }     from 'vitest'
 import { defineComponent, h, nextTick }             from 'vue'
 
 import { asking, holding, test } from '../../common/harness/mounting.ts'
@@ -10,12 +10,14 @@ type Drive = Record<'start' | 'stop', () => void>
 
 const drive = (): Drive => ({ start: vi.fn<() => void>(), stop: vi.fn<() => void>() })
 
-const driven = (given?: Drive) => mount(defineComponent({
+const mounting = (setup: () => void) => mount(defineComponent({
   setup() {
-    useDriven(() => given)
+    setup()
     return () => h('div')
   }
 }))
+
+const driven = (given?: Drive) => mounting(() => { useDriven(() => given) })
 
 describe('a drawing on the browser’s clock', () => {
   test.each([
@@ -78,5 +80,22 @@ describe('whether the site’s drawings move', () => {
     await nextTick()
     expect([paused.value, document.documentElement.hasAttribute(PAUSED), localStorage.getItem(MOTION_KEY)])
       .toStrictEqual([held, held, kept])
+  })
+})
+
+describe('the reader’s stored choice', () => {
+  test('waits for the first component asking for it to mount, so a page hydrates '
+     + 'as the server rendered it before holding the drawings', async () => {
+    localStorage.setItem(MOTION_KEY, 'paused')
+    onTestFinished(() => {
+      localStorage.removeItem(MOTION_KEY)
+      document.documentElement.removeAttribute(PAUSED)
+    })
+    vi.resetModules()
+    const fresh = await import('@tidemark/kit/motion')
+    let first: boolean | undefined
+    mounting(() => { first = fresh.useMotion().paused.value })
+    await nextTick()
+    expect([first, fresh.useMotion().paused.value]).toStrictEqual([false, true])
   })
 })
