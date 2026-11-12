@@ -100,8 +100,10 @@ svg title { display: none; }
   /* A table spans the measure rather than shrinking to its longest cell, since the default
      theme leaves it a block whose columns still size to their content, so two tables on a
      page line up with each other and with the prose around them. The narrow width puts the
-     default's own block and horizontal scroll back, because a table wider than the screen
-     scrolls inside itself there rather than carrying the whole page sideways. */
+     default's own block and horizontal scroll back on a table a widget writes, because a
+     table wider than the screen scrolls inside itself there rather than carrying the whole
+     page sideways, and the table contains its own width there, so a widget whose fold holds
+     it stays as wide as the column. */
   table {
     display : table;
     width   : 100%;
@@ -109,14 +111,31 @@ svg title { display: none; }
     @media (width < 40rem) {
       display    : block;
       overflow-x : auto;
+      contain    : inline-size;
 
       :is(th, td) { padding-inline: var(--tm-space-9\.6); }
     }
   }
 
+  /* The block the renderer sets each table of a page's own words in takes the default's
+     margin and its horizontal scroll, so a table whose columns run wider than the measure
+     scrolls inside that block at every width while still spanning the measure. The block
+     contains its own width, so a table inside a figure's caption leaves the caption as wide
+     as the figure rather than widening it. */
+  .tm-scrolled {
+    margin     : var(--tm-space-20) 0;
+    overflow-x : auto;
+    contain    : inline-size;
+
+    > table {
+      display : table;
+      margin  : 0;
+    }
+  }
+
   /* A record's table follows its name and the sentence under it, and every one of them sets its
      first two columns at one width, so the tables line up with each other down the page. */
-  h3:has(> code) + p + table :is(th, td) {
+  h3:has(> code) + p + .tm-scrolled :is(th, td) {
     @media (width >= 40rem) {
       &:nth-child(1) { width: var(--tm-space-144); }
       &:nth-child(2) { width: var(--tm-space-152); }

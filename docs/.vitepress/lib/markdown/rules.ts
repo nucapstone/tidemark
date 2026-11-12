@@ -7,6 +7,7 @@ import { glossaryMark }                             from './glossary.ts'
 import { lengthMark }                               from './length.ts'
 import { nameMark }                                 from './name.ts'
 import { placeFigures }                             from './placing.ts'
+import { scrolledMark }                             from './scrolled.ts'
 import { joinMark, swatchMark }                     from './swatch.ts'
 import { wholeMark }                                from './whole.ts'
 
@@ -18,7 +19,9 @@ import { wholeMark }                                from './whole.ts'
  * parsed, and the glossary rule and the embedding rule each do both. A walk
  * registered after markdown-it's inline rules lands directly behind it, so the
  * name rule reads the text first, the length rule second, and the glossary
- * last. The swatch rule reads only code spans, which no other rule rewrites.
+ * last. The swatch rule reads only code spans, which no other rule rewrites,
+ * and the rule setting each table in a block that scrolls replaces only how a
+ * table's opening and closing tags render.
  * The rule setting the parts of each definition in the list of sources, the
  * embedding rule's walk, the rule keeping a run whole, the rule marking each
  * shared key's row, the rule setting a drawing's caption, the rule holding each
@@ -43,6 +46,7 @@ export function markdownRules(md: MarkdownRenderer): void {
   lengthMark(md)
   nameMark(md)
   swatchMark(md)
+  scrolledMark(md)
   wholeMark(md)
   joinMark(md)
   captionMark(md)

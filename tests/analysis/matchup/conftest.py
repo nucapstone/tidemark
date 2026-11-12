@@ -2,9 +2,9 @@
 Defines the fixtures the matchup tests share, meaning `paired`, which saves
 readings of the Hohonu gauge at Bath and pairs passes with them, `rising`,
 two good readings of it six minutes apart, `measured`, which sets samples
-beside them, and `comparison` and `document`, the comparison the package
-ships and what the site's figures draw from it, each read once for every
-case that only reads it.
+beside them, and `comparison`, `document`, and `neighbors`, the comparison
+the package ships, what the site's figures draw from it, and the gauges it
+sets beside a neighbor, each read once for every case that only reads it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -16,6 +16,7 @@ from pytest          import fixture
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.measures   import Measure, surfaced
+from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.matchup.pairing    import Pairing
 from tidemark.analysis.pipeline.config    import Height, Level, PipelineConfig
 from tidemark.sources.gauges.catalog      import Catalog
@@ -38,6 +39,14 @@ def document(catalog: Catalog, comparison: Comparison) -> dict[str, object]:
     comparison the package ships.
     """
     return comparison.document(catalog)
+
+
+@fixture(scope="session")
+def neighbors() -> Neighbors:
+    """
+    Reads the gauges the package sets beside a neighbor.
+    """
+    return Neighbors.shipped()
 
 
 @fixture

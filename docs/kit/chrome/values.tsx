@@ -23,6 +23,17 @@ export const STAMPED: InjectionKey<() => VNode> = Symbol('stamped')
 export const WORDS = Object as SlotsType<{ default?: () => VNode[] }>
 
 /**
+ * The table `word` holds, where the word is the table itself or the block
+ * the site's renderer sets a table of the page's own words in, which holds
+ * the table alone.
+ *
+ * Args:
+ *   word: One of a section's own words, as the widget takes it in.
+ */
+export const tableIn = (word?: VNode): VNode | undefined =>
+  word?.type === 'table' ? word : (Array.isArray(word?.children) ? word.children as VNode[] : []).find(child => child.type === 'table')
+
+/**
  * A section's own words split around the one table a widget stands in for,
  * as the words before it, the table, and the words after it, so the widget
  * takes the table's place with the table folded shut beneath it. A section
@@ -33,7 +44,7 @@ export const WORDS = Object as SlotsType<{ default?: () => VNode[] }>
  */
 export function aroundTable(words?: () => VNode[]): Around {
   const all = words?.() ?? []
-  const at  = all.findIndex(word => word.type === 'table')
+  const at  = all.findIndex(word => tableIn(word))
   return at < 0
     ? { after: [], before: all }
     : { after: all.slice(at + 1), before: all.slice(0, at), table: () => [all[at]!] }

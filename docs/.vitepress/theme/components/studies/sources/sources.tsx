@@ -1,4 +1,4 @@
-import { WORDS, aroundTable, everyValue } from '@tidemark/kit/chrome'
+import { WORDS, aroundTable, everyValue, tableIn } from '@tidemark/kit/chrome'
 import { Stack } from '@tidemark/kit/controls'
 import { type FunctionalComponent, type VNode, defineComponent } from 'vue'
 
@@ -61,7 +61,7 @@ export const FourSources = defineComponent({
 
     return (): VNode => {
       const { after, before, table } = aroundTable(slots.default)
-      read ??= tableOf(table?.()[0])
+      read ??= tableOf(tableIn(table?.()[0]))
       const { columns, rows } = read
       return (
         <div>

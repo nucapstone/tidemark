@@ -82,7 +82,9 @@
                 "says" :
                     "The table a widget stands over stays on the page, folded shut beneath it."
             }],
-            "exports"  : ["STAMPED", "WORDS", "aroundTable", "everyValue", "ring"],
+            "exports"  : [
+                "STAMPED", "WORDS", "aroundTable", "everyValue", "ring", "tableIn"
+            ],
             "sources"  : ["values.tsx"]
         },
         {
