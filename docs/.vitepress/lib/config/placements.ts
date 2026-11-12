@@ -28,10 +28,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
-  [sectionPage('methods', 'residuals')]  : [
-    { after: 'Pairing a Pass',          draw: 'pairing'              },
-    { after: 'Each Gauge Against SWOT', draw: 'residuals', wraps: true }
-  ],
+  [sectionPage('methods', 'residuals')]  : [{ after: 'Pairing a Pass', draw: 'pairing' }],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],

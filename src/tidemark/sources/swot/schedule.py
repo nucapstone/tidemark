@@ -5,7 +5,8 @@ of every cycle to every look due at each gauge. `Schedule` reads those
 files back and computes them again from the passes `tidemark fetch swot`
 kept, which is what `tidemark schedule` and the `data:schedule` task run.
 `docs:render` writes what the site's schedule page draws from them, the half
-swaths `Schedule.swaths` outlines among them.
+swaths `Schedule.swaths` outlines among them, and the lists the Findings
+page on coverage sets out.
 """
 
 from numpy               import ndarray, radians

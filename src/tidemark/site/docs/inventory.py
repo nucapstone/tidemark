@@ -336,11 +336,17 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/methods/schedule.md"),
                 "schedule-",
                 {
+                    "looks" : lambda: schedule().tally(catalog()),
+                    "sides" : lambda: schedule().sides(catalog())
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/coverage.md"),
+                "schedule-",
+                {
                     "gapped" : lambda: schedule().gapped(catalog()),
                     "held"   : lambda: schedule().held,
-                    "looks"  : lambda: schedule().tally(catalog()),
                     "most"   : lambda: schedule().most(catalog()),
-                    "sides"  : lambda: schedule().sides(catalog()),
                     "single" : lambda: schedule().single(catalog())
                 }
             ),
