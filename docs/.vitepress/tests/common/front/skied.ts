@@ -1,5 +1,5 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { type Mock, vi } from 'vitest'
 import { markRaw } from 'vue'
 
 import { Layout }   from '../../../lib/shared/front/cycle/layout.ts'
@@ -18,6 +18,7 @@ export const CARD     = { bottom: 395, height: 395, left: 0, right: 430, top: 0,
 export const FLIGHT   = NETWORK.flights[2]!
 export const CROSSING = new Crossing(FLIGHT, { layout: LAYOUT, network: NETWORK, spec: SETTLING }, [CARD.width, CARD.height])
 export const MIDDLE   = (CROSSING.opens + CROSSING.closes) / 2
+export const PARTS    = NETWORK.flights.length * 4
 
 /**
  * A browser animation as far as the sky uses it, recording where it is sought.
@@ -32,16 +33,29 @@ function animation() {
 }
 
 /**
- * Every animation the sky has stood since `animating` last ran, beside its element.
+ * One animation the sky stood, as recorded.
  */
-export const made: { animation: ReturnType<typeof animation>, element: Element }[] = []
+type Recorded = ReturnType<typeof animation>
 
 /**
- * Replaces the browser's animations with recorded ones, over a card of `CARD`'s size.
+ * Every animation the sky has stood since `animating` last ran, beside its element.
+ */
+export const made: { animation: Recorded, element: Element }[] = []
+
+/**
+ * Reads how many times each animation the sky stood has taken the call `on` names.
+ */
+export const calls = (on: (one: Recorded) => Mock): number[] =>
+  made.map(({ animation: one }) => on(one).mock.calls.length)
+
+/**
+ * Replaces the browser's animations on the rigs' parts with recorded ones, over a
+ * card of `CARD`'s size.
  */
 export function animating(): void {
   made.length = 0
-  vi.spyOn(Element.prototype, 'animate').mockImplementation(function animate(this: Element) {
+  // A part is a div, whose own prototype sits beneath any `animate` an earlier file left on `HTMLElement` or `Element`.
+  vi.spyOn(HTMLDivElement.prototype, 'animate').mockImplementation(function animate(this: Element) {
     const one = animation()
     made.push({ animation: one, element: this })
     return one as unknown as Animation
@@ -65,7 +79,7 @@ export async function sky(words: string[] = []): Promise<{ playing: Playing, wid
 /**
  * Reads the animation standing on the element of `FLIGHT`'s rig that `selector` names.
  */
-export const animationOf = (widget: VueWrapper, selector: string): ReturnType<typeof animation> => {
+export const animationOf = (widget: VueWrapper, selector: string): Recorded => {
   const rig  = widget.get(`[data-pass="${FLIGHT.number}"]`).element
   const part = rig.matches(selector) ? rig : rig.querySelector(selector)
   return made.find(({ element }) => element === part)!.animation
