@@ -2,22 +2,25 @@
 Holds the comparison of SWOT with the gauges the package ships, one Parquet
 file for each gauge's summary of its residuals, one for the readings each
 screen removes, one tracing each pass at each gauge from the ellipsoid to
-its residual, and one holding the hourly levels of each gauge set beside a
-neighbor. `Comparison` reads those files back and computes them again from
-the passes and the series the fetches kept, which is what `tidemark compare`
-and the `data:compare` task run, and `docs:render` writes what the site's
-residuals and neighbors figures draw from them.
+its residual, and one holding the hourly levels of each gauge set beside
+a neighbor. `Comparison` reads those files back and computes them again
+from the passes and the series the fetches kept, which is what `tidemark
+compare` and the `data:compare` task run, and `docs:render` writes what the
+site's residuals and neighbors figures draw from them and the tables and the
+paragraphs the statistics page sets out.
 """
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, col, concat_str, corr, when
+from polars          import DataFrame, Float64, col, concat_str, corr, max_horizontal, when
 from typing          import Self
 
+from tidemark.analysis.geodesy.sphere    import Position
 from tidemark.analysis.matchup.frames    import HourlyFrame, ResidualFrame, ScreenFrame, TraceFrame
-from tidemark.analysis.matchup.neighbors import Neighbors
+from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import Graph
+from tidemark.analysis.pipeline.promises import Promises
 from tidemark.site.docs.outputs          import Table
 from tidemark.site.identity.logs         import pool
 from tidemark.site.identity.terminal     import Sheet
@@ -28,7 +31,13 @@ from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.storage.tables     import Tables
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Samples
-from tidemark.sources.swot.schemas       import Parts, Subset
+from tidemark.sources.swot.schemas       import Parts, Reach, Subset
+
+FAR = "further below zero than the RMSD at any anchor"
+"""
+How far below zero a target's bias sits for `Comparison.far` to pick it out,
+as the pages write it.
+"""
 
 
 class Comparison(Tables):
@@ -108,6 +117,144 @@ class Comparison(Tables):
 
         return {"passes": passes}
 
+    def biased(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the paragraph the statistics page opens its large target
+        biases on, naming each target `far` picks out that a neighbor
+        accounts for, and each one no neighbor does, then each target by the
+        cause its neighbor shows, a level well above NAVD 88 as the stations
+        beside them read it, counted by who operates them, by a steady
+        height or by one that steps once, or a level that does not follow
+        the tide. Where `far` picks out no target, the paragraph says so.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+        """
+        far = self.far(catalog, neighbors)
+
+        if far.is_empty():
+            return f"No target's bias sits {FAR}."
+
+        traced, other = (
+            far.filter(col("traced") == kept)["located"].to_list()
+            for kept in (True, False)
+        )
+        placed = {
+            cause: far.filter(col(KEY).is_in(stations))["place"].to_list()
+            for cause, stations in (
+                ("steady", neighbors.steady),
+                ("stepped", neighbors.stepped),
+                ("drawn", neighbors.drawn)
+            )
+        }
+        nearby = (
+            self.sides(catalog, neighbors)
+                .filter(col(KEY).is_in(far[KEY]), ~col(KEY).is_in(neighbors.drawn))
+                .group_by("neighbor_operator")
+                .agg(col("neighbor").n_unique())
+                .sort("neighbor_operator")
+        )
+        stations = Promises.listed(
+            [
+                f"{operator} station" if count == 1 else f"{count} {operator} stations"
+                for operator, count in nearby.iter_rows()
+            ]
+        )
+        heights = Promises.listed(
+            [
+                f"{height} at {Promises.listed(placed[cause])}"
+                for cause, height in (
+                    ("steady", "by a steady height"),
+                    ("stepped", "by one that steps once")
+                )
+                if placed[cause]
+            ]
+        )
+        caused = ", whereas ".join(
+            f"at {Promises.listed(places)}, {cause}"
+            for places, cause in (
+                (
+                    placed["steady"] + placed["stepped"],
+                    "the published level sits well above NAVD 88 as the "
+                    f"{stations} nearby read it, {heights}"
+                ),
+                (placed["drawn"], "the level does not follow the tide")
+            )
+            if places
+        )
+        each      = "the" if len(traced) == 1 else "each"
+        accounted = (
+            f"The {'bias' if len(traced) == 1 else 'biases'} far below zero at "
+                f"{Promises.listed(traced)} {'sits' if len(traced) == 1 else 'sit'} "
+                f"in {each} gauge's published level rather than in SWOT, since "
+                f"{each} gauge's level departs from a neighboring gauge's by about "
+                f"as much as its passes do"
+        )
+        opening = (
+            f"{accounted}, whereas no neighbor accounts for the bias at "
+                f"{Promises.listed(other)}."
+            if traced and other
+            else f"{accounted}."
+            if traced
+            else f"No neighbor accounts for the bias far below zero at "
+                f"{Promises.listed(other)}."
+        )
+        compared = sum(map(len, placed.values()))
+
+        return opening + (
+            f" We compared {'this gauge' if compared == 1 else 'each of these gauges'} "
+                "with its neighbor over the hours both series hold across the days its "
+                "passes span, as hourly means of the readings the screens keep, and "
+                f"found the cause in each record. {caused[0].upper()}{caused[1:]}."
+            if caused
+            else ""
+        )
+
+    def brook(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the paragraph the statistics page sets each gauge whose every
+        hour the site draws against its neighbor in, the range nine of the
+        gauge's hourly levels in ten fall in, the neighbor's distance and
+        range, the correlation of the two, and the gauge's correlation in
+        the table beside every other gauge's.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+        """
+        named = self.named(catalog)
+        sides = self.sides(catalog, neighbors).filter(col(KEY).is_in(neighbors.drawn))
+
+        def written(side: dict[str, object]) -> str:
+            correlation = named.filter(col(KEY) == side[KEY])["correlation"].item()
+            others      = named.filter(col(KEY) != side[KEY])["correlation"].min()
+
+            return (
+                f"Over the hours from its first pass on {side['start']}, nine "
+                    f"of its hourly levels in ten sit between "
+                    f"{self.said(side['low'], 2)} and "
+                    f"{self.said(side['high'], 2)} m, whereas the "
+                    f"{side['neighbor_place']}, {self.said(side['apart'])} km "
+                    f"away, ranges from {self.said(side['floor'], 2)} to "
+                    f"{self.said(side['ceiling'], 2)} m over the same hours, and "
+                    f"the hourly levels of the two correlate at "
+                    f"{self.said(side['correlation'], 2)}. The passes at "
+                    f"{side['place']} read the harbor's surface, as they do at the "
+                    f"public landing, so each residual there is the harbor's level "
+                    f"less the brook's, almost all the mismatch $\\epsilon_m$ in "
+                    f"where the two read the water, which sets its correlation in "
+                    f"the table at {self.said(correlation, 3)}"
+                + (
+                    f", below every other gauge's, the lowest of which is "
+                        f"{self.said(others, 3)}."
+                    if correlation < others
+                    else "."
+                )
+            )
+
+        return "\n\n".join(map(written, sides.to_dicts()))
+
     @classmethod
     def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
         """
@@ -176,6 +323,36 @@ class Comparison(Tables):
 
         return {"gauges": gauges, "window": PipelineConfig().window_minutes}
 
+    def far(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
+        """
+        Picks out each target whose bias sits `FAR`, meaning below the
+        largest RMSD at an anchor with its sign turned, from the lowest
+        bias up, beside whether a neighbor accounts for it, under `traced`,
+        meaning the gauge is set beside a neighbor and on each side of its
+        record the gauge's level less the neighbor's lies within that RMSD
+        of the median residual with its sign turned.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+        """
+        named  = self.named(catalog)
+        bound  = named.filter("anchor")["rmsd"].max()
+        traced = (
+            (
+                self.sides(catalog, neighbors)
+                    .group_by(KEY)
+                    .agg(traced=(col("matched") <= bound).all())
+                    .filter("traced")
+            )[KEY]
+        )
+
+        return (
+            named.filter(~col("anchor"), col("bias") < -bound)
+                 .with_columns(traced=col(KEY).is_in(traced))
+                 .sort("bias")
+        )
+
     def labels(self, catalog: Catalog) -> DataFrame:
         """
         Separates out the label the site gives each gauge, under `label`,
@@ -190,7 +367,9 @@ class Comparison(Tables):
         `offset`, and the label the site gives it, under `label`, ordered by
         the gauge's key. The label is the place the catalog names the gauge
         by without its state, beside its sensor where another gauge the
-        residuals summarize shares the place.
+        residuals summarize shares the place. A sentence names the gauge by
+        that place's first part, under `place`, or by the whole place with
+        its town set after an "in", under `located`.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -205,13 +384,16 @@ class Comparison(Tables):
                 ),
                 on = KEY
             )
+            .with_columns(col("name").str.replace(r", (ME|Maine)$", ""))
             .with_columns(
                 label = concat_str(
-                    col("name").str.replace(r", (ME|Maine)$", ""),
+                    "name",
                     when(col("name").is_duplicated()).then("sensor"),
                     ignore_nulls = True,
                     separator    = ", "
-                )
+                ),
+                located = col("name").str.replace(", ", " in ", literal=True),
+                place   = col("name").str.split(", ").list.first()
             )
             .drop("name", "sensor")
             .with_columns(col(Float64).exclude("correlation") * 100)
@@ -239,40 +421,22 @@ class Comparison(Tables):
             label, and under `hours` the hour, the gauge's level, and the
             neighbor's, in columns, for each gauge whose entry is `hourly`.
         """
-        labels   = self.labels(catalog)
-        gap      = (col("level_navd88") - col("neighbor_navd88")) * 100
-        residual = col("residual") * 100
-        hours    = (
-            neighbors.sided(self.hourly.drop("neighbor"))
-            .group_by(KEY, "neighbor", "side")
-            .agg(
-                correlation = corr("level_navd88", "neighbor_navd88").round(2),
-                end         = col("time").max().dt.date(),
-                gap         = gap.mean().round(1),
-                hours       = col("time").len(),
-                start       = col("time").min().dt.date()
-            )
-        )
-        passes = (
-            neighbors.sided(
-                self.traces.filter(~col("screened")).select(KEY, "time", "residual")
-            )
-            .group_by(KEY, "side")
-            .agg(
-                deviation = residual.std().round(1),
-                median    = residual.median().round(1),
-                passes    = col("time").len()
-            )
-        )
         sides = (
-            hours.join(passes, how="left", on=[KEY, "side"])
-                 .join(labels, on=KEY)
-                 .join(
-                     labels.rename({"label": "neighbor_label", KEY: "neighbor"}),
-                     on = "neighbor"
-                 )
-                 .with_columns(col("start", "end").dt.to_string())
-                 .sort(KEY, "start")
+            self.sides(catalog, neighbors)
+                .select(
+                    KEY,
+                    "neighbor",
+                    "side",
+                    col("correlation").round(2),
+                    col("end").dt.to_string(),
+                    col("gap").round(1),
+                    "hours",
+                    col("start").dt.to_string(),
+                    col("deviation", "median").round(1),
+                    "passes",
+                    "label",
+                    "neighbor_label"
+                )
         )
 
         return {
@@ -291,6 +455,46 @@ class Comparison(Tables):
             "sides" : sides.to_dicts()
         }
 
+    def opened(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the sentence the statistics page closes its opening on,
+        counting the targets `far` picks out, or saying it picks out none.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+        """
+        count = self.far(catalog, neighbors).height
+
+        if not count:
+            return f"No target's bias sits {FAR}."
+
+        return (
+            f"The {'one target' if count == 1 else f'{count} targets'} whose bias "
+            f"sits {FAR} {'follows' if count == 1 else 'follow'} the tables."
+        )
+
+    @staticmethod
+    def outlined() -> str:
+        """
+        Writes the paragraph the comparison method closes its statistics
+        on, pointing to the statistics page and stating how far below zero
+        a target's bias sits for the page to trace it and how close its
+        neighbor's level sits for the neighbor to account for it.
+        """
+        return (
+            "[Statistics and Biases](../findings/statistics.md) sets out each "
+            "gauge's statistics as the `residuals` table holds them, the anchors "
+            f"apart from the targets, and traces each target whose bias sits {FAR} "
+            "to the gauge's own published level where a neighboring gauge "
+            "accounts for it, meaning on each side of the gauge's record its level "
+            "less the neighbor's lies within the largest anchor RMSD of its median "
+            "residual with the sign turned. Rebuild the table with "
+            "[`mise run data:compare`]"
+            "(../reproduce/tasks.md#data), and that page's tables follow it "
+            "through `mise run docs:render`."
+        )
+
     @staticmethod
     def parts(config: PipelineConfig | None = None) -> dict[Parts | Series, list[Path]]:
         """
@@ -303,6 +507,186 @@ class Comparison(Tables):
         nothing.
         """
         return reads((*Samples.over(config=config).fetches, Subset.over(config=config)))
+
+    def published(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the paragraph the statistics page sets out each gauge in
+        whose level stands a steady height above its neighbor's, meaning
+        neither stepped nor drawn hour by hour. It opens on the mark each
+        neighbor's level reaches NAVD 88 through, where the catalog names
+        one, then sets out each gauge from the highest: the mean of the
+        gauge's level less the neighbor's and the first day the two share,
+        the whole centimeters the quarters of each span stay within and
+        each mean stays within of the median residual with its sign turned,
+        and whether the residuals spread no wider than at any anchor.
+        The residual reads as the gauge's own share alone where they do,
+        and where each span's quarters and its mean both stay within the
+        standard deviation of its residuals.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+        """
+        widest = self.named(catalog).filter("anchor")["deviation"].max()
+        sides  = (
+            self.sides(catalog, neighbors)
+                .filter(col(KEY).is_in(neighbors.steady))
+                .sort("gap", descending=True)
+        )
+        bound, within, narrow, owned = sides.select(
+            bound  = col("drift").max().floor() + 1,
+            within = col("matched").max().ceil(),
+            narrow = (col("deviation") <= widest).all(),
+            owned  = (max_horizontal("drift", "matched") < col("deviation")).all()
+        ).row(0)
+        marked = (
+            f"{place}'s hourly level sits on NAVD 88 through [its offset from mark "
+            f"`{mark}`](../data/stations.md#the-navd-88-offset)."
+            for place, mark in (
+                sides.filter(col("neighbor_mark").is_not_null())
+                     .select("neighbor_place", "neighbor_mark")
+                     .unique(maintain_order=True)
+                     .iter_rows()
+            )
+        )
+        each = (
+            f"{side['place']}'s hourly level averages {self.said(side['gap'])} cm "
+            f"above {side['neighbor_place']}'s over the hours the two share from "
+            f"{side['start']}."
+            for side in sides.to_dicts()
+        )
+
+        spread = (
+            "no wider than at the anchors" if narrow else "wider than at some anchor"
+        )
+
+        return (
+            f"{' '.join((*marked, *each))} Each difference varies by less than "
+                f"{bound:.0f} cm across the quarters of its span, and each lies within "
+                f"{within:.0f} cm of the median residual the table gives the "
+                f"gauge, with the sign turned. The residuals at each gauge spread "
+                f"{spread}"
+            + (
+                ", so each residual there is almost all the gauge's own share of "
+                    "[the residual's parts]"
+                    "(../methods/comparison.md#the-residual-and-its-parts), "
+                    "$\\epsilon_d - \\epsilon_z$, the same at every pass."
+                if narrow and owned
+                else "."
+            )
+        )
+
+    @staticmethod
+    def said(value: float, digits: int = 1) -> str:
+        """
+        Writes `value` to `digits` places, with a true minus sign.
+        """
+        return f"{value:.{digits}f}".replace("-", "\N{MINUS SIGN}")
+
+    def sides(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
+        """
+        Sets out each side of each gauge's record beside its neighbor,
+        split where `neighbors` names the instant its level `shifted` and
+        whole elsewhere, every difference in centimeters and every level
+        in meters: the first and the last day of the side, the hours both
+        levels hold, the mean of the gauge's level less the neighbor's over
+        them, under `gap`, and how far the means over the four quarters
+        of the side's span lie apart, under `drift`, the correlation of
+        the two levels, the 5th and the 95th percentiles of the gauge's
+        level, under `low` and `high`, the lowest and the highest of the
+        neighbor's, under `floor` and `ceiling`, and the passes the screen
+        keeps on the side beside the median and the standard deviation of
+        their residuals.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+
+        Returns:
+            One row per side, ordered by the gauge's key and then by time,
+            naming the gauge and the neighbor by key, by label, and by place,
+            beside who operates each and the mark the catalog reads its NAVD
+            88 offset from, under `operator` and `mark`, the kilometers
+            between them, under `apart`, and how far
+            `gap` lies from the median residual with its sign turned, under
+            `matched`.
+        """
+        labels = (
+            self.named(catalog)
+                .select(KEY, "label", "located", "place")
+                .join(
+                    catalog.stations.select(
+                        KEY,
+                        "latitude",
+                        "longitude",
+                        "operator",
+                        mark = "navd88_offset_mark"
+                    ),
+                    on = KEY
+                )
+        )
+        quarter = (
+            (col("time") - col("time").min())
+            / (col("time").max() - col("time").min())
+            * 4
+        ).floor().clip(upper_bound=3)
+        hours = (
+            neighbors.sided(self.hourly.drop("neighbor"))
+            .with_columns(gap=(col("level_navd88") - col("neighbor_navd88")) * 100)
+            .with_columns(quarter=quarter.over(KEY, "side"))
+            .with_columns(quarterly=col("gap").mean().over(KEY, "side", "quarter"))
+            .group_by(KEY, "neighbor", "side")
+            .agg(
+                ceiling     = col("neighbor_navd88").max(),
+                correlation = corr("level_navd88", "neighbor_navd88"),
+                drift       = col("quarterly").max() - col("quarterly").min(),
+                end         = col("time").max().dt.date(),
+                floor       = col("neighbor_navd88").min(),
+                gap         = col("gap").mean(),
+                high        = col("level_navd88").quantile(0.95),
+                hours       = col("time").len(),
+                low         = col("level_navd88").quantile(0.05),
+                start       = col("time").min().dt.date()
+            )
+        )
+        passes = (
+            neighbors.sided(
+                self.traces.filter(~col("screened")).select(KEY, "time", "residual")
+            )
+            .group_by(KEY, "side")
+            .agg(
+                deviation = col("residual").std() * 100,
+                median    = col("residual").median() * 100,
+                passes    = col("time").len()
+            )
+        )
+        return (
+            hours.join(passes, how="left", on=[KEY, "side"])
+                 .join(labels, on=KEY)
+                 .join(
+                     labels.select(
+                         col(KEY).alias("neighbor"),
+                         col("*").exclude(KEY).name.prefix("neighbor_")
+                     ),
+                     on = "neighbor"
+                 )
+                 .with_columns(
+                     apart = Reach.RADIUS / 1000 * Position(
+                         col("latitude"),
+                         col("longitude")
+                     ).separation(
+                         Position(col("neighbor_latitude"), col("neighbor_longitude"))
+                     ),
+                     matched = (col("gap") + col("median")).abs()
+                 )
+                 .drop(
+                     "latitude",
+                     "longitude",
+                     "neighbor_latitude",
+                     "neighbor_longitude"
+                 )
+                 .sort(KEY, "start")
+        )
 
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
@@ -318,13 +702,13 @@ class Comparison(Tables):
             catalog : The station catalog naming each gauge.
         """
         shown = [
-            ("Bias", "bias", "{:.1f}"),
-            ("Standard Deviation", "deviation", "{:.1f}"),
-            ("RMSD", "rmsd", "{:.1f}"),
-            ("Mean Absolute", "mean_absolute", "{:.1f}"),
-            ("Median", "median", "{:.1f}"),
-            ("MAD", "mad", "{:.1f}"),
-            ("Correlation", "correlation", "{:.3f}")
+            ("Bias", "bias", 1),
+            ("Standard Deviation", "deviation", 1),
+            ("RMSD", "rmsd", 1),
+            ("Mean Absolute", "mean_absolute", 1),
+            ("Median", "median", 1),
+            ("MAD", "mad", 1),
+            ("Correlation", "correlation", 3)
         ]
         gauges = (
             self.named(catalog)
@@ -344,18 +728,75 @@ class Comparison(Tables):
                         str(gauge["passes"]),
                         str(gauge["screened"]),
                         *(
-                            ""
-                            if gauge[column] is None
-                            else (
-                                form.format(gauge[column])
-                                    .replace("-", "\N{MINUS SIGN}")
+                            "" if gauge[column] is None else self.said(
+                                gauge[column],
+                                digits
                             )
-                            for _, column, form in shown
+                            for _, column, digits in shown
                         )
                     ]
                     for gauge in gauges.to_dicts()
                 ]
             )
+        )
+
+    def stepped(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the paragraph the statistics page sets out each gauge whose
+        level stepped in: the day it stepped and by how much, the mean of
+        the gauge's level less the neighbor's on either side, the first
+        day of its passes, the hours its readings fail QARTOD's tests,
+        and the passes on either side beside the median and the standard
+        deviation of their residuals. The passes show the same step where
+        their medians move against the levels' mean by no more than the
+        wider standard deviation, and the step makes up most of the standard
+        deviation the table gives the gauge where the variance of the
+        residuals about each side's own mean comes to less than half its
+        square.
+
+        Args:
+            catalog   : The station catalog naming each gauge.
+            neighbors : Each gauge set beside a neighbor.
+        """
+        named = self.named(catalog)
+        sides = self.sides(catalog, neighbors)
+
+        def written(entry: Neighbor) -> str:
+            before, after = sides.filter(col(KEY) == entry.station).to_dicts()
+            drop          = before["gap"] - after["gap"]
+            moved         = after["median"] - before["median"]
+            total         = named.filter(col(KEY) == entry.station)["deviation"].item()
+            pooled        = (
+                (before["passes"] - 1) * before["deviation"] ** 2
+                + (after["passes"] - 1) * after["deviation"] ** 2
+            ) / (before["passes"] + after["passes"] - 2)
+            same = abs(moved - drop) <= max(before["deviation"], after["deviation"])
+            step = "the same step" if same else f"a step of {self.said(abs(moved))} cm"
+
+            return (
+                f"{before['located']} sat the same way above NAVD 88 until "
+                f"{entry.shifted:%Y-%m-%d}, when its level "
+                f"{'dropped' if drop > 0 else 'rose'} by {self.said(abs(drop))} cm. "
+                f"Its hourly level averages {self.said(before['gap'])} cm above "
+                f"{before['neighbor_place']}'s from its first pass on "
+                f"{before['start']} until the step "
+                f"and {self.said(after['gap'])} cm after it, and its readings between "
+                f"{entry.shifted:%H:%M} and {entry.settled:%H:%M} UTC on "
+                f"{entry.shifted:%Y-%m-%d} fail QARTOD tests. The passes show "
+                f"{step}, "
+                f"a median residual of {self.said(before['median'])} cm over the "
+                f"{before['passes']} passes the screen keeps before it and "
+                f"{self.said(after['median'])} cm over the {after['passes']} after it, "
+                f"with a standard deviation of {self.said(before['deviation'])} and "
+                f"{self.said(after['deviation'])} cm on either side. The bias the "
+                f"table gives {before['place']} therefore averages the residuals on "
+                f"either side of the step, and the step makes up "
+                f"{'most' if pooled < total**2 / 2 else 'part'} of its standard "
+                f"deviation."
+            )
+
+        return "\n\n".join(
+            written(entry) for entry in neighbors.neighbors if entry.shifted
         )
 
 

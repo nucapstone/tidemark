@@ -1,20 +1,11 @@
-import { globSync } from 'node:fs'
-import path         from 'node:path'
-
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect }     from '@playwright/test'
 
 import { READY }                     from '../../lib/shared/site/constants.ts'
-import { docsDir }                   from '../../lib/shared/site/paths.ts'
-import { test }                      from '../common/browser/fixtures.ts'
+import { built, test }               from '../common/browser/fixtures.ts'
 import { ANNOTATION, violationLine } from '../common/browser/violation.ts'
 
-const built = globSync('**/*.html', {
-  cwd     : path.join(docsDir(import.meta.url), '.vitepress/dist'),
-  exclude : ['assets/**']
-})
-
-for (const name of built.toSorted()) {
+for (const name of built) {
   test(name, async ({ page }, info) => {
     await page.goto(`/${name}`)
     await page.locator(`html[${READY}]`).waitFor({ state: 'attached' })

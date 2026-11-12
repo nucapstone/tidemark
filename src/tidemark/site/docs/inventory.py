@@ -87,6 +87,7 @@ class Outputs(RootModel[list[Output]]):
         comparison   = cache(Comparison.shipped)
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
+        neighbors    = cache(Neighbors.shipped)
         schedule     = cache(Schedule.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
@@ -227,7 +228,7 @@ class Outputs(RootModel[list[Output]]):
                 page    = RENDERED / "neighbors.json",
                 steps   = tuple(Comparison.model_fields),
                 tables  = Comparison.destinations(),
-                value = lambda: comparison().neighbored(catalog(), Neighbors.shipped())
+                value   = lambda: comparison().neighbored(catalog(), neighbors())
             ),
             Document.json(
                 command = "compare",
@@ -384,10 +385,20 @@ class Outputs(RootModel[list[Output]]):
                 }
             ),
             *Region.each(
+                Path("docs/pages/methods/comparison.md"),
+                "comparison-",
+                {"outlined": Comparison.outlined}
+            ),
+            *Region.each(
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
                     "anchors" : lambda: comparison().statistics(True, catalog()),
+                    "biased"  : lambda: comparison().biased(catalog(), neighbors()),
+                    "brook"   : lambda: comparison().brook(catalog(), neighbors()),
+                    "opened"  : lambda: comparison().opened(catalog(), neighbors()),
+                    "published": lambda: comparison().published(catalog(), neighbors()),
+                    "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
                     "targets" : lambda: comparison().statistics(False, catalog())
                 }
             ),

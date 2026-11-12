@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { STAMPED, aroundTable, everyValue } from '@tidemark/kit/chrome'
-import { mount }                            from '@vue/test-utils'
-import { describe, expect, it }             from 'vitest'
-import { defineComponent, h }               from 'vue'
+import { STAMPED, aroundTable, everyValue, tableIn } from '@tidemark/kit/chrome'
+import { mount }                                     from '@vue/test-utils'
+import { describe, expect, it }                      from 'vitest'
+import { defineComponent, h }                        from 'vue'
 
 /**
  * A widget standing over a table of every value it shows, folded shut
@@ -37,6 +37,16 @@ describe('a section’s words around the table a widget stands in for', () => {
     ])
     expect([before.map(word => word.children), table?.().map(word => word.type), after.length])
       .toStrictEqual([['one'], ['table'], 2])
+  })
+
+  it('takes the block the renderer sets a table in as the table, folding the block whole', () => {
+    const block = h('div', { class: 'tm-scrolled' }, [h('table', 'grid')])
+    const { after, before, table } = aroundTable(() => [h('p', 'one'), block, h('p', 'two')])
+    expect([before.length, table?.(), after.length, tableIn(block)?.children]).toStrictEqual([1, [block], 1, 'grid'])
+  })
+
+  it('finds no table in a word holding none', () => {
+    expect([tableIn(h('div', [h('p', 'one')])), tableIn(h('p', 'one')), tableIn()]).toStrictEqual([undefined, undefined, undefined])
   })
 
   it('sets every word before the widget where the section holds no table', () => {

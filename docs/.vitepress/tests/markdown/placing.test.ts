@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { Deferred }                       from '../../lib/config/deferred.ts'
-import { IDENTITY, PLACED }               from '../../lib/config/placements.ts'
-import { indexed, placeFigures }          from '../../lib/markdown/placing.ts'
-import type { Piece }                     from '../../lib/markdown/tokens.ts'
-import { FIGURE, FRONT_PAGE }             from '../../lib/shared/site/constants.ts'
-import { DEFERS, OPENINGS, type Opening } from '../../lib/shared/site/content-schemas.ts'
-import { sectionPage }                    from '../../lib/shared/site/routes.ts'
-import { PAGES, markdownOf }              from '../common/site/pages.ts'
-import { renderer }                       from '../common/site/renderer.ts'
+import { Deferred }                                           from '../../lib/config/deferred.ts'
+import { IDENTITY, PLACED }                                   from '../../lib/config/placements.ts'
+import { SCROLLED_MARK, indexed, placeFigures, scrolledMark } from '../../lib/markdown/placing.ts'
+import type { Piece }                                         from '../../lib/markdown/tokens.ts'
+import { FIGURE, FRONT_PAGE }                                 from '../../lib/shared/site/constants.ts'
+import { DEFERS, OPENINGS, type Opening }                     from '../../lib/shared/site/content-schemas.ts'
+import { sectionPage }                                        from '../../lib/shared/site/routes.ts'
+import { PAGES, markdownOf }                                  from '../common/site/pages.ts'
+import { renderer }                                           from '../common/site/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION     = 'identity-palette'
@@ -241,5 +241,34 @@ describe('the rule placing each drawing', () => {
 
   it('stops the build where a page no longer has the section its drawing goes in', () => {
     expect(() => parsed(closing.page, 'Renamed Since')).toThrow(closing.placement.after)
+  })
+})
+
+const scrolled = await renderer(scrolledMark)
+const TABLE    = '| **Gauge** | **Passes** |\n|---|---|\n| Portland | 162 |'
+
+describe('setting a table in a block that scrolls', () => {
+  it('opens the block before the table and closes it after', () => {
+    const html = scrolled.render(TABLE)
+
+    expect(html.startsWith(`<div class="${SCROLLED_MARK}"><table`)).toBe(true)
+    expect(html.trimEnd().endsWith('</table>\n</div>')).toBe(true)
+  })
+
+  it('sets each of two tables in a block of its own', () => {
+    expect(scrolled.render(`${TABLE}\n\nBetween them.\n\n${TABLE}`).split(`<div class="${SCROLLED_MARK}">`)).toHaveLength(3)
+  })
+
+  it('leaves a page with no table as written', () => {
+    expect(scrolled.render('No table here.')).toBe('<p>No table here.</p>\n')
+  })
+
+  it('wraps the opening tag a rule before it already writes', async () => {
+    const tabbed = await renderer(site => {
+      site.renderer.rules.table_open = () => '<table tabindex="0">\n'
+      scrolledMark(site)
+    })
+
+    expect(tabbed.render(TABLE).startsWith(`<div class="${SCROLLED_MARK}"><table tabindex="0">`)).toBe(true)
   })
 })
