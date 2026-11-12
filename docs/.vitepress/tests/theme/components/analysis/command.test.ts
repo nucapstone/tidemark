@@ -143,14 +143,9 @@ describe('a name the graph does not declare', () => {
     expect(line.ran()).not.toBe('1')
   })
 
-  test('shakes the name it refuses, and holds it still for a reader who prefers reduced motion', async ({
-    onTestFinished
-  }) => {
-    const animate = HTMLElement.prototype.animate
-    const shaken  = vi.fn<HTMLElement['animate']>()
-    HTMLElement.prototype.animate = shaken
-    onTestFinished(() => { HTMLElement.prototype.animate = animate })
-    const line = graph()
+  test('shakes the name it refuses, and holds it still for a reader who prefers reduced motion', async () => {
+    const shaken = vi.spyOn(Element.prototype, 'animate').mockReturnValue(new EventTarget() as Animation)
+    const line   = graph()
     await line.type('stationz')
     await line.ret()
     expect(shaken).toHaveBeenCalledOnce()

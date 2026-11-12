@@ -47,7 +47,9 @@ Once the pass reduces, its height moves back to epoch 2010.0, the epoch GEOID18 
 
 The comparisons with gauges closest to this one take the median of the samples around a gauge on each pass[^lichtman2025][^rong2026][^vegagimenez2025], which one stray sample barely moves, and the `median` reduction does the same. Lichtman and colleagues first dropped every sample beyond three median absolute deviations within each pass[^lichtman2025], about two standard deviations over normally distributed heights. The `clipped` reduction first drops every sample further than two standard deviations from that median, reading the standard deviation as the median absolute deviation scaled to equal it over normally distributed heights, as Bazzi and colleagues filtered each acquisition before comparing it with a gauge[^bazzi2025]. Each row carries the median absolute deviation of the samples kept, their count, their mean distance from the gauge, the first and last instant among them and the median of those instants, and where the gauge sits across the pass, read from [The Pass Schedule](schedule.md).
 
-The site draws one Level 2 pass, pass 520 of cycle 11 on 4 March 2024[^swot2025], whose track runs 57.9 km from the Bar Harbor gauge[^coops2026], so the swath's outer edge crosses the search radius around it, and reduces that pass in the browser by the rules above as a reader moves each setting, on the ellipsoid since the browser holds no geoid grid, keeping only the samples in the default quality band and leaving out every sample the surface map classifies as land. [`mise run data:excerpt`](../reproduce/tasks.md#data) runs [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), which copies the pass into the package from the samples [`mise run data:fetch:swot`](../reproduce/tasks.md#data) fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
+The site draws one Level 2 pass at each gauge where a pass gives a height[^swot2025], leaving out the gauges the lab drops, as [Screening the Readings](residuals.md#screening-the-readings) sets out. At each gauge it draws the pass whose height stands nearest the median of the heights above the ellipsoid the gauge's Level 2 passes give by the rules above under the other default settings, so the pass drawn stands for the gauge's typical pass, and of two passes equally near to a millimeter it draws the one with more usable samples. The figure opens on a map of the coast with each gauge as a pin, and pressing a pin, or picking the gauge in the strip above, opens that gauge's pass, Bar Harbor's first[^coops2026]. It reduces the pass in the browser by the rules above as a reader moves each setting, on the ellipsoid since the browser holds no geoid grid, keeping only the samples in the default quality band and leaving out every sample the surface map classifies as land. [`mise run data:excerpt`](../reproduce/tasks.md#data) runs [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), which copies the passes into the package from the samples [`mise run data:fetch:swot`](../reproduce/tasks.md#data) fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
+
+[The Example Passes](../data/swot.md#the-example-passes) lists the samples the package ships for those passes and the columns each one carries.
 
 ## Stating the Uncertainty
 
@@ -62,27 +64,6 @@ The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a 
 The table also carries the spread excess, the part of the samples' standard deviation that their stated random error leaves unexplained, reading the two as variances that add, which is empty wherever the level states no random error.
 
 Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product[^aviso2024], under the license and with the changes [Credits](../data/index.md#credits) sets out, and implies no endorsement by AVISO or CNES.
-
-## The Example Pass
-
-The package ships the samples of the pass the site draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of the gauge, before any condition removes one. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
-
-<!-- tidemark-example -->
-
-| **Column** | **Holds** |
-|---|---|
-| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
-| `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
-| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
-| `distance` | *The distance in meters of the sample from the gauge* |
-| `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
-| `latitude` | *Where the sample sits in degrees north* |
-| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
-| `quality` | *The quality band of the height* |
-| `sample_uncertainty` | *The one-sigma random error in meters the product states* |
-| `time` | *The instant the sample was measured at, in UTC* |
-
-<!-- /tidemark-example -->
 
 [^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>
 

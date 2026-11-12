@@ -1,24 +1,35 @@
 """
-Holds the one Level 2 Unsmoothed pass the methods page draws, shipped as
+Holds the Level 2 Unsmoothed pass the methods page draws at each gauge,
+beside the pass the 1.0 presentation narrates at Bar Harbor, shipped as
 a Parquet file beside the pass schedule. `Example` reads that file back
-and copies the pass again out of the samples `tidemark fetch swot` kept,
+and copies the passes again out of the samples `tidemark fetch swot` kept,
 which is what `tidemark excerpt` and the `data:excerpt` task run, and
-`docs:render` writes what the page's widget draws from it.
+`docs:render` writes what the page's widget draws of each pass.
 """
 
 from importlib.resources import files
 from numpy               import column_stack, ones
 from numpy.linalg        import lstsq
 from pathlib             import Path
-from polars              import Int64, col, read_parquet, scan_parquet
-from pydantic            import BaseModel
-from typing              import ClassVar, Self
+from polars              import (
+    Int64,
+    LazyFrame,
+    all_horizontal,
+    col,
+    concat,
+    len as count,
+    read_parquet,
+    scan_parquet
+)
+from pydantic import BaseModel
+from typing   import ClassVar, Self
 
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface, Variant
 from tidemark.site.identity.terminal   import Item, Sheet
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.storage.tables   import unmatched
 from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.sources.swot.samples     import Samples
@@ -27,18 +38,36 @@ from tidemark.sources.swot.schemas     import Parts, Reach, Subset
 
 class Example(BaseModel, extra="forbid"):
     """
-    The samples within 10 km of the Bar Harbor gauge on pass 520 of cycle
-    11, which flew on 2024-03-04 with the gauge 57.9 km right of its track,
-    so the swath's outer edge crosses the search radius. Among the Level 2
-    passes, it keeps the most usable samples within 5 km of that gauge.
+    The samples within 10 km of each gauge the lab keeps on one Level 2
+    Unsmoothed pass, the pass whose height stands nearest the median of
+    the heights above the ellipsoid the gauge's Level 2 passes give. A
+    pass gives a height where at least `min_samples` of its Level 2 samples
+    within `radius_m` of the gauge meet every condition, and its height is
+    their median, so a pass the method reads stands for the gauge's typical
+    pass. Of two passes equally near to a millimeter, the one keeping more
+    usable samples stands. It also holds the samples of the pass `TALK`
+    names, whatever its height.
 
     Constructing one validates the table against `ExampleSchema`.
     """
 
-    CYCLE   : ClassVar[int] = 11
-    PASS    : ClassVar[int] = 520
     RADIUS  : ClassVar[int] = 10_000
     STATION : ClassVar[str] = "NWLON_8413320"
+    """
+    The Bar Harbor gauge, whose pass the methods page opens on.
+    """
+
+    TALK: ClassVar[dict[str, object]] = {
+        "cycle_number" : 11,
+        "pass_number"  : 520,
+        KEY            : STATION
+    }
+    """
+    The gauge, the cycle, and the number of the pass the presentation under
+    `docs/classroom/presentations/1.0/` narrates, which `docs:render` writes
+    on its own as `talk.json`, its distance to the coast read from the Level
+    2 file's `distance_to_coast` as the presentation measured it.
+    """
 
     samples: ExampleFrame
 
@@ -46,8 +75,8 @@ class Example(BaseModel, extra="forbid"):
     def ledger(self) -> Sheet:
         """
         Lists the example as the ledger `tidemark excerpt` closes on, naming
-        its file, how many samples it holds, and the pass they were copied
-        from.
+        its file, how many samples it holds, and how many gauges' passes
+        they were copied from.
         """
         return Sheet.tables(
             [
@@ -55,40 +84,81 @@ class Example(BaseModel, extra="forbid"):
                     count = len(self.samples),
                     label = self.destination().name,
                     link  = self.destination(),
-                    rest  = ("sample", f"pass {self.PASS} of cycle {self.CYCLE}")
+                    rest  = ("sample", f"the passes at {len(self.stations)} gauges")
                 )
             ]
+        )
+
+    @property
+    def stations(self) -> list[str]:
+        """
+        Lists the key of each gauge the example holds a pass at, in
+        alphabetical order.
+        """
+        return (
+            self.samples[KEY]
+            .unique()
+            .sort()
+            .to_list()
         )
 
     @classmethod
     def computed(cls, catalog: Catalog | None = None) -> Self:
         """
-        Copies the pass out of the Level 2 Unsmoothed samples of the samples
-        table, kept around the gauges `catalog` holds, or the catalog the
-        package ships, reading each height and its quality band as the
-        default settings read them.
+        Copies each gauge's pass and the pass `TALK` names out of the Level
+        2 Unsmoothed samples of the samples table, kept around the gauges
+        `catalog` holds, or the catalog the package ships, reading each
+        height and its quality band as the default settings read them.
 
         Returns:
-            The example, holding no row where the fetch kept no sample of
-            the pass.
+            The example, holding no row where the fetch kept no pass giving
+            a height at any gauge.
         """
         catalog  = catalog or Catalog.shipped()
         config   = PipelineConfig()
         table    = Samples.over(catalog, config)
+        stations = catalog.stations.filter(~col(KEY).is_in(Ratings.shipped().dropped))
+        keys     = [KEY, "cycle_number", "pass_number"]
         selected = {
             expression.meta.output_name(): expression
             for expression in SampleSchema.selected(config, Level.L2)
         }
+        heights = (
+            table.nearby(config, stations, table.tables, usable=True)
+                 .filter("usable", col("product") == Level.L2)
+                 .group_by(keys)
+                 .agg(height=col("height_ellipsoid").median(), usable=count())
+                 .filter(col("usable") >= config.min_samples)
+        )
+        nearest = (
+            heights.with_columns(
+                off = (col("height") - col("height").median().over(KEY)).abs().round(3)
+            ).sort(
+                "off",
+                "usable",
+                "cycle_number",
+                "pass_number",
+                descending = [False, True, False, False]
+            ).unique(
+                KEY,
+                keep           = "first",
+                maintain_order = True
+            ).select(
+                keys
+            )
+        )
 
         return cls(
             samples = table.near(
                 cls.RADIUS,
-                catalog.stations.filter(col(KEY) == cls.STATION),
+                stations,
                 table.tables
             ).filter(
-                table.unsmoothed.rows,
-                cycle_number = cls.CYCLE,
-                pass_number  = cls.PASS
+                table.unsmoothed.rows
+            ).join(
+                concat([nearest, LazyFrame([cls.TALK])], how="diagonal_relaxed"),
+                how = "semi",
+                on  = keys
             ).with_columns(
                 selected["height_ellipsoid"],
                 selected["sample_uncertainty"],
@@ -96,6 +166,7 @@ class Example(BaseModel, extra="forbid"):
             ).select(
                 ExampleSchema.columns()
             ).sort(
+                KEY,
                 "time",
                 "cross_track_distance"
             ).collect(
@@ -111,11 +182,21 @@ class Example(BaseModel, extra="forbid"):
         """
         return files("tidemark.sources.swot") / "tables" / "example.parquet"
 
-    def document(self, catalog: Catalog) -> dict[str, object]:
+    def document(
+        self,
+        catalog : Catalog,
+        station : str,
+        pinned  : bool = False
+    ) -> dict[str, object]:
         """
-        Gathers the samples the example holds the way the methods page's
-        widget reads them, as `drawn` reads them, leaving out each one the
-        surface map classifies as land, which the widget never draws.
+        Gathers the samples the example holds at the gauge keyed `station`
+        the way the methods page's widget reads them, as `drawn` reads
+        them, leaving out each one the surface map classifies as land,
+        which the widget never draws. The pass is the one `TALK` names where
+        `pinned` is set, each sample's distance to the coast then read from
+        the Level 2 file's `distance_to_coast` in place of the distance to
+        the OpenStreetMap coastline, and the gauge's other pass otherwise,
+        unless `TALK` names the gauge's only pass.
 
         Each sample sits east and north of the gauge in meters, measured
         along and across true north as `Position.track_offsets` splits the
@@ -135,8 +216,11 @@ class Example(BaseModel, extra="forbid"):
             and every height and error to a tenth of a millimeter.
         """
         config = PipelineConfig()
-        gauge  = catalog.stations.filter(col(KEY) == self.STATION).row(0, named=True)
-        kept   = self.samples.with_columns(
+        gauge  = catalog.stations.filter(col(KEY) == station).row(0, named=True)
+        talk   = all_horizontal(col(name) == value for name, value in self.TALK.items())
+        kept   = self.samples.filter(col(KEY) == station).filter(
+            talk if pinned else ~talk | talk.all()
+        ).with_columns(
             line = col("time").rank("dense").cast(Int64) - 1
         ).filter(
             col("ancillary_surface_classification_flag") != Surface.LAND
@@ -154,7 +238,7 @@ class Example(BaseModel, extra="forbid"):
         fitted = lstsq(design, column_stack([east, north]), rcond=None)[0]
 
         return {
-            "cycle": self.CYCLE,
+            "cycle": kept["cycle_number"][0],
 
             "day": (
                 kept["time"].min()
@@ -164,9 +248,9 @@ class Example(BaseModel, extra="forbid"):
 
             "edge"    : Half.OUTER,
             "gauge"   : gauge["name"],
-            "number"  : self.PASS,
+            "number"  : kept["pass_number"][0],
             "radius"  : self.RADIUS,
-            "station" : self.STATION,
+            "station" : station,
             "grid": dict(zip(("origin", "line", "cross"), fitted.round(6).tolist())),
 
             "defaults": {
@@ -179,7 +263,9 @@ class Example(BaseModel, extra="forbid"):
             },
 
             "samples": {
-                "coast"    : kept["coastline_distance"].round(1).to_list(),
+                "coast"    : kept[
+                    "distance_to_coast" if pinned else "coastline_distance"
+                ].round(1).to_list(),
                 "cross"    : kept["cross_track_distance"].round(1).to_list(),
                 "distance" : kept["distance"].round(1).to_list(),
                 "east"     : east.round(1).tolist(),
@@ -221,22 +307,29 @@ class Example(BaseModel, extra="forbid"):
             f"{len(self.samples) - len(unmatched(self.samples, live.samples))}"
         ]
 
-    @classmethod
-    def parts(cls) -> dict[Parts, list[Path]]:
+    def parts(self) -> dict[Parts, list[Path]]:
         """
         Finds the parts the example is copied out of, the Level 2 Unsmoothed
-        part of the pass beside the Expert part its samples take their
-        corrections from, as `Subset.joined` finds it.
+        part of each pass it holds beside the Expert part its samples take
+        their corrections from, as `Subset.joined` finds it.
 
         Returns:
             Each part under the manifest of the fetch keeping it, holding
-            nothing where the fetch kept no part of the pass.
+            nothing where the fetch kept no part of any pass.
         """
         unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
-        found      = [
+        passes     = {
+            (f"{cycle:03}", f"{number:03}")
+            for cycle, number in (
+                self.samples.select("cycle_number", "pass_number")
+                    .unique()
+                    .iter_rows()
+            )
+        }
+        found = [
             path
             for path in unsmoothed.passes
-            if unsmoothed.numbered(path) == (f"{cls.CYCLE:03}", f"{cls.PASS:03}")
+            if unsmoothed.numbered(path) in passes
         ]
 
         return {

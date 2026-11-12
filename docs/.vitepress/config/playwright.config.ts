@@ -33,7 +33,6 @@ export default defineConfig({
   ),
   reporter      : '../tests/common/browser/reporter.ts',
   testDir       : '../tests/browser',
-  workers       : '100%',
 
   use: {
     baseURL        : baseURL,

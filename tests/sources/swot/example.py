@@ -1,7 +1,7 @@
 """
-Pins `Example`, covering which samples a copy of the pass keeps, what the
-document the site reads holds, and how the shipped example compares against
-a copy.
+Pins `Example`, covering which pass a copy keeps at each gauge and which of
+its samples, what the document the site reads of each pass holds, and how
+the shipped example compares against a copy.
 """
 
 from common.granules import STARTED
@@ -22,44 +22,138 @@ def fetched(
     **posed              : object
 ) -> dict[str, object]:
     """
-    Poses one Level 2 sample of the example's pass, 1 km north of the
+    Poses one Level 2 sample of a pass over Bar Harbor, 1 km north of the
     gauge and `cross_track_distance` meters right of the track, posed with
     `posed`.
     """
     return sample(
-        **{
-            "cycle_number" : Example.CYCLE,
-            "height"       : -24.0,
-            "level"        : Level.L2,
-            "pass_number"  : Example.PASS
-        }
-        | posed
+        **{"height": -24.0, "level": Level.L2} | posed
     ) | {"cross_track_distance": cross_track_distance}
+
+
+def passed(height: float, pass_number: int, count: int = 5) -> list[dict[str, object]]:
+    """
+    Poses `count` Level 2 samples of the pass numbered `pass_number` over
+    Bar Harbor, each at `height` meters above the ellipsoid.
+    """
+    return [
+        fetched(height=height, pass_number=pass_number, seconds=float(second))
+        for second in range(count)
+    ]
 
 
 @mark.usefixtures("data")
 def test_a_copy_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
     """
-    Asserts that a copy keeps each sample of the example's pass within 10 km
-    of the gauge, in the order they were measured, with its height rebuilt
-    and its quality band named, and leaves out a sample of another pass and
-    one past the reach.
+    Asserts that a copy keeps each sample of the pass giving a height within
+    10 km of the gauge, in the order they were measured, with its height
+    rebuilt and its quality band named, and leaves out a pass too thin to
+    give a height and a sample past the reach.
     """
     kept(
         Level.L2,
         [
-            fetched(seconds=1.0),
-            fetched(quality="suspect", seconds=0.0),
-            fetched(pass_number=Example.PASS + 1),
-            fetched(meters=12_000.0)
+            *passed(-24.0, 214),
+            fetched(quality="suspect", seconds=-1.0),
+            fetched(meters=12_000.0, seconds=9.0),
+            *passed(-24.0, 215, count=PipelineConfig().min_samples - 1)
         ]
     )
     copied = Example.computed().samples
 
     assert copied.columns == ExampleSchema.columns()
-    assert copied["quality"].to_list() == ["suspect", "good"]
-    assert copied["height_ellipsoid"].to_list() == approx([-24.0, -24.0])
-    assert copied["distance"].to_list() == approx([1000.0, 1000.0], abs=1)
+    assert copied["quality"].to_list() == ["suspect"] + ["good"] * 5
+    assert copied["height_ellipsoid"].to_list() == approx([-24.0] * 6)
+    assert copied["distance"].to_list() == approx([1000.0] * 6, abs=1)
+    assert set(copied["pass_number"]) == {214}
+    assert (
+        copied.select("station", "cycle_number")
+              .unique()
+              .rows()
+    ) == [(Example.STATION, 29)]
+
+
+@mark.parametrize(
+    ("posed", "chosen"),
+    [
+        ([passed(-24.0, 214), passed(-20.0, 215), passed(-10.0, 216)], 215),
+        ([passed(-24.0, 214), passed(-20.0, 215, count=6)], 215),
+        ([passed(-24.0, 214, count=6), passed(-20.0, 215)], 214)
+    ],
+    ids = ["median", "more usable", "fewer usable"]
+)
+@mark.usefixtures("data")
+def test_a_copy_keeps_the_pass_nearest_the_median_of_the_gauges_heights(
+    posed  : list[list[dict[str, object]]],
+    chosen : int
+):
+    """
+    Asserts that a copy keeps at each gauge the pass whose height stands
+    nearest the median of the heights its passes give, and of two passes
+    standing equally near, the one with more usable samples.
+    """
+    kept(Level.L2, [one for samples in posed for one in samples])
+
+    assert set(Example.computed().samples["pass_number"]) == {chosen}
+
+
+@mark.parametrize(
+    ("pinned", "drawn", "count", "coast"),
+    [
+        (False, (29, 215), 5, 10_000.0),
+        (True, (11, 520), PipelineConfig().min_samples - 1, 4000.0)
+    ],
+    ids = ["gauge", "talk"]
+)
+@mark.usefixtures("data", "excerpted")
+def test_a_copy_keeps_the_talks_pass_beside_the_median_and_the_document_reads_each(
+    catalog : Catalog,
+    pinned  : bool,
+    drawn   : tuple[int, int],
+    count   : int,
+    coast   : float
+):
+    """
+    Asserts that a copy keeps the pass `Example.TALK` names beside the
+    pass nearest the median at its gauge, though it holds too few samples
+    to give a height and lies far off that median, and that the document
+    reads the pinned pass alone where asked, its distance to the coast the
+    Level 2 file's, and the median pass alone otherwise, its distance to the
+    OpenStreetMap coastline.
+    """
+    kept(
+        Level.L2,
+        [
+            one | {"distance_to_coast": 4000.0}
+            for one in [
+                *passed(-24.0, 214),
+                *passed(-20.0, 215),
+                *passed(-10.0, 216),
+                *(
+                    fetched(
+                        cycle_number = 11,
+                        height       = -40.0,
+                        pass_number  = 520,
+                        seconds      = float(second)
+                    )
+                    for second in range(PipelineConfig().min_samples - 1)
+                )
+            ]
+        ]
+    )
+    Example.computed().write()
+    document = Example.drawn().document(catalog, Example.STATION, pinned=pinned)
+
+    assert set(
+        (
+            Example.shipped()
+                   .samples.select("cycle_number", "pass_number")
+                   .unique()
+                   .rows()
+        )
+    ) == {(11, 520), (29, 215)}
+    assert (document["cycle"], document["number"]) == drawn
+    assert document["samples"]["coast"] == [coast] * count
 
 
 @mark.usefixtures("data")
@@ -94,20 +188,21 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
                     (0.0, 50_000.0),
                     (90.0, 51_000.0),
                     (180.0, 52_000.0),
-                    (270.0, 53_000.0)
+                    (270.0, 53_000.0),
+                    (0.0, 54_000.0)
                 ]
             )
         ]
         + [fetched(quality="bad", seconds=9.0), fetched(seconds=1.5, surface="land")]
     )
     Example.computed().write()
-    document = Example.drawn().document(catalog)
+    document = Example.drawn().document(catalog, Example.STATION)
     samples  = document["samples"]
 
-    assert samples["line"] == [0, 1, 3, 4]
+    assert samples["line"] == [0, 1, 3, 4, 5]
     assert "land" not in samples["surface"]
-    assert samples["north"] == approx([1000.0, 0.0, -1000.0, 0.0], abs=0.2)
-    assert samples["east"] == approx([0.0, 1000.0, 0.0, -1000.0], abs=0.2)
+    assert samples["north"] == approx([1000.0, 0.0, -1000.0, 0.0, 1000.0], abs=0.2)
+    assert samples["east"] == approx([0.0, 1000.0, 0.0, -1000.0, 0.0], abs=0.2)
     assert document["defaults"] == {
         "coast"     : PipelineConfig().min_coast_distance_m,
         "fewest"    : PipelineConfig().min_samples,
@@ -116,8 +211,8 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
         "resamples" : PipelineConfig().resamples,
         "surfaces"  : PipelineConfig().surfaces
     }
-    assert (document["gauge"], document["day"]) == (
-        "Bar Harbor",
+    assert (document["gauge"], document["station"], document["day"]) == (
+        "Bar Harbor", Example.STATION,
         (
             STARTED.date()
                    .isoformat()

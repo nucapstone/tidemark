@@ -132,7 +132,7 @@ describe('the release a stamp names', () => {
   it.each(FED)('names the release $file records as unreleased while the build’s version drafts it', ({ file, key }) => {
     stationsAt(LATER)
     const { release } = DATA[file]
-    expect(fields.fieldsOf(DRAFTING, visual(key))[2]).toStrictEqual({
+    expect(fields.fieldsOf({ ...built, unreleased: release }, visual(key))[2]).toStrictEqual({
       href  : milestoneLink(release),
       label : release,
       title : `Milestone ${fields.milestoneOf(release)}, whose release ${release} is not yet published and will carry the `

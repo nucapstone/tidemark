@@ -53,6 +53,7 @@ const showing = (svg: SVGSVGElement): string[] =>
     wrap.querySelector('text')?.style.fillOpacity ?? wrap.style.opacity)
 
 describe('the closing cue, played', () => {
+  // Drawing each of the cue’s 356 frames under coverage can outlast the default 5 s.
   test('floods the last slide with its sound, the corner going under, every word melting away', async () => {
     const audio                    = hearing({ sounds: SOUNDS })
     const { corner, frame, scene } = await closing()
@@ -66,7 +67,7 @@ describe('the closing cue, played', () => {
     expect([flooding, melted.length > 20, new Set(melted), drained, audio.tones()]).toStrictEqual([
       [1, true], true, new Set(['0']), [0, false], tonesOf(SOUNDS.cues[CLOSING_CUE.voice]!)
     ])
-  })
+  }, 15_000)
 
   test('drains at once to its last frame while the site’s drawings hold', async () => {
     const { corner, scene } = await closing()

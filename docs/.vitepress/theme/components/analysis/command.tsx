@@ -19,7 +19,7 @@ const PARTS = tv({
     glyph   : 'size-16 pen-vp-danger stroke-1.7',
     prompt  : 'relative z-1 text-quiet',
     said    : 'relative z-1 whitespace-nowrap text-ink',
-    ghost   : 'pointer-events-none absolute inset-x-0 top-0 pb-1 font-700 whitespace-pre text-quiet',
+    ghost   : 'pointer-events-none absolute inset-x-0 top-0 border-y-1.5 border-transparent py-1 font-700 whitespace-pre text-quiet',
     turn    : 'size-15 fill-none stroke-current stroke-1.6',
     written : 'invisible',
 
@@ -29,7 +29,7 @@ const PARTS = tv({
       '@max-380:gap-6.4 @max-380:pl-12 @max-380:text-11.52'
     ],
     field: [
-      'relative w-full border-0 border-b-1.5 edge-link/45 bg-transparent pb-1 font-700 text-link caret-link',
+      'relative w-full border-0 border-y-1.5 edge-link/45 border-t-transparent bg-transparent py-1 font-700 text-link caret-link',
       'outline-none group-data-invalid:border-b-vp-danger read-only:caret-transparent focus:border-b-link',
       'group-data-invalid:text-vp-danger group-data-invalid:caret-vp-danger motion-safe:transition-colors',
       'motion-safe:duration-hover'

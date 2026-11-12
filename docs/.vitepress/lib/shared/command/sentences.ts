@@ -78,7 +78,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Rebuild the comparison', subcommand: 'tidemark compare' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
   { name: 'Count the downloads', subcommand: 'tidemark downloads' },
-  { name: 'Copy the example pass', subcommand: 'tidemark excerpt' },
+  { name: 'Copy the example passes', subcommand: 'tidemark excerpt' },
   { name: 'Fetch the coastline', subcommand: 'tidemark fetch coast' },
   { name: 'Fetch the geoid', subcommand: 'tidemark fetch geoid' },
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },

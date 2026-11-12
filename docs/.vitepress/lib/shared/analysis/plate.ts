@@ -35,12 +35,12 @@ function drawEdges(drawn: readonly Route[], mark: (name: string) => analysis.Mar
 }
 
 /**
- * Every step drawn, as the ring a run lays round it, its box, its name, and the
- * area a reader may reach for, the step's name standing as its accessible name
- * and its mark's hue set on it for the ring and the run to read. The box takes
- * the focus, so a reader holding a step with the keyboard lights it the way a
- * pointer does, and the steps are drawn layer by layer and left to right within
- * each, which is the order the keyboard reaches them in.
+ * Every step drawn, as the ring a run lays round it, its box, its name centered
+ * in the box, and the area a reader may reach for, the step's name standing as
+ * its accessible name and its mark's hue set on it for the ring and the run to
+ * read. The box takes the focus, so a reader holding a step with the keyboard
+ * lights it the way a pointer does, and the steps are drawn layer by layer and
+ * left to right within each, which is the order the keyboard reaches them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.bands.flat().map(step => {
@@ -72,7 +72,7 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       svg.words(step.name, {
         class       : of('dag-name'),
         'font-size' : box.text,
-        x           : seat.left + box.pad,
+        x           : seat.left + seat.w / 2,
         y           : seat.y + seat.h / 2
       }),
       svg.el('rect', { class: of('dag-reach'), ...around(seat, plan.graph.lit.halo) })
