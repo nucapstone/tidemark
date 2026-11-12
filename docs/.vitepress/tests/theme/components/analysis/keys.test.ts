@@ -33,6 +33,12 @@ const centers = (widget: ReturnType<typeof mount>): number[] => {
 /** How many keyed steps the next run reads back, as the drawing counts them. */
 const readBack = (widget: ReturnType<typeof mount>): number => Number(widget.find('svg').text().match(/(?<count>\d+) read back/u)!.groups!.count)
 
+/** What the next run computes after each choice that recomputes a step. */
+const COMPUTES = [
+  { choice: 1, computes: 'Next run3 compute' },
+  { choice: 2, computes: 'Next run19 compute' }
+] as const
+
 describe('the keys a change reaches', () => {
   test('open on a setting changed, its choice pressed', () => {
     const widget = mount(KeyRecompute)
@@ -54,10 +60,7 @@ describe('the keys a change reaches', () => {
     expect(readBack(widget)).toBeLessThan(setting)
   })
 
-  test.for([
-    { choice: 1, computes: 'Next run3 compute' },
-    { choice: 2, computes: 'Next run18 compute' }
-  ])('compute $computes after choice $choice', async ({ choice, computes }) => {
+  test.for(COMPUTES)('compute $computes after choice $choice', async ({ choice, computes }) => {
     const widget = mount(KeyRecompute)
     await widget.findAll('[type=radio]')[choice]!.trigger('click')
     expect(widget.find('svg').text()).toContain(computes)
@@ -84,10 +87,7 @@ describe('a step pressed on the first run', () => {
     expect(widget.findAll('label').map(choice => choice.attributes('data-state'))).not.toContain('checked')
   })
 
-  test.for([
-    { choice: 1, computes: 'Next run3 compute' },
-    { choice: 2, computes: 'Next run18 compute' }
-  ])('clears on a second press back to choice $choice, $computes, its choice pressed again', async ({ choice, computes }) => {
+  test.for(COMPUTES)('clears on a second press back to choice $choice, $computes, its choice pressed again', async ({ choice, computes }) => {
     const widget = mount(KeyRecompute)
     await widget.findAll('[type=radio]')[choice]!.trigger('click')
     const states = widget.findAll('label').map(label => label.attributes('data-state'))

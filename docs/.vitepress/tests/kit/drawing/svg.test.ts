@@ -57,6 +57,7 @@ describe('el', () => {
 describe('the shapes a drawing is built from', () => {
   it.each([
     { built: svg.circle([1, 2], 3, { class: 'dot' }), expected: '<circle class="dot" cx="1" cy="2" r="3"/>' },
+    { built: svg.cross([10, 10], 3),                   expected: 'M7 7 L13 13 M13 7 L7 13'                  },
     { built: svg.level(5, 1, 2),                       expected: 'M1 5 H2'                                  },
     { built: svg.plumb(5, 1, 2),                       expected: 'M5 1 V2'                                  },
     { built: svg.polygon([[0, 0], [4, 0], [4, 3]]),    expected: 'M0 0 L4 0 L4 3 Z'                         },
@@ -141,6 +142,16 @@ describe('ticks', () => {
   it('draws one subpath per value, across or along', () => {
     expect(svg.ticks([10, 20], 5, 4)).toBe('M10 5 v4 M20 5 v4')
     expect(svg.ticks([10], 5, 4, false)).toBe('M5 10 h4')
+  })
+})
+
+describe('reaches', () => {
+  it.each([
+    { centers: [0, 40, 100], expected: [[9, 9], [9, 9], [9, 9]], name: 'reaches its full half where its neighbors sit apart' },
+    { centers: [10, 0, 4],   expected: [[3, 9], [9, 2], [2, 3]], name: 'stops halfway to a near neighbor, in the order the centers take' },
+    { centers: [5, 5],       expected: [[9, 0], [0, 9]],         name: 'meets a neighbor at the same place without reaching past it' }
+  ])('$name', ({ centers, expected }) => {
+    expect(svg.reaches(centers, 9)).toStrictEqual(expected)
   })
 })
 

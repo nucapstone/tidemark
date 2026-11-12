@@ -1,5 +1,5 @@
-import type { Point } from '@tidemark/kit/drawing'
-import { useMemoize } from '@vueuse/core'
+import { type Point, reaches } from '@tidemark/kit/drawing'
+import { useMemoize }          from '@vueuse/core'
 
 import shipped                                 from '../../rendered/example.json' with { type: 'json' }
 import { recent }                              from './recent.ts'
@@ -244,11 +244,8 @@ function celled({ samples }: Document): Sample[] {
     surface  : samples.surface[at]!
   }))
   for (const line of Map.groupBy(all, sample => sample.line).values()) {
-    const row = line.toSorted((one, other) => one.cross - other.cross)
-    for (const [at, sample] of row.entries()) {
-      if (at > 0) sample.left = Math.min(sample.left, (sample.cross - row[at - 1]!.cross) / 2)
-      if (at < row.length - 1) sample.right = Math.min(sample.right, (row[at + 1]!.cross - sample.cross) / 2)
-    }
+    const spans = reaches(line.map(sample => sample.cross), HEIGHTS.pixel / 2)
+    for (const [at, sample] of line.entries()) [sample.left, sample.right] = spans[at]!
   }
   return all
 }

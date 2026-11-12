@@ -6,9 +6,9 @@ import { type ComputedRef, type VNode, computed, defineComponent, ref } from 'vu
 import * as found                      from '../../../lib/shared/findings/traces.ts'
 import { keyMark }                     from '../../../lib/shared/gauges/map/pins.ts'
 import { STATIONS, huedOf, standingOf } from '../../../lib/shared/gauges/map/stations.ts'
-import { LOOK, useColumn }             from '../../shared/drawn.tsx'
+import { LOOK, screenedKey, sketched, useColumn } from '../../shared/drawn.tsx'
 import { passCard, receipt, strip }    from './offset.tsx'
-import { HEADED, PARTS, Scrub, anchorOffsetKey, carding, gridded, hairline, passMark, scaled, sketched, titled } from './parts.tsx'
+import { HEADED, PARTS, Scrub, anchorOffsetKey, carding, gridded, hairline, passMark, scaled, titled } from './parts.tsx'
 
 /**
  * Where a chart's plot sits inside its plate, in pixels from each edge, and
@@ -103,19 +103,20 @@ function levels(traces: readonly found.Trace[], width: number, shown: number, po
 /**
  * SWOT less the gauge at each pass, a point with a bar of the height's own
  * uncertainty in the hue of the way the satellite flew, under a dashed line at
- * the median of each heading's passes and of every pass, the offset, and a
- * dotted line at the median anchor offset, with the correlation of the
- * two across the passes in the corner, under its title, and a line down the
- * plot through the pass `pointing` names.
+ * the median of each heading's passes and of every pass the screen keeps, the
+ * offset, and a dotted line at the median anchor offset, with the correlation
+ * of the two across the passes the screen keeps in the corner, under its
+ * title, and a line down the plot through the pass `pointing` names.
  */
 function residuals(traces: readonly found.Trace[], width: number, shown: number, pointing: number | null, scrub: Scrub): VNode {
   const { ticks, x } = timed(traces, width)
   const { grid, y } = residualScale(traces)
   const across = (value: number): string => svg.level(y(value), FRAME.left, width - FRAME.right)
-  const correlation = found.correlationOf(traces.map(trace => trace.level), traces.map(trace => trace.height))
+  const kept = traces.filter(trace => !trace.screened)
+  const correlation = found.correlationOf(kept.map(trace => trace.level), kept.map(trace => trace.height))
   const medians = (['north', 'south'] as const).flatMap(heading => {
     const held = traces.filter(trace => found.headingOf(trace) === heading)
-    return held.length > 0 ? [<path class={HEADED[heading].run} d={across(found.offsetOf(held))} />] : []
+    return found.keptOf(held).length > 0 ? [<path class={HEADED[heading].run} d={across(found.offsetOf(held))} />] : []
   })
   return (
     <svg {...scrub.plot} viewBox={`0 0 ${width} ${FRAME.residuals}`}>
@@ -164,7 +165,8 @@ const keyed = (): VNode => markKey(PARTS.key(), [
   { mark: sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), name: 'The gauge’s level' },
   { mark: sketched([<circle class={PARTS.north()} cx={10} cy={10} r={4} />]), name: 'SWOT, northbound' },
   { mark: sketched([<circle class={PARTS.south()} cx={10} cy={10} r={4} />]), name: 'SWOT, southbound' },
-  { mark: sketched([<path class={PARTS.offset()} d={svg.level(10, 2, 18)} />]), name: 'The offset, every pass’s median' },
+  screenedKey(),
+  { mark: sketched([<path class={PARTS.offset()} d={svg.level(10, 2, 18)} />]), name: 'The offset, the kept passes’ median' },
   anchorOffsetKey()
 ])
 
@@ -191,7 +193,7 @@ const offered = (): Offering[] => ([['Anchors', true], ['Targets', false]] as co
 const table = (traces: readonly found.Trace[]): VNode[] => [
   <table>
     <thead>
-      <tr>{['Pass', 'Product', 'Gauge', 'SWOT', 'SWOT - Gauge', 'Uncertainty'].map(head => <th>{head}</th>)}</tr>
+      <tr>{['Pass', 'Product', 'Gauge', 'SWOT', 'SWOT - Gauge', 'Uncertainty', 'Screen'].map(head => <th>{head}</th>)}</tr>
     </thead>
     <tbody>
       {traces.map(trace => (
@@ -202,6 +204,7 @@ const table = (traces: readonly found.Trace[]): VNode[] => [
           <td>{found.centimeters(trace.height)}</td>
           <td>{found.centimeters(trace.residual, { signed: true })}</td>
           <td>{`±${found.centimeters(trace.uncertainty)}`}</td>
+          <td>{trace.screened ? 'Set aside' : 'Kept'}</td>
         </tr>
       ))}
     </tbody>

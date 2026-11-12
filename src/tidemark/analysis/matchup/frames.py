@@ -3,13 +3,14 @@ Declares the tables the comparison of SWOT with the gauges computes,
 which `tidemark run` writes under `data/runs/` and `tidemark compare`
 and `tidemark measure` ship. `PairSchema` holds each pass paired with the
 gauge's level at its instant, `ScreenSchema` how many readings each screen
-removes from each gauge, `ResidualSchema` each gauge's summary of its
-residuals, and `TraceSchema` each pair beside every step its height took
-to NAVD 88. `DepartureSchema` holds how far each product's samples depart
-from each gauge, and `SpreadSchema` that spread across the gauges under
-each condition `Condition` names and bins. `Matched` and `Measured` are the
-tables one read of each gauge's series gives, and `labeled` names each bin
-by its edges.
+removes from each gauge, `HourlySchema` the hourly levels of each gauge set
+beside a neighbor and the neighbor's, `ResidualSchema` each gauge's summary
+of its residuals, and `TraceSchema` each pair beside every step its height
+took to NAVD 88. `DepartureSchema` holds how far each product's samples
+depart from each gauge, and `SpreadSchema` that spread across the gauges
+under each condition `Condition` names and bins. `Matched` and `Measured`
+are the tables one read of each gauge's series gives, and `labeled` names
+each bin by its edges.
 """
 
 from enum           import StrEnum, auto
@@ -102,6 +103,36 @@ def labeled(binned: Expr) -> Expr:
     )
 
 
+class HourlySchema(TableSchema):
+    """
+    The hourly table, one row for each hour that a gauge the comparison sets
+    beside a neighbor and the neighbor both hold, over the days the gauge's
+    passes span, each level the mean of the hour's readings the screens
+    keep.
+    """
+
+    level_navd88: float = Field(
+        description =
+            "The gauge's mean level over the hour, in meters above NAVD 88"
+    )
+    neighbor: str = Field(
+        description = "The neighbor's key, as the station catalog files it"
+    )
+    neighbor_navd88: float = Field(
+        description =
+            "The neighbor's mean level over the hour, in meters above NAVD 88"
+    )
+    station : str     = catalog_key()
+    time    : Instant = Field(description="The hour's first instant, in UTC")
+
+    class Config:
+        """
+        Refuses a second row for one hour at one gauge.
+        """
+
+        unique = [KEY, "time"]
+
+
 class PairSchema(PassSchema):
     """
     The pairs table, one row for each pass at each gauge whose readings on
@@ -172,7 +203,7 @@ class ProductSchema(TableSchema):
         description = (
             "The median absolute deviation in meters of the samples' height above "
             "the mean sea surface less the gauge's level, once each gauge's median "
-            "comes out"
+            "comes out, over the passes the screen keeps at each gauge"
         ),
         ge = 0
     )
@@ -186,7 +217,8 @@ class ProductSchema(TableSchema):
 class ResidualSchema(TableSchema):
     """
     The residuals table, one row for each gauge with a paired pass,
-    summarizing its residuals beside the lab's rating of the gauge.
+    summarizing the residuals of the passes the screen keeps beside the
+    lab's rating of the gauge.
     """
 
     anchor: bool = Field(
@@ -195,13 +227,53 @@ class ResidualSchema(TableSchema):
             "its residual measures SWOT's own error"
         )
     )
+    bias: float = Field(
+        description = "The mean of the gauge's residuals, its bias, in meters"
+    )
+    correlation: float = Field(
+        description = (
+            "The Pearson correlation of the pass heights with the paired "
+            "levels, empty where either holds a single value"
+        ),
+        in_range = (-1, 1),
+        nullable = True
+    )
+    deviation: float = Field(
+        description = (
+            "The standard deviation of the gauge's residuals about their bias, "
+            "in meters, empty where a single pass pairs"
+        ),
+        ge       = 0,
+        nullable = True
+    )
     mad: float = Field(
         description =
             "The median absolute deviation of the gauge's residuals, in meters",
         ge = 0
     )
+    mean_absolute: float = Field(
+        description =
+            "The mean absolute difference of the gauge's residuals, in meters",
+        ge = 0
+    )
     median : float = Field(description="The median of the gauge's residuals, in meters")
-    passes : int   = Field(description="The passes paired with the gauge", ge=1)
+    passes : int   = Field(
+        description = "The passes paired with the gauge that the screen keeps",
+        ge          = 1
+    )
+    rmsd: float = Field(
+        description =
+            "The root-mean-square difference of the gauge's residuals, in meters",
+        ge = 0
+    )
+    screened: int = Field(
+        description = (
+            "The passes paired with the gauge that the screen leaves out, each "
+            "residual further from the median of every residual at the gauge than "
+            "`max_deviations` standard deviations"
+        ),
+        ge = 0
+    )
     station   : str  = catalog_key()
     tier      : str  = rated()
     uncertain : bool = Field(
@@ -338,7 +410,8 @@ class TraceSchema(PairSchema, PassHeightSchema):
     The traces table, one row for each pair the pairs table holds, beside
     every column the heights table gives the pass at that gauge, so each
     step of the height's conversion to NAVD 88 sits beside the level it is
-    set against, and the direction the satellite flew.
+    set against, whether the screen sets the pass aside, and the direction
+    the satellite flew.
     """
 
     northbound: bool = Field(
@@ -347,9 +420,17 @@ class TraceSchema(PairSchema, PassHeightSchema):
             "`velocity_heading` of the pass's ground track"
         )
     )
+    screened: bool = Field(
+        description = (
+            "Whether the screen sets the pass aside, its residual further from "
+            "the median of every residual at the gauge than `max_deviations` "
+            "standard deviations"
+        )
+    )
 
 
 DepartureFrame = DataFrame[DepartureSchema]
+HourlyFrame    = DataFrame[HourlySchema]
 PairFrame      = DataFrame[PairSchema]
 ResidualFrame  = DataFrame[ResidualSchema]
 ScreenFrame    = DataFrame[ScreenSchema]

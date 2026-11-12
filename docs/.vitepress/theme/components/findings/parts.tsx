@@ -7,7 +7,7 @@ import { type ComputedRef, type Ref, type VNode, ref } from 'vue'
 
 import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
 import * as found               from '../../../lib/shared/findings/traces.ts'
-import { LOOK, inDrawing }      from '../../shared/drawn.tsx'
+import { LOOK, inDrawing, screenedAt, sketched } from '../../shared/drawn.tsx'
 
 /**
  * What a scrubbed plot reads: the marks it draws, each under the index of
@@ -30,10 +30,11 @@ interface Scrubbing {
  * the satellite flew, Celadon northbound and October southbound, each a middle
  * tone on the light scheme and a bright one on the dark, the gauge's level a
  * ring in the ink, the offset a dashed line in the ink, and the median anchor
- * offset a dotted line in the quiet ink. A gauge past the crossing figure's
- * reach is a hollow mark at its edge, and the pass a reader picks is ringed in
- * the ink. The trace of one pass sets its caption flush with its rows, its
- * values flush right on tabular numerals, and its result under a heavier rule
+ * offset a dotted line in the quiet ink. A pass the screen sets aside takes
+ * the screen's cross in place of its point. A gauge past the crossing
+ * figure's reach is a hollow mark at its edge, and the pass a reader picks is
+ * ringed in the ink. The trace of one pass sets its caption flush with its
+ * rows, its values flush right on tabular numerals, and its result under a heavier rule
  * in a heavier weight. The card a reached mark opens reads like the figure's
  * key, each row a mark beside its name and its value, and a quiet line runs
  * down the plot through the mark the pointer reaches.
@@ -88,11 +89,19 @@ export const HEADED = {
 } as const
 
 /**
+ * A pass's point at `middle`, the screen's cross where the screen sets the
+ * pass aside and elsewhere a point in the hue of the way the satellite flew,
+ * a square where the gauge is an anchor.
+ */
+export const passPointAt = (trace: Pick<found.Trace, 'northbound' | 'screened'>, middle: svg.Point, square: boolean): VNode =>
+  trace.screened ? screenedAt(middle) : pointAt(HEADED[found.headingOf(trace)].point, middle, square)
+
+/**
  * One pass's mark at `value` on a plot, a point at `at` across with a bar of
  * the height's own uncertainty, both in the hue of the way the satellite
- * flew, a square where the gauge is an anchor, and a ring where the pass is
- * `picked`. A plot holding its values inside a reach draws them through a `y`
- * that clips them.
+ * flew, the screen's cross where the screen sets the pass aside, a square where
+ * the gauge is an anchor, and a ring where the pass is `picked`. A plot
+ * holding its values inside a reach draws them through a `y` that clips them.
  */
 export function passMark(
   trace   : found.Trace,
@@ -105,7 +114,7 @@ export function passMark(
   const middle  = [at, y(value)] as const
   return [
     <path class={heading.bar} d={svg.plumb(at, y(value - trace.uncertainty), y(value + trace.uncertainty))} />,
-    pointAt(heading.point, middle, square),
+    passPointAt(trace, middle, square),
     ...picked ? [<circle class={PARTS.picked()} cx={svg.fmt(at)} cy={svg.fmt(middle[1])} r={5} />] : []
   ]
 }
@@ -265,13 +274,6 @@ export const lined = (style: string): VNode => sketched([<path class={style} d={
  */
 export const titled = (title: string, left: number, right: number): VNode => (
   <text class={PARTS.heading()} data-part='title' text-anchor='middle' x={svg.fmt((left + right) / 2)} y={14}>{title}</text>
-)
-
-/**
- * A mark of a figure drawn small for its key.
- */
-export const sketched = (drawing: VNode[]): VNode => (
-  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
 )
 
 /**

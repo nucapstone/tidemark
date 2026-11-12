@@ -1,12 +1,13 @@
-import { ALL_SOURCES } from '../config/sources.ts'
 import type { Entry }  from '../shared/site/content-schemas.ts'
 import { pageRoute }   from '../shared/site/routes.ts'
+import { COMPARISON }  from './comparison.ts'
 import { SERVICES }    from './services.ts'
 
 /**
- * The words the site explains other than the services, keyed by the spelling
- * the pages use most. Each one is a term a reader meets on a page here rather than a general glossary of
- * the field, so an entry lands as the page that needs it lands.
+ * The words the site explains other than the services and the comparison’s
+ * terms, keyed by the spelling the pages use most. Each one is a term a reader
+ * meets on a page here rather than a general glossary of the field, so an entry
+ * lands as the page that needs it lands.
  */
 const TERMS: Record<string, Entry> = {
   altimetry: {
@@ -176,25 +177,8 @@ const TERMS: Record<string, Entry> = {
     href       : pageRoute('methods', 'schedule')
   },
 
-  residual: {
-    aliases    : ['residuals'],
-    definition : 'What is left of a measurement once the part being modeled has been taken out. '
-               + 'Here it is the disagreement between the two readings of one water surface after '
-               + 'both are on the same datum.',
-    href       : pageRoute('studies', 'gauge')
-  },
-
-  'root mean square': {
-    aliases    : ['RMS'],
-    definition : 'The typical size of the gap between two series, worked out by squaring every '
-               + 'difference, averaging those, and taking the square root. It is the figure a '
-               + 'published study reports when it says how far a satellite height sat from a '
-               + 'gauge reading.',
-    href       : pageRoute('studies', ALL_SOURCES)
-  },
-
   'sea surface height': {
-    aliases    : ['sea surface heights', 'sea surface height anomaly'],
+    aliases    : ['sea surface heights'],
     definition : 'The height of the sea measured from orbit against a reference surface. It is the '
                + 'satellite’s side of the comparison, and it arrives as an elevation rather than '
                + 'as a distance.',
@@ -202,7 +186,7 @@ const TERMS: Record<string, Entry> = {
   },
 
   sensor: {
-    aliases    : ['sensors', 'sensor elevation'],
+    aliases    : ['sensors'],
     definition : 'The downward-looking instrument on a gauge that measures the distance to the '
                + 'water. Its own elevation is the number a survey establishes and the one this '
                + 'project is trying to recover.',
@@ -244,21 +228,15 @@ const TERMS: Record<string, Entry> = {
     definition : 'The NOAA model that converts a height between vertical datums at a place, which '
                + 'is what supplies an offset where a gauge’s own series cannot.',
     source     : { said: 'Visit VDatum', url: 'https://vdatum.noaa.gov/' }
-  },
-
-  'water surface elevation': {
-    aliases    : ['water surface elevations'],
-    definition : 'The height of the water above a datum, which is what a flood forecast needs. A '
-               + 'gauge only reports one once the elevation of its own sensor is known.',
-    href       : pageRoute('background', 'network')
   }
 }
 
 /**
- * Every word the site explains, the services the data comes from beside the
- * rest, in alphabetical order whatever each one's capitals.
+ * Every word the site explains, the comparison’s terms and the services the
+ * data comes from beside the rest, in alphabetical order whatever each one's
+ * capitals.
  */
-export const GLOSSARY: Record<string, Entry> = Object.fromEntries(Object.entries({ ...SERVICES, ...TERMS })
+export const GLOSSARY: Record<string, Entry> = Object.fromEntries(Object.entries({ ...COMPARISON, ...SERVICES, ...TERMS })
   .toSorted(([one], [other]) => one.toLowerCase().localeCompare(other.toLowerCase())))
 
 export const GLOSSARY_TERM = 'GlossaryTerm'

@@ -25,7 +25,7 @@ const counted = (product: string): number => spreads.CONDITIONS
  * charts, by the across of its middle.
  */
 const ringsIn = (widget: VueWrapper): string[] =>
-  widget.findAll('svg[role=slider] circle.stroke-2').map(ring => ring.attributes('cx')!)
+  widget.findAll('svg[role=slider] circle.pen-ink.stroke-2').map(ring => ring.attributes('cx')!)
 
 /**
  * Picks `key` on the menu at `index` of `widget`, as a reader choosing a row.
@@ -97,11 +97,20 @@ describe('another gauge', () => {
     const station = found.STATIONS_TRACED.find(each => each !== 'NWLON_8418150')!
     await chose(widget, 0, station)
     const passes = found.tracesAt(station)
-    const { mad, median } = found.spreadOf(passes.map(trace => trace.residual))
+    const { mad, median } = found.spreadOf(found.keptOf(passes))
     const reach  = Math.max(10, 6 * mad)
     expect(widget.findAll('[data-part=level]')).toHaveLength(passes.length)
     expect(widget.findAll('[data-part=stacked]'))
       .toHaveLength(passes.filter(trace => Math.abs(trace.residual - median) <= reach).length)
+  })
+
+  test('draws each pass the screen sets aside as a cross and leaves it out of the offset', async () => {
+    const widget  = mount(GaugeTraces)
+    const station = found.STATIONS_TRACED.find(each => found.tracesAt(each).some(trace => trace.screened))!
+    await chose(widget, 0, station)
+    const passes = found.tracesAt(station)
+    expect(widget.findAll('[data-part=residual] [data-mark=screened]')).toHaveLength(passes.filter(trace => trace.screened).length)
+    expect(widget.text()).toContain(`the median of ${found.keptOf(passes).length} kept passes`)
   })
 
   test('folds every pass’s numbers shut as a table', () => {
