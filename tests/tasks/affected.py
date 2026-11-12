@@ -46,11 +46,10 @@ def tested(
     """
     Lays out a package with a test, a fixture, and a manifest on top
     of `repository`, keeps the record under its `.cache/`, and places a
-    `pytest` printing the coverage core and its arguments, exiting with
-    `PYTEST_EXIT`.
+    `pytest` printing its arguments, exiting with `PYTEST_EXIT`.
     """
     monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
-    placed('echo "$COVERAGE_CORE $*"\nexit "${PYTEST_EXIT:-0}"\n', "pytest")
+    placed('echo "$*"\nexit "${PYTEST_EXIT:-0}"\n', "pytest")
     repository.committed(
         {
             "pyproject.toml"          : "[project]\n",
@@ -83,6 +82,12 @@ def tested(
         param({"uv.lock": "version = 1\n"}, "--testmon-noselect", id="lockfile"),
         param({".mise/tasks/py/test": "pytest\n"}, "--testmon-noselect", id="task"),
         param(
+            {".mise/tasks/py/run.py": "A = 1\n"},
+            "--testmon-noselect",
+            id = "python-task"
+        ),
+        param({"docs/package.json": "{}\n"}, "--testmon-noselect", id="site-manifest"),
+        param(
             {".github/workflows/ci.yml": "on: push\n"},
             "--testmon-noselect",
             id = "workflow"
@@ -106,11 +111,11 @@ def test_a_change_outside_the_record_runs_every_test_once(
     through the record unless `change` reaches a file the record cannot
     trace, committed or not.
     """
-    assert ran(tested.root, PYTHON).stdout == "ctrace --testmon-noselect\n"
+    assert ran(tested.root, PYTHON).stdout == "--testmon-noselect\n"
     tested.written(change)
     second = ran(tested.root, PYTHON)
 
-    assert (second.stdout, second.returncode) == (f"ctrace {selected}\n", 0)
+    assert (second.stdout, second.returncode) == (f"{selected}\n", 0)
 
 
 def test_a_failed_run_keeps_every_test_in_the_next(
@@ -130,7 +135,7 @@ def test_a_failed_run_keeps_every_test_in_the_next(
         PYTHON,
         "-k",
         "value"
-    ).stdout == "ctrace --testmon-noselect -k value\n"
+    ).stdout == "--testmon-noselect -k value\n"
 
 
 @mark.parametrize(
