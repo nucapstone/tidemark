@@ -206,10 +206,11 @@ def test_every_hook_module_is_routed():
     sorted((route.event, route.tool) for route in ROUTES),
     ids = lambda route: ":".join(filter(None, route))
 )
+@mark.usefixtures("hosted")
 def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
     """
     Pins that the command Claude Code runs exits zero and prints the reply
-    the routed module builds in process.
+    the routed module builds in process, both reading the host's free space.
     """
     payload = SAMPLES[route]
     assert hook(payload) == (0, payload.reply(payload.verdict()))

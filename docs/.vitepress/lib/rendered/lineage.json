@@ -255,6 +255,23 @@
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
 
+    "passes.json": {
+        "command"   : "schedule",
+        "release"   : "1.2.0",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 889},
+
+        "steps": [
+            "catalog", "counts", "crossings", "distances",
+            "ground_tracks", "parts", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/sources/swot/tables/counts.parquet",
+            "src/tidemark/sources/swot/tables/ground_tracks.parquet"
+        ]
+    },
+
     "residuals.json": {
         "command"   : "compare",
         "release"   : "1.3.0",

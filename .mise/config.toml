@@ -90,6 +90,7 @@ NODE_COMPILE_CACHE       = "{{config_root}}/.cache/node"
 PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/.cache/playwright"
 PROSE_CACHE_DIR          = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX      = "{{config_root}}/.cache/pycache"
+TESTMON_DATAFILE         = "{{config_root}}/.cache/testmon/data"
 UV_LOCKED                = "1"
 _.path                   = ".mise/bin"
 

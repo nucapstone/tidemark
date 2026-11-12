@@ -2,6 +2,8 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions"
 
+source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
+
 format=default
 reporter=--formatter=string
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
@@ -12,11 +14,7 @@ baseline=docs/.vitepress/config/stylelint-suppressions.json
 held=.cache/stylelint/base-suppressions.json
 sheets='docs/{.vitepress/{lib,theme},kit}/**/*.css'
 
-if git rev-parse --verify --quiet origin/main > /dev/null; then
-  base=$(git merge-base HEAD origin/main)
-else
-  base=HEAD^1
-fi
+base=$(branch_point)
 
 export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 export OXLINT_TSGOLINT_PATH=docs/node_modules/.bin/tsgolint

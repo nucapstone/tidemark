@@ -1,239 +1,238 @@
-import { Card, Reach, WORDS, everyValue, markKey } from '@tidemark/kit/chrome'
-import { Menu, type Offering }       from '@tidemark/kit/controls'
-import * as svg                      from '@tidemark/kit/drawing'
-import { type VNode, computed, defineComponent, ref } from 'vue'
+import { Reach, WORDS }                from '@tidemark/kit/chrome'
+import * as svg                        from '@tidemark/kit/drawing'
+import { type VNode, defineComponent } from 'vue'
 
-import * as found          from '../../../lib/shared/findings/traces.ts'
-import { GAUGES }          from '../../../lib/shared/residuals/residuals.ts'
-import { LOOK, screenedAt, screenedKey, sketched, useColumn } from '../../shared/drawn.tsx'
-import { HEADED, PARTS, type Row, Scrub, anchorOffsetKey, carding, gridded, hairline, legendCard, lined, passMark, passPointAt, pointAt, scaled, titled } from './parts.tsx'
-
-/**
- * Where the plot sits inside the plate, in pixels from each edge, and the
- * plate's height.
- */
-const FRAME = { bottom: 120, left: 52, right: 14, tall: 340, top: 34 }
-/**
- * How a gauge's name is set beneath its mark on one line, tilted `angle`
- * degrees up from the axis, `drop` pixels below the plot, each letter about
- * `letter` pixels wide in the label face, 11 px capitals tracked a tenth of an
- * em apart.
- */
-const NAMES = { angle: 40, drop: 14, letter: 7.5 }
-/**
- * The cosine and sine of `NAMES.angle`, the share of a name's length it
- * reaches left of its mark and below the plot.
- */
-const [ACROSS, DOWN] = [Math.cos(NAMES.angle * Math.PI / 180), Math.sin(NAMES.angle * Math.PI / 180)]
-/**
- * The most letters of a name the room beneath the plot holds at `NAMES.angle`.
- */
-const LETTERS = Math.floor((FRAME.bottom - NAMES.drop - 6) / DOWN / NAMES.letter)
+import { centimeters, figure }    from '../../../lib/shared/common/lengths.ts'
+import * as gauges                from '../../../lib/shared/findings/gauges.ts'
+import * as found                 from '../../../lib/shared/findings/traces.ts'
+import * as drawn                 from './figure.tsx'
+import { HUES, type Hue }         from './marks.tsx'
+import { type Family, useFamily } from './page.ts'
+import { hueOf, timelineOf }      from './timeline.tsx'
 
 /**
- * A gauge's name cut to `LETTERS`, keeping its start and closing on an
- * ellipsis where it runs longer.
+ * How far past its usual residual a gauge's bar reaches before it is held at
+ * the plot's edge with its value, in centimeters.
  */
-const shortened = (name: string): string =>
-  name.length <= LETTERS ? name : `${name.slice(0, LETTERS - 1).trimEnd()}…`
+const REACH = 40
 /**
- * The gauges the comparison holds as anchors, which the figure draws as
- * squares.
+ * How tall each gauge's row of bars stands, in pixels.
  */
-export const ANCHORS = new Set(GAUGES.filter(each => each.anchor).map(each => each.station))
+const ROW = 28
+/**
+ * How wide a letter of a gauge's name sets in the bars' 13 px text serif, in
+ * pixels.
+ */
+const LETTER = 6.6
 
 /**
- * The words naming a crossing in the menu, its day, its cycle and pass, the
- * way the satellite flew, and how many gauges it crossed.
+ * Sets every gauge on `crossing` as a table, from south to north.
  */
-export const crossingNamed = (crossing: found.Crossing): string =>
-  `${found.namedPass(crossing)}, ${crossing.traces.length} ${crossing.traces.length === 1 ? 'gauge' : 'gauges'}`
+const gaugesTable = (crossing: found.Crossing): VNode[] => drawn.tableOf(
+  ['Gauge', 'Kind', 'SWOT - Gauge', 'Uncertainty', 'Screen'],
+  crossing.traces.map(trace => [
+    found.namedOf(trace.station),
+    gauges.tracedOf(trace.station).where.anchor ? 'Anchor' : 'Target',
+    signed(trace.residual),
+    `±${centimeters(trace.uncertainty)}`,
+    trace.screened ? 'Set aside' : 'Kept'
+  ])
+)
 
 /**
- * One gauge on the crossing, a point with a bar of the height's own
- * uncertainty, a square at an anchor, drawn hollow at the plot's edge with its
- * value where its residual falls past `found.LIMIT` either side, as the
- * screen's cross there too where the screen sets the pass aside at the
- * gauge.
+ * Writes a length in centimeters with its sign.
  */
-function marked(trace: found.Trace, at: number, y: (value: number) => number, edge: [number, number]): VNode[] {
-  const square = ANCHORS.has(trace.station)
-  if (Math.abs(trace.residual) <= found.LIMIT) return passMark(trace, trace.residual, at, value => y(found.clipped(value)), { square })
-  const point = [at, y(found.clipped(trace.residual))] as const
-  return [
-    <text class={LOOK.label()} data-part='past' text-anchor='middle' x={svg.fmt(at)} y={trace.residual > 0 ? edge[0] - 6 : edge[1] + 14}>
-      {found.centimeters(trace.residual, { signed: true })}
-    </text>,
-    trace.screened ? screenedAt(point) : pointAt(PARTS.level(), point, square)
-  ]
+const signed = (value: number): string => centimeters(value, { signed: true })
+
+/**
+ * Cuts a gauge's name to the letters `width` pixels hold, keeping its start
+ * and closing on an ellipsis where it runs longer.
+ */
+function cut(name: string, width: number): string {
+  const most = Math.floor(width / LETTER)
+  return name.length <= most ? name : `${name.slice(0, most - 1).trimEnd()}…`
 }
 
 /**
- * Where a crossing's plate on a plate `width` pixels wide sets each gauge,
- * from south to north, and each residual, beside each gauge's name cut to
- * fit, the first mark set far enough in that no name reaches past the
- * plate's left edge.
+ * Every gauge on `crossing` the screen keeps.
  */
-function laidOut(crossing: found.Crossing, width: number) {
-  const traces  = crossing.traces
-  const reached = traces.flatMap(trace => [trace.residual - trace.uncertainty, trace.residual + trace.uncertainty])
-    .map(found.clipped)
-  const bottom  = FRAME.tall - FRAME.bottom
-  const { grid, y } = scaled([...reached, 0, found.ANCHOR_OFFSET], FRAME.top, bottom)
-  const names   = traces.map(trace => shortened(found.namedOf(trace.station)))
-  const [right, gaps] = [width - FRAME.right - 20, Math.max(1, traces.length - 1)]
-  const left    = Math.max(FRAME.left + 20, ...names.map((name, index) => {
-    const share = traces.length === 1 ? 0.5 : index / gaps
-    return share === 1 ? 0 : (name.length * NAMES.letter * ACROSS + 4 - share * right) / (1 - share)
-  }))
-  const x = (index: number): number => svg.lerp(left, right, traces.length === 1 ? 0.5 : index / gaps)
-  return { bottom, grid, names, x, y }
+const keptOn = (crossing: found.Crossing): found.Trace[] => crossing.traces.filter(trace => !trace.screened)
+
+/**
+ * Leads the figure with the median of how far each gauge on the crossing the
+ * screen keeps sits from its own usual residual, over how many of them sit on
+ * its side.
+ */
+function crossingReadout(family: Family, crossing: found.Crossing): VNode {
+  const kept = keptOn(crossing)
+  if (kept.length === 0) return drawn.readout(0, ['Every gauge set aside by the screen'], family, 'text-quiet')
+  const away = gauges.leanOf(crossing)
+  const same = kept.filter(trace => Math.sign(gauges.departureOf(trace)) === Math.sign(away))
+  const side = away >= 0 ? 'above' : 'below'
+  const said = `${same.length} of ${kept.length} gauges ${side} their usual`
+  return drawn.readout(away, [said], family)
 }
 
 /**
- * SWOT less the gauge on NAVD 88 at every gauge one pass crossed, from south
- * to north under its title, beneath a dashed line at the median of those the
- * screen keeps, where it keeps one, and a dotted one at the median anchor
- * offset, each gauge named on one tilted line beneath its mark, cut to the
- * room the plate leaves, and a line down the plot through the gauge
- * `pointing` names.
+ * Opens the line at the bars' foot on the gauge reached or picked, its name,
+ * its usual residual, and how far this pass sits from it.
  */
-function plate(crossing: found.Crossing, width: number, pointing: number | null, scrub: Scrub): VNode {
-  const traces = crossing.traces
-  const { bottom, grid, names, x, y } = laidOut(crossing, width)
-  const middle = found.offsetOf(traces)
+function gaugeLine(crossing: found.Crossing, station: string): VNode {
+  const trace = crossing.traces.find(each => each.station === station)
+  if (!trace) return drawn.footOf('Press a gauge', '')
+  const { usual } = gauges.tracedOf(trace.station)
+  return drawn.footOf(
+    `${found.namedOf(trace.station)} · usual ${signed(usual)}`,
+    `${signed(trace.residual)} · ${signed(gauges.departureOf(trace))} from usual`
+  )
+}
+
+/**
+ * Draws one side of the tally's bar in `hue`, scaled from its `origin` to
+ * `share` of `width`.
+ */
+const sideOf = (hue: Hue, share: number, origin: string, width: number): VNode => (
+  <rect class={[HUES[hue].dot, drawn.MOVE]} height={8}
+    style={{ transform: `scaleX(${share.toFixed(4)})`, transformOrigin: origin }} width={width} />
+)
+
+/**
+ * Splits one bar where the gauges the screen keeps below their usual meet
+ * those above it, each side named with its count.
+ */
+function tallyOf(crossing: found.Crossing, width: number): VNode {
+  const kept  = keptOn(crossing)
+  const below = kept.filter(trace => gauges.departureOf(trace) < 0).length
+  const above = kept.length - below
+  const share = kept.length > 0 ? below / kept.length : 0.5
   return (
-    <svg {...scrub.plot} viewBox={`0 0 ${width} ${FRAME.tall}`}>
-      {titled('SWOT - Gauge at each gauge the pass crossed', FRAME.left, width - FRAME.right)}
-      {gridded(grid, y, FRAME.left, width - FRAME.right)}
-      <text class={LOOK.label()} x={4} y={FRAME.top - 12}>cm</text>
-      {Number.isNaN(middle) ? null : <path class={HEADED[crossing.heading].run} d={svg.level(y(found.clipped(middle)), FRAME.left, width - FRAME.right)} />}
-      <path class={PARTS.dotted()} d={svg.level(y(found.ANCHOR_OFFSET), FRAME.left, width - FRAME.right)} data-part='anchor-offset' />
-      {pointing === null ? null : hairline(x(pointing), FRAME.top, bottom)}
-      {traces.flatMap((trace, index) => [
-        <g data-index={index} data-part='gauge'>{marked(trace, x(index), y, [FRAME.top, bottom])}</g>,
-        <text
-          class={LOOK.label()}
-          data-part='name'
-          text-anchor='end'
-          transform={`rotate(-${NAMES.angle} ${svg.fmt(x(index))} ${bottom + NAMES.drop})`}
-          x={svg.fmt(x(index))}
-          y={bottom + NAMES.drop}
-        >
-          {names[index]}
-        </text>
-      ])}
+    <svg aria-label={`${below} gauges below their usual, ${above} above`} class='block h-auto w-full'
+      role='img' viewBox={`0 0 ${width} 40`}>
+      {sideOf('toronto', share, 'left', width)}
+      {sideOf('apricot', 1 - share, 'right', width)}
+      <text class={['caps tabular-nums', HUES.toronto.label]} x={0} y={30}>
+        {`${below} below their usual`}
+      </text>
+      <text class={['caps tabular-nums', HUES.apricot.label]} text-anchor='end' x={width} y={30}>
+        {`${above} above`}
+      </text>
     </svg>
   )
 }
 
 /**
- * The card a gauge on the crossing opens, its whole name over a column read
- * like the figure's key, a square where it is an `anchor`, each row the mark the figure draws beside its name
- * and its value: SWOT less the gauge with its uncertainty, SWOT's height and
- * the gauge's level on NAVD 88, the median across the gauges where the screen
- * keeps one, and the median anchor offset.
+ * Where a gauge's row of the bars sits: the room its name takes and the
+ * row's width, in pixels, the scale placing a departure across it, and how
+ * far down the drawing it stands.
  */
-export function gaugeCard(trace: found.Trace, crossing: found.Crossing, anchor: boolean, card: Card<found.Trace>): VNode {
-  const heading = HEADED[crossing.heading]
-  const middle  = found.offsetOf(crossing.traces)
-  const rows: Row[] = [
-    [sketched([passPointAt(trace, [10, 10], anchor)]), trace.screened ? 'SWOT - Gauge, set aside' : 'SWOT - Gauge', `${found.centimeters(trace.residual, { signed: true })} ±${found.centimeters(trace.uncertainty)}`],
-    [sketched([<path class={heading.bar} d={svg.plumb(10, 3, 17)} />]), 'SWOT', found.centimeters(trace.height)],
-    [sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), 'Gauge', found.centimeters(trace.level)],
-    ...Number.isNaN(middle) ? [] : [[lined(heading.run), 'Median across the gauges', found.centimeters(middle, { signed: true })] as const],
-    [lined(PARTS.dotted()), 'Median anchor offset', found.centimeters(found.ANCHOR_OFFSET, { signed: true })]
-  ]
-  return legendCard(`${found.namedOf(trace.station)}, ${anchor ? 'anchor' : 'target'}`, rows, card)
+interface Place {
+  names : number
+  width : number
+  x     : (value: number) => number
+  y     : number
 }
 
 /**
- * The key to the figure's marks, each named once a reader reaches for it.
+ * Draws one gauge's row of the bars: its name, its bar from its usual
+ * residual in the quiet ink where the screen sets the pass aside there, and
+ * how far it sits from it, a pointer resting on the row reaching the gauge
+ * and a press picking it for the page.
  */
-export const keyed = (crossing: found.Crossing): VNode => markKey(PARTS.key(), [
-  { mark: sketched([<circle class={HEADED[crossing.heading].point} cx={10} cy={10} r={4} />]), name: 'A network gauge' },
-  { mark: sketched([<rect class={HEADED[crossing.heading].point} height={8} width={8} x={6} y={6} />]), name: 'An agency anchor' },
-  { mark: sketched([<circle class={PARTS.level()} cx={10} cy={10} r={4} />]), name: `More than ${found.centimeters(found.LIMIT, { trimmed: true })} off` },
-  screenedKey(),
-  { mark: sketched([<path class={HEADED[crossing.heading].run} d={svg.level(10, 2, 18)} />]), name: 'The median across the gauges' },
-  anchorOffsetKey()
-])
+function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: Place): VNode {
+  const { names, width, x, y } = place
+  const away  = gauges.departureOf(trace)
+  const [end, zero] = [x(away), x(0)]
+  const above = away >= 0
+  const on    = trace.station === reach.shown.value
+  const past  = Math.abs(away) > REACH ? (above ? '› ' : '‹ ') : ''
+  const name  = found.namedOf(trace.station)
+  const shown = cut(name, names)
+  // The label opens on the words the bar draws, then names a cut gauge in full.
+  const aside = trace.screened ? ', set aside by the screen' : ''
+  const label = `${shown}, ${signed(away)} from usual${aside}${shown === name ? '' : `, ${name}`}`
+  const hue   = trace.screened ? { dot: 'fill-quiet', label: 'fill-quiet' } : HUES[hueOf(away)]
+  return (
+    <g aria-label={label}
+      class={['cursor-pointer', drawn.MOVE]} data-part='bar' key={trace.station} role='button'
+      style={{ transform: drawn.at(0, y) }} onClick={() => { family.station.value = trace.station }}
+      onPointerenter={() => { reach.hold(trace.station) }} onPointerleave={reach.release}>
+      <rect class={on ? 'veil-ink/6' : 'fill-transparent'} height={ROW - 2} width={width} />
+      <text class={['fill-ink text-13', on ? 'font-600' : '']} x={0} y={18}>
+        {shown}
+      </text>
+      <rect class={[hue.dot, drawn.MOVE]} data-mark={trace.screened ? 'screened' : undefined} height={12}
+        style={{ transform: `translateX(${svg.fmt(Math.min(end, zero))}px)` }}
+        width={svg.fmt(Math.max(1.5, Math.abs(end - zero)))} y={7} />
+      <text class={['font-numerals text-11 tabular-nums', hue.label]}
+        text-anchor={above ? 'start' : 'end'}
+        x={svg.fmt(above ? Math.max(end, zero) + 6 : Math.min(end, zero) - 6)} y={17}>
+        {`${past}${figure(away, { signed: true })}`}
+      </text>
+    </g>
+  )
+}
 
 /**
- * The crossings the menu offers, gathered under the year each fell in.
+ * Draws every gauge on `crossing` as one bar from its usual residual, sorted
+ * from the furthest below to the furthest above, each row traveling to its
+ * new place as the pass changes.
  */
-export const offered = (): Offering[] => [...Map.groupBy(found.CROSSINGS, crossing => crossing.time.slice(0, 4))]
-  .map(([year, crossings]) => ({
-    label   : year,
-    options : crossings.map(crossing => ({ hue: '', key: crossing.key, label: crossingNamed(crossing), mark: '' }))
-  }))
+function barsOf(family: Family, crossing: found.Crossing, reach: Reach<string>, width: number): VNode {
+  const sorted = crossing.traces.toSorted((a, b) => gauges.departureOf(a) - gauges.departureOf(b))
+  const names  = family.narrow.value ? Math.round(width * 0.36) : 230
+  const [left, right] = [names + 56, width - 50]
+  const most   = Math.min(REACH, Math.max(10, ...sorted.map(trace => Math.abs(gauges.departureOf(trace)))))
+  const x      = (value: number): number =>
+    svg.lerp(left, right, (svg.clamp(value, -most, most) + most) / (2 * most))
+  const tall   = 26 + sorted.length * ROW
+  return (
+    <svg aria-label={`Each gauge pass ${crossing.pass} crossed, against its own usual`}
+      class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
+      <path class='pen-celadon-shown stroke-2' d={svg.plumb(x(0), 16, tall)} />
+      <text class='caps fill-celadon-text' text-anchor='middle' x={svg.fmt(x(0))} y={10}>Its usual</text>
+      {sorted.map((trace, index) => barOf(family, trace, reach, { names, width, x, y: 22 + index * ROW }))}
+    </svg>
+  )
+}
 
 /**
- * Every gauge on the crossing as a table, from south to north.
- */
-export const table = (crossing: found.Crossing): VNode[] => [
-  <table>
-    <thead>
-      <tr>{['Gauge', 'Kind', 'SWOT - Gauge', 'Uncertainty'].map(head => <th>{head}</th>)}</tr>
-    </thead>
-    <tbody>
-      {crossing.traces.map(trace => (
-        <tr>
-          <td>{found.namedOf(trace.station)}</td>
-          <td>{ANCHORS.has(trace.station) ? 'Anchor' : 'Target'}</td>
-          <td>{found.centimeters(trace.residual, { signed: true })}</td>
-          <td>{`±${found.centimeters(trace.uncertainty)}`}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-]
-
-/**
- * One pass at a time, picked from a menu, with SWOT less the gauge on NAVD 88
- * at every gauge it crossed from south to north, the anchors as squares and a
- * gauge more than 100 cm off drawn hollow at the plot's edge with its value,
- * the gauge nearest the pointer across the plot reached with a line through
- * it and a card on it, over every gauge's numbers folded shut as a table.
+ * One pass across the gauges, the pass the page's filter picks or the
+ * crossing of three gauges or more nearest it, led by the median of how far
+ * its gauges sit from their usual residual, over every such pass along time
+ * as a stem of how its gauges lean, the pass shown in the ink, and over its
+ * gauges sorted from below their usual to above under the tally of each
+ * side, a press on a gauge picking it for the page, with every gauge's
+ * numbers folded shut as a table.
  */
 export const PassAcross = defineComponent({
   name  : 'PassAcross',
   slots : WORDS,
 
   setup(_, { slots }) {
-    const column   = useColumn()
-    const chosen   = ref(found.OPENS.key)
-    const crossing = computed(() => found.CROSSINGS.find(each => each.key === chosen.value) ?? found.OPENS)
-    const reach    = new Reach<number>(ref(0))
-    const card     = new Card<found.Trace>(svg.PAUSES.station)
-    const scrub: Scrub = new Scrub(reach.picked, {
-      ...carding(reach, card, () => crossing.value.traces, () => scrub),
-      across  : true,
-      label   : 'The gauge the figure reads out, nearest the pointer, stepped with the arrow keys',
-      marks   : computed(() => {
-        const { x, y } = laidOut(crossing.value, column.across.value)
-        return crossing.value.traces.map((trace, index) => [index, [x(index), y(found.clipped(trace.residual))]] as const)
-      }),
-      valueText : index => found.namedOf(crossing.value.traces[index]!.station)
-    })
-    const pick = (key: string): void => {
-      chosen.value         = key
-      reach.picked.value   = 0
-      reach.pointing.value = null
-    }
-    return () => (
-      <div>
-        {slots.default?.()}
-        <div class={PARTS.base()}>
-          <div class={PARTS.controls()}>
-            <Menu groups={offered()} label='pick another pass' onUpdate:picked={pick} picked={crossing.value.key} />
-            {keyed(crossing.value)}
-          </div>
-          <div class={LOOK.chart()} ref={column.box}>{plate(crossing.value, column.across.value, reach.pointing.value, scrub)}</div>
-          {everyValue(() => table(crossing.value))}
-          {card.shown(trace => gaugeCard(trace, crossing.value, ANCHORS.has(trace.station), card))}
+    const family = useFamily()
+    const reach  = new Reach(family.station)
+    return () => {
+      const crossing = gauges.crossedOf(family.crossing.value, family.station.value)
+      const width    = family.full.value
+      const at       = gauges.LEANS.findIndex(each => each.crossing === crossing)
+      const counted  = `${at + 1} of ${gauges.LEANS.length}`
+      const gauged   = (
+        <div class='grid gap-12'>
+          {tallyOf(crossing, width)}
+          {barsOf(family, crossing, reach, width)}
         </div>
-      </div>
-    )
+      )
+      const day      = `${found.dayOf(crossing)} · pass ${crossing.pass}`
+      return (
+        <div>
+          {slots.default?.()}
+          {drawn.figureOf(family, 'crossing', [
+            drawn.head(family, crossingReadout(family, crossing)),
+            drawn.cardOf('Every pass, along time', counted, timelineOf(crossing, width)),
+            drawn.cardOf('Each gauge against its usual', day, gauged, gaugeLine(crossing, reach.shown.value))
+          ], () => gaugesTable(crossing))}
+        </div>
+      )
+    }
   }
 })

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi }  from 'vitest'
 
 const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ frontmatter: {}, sidebar: {} }))
 /**
@@ -31,7 +31,7 @@ import * as paint                          from '../../../../lib/shared/drawing/
 import { opening }                         from '../../../../theme/components/openings/openings.tsx'
 import { THEMED }                          from '../../../common/drawing/drawn.ts'
 import { type Site, built, overview }      from '../../../common/front/front.ts'
-import { test }                            from '../../../common/harness/mounting.ts'
+import { facing, test }                    from '../../../common/harness/mounting.ts'
 import { built as provenance, staticData } from '../../../common/sandbox/built.ts'
 
 Object.assign(site, await built(), { provenance })
@@ -55,7 +55,10 @@ const settled = async (named: string): Promise<VueWrapper> => {
 }
 
 // The sandbox's cabinet reads the replay's results and each visual's page, which no server here serves.
-beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 }))) })
+beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })))
+  void facing()
+})
 
 describe('what the openings load on every page', () => {
   it('reaches no page-only drawing or its data through a static import, only the palette’s roles every page shares', () => {

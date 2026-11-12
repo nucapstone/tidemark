@@ -89,6 +89,7 @@ class Outputs(RootModel[list[Output]]):
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
         schedule     = cache(Schedule.shipped)
+        tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
         rendered     = [
             *(
@@ -268,6 +269,14 @@ class Outputs(RootModel[list[Output]]):
                 steps   = tuple(Schedule.model_fields),
                 tables  = Schedule.destinations(),
                 value   = lambda: schedule().document
+            ),
+            Document.json(
+                command = "schedule",
+                name    = "passes",
+                page    = RENDERED / "passes.json",
+                steps   = tracked,
+                tables  = tuple(map(Schedule.destination, tracked)),
+                value   = lambda: schedule().passes
             ),
             Document.json(
                 name  = "session",

@@ -4,14 +4,14 @@
  * height and its uncertainties by the widget's own helpers, each beat one of
  * the widget's settings. The map stands centered and large while the reach
  * ring closes to 5 km, the cells beyond it going out as it passes them, and
- * the shore's kilometer drops away in a ripple out from the gauge, the count
- * falling with the cells. On the median's beat the map slides to the left as
- * the bins' axis draws across the right, and every usable sample flies into
- * its centimeter's bin, stacking into the distribution of the pass's heights
- * with the median standing through it. On the clipping beat the tails beyond
- * two spreads shade in, each clipped sample falls out of its bin, the
- * outermost first, and the count of kept samples runs down, and the
- * uncertainties land under the bins.
+ * the cells the coast and surface conditions leave out drop away in a ripple
+ * out from the gauge, the count falling with the cells. On the median's beat
+ * the map slides to the left as the bins' axis draws across the right, and
+ * every usable sample flies into its centimeter's bin, stacking into the
+ * distribution of the pass's heights with the median standing through it.
+ * On the clipping beat the tails beyond two spreads shade in, each clipped
+ * sample falls out of its bin, the outermost first, and the count of kept
+ * samples runs down, and the uncertainties land under the bins.
  */
 import * as svg       from '@tidemark/kit/drawing'
 import { smoothstep } from '@tidemark/kit/drawing'
@@ -168,9 +168,9 @@ function clipped(sc: Scene, reductions: readonly State[]): void {
 /**
  * The pass's map: its sea, each sample's cell, the reach ring, the gauge, and
  * the scale. A step on to the next beat takes each cell away at its own
- * moment, as the ring closes past it or the shore's front reaches it, so they
- * go in a ripple and the count follows them, while a step back or a jump
- * changes all at once.
+ * moment, as the ring closes past it or the front from the gauge reaches it,
+ * so they go in a ripple and the count follows them, while a step back or a
+ * jump changes all at once.
  */
 function mapped(sc: Scene, reductions: readonly State[]): SVGGElement {
   const { cx, cy, r } = FACE
@@ -237,12 +237,12 @@ const xOf = (bin: number): number => BINS.x0 + (bin + 30.5) * (BINS.x1 - BINS.x0
 
 /**
  * Slide 6, From a Pass to One Height, in six beats, each one setting of the
- * widget: the pass at its gauge, within 5 km, a kilometer off the coast, the
+ * widget: the pass at its gauge, within 5 km, out to sea of the coastline, the
  * median, clipped at two spreads, and three uncertainties.
  */
 export const REDUCTION: Slide = {
   beats : [
-    `Pass ${NARRATED.pass.number} at ${NARRATED.pass.gauge}`, 'Within 5 km', 'A kilometer off the coast',
+    `Pass ${NARRATED.pass.number} at ${NARRATED.pass.gauge}`, 'Within 5 km', 'Out to sea of the coastline',
     'The median', 'Clipped at two spreads', 'Three uncertainties'
   ],
   cls   : 'tk-reduction',

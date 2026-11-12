@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 
 import { HOURLY, SIDES } from '../../../../lib/shared/neighbors/neighbors.ts'
 import { TwoCauses }     from '../../../../theme/components/neighbors/causes.tsx'
-import { test }          from '../../../common/harness/mounting.ts'
+import { frames, resizing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * Each side of a gauge publishing its level high, a row of the first card.
@@ -54,5 +54,27 @@ describe('the two causes of the large target biases', () => {
 
   test('folds every side’s numbers shut as a table', () => {
     expect(mount(TwoCauses).findAll('details tbody tr')).toHaveLength(SIDES.length)
+  })
+})
+
+describe('the two causes in a phone’s column and in motion', () => {
+  test('names its cards in short words in a phone’s column, and the neighbor and passes of the row a press holds', async () => {
+    const resize = resizing()
+    const widget = mount(TwoCauses)
+    await resize(342)
+    await widget.findAll('[data-part=row]')[0]!.trigger('click')
+    expect(widget.text()).toContain('Published high')
+    expect(widget.text()).toContain('Hourly r, harbor')
+    expect(widget.text()).toContain(`${HIGH[0]!.neighbor_label} · ${HIGH[0]!.passes} passes`)
+  })
+
+  test('raises its bars and shows their diamonds once the page draws its first frame', async () => {
+    const widget = mount(TwoCauses)
+    const row    = (): DOMWrapper<Element> => widget.findAll('[data-part=row]')[0]!
+    expect(row().findAll('rect')[1]!.attributes('style')).toContain('scaleX(0)')
+    frames(1 / 60)
+    await widget.vm.$nextTick()
+    expect(row().findAll('rect')[1]!.attributes('style')).toContain('scaleX(1)')
+    expect(row().find('path').classes()).toContain('opacity-100')
   })
 })

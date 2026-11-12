@@ -16,14 +16,17 @@ it names ahead of the real one on the path and returns the folder holding
 them, and `TreeWriter`, the type of the writer the `tree` fixture returns,
 which puts the text it is given at a path under a scratch checkout, beside
 `transcribed`, which writes the commands a task ran the way a snapshot of
-them reads, and `IDENTITY`, the options a commit in a scratch repository
-gives `git`.
+them reads, `IDENTITY`, the options a commit in a scratch repository gives
+`git`, and `Repository`, the scratch repository the `repository` fixture
+lays out.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses     import dataclass
 from json            import dumps, loads
 from pathlib         import Path
 from shlex           import join
+from subprocess      import check_output
 from types           import ModuleType
 
 type Compiler       = Callable[..., None]
@@ -54,3 +57,48 @@ def transcribed(calls: Iterable[list[str]], bodies: Iterable[str] = ()) -> str:
         + (f"  {dumps(loads(next(sent)))}\n" if "--input" in command else "")
         for command in calls
     )
+
+
+@dataclass(frozen=True)
+class Repository:
+    """
+    A scratch git repository at `root` ignoring `.cache/` as the project
+    does, so what a task records there stays out of its tree.
+    """
+
+    root: Path
+
+    def committed(self, files: Mapping[str, str | None]) -> str:
+        """
+        Writes `files` through `written` and commits every change.
+
+        Returns:
+            The commit's hash.
+        """
+        self.written(files)
+        self.git("add", "--all")
+        self.git(*IDENTITY, "commit", "--allow-empty", "--message", "change", "--quiet")
+
+        return self.git("rev-parse", "HEAD")
+
+    def git(self, *args: str) -> str:
+        """
+        Runs `git` in the repository.
+
+        Returns:
+            What `git` prints, stripped.
+        """
+        return check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def written(self, files: Mapping[str, str | None]):
+        """
+        Writes the text each path in `files` maps to under `root`, removing
+        the file at each path mapped to `None`.
+        """
+        for name, text in files.items():
+            path = self.root / name
+            if text is None:
+                path.unlink()
+            else:
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_text(text, encoding="utf-8")

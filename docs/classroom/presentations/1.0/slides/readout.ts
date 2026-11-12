@@ -112,7 +112,7 @@ function writer(node: SVGTextElement): (text: string, strength: number) => void 
  */
 export function readout(sc: Scene, reductions: readonly State[], x: number, y: number): void {
   const words = [
-    'samples within 10 km of the gauge', 'samples within 5 km', 'usable, a kilometer off the coast',
+    'samples within 10 km of the gauge', 'samples within 5 km', 'usable, out to sea of the coastline',
     'the median, above the ellipsoid', keptWords(reductions[4]!.red.count),
     keptWords(reductions[5]!.red.count)
   ]
