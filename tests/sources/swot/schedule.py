@@ -376,28 +376,20 @@ def test_the_document_draws_every_gauge_the_counts_hold():
     """
     Asserts that the site's schedule holds one entry for each gauge the
     counts hold, with where it sits across each pass near it and every look
-    due there, each instant in milliseconds since the Unix epoch, and that
-    each pass's ground track runs as longitude and latitude pairs in the
-    order the table holds its lines, beside the distances a window search
-    reads.
+    due there, each instant in milliseconds since the Unix epoch, beside the
+    distances a window search reads.
     """
     shipped  = Schedule.shipped()
     document = shipped.document
     (first,) = shipped.looks.head(1).to_dicts()
-    number   = first["pass_number"]
     gauge    = next(one for one in document["gauges"] if one[KEY] == first[KEY])
-    tracks   = shipped.ground_tracks.filter(col("pass_number") == number)
-    (drawn,) = [one for one in document["passes"] if one["pass_number"] == number]
 
     assert [one[KEY] for one in document["gauges"]] == shipped.counts[KEY].to_list()
     assert gauge["looks"][0] == {
-        "pass_number" : number,
+        "pass_number" : first["pass_number"],
         "seen"        : first["seen"],
         "time"        : int(first["time"].timestamp() * 1000)
     }
-    assert drawn["track"][0] == [tracks["longitude"][0], tracks["latitude"][0]]
-    assert len(drawn["track"]) == tracks.height
-    assert drawn["heading"] == tracks["velocity_heading"][tracks.height // 2]
     assert document["radius"] == Reach.RADIUS
     assert document["cycles"][0]["start"] == int(
         shipped.cycles["start"][0].timestamp() * 1000
@@ -427,22 +419,6 @@ def test_the_document_gives_a_gauge_no_pass_is_near_empty_lists():
         (len(gauge["distances"]), len(gauge["looks"]))
         for gauge in distant.document["gauges"]
     } == {(0, 0)}
-
-
-def test_the_document_outlines_each_half_swath_to_a_millionth_of_a_degree():
-    """
-    Asserts that the site's schedule carries the outline of each half swath
-    the schedule outlines, point for point, each coordinate within half a
-    millionth of a degree of the outline and written to no finer step.
-    """
-    shipped = Schedule.shipped()
-    written = shipped.document["swaths"]
-
-    assert all(
-        array(one) == approx(outline, abs=5e-7)
-        for one, outline in zip(written, shipped.swaths, strict=True)
-    )
-    assert all((array(one).round(6) == array(one)).all() for one in written)
 
 
 def test_the_gapped_list_names_each_place_no_pass_covers_from_south_to_north(
@@ -484,20 +460,6 @@ def test_the_held_sentence_counts_the_looks_due_and_those_held(schedule: Schedul
     )
 
 
-@mark.usefixtures("scheduled")
-def test_the_shipped_schedule_reads_back_what_a_write_wrote():
-    """
-    Asserts that each table a write puts in the package reads back as it was
-    written, through the copies the test owns.
-    """
-    shipped = Schedule.shipped()
-    written = shipped.model_copy(update={"looks": shipped.looks.slice(3)})
-    written.write()
-
-    assert Schedule.shipped().looks.equals(written.looks)
-    assert Schedule.shipped().drift(written) == []
-
-
 def test_the_ledger_names_each_table_beside_its_rows_and_a_note_read_from_it(
     revisited: Schedule
 ):
@@ -517,6 +479,53 @@ def test_the_ledger_names_each_table_beside_its_rows_and_a_note_read_from_it(
     assert [item.link for item in revisited.ledger.items] == [
         Schedule.destination(table) for table in Schedule.model_fields
     ]
+
+
+def test_the_passes_outline_each_half_swath_to_a_hundred_thousandth_of_a_degree():
+    """
+    Asserts that the site's passes carry the outline of each half swath
+    the schedule outlines, point for point, each coordinate within half a
+    hundred-thousandth of a degree of the outline and written to no finer
+    step.
+    """
+    shipped = Schedule.shipped()
+    written = shipped.passes["swaths"]
+
+    assert all(
+        array(one) == approx(outline, abs=5e-6)
+        for one, outline in zip(written, shipped.swaths, strict=True)
+    )
+    assert all((array(one).round(5) == array(one)).all() for one in written)
+
+
+@mark.usefixtures("scheduled")
+def test_the_shipped_schedule_reads_back_what_a_write_wrote():
+    """
+    Asserts that each table a write puts in the package reads back as it was
+    written, through the copies the test owns.
+    """
+    shipped = Schedule.shipped()
+    written = shipped.model_copy(update={"looks": shipped.looks.slice(3)})
+    written.write()
+
+    assert Schedule.shipped().looks.equals(written.looks)
+    assert Schedule.shipped().drift(written) == []
+
+
+def test_the_passes_run_as_longitude_and_latitude_pairs_in_the_order_flown():
+    """
+    Asserts that each pass the site's passes hold runs its ground track as
+    longitude and latitude pairs in the order the table holds its lines,
+    beside the direction it flew at the middle line of that track.
+    """
+    shipped  = Schedule.shipped()
+    number   = shipped.looks["pass_number"][0]
+    tracks   = shipped.ground_tracks.filter(col("pass_number") == number)
+    (drawn,) = [one for one in shipped.passes["passes"] if one["pass_number"] == number]
+
+    assert drawn["track"][0] == [tracks["longitude"][0], tracks["latitude"][0]]
+    assert len(drawn["track"]) == tracks.height
+    assert drawn["heading"] == tracks["velocity_heading"][tracks.height // 2]
 
 
 def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():

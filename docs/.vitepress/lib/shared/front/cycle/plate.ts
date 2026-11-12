@@ -9,7 +9,7 @@ import {
 } from 'd3-geo'
 
 import { COASTLINE, SHORE, lonLat } from '../../gauges/map/coast.ts'
-import { alongOf }                  from '../../schedule/ring.ts'
+import { alongOf }                  from '../../schedule/passes.ts'
 import type * as schedule           from '../../schedule/schedule.ts'
 import { of }                       from '../../drawing/paint.ts'
 import { type Fitting, SETTLING }   from './schemas.ts'

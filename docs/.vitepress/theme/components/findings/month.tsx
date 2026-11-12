@@ -13,6 +13,7 @@ import {
 } from 'vue'
 
 import * as found        from '../../../lib/shared/findings/traces.ts'
+import { declared }      from '../../../lib/shared/identity/declared.ts'
 import { whole }         from './directives.ts'
 import { HUES, flownOf } from './marks.tsx'
 import type { Family }   from './page.ts'
@@ -31,7 +32,7 @@ const WEEKS = 6
  * The track the weekday initials and the days share, seven columns
  * splitting the width given evenly.
  */
-const TRACK = { columnGap: `${GAP}px`, gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', rowGap: `${GAP}px` }
+const TRACK = { gap: declared(`space-${GAP}`), gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }
 
 /**
  * The classes of both months of a turn, set in one cell of the grid, the one

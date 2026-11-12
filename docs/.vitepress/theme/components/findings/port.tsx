@@ -7,7 +7,7 @@ import type * as found                    from '../../../lib/shared/findings/tra
 import { Light }                          from '../../../lib/shared/front/aloft/light.ts'
 import { stopped }                        from '../../../lib/shared/front/aloft/swaths.ts'
 import { dot, ringAt }                    from '../../../lib/shared/front/cycle/marks.ts'
-import { HALVES, PASSES }                 from '../../../lib/shared/schedule/schedule.ts'
+import { HALVES, PASSES }                 from '../../../lib/shared/schedule/passes.ts'
 import { type Place, plateOf, stationOf } from './plate.tsx'
 
 /**
@@ -57,8 +57,8 @@ function acrossOf(id: string, across: readonly (readonly [svg.Point, svg.Point])
     shares.map(share => [svg.lerp(inner!, outer!, share), LIGHT.lit(share)] as const))
   const stops  = stopped('currentColor', lit.toSorted(([one], [other]) => one - other)).join('')
   return (
-    <linearGradient gradientUnits='userSpaceOnUse' id={id} innerHTML={stops} x1={leftOuter[0]}
-      x2={rightOuter[0]} y1={leftOuter[1]} y2={rightOuter[1]} />
+    <linearGradient gradientUnits='userSpaceOnUse' id={id} innerHTML={stops}
+      x1={svg.fmt(leftOuter[0])} x2={svg.fmt(rightOuter[0])} y1={svg.fmt(leftOuter[1])} y2={svg.fmt(rightOuter[1])} />
   )
 }
 

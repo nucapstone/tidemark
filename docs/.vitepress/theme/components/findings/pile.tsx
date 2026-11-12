@@ -91,7 +91,7 @@ function laid({ keeps, one, reach }: marks.Charting, grouping: marks.Grouping, w
  * shown where its grouping is the one drawn and faded where it is not.
  */
 const floorsOf = (floors: readonly Floor[], shown: boolean): VNode[] => floors.map(floor => (
-  <g class={figured.MOVE} style={{ opacity: shown ? 1 : 0 }}>
+  <g class={[figured.MOVE, shown ? 'opacity-100' : 'opacity-0']}>
     <path class='pen-grid stroke-1' d={svg.level(floor.base, floor.from, floor.to)} />
     <path class='pen-celadon-shown stroke-1.5'
       d={svg.plumb(floor.zero, floor.base - floor.room + 18, floor.base)} />
@@ -124,8 +124,8 @@ export function pileChart(charting: marks.Charting, width: number, tall: number)
     <svg aria-label={`Every pass at ${one.name} piled by its residual`}
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       {all.map(each => floorsOf(each.placed.floors, each.placed === now))}
-      <text class={['caps fill-celadon-text', figured.MOVE]}
-        style={{ opacity: grouping.key === 'none' ? 1 : 0 }} text-anchor='end' x={svg.fmt(first.zero - 4)}
+      <text class={['caps fill-celadon-text', figured.MOVE, grouping.key === 'none' ? 'opacity-100' : 'opacity-0']}
+        text-anchor='end' x={svg.fmt(first.zero - 4)}
         y={svg.fmt(first.base - first.room + 28)}>
         Gauge 0
       </text>

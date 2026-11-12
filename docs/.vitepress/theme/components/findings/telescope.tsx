@@ -1,12 +1,12 @@
 import * as svg                   from '@tidemark/kit/drawing'
 import { type VNode, Transition } from 'vue'
 
-import { figure }                   from '../../../lib/shared/common/lengths.ts'
-import type { Traced }              from '../../../lib/shared/findings/gauges.ts'
-import * as found                   from '../../../lib/shared/findings/traces.ts'
-import { FADED, MOVE, Swap, at }    from './figure.tsx'
-import { HUES, type Hue }           from './marks.tsx'
-import { PHASE, placed, stretched } from './phases.ts'
+import { figure }                        from '../../../lib/shared/common/lengths.ts'
+import type { Traced }                   from '../../../lib/shared/findings/gauges.ts'
+import * as found                        from '../../../lib/shared/findings/traces.ts'
+import { FADED, MOVE, Swap, at, paused } from './figure.tsx'
+import { HUES, type Hue }                from './marks.tsx'
+import { PHASE, placed, stretched }      from './phases.ts'
 
 /**
  * One step of a panel, from where the height stood to where it stands, its
@@ -137,14 +137,14 @@ function lensOf(
   const tall  = rows.length * ROW + 22
   const ended = (value: number): string => `${figure(value / range.scale, { signed: true })} ${range.unit}`
   const inner = (
-    <g key={keyed ? `${lo}:${hi}` : 'one'} style={{ transitionDelay: `${delay}ms` }}>
+    <g key={keyed ? `${lo}:${hi}` : 'one'} style={{ transitionDelay: paused(delay) }}>
       <path class='pen-grid stroke-1' d={svg.level(tall - 16, left, right)} />
       {([[lo, left, 'start'], [hi, right, 'end']] as const).map(([value, edge, anchor]) => (
         <Swap anchor={anchor} class='fill-quiet font-numerals text-11' delay={delay} svg text={ended(value)}
           x={edge} y={tall - 3} />
       ))}
-      <path class={['pen-muted-shown stroke-1 dash-dotted', MOVE]} d={`M0,0 V${tall - 16}`}
-        opacity={lo < 0 && hi > 0 ? 1 : 0} style={placed(at(svg.clamp(x(0), left, right), 0), delay)} />
+      <path class={['pen-muted-shown stroke-1 dash-dotted', MOVE, lo < 0 && hi > 0 ? 'opacity-100' : 'opacity-0']}
+        d={`M0,0 V${tall - 16}`} style={placed(at(svg.clamp(x(0), left, right), 0), delay)} />
       {next ? windowOf(next, x, tall, delay) : null}
       {rows.map((row, index) => stepOf(row, index, x, range, width, delay))}
     </g>
@@ -191,7 +191,7 @@ export function telescopeOf(one: Traced, trace: found.Trace, width: number): VNo
       class='block h-auto w-full overflow-visible select-none' role='img'
       viewBox={`0 0 ${width} ${third + last.tall}`}>
       {meters.body}
-      <path class={['fill-ink', MOVE]} d={`M0,0 L6,${svg.fmt(fall)} H${svg.fmt(width - 6)} Z`} opacity={0.05}
+      <path class={['fill-ink opacity-7', MOVE]} d={`M0,0 L6,${svg.fmt(fall)} H${svg.fmt(width - 6)} Z`}
         style={placed(`${at(apex, meters.tall - 12)} skewX(${svg.fmt(skew)}deg)`, PHASE.lens1)} />
       <g transform={`translate(0 ${second})`}>{cms.body}</g>
       <path class='pen-grid stroke-1' d={svg.level(third - GAP / 2, 6, width - 6)} />

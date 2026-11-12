@@ -24,10 +24,14 @@ function mounted(station: string, key: string): VueWrapper {
 const signed = (value: number): string => found.centimeters(value, { signed: true })
 
 /**
- * Names a gauge's bar as a screen reader reads it.
+ * Names a gauge's bar as a screen reader reads it, opening on the words
+ * `drawn` the bar shows and naming the gauge in full after them where its
+ * name is cut.
  */
-const said = (trace: found.Trace): string =>
-  `${found.namedOf(trace.station)}, ${signed(gauges.departureOf(trace))} from usual`
+const said = (trace: found.Trace, drawn: string): string => {
+  const name = found.namedOf(trace.station)
+  return `${drawn}, ${signed(gauges.departureOf(trace))} from usual${drawn === name ? '' : `, ${name}`}`
+}
 
 /**
  * Finds the bar of the gauge `station` on `widget`.
@@ -57,8 +61,18 @@ describe('one pass across the gauges, its readout and its bars', () => {
   test('sorts its gauges from the furthest below their usual to the furthest above', () => {
     const sorted = found.OPENS.traces.toSorted((a, b) => gauges.departureOf(a) - gauges.departureOf(b))
     const widget = mounted(found.OPENS_AT, found.OPENS.key)
-    expect(widget.findAll('[data-part=bar]').map(bar => bar.attributes('aria-label')))
-      .toStrictEqual(sorted.map(said))
+    const bars   = widget.findAll('[data-part=bar]')
+    expect(bars.map(bar => bar.attributes('aria-label')))
+      .toStrictEqual(sorted.map((trace, place) => said(trace, bars[place]!.find('text').text())))
+  })
+
+  test('names each bar opening on the words it draws, and a cut gauge in full', () => {
+    const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
+    const cut  = bars.filter(bar => bar.find('text').text().endsWith('…'))
+    expect(cut.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar.attributes('aria-label')!.startsWith(bar.find('text').text())).toBe(true)
+    const names = found.OPENS.traces.map(trace => found.namedOf(trace.station))
+    for (const bar of cut) expect(names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`))).toBe(true)
   })
 })
 

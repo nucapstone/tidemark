@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
-import { DURATIONS }              from '@tidemark/kit/drawing'
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
-import { nextTick }               from 'vue'
+import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi }                 from 'vitest'
+import { nextTick }                             from 'vue'
 
 import * as gauges               from '../../../../lib/shared/findings/gauges.ts'
 import * as found                from '../../../../lib/shared/findings/traces.ts'
 import { PageFilter }            from '../../../../theme/components/findings/filter.tsx'
 import { PASS, STATION }         from '../../../../theme/components/findings/page.ts'
 import { test }                  from '../../../common/findings/page.ts'
-import { after, asking, facing } from '../../../common/harness/mounting.ts'
+import { asking, facing }       from '../../../common/harness/mounting.ts'
 
 /**
  * Mounts the filter on the page with its faces loaded, so focus can land in
@@ -29,11 +28,11 @@ const openIn = (widget: VueWrapper): boolean => {
 }
 
 /**
- * Presses the key and waits out the card's settle.
+ * Presses the key and waits for the card's motion to end.
  */
 async function opening(widget: VueWrapper): Promise<void> {
   await widget.get('[data-filter=key] button').trigger('click')
-  await after(DURATIONS.settle)
+  await flushPromises()
 }
 
 /**
@@ -50,10 +49,22 @@ describe('the page filter opening', () => {
     expect(openIn(widget)).toBe(true)
     expect(document.activeElement).toBe(widget.get('[role=dialog]').element)
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
-    await nextTick()
-    await after(DURATIONS.settle)
+    await flushPromises()
     expect(openIn(widget)).toBe(false)
     expect(document.activeElement).toBe(widget.get('[data-filter=key] button').element)
+  })
+
+  test('moves the focus into the card only once its motion ends', async () => {
+    const ended = Promise.withResolvers<void>()
+    const motion = { finished: ended.promise } as unknown as Animation
+    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([motion])
+    const widget = mounted()
+    await opening(widget)
+    const dialog = widget.get('[role=dialog]').element
+    expect(document.activeElement).not.toBe(dialog)
+    ended.resolve()
+    await flushPromises()
+    expect(document.activeElement).toBe(dialog)
   })
 
   test('opens at once under reduced motion', async () => {
@@ -74,7 +85,7 @@ describe('the page filter opening', () => {
     const widget = mounted()
     await opening(widget)
     await widget.get(shut).trigger('click')
-    await after(DURATIONS.settle)
+    await flushPromises()
     expect(openIn(widget)).toBe(false)
   })
 })

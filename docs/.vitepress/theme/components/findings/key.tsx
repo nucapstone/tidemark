@@ -100,18 +100,17 @@ export function keyOf(filter: Keyed, port: VNode): VNode {
   const rest = (on: boolean) => (): void => { hot.value = on }
   return (
     <div
-      class={['fixed right-16 bottom-16', moving.value ? MOVE : '']}
+      class={['fixed right-16 bottom-16', moving.value ? MOVE : '', open.value ? 'opacity-0' : 'opacity-100']}
       data-filter='key'
       inert={open.value}
       style={{
         maxWidth  : 'calc(100vw - var(--tm-space-32))',
-        opacity   : open.value ? 0 : 1,
         transform : open.value ? 'translateY(12px)' : 'none',
         zIndex    : 'var(--vp-z-index-local-nav)'
       }}
     >
       <button
-        aria-label={`${name}, ${found.passNamed(trace)}; change the gauge or pass`}
+        aria-label={`${name}, ${found.dayOf(trace)}, Filter: change the gauge or pass, now ${found.passNamed(trace)}`}
         ref={key}
         class={
             'relative flex max-w-full cursor-pointer overflow-hidden rounded-16 border border-rule '
@@ -129,8 +128,10 @@ export function keyOf(filter: Keyed, port: VNode): VNode {
           {port}
           <span class='grid min-w-0 gap-2' style={{ width: `${wholeWidth(name)}px` }}>
             <span class='truncate font-title text-16 leading-20 text-ink'>{name}</span>
+            {' '}
             <span class='caps leading-16 text-quiet tabular-nums'>{found.dayOf(trace)}</span>
           </span>
+          {' '}
           {wordOf(lit)}
         </span>
       </button>

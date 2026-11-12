@@ -1,8 +1,8 @@
 import { WORDS, usePinned }           from '@tidemark/kit/chrome'
-import { DURATIONS }                  from '@tidemark/kit/drawing'
 import { onKeyStroke, useWindowSize } from '@vueuse/core'
-import { type VNode, computed, defineComponent, onMounted, ref, watch } from 'vue'
+import { type VNode, computed, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
 
+import { declared }               from '../../../lib/shared/identity/declared.ts'
 import { whole }                  from './directives.ts'
 import { FADE, MOVE }             from './figure.tsx'
 import { keyOf, usePort }         from './key.tsx'
@@ -28,14 +28,14 @@ const INNER = 7 * 50 + GAPS
 
 /**
  * Finds the sheet's padding for a window `width` wide: the one nearest
- * 16 px, between 10 and 24 px, that leaves seven whole columns and their
+ * 16 px, between 10 and 22 px, that leaves seven whole columns and their
  * gaps between it, so the padding and the columns share one pixel grid.
  */
 function padOf(width: number): number {
   let [best, off] = [PAD, Infinity]
   for (
     let columns = Math.floor((width - GAPS) / 7);
-    columns > 0 && (width - GAPS - 7 * columns) / 2 <= 24;
+    columns > 0 && (width - GAPS - 7 * columns) / 2 <= 22;
     columns--
   ) {
     const room = width - GAPS - 7 * columns
@@ -44,6 +44,13 @@ function padOf(width: number): number {
   }
   return best
 }
+
+/**
+ * Writes a padding of `sides` px, in the order CSS reads a padding's sides,
+ * each from the site's declared spacing, which holds every whole pixel
+ * `padOf` gives and each side worked from it.
+ */
+const spaced = (...sides: number[]): string => sides.map(side => declared(`space-${side}`)).join(' ')
 
 /**
  * Draws the close's cross, 12 px square.
@@ -65,8 +72,8 @@ const reset = (): void => { if (!HOMED.value) home() }
  * past its first render, whether a pointer or the focus rests on its key,
  * the card and the key, the room the bars take, and the card's padding and
  * inner width for the window. Escape shuts it, and the focus moves to the
- * card once it has opened and back to the key once it has shut, each after
- * the settle.
+ * card once it has opened and back to the key once it has shut, each once
+ * every motion of the card has ended.
  */
 function useFilter() {
   const open   = ref(false)
@@ -83,19 +90,19 @@ function useFilter() {
   const shut   = (): void => { open.value = false }
   onMounted(() => { moving.value = true })
   onKeyStroke('Escape', () => { if (open.value) shut() })
-  let moved = 0
-  watch(open, opened => {
-    window.clearTimeout(moved)
+  watch(open, async opened => {
     if (opened) hidden.value = false
-    moved = window.setTimeout(() => {
-      const held = document.activeElement
-      if (opened && !column.value?.contains(held)) column.value?.focus({ preventScroll: true })
-      if (opened) return
-      if (!held || held === document.body || column.value?.contains(held) || key.value?.contains(held)) {
-        key.value?.focus({ preventScroll: true })
-      }
-      hidden.value = true
-    }, opened ? DURATIONS.settle : Math.max(DURATIONS.settle - 50, 0))
+    await nextTick()
+    // A focus move costs WebKit a long frame, so the focus waits for every motion of the card to end.
+    await Promise.allSettled(column.value?.getAnimations().map(motion => motion.finished) ?? [])
+    if (open.value !== opened) return
+    const held = document.activeElement
+    if (opened && !column.value?.contains(held)) column.value?.focus({ preventScroll: true })
+    if (opened) return
+    if (!held || held === document.body || column.value?.contains(held) || key.value?.contains(held)) {
+      key.value?.focus({ preventScroll: true })
+    }
+    hidden.value = true
   })
   return { below, column, hidden, homed: HOMED, hot, inner, key, moving, narrow, open, pad, shut }
 }
@@ -110,7 +117,7 @@ type Filter = ReturnType<typeof useFilter> & { family: Family }
  */
 const headOf = ({ pad, shut }: Filter): VNode => (
   <div class='flex items-center justify-between gap-8 border-b border-rule'
-    style={{ padding: `${pad.value}px ${pad.value}px 12px` }}>
+    style={{ padding: spaced(pad.value, pad.value, 12) }}>
     {whole(<h2 class='m-0 border-0 p-0 font-title text-21 leading-28 text-ink'>Filters</h2>)}
     <button aria-label='Close the filters'
       class='tm-button tm-button-compact grid size-28 shrink-0 place-items-center p-0' type='button'
@@ -126,7 +133,7 @@ const headOf = ({ pad, shut }: Filter): VNode => (
  */
 const bodyOf = ({ family, inner, pad }: Filter, aside: { aside: () => VNode }): VNode => (
   <div class='min-h-0 flex-1 overflow-y-auto overscroll-contain'
-    style={{ padding: `12px ${pad.value}px ${pad.value}px` }}>
+    style={{ padding: spaced(12, pad.value, pad.value) }}>
     <div class='grid gap-12'>
       <section aria-label='Gauge' class='relative'>
         <GaugePicker picked={STATION.value} width={inner.value}
@@ -155,7 +162,7 @@ const bodyOf = ({ family, inner, pad }: Filter, aside: { aside: () => VNode }): 
  */
 const footOf = ({ homed, pad }: Filter): VNode => (
   <div class='flex items-center border-t border-rule'
-    style={{ padding: `${pad.value - 8}px ${pad.value}px ${pad.value - 4}px` }}>
+    style={{ padding: spaced(pad.value - 8, pad.value, pad.value - 4) }}>
     {whole(
       <button
         aria-disabled={homed.value}
@@ -192,10 +199,9 @@ const placeOf = (
       }
     }
   : {
-      class : 'right-16 bottom-16 origin-bottom-right rounded-16 border',
+      class : `right-16 bottom-16 origin-bottom-right rounded-16 border ${open.value ? 'opacity-100' : 'opacity-0'}`,
       style : {
         maxHeight : `calc(100dvh - ${below.value + 32}px)`,
-        opacity   : open.value ? 1 : 0,
         transform : open.value ? 'none' : 'scale(0.12)',
         width     : `${INNER + 2 * PAD + 2}px`
       }
@@ -211,11 +217,10 @@ function overlayOf(filter: Filter, aside: { aside: () => VNode }): VNode[] {
   return [
     <div
       aria-hidden='true'
-      class={['fixed inset-0', moving.value ? FADE : '', open.value ? '' : 'pointer-events-none']}
+      class={['fixed inset-0', moving.value ? FADE : '', open.value ? 'opacity-100' : 'pointer-events-none opacity-0']}
       data-filter='backdrop'
       style={{
         background : 'var(--vp-backdrop-bg-color)',
-        opacity    : open.value ? 1 : 0,
         zIndex     : 'var(--vp-z-index-backdrop)'
       }}
       onClick={shut}

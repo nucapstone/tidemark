@@ -63,7 +63,7 @@ const groupChip = (
     <span
       aria-hidden='true'
       class={[
-        'inline-block size-8 rounded-full duration-hover motion-safe:transition-opacity',
+        'inline-block size-8 rounded-pill duration-hover motion-safe:transition-opacity',
         marks.HUES[hue].spot,
         on ? 'opacity-100' : 'opacity-30'
       ]}

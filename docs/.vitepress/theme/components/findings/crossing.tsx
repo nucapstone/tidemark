@@ -134,14 +134,18 @@ function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: 
   const above = away >= 0
   const on    = trace.station === reach.shown.value
   const past  = Math.abs(away) > REACH ? (above ? '› ' : '‹ ') : ''
+  const name  = found.namedOf(trace.station)
+  const shown = cut(name, names)
+  // The label opens on the words the bar draws, then names a cut gauge in full.
+  const label = `${shown}, ${signed(away)} from usual${shown === name ? '' : `, ${name}`}`
   return (
-    <g aria-label={`${found.namedOf(trace.station)}, ${signed(away)} from usual`}
+    <g aria-label={label}
       class={['cursor-pointer', drawn.MOVE]} data-part='bar' key={trace.station} role='button'
       style={{ transform: drawn.at(0, y) }} onClick={() => { family.station.value = trace.station }}
       onPointerenter={() => { reach.hold(trace.station) }} onPointerleave={reach.release}>
       <rect class={on ? 'veil-ink/6' : 'fill-transparent'} height={ROW - 2} width={width} />
       <text class={['fill-ink text-13', on ? 'font-600' : '']} x={0} y={18}>
-        {cut(found.namedOf(trace.station), names)}
+        {shown}
       </text>
       <rect class={[HUES[hueOf(away)].dot, drawn.MOVE]} height={12}
         style={{ transform: `translateX(${svg.fmt(Math.min(end, zero))}px)` }}

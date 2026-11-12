@@ -1,9 +1,10 @@
 import { everyValue }                              from '@tidemark/kit/chrome'
-import { lerp }                                    from '@tidemark/kit/drawing'
+import { PAUSES, lerp }                             from '@tidemark/kit/drawing'
 import { useSettled }                              from '@tidemark/kit/motion'
 import { type VNode, Transition, defineComponent } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
+import { declared }    from '../../../lib/shared/identity/declared.ts'
 import { LOOK }        from '../../shared/drawn.tsx'
 import type { Family } from './page.ts'
 
@@ -50,6 +51,13 @@ export const at = (x: number, y: number, scale = 1): string =>
   `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)${scale === 1 ? '' : ` scale(${scale.toFixed(3)})`}`
 
 /**
+ * Writes a wait of `delay` ms as a count of the site's step pause, so the
+ * wait reads from a declared value.
+ */
+export const paused = (delay: number): string =>
+  delay === 0 ? '0ms' : `calc(${delay / PAUSES.step} * ${declared('pause-step')})`
+
+/**
  * Holds a slot at least `wide` characters across, so a value changing in it
  * never shifts the words beside it.
  */
@@ -77,7 +85,7 @@ export const Swap = defineComponent({
   setup(props, { attrs }) {
     const fade = { ...FADED, leaveActiveClass: `${FADE} col-start-1 row-start-1` }
     return () => {
-      const style = { transitionDelay: `${props.delay}ms` }
+      const style = { transitionDelay: paused(props.delay) }
       return props.svg
         ? (
           <Transition {...fade}>
@@ -159,7 +167,7 @@ export const head = (family: Family, shown: VNode): VNode =>
 export const cardOf = (name: string, value: string, body: VNode, foot: VNode | null = null): VNode => (
   <section class={[LOOK.chart(), 'grid content-start gap-10 px-14 pt-12 pb-12']}>
     <div class='flex items-baseline justify-between gap-12'>
-      <h4 class='m-0 caps text-quiet'>{name}</h4>
+      <h3 class='m-0 caps text-quiet'>{name}</h3>
       <Swap class='justify-items-end font-numerals text-13 text-ink uppercase' text={value} />
     </div>
     {body}

@@ -3,7 +3,8 @@ import { geoBounds, geoCircle } from 'd3-geo'
 import { describe, expect, it } from 'vitest'
 
 import { SHORE, lonLat }                     from '../../../lib/shared/gauges/map/coast.ts'
-import { alongOf, footOf, ringPlate, runOn } from '../../../lib/shared/schedule/ring.ts'
+import { alongOf, footOf }                   from '../../../lib/shared/schedule/passes.ts'
+import { ringPlate, runOn }                  from '../../../lib/shared/schedule/ring.ts'
 import { SCHEDULE }                          from '../../../lib/shared/schedule/schemas.ts'
 import * as schedule                         from '../../../lib/shared/schedule/schedule.ts'
 

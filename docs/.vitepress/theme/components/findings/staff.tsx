@@ -17,8 +17,8 @@ const ruleOf = (lo: number, hi: number, ys: Geometry['ys']): VNode[] =>
     <g>
       {value % 20 === 0
         ? (
-          <rect class='fill-ink' height={svg.fmt(Math.max(1, ys(value) - ys(value + 10)) * 0.5)}
-            opacity={0.75} width={8} x={BOARD.left + 3} y={svg.fmt(ys(value + 5))} />
+          <rect class='fill-ink opacity-75' height={svg.fmt(Math.max(1, ys(value) - ys(value + 10)) * 0.5)}
+            width={8} x={BOARD.left + 3} y={svg.fmt(ys(value + 5))} />
         )
         : null}
       <path class='pen-grid stroke-1'
@@ -54,11 +54,11 @@ function staffOf({ gauge, hi, lo, loupe, one, window, ys }: Geometry, clip: stri
     <path class={['pen-celadon-shown stroke-2', MOVE]} d={svg.level(0, BOARD.left - 3, BOARD.right + 3)}
       style={placed(at(0, ys(gauge)), PHASE.staff)} />,
     ...one.passes.map(each => (
-      <path class='pen-celadon-shown stroke-1' d={`M${RUG},${svg.fmt(ys(each.level))} h7`} opacity={0.55} />
+      <path class='pen-celadon-shown stroke-1 opacity-55' d={`M${RUG},${svg.fmt(ys(each.level))} h7`} />
     )),
-    <path class={['pen-ink stroke-1', MOVE]} d='M0,0 L1,1' opacity={0.35}
+    <path class={['pen-ink stroke-1 opacity-35', MOVE]} d='M0,0 L1,1'
       style={placed(reach(window.top, TOP), PHASE.staff)} vector-effect='non-scaling-stroke' />,
-    <path class={['pen-ink stroke-1', MOVE]} d='M0,0 L1,1' opacity={0.35}
+    <path class={['pen-ink stroke-1 opacity-35', MOVE]} d='M0,0 L1,1'
       style={placed(reach(window.bottom, BOTTOM), PHASE.staff)} vector-effect='non-scaling-stroke' />,
     <rect
       class={['fill-none stroke-ink stroke-1.5', MOVE]}
@@ -113,8 +113,8 @@ function loupeOf(g: Geometry, clip: string): VNode[] {
           width={loupe.right - loupe.left} x={loupe.left} y={-1} />
         <path class='pen-apricot-shown stroke-2' d={svg.level(0, loupe.left, loupe.right)} />
       </g>
-      <path class={['pen-ink stroke-1 dash-guide', MOVE]} d={svg.level(0, loupe.left, loupe.right)}
-        opacity={0.7} style={placed(at(0, clamped(gauge + g.one.usual)), lens)} />
+      <path class={['pen-ink stroke-1 dash-guide opacity-70', MOVE]} d={svg.level(0, loupe.left, loupe.right)}
+        style={placed(at(0, clamped(gauge + g.one.usual)), lens)} />
       <path class={['pen-ink stroke-1.5', MOVE]} d='M-5,0 H5' style={placed(at(bracket, yl(swot)), after)} />
       <path class={['pen-ink stroke-1.5', MOVE]} d='M-5,0 H5' style={placed(at(bracket, yl(gauge)), after)} />
       <path class={['pen-ink stroke-1.5', MOVE]} d='M0,0 V1'
@@ -178,7 +178,7 @@ export const StaffLoupe = defineComponent({
           {staffOf(g, clip)}
           {loupeOf(g, clip)}
           <text class='caps fill-quiet' x={BOARD.left - 2} y={TALL - 4}>Tide</text>
-          <path class='pen-ink stroke-1 dash-guide' d={`M${loupe.left + 2},${TALL - 8} h18`} opacity={0.7} />
+          <path class='pen-ink stroke-1 dash-guide opacity-70' d={`M${loupe.left + 2},${TALL - 8} h18`} />
           <Swap class='caps fill-quiet tabular-nums' delay={PHASE.loupe} svg
             text={`Usual ${signed(g.one.usual)}`} x={loupe.left + 26} y={TALL - 4} />
           <Swap anchor='end' class='caps fill-quiet' delay={PHASE.loupe} svg

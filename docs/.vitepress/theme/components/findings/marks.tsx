@@ -183,8 +183,8 @@ export function markOf(
   const on = found.keyOf(trace) === pass.value
   return (
     <g aria-label={`${found.passNamed(trace)}, ${centimeters(trace.residual, { signed: true })}`}
-      class={['cursor-pointer', figured.MOVE]}
-      style={{ opacity: kept ? 1 : 0.12, pointerEvents: kept ? 'auto' : 'none', transform: figured.at(x, y) }}
+      class={['cursor-pointer', figured.MOVE, kept ? 'opacity-100' : 'pointer-events-none opacity-12']}
+      role='button' style={{ transform: figured.at(x, y) }}
       onClick={() => { pass.value = found.keyOf(trace) }}>
       <circle class='fill-transparent' r={5} />
       {look === 'ring'

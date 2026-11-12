@@ -64,10 +64,10 @@ export function spanStrip(
   return (
     <svg aria-label={label} class='block h-auto w-full cursor-pointer select-none' role='group'
       viewBox={`0 0 ${width} 40`} onPointerdown={press}>
-      <path class='pen-ink stroke-1' d={`M${left},22 H${right}`} opacity={0.3} />
+      <path class='pen-ink stroke-1 opacity-30' d={`M${left},22 H${right}`} />
       {times.map((time, place) => (
-        <path class={[marks.HUES[marks.flownOf(passes[place]!)].line, 'stroke-1']}
-          d={`M${fmt(x(time))},14 V22`} opacity={0.7} />
+        <path class={[marks.HUES[marks.flownOf(passes[place]!)].line, 'stroke-1 opacity-70']}
+          d={`M${fmt(x(time))},14 V22`} />
       ))}
       <rect class={['veil-ink/6 stroke-ink stroke-1.25', MOVE]} height={22} rx={3}
         style={{ transform: at(start - 2, 4) }} width={fmt(Math.max(6, end - start + 4))} />

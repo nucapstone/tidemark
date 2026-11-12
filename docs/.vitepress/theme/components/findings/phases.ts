@@ -1,4 +1,4 @@
-import { at } from './figure.tsx'
+import { at, paused } from './figure.tsx'
 
 /**
  * When each part of the figure of one pass sets off after a new pass is
@@ -12,7 +12,7 @@ export const PHASE = { lens1: 300, lens2: 400, lens3: 520, loupe: 200, staff: 10
  * Sets a mark at `transform`, setting off `delay` ms after a change.
  */
 export const placed = (transform: string, delay: number): Record<string, string> =>
-  ({ transform, transitionDelay: `${delay}ms` })
+  ({ transform, transitionDelay: paused(delay) })
 
 /**
  * Stretches a unit mark from `(x, y)` by `across` and `down`, which a stroke

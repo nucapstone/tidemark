@@ -1,11 +1,11 @@
 import * as svg                       from '@tidemark/kit/drawing'
 import { bisectRight, cumsum, pairs } from 'd3-array'
 
-import { alongOf }           from '../../schedule/ring.ts'
-import * as schedule         from '../../schedule/schedule.ts'
-import type { Flight }       from '../cycle/flight.ts'
-import type { Plate, Shown } from '../cycle/plate.ts'
-import type { Front }        from '../cycle/schemas.ts'
+import { HALVES, PASSES, alongOf } from '../../schedule/passes.ts'
+import type { Place }              from '../../schedule/schedule.ts'
+import type { Flight }             from '../cycle/flight.ts'
+import type { Plate, Shown }       from '../cycle/plate.ts'
+import type { Front }              from '../cycle/schemas.ts'
 
 /**
  * A line across a half swath, from its inner edge to its outer edge.
@@ -55,15 +55,15 @@ export class Ground {
   readonly halves   : readonly Half[]
   readonly track    : readonly svg.Point[]
 
-  readonly #feet  = new Map<schedule.Place, number>()
+  readonly #feet  = new Map<Place, number>()
   readonly #plate : Plate
   #shown?         : Shown & { span: Span }
 
   constructor(flight: Flight, plate: Plate) {
     const project = (points: readonly svg.Point[]): svg.Point[] => points.map(point => plate.project(point))
-    this.track    = project(schedule.PASSES.get(flight.number)!.track)
+    this.track    = project(PASSES.get(flight.number)!.track)
     this.along    = [0, ...cumsum(pairs(this.track, svg.distance))]
-    this.halves   = schedule.HALVES.get(flight.number)!.map(outline => ({
+    this.halves   = HALVES.get(flight.number)!.map(outline => ({
       inner : project(outline.slice(0, this.track.length)),
       outer : project(outline.slice(this.track.length).toReversed())
     }))
@@ -104,7 +104,7 @@ export class Ground {
    * the line of the swath crossing it meets the track, measured once for each
    * place.
    */
-  foot(place: schedule.Place): number {
+  foot(place: Place): number {
     const known = this.#feet.get(place)
     if (known !== undefined) return known
     const foot = alongOf(this.#plate.at(place), this.track)

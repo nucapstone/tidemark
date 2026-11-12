@@ -28,10 +28,11 @@ function leaderOf(spot: Spot, box: Box, picked: boolean, aside = false): VNode |
     <path
       class={[
         'pointer-events-none pen-ink stroke-1',
-        'motion-safe:transition-opacity duration-hover ease-glide'
+        'motion-safe:transition-opacity duration-hover ease-glide',
+        aside ? 'opacity-0' : picked ? 'opacity-70' : 'opacity-45'
       ]}
       d={`M${fmt(spot.x + ux * 11)},${fmt(spot.y + uy * 11)} L${fmt(x)},${fmt(y)}`}
-      key={`${picked ? 'pin' : 'ghost'}-${spot.station}`} opacity={aside ? 0 : picked ? 0.7 : 0.45}
+      key={`${picked ? 'pin' : 'ghost'}-${spot.station}`}
       style={{ transitionDelay: picked && !aside ? '0ms' : 'var(--tm-pause-link)' }} />,
     [[vFaded, picked]]
   )
@@ -49,14 +50,14 @@ const nameOf = (spot: Spot, box: Box, picked: boolean, aside = false): VNode => 
     class={[
       'pointer-events-none absolute grid gap-1 rounded-6 border bg-raised px-8 py-4 shadow-lift '
     + 'motion-safe:transition-opacity duration-hover ease-glide',
-      picked ? 'border-ink' : 'border-rule'
+      picked ? 'border-ink' : 'border-rule',
+      aside ? 'opacity-0' : ''
     ]}
     data-name={picked ? 'pin' : 'ghost'}
     key={`${picked ? 'pin' : 'ghost'}-${spot.station}`}
     style={{
       left            : `${box.from}px`,
       maxWidth        : `${box.wide}px`,
-      opacity         : aside ? 0 : undefined,
       top             : `${box.top}px`,
       transitionDelay : picked && !aside ? '0ms' : 'var(--tm-pause-link)'
     }}
@@ -77,8 +78,8 @@ const markOf = (spot: Spot, lit: boolean): VNode => (
     {spot.x === spot.true[0] && spot.y === spot.true[1]
       ? null
       : (
-        <path class='pen-ink stroke-1'
-          d={`M${fmt(spot.true[0])},${fmt(spot.true[1])} L${fmt(spot.x)},${fmt(spot.y)}`} opacity={0.45} />
+        <path class='pen-ink stroke-1 opacity-45'
+          d={`M${fmt(spot.true[0])},${fmt(spot.true[1])} L${fmt(spot.x)},${fmt(spot.y)}`} />
       )}
     <g style={{ transform: at(spot.x, spot.y) }}>
       <circle
