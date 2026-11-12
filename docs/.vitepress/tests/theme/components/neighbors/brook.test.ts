@@ -89,6 +89,15 @@ describe('the band each pass of the brook takes', () => {
     expect(Math.min(...bands.map(([from, to]) => to - from))).toBeGreaterThan(0)
     expect(bands.slice(1).every(([from], at) => from >= bands[at]![1])).toBe(true)
   })
+
+  test('names the day and the residual of the pass a press holds in a phone’s column, in words short enough to fit', async () => {
+    const resize = resizing()
+    const widget = mount(BrookAgainstHarbor)
+    await resize(342)
+    const { trace } = crossedAt(HOURLY)[0]!
+    await widget.findAll('[data-part=pass]')[0]!.trigger('click')
+    expect(widget.text()).toContain(`${trace.time.slice(0, 10)} · SWOT less gauge`)
+  })
 })
 
 describe('the brook in a narrow column', () => {

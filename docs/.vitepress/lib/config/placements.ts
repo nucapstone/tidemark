@@ -54,8 +54,10 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('findings', 'offsets')]: [
+    { after: 'Offsets and Spreads',        draw: 'filter'    },
     { after: 'Every Gauge’s Offset',       draw: 'residuals' },
     { after: 'One Gauge, Pass by Pass',    draw: 'traced'    },
+    { after: 'From Ellipsoid to Residual', draw: 'telescope' },
     { after: 'One Pass Across the Gauges', draw: 'crossing'  },
     { after: 'The Spread of the Errors',   draw: 'spreads'   }
   ],
