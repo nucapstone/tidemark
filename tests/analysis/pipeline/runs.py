@@ -31,7 +31,7 @@ from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import Half
 
 # The measured tables, which the recorded run's two passes leave without a row
-UNMEASURED = {"departures", "spreads"}
+UNMEASURED = {"departures", "jumps", "spreads"}
 UNPAIRED   = {"hourly"}
 
 
