@@ -33,6 +33,15 @@ describe('slide 6’s reductions', () => {
     expect(states()[1]!.red).toBe(NARRATED.reductionOf({ ...NARRATED.defaults, coast: 0 }))
   })
 
+  it('narrows from its third beat on at the coast distance `tidemark run` takes by default', () => {
+    for (const state of states().slice(2)) {
+      expect(state.step.coast).toBe(NARRATED.defaults.coast)
+    }
+  })
+
+})
+
+describe('slide 6’s narrated figures', () => {
   it('draws pass 520 of cycle 11 at Bar Harbor, measured on 4 March 2024', () => {
     expect(NARRATED.pass).toMatchObject({ cycle: 11, day: '2024-03-04', gauge: 'Bar Harbor', number: 520 })
   })
@@ -40,16 +49,16 @@ describe('slide 6’s reductions', () => {
   it.each([
     { beat: 0, count: 3228, held: 'within', what: 'within 10 km' },
     { beat: 1, count: 882, held: 'within', what: 'within 5 km' },
-    { beat: 2, count: 661, held: 'usable', what: 'usable a kilometer off the coast' },
-    { beat: 4, count: 636, held: 'kept', what: 'kept once clipped at two spreads' }
+    { beat: 2, count: 748, held: 'usable', what: 'usable out to sea of the coastline' },
+    { beat: 4, count: 704, held: 'kept', what: 'kept once clipped at two spreads' }
   ] as const)('counts on beat $beat the $count samples $what the talk narrates', ({ beat, count, held }) => {
     expect(states()[beat]![held].size).toBe(count)
   })
 
   it.each([
-    { name: 'bootstrap', written: '0.73 cm' },
-    { name: 'analytic', written: '0.50 cm' },
-    { name: 'swot', written: '0.15 cm' }
+    { name: 'bootstrap', written: '0.61 cm' },
+    { name: 'analytic', written: '0.47 cm' },
+    { name: 'swot', written: '0.14 cm' }
   ] as const)('states the $name uncertainty the talk narrates, $written', ({ name, written }) => {
     expect(pass.centimeters(states().at(-1)!.red[name])).toBe(written)
   })
