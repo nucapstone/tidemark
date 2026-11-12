@@ -429,7 +429,7 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
                 "between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests",
                 "show the same step, a median residual of \N{MINUS SIGN}84.2 cm "
                 "over the 20 passes",
-                "\N{MINUS SIGN}43.7 cm over the 53 after it",
+                "\N{MINUS SIGN}43.6 cm over the 54 after it",
                 "standard deviation of 4.5 and 6.7 cm",
                 "the step makes up most of its standard deviation."
             ],
@@ -536,7 +536,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "when its level rose by 160.7 cm.",
+            "when its level rose by 160.6 cm.",
             id = "rose"
         ),
         param(
