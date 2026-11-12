@@ -478,15 +478,19 @@ class Comparison(Tables):
     def outlined() -> str:
         """
         Writes the paragraph the comparison method closes its statistics
-        on, pointing to the statistics page and stating how far below zero a
-        target's bias sits for the page to trace it.
+        on, pointing to the statistics page and stating how far below zero
+        a target's bias sits for the page to trace it and how close its
+        neighbor's level sits for the neighbor to account for it.
         """
         return (
             "[Statistics and Biases](../findings/statistics.md) sets out each "
             "gauge's statistics as the `residuals` table holds them, the anchors "
             f"apart from the targets, and traces each target whose bias sits {FAR} "
             "to the gauge's own published level where a neighboring gauge "
-            "accounts for it. Rebuild the table with [`mise run data:compare`]"
+            "accounts for it, meaning on each side of the gauge's record its level "
+            "less the neighbor's lies within the largest anchor RMSD of its median "
+            "residual with the sign turned. Rebuild the table with "
+            "[`mise run data:compare`]"
             "(../reproduce/tasks.md#data), and that page's tables follow it "
             "through `mise run docs:render`."
         )

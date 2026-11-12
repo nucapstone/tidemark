@@ -339,15 +339,24 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
     assert document["hours"][BROOK]["level"][0] == round(first["level_navd88"] * 100, 1)
 
 
-def test_the_outlined_paragraph_states_the_far_threshold():
+@mark.parametrize(
+    "stated",
+    [
+        param(
+            "whose bias sits further below zero than the RMSD at any anchor to ",
+            id = "far"
+        ),
+        param("lies within the largest anchor RMSD of its median residual", id="traced")
+    ]
+)
+def test_the_outlined_paragraph_states_each_threshold(stated: str):
     """
     Asserts that the paragraph the comparison method closes its statistics
     on states how far below zero a target's bias sits for the statistics
-    page to trace it.
+    page to trace it, and how close a neighbor's level sits for the neighbor
+    to account for it.
     """
-    assert "whose bias sits further below zero than the RMSD at any anchor to " in (
-        Comparison.outlined()
-    )
+    assert stated in Comparison.outlined()
 
 
 def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):

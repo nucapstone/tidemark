@@ -37,7 +37,7 @@ Every statistic reads only the passes a **robust screen** keeps at each gauge. T
 
 <!-- tidemark-comparison-outlined -->
 
-[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits further below zero than the RMSD at any anchor to the gauge's own published level where a neighboring gauge accounts for it. Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), and that page's tables follow it through `mise run docs:render`.
+[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits further below zero than the RMSD at any anchor to the gauge's own published level where a neighboring gauge accounts for it, meaning on each side of the gauge's record its level less the neighbor's lies within the largest anchor RMSD of its median residual with the sign turned. Rebuild the table with [`mise run data:compare`](../reproduce/tasks.md#data), and that page's tables follow it through `mise run docs:render`.
 
 <!-- /tidemark-comparison-outlined -->
 
