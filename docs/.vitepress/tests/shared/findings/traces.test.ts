@@ -98,6 +98,10 @@ describe('the words the figures set', () => {
       .toStrictEqual(GAUGES.map(gauge => gauge.label))
   })
 
+  it('names a station the residuals hold no gauge for by the station itself', () => {
+    expect(found.namedOf('NWLON_0000000')).toBe('NWLON_0000000')
+  })
+
   it('names a pass by its day, its cycle and pass, and its heading, '
    + 'and keys it by its cycle and pass', () => {
     const trace = found.TRACES[0]!
