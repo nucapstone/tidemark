@@ -19,6 +19,8 @@ from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
+from tidemark.sources.gauges.series       import ErddapSeries
+from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schemas        import Subset
@@ -70,16 +72,19 @@ def moved(
     )
 
 
-def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
+@mark.usefixtures("data")
+def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_names(
     monkeypatch: MonkeyPatch
 ):
     """
     Asserts that `Comparison.computed` handed a record brings the samples
-    table up to date and hands the steps reading `samples` and `tracks` the
-    parts the record names under `compare` alone.
+    table up to date and hands the steps reading `samples`, `tracks`, and
+    `series` the parts and the series the record names under `compare`
+    alone.
     """
-    handed = []
-    table  = SimpleNamespace(
+    bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
+    handed  = []
+    table   = SimpleNamespace(
         fetches  = ["expert"],
         narrowed = lambda names: ("samples", names),
         update   = lambda cores: None
@@ -98,13 +103,15 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
         SimpleNamespace(
             among   = lambda command, fetch: [f"{command} track"],
             compare = {"l2/expert": None},
-            names   = lambda command, fetches: {f"{command} {fetches[0]}"}
+            names   = lambda command, fetches: {f"{command} {fetches[0]}"},
+            series  = lambda command: [bounded] if command == "compare" else []
         )
     )
 
     assert handed == [
         {
             "samples" : ("samples", {"compare expert"}),
+            "series"  : [Snapshot.of(bounded)],
             "tracks"  : ("tracks", ["compare track"])
         }
     ]

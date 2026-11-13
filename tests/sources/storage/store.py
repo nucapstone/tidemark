@@ -2,12 +2,14 @@
 Pins the `data/` layout and the manifest contract, covering where each
 source's directory resolves from any working directory, when `prepare`
 empties a fetched directory, which request values it refuses, what a
-snapshot of a directory lists, and what `clean` leaves in place.
+snapshot of a directory lists, which readings pin alike, and what `clean`
+leaves in place.
 """
 
 from datetime      import UTC, date, datetime
 from hashlib       import sha256
 from pathlib       import Path
+from polars        import DataFrame, LazyFrame, concat
 from pydantic      import BaseModel, ValidationError
 from pydantic_core import from_json
 from pytest        import Config, MonkeyPatch, TempPathFactory, mark, param, raises
@@ -15,8 +17,8 @@ from types         import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import Box, Span
 from tidemark.sources.storage          import store
-from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Snapshot
-from tidemark.sources.storage.store    import Source, Store
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Pinned, Replacement, Replacements, Request
+from tidemark.sources.storage.store    import Snapshot, Source, Store
 
 # `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
 # one revising an earlier range of the series.
@@ -509,17 +511,17 @@ def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
     }
 
 
-def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Path):
+def test_readings_pin_through_the_newest_and_none_pins_nothing():
     """
-    Asserts that recording replacements the file already holds rewrites
-    nothing, so the file keeps the bytes it was written with.
+    Asserts that a pin runs through the instant of the newest reading, and
+    that a series holding none pins nothing.
     """
-    Replacements.record(tmp_path, [MEAN_MAY, TALLY_JUNE])
-    written = Store.revisions(tmp_path).read_bytes()
-    Store.revisions(tmp_path).write_bytes(written + b"\n")
-    Replacements.record(tmp_path, [TALLY_JUNE])
+    pinned = Pinned.read(READINGS.lazy())
 
-    assert Store.revisions(tmp_path).read_bytes() == written + b"\n"
+    assert (pinned and pinned.through, Pinned.read(READINGS.clear().lazy())) == (
+        datetime(2025, 6, 1, 2, tzinfo=UTC),
+        None
+    )
 
 
 @mark.parametrize(
@@ -550,13 +552,17 @@ def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
     assert Store.records(tmp_path) == [tmp_path / name for name in records]
 
 
-def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
+def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Path):
     """
-    Asserts that a store names the stakeholder's directory and the record of
-    each run as the directories `clean` leaves behind.
+    Asserts that recording replacements the file already holds rewrites
+    nothing, so the file keeps the bytes it was written with.
     """
-    assert data.provided == data.root / "provided"
-    assert data.runs     == data.root / "runs"
+    Replacements.record(tmp_path, [MEAN_MAY, TALLY_JUNE])
+    written = Store.revisions(tmp_path).read_bytes()
+    Store.revisions(tmp_path).write_bytes(written + b"\n")
+    Replacements.record(tmp_path, [TALLY_JUNE])
+
+    assert Store.revisions(tmp_path).read_bytes() == written + b"\n"
 
 
 @mark.parametrize(
@@ -604,3 +610,59 @@ def test_the_store_finds_the_folder_a_file_provider_syncs(
     monkeypatch.setattr(store, "run", listed)
 
     assert Store(root=root).synced == (found and tmp_path / found)
+
+
+READINGS = DataFrame(
+    {
+        "level" : [0.2, 0.3, None],
+        "time"  : [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(3)]
+    }
+)
+"""
+Three readings an hour apart, the last holding no level, which every case
+of `test_readings_pin_alike_wherever_they_hold_the_same_values` pins.
+"""
+
+
+@mark.parametrize(
+    "readings, same",
+    [
+        param(READINGS.lazy(), True, id="as-read"),
+        param(READINGS.reverse().lazy(), True, id="reordered"),
+        param(
+            concat([READINGS.tail(1), READINGS.head(2)], rechunk=False).lazy(),
+            True,
+            id = "split-across-files"
+        ),
+        param(
+            READINGS.with_columns(level=READINGS["level"] + 0.001).lazy(),
+            False,
+            id = "revised"
+        ),
+        param(READINGS.head(2).lazy(), False, id="removed"),
+        param(
+            concat([READINGS, READINGS.head(1)]).lazy(),
+            False,
+            id = "repeated"
+        )
+    ]
+)
+def test_readings_pin_alike_wherever_they_hold_the_same_values(
+    readings : LazyFrame,
+    same     : bool
+):
+    """
+    Asserts that two reads of the same readings pin alike whatever order and
+    however many files they come in, and that a reading revised, removed, or
+    repeated pins otherwise.
+    """
+    assert (Pinned.read(readings) == Pinned.read(READINGS.lazy())) is same
+
+
+def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
+    """
+    Asserts that a store names the stakeholder's directory and the record of
+    each run as the directories `clean` leaves behind.
+    """
+    assert data.provided == data.root / "provided"
+    assert data.runs     == data.root / "runs"

@@ -3,11 +3,12 @@ Resolves each source's directory under the repository's `data/` from any
 working directory, records in each fetched directory the `Request` that
 filled it beside the `Replacements` its fetches made once the source revised
 what the directory held, and reads the `Fingerprint` of what a fetch keeps
-there, which an analysis step reads the directory through as a `Snapshot`.
-A fetch whose request differs from the recorded one, the two compared
-as parsed JSON, empties the directory first. `tidemark clean`, which
-the `data:clean` task runs, removes everything under `data/` except the
-stakeholder's files and the record of each run.
+there, which an analysis step reads the directory through as a `Snapshot`,
+beside the `Pinned` readings of a series a table records it read. A fetch
+whose request differs from the recorded one, the two compared as parsed
+JSON, empties the directory first. `tidemark clean`, which the `data:clean`
+task runs, removes everything under `data/` except the stakeholder's files
+and the record of each run.
 """
 
 from abc                import abstractmethod
@@ -17,12 +18,12 @@ from contextlib         import contextmanager
 from datetime           import date
 from enum               import StrEnum, auto
 from functools          import cached_property
-from hashlib            import file_digest
+from hashlib            import file_digest, sha256
 from importlib.metadata import distribution
 from json               import dumps
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame
+from polars             import DataFrame, LazyFrame
 from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
 from shutil             import rmtree
@@ -416,8 +417,8 @@ class Fingerprint(
     """
     What one fetched directory holds, read from the files the record that
     fetched it names, which any two reads compare equal for exactly where
-    the directory's `manifest.json` reads the same and every other file
-    holds the same bytes.
+    the directory's `manifest.json` reads the same, every other file holds
+    the same bytes, and any `readings` pinned read the same.
     """
 
     digests: frozendict[str, str]
@@ -430,6 +431,13 @@ class Fingerprint(
     """
     The text of the directory's `manifest.json`, or none where no fetch has
     written one.
+    """
+
+    readings: Pinned | None = None
+    """
+    The readings of a gauge's series a table was built from, which a record
+    keeps in place of the digest of each file holding them, or none for a
+    directory read file by file.
     """
 
     @staticmethod
@@ -468,6 +476,48 @@ class Fingerprint(
             manifest = written.read_text(
                 encoding = "utf-8"
             ) if written.is_file() else None
+        )
+
+
+class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The readings of a series a table was built from, as the instant of the
+    newest beside the SHA-256 of every reading up to it, which a fetch that
+    only adds readings after that instant leaves as it stands, whichever
+    files hold them.
+    """
+
+    digest: str
+    """
+    The SHA-256 digest of the readings written as newline-delimited JSON,
+    ordered by every column in turn, in hexadecimal.
+    """
+
+    through: AwareDatetime
+    """
+    The `time` of the newest reading.
+    """
+
+    @classmethod
+    def read(cls, readings: LazyFrame) -> Self | None:
+        """
+        Reads the readings `readings` holds, each carrying its instant under
+        `time`.
+
+        Returns:
+            Their pin, or `None` where `readings` holds none.
+        """
+        frame = readings.collect()
+
+        if frame.is_empty():
+            return None
+
+        # JSON text holds the values alone, whereas Arrow IPC bytes vary with chunking.
+        written = frame.sort(frame.columns).write_ndjson()
+
+        return cls(
+            digest  = sha256(written.encode()).hexdigest(),
+            through = frame["time"].max()
         )
 
 
