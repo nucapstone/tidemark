@@ -16,6 +16,7 @@ from contextlib  import suppress
 from dataclasses import dataclass, field
 from datetime    import UTC, datetime, timedelta
 from functools   import cache, cached_property
+from itertools   import pairwise
 from json        import dumps
 from os          import environ
 from pathlib     import Path
@@ -43,14 +44,35 @@ def text(block: dict, key: str, missing: str = "") -> str:
 @dataclass(frozen=True, kw_only=True)
 class Arguments:
     """
-    The `tool_input` block a tool call carries, holding the fields the hooks
-    read off one call and nothing else the tool sends.
+    The `tool_input` block a tool call carries, holding the fields the
+    hooks read off one call and nothing else the tool sends, where `content`
+    holds the text a `Write` writes or the replacement an `Edit` makes, and
+    `replaced` the text that replacement takes the place of.
     """
 
     command  : str = ""
+    content  : str = ""
     notebook : str = ""
+    replaced : str = ""
     skill    : str = ""
     written  : str = ""
+
+    def edited(self, path: Path) -> str:
+        """
+        Reads each line the call writes in the file at `path` whole, as it
+        reads once an `Edit` replaces every occurrence of `replaced` there
+        with `content`, falling back to `content` alone for a `Write`, for a
+        file that cannot be read, and for one not holding `replaced`.
+        """
+        parts = []
+
+        with suppress(OSError, UnicodeError):
+            parts = path.read_text().split(self.replaced) if self.replaced else []
+
+        return "\n".join(
+            head.rpartition("\n")[2] + self.content + tail.partition("\n")[0]
+            for head, tail in pairwise(parts)
+        ) or self.content
 
     @classmethod
     def parsed(cls, block: dict) -> Self:
@@ -60,7 +82,9 @@ class Arguments:
         """
         return cls(
             command  = text(block, "command"),
+            content  = text(block, "content") or text(block, "new_string"),
             notebook = text(block, "notebook_path"),
+            replaced = text(block, "old_string"),
             skill    = text(block, "skill"),
             written  = text(block, "file_path")
         )
