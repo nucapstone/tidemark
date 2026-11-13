@@ -115,12 +115,16 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 ):
     """
     Asserts that a rebuild holding one gauge fewer reads as one line naming
-    the residuals table, and that the shipped comparison does not drift
-    from itself.
+    the residuals table, and that the shipped comparison drifts neither from
+    itself nor from a rebuild holding its rows in reverse order.
     """
     live = comparison.model_copy(update={"residuals": comparison.residuals.slice(1)})
+    reordered = comparison.model_copy(
+        update = {"residuals": comparison.residuals.reverse()}
+    )
 
     assert comparison.drift(comparison) == []
+    assert comparison.drift(reordered) == []
     assert [line.split()[0] for line in comparison.drift(live)] == ["residuals"]
 
 

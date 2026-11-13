@@ -4,11 +4,12 @@ its samples, what the document the site reads of each pass holds, and how
 the shipped example compares against a copy.
 """
 
+from collections.abc import Callable
 from common.granules import STARTED
 from common.samples  import kept, sample
 from pathlib         import Path
-from polars          import LazyFrame, col, int_range, when
-from pytest          import approx, mark
+from polars          import DataFrame, LazyFrame, col, int_range, when
+from pytest          import approx, mark, param
 from unittest.mock   import patch
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
@@ -249,16 +250,26 @@ def test_the_drawn_example_scans_only_the_samples_the_widget_places():
     )
 
 
-@mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
-def test_the_shipped_example_reports_each_way_a_copy_differs(dropped: int):
+@mark.parametrize(
+    ("copied", "drifts"),
+    [
+        param(lambda samples: samples, False, id="matching"),
+        param(lambda samples: samples.reverse(), False, id="reordered"),
+        param(lambda samples: samples.slice(1), True, id="drifted")
+    ]
+)
+def test_the_shipped_example_reports_each_way_a_copy_differs(
+    copied : Callable[[DataFrame], DataFrame],
+    drifts : bool
+):
     """
-    Asserts that the shipped example matches itself and that a copy holding
-    a sample fewer is named as differing.
+    Asserts that the shipped example matches itself and a copy holding its
+    samples in reverse order, and that a copy holding a sample fewer is
+    named as differing.
     """
     shipped = Example.shipped()
-    live    = Example(samples=shipped.samples.slice(dropped))
 
-    assert bool(shipped.drift(live)) == bool(dropped)
+    assert bool(shipped.drift(Example(samples=copied(shipped.samples)))) == drifts
 
 
 def test_the_shipped_example_names_how_many_samples_a_changed_copy_shares():

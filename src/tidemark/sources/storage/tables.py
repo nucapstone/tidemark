@@ -66,25 +66,22 @@ class Tables(BaseModel, extra="forbid"):
     def drift(self, live: Self) -> list[str]:
         """
         Compares these tables against `live` one table at a time, with these
-        tables as the shipped side of every line.
+        tables as the shipped side of every line, as `same_rows` compares
+        them.
 
         Returns:
             One line for each table the two read differently, naming how
-            many rows each holds and how many of them the two share, or
-            that they share every row in another row or column order, and an
+            many rows each holds and how many of them the two share, and an
             empty list where the two agree.
         """
         return [
             f"{table} holds {len(mine)} rows in the package and {len(theirs)} in a "
             f"rebuild, the two sharing {len(mine) - len(unmatched(mine, theirs))}"
-            if len(mine) != len(theirs) or not unmatched(mine, theirs).is_empty()
-            else f"{table} holds the same rows in the package and in a rebuild, in "
-            "another row or column order"
             for table, mine, theirs in (
                 (table, getattr(self, table), getattr(live, table))
                 for table in type(self).model_fields
             )
-            if not mine.equals(theirs)
+            if not same_rows(mine, theirs)
         ]
 
     @classmethod
@@ -144,6 +141,22 @@ class Tables(BaseModel, extra="forbid"):
         """
         for table in type(self).model_fields:
             getattr(self, table).write_parquet(self.destination(table))
+
+
+def same_rows(frame: DataFrame, other: DataFrame) -> bool:
+    """
+    Reads whether `frame` and `other` hold the same columns and the same
+    rows, each as many times, in any row or column order, by counting each
+    distinct row of either and separating out the counts the other does not
+    hold, which hashes every row once rather than sorting either frame.
+    """
+    return (
+        set(frame.columns) == set(other.columns)
+        and len(frame)     == len(other)
+        and unmatched(
+            *(rows.group_by(frame.columns).len("copies") for rows in (frame, other))
+        ).is_empty()
+    )
 
 
 def unmatched(frame: DataFrame, other: DataFrame) -> DataFrame:
