@@ -6,6 +6,12 @@ import sharp from 'sharp'
 const CHANNELS = 3
 
 /**
+ * How sharp reads a reel's sheet, with no cap on its pixels, a sheet of every
+ * frame standing past sharp's default cap of 16383 by 16383.
+ */
+export const UNCAPPED = { limitInputPixels: false } as const
+
+/**
  * A reel's frames standing one beneath another as one sheet of raw pixels, each
  * frame `down` rows of `width` pixels, every pixel a color of one palette the
  * whole loop shares, so a pixel changes between two frames only where its drawn
@@ -31,7 +37,7 @@ export class Toned {
     const sheet             = await sharp([...pngs], { join: { across: 1 } })
       .png({ dither: 0, effort: 10, palette: true })
       .toBuffer()
-    const pixels = await sharp(sheet)
+    const pixels = await sharp(sheet, UNCAPPED)
       .removeAlpha()
       .raw()
       .toBuffer()
@@ -68,7 +74,7 @@ export class Toned {
       width      : width
     } as const
     // sharp sets a lone delay on the first frame and none on the rest, so each frame takes its own.
-    return sharp(this.pixels, { raw })
+    return sharp(this.pixels, { ...UNCAPPED, raw })
       .gif({
         delay                : Array.from({ length: frames }, () => delay),
         interPaletteMaxError : 0,
