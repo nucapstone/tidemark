@@ -47,6 +47,12 @@ describe('a reel as a file', () => {
       .toStrictEqual([path.join(reel.root, REELING.file), true])
   })
 
+  it('stands across the full width of the README’s column', () => {
+    const reel   = Reel.of(motionOf([]), import.meta.url)
+    const readme = fs.readFileSync(path.join(reel.root, '.github/README.md'), 'utf8')
+    expect(readme).toMatch(/<img src="\.\.\/docs\/assets\/reel\.gif" alt="[^"]+" width="100%">/u)
+  })
+
   it('sets its words in faces whose files the repository and KaTeX ship', () => {
     expect(Reel.of(motionOf([]), import.meta.url).fonts.filter(file => !fs.existsSync(file)))
       .toStrictEqual([])
@@ -86,6 +92,12 @@ describe('encoding a reel', () => {
   it('holds the slow tones no further apart than the reel’s longest hold', async () => {
     const whole = await new Reel(motionOf(FADE), [], '', SMALL).encoded()
     const spec  = { ...SMALL, budget: whole.length - 1, hold: { ...SMALL.hold, longest: SMALL.delay } }
+    await expect(new Reel(motionOf(FADE), [], '', spec).encoded()).rejects.toThrow(/past its/u)
+  })
+
+  it('holds the slow tones no further apart than a longest hold falling between two frames', async () => {
+    const whole = await new Reel(motionOf(FADE), [], '', SMALL).encoded()
+    const spec  = { ...SMALL, budget: whole.length - 1, hold: { ...SMALL.hold, longest: 1.5 * SMALL.delay } }
     await expect(new Reel(motionOf(FADE), [], '', spec).encoded()).rejects.toThrow(/past its/u)
   })
 
