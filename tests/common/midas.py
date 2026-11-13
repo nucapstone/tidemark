@@ -1,10 +1,17 @@
 """
 Writes `line`, one line of NGL's table of MIDAS velocities, and `written`,
 the table those lines make, shared by the tests of `MidasTable`, of
-`tidemark fetch gnss`, and of the steps that convert each pass's height.
+`tidemark fetch gnss`, and of the steps that convert each pass's height,
+beside `MEASURED`, the velocities a posed rebuild records.
 """
 
-from tidemark.analysis.geodesy.motion import MidasTable
+from tidemark.analysis.geodesy.motion import MidasTable, Velocity
+
+MEASURED = frozendict(BRU6=Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001))
+"""
+The velocity of one station, read by one gauge, which `rebuilding` has
+`MidasTable.measured` record in place of reading NGL's table.
+"""
 
 
 def line(

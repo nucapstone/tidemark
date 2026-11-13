@@ -1,24 +1,31 @@
 """
 Pins `Origins`, the record of the SWOT parts each shipped table was built
 from, covering what a command records reading, the release it records those
-parts were rebuilt for, the parts it names back, the part the store lacks or
-holds in other bytes, the failure line naming each, the published release a
-rebuild declines to record or a check finds lacking the parts, the record a
-tag holds, and the file the record is written to and read back from.
+parts were rebuilt for, the parts it names back, the part the store lacks
+or holds in other bytes, the GNSS station rates a check reads in place of
+NGL's table and the gauge they leave out, the failure line naming each, the
+published release a rebuild declines to record or a check finds lacking the
+parts, the record a tag holds, and the file the record is written to and
+read back from.
 """
 
 from common.clones      import tagging
+from common.midas       import line
 from common.releases    import Releasing
 from common.series      import saved, utc
 from common.services    import erddap_readings, taped
 from importlib.metadata import version
 from packaging.version  import Version
 from pathlib            import Path
-from polars             import DataFrame
+from polars             import DataFrame, lit
 from pytest             import MonkeyPatch, mark, param
 from typing             import get_args
 
-from tidemark.site.identity.terminal   import Failure, Notice, relative
+from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.site.identity.terminal   import Failure, Notice, documented, relative
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ranges    import Range
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import ErddapRequest, ErddapSeries
@@ -36,6 +43,52 @@ CURRENT = version("tidemark")
 """
 The version the package carries, which a rebuild records as its release.
 """
+
+GNSS = ("compare", "measure")
+"""
+Each command taking the land's motion from NGL's table, which records the
+GNSS station rates it read.
+"""
+
+
+def gauges() -> DataFrame:
+    """
+    Reads the key and the position of every gauge the catalog names, beside
+    a pass at each in 2020 at a height of 1 m, as `MidasTable.to_reference`
+    reads a pass.
+    """
+    return Catalog.shipped().stations.select(KEY, "latitude", "longitude").with_columns(
+        height_navd88 = lit(1.0),
+        time          = lit(utc(2020, 1, 1))
+    )
+
+
+def midas(up: float) -> MidasTable:
+    """
+    Writes NGL's table under `data/gnss/` as one station, `ONLY`, at 44
+    degrees north and 69 degrees west, moving up at `up` meters a year,
+    which every gauge then reads.
+
+    Returns:
+        The request naming that table.
+    """
+    table = MidasTable()
+
+    table.path.unlink(missing_ok=True)
+    table.directory.mkdir(exist_ok=True, parents=True)
+    table.path.write_text(
+        line(
+            latitude  = 44.0,
+            longitude = -69.0,
+            sigma     = 0.0004,
+            span      = 15.0,
+            station   = "ONLY",
+            up        = up
+        ) + "\n",
+        encoding = "utf-8"
+    )
+
+    return table
 
 
 def parts(names: tuple[str, ...]) -> tuple[Subset, list[Path]]:
@@ -206,6 +259,96 @@ def test_a_record_names_each_part_the_store_lacks_or_holds_in_other_bytes(
         if problem is None else
         [(problem, f"mise run data:fetch:swot, then mise run data:{command}")]
     )
+
+
+@mark.parametrize(
+    "revised",
+    [
+        param(lambda table: None, id="unrevised"),
+        param(lambda table: midas(0.009), id="revised"),
+        param(lambda table: table.path.unlink(), id="removed")
+    ]
+)
+@mark.parametrize("command", GNSS)
+@mark.usefixtures("data", "recorded")
+def test_a_check_reads_the_rate_a_command_recorded_whatever_ngl_revises(
+    command : Command,
+    revised : object
+):
+    """
+    Asserts that once a rebuild recorded the rate of the GNSS station each
+    gauge reads, a check names nothing the store lacks and moves every pass
+    once by that recorded rate, gauges sharing a position included, whether
+    NGL's table holds it still, holds a revised rate, or is gone.
+    """
+    table = midas(0.001)
+    kept  = Origins().kept(command, {}, table.measured(PipelineConfig(), gauges()))
+
+    revised(table)
+    moved = kept.gnss(command).to_reference(PipelineConfig(), gauges())
+
+    assert kept.lacking(command) == {}
+    assert moved.height == gauges().height
+    assert moved["gnss_station"].unique().to_list() == ["ONLY"]
+    assert moved["rate_up"].unique().to_list() == [0.001]
+
+
+@mark.parametrize("up", [0.001, 0.0012, -0.0004])
+@mark.parametrize("command", GNSS)
+@mark.usefixtures("data", "recorded")
+def test_a_rebuild_records_the_rate_ngl_revised_in_place_of_the_one_recorded(
+    command : Command,
+    up      : float
+):
+    """
+    Asserts that a rebuild over a revised table records the station's
+    revised rate beside every gauge reading it, in place of the rate a
+    rebuild recorded before, leaving the other command's as it stands.
+    """
+    other  = next(each for each in GNSS if each != command)
+    before = frozendict(ONLY=Velocity(gauges=("gone",), rate_up=0.005))
+    kept   = Origins(velocities=frozendict({command: before, other: before})).kept(
+        command,
+        {},
+        midas(up).measured(PipelineConfig(), gauges())
+    )
+
+    assert kept.velocities == {
+        command : {
+            "ONLY": Velocity(
+                gauges  = tuple(sorted(Catalog.shipped().stations[KEY])),
+                rate_up = up
+            )
+        },
+        other   : before
+    }
+
+
+@mark.parametrize("command", GNSS)
+@mark.usefixtures("data", "recorded")
+def test_a_record_leaving_a_gauge_without_a_gnss_station_fails_naming_it(
+    command: Command
+):
+    """
+    Asserts that a record whose GNSS station rates name every gauge the
+    catalog names but one fails on the record itself, naming that gauge and
+    the rebuild that records its station.
+    """
+    keys = sorted(Catalog.shipped().stations[KEY])
+    kept = Origins(
+        velocities = frozendict(
+            {command: frozendict(ONLY=Velocity(gauges=tuple(keys[1:]), rate_up=0.001))}
+        )
+    )
+
+    assert kept.failures(command) == [
+        Failure(
+            item    = relative(Origins.destination()),
+            link    = documented(f"reproduce/commands#tidemark-{command}"),
+            problem = f"records no GNSS station for {keys[0]}",
+            remedy  = f"mise run data:{command}"
+        )
+    ]
 
 
 @mark.usefixtures("data", "recorded")

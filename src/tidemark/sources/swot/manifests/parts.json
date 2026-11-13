@@ -1,5 +1,5 @@
 {
-    "catalog"  : {
+    "catalog"    : {
         "catalog": {
             "manifest":
                 "{\n  \"hosts\": [\n    \"api.tidesandcurrents.noaa.gov\",\n    \"api.waterdata.usgs.gov\",\n    \"data.neracoos.org\",\n    \"geodesy.noaa.gov\",\n    \"tidesandcurrents.noaa.gov\",\n    \"vdatum.noaa.gov\"\n  ]\n}",
@@ -108,7 +108,7 @@
             }
         }
     },
-    "compare"  : {
+    "compare"    : {
         "gauges/8419317"                 : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8419317\"\n}",
@@ -5149,7 +5149,7 @@
             }
         }
     },
-    "excerpt"  : {
+    "excerpt"    : {
         "l2/expert"     : {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"dac\",\n    \"distance_to_coast\",\n    \"dynamic_ice_flag\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"internal_tide_hret\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"load_tide_fes\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"mean_sea_surface_cnescls\",\n    \"ocean_tide_fes\",\n    \"ocean_tide_non_eq\",\n    \"pole_tide\",\n    \"rain_flag\",\n    \"solid_earth_tide\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"swh_karin\",\n    \"swh_karin_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Expert\",\n  \"version\": \"D\"\n}",
@@ -5229,7 +5229,7 @@
             }
         }
     },
-    "measure"  : {
+    "measure"    : {
         "gauges/8419317"                 : {
             "manifest":
                 "{\n  \"columns\": [\n    \"time\",\n    \"stnd_meters\",\n    \"sigma_meters\",\n    \"coops_outliers_or_inferred\",\n    \"coops_flat_tolerance\",\n    \"coops_rate_of_change\",\n    \"coops_height_limit\",\n    \"verified\"\n  ],\n  \"datum\": \"stnd\",\n  \"station\": \"8419317\"\n}",
@@ -10270,14 +10270,14 @@
             }
         }
     },
-    "releases" : {
+    "releases"   : {
         "catalog"  : "1.2.0",
         "compare"  : "1.3.0",
         "excerpt"  : "1.3.0",
         "measure"  : "1.3.0",
         "schedule" : "1.2.0"
     },
-    "schedule" : {
+    "schedule"   : {
         "l2/expert": {
             "manifest":
                 "{\n  \"reach\": {\n    \"box\": [\n      -71.38099425457848,\n      42.63006281813773,\n      -66.34300574542152,\n      45.35427018186227\n    ],\n    \"meters\": 50000\n  },\n  \"short_name\": \"SWOT_L2_LR_SSH_D\",\n  \"variables\": [\n    \"ancillary_surface_classification_flag\",\n    \"cross_track_distance\",\n    \"dac\",\n    \"distance_to_coast\",\n    \"dynamic_ice_flag\",\n    \"height_cor_xover\",\n    \"height_cor_xover_qual\",\n    \"internal_tide_hret\",\n    \"latitude\",\n    \"latitude_nadir\",\n    \"load_tide_fes\",\n    \"longitude\",\n    \"longitude_nadir\",\n    \"mean_sea_surface_cnescls\",\n    \"ocean_tide_fes\",\n    \"ocean_tide_non_eq\",\n    \"pole_tide\",\n    \"rain_flag\",\n    \"solid_earth_tide\",\n    \"ssh_karin\",\n    \"ssh_karin_2\",\n    \"ssh_karin_2_qual\",\n    \"ssh_karin_qual\",\n    \"ssh_karin_uncert\",\n    \"swh_karin\",\n    \"swh_karin_qual\",\n    \"time\",\n    \"velocity_heading\"\n  ],\n  \"variant\": \"Expert\",\n  \"version\": \"D\"\n}",
@@ -12063,6 +12063,138 @@
                     "1e4e1eb9ea46f162e7f68e3d10a18973e6607be88c9810dbf68146181115e451",
                 "SWOT_L2_LR_SSH_Expert_578_009_20230710T123627_20230710T132734_PGD0_01.nc" :
                     "44e1a5364e373ec2750596136a35c6d31f8db356ab1e6696b70733f8cece8b63"
+            }
+        }
+    },
+    "velocities" : {
+        "compare" : {
+            "BARH" : {"rate_up": 0.000514, "gauges": ["NWLON_8413320"]},
+            "BRU6" : {
+                "rate_up" : 0.000209,
+                "gauges"  : [
+                    "Greenstream_tide_ME_BRB", "Greenstream_tide_ME_BWD",
+                    "Greenstream_tide_ME_FPP", "Hohonu_tide_Bath_ME"
+                ]
+            },
+            "EPRT" : {"rate_up": 0.000616, "gauges": ["NWLON_8410140"]},
+            "MEBA" : {
+                "rate_up" : 0.000503,
+                "gauges"  : [
+                    "Hohonu_tide_Boothbay_Harbor_ME", "Hohonu_tide_East_Boothbay_ME"
+                ]
+            },
+            "MEEL" : {"rate_up": 0.000654, "gauges": ["USGS_tide_Saco_ME"]},
+            "MEGO" : {"rate_up": -0.000759, "gauges": ["Hohonu_tide_Scarborough_ME"]},
+            "MEKE" : {
+                "rate_up" : -0.000287,
+                "gauges"  : ["Hohonu_tide_Kennebunkport_ME_KBT"]
+            },
+            "MEMA" : {
+                "rate_up" : -0.000519,
+                "gauges"  : [
+                    "Hohonu_tide_ME_JON", "Hohonu_tide_Machias_radar",
+                    "Hohonu_tide_Machias_ultrasonic", "NWLON_8411060"
+                ]
+            },
+            "MEOW" : {
+                "rate_up" : -0.000325,
+                "gauges"  : [
+                    "USGS_tide_Augusta_ME", "USGS_tide_Gardiner_ME",
+                    "USGS_tide_Hallowell_ME"
+                ]
+            },
+            "MEPH" : {"rate_up": -0.000341, "gauges": ["Hohonu_tide_Jordans_Pier_ME"]},
+            "MERO" : {
+                "rate_up" : -0.000755,
+                "gauges"  : [
+                    "Greenstream_tide_ME_RKL", "Hohonu_tide_Port_Clyde_ME",
+                    "brown_tide_ME_RLB", "brown_tide_ME_RPL"
+                ]
+            },
+            "MESB" : {
+                "rate_up" : -0.000288,
+                "gauges"  : ["8419317", "Hohonu_tide_Cape_Neddick_River_York_ME"]
+            },
+            "MEYA" : {
+                "rate_up" : 0.000283,
+                "gauges"  : [
+                    "Hohonu_tide_Chebague_Island_ME",
+                    "Hohonu_tide_Fore_River_Portland_ME",
+                    "Hohonu_tide_GMRI_Pier_Portland_ME",
+                    "NWLON_8418150"
+                ]
+            },
+            "NHUN" : {"rate_up": 4e-06, "gauges": ["NWLON_8419870"]},
+            "PNB5" : {
+                "rate_up" : 0.0,
+                "gauges"  : [
+                    "Greenstream_tide_ME_BKS", "Hohonu_tide_Stonington_Harbor_ME"
+                ]
+            }
+        },
+        "measure" : {
+            "BARH" : {"rate_up": 0.000514, "gauges": ["NWLON_8413320"]},
+            "BRU6" : {
+                "rate_up" : 0.000209,
+                "gauges"  : [
+                    "Greenstream_tide_ME_BRB", "Greenstream_tide_ME_BWD",
+                    "Greenstream_tide_ME_FPP", "Hohonu_tide_Bath_ME"
+                ]
+            },
+            "EPRT" : {"rate_up": 0.000616, "gauges": ["NWLON_8410140"]},
+            "MEBA" : {
+                "rate_up" : 0.000503,
+                "gauges"  : [
+                    "Hohonu_tide_Boothbay_Harbor_ME", "Hohonu_tide_East_Boothbay_ME"
+                ]
+            },
+            "MEEL" : {"rate_up": 0.000654, "gauges": ["USGS_tide_Saco_ME"]},
+            "MEGO" : {"rate_up": -0.000759, "gauges": ["Hohonu_tide_Scarborough_ME"]},
+            "MEKE" : {
+                "rate_up" : -0.000287,
+                "gauges"  : ["Hohonu_tide_Kennebunkport_ME_KBT"]
+            },
+            "MEMA" : {
+                "rate_up" : -0.000519,
+                "gauges"  : [
+                    "Hohonu_tide_ME_JON", "Hohonu_tide_Machias_radar",
+                    "Hohonu_tide_Machias_ultrasonic", "NWLON_8411060"
+                ]
+            },
+            "MEOW" : {
+                "rate_up" : -0.000325,
+                "gauges"  : [
+                    "USGS_tide_Augusta_ME", "USGS_tide_Gardiner_ME",
+                    "USGS_tide_Hallowell_ME"
+                ]
+            },
+            "MEPH" : {"rate_up": -0.000341, "gauges": ["Hohonu_tide_Jordans_Pier_ME"]},
+            "MERO" : {
+                "rate_up" : -0.000755,
+                "gauges"  : [
+                    "Greenstream_tide_ME_RKL", "Hohonu_tide_Port_Clyde_ME",
+                    "brown_tide_ME_RLB", "brown_tide_ME_RPL"
+                ]
+            },
+            "MESB" : {
+                "rate_up" : -0.000288,
+                "gauges"  : ["8419317", "Hohonu_tide_Cape_Neddick_River_York_ME"]
+            },
+            "MEYA" : {
+                "rate_up" : 0.000283,
+                "gauges"  : [
+                    "Hohonu_tide_Chebague_Island_ME",
+                    "Hohonu_tide_Fore_River_Portland_ME",
+                    "Hohonu_tide_GMRI_Pier_Portland_ME",
+                    "NWLON_8418150"
+                ]
+            },
+            "NHUN" : {"rate_up": 4e-06, "gauges": ["NWLON_8419870"]},
+            "PNB5" : {
+                "rate_up" : 0.0,
+                "gauges"  : [
+                    "Greenstream_tide_ME_BKS", "Hohonu_tide_Stonington_Harbor_ME"
+                ]
             }
         }
     }

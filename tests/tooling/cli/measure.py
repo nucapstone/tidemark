@@ -5,6 +5,7 @@ its rebuild, and the status each mode exits with.
 """
 
 from common.cli         import Rebuilding, invoke
+from common.midas       import MEASURED
 from common.series      import utc
 from importlib.metadata import version
 from pathlib            import Path
@@ -181,7 +182,12 @@ def test_the_measure_command_writes_only_when_it_is_not_checking(
     ) in result.unwrapped
     assert result.unwrapped.endswith("Read tidemark.fyi/findings/")
     assert Findings.shipped().departures.equals(departures)
-    assert (Origins.shipped().measure, Origins.shipped().releases) == (
+    assert (
+        Origins.shipped().measure,
+        Origins.shipped().releases,
+        Origins.shipped().velocities
+    ) == (
         Origins().kept("measure", Findings.parts()).measure,
-        {"measure": version("tidemark")}
+        {"measure": version("tidemark")},
+        {"measure": MEASURED}
     )

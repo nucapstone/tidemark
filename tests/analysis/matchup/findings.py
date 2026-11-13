@@ -12,6 +12,7 @@ from polars        import DataFrame, col
 from pytest        import MonkeyPatch, fixture, mark, param
 from types         import SimpleNamespace
 
+from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.pipeline.config    import PipelineConfig
@@ -97,6 +98,11 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
     step reading `series` the series it names there.
     """
     bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
+    motion  = MidasTable(
+        velocities = frozendict(
+            BRU6 = Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001)
+        )
+    )
     updated = []
     handed  = []
     table   = SimpleNamespace(
@@ -114,6 +120,7 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
     Findings.computed(
         SimpleNamespace(config=PipelineConfig()),
         SimpleNamespace(
+            gnss    = lambda command: motion if command == "measure" else MidasTable(),
             measure = {"l2/expert": None},
             names   = lambda command, fetches: {f"{command} {fetches[0]}"},
             series  = lambda command: [bounded] if command == "measure" else []
@@ -125,6 +132,7 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
         [
             {
                 "samples" : ("narrowed", {"measure expert"}),
+                "gnss"    : Snapshot.of(motion),
                 "series"  : [Snapshot.of(bounded)]
             }
         ]
