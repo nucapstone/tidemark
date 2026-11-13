@@ -76,7 +76,7 @@ def test_each_file_names_the_release_its_own_command_recorded():
     tables, whatever release the other command recorded, and that a file
     whose command records nothing names none.
     """
-    Origins(releases=frozendict({"excerpt": "0.0.1", "schedule": "0.0.2"})).write()
+    Origins(releases=frozendict({"compare": "0.0.1", "schedule": "0.0.2"})).write()
     lineage = Lineage.read(
         [
             Document.json(
@@ -87,7 +87,7 @@ def test_each_file_names_the_release_its_own_command_recorded():
             )
             for command, name in (
                 ("catalog", "stations.json"),
-                ("excerpt", "example.json"),
+                ("compare", "example.json"),
                 ("schedule", "schedule.json")
             )
         ]

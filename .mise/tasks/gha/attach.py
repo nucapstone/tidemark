@@ -7,14 +7,13 @@ as the `gha:attach` task, on the repository `gh` resolves, from a checkout
 holding nothing uncommitted at the commit `main` heads. `Attachment` reads
 the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
 `Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`,
-`mise run data:excerpt -- --check`, `mise run data:compare -- --check`,
-and `mise run data:measure -- --check`, and reads the draft again, keeping
-each file of a tar it carries whole with the digest of the file the pack
-holds and replacing every other, beside `NOTICE.md` and the site the `🌊
-Pages` workflow built from that commit as `site.tar`, which it refuses while
-the site holds a source whose terms `docs/licenses.toml` does not list.
-`gha:roll` runs it before it publishes, and a run between releases refreshes
-the draft's files alone.
+`mise run data:compare -- --check`, and `mise run data:measure -- --check`,
+and reads the draft again, keeping each file of a tar it carries whole with
+the digest of the file the pack holds and replacing every other, beside
+`NOTICE.md` and the site the `🌊 Pages` workflow built from that commit
+as `site.tar`, which it refuses while the site holds a source whose terms
+`docs/licenses.toml` does not list. `gha:roll` runs it before it publishes,
+and a run between releases refreshes the draft's files alone.
 """
 
 from cyclopts   import App, Parameter
@@ -51,12 +50,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
     def apply(self):
         """
-        Runs each command `Pack.fetch` names once, under `refresh` where
-        it is set, in the order of the packs, the catalog's check among
-        them, then `mise run data:pack`, then `mise run data:schedule --
-        --check`, `mise run data:excerpt -- --check`, `mise run data:compare
-        -- --check`, and `mise run data:measure -- --check`, which rebuild
-        the shipped schedule, the example passes, the comparison, and
+        Runs each command `Pack.fetch` names once, under `refresh` where it
+        is set, in the order of the packs, the catalog's check among them,
+        then `mise run data:pack`, then `mise run data:schedule -- --check`,
+        `mise run data:compare -- --check`, and `mise run data:measure --
+        --check`, which rebuild the shipped schedule, the comparison, and
         the findings from exactly the parts `parts.json` records against
         the store just packed, then reads the draft again, replaces its
         `site.tar` with the site the `🌊 Pages` workflow built from `head`,
@@ -95,7 +93,6 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
                 [command]
                 for command in (
                     "mise run data:pack", "mise run data:schedule -- --check",
-                    "mise run data:excerpt -- --check",
                     "mise run data:compare -- --check",
                     "mise run data:measure -- --check"
                 )

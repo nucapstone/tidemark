@@ -7,8 +7,8 @@ from them, from where each gauge sits across every pass near it to every
 look due there, which `tidemark schedule` writes into the package, and
 `PassHeightSchema` and `SelectionSchema` for the height each pass gives at
 each gauge and the report of what the selection behind those heights keeps,
-and `ExampleSchema` for the one pass the methods page draws, which `tidemark
-excerpt` writes into the package.
+and `ExampleSchema` for the one pass the methods page draws at each gauge,
+which `docs:render` reads out of the samples table.
 
 A column read out of a Level 2 pass keeps the name JPL's `SWOT Level 2
 KaRIn Low Rate Sea Surface Height Product Description`, JPL D-56407, gives
@@ -954,9 +954,10 @@ class LookSchema(PassSchema):
 
 class ExampleSchema(PassSchema):
     """
-    The example table, one row for each sample of the Level 2 Unsmoothed
-    pass the methods page draws at each gauge that sits within reach of the
-    gauge, as a selection reads it before any condition removes a sample.
+    The samples the methods page draws, one row for each sample of the Level
+    2 Unsmoothed pass it draws at each gauge that sits within reach of the
+    gauge and carries a height in a quality band the default settings admit,
+    as `Example.drawn` reads them out of the samples table.
     """
 
     ancillary_surface_classification_flag: str = Field(

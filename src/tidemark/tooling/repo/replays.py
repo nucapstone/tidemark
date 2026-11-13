@@ -76,7 +76,6 @@ class Checked(StrEnum):
     """
 
     COMPARE   = auto()
-    EXCERPT   = auto()
     MEASURE   = auto()
     RENDER    = auto()
     SCHEDULE  = auto()
@@ -202,7 +201,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
         Checked.COMPARE   : ("mise", "run", "data:compare", "--", "--check"),
-        Checked.EXCERPT   : ("mise", "run", "data:excerpt", "--", "--check"),
         Checked.MEASURE   : ("mise", "run", "data:measure", "--", "--check"),
         Checked.RENDER    : ("mise", "run", "docs:render", "--", "--check"),
         Checked.SCHEDULE  : ("mise", "run", "data:schedule", "--", "--check"),
@@ -218,24 +216,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The ports `vite preview` serves the release's site and the rebuild on,
     in that order.
-    """
-
-    tabled: ClassVar[dict[str, str]] = {
-        "1.0.0": (
-            "from tidemark.gauges.catalog import Catalog\n"
-            "from tidemark.identity.logs import pool\n"
-            "from tidemark.pipeline.config import PipelineConfig, Variant\n"
-            "from tidemark.swot.schemas import Subset\n"
-            "with pool() as cores:\n"
-            "    Subset.over(\n"
-            "        Catalog.shipped(), PipelineConfig(), Variant.UNSMOOTHED\n"
-            "    ).write(cores)\n"
-        )
-    }
-    """
-    What the code of a tag runs, importing each module from where that tag
-    keeps it, to write a samples table only its fetch writes, under the tag,
-    which `seed` runs once the tars move in.
     """
 
     tag: str | None
@@ -424,13 +404,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         store as the release packed it. It fetches nothing from any source,
         and seeds nothing for the working tree, which reads the local store.
         A tag holding no `parts.json` then keeps only the parts `trim`
-        leaves, and the code of a tag `tabled` names writes the samples
-        table its fetch alone writes.
+        leaves.
 
         Returns:
             The exit status, 1 where `gh` cannot read the release or a tar
-            after a line naming why, the status of what `tabled` runs for
-            the tag, and 0 otherwise.
+            after a line naming why, and 0 otherwise.
         """
         if self.tag is None:
             return 0
@@ -447,14 +425,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         self.trim()
 
-        if (written := self.tabled.get(self.tag)) is None:
-            return 0
-
-        return run(
-            ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", written],
-            cwd = self.clone.path,
-            env = self.clone.environment
-        ).returncode
+        return 0
 
     def serve(self) -> Sequence[str]:
         """
