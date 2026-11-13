@@ -9,10 +9,10 @@ const BUDGET = '100 kB'
 /**
  * The visuals whose data may weigh past `BUDGET`, each reading the shipped
  * schedule: the pass's gauge picker gathering the gauges by the passes it
- * finds covering each, and coverage's lanes and cycles counting every look
- * it dates at every gauge.
+ * finds covering each, and coverage's lanes, cycles, and looks counting
+ * every look it dates at every gauge.
  */
-const BUDGETS: Readonly<Record<string, string>> = { 'cycle-slots': '120 kB', 'pass': '151 kB', 'pass-lanes': '120 kB' }
+const BUDGETS: Readonly<Record<string, string>> = { 'cycle-slots': '120 kB', 'looks-kept': '120 kB', 'pass': '151 kB', 'pass-lanes': '120 kB' }
 /**
  * The kilobytes each limit on what a reader loads sits above what the build
  * weighs, brotlied.

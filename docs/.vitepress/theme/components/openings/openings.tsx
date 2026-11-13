@@ -251,6 +251,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
   'pass-lanes'    : ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
+  'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
   pass            : () => <PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,

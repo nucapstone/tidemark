@@ -4,6 +4,7 @@ import shipped        from '../../../lib/rendered/schedule.json' with { type: 'j
 import * as coverage from '../../../lib/shared/findings/coverage.ts'
 import * as schedule from '../../../lib/shared/schedule/schedule.ts'
 import * as found    from '../../../lib/shared/findings/traces.ts'
+import { SITE_OF }   from '../../../lib/shared/gauges/map/stations.ts'
 
 /**
  * Every place beside each pass whose nadir track the schedule measures it
@@ -73,5 +74,50 @@ describe('the cycles of the orbit', () => {
   it('marks a gauge paired in a cycle only where a pass the screen keeps pairs there', () => {
     const one = coverage.CYCLES.find(each => each.paired > 0)!
     expect(one.gauges.filter(gauge => gauge.state === 'paired').length).toBeLessThanOrEqual(one.stations)
+  })
+})
+
+/**
+ * Every look the shipped schedule dates, under the station it is due at.
+ */
+const LOOKED = shipped.gauges.flatMap(gauge => gauge.looks.map(look => ({ ...look, station: gauge.station })))
+/**
+ * Every pass the screen keeps, under its station, its cycle, and its pass.
+ */
+const KEPT = new Set(found.TRACES.filter(trace => !trace.screened).map(trace => `${trace.station} ${trace.cycle} ${trace.pass}`))
+/**
+ * The earliest pass pairing at any sensor standing at `place`, or nothing
+ * where none pairs there.
+ */
+function firstAt(place: schedule.Place): number | null {
+  const stations = new Set((SITE_OF.get(place.station) ?? []).map(one => one.station))
+  const times    = found.TRACES.filter(trace => stations.has(trace.station)).map(trace => Date.parse(trace.time))
+  return times.length > 0 ? Math.min(...times) : null
+}
+
+describe('the fate of every look due', () => {
+  it('counts every look the schedule dates once, the looks it lacks as missing', () => {
+    expect([coverage.DUE, coverage.FATE_TOTALS.missing]).toStrictEqual([LOOKED.length, LOOKED.filter(look => !look.seen).length])
+  })
+
+  it('keeps a look only where a pass the screen keeps pairs on its cycle and its pass at its station', () => {
+    const kept = LOOKED.filter(look => look.seen).filter(look => KEPT.has(`${look.station} ${schedule.cycleOf(look.time)} ${look.pass_number}`))
+    expect(coverage.FATE_TOTALS.kept).toBe(kept.length)
+  })
+
+  it('sets every held look at a place no pass pairs at as never compared', () => {
+    const never = coverage.FATED.filter(row => row.first === null)
+    expect([never.length > 0, never.every(row => row.fates.kept + row.fates.screened + row.fates.before + row.fates.unpaired === 0)])
+      .toStrictEqual([true, true])
+  })
+
+  it('dates each place’s first pair at the earliest pass pairing at any of its sensors', () => {
+    expect(coverage.FATED.map(row => row.first)).toStrictEqual(coverage.FATED.map(row => firstAt(row.place)))
+  })
+
+  it('orders the places west to east, each holding a look', () => {
+    const west = coverage.FATED.map(row => row.place.longitude)
+    expect([west, coverage.FATED.every(row => coverage.FATES.some(fate => row.fates[fate] > 0))])
+      .toStrictEqual([west.toSorted((one, other) => one - other), true])
   })
 })

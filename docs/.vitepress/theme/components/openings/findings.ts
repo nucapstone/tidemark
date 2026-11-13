@@ -20,6 +20,12 @@ export const ChangeJumps = defineAsyncComponent(async () =>
 export const PassLanes = defineAsyncComponent(async () =>
   (await import('../findings/lanes.tsx')).PassLanes)
 /**
+ * Coverage's figure of where the looks due at the gauges go, loaded apart
+ * from the page holding it, since it carries every look at every gauge.
+ */
+export const LooksKept = defineAsyncComponent(async () =>
+  (await import('../findings/looks.tsx')).LooksKept)
+/**
  * Coverage's figure of the looks held through the cycles, loaded apart from
  * the page holding it, since it carries every gauge's part in every cycle.
  */

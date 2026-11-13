@@ -84,7 +84,8 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('findings', 'coverage')]: [
     { after: 'Pass Numbers per Gauge', draw: 'pass-lanes' },
-    { after: 'Looks Held', draw: 'cycle-slots' }
+    { after: 'Looks Held',           draw: 'cycle-slots' },
+    { after: 'The Fate of Each Look', draw: 'looks-kept'  }
   ],
 
   [sectionPage('findings', 'jumps')]: [{ after: 'The Jump at Each Change', draw: 'jumps' }],

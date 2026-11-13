@@ -1,12 +1,13 @@
 import { DEGREE } from '@tidemark/kit/drawing'
+import { sum }    from 'd3-array'
 
 import shipped                       from '../../rendered/schedule.json' with { type: 'json' }
 import { SITE_OF }   from '../gauges/map/stations.ts'
 import { footOf }    from '../schedule/passes.ts'
 import * as schedule from '../schedule/schedule.ts'
-import { TRACES }    from './traces.ts'
+import { TRACES, type Trace, keyOf } from './traces.ts'
 
-export { REPEAT, SEARCHED } from '../schedule/schedule.ts'
+export { REPEAT, SEARCHED, ZONE } from '../schedule/schedule.ts'
 
 /**
  * Where a place sits across one pass: under a half swath, in the gap beneath
@@ -181,3 +182,68 @@ export const CYCLES: readonly Cycle[] = Array.from(
     }
   }
 )
+
+/**
+ * What became of one look due at a gauge: kept, or set aside by the screen,
+ * where a pass pairs on it, missing where the fetched passes lack it, and
+ * otherwise held with no pair, before the gauge's first pair, at a gauge no
+ * pass ever pairs at, or after the first pair.
+ */
+export type Fate = 'before' | 'kept' | 'missing' | 'never' | 'screened' | 'unpaired'
+
+/**
+ * Every fate in the order the figure draws them: the looks reaching the
+ * comparison, those lost at the gauge, and those lost at SWOT.
+ */
+export const FATES = ['kept', 'screened', 'before', 'never', 'unpaired', 'missing'] as const satisfies readonly Fate[]
+
+/**
+ * One place with the looks due there counted by fate across its sensors,
+ * and the instant of its first pair in milliseconds since the Unix epoch,
+ * or nothing where no pass pairs there.
+ */
+export interface Fated {
+  fates : Readonly<Record<Fate, number>>
+  first : number | null
+  place : schedule.Place
+}
+
+/**
+ * Finds the fate of `look` at a gauge whose passes `paired` holds by cycle
+ * and pass, its first pair at `first`.
+ */
+function fateOf(look: schedule.Look, paired: ReadonlyMap<string, Trace>, first: number | null): Fate {
+  if (!look.seen) return 'missing'
+  const trace = paired.get(keyOf({ cycle: schedule.cycleOf(look.time) ?? 0, pass: look.pass_number }))
+  if (trace) return trace.screened ? 'screened' : 'kept'
+  if (first === null) return 'never'
+  return look.time < first ? 'before' : 'unpaired'
+}
+
+/**
+ * Every place a look is due at, west to east, each sensor's looks set by
+ * the pairs at that sensor alone and counted with the others at the place.
+ */
+export const FATED: readonly Fated[] = schedule.PLACES.flatMap(place => {
+  const fates  = Object.fromEntries(FATES.map(fate => [fate, 0])) as Record<Fate, number>
+  const firsts = stationsAt(place).flatMap(station => {
+    const traces = TRACES.filter(trace => trace.station === station)
+    const first  = traces.length > 0 ? Math.min(...traces.map(trace => Date.parse(trace.time))) : null
+    const paired = new Map(traces.map(trace => [keyOf(trace), trace]))
+    for (const look of LOOKED.get(station) ?? []) fates[fateOf(look, paired, first)] += 1
+    return first === null ? [] : [first]
+  })
+  return sum(FATES, fate => fates[fate]) === 0 ? [] : [{ fates, first: firsts.length > 0 ? Math.min(...firsts) : null, place }]
+})
+
+/**
+ * The looks due across the network under each fate.
+ */
+export const FATE_TOTALS: Readonly<Record<Fate, number>> = Object.fromEntries(
+  FATES.map(fate => [fate, sum(FATED, row => row.fates[fate])])
+) as Record<Fate, number>
+
+/**
+ * Every look due across the network, two sensors at one place counted apart.
+ */
+export const DUE = sum(FATES, fate => FATE_TOTALS[fate])

@@ -34,6 +34,10 @@ Of the 3,309 looks due at the gauges, which count two sensors at one place apart
 
 <!-- /tidemark-schedule-held -->
 
+## The Fate of Each Look
+
+We followed each look due at a gauge to what became of it, kept or set aside by the screen where a pass pairs on it, or lost at the gauge or at SWOT. Press a fate's block to list the gauges its looks come from.
+
 ## The Kennebec Gap
 
 No swath covers the gauges below and no pass pairs at them, all of them on the Kennebec, listed from its mouth up the river:
