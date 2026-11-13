@@ -24,7 +24,7 @@ The figure below sets each jump as a point on its 95% interval, each switch in S
 
 <!-- tidemark-jumps-switched -->
 
-With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.7 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.6 cm across the switch, by between 6.1 and 45.6 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied the jumps below leave zero outside their intervals:
+With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.7 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.9 cm across the switch, by between 6.3 and 45.6 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied the jumps below leave zero outside their intervals:
 
 - 4.8 cm on Level 3 Unsmoothed at Cutler Farris Wharf, over 10 passes before and 11 after
 - −21.0 cm on Level 2 Unsmoothed at Maine Maritime Museum, Bath, over 5 passes before and 5 after
@@ -37,8 +37,8 @@ With each product's last correction applied, no switch from reprocessed to forwa
 | **Change** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|
 | reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.5 (−0.3 to 3.2) | −6.2 (−21.5 to 11.5) |
-| reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 36 | 0.0 (−2.0 to 1.8) | −22.6 (−45.6 to −6.1) |
-| reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.7 (−1.6 to 3.5) | −6.1 (−40.8 to 25.4) |
+| reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 36 | 0.0 (−2.0 to 1.8) | −22.9 (−45.6 to −6.3) |
+| reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.7 (−1.5 to 3.5) | −6.3 (−41.7 to 25.2) |
 
 <!-- /tidemark-jumps-switches -->
 
@@ -46,7 +46,7 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- tidemark-jumps-raised -->
 
-Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar sensor's residual moving by 5.6 cm and the ultrasonic sensor's residual moving by −9.0 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side.
+Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar sensor's residual moving by 2.7 cm and the ultrasonic sensor's residual moving by −9.0 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side.
 
 <!-- /tidemark-jumps-raised -->
 
@@ -56,7 +56,7 @@ No jump is measured at the radar's replacement on 2025-10-20, since the radar's 
 
 | **Change** | **Gauge** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|---|
-| Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 6 | 5.6 (−14.4 to 18.2) | 30.6 (−8.6 to 92.8) |
+| Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | 2.7 (−15.9 to 14.1) | 22.4 (−20.7 to 78.4) |
 | Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −9.0 (−24.0 to 0.5) | 11.9 (−21.5 to 64.3) |
 
 <!-- /tidemark-jumps-sensors -->
