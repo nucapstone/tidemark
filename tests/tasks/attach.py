@@ -1,15 +1,15 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, the schedule's and the example passes' checks
-after the pack, the site the `🌊 Pages` workflow built from `main`'s head,
-each file of each tar it keeps on the draft read again after the pack, every
-other file of the tar it deletes from the draft before it uploads the files
-the pack holds that the draft lacks, and the checkout, the release, the
-fetch, the pack, each check, the missing site, or the publish between its
-two reads it stops on, with every command answered by `pytest-subprocess`,
-so no test reaches GitHub or a source. The commands a run sends are compared
-against a plain snapshot under `fixtures/attach/`, so a change to what the
-task sends GitHub reads as a diff.
+run once and before the pack, the schedule's, the comparison's, and the
+findings' checks after the pack, the site the `🌊 Pages` workflow built from
+`main`'s head, each file of each tar it keeps on the draft read again after
+the pack, every other file of the tar it deletes from the draft before it
+uploads the files the pack holds that the draft lacks, and the checkout,
+the release, the fetch, the pack, each check, the missing site, or the
+publish between its two reads it stops on, with every command answered by
+`pytest-subprocess`, so no test reaches GitHub or a source. The commands a
+run sends are compared against a plain snapshot under `fixtures/attach/`, so
+a change to what the task sends GitHub reads as a diff.
 """
 
 from collections.abc   import Callable, Mapping
@@ -32,8 +32,8 @@ from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
 CHECKS        = (
-    "mise run data:schedule -- --check", "mise run data:excerpt -- --check",
-    "mise run data:compare -- --check", "mise run data:measure -- --check"
+    "mise run data:schedule -- --check", "mise run data:compare -- --check",
+    "mise run data:measure -- --check"
 )
 RELEASED = {
     "description" : "",

@@ -1,16 +1,12 @@
 """
-Pins `Example`, covering which pass a copy keeps at each gauge and which of
-its samples, what the document the site reads of each pass holds, and how
-the shipped example compares against a copy.
+Pins `Example`, covering which pass it draws out of the store at each gauge
+and which of its samples, and what the document the site reads of each pass
+holds.
 """
 
-from collections.abc import Callable
 from common.granules import STARTED
 from common.samples  import kept, sample
-from pathlib         import Path
-from polars          import DataFrame, LazyFrame, col, int_range, when
-from pytest          import approx, mark, param
-from unittest.mock   import patch
+from pytest          import approx, mark
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.sources.gauges.catalog   import Catalog
@@ -44,12 +40,13 @@ def passed(height: float, pass_number: int, count: int = 5) -> list[dict[str, ob
 
 
 @mark.usefixtures("data")
-def test_a_copy_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
+def test_the_example_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
     """
-    Asserts that a copy keeps each sample of the pass giving a height within
-    10 km of the gauge, in the order they were measured, with its height
-    rebuilt and its quality band named, and leaves out a pass too thin to
-    give a height and a sample past the reach.
+    Asserts that the example keeps each sample of the pass giving a height
+    within 10 km of the gauge, in the order they were measured, with its
+    height rebuilt and its quality band named, and leaves out a pass too
+    thin to give a height, a sample past the reach, a sample with no height,
+    and a sample in a band the default settings do not admit.
     """
     kept(
         Level.L2,
@@ -57,20 +54,21 @@ def test_a_copy_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
             *passed(-24.0, 214),
             fetched(quality="suspect", seconds=-1.0),
             fetched(meters=12_000.0, seconds=9.0),
+            fetched(seconds=2.5) | {"ssh_karin": None, "ssh_karin_2": None},
             *passed(-24.0, 215, count=PipelineConfig().min_samples - 1)
         ]
     )
-    copied = Example.computed().samples
+    drawn = Example.drawn().samples
 
-    assert copied.columns == ExampleSchema.columns()
-    assert copied["quality"].to_list() == ["suspect"] + ["good"] * 5
-    assert copied["height_ellipsoid"].to_list() == approx([-24.0] * 6)
-    assert copied["distance"].to_list() == approx([1000.0] * 6, abs=1)
-    assert set(copied["pass_number"]) == {214}
+    assert drawn.columns == ExampleSchema.columns()
+    assert drawn["quality"].to_list() == ["good"] * 5
+    assert drawn["height_ellipsoid"].to_list() == approx([-24.0] * 5)
+    assert drawn["distance"].to_list() == approx([1000.0] * 5, abs=1)
+    assert set(drawn["pass_number"]) == {214}
     assert (
-        copied.select("station", "cycle_number")
-              .unique()
-              .rows()
+        drawn.select("station", "cycle_number")
+             .unique()
+             .rows()
     ) == [(Example.STATION, 29)]
 
 
@@ -84,18 +82,18 @@ def test_a_copy_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
     ids = ["median", "more usable", "fewer usable"]
 )
 @mark.usefixtures("data")
-def test_a_copy_keeps_the_pass_nearest_the_median_of_the_gauges_heights(
+def test_the_example_keeps_the_pass_nearest_the_median_of_the_gauges_heights(
     posed  : list[list[dict[str, object]]],
     chosen : int
 ):
     """
-    Asserts that a copy keeps at each gauge the pass whose height stands
-    nearest the median of the heights its passes give, and of two passes
-    standing equally near, the one with more usable samples.
+    Asserts that the example keeps at each gauge the pass whose height
+    stands nearest the median of the heights its passes give, and of two
+    passes standing equally near, the one with more usable samples.
     """
     kept(Level.L2, [one for samples in posed for one in samples])
 
-    assert set(Example.computed().samples["pass_number"]) == {chosen}
+    assert set(Example.drawn().samples["pass_number"]) == {chosen}
 
 
 @mark.parametrize(
@@ -106,20 +104,20 @@ def test_a_copy_keeps_the_pass_nearest_the_median_of_the_gauges_heights(
     ],
     ids = ["gauge", "talk"]
 )
-@mark.usefixtures("data", "excerpted")
-def test_a_copy_keeps_the_talks_pass_beside_the_median_and_the_document_reads_each(
+@mark.usefixtures("data")
+def test_the_example_keeps_the_talks_pass_beside_the_median_and_the_document_reads_each(
     catalog : Catalog,
     pinned  : bool,
     drawn   : tuple[int, int],
     count   : int
 ):
     """
-    Asserts that a copy keeps the pass `Example.TALK` names beside the pass
-    nearest the median at its gauge, though it holds too few samples to give
-    a height and lies far off that median, and that the document reads the
-    pinned pass alone where asked and the median pass alone otherwise, each
-    sample's distance to the coast the OpenStreetMap coastline's rather than
-    the Level 2 file's.
+    Asserts that the example keeps the pass `Example.TALK` names beside the
+    pass nearest the median at its gauge, though it holds too few samples to
+    give a height and lies far off that median, and that the document reads
+    the pinned pass alone where asked and the median pass alone otherwise,
+    each sample's distance to the coast the OpenStreetMap coastline's rather
+    than the Level 2 file's.
     """
     kept(
         Level.L2,
@@ -141,31 +139,26 @@ def test_a_copy_keeps_the_talks_pass_beside_the_median_and_the_document_reads_ea
             ]
         ]
     )
-    Example.computed().write()
-    document = Example.drawn().document(catalog, Example.STATION, pinned=pinned)
+    example  = Example.drawn()
+    document = example.document(catalog, Example.STATION, pinned=pinned)
 
     assert set(
-        (
-            Example.shipped()
-                   .samples.select("cycle_number", "pass_number")
-                   .unique()
-                   .rows()
-        )
+        example.samples.select("cycle_number", "pass_number").rows()
     ) == {(11, 520), (29, 215)}
     assert (document["cycle"], document["number"]) == drawn
     assert document["samples"]["coast"] == [4000.0] * count
 
 
 @mark.usefixtures("data")
-def test_a_copy_of_a_fetch_that_kept_nothing_holds_no_sample():
+def test_the_example_of_a_store_holding_nothing_holds_no_sample():
     """
-    Asserts that a copy over a clone that fetched no pass holds no sample,
-    which the command reads as nothing to copy.
+    Asserts that the example of a clone that fetched no pass holds no
+    sample, which `docs:render` reads as nothing to draw.
     """
-    assert Example.computed().samples.is_empty()
+    assert Example.drawn().samples.is_empty()
 
 
-@mark.usefixtures("data", "excerpted")
+@mark.usefixtures("data")
 def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog):
     """
     Asserts that the document of the example as `drawn` reads it keeps each
@@ -195,7 +188,6 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
         ]
         + [fetched(quality="bad", seconds=9.0), fetched(seconds=1.5, surface="land")]
     )
-    Example.computed().write()
     document = Example.drawn().document(catalog, Example.STATION)
     samples  = document["samples"]
 
@@ -218,88 +210,3 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
                    .isoformat()
         )
     )
-
-
-def test_the_drawn_example_scans_only_the_samples_the_widget_places():
-    """
-    Asserts that the example the page draws holds each shipped sample
-    carrying a height in a band the default settings admit and no other,
-    read through a scan of the shipped file whose plan filters each row as
-    it reads.
-    """
-    with patch.object(
-        LazyFrame,
-        "collect",
-        autospec    = True,
-        side_effect = LazyFrame.collect
-    ) as collected:
-        drawn = Example.drawn().samples
-
-    shipped = Example.shipped().samples
-
-    assert drawn.equals(
-        shipped.filter(
-            col("height_ellipsoid").is_not_null(),
-            col("quality").is_in(PipelineConfig().quality_flag.admitted)
-        )
-    )
-    assert drawn.height < shipped.height
-    assert any(
-        "Parquet SCAN" in plan and "SELECTION" in plan
-        for plan in (call.args[0].explain() for call in collected.call_args_list)
-    )
-
-
-@mark.parametrize(
-    ("copied", "drifts"),
-    [
-        param(lambda samples: samples, False, id="matching"),
-        param(lambda samples: samples.reverse(), False, id="reordered"),
-        param(lambda samples: samples.slice(1), True, id="drifted")
-    ]
-)
-def test_the_shipped_example_reports_each_way_a_copy_differs(
-    copied : Callable[[DataFrame], DataFrame],
-    drifts : bool
-):
-    """
-    Asserts that the shipped example matches itself and a copy holding its
-    samples in reverse order, and that a copy holding a sample fewer is
-    named as differing.
-    """
-    shipped = Example.shipped()
-
-    assert bool(shipped.drift(Example(samples=copied(shipped.samples)))) == drifts
-
-
-def test_the_shipped_example_names_how_many_samples_a_changed_copy_shares():
-    """
-    Asserts that a copy holding as many samples as the shipped example but
-    one height changed is named as sharing all but that one.
-    """
-    shipped = Example.shipped()
-    changed = shipped.samples.with_columns(
-        height_ellipsoid = (
-            when(int_range(len(shipped.samples)) == 0)
-            .then(col("height_ellipsoid") + 0.01)
-            .otherwise(col("height_ellipsoid"))
-        )
-    )
-    count = len(shipped.samples)
-
-    assert shipped.drift(Example(samples=changed)) == [
-        f"The example holds {count} samples in the package and {count} in a copy "
-        f"from the fetch, the two sharing {count - 1}"
-    ]
-
-
-def test_writing_the_example_reads_back_the_same_samples(excerpted: Path):
-    """
-    Asserts that writing the example and reading it back gives the same
-    samples, through the file `destination` names.
-    """
-    shipped = Example.shipped()
-    Example(samples=shipped.samples.head(3)).write()
-
-    assert Example.shipped().samples.equals(shipped.samples.head(3))
-    assert (excerpted / "example.parquet").exists()

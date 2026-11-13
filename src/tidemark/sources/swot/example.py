@@ -1,39 +1,24 @@
 """
-Holds the Level 2 Unsmoothed pass the methods page draws at each gauge,
-beside the pass the 1.0 presentation narrates at Bar Harbor, shipped as
-a Parquet file beside the pass schedule. `Example` reads that file back
-and copies the passes again out of the samples `tidemark fetch swot` kept,
-which is what `tidemark excerpt` and the `data:excerpt` task run, and
-`docs:render` writes what the page's widget draws of each pass.
+Holds `Example`, the Level 2 Unsmoothed pass the methods page draws at each
+gauge, beside the pass the 1.0 presentation narrates at Bar Harbor, drawn
+out of the samples table `tidemark fetch swot` keeps in the store, from
+which `docs:render` writes what the page's widget draws of each pass.
 """
 
-from importlib.resources import files
-from numpy               import column_stack, ones
-from numpy.linalg        import lstsq
-from pathlib             import Path
-from polars              import (
-    Int64,
-    LazyFrame,
-    all_horizontal,
-    col,
-    concat,
-    len as count,
-    read_parquet,
-    scan_parquet
-)
-from pydantic import BaseModel
-from typing   import ClassVar, Self
+from numpy        import column_stack, ones
+from numpy.linalg import lstsq
+from polars       import Int64, LazyFrame, all_horizontal, col, concat, len as count
+from pydantic     import BaseModel
+from typing       import ClassVar, Self
 
 from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface, Variant
-from tidemark.site.identity.terminal   import Item, Sheet
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Ratings
-from tidemark.sources.storage.tables   import same_rows, unmatched
 from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Parts, Reach, Subset
+from tidemark.sources.swot.schemas     import Reach
 
 
 class Example(BaseModel, extra="forbid"):
@@ -46,7 +31,9 @@ class Example(BaseModel, extra="forbid"):
     their median, so a pass the method reads stands for the gauge's typical
     pass. Of two passes equally near to a millimeter, the one keeping more
     usable samples stands. It also holds the samples of the pass `TALK`
-    names, whatever its height.
+    names, whatever its height. Of each pass it holds only the samples
+    carrying a height in a quality band the default settings admit, which
+    are the ones the widget draws.
 
     Constructing one validates the table against `ExampleSchema`.
     """
@@ -71,24 +58,6 @@ class Example(BaseModel, extra="forbid"):
     samples: ExampleFrame
 
     @property
-    def ledger(self) -> Sheet:
-        """
-        Lists the example as the ledger `tidemark excerpt` closes on, naming
-        its file, how many samples it holds, and how many gauges' passes
-        they were copied from.
-        """
-        return Sheet.tables(
-            [
-                Item(
-                    count = len(self.samples),
-                    label = self.destination().name,
-                    link  = self.destination(),
-                    rest  = ("sample", f"the passes at {len(self.stations)} gauges")
-                )
-            ]
-        )
-
-    @property
     def stations(self) -> list[str]:
         """
         Lists the key of each gauge the example holds a pass at, in
@@ -101,86 +70,6 @@ class Example(BaseModel, extra="forbid"):
             .to_list()
         )
 
-    @classmethod
-    def computed(cls, catalog: Catalog | None = None) -> Self:
-        """
-        Copies each gauge's pass and the pass `TALK` names out of the Level
-        2 Unsmoothed samples of the samples table, kept around the gauges
-        `catalog` holds, or the catalog the package ships, reading each
-        height and its quality band as the default settings read them.
-
-        Returns:
-            The example, holding no row where the fetch kept no pass giving
-            a height at any gauge.
-        """
-        catalog  = catalog or Catalog.shipped()
-        config   = PipelineConfig()
-        table    = Samples.over(catalog, config)
-        stations = catalog.stations.filter(~col(KEY).is_in(Ratings.shipped().dropped))
-        keys     = [KEY, "cycle_number", "pass_number"]
-        selected = {
-            expression.meta.output_name(): expression
-            for expression in SampleSchema.selected(config, Level.L2)
-        }
-        heights = (
-            table.nearby(config, stations, table.tables, usable=True)
-                 .filter("usable", col("product") == Level.L2)
-                 .group_by(keys)
-                 .agg(height=col("height_ellipsoid").median(), usable=count())
-                 .filter(col("usable") >= config.min_samples)
-        )
-        nearest = (
-            heights.with_columns(
-                off = (col("height") - col("height").median().over(KEY)).abs().round(3)
-            ).sort(
-                "off",
-                "usable",
-                "cycle_number",
-                "pass_number",
-                descending = [False, True, False, False]
-            ).unique(
-                KEY,
-                keep           = "first",
-                maintain_order = True
-            ).select(
-                keys
-            )
-        )
-
-        return cls(
-            samples = table.near(
-                cls.RADIUS,
-                stations,
-                table.tables
-            ).filter(
-                table.unsmoothed.rows
-            ).join(
-                concat([nearest, LazyFrame([cls.TALK])], how="diagonal_relaxed"),
-                how = "semi",
-                on  = keys
-            ).with_columns(
-                selected["height_ellipsoid"],
-                selected["sample_uncertainty"],
-                col(config.height.band).alias("quality")
-            ).select(
-                ExampleSchema.columns()
-            ).sort(
-                KEY,
-                "time",
-                "cross_track_distance"
-            ).collect(
-                engine = "streaming"
-            )
-        )
-
-    @classmethod
-    def destination(cls) -> Path:
-        """
-        Locates the Parquet file the package ships the example in, resolving
-        it through the installed package.
-        """
-        return files("tidemark.sources.swot") / "tables" / "example.parquet"
-
     def document(
         self,
         catalog : Catalog,
@@ -189,11 +78,11 @@ class Example(BaseModel, extra="forbid"):
     ) -> dict[str, object]:
         """
         Gathers the samples the example holds at the gauge keyed `station`
-        the way the methods page's widget reads them, as `drawn` reads them,
-        leaving out each one the surface map classifies as land, which the
-        widget never draws. The pass is the one `TALK` names where `pinned`
-        is set, and the gauge's other pass otherwise, unless `TALK` names
-        the gauge's only pass.
+        the way the methods page's widget reads them, leaving out each one
+        the surface map classifies as land, which the widget never draws.
+        The pass is the one `TALK` names where `pinned` is set, and the
+        gauge's other pass otherwise, unless `TALK` names the gauge's only
+        pass.
 
         Each sample sits east and north of the gauge in meters, measured
         along and across true north as `Position.track_offsets` splits the
@@ -273,77 +162,77 @@ class Example(BaseModel, extra="forbid"):
         }
 
     @classmethod
-    def drawn(cls) -> Self:
+    def drawn(cls, catalog: Catalog | None = None) -> Self:
         """
-        Reads the samples of the shipped example the methods page's widget
-        draws from, each carrying a height in a quality band the default
-        settings admit, through a scan of the file that filters each row as
-        it reads.
+        Draws each gauge's pass and the pass `TALK` names out of the Level
+        2 Unsmoothed samples of the samples table the store holds, kept
+        around the gauges `catalog` holds, or the catalog the package ships,
+        reading each height and its quality band as the default settings
+        read them.
+
+        Returns:
+            The example, holding no row where the store holds no pass giving
+            a height at any gauge, as in a clone that has fetched none.
         """
-        return cls(
-            samples = scan_parquet(cls.destination()).filter(
-                col("height_ellipsoid").is_not_null(),
-                col("quality").is_in(PipelineConfig().quality_flag.admitted)
-            ).collect()
+        catalog  = catalog or Catalog.shipped()
+        config   = PipelineConfig()
+        table    = Samples.over(catalog, config)
+        stations = catalog.stations.filter(~col(KEY).is_in(Ratings.shipped().dropped))
+        keys     = [KEY, "cycle_number", "pass_number"]
+        selected = {
+            expression.meta.output_name(): expression
+            for expression in SampleSchema.selected(config, Level.L2)
+        }
+        heights = (
+            table.nearby(config, stations, table.tables, usable=True)
+                 .filter("usable", col("product") == Level.L2)
+                 .group_by(keys)
+                 .agg(height=col("height_ellipsoid").median(), usable=count())
+                 .filter(col("usable") >= config.min_samples)
+        )
+        nearest = (
+            heights.with_columns(
+                off = (col("height") - col("height").median().over(KEY)).abs().round(3)
+            ).sort(
+                "off",
+                "usable",
+                "cycle_number",
+                "pass_number",
+                descending = [False, True, False, False]
+            ).unique(
+                KEY,
+                keep           = "first",
+                maintain_order = True
+            ).select(
+                keys
+            )
         )
 
-    def drift(self, live: Self) -> list[str]:
-        """
-        Compares the shipped example against `live`.
-
-        Returns:
-            One line naming how many samples each holds and how many of
-            them the two share where the two differ, and an empty list
-            where they hold the same samples in any order, as `same_rows`
-            reads them.
-        """
-        return [] if same_rows(self.samples, live.samples) else [
-            f"The example holds {len(self.samples)} samples in the package and "
-            f"{len(live.samples)} in a copy from the fetch, the two sharing "
-            f"{len(self.samples) - len(unmatched(self.samples, live.samples))}"
-        ]
-
-    def parts(self) -> dict[Parts, list[Path]]:
-        """
-        Finds the parts the example is copied out of, the Level 2 Unsmoothed
-        part of each pass it holds beside the Expert part its samples take
-        their corrections from, as `Subset.joined` finds it.
-
-        Returns:
-            Each part under the manifest of the fetch keeping it, holding
-            nothing where the fetch kept no part of any pass.
-        """
-        unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
-        passes     = {
-            (f"{cycle:03}", f"{number:03}")
-            for cycle, number in (
-                self.samples.select("cycle_number", "pass_number")
-                    .unique()
-                    .iter_rows()
+        return cls(
+            samples = table.near(
+                cls.RADIUS,
+                stations,
+                table.tables
+            ).filter(
+                table.unsmoothed.rows
+            ).join(
+                concat([nearest, LazyFrame([cls.TALK])], how="diagonal_relaxed"),
+                how = "semi",
+                on  = keys
+            ).with_columns(
+                selected["height_ellipsoid"],
+                selected["sample_uncertainty"],
+                col(config.height.band).alias("quality")
+            ).filter(
+                col("height_ellipsoid").is_not_null(),
+                col("quality").is_in(config.quality_flag.admitted)
+            ).select(
+                ExampleSchema.columns()
+            ).sort(
+                KEY,
+                "time",
+                "cross_track_distance"
+            ).collect(
+                engine = "streaming"
             )
-        }
-        found = [
-            path
-            for path in unsmoothed.passes
-            if unsmoothed.numbered(path) in passes
-        ]
-
-        return {
-            unsmoothed        : found,
-            unsmoothed.expert : [
-                joined for path in found if (joined := unsmoothed.joined(path))
-            ]
-        }
-
-    @classmethod
-    def shipped(cls) -> Self:
-        """
-        Reads the example the package ships.
-        """
-        return cls(samples=read_parquet(cls.destination()))
-
-    def write(self):
-        """
-        Writes the example to the Parquet file the package ships it in.
-        """
-        self.samples.write_parquet(self.destination())
+        )

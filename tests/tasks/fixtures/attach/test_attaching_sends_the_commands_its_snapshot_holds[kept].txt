@@ -13,7 +13,6 @@ mise run data:fetch:swot --yes
 mise run data:fetch:swot l3 --yes
 mise run data:pack
 mise run data:schedule -- --check
-mise run data:excerpt -- --check
 mise run data:compare -- --check
 mise run data:measure -- --check
 gh api repos/nucapstone/tidemark/milestones --paginate --slurp
