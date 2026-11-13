@@ -1,13 +1,13 @@
 """
 Holds `Origins`, the record of what each table the package ships was built
 from and the release each command rebuilt it for, meaning the SWOT parts
-`tidemark schedule` and `tidemark excerpt` read, the SWOT parts and the
-readings of each gauge's series `tidemark compare` and `tidemark measure`
-read beside the rate of each GNSS station they took the land's motion from,
-and the service answers `tidemark catalog` recorded, which each writes as
-`parts.json` in the manifests folder and reads back under `--check`, so a
-rebuild reads exactly what the shipped tables were built from, and never
-records a release already published.
+`tidemark schedule` reads, the SWOT parts and the readings of each gauge's
+series `tidemark compare` and `tidemark measure` read beside the rate of
+each GNSS station they took the land's motion from, and the service answers
+`tidemark catalog` recorded, which each writes as `parts.json` in the
+manifests folder and reads back under `--check`, so a rebuild reads exactly
+what the shipped tables were built from, and never records a release already
+published.
 """
 
 from collections.abc     import Iterable, Mapping
@@ -32,7 +32,7 @@ from tidemark.sources.storage.shipped    import Shipped
 from tidemark.sources.storage.store      import Fingerprint, Source, Store
 from tidemark.sources.swot.schemas       import Parts
 
-type Command = Literal["catalog", "compare", "excerpt", "measure", "schedule"]
+type Command = Literal["catalog", "compare", "measure", "schedule"]
 
 
 class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -46,7 +46,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     sources: ClassVar[frozendict[str, tuple[Source, ...]]] = frozendict(
         catalog  = (Source.GAUGES,),
         compare  = (Source.SWOT, Source.GAUGES, Source.GNSS),
-        excerpt  = (Source.SWOT,),
         measure  = (Source.SWOT, Source.GAUGES, Source.GNSS),
         schedule = (Source.SWOT,)
     )
@@ -67,13 +66,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     of, and the readings of each gauge's series it paired them with, pinned
     as `Series.pinned` reads them, each directory filed below `data/`
     itself, such as `swot/l2/expert` or `gauges/8413320`.
-    """
-
-    excerpt: frozendict[str, Fingerprint] = frozendict()
-    """
-    The parts `tidemark excerpt` copied the example out of, meaning the
-    Level 2 Unsmoothed part of each pass beside the Expert part it takes its
-    corrections from.
     """
 
     measure: frozendict[str, Fingerprint] = frozendict()

@@ -130,7 +130,7 @@ def test_a_record_names_the_parts_a_command_read_under_their_directory():
         frozenset({"a.nc", "b.nc"})
     )
     assert kept.schedule["l2/expert"].manifest == '{"fetch": "expert"}\n'
-    assert (kept.named("excerpt", subset), Origins.shipped()) == (None, kept)
+    assert (kept.named("measure", subset), Origins.shipped()) == (None, kept)
 
 
 @mark.usefixtures("data", "recorded")
@@ -162,7 +162,7 @@ def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
     subset, paths = parts(("a.nc", "b.nc"))
     kept          = Origins().kept("schedule", {subset: paths[:1]})
 
-    assert (kept.among("schedule", subset), kept.among("excerpt", subset)) == (
+    assert (kept.among("schedule", subset), kept.among("measure", subset)) == (
         paths[:1],
         None
     )
@@ -172,8 +172,8 @@ def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
     "command, before",
     [
         param("schedule", {}, id="first"),
-        param("schedule", {"excerpt": "0.0.1"}, id="keeps-excerpt"),
-        param("excerpt", {"schedule": "0.0.1"}, id="keeps-schedule"),
+        param("schedule", {"measure": "0.0.1"}, id="keeps-measure"),
+        param("measure", {"schedule": "0.0.1"}, id="keeps-schedule"),
         param("schedule", {"schedule": "0.0.1"}, id="replaces-its-own")
     ]
 )
@@ -360,7 +360,7 @@ def test_a_record_names_what_every_command_lacks_where_none_is_named():
     subset, paths = parts(("a.nc", "b.nc"))
     kept          = (
         Origins().kept("schedule", {subset: paths[:1]})
-                 .kept("excerpt", {subset: paths[1:]})
+                 .kept("measure", {subset: paths[1:]})
     )
     paths[0].unlink()
     paths[1].unlink()
@@ -368,7 +368,7 @@ def test_a_record_names_what_every_command_lacks_where_none_is_named():
     assert sorted(failure.problem for failure in kept.failures()) == [
         "is missing", "is missing"
     ]
-    assert len(kept.failures("excerpt")) == 1
+    assert len(kept.failures("measure")) == 1
 
 
 @mark.usefixtures("data", "recorded")
@@ -402,7 +402,7 @@ def test_a_record_of_the_catalog_files_its_answers_below_the_gauges():
     (responses.directory / Tape.index).unlink()
     (failure,) = kept.failures("catalog")
 
-    assert (failure.remedy, kept.failures("excerpt", "schedule")) == (
+    assert (failure.remedy, kept.failures("measure", "schedule")) == (
         "mise run data:catalog",
         []
     )

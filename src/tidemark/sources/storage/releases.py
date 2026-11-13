@@ -196,7 +196,7 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
     One milestone of the project's repository as GitHub's REST API describes
     it, whose title names the release it ships, and of which the open one
     of the lowest version ships next, as `gha:roll` reads it and `tidemark
-    schedule` and `tidemark excerpt` name it.
+    schedule` names it.
     """
 
     description : str | None

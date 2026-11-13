@@ -157,45 +157,6 @@
             "task"    : {"forwards": true, "name": "data:downloads"}
         },
         {
-            "name": "tidemark excerpt",
-
-            "summary":
-                "Copies the samples within 10 km of each gauge on the Level 2 Unsmoothed pass the methods page draws there, the one whose height stands nearest the median of the heights above the ellipsoid the gauge's Level 2 passes give, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
-
-            "usage": "tidemark excerpt [OPTIONS]",
-
-            "options": [
-                {
-                    "accepts"    : "No value",
-                    "default"    : null,
-                    "flag"       : true,
-                    "help"       :
-                        "Copies the passes without writing them, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the passes or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the passes has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
-                    "left"       : "Off",
-                    "name"       : "--check",
-                    "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
-                },
-                {
-                    "accepts"    : "No value",
-                    "default"    : null,
-                    "flag"       : true,
-                    "help"       :
-                        "Print the log lines the analysis steps write to standard error.",
-                    "left"       : "Off",
-                    "name"       : "--verbose",
-                    "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
-                }
-            ],
-
-            "task": {"forwards": true, "name": "data:excerpt"}
-        },
-        {
             "name": "tidemark fetch coast",
 
             "summary":

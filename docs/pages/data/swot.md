@@ -93,7 +93,7 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 ## The Samples Table
 
-The samples table holds one row per sample within reach of a gauge across every pass of the three files, kept in `data/swot/samples/` as one Parquet file per part, named for the part, and [`tidemark run`](../reproduce/commands.md#tidemark-run) reads every file of the folder as one table through a single scan. Each row names its level and its file, `l2` or `l3` beside `Expert` or `Unsmoothed`, and the analysis reads the Level 3 and the Level 2 Unsmoothed rows for their heights and the Expert rows for the load tide each Level 3 sample takes. The folder is brought up to date before anything reads it, by [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) once it has fetched each file, by `tidemark run` in its `samples` step, ahead of the steps reading the samples near each gauge, and by [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), each reading on its own processor core every part whose file is missing or out of date and starting no process where none is. Each part's samples take their `coastline_distance` as the part is read, from the coastline [`mise run data:fetch:coast`](../reproduce/tasks.md#data) keeps in `data/coast/`, and a read where that directory holds none stops on an error naming the task. The distance takes about 15 microseconds of one processor core per sample, measured over 9.8 million Level 2 Unsmoothed samples, which makes it the longest part of reading a part, so a change to any module the manifest records reads every part again at that cost.
+The samples table holds one row per sample within reach of a gauge across every pass of the three files, kept in `data/swot/samples/` as one Parquet file per part, named for the part, and [`tidemark run`](../reproduce/commands.md#tidemark-run) reads every file of the folder as one table through a single scan. Each row names its level and its file, `l2` or `l3` beside `Expert` or `Unsmoothed`, and the analysis reads the Level 3 and the Level 2 Unsmoothed rows for their heights and the Expert rows for the load tide each Level 3 sample takes. The folder is brought up to date before anything reads it, by [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) once it has fetched each file and by `tidemark run` in its `samples` step, ahead of the steps reading the samples near each gauge, each reading on its own processor core every part whose file is missing or out of date and starting no process where none is. Each part's samples take their `coastline_distance` as the part is read, from the coastline [`mise run data:fetch:coast`](../reproduce/tasks.md#data) keeps in `data/coast/`, and a read where that directory holds none stops on an error naming the task. The distance takes about 15 microseconds of one processor core per sample, measured over 9.8 million Level 2 Unsmoothed samples, which makes it the longest part of reading a part, so a change to any module the manifest records reads every part again at that cost.
 
 - The folder's `manifest.json` records what every file is read with, meaning each fetch's manifest, the digest of the coastline each sample is measured from, the position of every gauge, the SHA-256 digest of the source of each `tidemark` module the read runs or takes a record from, and the versions of `polars`, `xarray`, `netCDF4`, `numpy`, `pandera`, and `scipy`, so a change to any of them empties the folder and every part is read again.
 - Each file records in its Parquet metadata the SHA-256 digest of the part it was read from and, for an Unsmoothed part, that of the Expert part its corrections come from, so a part holding other bytes under the same name, such as a Level 3 file AVISO has processed again, or whose Expert part changed, is read again. The time a file was written plays no part, since a part seeded from a release carries the tar's fixed time.
@@ -166,27 +166,7 @@ The coastline this page reads is a derivative database under the [Open Database 
 
 ### The Example Passes
 
-The package ships the samples of each pass [Reducing a Pass](../methods/heights.md#reducing-a-pass) draws in `src/tidemark/sources/swot/tables/example.parquet`, one row for each sample within 10 km of its gauge, before any condition removes one, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes what the figure reads of each pass to a file of its own, so a reader's browser loads a gauge's pass only once they open it. The table below lists its columns, written from `ExampleSchema` in `tidemark.sources.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
-
-<!-- tidemark-example -->
-
-| **Column** | **Holds** |
-|---|---|
-| `station` | *Which gauge a row is about, named as the station catalog files it* |
-| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
-| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
-| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
-| `coastline_distance` | *The distance in meters to the nearest point of the OpenStreetMap coastline, negative on the land side* |
-| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
-| `distance` | *The distance in meters of the sample from the gauge* |
-| `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
-| `latitude` | *Where the sample sits in degrees north* |
-| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
-| `quality` | *The quality band of the height* |
-| `sample_uncertainty` | *The one-sigma random error in meters the product states* |
-| `time` | *The instant the sample was measured at, in UTC* |
-
-<!-- /tidemark-example -->
+[`mise run docs:render`](../reproduce/tasks.md#docs) draws each pass [Reducing a Pass](../methods/heights.md#reducing-a-pass) draws out of the samples table in `data/swot/samples/`, keeping each sample within 10 km of its gauge that carries a height in a quality band the default settings admit, and writes what the figure reads of each pass to a file of its own under `docs/.vitepress/lib/rendered/`, so a reader's browser loads a gauge's pass only once they open it. Where the store holds no pass, as in a clone that has fetched none, the task leaves each of those files as the repository holds it.
 
 ## Level 3's Differences
 

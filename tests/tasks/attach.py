@@ -1,15 +1,15 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, the example passes' check and each check
-`Rebuild` names after the pack, the site the `🌊 Pages` workflow built from
-`main`'s head, each file of each tar it keeps on the draft read again after
-the pack, every other file of the tar it deletes from the draft before it
-uploads the files the pack holds that the draft lacks, and the checkout,
-the release, the fetch, the pack, each check, the missing site, or the
-publish between its two reads it stops on, with every command answered by
-`pytest-subprocess`, so no test reaches GitHub or a source. The commands a
-run sends are compared against a plain snapshot under `fixtures/attach/`, so
-a change to what the task sends GitHub reads as a diff.
+run once and before the pack, each check `Rebuild` names after the pack,
+the site the `🌊 Pages` workflow built from `main`'s head, each file of each
+tar it keeps on the draft read again after the pack, every other file of
+the tar it deletes from the draft before it uploads the files the pack holds
+that the draft lacks, and the checkout, the release, the fetch, the pack,
+each check, the missing site, or the publish between its two reads it stops
+on, with every command answered by `pytest-subprocess`, so no test reaches
+GitHub or a source. The commands a run sends are compared against a plain
+snapshot under `fixtures/attach/`, so a change to what the task sends GitHub
+reads as a diff.
 """
 
 from collections.abc   import Callable, Mapping
@@ -33,9 +33,9 @@ from tidemark.sources.storage.releases import Pack, Rebuild
 from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
-CHECKS = ("mise run data:excerpt -- --check", *(record.check for record in Rebuild))
-STEPS  = [*Pack.fetches(), "mise run data:pack", *CHECKS]
-TODAY  = (
+CHECKS        = tuple(record.check for record in Rebuild)
+STEPS         = [*Pack.fetches(), "mise run data:pack", *CHECKS]
+TODAY         = (
     datetime.now(UTC)
             .date()
             .isoformat()
@@ -280,7 +280,7 @@ def test_a_fetch_the_pack_or_a_check_failing_changes_no_file(
         True,
         failing in {"mise run data:pack", *CHECKS},
         *(failing in CHECKS[ran:] for ran in range(len(CHECKS))),
-        failing in CHECKS[1:]
+        failing in CHECKS
     )
 
 

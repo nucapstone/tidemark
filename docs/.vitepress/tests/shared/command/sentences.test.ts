@@ -122,7 +122,7 @@ describe('the tabs and the errands', () => {
   it('name each errand as a menu row names it', () => {
     expect(sentences.ANYTIME.map(errand => errand.name)).toStrictEqual([
       'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Rebuild the comparison', 'Cite a study',
-      'Count the downloads', 'Copy the example passes',
+      'Count the downloads',
       'Fetch the coastline', 'Fetch the geoid', 'Fetch the GNSS rates',
       'Log in to AVISO+', 'Log in to USGS', 'Rebuild the departures', 'Pack the data', 'Play a talk',
       'Rebuild the schedule', 'Update the tables'
