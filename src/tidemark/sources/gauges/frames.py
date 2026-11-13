@@ -416,6 +416,19 @@ class SeriesSchema(TableSchema):
         return col("qartod_qc_rollup").eq_missing(QartodFlag.FAIL)
 
     @classmethod
+    def flags(cls) -> list[str]:
+        """
+        Names each column holding a QARTOD code, meaning each column the
+        schema allows the members of `QartodFlag` in and nothing else.
+        """
+        return [
+            name
+            for name, column in cls.to_schema().columns.items()
+            for check in column.checks
+            if set(check.statistics.get("allowed_values", ())) == set(QartodFlag)
+        ]
+
+    @classmethod
     def no_distance(cls) -> Expr:
         """
         Matches a reading at the level a gauge reports when its sensor

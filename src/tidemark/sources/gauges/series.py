@@ -575,10 +575,25 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def pinned(self) -> Pinned | None:
         """
-        Pins every reading the ranges hold that `reached` keeps, as
-        `Pinned.read` reads them, or none where they hold none.
+        Pins every reading the ranges hold that `reached` keeps, through
+        the columns `pinning` selects, as `Pinned.read` reads them, or none
+        where they hold none.
         """
-        return Pinned.read(self.ranges.scanned(self.ranges.held).filter(self.reached))
+        return Pinned.read(
+            (
+                self.ranges.scanned(self.ranges.held)
+                    .filter(self.reached)
+                    .select(self.pinning)
+            )
+        )
+
+    @property
+    def pinning(self) -> list[Expr]:
+        """
+        Selects what `pinned` hashes of each reading, every column the
+        ranges hold.
+        """
+        return [col("*")]
 
     @cached_property
     def provided(self) -> Provided:
@@ -748,6 +763,19 @@ class ErddapSeries(Series):
     """
 
     pack: ClassVar[Pack] = Pack.ERDDAP
+
+    @property
+    def pinning(self) -> list[Expr]:
+        """
+        Selects what `pinned` hashes of each reading, every column but the
+        QARTOD codes `SeriesSchema.flags` names, beside `failed`, whether
+        `SeriesSchema.failed` matches the reading.
+
+        The pin covers every flag a screen reads, and holds where the ERDDAP
+        grades a reading again without the reading starting or stopping
+        failing.
+        """
+        return [exclude(SeriesSchema.flags()), SeriesSchema.failed().alias("failed")]
 
     @cached_property
     def published(self) -> ErddapRequest:

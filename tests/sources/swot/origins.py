@@ -395,6 +395,39 @@ def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
 
 
 @mark.parametrize(
+    "rollup, held",
+    [param(1, True, id="spike-graded-good"), param(4, False, id="graded-fail")]
+)
+@mark.usefixtures("data", "recorded")
+def test_a_record_holds_a_series_the_erddap_grades_again_unless_a_reading_fails(
+    held   : bool,
+    rollup : int
+):
+    """
+    Asserts that a gauge's recorded readings, the newest not yet evaluated
+    by the spike test, read as recorded once the ERDDAP grades it good, and
+    that grading it a failure names the gauge's directory.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    flags  = {"navd88_meters_qartod_spike_test": [1, 2], "qartod_qc_rollup": [1, 2]}
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6], **flags))
+    kept = Origins().kept("compare", {series: series.ranges.files})
+
+    saved(
+        series,
+        covered  = EARLY,
+        readings = erddap_readings(
+            [0.2, 0.3],
+            [0, 6],
+            navd88_meters_qartod_spike_test = [1, 1],
+            qartod_qc_rollup                = [1, rollup]
+        )
+    )
+
+    assert list(kept.lacking("compare")) == ([] if held else [series.directory])
+
+
+@mark.parametrize(
     "readings",
     [
         param(None, id="recorded-by-its-files"),
