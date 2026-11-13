@@ -14,7 +14,7 @@ from pathlib         import Path
 from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, arg_where, col, concat
 from polars          import datetime as instant_from, exclude, int_range, lit, read_csv, read_parquet, struct, when
 from pyarrow.parquet import write_table
-from pydantic        import BaseModel, Field
+from pydantic        import AwareDatetime, BaseModel, Field
 from pydantic_core   import to_json
 from requests        import HTTPError
 from typing          import ClassVar, Self
@@ -30,7 +30,7 @@ from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, Coop
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.releases  import Credit, Pack
-from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Request, Source, Store
+from tidemark.sources.storage.store     import Evidence, Fingerprint, Pinned, Replacements, Request, Source, Store
 
 type GaugeSeries = CoopsSeries | ErddapSeries | UsgsSeries
 
@@ -524,10 +524,12 @@ class Series(BaseModel, extra="forbid", frozen=True):
     One gauge's water level series, meaning the ranges its source answered
     with, the file the stakeholder may provide for it, and the frame the
     two make together over a span, which reads the same whichever source the
-    ranges came from.
+    ranges came from, up to `through`, the newest reading a table records it
+    read, wherever that is set.
     """
 
-    station: Identifier
+    station : Identifier
+    through : AwareDatetime | None = None
 
     @cached_property
     def directory(self) -> Path:
@@ -570,6 +572,14 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         return Fingerprint.read(self.directory, self.files)
 
+    @property
+    def pinned(self) -> Pinned | None:
+        """
+        Pins every reading the ranges hold that `reached` keeps, as
+        `Pinned.read` reads them, or none where they hold none.
+        """
+        return Pinned.read(self.ranges.scanned(self.ranges.held).filter(self.reached))
+
     @cached_property
     def provided(self) -> Provided:
         """
@@ -589,6 +599,14 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Reads the gauge's directory as the ranges of its series it holds.
         """
         return Ranges(directory=self.directory)
+
+    @property
+    def reached(self) -> Expr:
+        """
+        Tests whether each reading falls at or before `through`, which every
+        reading does where it is not set.
+        """
+        return lit(True) if self.through is None else col("time") <= self.through
 
     @property
     def sidecars(self) -> list[Path]:
@@ -637,10 +655,11 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Only the ranges reaching into the span are read, and each reading is
         kept only where no range fetched after its own covers its instant,
         so a reading the server revised or removed between two fetches reads
-        as the later fetch answered. Each elevation the series reads off
-        another is worked out on the source's readings, and the provided
-        file's readings then replace them across each stretch of the file's,
-        as `Provided.replace` sets out, before `distinct` reads them.
+        as the later fetch answered, and only where `reached` keeps it. Each
+        elevation the series reads off another is worked out on the source's
+        readings, and the provided file's readings then replace them across
+        each stretch of the file's, as `Provided.replace` sets out, before
+        `distinct` reads them.
 
         Returns:
             The series, checked against `SeriesSchema` and carrying its
@@ -661,7 +680,11 @@ class Series(BaseModel, extra="forbid", frozen=True):
         wanted   = Range.over(span)
         readings = (
             self.provided.replace(
-                self.ranges.inside(wanted).with_columns(*self.elevations)
+                (
+                    self.ranges.inside(wanted)
+                        .filter(self.reached)
+                        .with_columns(*self.elevations)
+                )
             )
             .filter(wanted.within)
             .collect()

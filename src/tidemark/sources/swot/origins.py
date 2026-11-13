@@ -2,11 +2,11 @@
 Holds `Origins`, the record of what each table the package ships was built
 from and the release each command rebuilt it for, meaning the SWOT parts
 `tidemark schedule` and `tidemark excerpt` read, the SWOT parts and the
-gauge series `tidemark compare` and `tidemark measure` read, and the service
-answers `tidemark catalog` recorded, which each writes as `parts.json` in
-the manifests folder and reads back under `--check`, so a rebuild reads
-exactly what the shipped tables were built from, and never records a release
-already published.
+readings of each gauge's series `tidemark compare` and `tidemark measure`
+read, and the service answers `tidemark catalog` recorded, which each writes
+as `parts.json` in the manifests folder and reads back under `--check`, so
+a rebuild reads exactly what the shipped tables were built from, and never
+records a release already published.
 """
 
 from collections.abc     import Iterable, Mapping
@@ -19,8 +19,9 @@ from typing              import ClassVar, Literal, Self, get_args
 
 from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Failure, Notice, Screen, documented, relative
+from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.responses   import Responses
-from tidemark.sources.gauges.series      import Series
+from tidemark.sources.gauges.series      import GaugeSeries, Series
 from tidemark.sources.services.tapes     import Tape
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Milestone, Release
@@ -60,8 +61,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     compare: frozendict[str, Fingerprint] = frozendict()
     """
     The SWOT parts `tidemark compare` read the samples and the nadir tracks
-    of, and each gauge's series it paired them with, each directory filed
-    below `data/` itself, such as `swot/l2/expert` or `gauges/8413320`.
+    of, and the readings of each gauge's series it paired them with, pinned
+    as `Series.pinned` reads them, each directory filed below `data/`
+    itself, such as `swot/l2/expert` or `gauges/8413320`.
     """
 
     excerpt: frozendict[str, Fingerprint] = frozendict()
@@ -73,9 +75,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     measure: frozendict[str, Fingerprint] = frozendict()
     """
-    The SWOT parts `tidemark measure` read the samples of, and each gauge's
-    series it paired them with, each directory filed below `data/` itself,
-    as `compare` files them.
+    The SWOT parts `tidemark measure` read the samples of, and the readings
+    of each gauge's series it paired them with, each directory filed below
+    `data/` itself, as `compare` files them.
     """
 
     releases: frozendict[Command, str] = frozendict()
@@ -116,12 +118,13 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def failures(self, *commands: Command) -> list[Failure]:
         """
-        Writes a failure line for each part a command of `commands`, or
-        any command where it names none, recorded that the store lacks or
-        holds under another SHA-256, as `lacking` finds them, each naming
+        Writes a failure line for each part a command of `commands`, or any
+        command where it names none, recorded that the store lacks or holds
+        under another SHA-256, and each gauge whose recorded readings the
+        store lacks or holds otherwise, as `lacking` finds them, each naming
         the fetch that seeds or fetches a lost part again, then the command
-        rerun without `--check`, which records a part its source revised, or
-        for `tidemark catalog` naming that rebuild alone.
+        rerun without `--check`, which records a part or a reading its
+        source revised, or for `tidemark catalog` naming that rebuild alone.
         """
         return [
             self.restoring(command, path, problem)
@@ -144,19 +147,28 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         read    : Mapping[Parts | Responses | Series, Iterable[Path]]
     ) -> Self:
         """
-        Records what `command` read in place of what it recorded before, as
-        the fingerprint of each directory `read` names beside the files read
-        there, the directory's `manifest.json` included, and the version
-        of the package in place of the release `command` recorded before,
-        leaving every other command's as it stands.
+        Records what `command` read in place of what it recorded before,
+        as the fingerprint of each directory `read` names beside the files
+        read there, the directory's `manifest.json` included, which for a
+        gauge's series holds the readings `Series.pinned` pins in place of
+        the files holding them, and the version of the package in place of
+        the release `command` recorded before, leaving every other command's
+        as it stands.
         """
         return self.model_copy(
             update = {
                 command    : frozendict(
                     {
-                        self.folder(command, parts): Fingerprint.read(
-                            parts.directory,
-                            [Store.manifest(parts.directory), *paths]
+                        self.folder(command, parts): (
+                            Fingerprint.read(
+                                parts.directory,
+                                [Store.manifest(parts.directory)]
+                            ).model_copy(update={"readings": parts.pinned})
+                            if isinstance(parts, Series)
+                            else Fingerprint.read(
+                                parts.directory,
+                                [Store.manifest(parts.directory), *paths]
+                            )
                         )
                         for parts, paths in read.items()
                     }
@@ -168,22 +180,37 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def lacking(self, command: Command) -> dict[Path, str]:
         """
         Compares each part `command` recorded with the part of that name the
-        store holds now, hashing each one the store holds.
+        store holds now, hashing each one the store holds, and the readings
+        of each gauge's series it recorded with the ones `series` reads up
+        to the newest of them.
 
         Returns:
             Each part the store lacks or holds under another SHA-256 than
-            the recorded one, as its path under the `root` of `command`,
-            beside what is wrong with it, and nothing where the store holds
-            every part as recorded.
+            the recorded one, and each gauge's directory the store lacks or
+            holding other readings up to the newest recorded, as its path
+            under the `root` of `command`, beside what is wrong with it, and
+            nothing where the store holds every part and reading as recorded.
         """
-        root = self.root(command)
+        root     = self.root(command)
+        recorded = getattr(self, command)
+        pinned   = {
+            self.folder(command, each): each.pinned for each in self.series(command)
+        }
 
         return {
             path: "differs from the part recorded" if path.is_file() else "is missing"
-            for folder, recorded in getattr(self, command).items()
-            for name, digest in recorded.digests.items()
+            for folder, kept in recorded.items()
+            for name, digest in kept.digests.items()
             if not (path := root / folder / name).is_file()
             or Fingerprint.digest(path) != digest
+        } | {
+            root / folder: (
+                f"holds other readings up to {kept.readings.through:%Y-%m-%d %H:%M:%S} "
+                "UTC than the ones recorded"
+                if (root / folder).is_dir() else "is missing"
+            )
+            for folder, kept in recorded.items()
+            if kept.readings and pinned.get(folder) != kept.readings
         }
 
     def named(self, command: Command, parts: Parts) -> frozenset[str] | None:
@@ -337,6 +364,24 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         match cls.sources[command]:
             case (source,) : return Store().directory(source)
             case _         : return Store().root
+
+    def series(self, command: Command) -> list[GaugeSeries]:
+        """
+        Builds the series of each gauge the catalog names whose readings
+        `command` recorded, each read up to the newest reading recorded,
+        as `Series.through` bounds it, reading no catalog where `command`
+        recorded no readings.
+        """
+        recorded = getattr(self, command)
+
+        if not any(kept.readings for kept in recorded.values()):
+            return []
+
+        return [
+            each.model_copy(update={"through": kept.readings.through})
+            for each in Catalog.shipped().series()
+            if (kept := recorded.get(self.folder(command, each))) and kept.readings
+        ]
 
     @classmethod
     def shipped(cls) -> Self:

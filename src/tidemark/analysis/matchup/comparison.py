@@ -265,10 +265,12 @@ class Comparison(Tables):
 
         Where `recorded` names what the comparison was built from, the
         samples table is brought up to date and read from the samples of
-        the SWOT parts it names alone, and the nadir tracks from those parts
-        alone, on every processor core at once, each handed to every step
-        reading `samples` or `tracks` in place of that step, so a store
-        holding later passes rebuilds the comparison the record describes.
+        the SWOT parts it names alone, the nadir tracks from those parts
+        alone, on every processor core at once, and each gauge's series up
+        to the newest reading it names, as `Origins.series` builds them,
+        each handed to every step reading `samples`, `tracks`, or `series`
+        in place of that step, so a store holding later passes or readings
+        rebuilds the comparison the record describes.
         """
         graph     = graph or Graph.over()
         overrides = {}
@@ -286,6 +288,8 @@ class Comparison(Tables):
                     cores,
                     recorded.among("compare", subset) or []
                 )
+
+            overrides["series"] = list(map(Snapshot.of, recorded.series("compare")))
 
         return super().computed(graph, overrides)
 

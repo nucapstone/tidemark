@@ -6,10 +6,11 @@ and jumps figures draw from them, the jumps tables the jumps page sets, and
 the samples a rebuild from a record reads.
 """
 
-from contextlib import nullcontext
-from polars     import DataFrame, col
-from pytest     import MonkeyPatch, fixture, mark, param
-from types      import SimpleNamespace
+from common.series import utc
+from contextlib    import nullcontext
+from polars        import DataFrame, col
+from pytest        import MonkeyPatch, fixture, mark, param
+from types         import SimpleNamespace
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
@@ -17,6 +18,8 @@ from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
+from tidemark.sources.gauges.series       import ErddapSeries
+from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.samples        import Samples
 
@@ -83,14 +86,17 @@ def test_every_shipped_row_rests_on_the_fewest_passes(
     assert min(shipped[name].min() for name in passes) >= PipelineConfig().min_passes
 
 
-def test_a_rebuild_from_a_record_reads_only_the_samples_it_names(
+@mark.usefixtures("data")
+def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
     monkeypatch: MonkeyPatch
 ):
     """
     Asserts that `Findings.computed` handed a record brings the samples
     table up to date once and hands every step reading `samples` the
-    snapshot of the parts the record names under `measure` alone.
+    snapshot of the parts the record names under `measure` alone, and every
+    step reading `series` the series it names there.
     """
+    bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
     updated = []
     handed  = []
     table   = SimpleNamespace(
@@ -109,13 +115,20 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_it_names(
         SimpleNamespace(config=PipelineConfig()),
         SimpleNamespace(
             measure = {"l2/expert": None},
-            names   = lambda command, fetches: {f"{command} {fetches[0]}"}
+            names   = lambda command, fetches: {f"{command} {fetches[0]}"},
+            series  = lambda command: [bounded] if command == "measure" else []
         )
     )
 
-    assert (
-        updated, handed
-    ) == ([None], [{"samples": ("narrowed", {"measure expert"})}])
+    assert (updated, handed) == (
+        [None],
+        [
+            {
+                "samples" : ("narrowed", {"measure expert"}),
+                "series"  : [Snapshot.of(bounded)]
+            }
+        ]
+    )
 
 
 def test_a_rebuild_missing_a_row_drifts_from_the_shipped_findings(findings: Findings):

@@ -9,14 +9,17 @@ tag holds, and the file the record is written to and read back from.
 
 from common.clones      import tagging
 from common.releases    import Releasing
-from common.services    import taped
+from common.series      import saved, utc
+from common.services    import erddap_readings, taped
 from importlib.metadata import version
 from packaging.version  import Version
 from pathlib            import Path
+from polars             import DataFrame
 from pytest             import MonkeyPatch, mark, param
 from typing             import get_args
 
-from tidemark.site.identity.terminal   import Failure, Notice
+from tidemark.site.identity.terminal   import Failure, Notice, relative
+from tidemark.sources.gauges.ranges    import Range
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.services.tapes   import Tape
@@ -268,14 +271,14 @@ def test_a_record_of_the_comparison_files_its_parts_and_series_below_the_data():
     Asserts that what the comparison recorded files the SWOT parts and
     the gauge's series under their directories below `data/` itself, reads
     back the parts alone under their directories below `data/swot/` and no
-    service answer, and that a range gone from the store names the fetch of
+    service answer, and that readings gone from the store name the fetch of
     the gauges before the rebuild, whereas a part gone names the SWOT fetch.
     """
     subset, paths = parts(("a.nc",))
     series        = ErddapSeries(station="Hohonu_tide_Bath_ME")
-    series.directory.mkdir(parents=True)
-    (ranged := series.directory / "2026-10.parquet").write_bytes(b"range")
-    kept = Origins().kept("compare", {subset: paths, series: [ranged]})
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    (ranged,) = series.ranges.files
+    kept      = Origins().kept("compare", {subset: paths, series: [ranged]})
 
     assert list(kept.compare) == ["swot/l2/expert", "gauges/Hohonu_tide_Bath_ME"]
     assert (list(kept.parts("compare")), kept.responses("compare")) == (
@@ -290,6 +293,82 @@ def test_a_record_of_the_comparison_files_its_parts_and_series_below_the_data():
         "mise run data:fetch:gauges, then mise run data:compare",
         "mise run data:fetch:swot, then mise run data:compare"
     ]
+
+
+EARLY = Range(end=utc(2025, 6, 1, 1), start=utc(2025, 6, 1))
+"""
+The range a fetch answered with before the comparison recorded the
+readings of Bath, its newest at 00:06 on 2025-06-01.
+"""
+
+LATER = Range(end=utc(2025, 6, 1, 2), start=utc(2025, 6, 1))
+"""
+The range a later fetch answers with in place of `EARLY`, as a fetch of
+a NOAA station's month still running replaces the one before it.
+"""
+
+
+@mark.parametrize(
+    "covered, readings, held",
+    [
+        param(
+            Range(end=utc(2025, 6, 1, 2), start=EARLY.end),
+            erddap_readings([0.4], [66]),
+            True,
+            id = "added-as-a-range-of-its-own"
+        ),
+        param(
+            LATER,
+            erddap_readings([0.2, 0.3, 0.4], [0, 6, 66]),
+            True,
+            id = "added-in-a-range-replacing-the-recorded"
+        ),
+        param(
+            LATER,
+            erddap_readings([0.2, 0.35, 0.4], [0, 6, 66]),
+            False,
+            id = "revised"
+        ),
+        param(LATER, erddap_readings([0.2, 0.4], [0, 66]), False, id="removed"),
+        param(
+            LATER,
+            erddap_readings([0.2, 0.25, 0.3, 0.4], [0, 3, 6, 66]),
+            False,
+            id = "added-before-the-newest-recorded"
+        )
+    ]
+)
+@mark.usefixtures("data", "recorded")
+def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
+    covered  : Range,
+    held     : bool,
+    readings : DataFrame
+):
+    """
+    Asserts that the readings a comparison recorded of a gauge's series
+    still read as recorded once a later fetch adds readings after the newest
+    of them, whether it writes them as a range of its own or replaces the
+    recorded range with one holding them too, and that a reading revised,
+    removed, or added among those recorded names the gauge's directory
+    beside the fetch of the gauges and the rebuild.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    kept = Origins().kept("compare", {series: series.ranges.files})
+
+    saved(series, covered=covered, readings=readings)
+    series.ranges.discard()
+
+    assert [
+        (failure.item, failure.problem, failure.remedy)
+        for failure in kept.failures("compare")
+    ] == ([] if held else [
+        (
+            relative(series.directory),
+            "holds other readings up to 2025-06-01 00:06:00 UTC than the ones recorded",
+            "mise run data:fetch:gauges, then mise run data:compare"
+        )
+    ])
 
 
 LINE = Version(CURRENT)
