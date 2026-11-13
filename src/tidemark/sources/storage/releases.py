@@ -29,6 +29,7 @@ from pydantic           import AwareDatetime, BaseModel, Field, TypeAdapter, Val
 from re                 import escape, fullmatch
 from rich.table         import Table
 from rich.text          import Text
+from shlex              import join, split
 from shutil             import copytree, ignore_patterns
 from subprocess         import run
 from tarfile            import ReadError, TarInfo, open as opened
@@ -459,6 +460,21 @@ class Pack(StrEnum):
         }[self]
 
         return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
+
+    @classmethod
+    def fetch_all(cls, *, refresh: bool = False) -> str:
+        """
+        Writes one `mise run` running every command `fetches` lists at once,
+        as many jobs as commands, joined by mise's `:::`, so a task several
+        fetches depend on, such as the coastline the SWOT fetches cut to,
+        runs once and before them.
+        """
+        tasks = [
+            [word for word in split(command)[2:] if word != "--"]
+            for command in cls.fetches(refresh=refresh)
+        ]
+
+        return f"mise run --jobs={len(tasks)} {' ::: '.join(map(join, tasks))}"
 
     @classmethod
     def fetches(cls, *, refresh: bool = False) -> list[str]:

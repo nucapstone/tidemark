@@ -6,20 +6,18 @@ and `Report`, the one report a run ends on, whose `Outcome` is the status
 the command exits with.
 """
 
-from collections.abc    import Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
-from contextlib         import suppress
-from datetime           import date
-from enum               import IntEnum
-from functools          import partial
-from pathlib            import Path
-from pydantic           import BaseModel, InstanceOf
-from rich.prompt        import Confirm
-from rich.text          import Text
-from shlex              import join, split
-from subprocess         import PIPE, STDOUT, check_output, run
-from sys                import stdin
-from typing             import Protocol, runtime_checkable
+from collections.abc import Iterable
+from contextlib      import suppress
+from datetime        import date
+from enum            import IntEnum
+from pathlib         import Path
+from pydantic        import BaseModel, InstanceOf
+from rich.prompt     import Confirm
+from rich.text       import Text
+from shlex           import join, split
+from subprocess      import PIPE, STDOUT, check_output, run
+from sys             import stdin
+from typing          import Protocol, runtime_checkable
 
 from tidemark.site.identity.terminal         import Failure, Notice, Screen, documented
 from tidemark.sources.credentials.exceptions import Refused
@@ -180,20 +178,6 @@ class Shell(BaseModel, extra="forbid", frozen=True):
 
         return Ran(output=done.stdout or "", status=done.returncode)
 
-    def runs(self, commands: Sequence[str]) -> list[Ran]:
-        """
-        Runs every command of `commands` at once, each on a thread of its
-        own, reading each one's output, so each source's own requests and
-        the retry its refusals set pace the fetches.
-
-        Returns:
-            What each command exited with, in the order of `commands`.
-        """
-        with ThreadPoolExecutor(max_workers=len(commands)) as threads:
-            return list(
-                threads.map(partial(self.run, read=True), commands)
-            )
-
 
 class Update(BaseModel, extra="forbid", frozen=True):
     """
@@ -335,25 +319,22 @@ class Update(BaseModel, extra="forbid", frozen=True):
         """
         Asks whether to ask every source for every file again, unless
         `refresh` is set, then runs every fetch the roll runs at once, as
-        `Pack.fetches` lists them, printing what each printed.
+        `Pack.fetch_all` joins them, printing what each prints as it runs.
 
         Raises:
-            Stopped: Where a fetch exits nonzero, naming the first that did.
+            Stopped: Where a fetch exits nonzero, which the lines above the
+                     report name.
         """
-        refresh = self.refresh or self.ask(
-            "Ask every source for every file again, past what its own checks find "
-            "revised?",
-            default = False
+        command = Pack.fetch_all(
+            refresh = self.refresh or self.ask(
+                "Ask every source for every file again, past what its own checks "
+                "find revised?",
+                default = False
+            )
         )
-        commands = Pack.fetches(refresh=refresh)
 
-        for command, ran in zip(commands, self.shell.runs(commands)):
-            self.screen.console.print(f"$ {command}", ran.output.rstrip(), sep="\n")
-
-            if not ran.passed:
-                raise Stopped(
-                    Stop(command=command, problem="exited nonzero", step="fetch")
-                )
+        if not self.shell.run(command).passed:
+            raise Stopped(Stop(command=command, problem="exited nonzero", step="fetch"))
 
     def offered(self):
         """

@@ -25,7 +25,7 @@ from tidemark.sources.storage.releases       import Pack, Rebuild
 from tidemark.tooling.repo.updates           import Outcome, Report, Shell, Stop, Update
 
 type Updating = Callable[..., tuple[Update, list[tuple[str, bool]]]]
-FETCHES       = Pack.fetches()
+FETCH         = Pack.fetch_all()
 HEAD          = "4f1c2a9e"
 ROLL          = [
     "mise", "run", "--yes", "gha:roll",
@@ -104,7 +104,7 @@ def updating(fp: FakeProcess) -> Updating:
         Registers the commands and builds the update.
         """
         for command in [
-            *Pack.fetches(refresh=bool(fields.get("refresh"))),
+            Pack.fetch_all(refresh=bool(fields.get("refresh"))),
             *(record.check for record in Rebuild),
             *(record.rebuild for record in Rebuild),
             "mise run docs:render",
@@ -171,14 +171,14 @@ def eof(*_: object, **__: object) -> bool:
     [
         param(
             {},
-            [*sorted(FETCHES), *CHECKS, "git fetch"],
+            [FETCH, *CHECKS, "git fetch"],
             [False],
             Report(),
             id = "unchanged off main's head"
         ),
         param(
             {"after": " M residuals.parquet\n", "failing": {Rebuild.COMPARE.check}},
-            [*sorted(FETCHES), *CHECKS, *REBUILT],
+            [FETCH, *CHECKS, *REBUILT],
             [False, True, False],
             Report(changed=("residuals.parquet",)),
             id = "rebuilt"
@@ -190,7 +190,7 @@ def eof(*_: object, **__: object) -> bool:
                 "failing" : {Rebuild.COMPARE.check}
             },
             [
-                *sorted(FETCHES),
+                FETCH,
                 *CHECKS,
                 *REBUILT,
                 "git switch", "git add", "git commit"
@@ -204,7 +204,7 @@ def eof(*_: object, **__: object) -> bool:
         ),
         param(
             {"answers": (False, False), "failing": {Rebuild.COMPARE.check}},
-            [*sorted(FETCHES), *CHECKS],
+            [FETCH, *CHECKS],
             [False, True],
             Report(
                 stop = Stop(
@@ -217,7 +217,7 @@ def eof(*_: object, **__: object) -> bool:
         ),
         param(
             {"failing": {Rebuild.COMPARE.check, TESTS[0]}},
-            [*sorted(FETCHES), *CHECKS, *REBUILT[:3]],
+            [FETCH, *CHECKS, *REBUILT[:3]],
             [False, True, False],
             Report(
                 stop = Stop(
@@ -234,14 +234,14 @@ def eof(*_: object, **__: object) -> bool:
                 "answers" : (False, True, True),
                 "failing" : {Rebuild.COMPARE.check, TESTS[1]}
             },
-            [*sorted(FETCHES), *CHECKS, *REBUILT],
+            [FETCH, *CHECKS, *REBUILT],
             [False, True, False, False],
             Report(changed=("residuals.parquet",)),
             id = "pins moved, carried on"
         ),
         param(
             {"failing": {Rebuild.MEASURE.check, Rebuild.MEASURE.rebuild}},
-            [*sorted(FETCHES), *CHECKS, Rebuild.MEASURE.rebuild],
+            [FETCH, *CHECKS, Rebuild.MEASURE.rebuild],
             [False, True],
             Report(
                 stop = Stop(
@@ -253,11 +253,11 @@ def eof(*_: object, **__: object) -> bool:
             id = "rebuild failed"
         ),
         param(
-            {"failing": {FETCHES[1]}},
-            sorted(FETCHES),
+            {"failing": {FETCH}},
+            [FETCH],
             [False],
             Report(
-                stop = Stop(command=FETCHES[1], problem="exited nonzero", step="fetch")
+                stop = Stop(command=FETCH, problem="exited nonzero", step="fetch")
             ),
             id = "fetch failed"
         ),
@@ -317,13 +317,13 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
     [
         param(
             {"after": " M looks.parquet\n", "failing": {Rebuild.SCHEDULE.check}},
-            [*sorted(FETCHES), *CHECKS, Rebuild.SCHEDULE.rebuild, *REBUILT[1:]],
+            [FETCH, *CHECKS, Rebuild.SCHEDULE.rebuild, *REBUILT[1:]],
             id = "rebuilt"
         ),
-        param({"at": HEAD}, [*sorted(FETCHES), *CHECKS], id = "at main's head"),
+        param({"at": HEAD}, [FETCH, *CHECKS], id = "at main's head"),
         param(
             {"at": HEAD, "refresh": True},
-            [*sorted(Pack.fetches(refresh=True)), *CHECKS],
+            [Pack.fetch_all(refresh=True), *CHECKS],
             id = "refreshed"
         )
     ]
@@ -393,20 +393,13 @@ def test_a_checkout_of_mains_head_offers_the_roll_below_its_plan(
 def ran(fp: FakeProcess) -> list[str]:
     """
     Names each command `fp` answered other than a read of `git`, in the
-    order the update ran them, a `git` call by its verb alone and the
-    fetches, which run at once, sorted.
+    order the update ran them, a `git` call by its verb alone.
     """
-    names = [
+    return [
         " ".join(command[:2] if command[0] == "git" else command)
         for command in fp.calls
         if command[:2] not in (["git", "status"], ["git", "rev-parse"])
     ]
-
-    fetches = {*FETCHES, *Pack.fetches(refresh=True)}
-
-    return sorted(
-        set(names) & fetches
-    ) + [name for name in names if name not in fetches]
 
 
 @mark.parametrize(
@@ -489,11 +482,13 @@ def test_each_report_exits_with_its_own_status(report: Report, shown: str, statu
 def test_the_fetch_list_names_each_command_once_in_the_order_of_the_packs():
     """
     Asserts that `Pack.fetches` names each command a `Pack` fetches through
-    once, at the first pack naming it, and that each record `Rebuild` names
-    checks and rebuilds through its own task.
+    once, at the first pack naming it, that `Pack.fetch_all` joins them into
+    one `mise run` holding a job for each, and that each record `Rebuild`
+    names checks and rebuilds through its own task.
     """
     assert (
         Pack.fetches(),
+        Pack.fetch_all(),
         [(record.check, record.rebuild) for record in Rebuild]
     ) == (
         [
@@ -502,6 +497,9 @@ def test_the_fetch_list_names_each_command_once_in_the_order_of_the_packs():
             "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
             "mise run data:fetch:swot l3 --yes"
         ],
+        "mise run --jobs=7 data:catalog --check ::: data:fetch:coast ::: "
+        "data:fetch:gauges ::: data:fetch:geoid ::: data:fetch:gnss --refresh ::: "
+        "data:fetch:swot --yes ::: data:fetch:swot l3 --yes",
         [
             (f"mise run data:{name} -- --check", f"mise run data:{name}")
             for name in ("schedule", "compare", "measure")
