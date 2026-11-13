@@ -15,15 +15,16 @@ Pages` workflow built from that commit as `site.tar`, which it refuses while
 the site holds a source whose terms `docs/licenses.toml` does not list.
 `gha:roll` runs it before it publishes, and a run between releases refreshes
 the draft's files alone. `Kept` records under `.cache/roll/` each step that
-finished at the commit, so a rerun from the same commit skips each step
-whose inputs finished as they did then.
+finished at the commit on the UTC day, so a rerun from the same commit on
+the same day skips each step whose inputs finished as they did then, and
+`--refresh` runs every step again.
 """
 
 from collections.abc import Iterable
 from cyclopts        import App, Parameter
-from datetime        import UTC, datetime
+from datetime        import UTC, date, datetime
 from pathlib         import Path
-from pydantic        import AwareDatetime, BaseModel, ValidationError
+from pydantic        import AwareDatetime, BaseModel, Field, ValidationError
 from roll            import Refreshing, Shipment
 from shlex           import split
 from subprocess      import check_output, run
@@ -90,7 +91,7 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         version = self.draft.tag_name
         checks  = [record.check for record in Rebuild]
         fetches = Pack.fetches(refresh=self.refresh)
-        kept    = Kept.read(self.head)
+        kept    = Kept(commit=self.head) if self.refresh else Kept.read(self.head)
         failed  = [command for command in fetches if not kept.ran(command)]
 
         # The pack reads each fetch and each check reads the pack.
@@ -277,15 +278,17 @@ class Finished(BaseModel, extra="forbid", frozen=True):
 
 class Kept(BaseModel, extra="forbid"):
     """
-    Each step of the data step a run finished from `commit`, under its
-    command, as `Store.cache` keeps it in `.cache/roll/steps.json` once each
-    step finishes, so a run after a failure or a stopped machine starts at
-    the step that failed. A step is kept while the commit is the same and
-    each step it read finished when it did then, so a step that runs again
-    runs every step reading it again too.
+    Each step of the data step a run finished from `commit` on
+    the UTC `day`, under its command, as `Store.cache` keeps it in
+    `.cache/roll/steps.json` once each step finishes, so a run after a
+    failure or a stopped machine starts at the step that failed. A step is
+    kept while the commit and the UTC day are the same and each step it read
+    finished when it did then, so a step that runs again runs every step
+    reading it again too, and a run on a later day fetches again.
     """
 
     commit   : str
+    day      : date = Field(default_factory=lambda: datetime.now(UTC).date())
     finished : dict[str, Finished] = {}
 
     @property
@@ -335,9 +338,9 @@ class Kept(BaseModel, extra="forbid"):
     @classmethod
     def read(cls, commit: str) -> Self:
         """
-        Reads the record kept from `commit`, or an empty one where none is
-        kept, the one kept is from another commit, or it reads in another
-        shape.
+        Reads the record kept from `commit` on the current UTC day, or an
+        empty one where none is kept, the one kept is from another commit or
+        an earlier day, or it reads in another shape.
         """
         empty = cls(commit=commit)
 
@@ -346,7 +349,7 @@ class Kept(BaseModel, extra="forbid"):
         except FileNotFoundError, ValidationError:
             return empty
 
-        return kept if kept.commit == commit else empty
+        return kept if (kept.commit, kept.day) == (commit, empty.day) else empty
 
 
 @app.default

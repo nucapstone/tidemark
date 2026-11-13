@@ -33,7 +33,14 @@ from tidemark.sources.storage.releases import Pack, Rebuild
 from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
-CHECKS   = ("mise run data:excerpt -- --check", *(record.check for record in Rebuild))
+CHECKS = ("mise run data:excerpt -- --check", *(record.check for record in Rebuild))
+STEPS  = [*Pack.fetches(), "mise run data:pack", *CHECKS]
+TODAY  = (
+    datetime.now(UTC)
+            .date()
+            .isoformat()
+)
+FINISHED = {"a": {"at": "2026-11-01T00:00:00Z"}}
 RELEASED = {
     "description" : "",
     "due_on"      : None,
@@ -448,27 +455,33 @@ def test_a_rerun_after_a_failure_starts_at_the_step_that_failed(
     "recorded, read",
     [
         param(
-            {"commit": HEAD, "finished": {"a": {"at": "2026-11-01T00:00:00Z"}}},
+            {"commit": HEAD, "day": TODAY, "finished": FINISHED},
             {"a"},
             id = "same-commit"
         ),
         param(
-            {"commit": "0b1d2e3f", "finished": {"a": {"at": "2026-11-01T00:00:00Z"}}},
+            {"commit": "0b1d2e3f", "day": TODAY, "finished": FINISHED},
             set(),
             id = "another-commit"
+        ),
+        param(
+            {"commit": HEAD, "day": "2026-11-01", "finished": FINISHED},
+            set(),
+            id = "earlier-day"
         ),
         param({"commit": HEAD, "finished": "torn"}, set(), id="another-shape")
     ]
 )
 @mark.usefixtures("data")
-def test_a_kept_step_counts_only_from_the_same_commit(
+def test_a_kept_step_counts_only_from_the_same_commit_on_the_same_day(
     attach   : ModuleType,
     read     : set[str],
     recorded : dict
 ):
     """
     Asserts that the steps kept from an earlier run count only where it ran
-    from the same commit, and that a record of another shape counts as none.
+    from the same commit on the same UTC day, and that a record of another
+    shape counts as none.
     """
     path = Store.cache("roll") / "steps.json"
     path.parent.mkdir(parents=True)
@@ -512,3 +525,72 @@ def test_a_step_is_current_only_while_each_step_it_read_is_unchanged(
         current,
         not reads and current
     )
+
+
+@mark.parametrize(
+    "seeded, refresh, rerun",
+    [
+        param({}, False, [], id="all-current"),
+        param(
+            {"fetched": "2026-11-02T00:00:00Z"},
+            False,
+            ["mise run data:pack", *CHECKS],
+            id = "a-fetch-newer-than-the-pack-read"
+        ),
+        param({"day": "2026-11-01"}, False, STEPS, id="an-earlier-day"),
+        param(
+            {},
+            True,
+            [*Pack.fetches(refresh=True), "mise run data:pack", *CHECKS],
+            id = "refresh"
+        )
+    ]
+)
+def test_a_rerun_keeps_only_the_steps_whose_record_still_holds(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess,
+    refresh  : bool,
+    rerun    : list[str],
+    seeded   : dict
+):
+    """
+    Asserts that a run over a record holding every step finished keeps each
+    step, that a fetch finished later than the pack recorded reading it
+    runs the pack and every check again but no fetch, that a record from an
+    earlier UTC day runs every step, and that `--refresh` runs every step
+    whatever the record holds.
+    """
+    then = "2026-11-01T00:00:00Z"
+    path = Store.cache("roll") / "steps.json"
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_text(
+        dumps(
+            {
+                "commit"   : HEAD,
+                "day"      : seeded.get("day", TODAY),
+                "finished" : {
+                    command: {
+                        "at"   : seeded.get("fetched", then)
+                        if command == Pack.fetches()[1]
+                        else then,
+                        "read" : dict.fromkeys(
+                            Pack.fetches()
+                            if command == "mise run data:pack"
+                            else ["mise run data:pack"] if command in CHECKS else [],
+                            then
+                        )
+                    }
+                    for command in STEPS
+                }
+            }
+        ),
+        encoding = "utf-8"
+    )
+    answered(refresh=refresh)
+
+    attach.Attachment.read(refresh=refresh).apply()
+
+    assert [
+        " ".join(command) for command in fp.calls if command[:2] == ["mise", "run"]
+    ] == rerun

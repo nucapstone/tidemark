@@ -48,6 +48,12 @@ MERGED        = [
         "labels"       : [{"name": "🦞 bug"}],
         "pull_request" : {"merged_at": "2026-10-14T12:00:00Z"}
     },
+    {
+        "number"       : 65,
+        "title"        : "[56] Pin the runner",
+        "labels"       : [{"name": "⛵ tooling"}],
+        "pull_request" : {"merged_at": "2026-10-14T12:00:00Z"}
+    },
     {"number": 57, "title": "Closed as an issue", "labels": []}
 ]
 NEXT = {
@@ -541,6 +547,29 @@ def test_each_condition_a_later_step_needs_refuses_before_any_fetch(
         [command for command in fp.calls if "gha:attach" in command],
         writes(fp.calls)
     ) == (True, [], [])
+
+
+def test_a_refused_run_names_the_descriptions_it_drafted(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a run a condition refuses still names each description it
+    drafted, so the run it points at never sends them unread.
+    """
+    answered(memory=8 * 2**30)
+    for path in descriptions.values():
+        path.unlink()
+
+    with raises(SystemExit) as refusal:
+        rolled()
+
+    assert (
+        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
+            "above, to review before running again."
+        in str(refusal.value)
+    )
 
 
 @mark.usefixtures("sent")

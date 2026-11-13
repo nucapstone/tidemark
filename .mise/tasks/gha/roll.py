@@ -54,7 +54,9 @@ type Refreshing = Annotated[
     Parameter(
         help = "Ask every source for every file again before packing, through the "
         "`--refresh` each fetch takes, so a revision the fetches' own checks miss "
-        "reaches the release."
+        "reaches the release, and run every step of the data step again, where a "
+        "rerun from the same commit on the same UTC day otherwise keeps each step "
+        "that finished."
     )
 ]
 app = App(
@@ -927,9 +929,9 @@ def main(
 
     Raises:
         SystemExit: Where a condition does not hold, naming the command
-                    that settles each, or a description was drafted, under
-                    `--dry-run` as well for a condition, before anything
-                    is sent.
+                    that settles each and each description drafted, or a
+                    description was drafted, under `--dry-run` as well for a
+                    condition, before anything is sent.
     """
     rollover = Rollover.read(
         closing   = closing,
@@ -941,18 +943,25 @@ def main(
     # A pipe holds the plan back past the commands the run starts unless it is flushed.
     print(rollover.plan, flush=True)
 
+    drafted = " and ".join(map(str, rollover.drafted))
+
     if rollover.preflight.refused:
         raise SystemExit(
-            f"Each refused line above names a condition the rollover needs, so mise "
-            f"run gha:roll fetched and sent nothing. Settle each, then run "
-            f"{rollover.rerun} again."
+            "Each refused line above names a condition the rollover needs, so mise "
+            "run gha:roll fetched and sent nothing."
+            + (
+                f" It drafted {drafted}, shown above, to review before running again."
+                if drafted
+                else ""
+            )
+            + f" Settle each, then run {rollover.rerun} again."
         )
 
-    if rollover.drafted and not dry_run:
+    if drafted and not dry_run:
         raise SystemExit(
-            f"Drafted {' and '.join(map(str, rollover.drafted))}, shown above, so mise "
-            f"run gha:roll sent nothing. Rewrite either where it needs it, then run "
-            f"{rollover.rerun} again to send them."
+            f"Drafted {drafted}, shown above, so mise run gha:roll sent nothing. "
+            f"Rewrite either where it needs it, then run {rollover.rerun} again to "
+            "send them."
         )
 
     if not dry_run:
