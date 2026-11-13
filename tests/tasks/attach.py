@@ -16,6 +16,8 @@ from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
 from common.releases   import PIECED, packed, uploaded
 from common.tasks      import Drafter, HEAD, Header, TaskLoader, transcribed
+from datetime          import UTC, datetime
+from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
@@ -389,3 +391,124 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
         *CHECKS
     ]
 
+
+@mark.parametrize(
+    "failing, kept",
+    [
+        param(
+            Pack.fetches()[1],
+            [command for command in Pack.fetches() if command != Pack.fetches()[1]],
+            id = "fetch"
+        ),
+        param("mise run data:pack", Pack.fetches(), id="pack"),
+        *(
+            param(
+                check,
+                [*Pack.fetches(), "mise run data:pack", *CHECKS[:at]],
+                id = check.split()[2]
+            )
+            for at, check in enumerate(CHECKS)
+        )
+    ]
+)
+def test_a_rerun_after_a_failure_starts_at_the_step_that_failed(
+    answered : Answerer,
+    attach   : ModuleType,
+    capsys   : CaptureFixture[str],
+    failing  : str,
+    fp       : FakeProcess,
+    kept     : list[str]
+):
+    """
+    Asserts that a run after one that failed at a step, from the same
+    commit, keeps each step the first finished whose inputs are unchanged
+    and runs the rest, so a fetch failing reruns that fetch, the pack, and
+    every check while the other fetches are kept, and a failing pack or
+    check reruns from itself on.
+    """
+    steps = [*Pack.fetches(), "mise run data:pack", *CHECKS]
+    answered(failing=failing)
+
+    with raises(SystemExit):
+        attach.Attachment.read().apply()
+
+    answered()
+    capsys.readouterr()
+    before = len(fp.calls)
+    attach.Attachment.read().apply()
+    out = capsys.readouterr().out
+
+    assert (
+        [step for step in steps if split(step) in list(fp.calls)[before:]],
+        [step for step in steps if f"kept {step}, which finished from {HEAD}" in out]
+    ) == ([step for step in steps if step not in kept], kept)
+
+
+@mark.parametrize(
+    "recorded, read",
+    [
+        param(
+            {"commit": HEAD, "finished": {"a": {"at": "2026-11-01T00:00:00Z"}}},
+            {"a"},
+            id = "same-commit"
+        ),
+        param(
+            {"commit": "0b1d2e3f", "finished": {"a": {"at": "2026-11-01T00:00:00Z"}}},
+            set(),
+            id = "another-commit"
+        ),
+        param({"commit": HEAD, "finished": "torn"}, set(), id="another-shape")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_kept_step_counts_only_from_the_same_commit(
+    attach   : ModuleType,
+    read     : set[str],
+    recorded : dict
+):
+    """
+    Asserts that the steps kept from an earlier run count only where it ran
+    from the same commit, and that a record of another shape counts as none.
+    """
+    path = Store.cache("roll") / "steps.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(dumps(recorded), encoding="utf-8")
+
+    assert set(attach.Kept.read(HEAD).finished) == read
+
+
+@mark.parametrize(
+    "reads, current",
+    [
+        param([], True, id="reading-nothing"),
+        param(["fetch"], True, id="its-input-unchanged"),
+        param(["fetch", "other"], False, id="an-input-never-finished")
+    ]
+)
+def test_a_step_is_current_only_while_each_step_it_read_is_unchanged(
+    attach  : ModuleType,
+    current : bool,
+    reads   : list[str]
+):
+    """
+    Asserts that a step finished from the commit counts as current only
+    while every step it read is still recorded as finishing when it had, and
+    that a step that finished again since leaves it stale.
+    """
+    then  = datetime(2026, 11, 1, tzinfo=UTC)
+    later = datetime(2026, 11, 2, tzinfo=UTC)
+    kept  = attach.Kept(
+        commit   = HEAD,
+        finished = {
+            "fetch" : attach.Finished(at=then),
+            "pack"  : attach.Finished(at=later, read={read: then for read in reads})
+        }
+    )
+    rerun = kept.model_copy(
+        update = {"finished": kept.finished | {"fetch": attach.Finished(at=later)}}
+    )
+
+    assert (kept.current("pack", reads), rerun.current("pack", reads)) == (
+        current,
+        not reads and current
+    )

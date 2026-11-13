@@ -14,18 +14,22 @@ holds and replacing every other, beside `NOTICE.md` and the site the `🌊
 Pages` workflow built from that commit as `site.tar`, which it refuses while
 the site holds a source whose terms `docs/licenses.toml` does not list.
 `gha:roll` runs it before it publishes, and a run between releases refreshes
-the draft's files alone.
+the draft's files alone. `Kept` records under `.cache/roll/` each step that
+finished at the commit, so a rerun from the same commit skips each step
+whose inputs finished as they did then.
 """
 
-from cyclopts   import App, Parameter
-from pathlib    import Path
-from pydantic   import BaseModel
-from roll       import Refreshing, Shipment
-from shlex      import split
-from subprocess import check_output, run
-from task_io    import GhCall, ListedRelease
-from tempfile   import TemporaryDirectory
-from typing     import Self
+from collections.abc import Iterable
+from cyclopts        import App, Parameter
+from datetime        import UTC, datetime
+from pathlib         import Path
+from pydantic        import AwareDatetime, BaseModel, ValidationError
+from roll            import Refreshing, Shipment
+from shlex           import split
+from subprocess      import check_output, run
+from task_io         import GhCall, ListedRelease
+from tempfile        import TemporaryDirectory
+from typing          import Self
 
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.sources.storage.releases import Pack, Rebuild, Release
@@ -51,7 +55,8 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
     def apply(self):
         """
-        Runs each command `Pack.fetches` lists, under `refresh` where it
+        Runs each step `Kept` does not hold as current, as `Kept.ran` runs
+        it, each command `Pack.fetches` lists, under `refresh` where it
         is set, the catalog's check among them, then `mise run data:pack`,
         then `mise run data:excerpt -- --check` and the check of each
         record `Rebuild` names, `mise run data:schedule -- --check`,
@@ -84,21 +89,22 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         """
         version = self.draft.tag_name
         checks  = [record.check for record in Rebuild]
-        failed  = [
-            command
-            for command in Pack.fetches(refresh=self.refresh)
-            if run(split(command)).returncode
-        ]
+        fetches = Pack.fetches(refresh=self.refresh)
+        kept    = Kept.read(self.head)
+        failed  = [command for command in fetches if not kept.ran(command)]
 
-        # The pack waits on every fetch, and each check on what ran before it.
+        # The pack reads each fetch and each check reads the pack.
         failed = failed or next(
             (
                 [command]
-                for command in (
-                    "mise run data:pack", "mise run data:excerpt -- --check",
-                    *checks
+                for command, reads in (
+                    ("mise run data:pack", fetches),
+                    *(
+                        (check, ["mise run data:pack"])
+                        for check in ("mise run data:excerpt -- --check", *checks)
+                    )
                 )
-                if run(split(command)).returncode
+                if not kept.ran(command, reads)
             ),
             []
         )
@@ -257,6 +263,90 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             )
 
         return (landing / "artifact.tar").rename(landing / Release.site)
+
+
+class Finished(BaseModel, extra="forbid", frozen=True):
+    """
+    The instant one step of the data step finished, beside the instant each
+    step it read had finished then.
+    """
+
+    at   : AwareDatetime
+    read : dict[str, AwareDatetime] = {}
+
+
+class Kept(BaseModel, extra="forbid"):
+    """
+    Each step of the data step a run finished from `commit`, under its
+    command, as `Store.cache` keeps it in `.cache/roll/steps.json` once each
+    step finishes, so a run after a failure or a stopped machine starts at
+    the step that failed. A step is kept while the commit is the same and
+    each step it read finished when it did then, so a step that runs again
+    runs every step reading it again too.
+    """
+
+    commit   : str
+    finished : dict[str, Finished] = {}
+
+    @property
+    def path(self) -> Path:
+        """
+        Locates the file the record is kept in.
+        """
+        return Store.cache("roll") / "steps.json"
+
+    def current(self, command: str, reads: Iterable[str]) -> bool:
+        """
+        Reads whether `command` finished from `commit`, and each of `reads`
+        finished when it had then.
+        """
+        done = self.finished.get(command)
+
+        return done is not None and done.read == {
+            read: getattr(self.finished.get(read), "at", None) for read in reads
+        }
+
+    def ran(self, command: str, reads: Iterable[str] = ()) -> bool:
+        """
+        Runs `command` unless it is `current` beside `reads`, printing a
+        line naming it as kept where it is, and records it as finished,
+        writing the record, where it exits 0.
+
+        Returns:
+            Whether the step is kept or exited 0.
+        """
+        reads = list(reads)
+
+        if self.current(command, reads):
+            print(f"kept {command}, which finished from {self.commit}", flush=True)
+            return True
+
+        if run(split(command)).returncode:
+            return False
+
+        self.finished[command] = Finished(
+            at   = datetime.now(UTC),
+            read = {read: self.finished[read].at for read in reads}
+        )
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        self.path.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+        return True
+
+    @classmethod
+    def read(cls, commit: str) -> Self:
+        """
+        Reads the record kept from `commit`, or an empty one where none is
+        kept, the one kept is from another commit, or it reads in another
+        shape.
+        """
+        empty = cls(commit=commit)
+
+        try:
+            kept = cls.model_validate_json(empty.path.read_bytes())
+        except FileNotFoundError, ValidationError:
+            return empty
+
+        return kept if kept.commit == commit else empty
 
 
 @app.default

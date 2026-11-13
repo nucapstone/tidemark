@@ -21,7 +21,7 @@ from typing          import Protocol, runtime_checkable
 
 from tidemark.site.identity.terminal         import Failure, Notice, Screen, documented
 from tidemark.sources.credentials.exceptions import Refused
-from tidemark.sources.credentials.logins     import AvisoLogin, EarthdataLogin, Login, UsgsLogin
+from tidemark.sources.credentials.logins     import LOGINS, Login
 from tidemark.sources.storage.releases       import Pack, Rebuild
 from tidemark.tooling.repo.exceptions        import Stopped
 
@@ -187,17 +187,18 @@ class Update(BaseModel, extra="forbid", frozen=True):
     printing on `screen`.
 
     `closing` and `opening` name the milestone descriptions the roll it
-    offers reads, `logins` each login it confirms, and `refresh` asks every
-    source for every file again without asking.
+    offers reads in place of the ones it drafts, `logins` each login it
+    confirms, and `refresh` asks every source for every file again without
+    asking.
     """
 
-    closing : Path
-    opening : Path
-    screen  : InstanceOf[Screen]
-    shell   : Shell
+    screen : InstanceOf[Screen]
+    shell  : Shell
 
     answer  : InstanceOf[Answer] | None = None
-    logins  : tuple[type[Login], ...]   = (EarthdataLogin, AvisoLogin, UsgsLogin)
+    closing : Path | None               = None
+    logins  : tuple[type[Login], ...]   = LOGINS
+    opening : Path | None               = None
     refresh : bool = False
     yes     : bool = False
 
@@ -214,13 +215,20 @@ class Update(BaseModel, extra="forbid", frozen=True):
     @property
     def roll(self) -> list[str]:
         """
-        Writes the command rolling the release over the two descriptions,
-        which `--dry-run` turns into the plan alone.
+        Writes the command rolling the release, over the two descriptions
+        where they are given, which `--dry-run` turns into the checks the
+        roll runs before any fetch and its plan alone.
         """
         return [
             "mise", "run", "--yes", "gha:roll", "--",
-            f"--closing={self.closing}",
-            f"--opening={self.opening}"
+            *(
+                f"--{option}={path}"
+                for option, path in (
+                    ("closing", self.closing),
+                    ("opening", self.opening)
+                )
+                if path
+            )
         ]
 
     def ask(self, question: str, *, default: bool) -> bool:

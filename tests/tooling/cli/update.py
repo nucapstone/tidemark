@@ -17,7 +17,7 @@ from tidemark.tooling.repo.updates import Report, Stop, Update
         param(
             (),
             Report(),
-            (Path(".cache/roll/shipped.md"), Path(".cache/roll/next.md"), False, False),
+            (None, None, False, False),
             id = "defaults"
         ),
         param(
@@ -35,14 +35,14 @@ from tidemark.tooling.repo.updates import Report, Stop, Update
                     step    = "fetch"
                 )
             ),
-            (Path(".cache/roll/shipped.md"), Path(".cache/roll/next.md"), False, True),
+            (None, None, False, True),
             id = "stopped"
         )
     ]
 )
 def test_the_flags_reach_the_update_and_its_report_sets_the_status(
     argv        : tuple[str, ...],
-    fields      : tuple[Path, Path, bool, bool],
+    fields      : tuple[Path | None, Path | None, bool, bool],
     monkeypatch : MonkeyPatch,
     report      : Report
 ):

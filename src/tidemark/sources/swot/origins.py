@@ -219,7 +219,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             holding other readings up to the newest recorded, as its path
             under the `root` of `command`, and the record itself where its
             velocities leave a gauge out, each beside what is wrong with it,
-            and nothing where every part, reading, and gauge is as recorded.
+            which for a gauge's readings `Pinned.against` words, and nothing
+            where every part, reading, and gauge is as recorded.
         """
         root     = self.root(command)
         recorded = getattr(self, command)
@@ -240,12 +241,11 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             or Fingerprint.digest(path) != digest
         } | {
             root / folder: (
-                f"holds other readings up to {kept.readings.through:%Y-%m-%d %H:%M:%S} "
-                "UTC than the ones recorded"
+                kept.readings.against(pinned.get(folder))
                 if (root / folder).is_dir() else "is missing"
             )
             for folder, kept in recorded.items()
-            if kept.readings and pinned.get(folder) != kept.readings
+            if kept.readings and not kept.readings.same(pinned.get(folder))
         } | (
             {self.destination(): f"records no GNSS station for {', '.join(missing)}"}
             if missing else {}

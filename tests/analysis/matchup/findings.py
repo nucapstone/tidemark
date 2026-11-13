@@ -142,13 +142,13 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
 def test_a_rebuild_missing_a_row_drifts_from_the_shipped_findings(findings: Findings):
     """
     Asserts that a rebuild holding one row fewer reads as one line naming
-    the departures table, and that the shipped findings do not drift from
-    themselves.
+    the departures table, above a line counting the row the package alone
+    holds, and that the shipped findings do not drift from themselves.
     """
     live = findings.model_copy(update={"departures": findings.departures.slice(1)})
 
     assert findings.drift(findings) == []
-    assert [line.split()[0] for line in findings.drift(live)] == ["departures"]
+    assert [line.split()[0] for line in findings.drift(live)] == ["departures", "1"]
 
 
 def test_each_product_departs_with_and_without_its_correction(findings: Findings):

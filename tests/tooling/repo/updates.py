@@ -10,6 +10,7 @@ source, GitHub, or the roll.
 from collections.abc   import Callable, Mapping
 from datetime          import date
 from io                import StringIO
+from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark, param
 from pytest_subprocess import FakeProcess
 from rich.console      import Console
@@ -527,3 +528,34 @@ def test_each_pooled_fetch_runs_alone_and_the_coastline_once(refresh: bool):
         sum(command.count("data:fetch:coast") for command in commands),
         all("--skip-deps" in command for command in pooled)
     ) == (1, 1, True)
+
+
+@mark.parametrize(
+    "fields, words",
+    [
+        param({}, [], id="drafted"),
+        param({"closing": Path("shipped.md")}, ["--closing=shipped.md"], id="closing"),
+        param({"opening": Path("next.md")}, ["--opening=next.md"], id="opening"),
+        param(
+            {"closing": Path("shipped.md"), "opening": Path("next.md")},
+            ["--closing=shipped.md", "--opening=next.md"],
+            id = "both"
+        )
+    ]
+)
+def test_the_roll_names_only_the_descriptions_given(
+    fields : dict[str, Path],
+    words  : list[str]
+):
+    """
+    Asserts that the roll the update offers names each description file
+    given and leaves the rest for the roll to draft.
+    """
+    console = Console(file=StringIO())
+    update  = Update(
+        screen = Screen(console=console, errors=console),
+        shell  = Shell(),
+        **fields
+    )
+
+    assert update.roll == ["mise", "run", "--yes", "gha:roll", "--", *words]

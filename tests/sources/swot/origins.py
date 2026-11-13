@@ -452,47 +452,47 @@ a NOAA station's month still running replaces the one before it.
 
 
 @mark.parametrize(
-    "covered, readings, held, joined",
+    "covered, readings, problem, joined",
     [
         param(
             Range(end=utc(2025, 6, 1, 2), start=EARLY.end),
             erddap_readings([0.4], [66]),
-            True,
+            None,
             False,
             id = "added-as-a-range-of-its-own"
         ),
         param(
             Range(end=utc(2025, 6, 1, 2), start=EARLY.end),
             erddap_readings([0.4], [66]),
-            True,
+            None,
             True,
             id = "joined"
         ),
         param(
             LATER,
             erddap_readings([0.2, 0.3, 0.4], [0, 6, 66]),
-            True,
+            None,
             False,
             id = "added-in-a-range-replacing-the-recorded"
         ),
         param(
             LATER,
             erddap_readings([0.2, 0.35, 0.4], [0, 6, 66]),
-            False,
+            "holds 2 readings up to 2025-06-01 00:06:00 UTC differing in navd88_meters",
             False,
             id = "revised"
         ),
         param(
             LATER,
             erddap_readings([0.2, 0.4], [0, 66]),
-            False,
+            "holds 1 readings up to 2025-06-01 00:06:00 UTC where 2 were recorded",
             False,
             id = "removed"
         ),
         param(
             LATER,
             erddap_readings([0.2, 0.25, 0.3, 0.4], [0, 3, 6, 66]),
-            False,
+            "holds 3 readings up to 2025-06-01 00:06:00 UTC where 2 were recorded",
             False,
             id = "added-before-the-newest-recorded"
         )
@@ -501,8 +501,8 @@ a NOAA station's month still running replaces the one before it.
 @mark.usefixtures("data", "recorded")
 def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
     covered  : Range,
-    held     : bool,
     joined   : bool,
+    problem  : str | None,
     readings : DataFrame
 ):
     """
@@ -511,8 +511,10 @@ def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
     of them, whether it writes them as a range of its own or replaces the
     recorded range with one holding them too, and that a reading revised,
     removed, or added among those recorded names the gauge's directory
-    beside the fetch of the gauges and the rebuild, and that joining the
-    ranges into one file leaves the readings as recorded.
+    beside the fetch of the gauges and the rebuild, with how many readings
+    each holds where the counts differ and each column that differs where
+    they match, and that joining the ranges into one file leaves the
+    readings as recorded.
     """
     series = ErddapSeries(station="Hohonu_tide_Bath_ME")
     saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
@@ -528,11 +530,10 @@ def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
     assert [
         (failure.item, failure.problem, failure.remedy)
         for failure in kept.failures("compare")
-    ] == ([] if held else [
+    ] == ([] if problem is None else [
         (
             relative(series.directory),
-            "holds other readings up to 2025-06-01 00:06:00 UTC than the ones recorded",
-            "mise run data:fetch:gauges, then mise run data:compare"
+            problem, "mise run data:fetch:gauges, then mise run data:compare"
         )
     ])
 

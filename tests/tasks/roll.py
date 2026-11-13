@@ -11,9 +11,9 @@ from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
 from common.releases   import PIECED, packed, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, TaskLoader, transcribed
-from json              import dumps
+from json              import dumps, loads
 from pathlib           import Path
-from pytest            import CaptureFixture, FixtureRequest, fixture, mark, param, raises
+from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape
 from subprocess        import CalledProcessError, DEVNULL, run
@@ -21,14 +21,36 @@ from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
-from tidemark.sources.storage.releases import Pack, Release
-from tidemark.sources.storage.store    import Store
+from tidemark.sources.credentials.logins import EarthdataLogin, LOGINS, Login
+from tidemark.sources.storage.releases   import Pack, Release
+from tidemark.sources.storage.store      import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
 ATTACHED      = (*(pack.asset for pack in Pack), Release.notice, Release.site)
 ITEMS         = [99, 64]
-NEXT          = {
+MERGED        = [
+    {
+        "number"       : 61,
+        "title"        : "[60] Unmerged",
+        "labels"       : [],
+        "pull_request" : {"merged_at": None}
+    },
+    {
+        "number"       : 62,
+        "title"        : "[58] Load the gauges",
+        "labels"       : [{"name": "🛟 gauges"}],
+        "pull_request" : {"merged_at": "2026-10-14T12:00:00Z"}
+    },
+    {
+        "number"       : 63,
+        "title"        : "[59] Repair the loader",
+        "labels"       : [{"name": "🦞 bug"}],
+        "pull_request" : {"merged_at": "2026-10-14T12:00:00Z"}
+    },
+    {"number": 57, "title": "Closed as an issue", "labels": []}
+]
+NEXT = {
     "description" : "The release that opens.\n",
     "due_on"      : "2026-10-22T00:00:00Z",
     "number"      : 5,
@@ -43,31 +65,77 @@ REDEPLOY = [
     "gh", "workflow", "run", "pages.yml",
     "--ref", "main", "--raw-field", "published=0.4.0"
 ]
+READY = [
+    *(f"ready: {kind.name} is saved" for kind in LOGINS),
+    "ready: the checkout holds nothing uncommitted",
+    f"ready: the checkout is at {HEAD}, where main heads {HEAD}",
+    f"ready: the check suite on {HEAD} passed",
+    "ready: the machine holds 32,768 MiB of memory, where mise run data:measure -- "
+    "--check holds 12,894 MiB",
+    "ready: milestone 0.4 holds no open issue"
+]
+TIDINGS = f"{'#' * 3} 🌊 Tidings"
+"""
+The header every drafted description sets over its bullets.
+"""
+OPENS    = "  The release that opens."
 RELEASED = {
     "description" : "The fourth release.\n",
     "due_on"      : "2026-10-15T00:00:00Z",
     "number"      : 4,
     "title"       : "0.4"
 }
+RUNS = [
+    {"conclusion": "success", "name": "Tests"},
+    {"conclusion": "skipped", "name": "Site"}
+]
+SHIPPED    = "  The release that shipped."
 UNSMOOTHED = Pack.SWOT_UNSMOOTHED.asset
 
+DRAFTED = {
+    "closing" : f"The 0.4 release of *Tidemark*.\n\n{TIDINGS}\n\n- Load the gauges\n",
+    "opening" : f"The 0.5 release of *Tidemark*.\n\n{TIDINGS}\n\n- Item 99\n"
+}
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
 
+def refused(login: Login) -> str:
+    """
+    Refuses `login` as `Login.reported` does where no source holds a login
+    every fetch needs.
+
+    Raises:
+        Refused: Always, naming the service.
+    """
+    raise login.refused(f"No {login.name} login is saved.")
+
+
+def saved(login: Login) -> str:
+    """
+    Names `login` as saved, as `Login.reported` names a login a source
+    holds.
+    """
+    return f"{login.name} is saved"
+
+
 @fixture
 def answered(
-    data    : Store,
-    drafted : Drafter,
-    fp      : FakeProcess,
-    headed  : Header,
-    listed  : Lister
+    data        : Store,
+    drafted     : Drafter,
+    fp          : FakeProcess,
+    headed      : Header,
+    listed      : Lister,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType
 ) -> Answerer:
     """
     Answers every command the rollover sends through `fp`, where the open
-    issues and pull requests are `ITEMS`, each in the milestone `HELD` gives
-    it until an earlier run moved it, and the milestone the rollover opens
-    is number 5.
+    issues and pull requests are `ITEMS`, issue 99 and pull request 64,
+    each in the milestone `HELD` gives it until an earlier run moved it, the
+    items closed in the released milestone are `MERGED`, and the milestone
+    the rollover opens is number 5. Each condition `Preflight` checks holds
+    unless a case says otherwise, the machine holding 32 GiB.
 
     Returns:
         A function that registers those answers beside the open milestones,
@@ -79,16 +147,22 @@ def answered(
 
     def answer(
         *,
-        attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
-        attaching  : int              = 0,
-        due_on     : str              = "2026-10-22T00:00:00Z",
-        heads      : tuple[str, str]  = (HEAD, HEAD),
-        holding    : tuple[str, ...]  = ATTACHED,
-        milestones : tuple[dict, ...] = (RELEASED,),
-        moved      : tuple[int, ...]  = (),
-        refresh    : bool             = False,
-        releases   : tuple[bool, ...] = (True,),
-        reread     : tuple[bool, ...] | None = None
+        attached    : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
+        at          : str              = HEAD,
+        attaching   : int              = 0,
+        due_on      : str              = "2026-10-22T00:00:00Z",
+        failing     : tuple[str, ...]  = (),
+        heads       : tuple[str, str]  = (HEAD, HEAD),
+        holding     : tuple[str, ...]  = ATTACHED,
+        items       : tuple[dict, ...] = (),
+        memory      : int              = 32 * 2**30,
+        milestones  : tuple[dict, ...] = (RELEASED,),
+        moved       : tuple[int, ...]  = (),
+        refresh     : bool             = False,
+        releases    : tuple[bool, ...] = (True,),
+        reread      : tuple[bool, ...] | None = None,
+        runs        : tuple[dict, ...]        = tuple(RUNS),
+        uncommitted : str = ""
     ) -> list[str]:
         """
         Registers the answer to each read and each write the rollover sends,
@@ -102,9 +176,31 @@ def answered(
         the state a case gives it, as `packed` and `uploaded` write them,
         beside the run of `gha:attach`, under `--refresh` where `refresh` is
         set, exiting with `attaching` and the commits `heads` gives `main`
-        before and after it.
+        before and after it. Ahead of them sit the answers `Preflight`
+        reads, each login read as saved, or refused where `failing` names
+        its task, the checkout at `at` holding `uncommitted`, the check runs
+        `runs` on `main`'s head, `items` open beside `ITEMS`, and `memory`
+        bytes.
         """
         packed(data, *holding)
+        for kind in LOGINS:
+            monkeypatch.setattr(
+                kind,
+                "reported",
+                refused if kind.task in failing else saved
+            )
+        fp.register(["git", "status", "--porcelain"], stdout=uncommitted)
+        fp.register(["git", "rev-parse", "HEAD"], stdout=f"{at}\n")
+        listed(f"commits/{heads[0]}/check-runs", {"check_runs": list(runs)})
+        listed(
+            "issues?milestone=4&state=closed",
+            [item | {"milestone": RELEASED} for item in MERGED]
+        )
+        monkeypatch.setattr(
+            roll,
+            "sysconf",
+            {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": memory // 4096}.get
+        )
 
         sent = []
         for drafts, carried in ((releases, {}), (reread or releases, attached)):
@@ -123,10 +219,12 @@ def answered(
             [
                 {
                     "milestone" : NEXT if number in moved else HELD[number],
-                    "number"    : number
-                }
+                    "number"    : number,
+                    "title"     : f"Item {number}",
+                    "labels"    : []
+                } | ({"pull_request": {"merged_at": None}} if number == 64 else {})
                 for number in ITEMS
-            ]
+            ] + list(items)
         )
         fp.register(PUBLISH)
         fp.register(REDEPLOY)
@@ -247,15 +345,17 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     Asserts that the rollover sends exactly the commands its snapshot holds,
     one per line, each write beside the body it carries. The snapshots pin
     the reads of the open milestones, the releases, and the open issues and
-    pull requests, then the commit `main` heads, the run of `gha:attach`,
-    the draft read again and `main`'s head read again, the draft published,
-    `🌊 Pages` run on `main` for the release, the milestone opened at noon
-    UTC a week after the released one's due date, each item moved into it
-    by number, and the released milestone closed by number, as well as a
-    dry run's reads alone, a second run that skips each step an earlier
-    run took, whether it stopped after publishing, after opening the next
-    milestone and moving one item, or after moving every item, and the
-    milestone `--next` names opened in place of the next minor release's.
+    pull requests, the released milestone's closed items, then the commit
+    `main` heads, the check of each login, the checkout's status and commit,
+    the check runs on that commit, the run of `gha:attach`, the draft read
+    again and `main`'s head read again, the draft published, `🌊 Pages` run
+    on `main` for the release, the milestone opened at noon UTC a week after
+    the released one's due date, each item moved into it by number, and
+    the released milestone closed by number, as well as a dry run's reads
+    alone, a second run that skips each step an earlier run took, whether
+    it stopped after publishing, after opening the next milestone and moving
+    one item, or after moving every item, and the milestone `--next` names
+    opened in place of the next minor release's.
     """
     rolled(*words)
 
@@ -352,6 +452,97 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     assert not writes(fp.calls)
 
 
+@mark.parametrize(
+    "state, refused",
+    [
+        param(
+            {"failing": ("data:login:earthdata",)},
+            "No NASA Earthdata login is saved. Run `mise run data:login:earthdata` "
+            "to save a new login, or register a free account at "
+            f"{EarthdataLogin.registration}.",
+            id = "login"
+        ),
+        param(
+            {"uncommitted": " M README.md\n"},
+            "the checkout holds uncommitted changes. Commit or set aside each change "
+            "git status names.",
+            id = "uncommitted"
+        ),
+        param(
+            {"at": "0b1d2e3f"},
+            f"the checkout is at 0b1d2e3f, where main heads {HEAD}. Run git switch "
+            "--detach origin/main.",
+            id = "off-main"
+        ),
+        *(
+            param(
+                {"runs": (*RUNS, {"conclusion": conclusion, "name": "Lint"})},
+                f"the check suite on {HEAD} has not passed: Lint. Run gh run list "
+                f"--commit {HEAD}, then wait for each run it lists or rerun it with gh "
+                "run rerun.",
+                id = f"check-{conclusion}"
+            )
+            for conclusion in ("failure", None)
+        ),
+        param(
+            {"runs": ()},
+            f"no check ran on {HEAD}. Run gh run list --commit {HEAD}",
+            id = "no-checks"
+        ),
+        param(
+            {
+                "items": (
+                    {
+                        "milestone" : RELEASED,
+                        "number"    : 70,
+                        "title"     : "Open",
+                        "labels"    : []
+                    },
+                )
+            },
+            "milestone 0.4 holds open issues #70. Close each or move it to a later "
+            "milestone, as gh issue list --milestone 0.4 lists them.",
+            id = "open-issue"
+        ),
+        param(
+            {"memory": 8 * 2**30},
+            "the machine holds 8,192 MiB of memory, where mise run data:measure -- "
+            "--check holds 12,894 MiB. Run the rollover on a machine holding more "
+            "memory.",
+            id = "memory"
+        )
+    ]
+)
+@mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
+def test_each_condition_a_later_step_needs_refuses_before_any_fetch(
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    fp       : FakeProcess,
+    refused  : str,
+    rolled   : Roller,
+    state    : dict,
+    words    : list[str]
+):
+    """
+    Asserts that the rollover checks each condition a later step needs
+    before any fetch, the logins, a clean checkout at `main`'s head with
+    every check run on it passed, no open issue left in the released
+    milestone, and the memory the heaviest check holds, and that one not
+    holding prints its line with the command that settles it and stops a run
+    and a dry run alike before `gha:attach` runs or GitHub is written.
+    """
+    answered(**state)
+
+    with raises(SystemExit, match="Each refused line above names a condition"):
+        rolled(*words)
+
+    assert (
+        f"refused: {refused}" in capsys.readouterr().out,
+        [command for command in fp.calls if "gha:attach" in command],
+        writes(fp.calls)
+    ) == (True, [], [])
+
+
 @mark.usefixtures("sent")
 def test_the_next_milestone_takes_its_title_as_one_word(rolled: Roller):
     """
@@ -406,22 +597,26 @@ def test_a_description_the_lint_fails_or_that_holds_nothing_sends_nothing(
     ]
 )
 @mark.usefixtures("sent")
-def test_a_description_file_not_yet_written_takes_the_released_one(
+def test_a_description_file_not_yet_written_is_drafted_and_waits_for_approval(
     descriptions : dict[str, Path],
     fp           : FakeProcess,
     missing      : tuple[str, ...],
     rolled       : Roller
 ):
     """
-    Asserts that each description file that does not exist yet is written
-    from the released milestone's live description, leaving a file already
-    written as it stands, and that the run then stops before it writes to
-    GitHub, so a seed is rewritten before it is sent.
+    Asserts that each description file that does not exist yet is drafted,
+    the closing one from the pull requests merged into the released
+    milestone and the opening one from the open issues, each leaving out
+    what carries a label of the Fixes or the Tooling category, an unmerged
+    pull request, and the issue number a title opens on, while a file
+    already written stands as the override it is, and that the run then
+    stops before it writes to GitHub, so a draft is approved before it is
+    sent.
     """
     for option in missing:
         descriptions[option].unlink()
 
-    with raises(SystemExit, match="Wrote milestone 0.4's description into"):
+    with raises(SystemExit, match="Drafted .*, shown above, so mise run gha:roll sent"):
         rolled()
 
     assert (
@@ -433,9 +628,52 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         {
             "closing" : "The release that shipped.\n",
             "opening" : "The release that opens.\n"
-        } | dict.fromkeys(missing, RELEASED["description"]),
+        } | {option: DRAFTED[option] for option in missing},
         []
     )
+
+
+@mark.usefixtures("sent")
+def test_a_dry_run_drafts_each_description_under_the_cache(
+    capsys : CaptureFixture[str],
+    data   : Store,
+    fp     : FakeProcess,
+    roll   : ModuleType
+):
+    """
+    Asserts that a dry run naming no description file drafts both into the
+    folder `.cache/roll/` keeps for the released milestone and prints each
+    beneath the line sending it, writing nothing to GitHub.
+    """
+    roll.app(["--dry-run"], result_action="return_value")
+    folder = Store.cache("roll") / "0.4"
+
+    assert (
+        {name: (folder / f"{name}.md").read_text(encoding="utf-8") for name in DRAFTED},
+        "  - Load the gauges" in capsys.readouterr().out,
+        writes(fp.calls)
+    ) == (DRAFTED, True, [])
+
+
+def test_a_rollover_under_refresh_names_the_refresh_in_the_command_to_run_again(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a rollover under `--refresh` whose `gha:attach` fails names
+    the command to run again with `--refresh` after its other options.
+    """
+    answered(attaching=1, refresh=True)
+
+    with raises(SystemExit, match="mise run gha:attach failed") as stopped:
+        rolled("--refresh")
+
+    assert (
+        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
+        f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 --refresh "
+        "again"
+    ) in str(stopped.value)
 
 
 @mark.parametrize(
@@ -445,9 +683,9 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             [],
             [
-                PUBLISHING, "open 0.5, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
+                PUBLISHING, "open 0.5, due 2026-10-22, with {opening}:",
+                OPENS, "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}:", SHIPPED
             ],
             id = "fresh"
         ),
@@ -455,9 +693,9 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             ["--due", "2026-10-29"],
             [
-                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}",
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
+                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}:",
+                OPENS, "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}:", SHIPPED
             ],
             id = "a-week-with-no-release"
         ),
@@ -465,9 +703,9 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {"milestones": (RELEASED | {"due_on": None},)},
             ["--due", "2026-10-29"],
             [
-                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}",
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
+                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}:",
+                OPENS, "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}:", SHIPPED
             ],
             id = "undated-with-due"
         ),
@@ -478,7 +716,8 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 "0.4.0 is published, deploy the site again",
                 "0.5 is open as milestone 5, due 2026-10-22",
                 "move 1 open issues and pull requests into 0.5: #64",
-                "close 0.4 with {closing}"
+                "close 0.4 with {closing}:",
+                SHIPPED
             ],
             id = "resumed"
         ),
@@ -487,9 +726,9 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 {},
                 ["--next", given],
                 [
-                    PUBLISHING, "open 1.0, due 2026-10-22, with {opening}",
-                    "move 2 open issues and pull requests into 1.0: #99, #64",
-                    "close 0.4 with {closing}"
+                    PUBLISHING, "open 1.0, due 2026-10-22, with {opening}:",
+                    OPENS, "move 2 open issues and pull requests into 1.0: #99, #64",
+                    "close 0.4 with {closing}:", SHIPPED
                 ],
                 id = f"next-{given}"
             )
@@ -499,9 +738,9 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             ["--next", "0.10"],
             [
-                PUBLISHING, "open 0.10, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 0.10: #99, #64",
-                "close 0.4 with {closing}"
+                PUBLISHING, "open 0.10, due 2026-10-22, with {opening}:",
+                OPENS, "move 2 open issues and pull requests into 0.10: #99, #64",
+                "close 0.4 with {closing}:", SHIPPED
             ],
             id = "next-two-digit-minor"
         ),
@@ -509,9 +748,9 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             ["--next", "0.4.1"],
             [
-                PUBLISHING, "open 0.4.1, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 0.4.1: #99, #64",
-                "close 0.4 with {closing}"
+                PUBLISHING, "open 0.4.1, due 2026-10-22, with {opening}:",
+                OPENS, "move 2 open issues and pull requests into 0.4.1: #99, #64",
+                "close 0.4 with {closing}:", SHIPPED
             ],
             id = "next-patch"
         ),
@@ -520,9 +759,10 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             ["--refresh"],
             [
                 PUBLISHING.replace("gha:attach", "gha:attach --refresh"),
-                "open 0.5, due 2026-10-22, with {opening}",
+                "open 0.5, due 2026-10-22, with {opening}:", OPENS,
                 "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
+                "close 0.4 with {closing}:",
+                SHIPPED
             ],
             id = "refresh"
         ),
@@ -534,7 +774,8 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                     "0.4.0 is published, deploy the site again",
                     "1.0 is open as milestone 5, due 2026-10-22",
                     "move 1 open issues and pull requests into 1.0: #64",
-                    "close 0.4 with {closing}"
+                    "close 0.4 with {closing}:",
+                    SHIPPED
                 ],
                 id = f"next-{given}-resumed"
             )
@@ -566,7 +807,10 @@ def test_the_plan_names_each_change_the_rollover_sends(
     rolled("--dry-run", *words)
 
     assert capsys.readouterr().out.splitlines() == [
-        line.format(**descriptions) for line in plan
+        *(READY[-1:] if plan[0].endswith(
+            "published, deploy the site again"
+        ) else READY),
+        *(line.format(**descriptions) for line in plan)
     ]
 
 
@@ -701,7 +945,7 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
 
     rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[0] == PUBLISHING.replace(
+    assert capsys.readouterr().out.splitlines()[len(READY)] == PUBLISHING.replace(
         "0.4.0",
         version
     )
@@ -867,33 +1111,33 @@ def test_the_rollover_publishes_nothing_until_the_draft_holds_every_tar_from_mai
     assert not writes(fp.calls)
 
 
-def test_a_rollover_under_refresh_names_the_refresh_in_the_command_to_run_again(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    rolled       : Roller
+def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
+    data : Store,
+    roll : ModuleType,
+    sent : list[str]
 ):
     """
-    Asserts that a rollover under `--refresh` whose `gha:attach` fails names
-    the command to run again with `--refresh` after its other options.
+    Asserts that a run naming no description file, once a dry run drafted
+    both under `.cache/roll/`, sends them as they stand there, so the
+    approval of the dry run's plan stands for the text sent.
     """
-    answered(attaching=1, refresh=True)
+    folder = Store.cache("roll") / "0.4"
+    folder.mkdir(parents=True)
+    for name, text in DRAFTED.items():
+        (folder / f"{name}.md").write_text(text, encoding="utf-8")
 
-    with raises(SystemExit, match="mise run gha:attach failed") as stopped:
-        rolled("--refresh")
+    roll.app([], result_action="return_value")
 
-    assert (
-        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
-        f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 --refresh "
-        "again"
-    ) in str(stopped.value)
+    assert [
+        loads(body)["description"] for body in sent if "description" in loads(body)
+    ] == [DRAFTED["opening"], DRAFTED["closing"]]
 
 
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     """
     Asserts that `mise run gha:roll` asks for confirmation before the task
     runs, so a run with no terminal to answer it exits 1 naming the prompt.
-    The run names no description, so the task would stop on its usage before
-    reaching GitHub even without the prompt.
+    The prompt stops the run before the task reads GitHub or the checkout.
     """
     ran = run(
         ["mise", "run", "--skip-deps", "--skip-tools", "gha:roll"],

@@ -18,21 +18,21 @@ from tidemark.tooling.repo.updates import Shell, Update
 def update(
     *,
     closing : Annotated[
-        Path,
+        Path | None,
         Parameter(
             help = "The file holding the released milestone's closing description, "
-            "which the roll the command offers reads and writes from the live one "
-            "where the file does not exist."
+            "which the roll the command offers reads in place of the one it drafts "
+            "from the milestone's merged pull requests."
         )
-    ] = Path(".cache/roll/shipped.md"),
+    ] = None,
     opening : Annotated[
-        Path,
+        Path | None,
         Parameter(
             help = "The file holding the next milestone's opening description, which "
-            "the roll the command offers reads and writes from the released "
-            "milestone's live one where the file does not exist."
+            "the roll the command offers reads in place of the one it drafts from "
+            "the open issues."
         )
-    ] = Path(".cache/roll/next.md"),
+    ] = None,
     refresh : Annotated[
         bool,
         Parameter(
@@ -73,8 +73,8 @@ def update(
     carry on, defaulting to no. Once a file has changed, it asks whether to
     commit them to a new branch, `update/` and the day's date, defaulting
     to no, and once nothing has and the checkout is `main`'s head, whether
-    to roll the release, below the plan `mise run gha:roll -- --dry-run`
-    prints, defaulting to no.
+    to roll the release, below the checks and the plan `mise run gha:roll --
+    --dry-run` prints, defaulting to no.
 
     It ends on one report, exiting 0 where nothing changed, 3 where it
     lists the files that changed, and 1 where it names the step that stopped

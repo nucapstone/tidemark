@@ -35,19 +35,21 @@ gh cannot list the releases, it prints a notice saying so and goes on.
 │            readings, and the GNSS station rates parts.json records, whatever │
 │            NGL's table holds after a later fetch, without writing it, prints │
 │            one line for each table the rebuild reads differently from the    │
-│            one the package ships, and exits 1 where anything differs. Where  │
-│            the store lacks a recorded part or holds it under another         │
-│            SHA-256, or lacks a gauge whose readings it records or holds      │
-│            other readings up to the newest recorded, or where parts.json     │
-│            names no GNSS station for a gauge the catalog names, it prints a  │
-│            failure line naming each and exits 1 before computing anything,   │
-│            whereas readings a later fetch adds after the newest recorded     │
-│            play no part. Where the release parts.json records for the        │
-│            comparison has published and the record its tag holds names other │
-│            parts, it prints a failure line naming that release and exits 1   │
-│            before computing anything, so the check mise run gha:attach runs  │
-│            fails before the release rolls rather than after it. [default:    │
-│            False]                                                            │
+│            one the package ships, beneath it how many rows moved and the     │
+│            largest change in each value, the rows and the columns only one   │
+│            side holds, and exits 1 where anything differs. Where the store   │
+│            lacks a recorded part or holds it under another SHA-256, or lacks │
+│            a gauge whose readings it records or holds other readings up to   │
+│            the newest recorded, or where parts.json names no GNSS station    │
+│            for a gauge the catalog names, it prints a failure line naming    │
+│            each and how its readings differ, and exits 1 before computing    │
+│            anything, whereas readings a later fetch adds after the newest    │
+│            recorded play no part. Where the release parts.json records for   │
+│            the comparison has published and the record its tag holds names   │
+│            other parts, it prints a failure line naming that release and     │
+│            exits 1 before computing anything, so the check mise run          │
+│            gha:attach runs fails before the release rolls rather than after  │
+│            it. [default: False]                                              │
 │ --verbose  Print the log lines the analysis steps write to standard error.   │
 │            [default: False]                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
