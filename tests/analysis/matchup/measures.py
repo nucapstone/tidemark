@@ -12,6 +12,7 @@ from common.matchup import BATH, Measuring, TERMS
 from common.series  import utc
 from datetime       import timedelta
 from functools      import partial
+from numpy.random   import default_rng
 from polars         import DataFrame, Float32, col
 from pytest         import approx, mark, param
 from types          import SimpleNamespace
@@ -216,6 +217,27 @@ def test_differences_take_out_each_products_median(measured: Measuring):
     assert differences["difference"].dtype == Float32
     assert differences["difference"].to_list() == approx([0.1, 0.0, -0.2], abs=1e-6)
     assert set(differences["station"]) == {BATH}
+
+
+def test_summaries_hold_the_same_bits_in_any_sample_order(measured: Measuring):
+    """
+    Asserts that the summary of samples read in one order holds exactly the
+    floats of the same samples read in another, many of them measured at one
+    instant as the pixels of one line are.
+    """
+    rng      = default_rng(0)
+    instants = rng.uniform(0, 360, 20)
+    rows     = [
+        {
+            "pass_number" : 1 + index % 4,
+            "ssh_karin_2" : height,
+            "time"        : utc(2025, 6, 1) + timedelta(seconds=instants[index % 20])
+        }
+        for index, height in enumerate(rng.normal(-27.0, 0.1, 4000))
+    ]
+    summary = partial(measured, config=PipelineConfig(min_passes=4))
+
+    assert summary(rows).summaries[0].equals(summary(rows[::-1]).summaries[0])
 
 
 @mark.parametrize(
