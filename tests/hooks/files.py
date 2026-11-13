@@ -208,7 +208,9 @@ LINK  = "https://github.com/nucapstone/tidemark"
         param(f"#12\n{LINK}/issues/12", ["`#12`"], id="link-on-another-line"),
         param("nucapstone/fall-2026#3", [], id="another-repository"),
         param("## 12 Open Items\n#Heading", [], id="markdown-heading"),
-        param("&#38; and #x", [], id="entity-and-word")
+        param("&#38; and #x", [], id="entity-and-word"),
+        param(f"#1 {LINK}/pull/12", ["`#1`"], id="longer-number-linked"),
+        param("##12 and #12ab", [], id="doubled-hash-and-word-suffix")
     ]
 )
 @mark.parametrize("name", ["pending.md", "merge-order.md"])
@@ -231,6 +233,41 @@ def test_files_names_each_unlinked_number_in_the_decisions_queue(
     linked  = Verdict.naming("links", named, "These numbers carry no link:")
 
     assert payload.verdict() == linked
+
+
+@mark.parametrize(
+    ("row", "replaced", "named"),
+    [
+        param(f"| #12 open | {LINK}/pull/12 |", "#12 open", [], id="linked-row"),
+        param("| #12 open | next |", "#12 open", ["`#12`"], id="unlinked-row"),
+        param(f"| {LINK}/pull/12 |", "#12 open", ["`#12`"], id="replaced-absent")
+    ]
+)
+def test_files_checks_each_whole_line_an_edit_leaves_in_the_queue(
+    named     : list[str],
+    replaced  : str,
+    row       : str,
+    workspace : Path
+):
+    """
+    Pins that an `Edit` to the decisions queue is checked on each line it
+    touches as the line reads after the edit, so a number whose link sits
+    elsewhere on its row takes no advisory, and that the replacement is
+    checked alone where the file does not hold the text it replaces.
+    """
+    written = workspace / QUEUE / "pending.md"
+    written.parent.mkdir(parents=True)
+    written.write_text(f"date | worktree\n{row}\n")
+    payload = Payload.tool_call(
+        "Edit",
+        {"file_path": str(written), "new_string": "#12 merged", "old_string": replaced}
+    )
+
+    assert payload.verdict() == Verdict.naming(
+        "links",
+        named,
+        "These numbers carry no link:"
+    )
 
 
 @mark.parametrize("name", ["tidemark.md", ".tidemark.md.tmp"])

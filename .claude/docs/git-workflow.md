@@ -105,7 +105,7 @@ When pull requests have merged to `main` since the branch was cut, which happens
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
 5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
 6. Regenerate the rendered pages with `mise run docs:render`, since a page may take a region from a declaration either side changed
-7. Run `mise check`, then commit a mechanical merge through `/commit` without its modal, and present any other merge to the user before committing it, naming each hunk that needs a choice about content beside the resolution it proposes. A merge is mechanical where it has no conflict or every conflict takes one of the resolutions below:
+7. Run `mise check`, then commit a mechanical merge through `/commit` without its modal, and present any other merge to the user before committing it, naming each hunk that needs a choice about content beside the resolution it proposes. A merge is mechanical where it needs no consolidation under step 5 and either has no conflict or resolves every conflict in one of the ways below, since keeping one of two declarations the branch and `main` both make is a choice about content and reaches the user like a conflicting hunk:
 
    - Keeping the lines both sides added
    - Rendering a generated file again through the branch's own code

@@ -23,5 +23,9 @@ def run(request: Request) -> Verdict:
 
     return Verdict.merged(
         checkout.rule(resolved),
-        checkout.linking(Handoff.of(request), resolved, request.arguments.content)
+        checkout.linking(
+            Handoff.of(request),
+            resolved,
+            request.arguments.edited(resolved)
+        )
     )
