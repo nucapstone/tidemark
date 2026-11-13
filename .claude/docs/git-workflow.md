@@ -105,8 +105,16 @@ When pull requests have merged to `main` since the branch was cut, which happens
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
 5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
 6. Regenerate the rendered pages with `mise run docs:render`, since a page may take a region from a declaration either side changed
-7. Run `mise check`, and present the resolution to the user before committing it through `/commit`
+7. Run `mise check`, then commit a mechanical merge through `/commit` without its modal, and present any other merge to the user before committing it, naming each hunk that needs a choice about content beside the resolution it proposes. A merge is mechanical where it has no conflict or every conflict takes one of the resolutions below:
+
+   - Keeping the lines both sides added
+   - Rendering a generated file again through the branch's own code
+   - Keeping a file the branch retires retired
+
 8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
+9. Where the branch has an open pull request, mark it a draft with `gh pr ready <N> --undo` before pushing the merge, and once every check passes on the pushed head SHA, mark it ready again with `gh pr ready <N>` where it stood ready before the merge, all without a modal
+
+These steps run without asking only on a branch of the user's own, so a merge of `main` into a branch a teammate opened, like the pull request's own merge, stays with the user.
 
 ```text
 chore: take `main` into the branch after <what landed on main> landed
