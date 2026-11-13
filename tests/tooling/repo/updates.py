@@ -104,7 +104,7 @@ def updating(fp: FakeProcess) -> Updating:
         Registers the commands and builds the update.
         """
         for command in [
-            Pack.fetch_all(refresh=bool(fields.get("refresh"))),
+            *Pack.fetch_all(refresh=bool(fields.get("refresh"))),
             *(record.check for record in Rebuild),
             *(record.rebuild for record in Rebuild),
             "mise run docs:render",
@@ -171,14 +171,14 @@ def eof(*_: object, **__: object) -> bool:
     [
         param(
             {},
-            [FETCH, *CHECKS, "git fetch"],
+            [*FETCH, *CHECKS, "git fetch"],
             [False],
             Report(),
             id = "unchanged off main's head"
         ),
         param(
             {"after": " M residuals.parquet\n", "failing": {Rebuild.COMPARE.check}},
-            [FETCH, *CHECKS, *REBUILT],
+            [*FETCH, *CHECKS, *REBUILT],
             [False, True, False],
             Report(changed=("residuals.parquet",)),
             id = "rebuilt"
@@ -190,7 +190,7 @@ def eof(*_: object, **__: object) -> bool:
                 "failing" : {Rebuild.COMPARE.check}
             },
             [
-                FETCH,
+                *FETCH,
                 *CHECKS,
                 *REBUILT,
                 "git switch", "git add", "git commit"
@@ -204,7 +204,7 @@ def eof(*_: object, **__: object) -> bool:
         ),
         param(
             {"answers": (False, False), "failing": {Rebuild.COMPARE.check}},
-            [FETCH, *CHECKS],
+            [*FETCH, *CHECKS],
             [False, True],
             Report(
                 stop = Stop(
@@ -217,7 +217,7 @@ def eof(*_: object, **__: object) -> bool:
         ),
         param(
             {"failing": {Rebuild.COMPARE.check, TESTS[0]}},
-            [FETCH, *CHECKS, *REBUILT[:3]],
+            [*FETCH, *CHECKS, *REBUILT[:3]],
             [False, True, False],
             Report(
                 stop = Stop(
@@ -234,14 +234,14 @@ def eof(*_: object, **__: object) -> bool:
                 "answers" : (False, True, True),
                 "failing" : {Rebuild.COMPARE.check, TESTS[1]}
             },
-            [FETCH, *CHECKS, *REBUILT],
+            [*FETCH, *CHECKS, *REBUILT],
             [False, True, False, False],
             Report(changed=("residuals.parquet",)),
             id = "pins moved, carried on"
         ),
         param(
             {"failing": {Rebuild.MEASURE.check, Rebuild.MEASURE.rebuild}},
-            [FETCH, *CHECKS, Rebuild.MEASURE.rebuild],
+            [*FETCH, *CHECKS, Rebuild.MEASURE.rebuild],
             [False, True],
             Report(
                 stop = Stop(
@@ -253,11 +253,11 @@ def eof(*_: object, **__: object) -> bool:
             id = "rebuild failed"
         ),
         param(
-            {"failing": {FETCH}},
-            [FETCH],
+            {"failing": {FETCH[1]}},
+            FETCH[:2],
             [False],
             Report(
-                stop = Stop(command=FETCH, problem="exited nonzero", step="fetch")
+                stop = Stop(command=FETCH[1], problem="exited nonzero", step="fetch")
             ),
             id = "fetch failed"
         ),
@@ -317,13 +317,13 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
     [
         param(
             {"after": " M looks.parquet\n", "failing": {Rebuild.SCHEDULE.check}},
-            [FETCH, *CHECKS, Rebuild.SCHEDULE.rebuild, *REBUILT[1:]],
+            [*FETCH, *CHECKS, Rebuild.SCHEDULE.rebuild, *REBUILT[1:]],
             id = "rebuilt"
         ),
-        param({"at": HEAD}, [FETCH, *CHECKS], id = "at main's head"),
+        param({"at": HEAD}, [*FETCH, *CHECKS], id = "at main's head"),
         param(
             {"at": HEAD, "refresh": True},
-            [Pack.fetch_all(refresh=True), *CHECKS],
+            [*Pack.fetch_all(refresh=True), *CHECKS],
             id = "refreshed"
         )
     ]
@@ -482,9 +482,11 @@ def test_each_report_exits_with_its_own_status(report: Report, shown: str, statu
 def test_the_fetch_list_names_each_command_once_in_the_order_of_the_packs():
     """
     Asserts that `Pack.fetches` names each command a `Pack` fetches through
-    once, at the first pack naming it, that `Pack.fetch_all` joins them into
-    one `mise run` holding a job for each, and that each record `Rebuild`
-    names checks and rebuilds through its own task.
+    once, at the first pack naming it, that `Pack.fetch_all` joins every
+    fetch but the SWOT ones into one `mise run` holding a job for each,
+    the coastline among them, then runs each SWOT fetch alone, skipping the
+    coastline it depends on, and that each record `Rebuild` names checks and
+    rebuilds through its own task.
     """
     assert (
         Pack.fetches(),
@@ -497,11 +499,31 @@ def test_the_fetch_list_names_each_command_once_in_the_order_of_the_packs():
             "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
             "mise run data:fetch:swot l3 --yes"
         ],
-        "mise run --jobs=7 data:catalog --check ::: data:fetch:coast ::: "
-        "data:fetch:gauges ::: data:fetch:geoid ::: data:fetch:gnss --refresh ::: "
-        "data:fetch:swot --yes ::: data:fetch:swot l3 --yes",
+        [
+            "mise run --jobs=5 data:catalog --check ::: data:fetch:coast ::: "
+            "data:fetch:gauges ::: data:fetch:geoid ::: data:fetch:gnss --refresh",
+            "mise run --skip-deps data:fetch:swot --yes",
+            "mise run --skip-deps data:fetch:swot l3 --yes"
+        ],
         [
             (f"mise run data:{name} -- --check", f"mise run data:{name}")
             for name in ("schedule", "compare", "measure")
         ]
     )
+
+
+@mark.parametrize("refresh", [False, True])
+def test_each_pooled_fetch_runs_alone_and_the_coastline_once(refresh: bool):
+    """
+    Asserts that under either `refresh`, no command `Pack.fetch_all` writes
+    names two fetches of a `pooled` tar, and that the coastline's fetch runs
+    in exactly one of them.
+    """
+    commands = [split(command) for command in Pack.fetch_all(refresh=refresh)]
+    pooled   = [command for command in commands if "data:fetch:swot" in command]
+
+    assert (
+        max(command.count("data:fetch:swot") for command in commands),
+        sum(command.count("data:fetch:coast") for command in commands),
+        all("--skip-deps" in command for command in pooled)
+    ) == (1, 1, True)

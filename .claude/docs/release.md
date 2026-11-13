@@ -86,7 +86,7 @@ Every refusal stops the run before the write it guards and names the command to 
 A new SWOT cycle or a revised pass can move the shipped tables, and then the attach's checks refuse the release until the tables are rebuilt from the store. `tidemark update`, which `mise run data:update` runs, takes that whole path from a clean checkout on a machine holding The One-Time Logins below:
 
 1. Confirms each login and that the checkout holds nothing uncommitted, naming the login task for one that is missing
-2. Runs every fetch the attach runs, all at once, from the `Pack.fetches` list both read
+2. Runs every fetch the attach runs, from the `Pack.fetches` list both read, every one at once but the SWOT fetches, which `Pack.fetch_all` runs after them one at a time so two worker pools never hold memory together
 3. Runs the check of each record `Rebuild` names, and rebuilds each record whose check fails
 4. Renders the page regions through `mise run docs:render`, and runs `mise run py:affected` and `mise run site:affected` over the tables that changed
 5. Offers to commit what changed to a new branch for a pull request, or, where nothing changed and the checkout is `main`'s head, offers the roll below the plan its dry run prints

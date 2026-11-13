@@ -318,23 +318,25 @@ class Update(BaseModel, extra="forbid", frozen=True):
     def fetched(self):
         """
         Asks whether to ask every source for every file again, unless
-        `refresh` is set, then runs every fetch the roll runs at once, as
-        `Pack.fetch_all` joins them, printing what each prints as it runs.
+        `refresh` is set, then runs every fetch the roll runs, through the
+        commands `Pack.fetch_all` writes, in turn, printing what each prints
+        as it runs.
 
         Raises:
             Stopped: Where a fetch exits nonzero, which the lines above the
                      report name.
         """
-        command = Pack.fetch_all(
-            refresh = self.refresh or self.ask(
-                "Ask every source for every file again, past what its own checks "
-                "find revised?",
-                default = False
-            )
+        refresh = self.refresh or self.ask(
+            "Ask every source for every file again, past what its own checks "
+            "find revised?",
+            default = False
         )
 
-        if not self.shell.run(command).passed:
-            raise Stopped(Stop(command=command, problem="exited nonzero", step="fetch"))
+        for command in Pack.fetch_all(refresh=refresh):
+            if not self.shell.run(command).passed:
+                raise Stopped(
+                    Stop(command=command, problem="exited nonzero", step="fetch")
+                )
 
     def offered(self):
         """

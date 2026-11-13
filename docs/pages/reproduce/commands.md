@@ -755,7 +755,7 @@ mise run data:schedule -- --check
 Updates the data and the tables the package ships, running each step below once the one before it succeeds.
 
 1. Confirms the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
-2. Runs every fetch `mise run gha:roll` runs, all at once, from the one list both read
+2. Runs every fetch `mise run gha:roll` runs, from the one list both read, every one at once but the two SWOT fetches, which run after them one at a time
 3. Checks each record of shipped tables against the store, as `mise run data:schedule -- --check`, `mise run data:compare -- --check`, and `mise run data:measure -- --check` check them
 4. Rebuilds each record whose check fails, renders the page regions through `mise run docs:render`, and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`
 

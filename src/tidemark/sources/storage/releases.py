@@ -375,6 +375,15 @@ class Pack(StrEnum):
         return f"{self}.json"
 
     @property
+    def pooled(self) -> bool:
+        """
+        Reads whether the tar's files are fetched through a pool of worker
+        processes, as each SWOT tar's are, a fetch `fetch_all` runs alone so
+        two such pools never hold memory at once.
+        """
+        return self.startswith("swot-")
+
+    @property
     def unit(self) -> tuple[str, Unit]:
         """
         Names what one file of the tar holds, as its source beside the unit
@@ -462,19 +471,27 @@ class Pack(StrEnum):
         return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
 
     @classmethod
-    def fetch_all(cls, *, refresh: bool = False) -> str:
+    def fetch_all(cls, *, refresh: bool = False) -> list[str]:
         """
-        Writes one `mise run` running every command `fetches` lists at once,
-        as many jobs as commands, joined by mise's `:::`, so a task several
-        fetches depend on, such as the coastline the SWOT fetches cut to,
-        runs once and before them.
-        """
-        tasks = [
-            [word for word in split(command)[2:] if word != "--"]
-            for command in cls.fetches(refresh=refresh)
-        ]
+        Writes the `mise run` commands running every command `fetches`
+        lists, first one running every fetch of a tar `pooled` leaves out
+        at once, as many jobs as commands, joined by mise's `:::`, then each
+        fetch of a `pooled` tar alone, in turn, skipping its dependencies,
+        since the coastline each SWOT fetch cuts to runs in the first.
 
-        return f"mise run --jobs={len(tasks)} {' ::: '.join(map(join, tasks))}"
+        Returns:
+            The commands, in the order they run.
+        """
+        alone         = {pack.fetch(refresh=refresh) for pack in cls if pack.pooled}
+        shared, apart = (
+            [[word for word in split(command)[2:] if word != "--"] for command in part]
+            for part in partition(alone.__contains__, cls.fetches(refresh=refresh))
+        )
+
+        return [
+            f"mise run --jobs={len(shared)} {' ::: '.join(map(join, shared))}",
+            *(join(["mise", "run", "--skip-deps", *task]) for task in apart)
+        ]
 
     @classmethod
     def fetches(cls, *, refresh: bool = False) -> list[str]:
