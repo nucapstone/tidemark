@@ -45,8 +45,8 @@ def test_the_example_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
     Asserts that the example keeps each sample of the pass giving a height
     within 10 km of the gauge, in the order they were measured, with its
     height rebuilt and its quality band named, and leaves out a pass too
-    thin to give a height, a sample past the reach, and a sample in a band
-    the default settings do not admit.
+    thin to give a height, a sample past the reach, a sample with no height,
+    and a sample in a band the default settings do not admit.
     """
     kept(
         Level.L2,
@@ -54,6 +54,7 @@ def test_the_example_keeps_the_samples_of_the_pass_within_reach_of_its_gauge():
             *passed(-24.0, 214),
             fetched(quality="suspect", seconds=-1.0),
             fetched(meters=12_000.0, seconds=9.0),
+            fetched(seconds=2.5) | {"ssh_karin": None, "ssh_karin_2": None},
             *passed(-24.0, 215, count=PipelineConfig().min_samples - 1)
         ]
     )

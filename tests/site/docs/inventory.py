@@ -9,6 +9,7 @@ reference keeps for each file written for the site.
 
 from common.graphs  import built
 from common.hooks   import MISE
+from common.samples import kept, sample
 from more_itertools import map_reduce
 from operator       import attrgetter
 from pathlib        import Path
@@ -17,9 +18,10 @@ from pytest         import fixture, mark, param
 from re             import MULTILINE, compile, findall
 from subprocess     import check_output
 
+from tidemark.analysis.pipeline.config  import Level
 from tidemark.analysis.pipeline.schemas import DeclaredStep
 from tidemark.site.docs.holdings        import Holding, Holdings
-from tidemark.site.docs.inventory       import RENDERED
+from tidemark.site.docs.inventory       import Outputs, RENDERED
 from tidemark.site.docs.outputs         import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.site.docs.records         import Identity
 from tidemark.site.docs.repository      import Pins
@@ -81,6 +83,34 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
         ]
     )
     assert all(output.kept() and output.command == "compare" for output in passes)
+
+
+@mark.usefixtures("data")
+def test_a_store_holding_a_pass_draws_its_files_from_the_store():
+    """
+    Asserts that over a store holding a pass at one gauge, the listing draws
+    that gauge's file and the talk's out of the store rather than keeping
+    the files the repository tracks.
+    """
+    kept(
+        Level.L2,
+        [
+            sample(-24.0, Level.L2, seconds=float(second))
+            | {"cross_track_distance": 57_900.0}
+            for second in range(5)
+        ]
+    )
+    passes = [
+        output
+        for output in Outputs.shipped()
+        if isinstance(output, Document) and output.kept
+    ]
+
+    assert sorted(output.page for output in passes) == [
+        RENDERED / "example.json",
+        RENDERED / "talk.json"
+    ]
+    assert not any(output.kept() for output in passes)
 
 
 def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
