@@ -157,7 +157,7 @@ export const LooksKept = defineComponent({
               <p class='m-0 flex min-w-0 items-baseline gap-12'>
                 <span class='font-title text-32/1 text-ink tabular-nums'>{`${Math.round(FATE_TOTALS.kept / DUE * 100)}%`}</span>
                 <span class='text-15/1.4 text-quiet'>
-                  {`of the ${counted(DUE)} looks due at the gauges are the ${counted(FATE_TOTALS.kept)} kept for the statistics, where a look is one satellite pass over a gauge in one cycle.`}
+                  {`of the ${counted(DUE)} looks due at the gauges pair on a pass the screen keeps, ${counted(FATE_TOTALS.kept)} looks in all, where a look is one satellite pass over a gauge in one cycle.`}
                 </span>
               </p>
               <div class='flex justify-end'>{markKey(PARTS.key(), marksOf(narrow))}</div>

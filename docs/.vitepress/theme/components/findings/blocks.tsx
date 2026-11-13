@@ -1,7 +1,7 @@
 import type { Reach } from '@tidemark/kit/chrome'
 import type { VNode } from 'vue'
 
-import { DUE, FATE_TOTALS, FATES, type Fate } from '../../../lib/shared/findings/coverage.ts'
+import { FATE_TOTALS, SQUARES, type Fate } from '../../../lib/shared/findings/coverage.ts'
 
 /**
  * Each fate's hue, its name in a row of the key and over the note, its
@@ -38,18 +38,6 @@ const CAPS = 11.2 * (0.6 + 0.1)
 const LABEL = 18
 const SPARE = 34
 const BAND  = 6
-
-/**
- * The squares each fate takes at ten looks a square, each fate's share rounded
- * down and the squares left over handed to the largest remainders, so the
- * squares sum to the rounded whole.
- */
-const SQUARES: Readonly<Record<Fate, number>> = (() => {
-  const counts = Object.fromEntries(FATES.map(fate => [fate, Math.floor(FATE_TOTALS[fate] / 10)])) as Record<Fate, number>
-  const left   = Math.round(DUE / 10) - FATES.reduce((total, fate) => total + counts[fate], 0)
-  for (const fate of FATES.toSorted((one, other) => FATE_TOTALS[other] % 10 - FATE_TOTALS[one] % 10).slice(0, left)) counts[fate] += 1
-  return counts
-})()
 
 /**
  * A count with its thousands set off.

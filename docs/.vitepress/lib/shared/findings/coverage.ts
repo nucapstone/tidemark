@@ -247,3 +247,15 @@ export const FATE_TOTALS: Readonly<Record<Fate, number>> = Object.fromEntries(
  * Every look due across the network, two sensors at one place counted apart.
  */
 export const DUE = sum(FATES, fate => FATE_TOTALS[fate])
+
+/**
+ * The squares each fate takes at ten looks a square, each fate's share rounded
+ * down and the squares left over handed to the largest remainders, so the
+ * squares sum to the rounded whole.
+ */
+export const SQUARES: Readonly<Record<Fate, number>> = (() => {
+  const counts = Object.fromEntries(FATES.map(fate => [fate, Math.floor(FATE_TOTALS[fate] / 10)])) as Record<Fate, number>
+  const left   = Math.round(DUE / 10) - sum(FATES, fate => counts[fate])
+  for (const fate of FATES.toSorted((one, other) => FATE_TOTALS[other] % 10 - FATE_TOTALS[one] % 10).slice(0, left)) counts[fate] += 1
+  return counts
+})()

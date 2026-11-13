@@ -62,7 +62,7 @@ export const looks: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const hues: Readonly<Record<coverage.Fate, string>> = {
     before: pen.sand, kept: pen.gauge, missing: pen.warm, never: pen.mid, screened: pen.solve, unpaired: pen.cold
   }
-  const fates   = coverage.FATES.flatMap(fate => Array.from({ length: Math.round(coverage.FATE_TOTALS[fate] / 10) }, () => fate))
+  const fates   = coverage.FATES.flatMap(fate => Array.from({ length: coverage.SQUARES[fate] }, () => fate))
   const columns = 30
   const pitch   = Math.min((w - 40) / columns, (h - 110) / Math.ceil(fates.length / columns))
   return [

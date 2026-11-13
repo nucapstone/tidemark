@@ -105,6 +105,20 @@ describe('the fate of every look due', () => {
     expect(coverage.FATE_TOTALS.kept).toBe(kept.length)
   })
 
+  it('splits the held looks at a station with a pair by whether each comes before that station’s first pair', () => {
+    const paired = new Set(found.TRACES.map(trace => `${trace.station} ${trace.cycle} ${trace.pass}`))
+    const firsts = Map.groupBy(found.TRACES, trace => trace.station)
+    const held   = LOOKED.filter(look => look.seen).filter(look => firsts.has(look.station))
+      .filter(look => !paired.has(`${look.station} ${schedule.cycleOf(look.time)} ${look.pass_number}`))
+    const before = held.filter(look => look.time < Math.min(...firsts.get(look.station)!.map(trace => Date.parse(trace.time))))
+    expect([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired]).toStrictEqual([955, 78])
+    expect([before.length, held.length - before.length]).toStrictEqual([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired])
+  })
+
+  it('draws a square for every ten looks due, the fates’ squares summing to the rounded whole', () => {
+    expect(coverage.FATES.reduce((total, fate) => total + coverage.SQUARES[fate], 0)).toBe(Math.round(coverage.DUE / 10))
+  })
+
   it('sets every held look at a place no pass pairs at as never compared', () => {
     const never = coverage.FATED.filter(row => row.first === null)
     expect([never.length > 0, never.every(row => row.fates.kept + row.fates.screened + row.fates.before + row.fates.unpaired === 0)])
