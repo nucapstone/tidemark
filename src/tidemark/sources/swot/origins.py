@@ -148,12 +148,12 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     ) -> Self:
         """
         Records what `command` read in place of what it recorded before,
-        as the fingerprint of each directory `read` names beside the files
-        read there, the directory's `manifest.json` included, which for a
-        gauge's series holds the readings `Series.pinned` pins in place of
-        the files holding them, and the version of the package in place of
-        the release `command` recorded before, leaving every other command's
-        as it stands.
+        as the record of each directory `read` names beside the files read
+        there, the directory's `manifest.json` included, which for a gauge's
+        series holds the readings `Series.pinned` pins in place of the
+        files holding them, and the version of the package in place of the
+        release `command` recorded before, leaving every other command's as
+        it stands.
         """
         return self.model_copy(
             update = {
