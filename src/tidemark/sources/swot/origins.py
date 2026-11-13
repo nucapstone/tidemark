@@ -367,20 +367,23 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def series(self, command: Command) -> list[GaugeSeries]:
         """
-        Builds the series of each gauge the catalog names whose readings
-        `command` recorded, each read up to the newest reading recorded,
-        as `Series.through` bounds it, reading no catalog where `command`
-        recorded no readings.
+        Builds the series of each gauge the catalog names that `command`
+        recorded, each read up to the newest reading recorded, as
+        `Series.through` bounds it, or read whole where the record holds the
+        digests of its files in place of its readings, reading no catalog
+        where `command` reads no gauges or recorded nothing.
         """
         recorded = getattr(self, command)
 
-        if not any(kept.readings for kept in recorded.values()):
+        if not recorded or Source.GAUGES not in self.sources[command]:
             return []
 
         return [
-            each.model_copy(update={"through": kept.readings.through})
+            each.model_copy(
+                update = {"through": kept.readings.through if kept.readings else None}
+            )
             for each in Catalog.shipped().series()
-            if (kept := recorded.get(self.folder(command, each))) and kept.readings
+            if (kept := recorded.get(self.folder(command, each)))
         ]
 
     @classmethod

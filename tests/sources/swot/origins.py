@@ -21,9 +21,9 @@ from typing             import get_args
 from tidemark.site.identity.terminal   import Failure, Notice, relative
 from tidemark.sources.gauges.ranges    import Range
 from tidemark.sources.gauges.responses import Responses
-from tidemark.sources.gauges.series    import ErddapSeries
+from tidemark.sources.gauges.series    import ErddapRequest, ErddapSeries
 from tidemark.sources.services.tapes   import Tape
-from tidemark.sources.storage.store    import Store
+from tidemark.sources.storage.store    import Fingerprint, Pinned, Store
 from tidemark.sources.swot.origins     import Command, Origins
 from tidemark.sources.swot.schemas     import Subset
 
@@ -309,30 +309,47 @@ a NOAA station's month still running replaces the one before it.
 
 
 @mark.parametrize(
-    "covered, readings, held",
+    "covered, readings, held, joined",
     [
         param(
             Range(end=utc(2025, 6, 1, 2), start=EARLY.end),
             erddap_readings([0.4], [66]),
             True,
+            False,
             id = "added-as-a-range-of-its-own"
+        ),
+        param(
+            Range(end=utc(2025, 6, 1, 2), start=EARLY.end),
+            erddap_readings([0.4], [66]),
+            True,
+            True,
+            id = "joined"
         ),
         param(
             LATER,
             erddap_readings([0.2, 0.3, 0.4], [0, 6, 66]),
             True,
+            False,
             id = "added-in-a-range-replacing-the-recorded"
         ),
         param(
             LATER,
             erddap_readings([0.2, 0.35, 0.4], [0, 6, 66]),
             False,
+            False,
             id = "revised"
         ),
-        param(LATER, erddap_readings([0.2, 0.4], [0, 66]), False, id="removed"),
+        param(
+            LATER,
+            erddap_readings([0.2, 0.4], [0, 66]),
+            False,
+            False,
+            id = "removed"
+        ),
         param(
             LATER,
             erddap_readings([0.2, 0.25, 0.3, 0.4], [0, 3, 6, 66]),
+            False,
             False,
             id = "added-before-the-newest-recorded"
         )
@@ -342,6 +359,7 @@ a NOAA station's month still running replaces the one before it.
 def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
     covered  : Range,
     held     : bool,
+    joined   : bool,
     readings : DataFrame
 ):
     """
@@ -350,14 +368,19 @@ def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
     of them, whether it writes them as a range of its own or replaces the
     recorded range with one holding them too, and that a reading revised,
     removed, or added among those recorded names the gauge's directory
-    beside the fetch of the gauges and the rebuild.
+    beside the fetch of the gauges and the rebuild, and that joining the
+    ranges into one file leaves the readings as recorded.
     """
     series = ErddapSeries(station="Hohonu_tide_Bath_ME")
     saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
     kept = Origins().kept("compare", {series: series.ranges.files})
 
     saved(series, covered=covered, readings=readings)
-    series.ranges.discard()
+
+    if joined:
+        series.ranges.join(LATER, ErddapRequest.recorded(series.directory))
+    else:
+        series.ranges.discard()
 
     assert [
         (failure.item, failure.problem, failure.remedy)
@@ -369,6 +392,39 @@ def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
             "mise run data:fetch:gauges, then mise run data:compare"
         )
     ])
+
+
+@mark.parametrize(
+    "readings",
+    [
+        param(None, id="recorded-by-its-files"),
+        param(Pinned(digest="0" * 64, through=utc(2025, 6, 1)), id="pinned")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_record_builds_each_gauge_series_it_recorded_up_to_its_pin(
+    readings: Pinned | None
+):
+    """
+    Asserts that a comparison's record builds the series of each gauge it
+    recorded, bounded at the newest reading it pinned, or read whole where
+    it recorded the digests of the series' files in place of its readings.
+    """
+    recorded = Origins(
+        compare = frozendict(
+            {
+                "gauges/Hohonu_tide_Bath_ME": Fingerprint(
+                    digests  = frozendict({EARLY.name: "0" * 64}),
+                    manifest = None,
+                    readings = readings
+                )
+            }
+        )
+    )
+
+    assert [
+        (each.station, each.through) for each in recorded.series("compare")
+    ] == [("Hohonu_tide_Bath_ME", readings and readings.through)]
 
 
 LINE = Version(CURRENT)
