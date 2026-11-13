@@ -214,7 +214,7 @@ A release ships once a week ahead of the Thursday class and carries whatever mer
 
 A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
-Once a release is published, `mise run data:catalog`, `mise run data:schedule`, `mise run data:excerpt`, and `mise run data:compare` each refuse a rebuild until the next version bump merges, since the tars of a published release carry nothing read after it. Each prints a failure line naming the published release beside the `mise run bump` moving the package to the release the next open milestone ships, and exits before computing anything.
+Once a release is published, `mise run data:catalog`, `mise run data:schedule`, and `mise run data:compare` each refuse a rebuild until the next version bump merges, since the tars of a published release carry nothing read after it. Each prints a failure line naming the published release beside the `mise run bump` moving the package to the release the next open milestone ships, and exits before computing anything.
 
 | **Item** | **Convention** |
 |---|---|

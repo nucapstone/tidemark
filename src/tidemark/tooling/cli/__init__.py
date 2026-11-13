@@ -21,7 +21,6 @@ from tidemark.tooling.cli.cite      import cite
 from tidemark.tooling.cli.clean     import clean
 from tidemark.tooling.cli.compare   import compare
 from tidemark.tooling.cli.downloads import downloads
-from tidemark.tooling.cli.excerpt   import excerpt
 from tidemark.tooling.cli.fetch     import coast, gauges, geoid, gnss, swot
 from tidemark.tooling.cli.login     import aviso, earthdata, usgs
 from tidemark.tooling.cli.measure   import measure
@@ -45,7 +44,6 @@ app.command(cite)
 app.command(clean)
 app.command(compare)
 app.command(downloads)
-app.command(excerpt)
 app.command(
     App(
         help = "Fetches what each source publishes into its directory under `data/`.",

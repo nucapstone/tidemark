@@ -59,6 +59,30 @@ def named(name: str, outputs: tuple[Output, ...]) -> Output:
     return next(output for output in outputs if output.name == name)
 
 
+def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
+    outputs: tuple[Output, ...]
+):
+    """
+    Asserts that over a store holding no sample, the listing draws a pass
+    for each pass file the repository tracks and the talk's, each written
+    from the samples table `tidemark compare` records and kept as it stands.
+    """
+    passes = [
+        output
+        for output in outputs
+        if isinstance(output, Document) and output.kept
+    ]
+
+    assert sorted(output.page for output in passes) == sorted(
+        [
+            *Output.listed(f"{RENDERED}/pass-*.json"),
+            RENDERED / "example.json",
+            RENDERED / "talk.json"
+        ]
+    )
+    assert all(output.kept() and output.command == "compare" for output in passes)
+
+
 def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
     pages: dict[str, Path]
 ):
