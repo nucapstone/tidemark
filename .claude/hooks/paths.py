@@ -20,10 +20,30 @@ from itertools   import takewhile
 from json        import loads
 from os.path     import expandvars
 from pathlib     import Path
-from re          import match
+from re          import findall, match, search
 from typing      import Self
 
-from hooks.protocol import Advice, Verdict
+from hooks.protocol import Advice, Handoff, Verdict
+
+NUMBER = r"(?<![\w/#&])#(\d+)\b"
+
+
+def unlinked(text: str) -> list[str]:
+    """
+    Names each `#N` in `text` written on a line carrying no `/pull/N` or
+    `/issues/N` address for it, once each in the order the text reads. The
+    hash has to follow no word character, slash, hash, or ampersand and lead
+    straight into digits, which leaves out `owner/repo#N`, an HTML entity,
+    and a Markdown heading's hashes.
+    """
+    return list(
+        dict.fromkeys(
+            f"`#{number}`"
+            for line in text.splitlines()
+            for number in findall(NUMBER, line)
+            if not search(rf"/(?:issues|pull)/{number}\b", line)
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -200,6 +220,20 @@ class Checkout:
         """
         roots = [each for each in (path, *path.parents) if (each / ".git").exists()]
         return cls(root=roots[0] if roots else path)
+
+    def linking(self, handoff: Handoff, path: Path, text: str) -> Verdict:
+        """
+        Builds the `links` advisory naming each number `unlinked` finds
+        in `text`, where `path` is a Markdown file, or the temporary copy
+        of one, in the workspace's `.cache/decisions/` or in the `handoff`
+        folder, and an empty verdict for any other path.
+        """
+        queue = self.workspace / ".cache" / "decisions" if self.workspace else None
+
+        if ".md" not in path.suffixes or path.parent not in {handoff.folder, queue}:
+            return Verdict()
+
+        return Verdict.naming("links", unlinked(text), "These numbers carry no link:")
 
     @classmethod
     def repository(cls) -> Path:

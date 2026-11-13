@@ -34,9 +34,9 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 ## Hard Rules
 
-**Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The one exception is `/build --no-user`, which commits locally without asking once every round is complete, per Agent Authorization below.
+**Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The exceptions are the commits `/commit` → Approval Before Committing names, per Agent Authorization below.
 
-**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the push, `gh pr create`, and body replacements Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the push, `gh pr create`, `gh pr ready`, and body replacements Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
 **The user merges every pull request.** No agent runs `gh pr merge` unless the user hands it a specific pull request to merge, because a squash onto `main` is the one step in the flow that no later edit walks back, so an approval to commit or to push never extends to it. A delivery ends at a readiness report instead, per `/deliver` → Step 7.
 
@@ -228,16 +228,16 @@ PRs are linked to GitHub issues, and Claude does not propose branches, PRs, or a
 
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
-1. **Never commit locally without approval.** No agent runs `git commit` here, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The one exception is a run the user starts as `/build --no-user`, where `/commit` stages and commits locally without its modal once every round before the commit is complete, and again for each revision the `graybeard` reviews produce.
+1. **Never commit locally without approval.** No agent runs `git commit` here, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The exceptions are a `/build --no-user` commit and a mechanical merge of `main`, as `/commit` → Approval Before Committing defines them.
 2. **Nothing reaches GitHub without approval, beyond an issue branch's delivery.** No agent modifies any GitHub resource without explicit approval, in either mode, beyond the rows the table below marks No.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
 | `git commit`, `git add`, `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond a body replacement, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
-| `gh pr merge`, a release, a new issue, a push to `main`, a force push | The user's own, per Hard Rules |
+| `gh pr merge`, a release, a new issue, a push to `main`, a force push, a merge of `main` into a teammate's branch | The user's own, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
-| `git add` and `git commit` on its own branch inside a `/build --no-user` session, once every round is complete | No |
-| An issue branch's `git push`, its `gh pr create`, a body replaced through `--body-file` | No |
+| `git add` and `git commit` where `/commit` → Approval Before Committing exempts them | No |
+| An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file` | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
 Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
