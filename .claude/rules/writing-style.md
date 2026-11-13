@@ -350,6 +350,21 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 - State a local path and what sits there, with no instruction on how to open or navigate it
 - A modal opens alone in the turn after the message it decides on, because a turn raising `AskUserQuestion` drops its text
 - A claim carrying a number carries the scope it was measured at, because a figure without its scope turns a partial check into a false all-clear
+- A pull request or issue the message names carries its link, per Linking Pull Requests and Issues below
+
+---
+
+## Linking Pull Requests and Issues
+
+GitHub turns a bare `#N` into a link only in the prose it renders, so text read anywhere else carries the full link beside each pull request or issue it names, since a reader there cannot open a bare number.
+
+| **Where the Text Sits** | **How the Number Reads** |
+|---|---|
+| A message to the user or to another session, the decisions queue, `merge-order.md`, a handoff file, and a report a skill writes outside GitHub | *`#360` beside `https://github.com/nucapstone/tidemark/issues/360`, or beside the `/pull/N` address for a pull request* |
+| A PR or issue body, a comment, a commit message, and a release note | *A bare `#N`, which GitHub links on its own* |
+| A pull request or issue in another repository, wherever the text sits | *`owner/repo#N`, beside its link where the text sits outside GitHub* |
+
+The `files` and `bash` hooks add the `links` advisory when a write to a Markdown file in the workspace's `.cache/decisions/` or in the handoff folder carries a `#N` with no `/pull/N` or `/issues/N` address on its line, naming each such number.
 
 ---
 

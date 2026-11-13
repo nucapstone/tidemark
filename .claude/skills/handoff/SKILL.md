@@ -42,7 +42,7 @@ The file runs to about **250 lines** at most and is written entirely as tables, 
 6. The checked facts the next context need not check again
 7. The risks, each beside what to do once it happens
 
-The `Written` row holds the bare time outside backticks, because the hooks report that cell's text unchanged and a backtick would break the string comparison with the clear time. A pipe character inside a cell is escaped as `\|`, since a bare one ends the cell. The file never holds a secret or a lasting preference, since a lasting preference belongs in the memory bank.
+The `Written` row holds the bare time outside backticks, because the hooks report that cell's text unchanged and a backtick would break the string comparison with the clear time. A pipe character inside a cell is escaped as `\|`, since a bare one ends the cell, and each pull request or issue a row names carries its link, per `.claude/rules/writing-style.md` → Linking Pull Requests and Issues. The file never holds a secret or a lasting preference, since a lasting preference belongs in the memory bank.
 
 ```
 | Header | Value |

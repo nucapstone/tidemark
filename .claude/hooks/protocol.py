@@ -44,10 +44,12 @@ def text(block: dict, key: str, missing: str = "") -> str:
 class Arguments:
     """
     The `tool_input` block a tool call carries, holding the fields the hooks
-    read off one call and nothing else the tool sends.
+    read off one call and nothing else the tool sends, where `content` holds
+    the text a `Write` writes or the replacement an `Edit` makes.
     """
 
     command  : str = ""
+    content  : str = ""
     notebook : str = ""
     skill    : str = ""
     written  : str = ""
@@ -60,6 +62,7 @@ class Arguments:
         """
         return cls(
             command  = text(block, "command"),
+            content  = text(block, "content") or text(block, "new_string"),
             notebook = text(block, "notebook_path"),
             skill    = text(block, "skill"),
             written  = text(block, "file_path")
