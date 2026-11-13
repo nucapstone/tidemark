@@ -2,11 +2,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import * as gauges   from '../../../lib/shared/findings/gauges.ts'
 import * as found    from '../../../lib/shared/findings/traces.ts'
+import { pressing }  from '../../shared/cards.tsx'
 import { useColumn } from '../../shared/drawn.tsx'
 
 /**
- * The gauge every figure on the offsets page shows, held once for the page,
- * so the page's filter moves every figure at once.
+ * The gauge every Findings figure shows, held once for the site, so the
+ * page's filter and a press on a gauge in any figure move every figure at
+ * once.
  */
 export const STATION = ref(found.OPENS_AT)
 /**
@@ -15,11 +17,13 @@ export const STATION = ref(found.OPENS_AT)
 export const PASS = ref(found.OPENS.key)
 
 /**
- * Moves the pass, where the gauge `station` does not hold it, to the
- * gauge's middle pass, the one its trace falls back on.
+ * Moves the pass, where the gauge `station` holds a pass but not this one,
+ * to the gauge's middle pass, the one its trace falls back on.
  */
 function follow(station: string): void {
-  PASS.value = found.keyOf(gauges.traceAt(gauges.tracedOf(station), PASS.value))
+  if (gauges.TRACED.some(one => one.station === station)) {
+    PASS.value = found.keyOf(gauges.traceAt(gauges.tracedOf(station), PASS.value))
+  }
 }
 watch(STATION, follow, { flush: 'sync' })
 
@@ -37,6 +41,17 @@ export function home(): void {
 }
 
 /**
+ * What a mark naming the gauge `station` takes in any Findings figure, read
+ * out as `label`, pressed while the gauge stands picked, and carrying the
+ * gauge's key, so a press or Enter or the space bar picks the gauge for
+ * every figure.
+ */
+export const pickOf = (station: string, label: string): Record<string, unknown> => ({
+  ...pressing(STATION.value === station, label, () => { STATION.value = station }),
+  'data-station': station
+})
+
+/**
  * The room a card's own padding and hairline take from the column, in
  * pixels, fourteen each side and the edge.
  */
@@ -47,17 +62,17 @@ const INSET = 30
 const GAP = 14
 
 /**
- * Reads the gauge and the pass from the page's address once the filter
- * mounts, a pass's cycle and pass joined there by a dash, and writes each
- * pick back to it.
+ * Reads the gauge, one of `stations`, and the pass from the page's address
+ * once the filter mounts, a pass's cycle and pass joined there by a dash,
+ * and writes each pick back to it.
  */
-export function useAddress(): void {
+export function useAddress(stations: readonly string[]): void {
   onMounted(() => {
     const asked = new URLSearchParams(location.search)
     const gauge = asked.get('gauge')
     const named = asked.get('pass')?.replace('-', '/')
     if (named && found.CROSSINGS.some(one => one.key === named)) PASS.value = named
-    if (gauge && gauges.TRACED.some(one => one.station === gauge)) STATION.value = gauge
+    if (gauge && stations.includes(gauge)) STATION.value = gauge
     follow(STATION.value)
   })
   watch([STATION, PASS], ([gauge, key]) => {
@@ -69,7 +84,7 @@ export function useAddress(): void {
 }
 
 /**
- * Holds what every figure on the offsets page reads: the gauge and the pass
+ * Holds what every Findings figure following the page's pick reads: the gauge and the pass
  * the page's filter picks, the gauge's passes, its trace for the pass, the
  * crossing the pass names, and the column, beside the width a drawing takes
  * inside one card spanning the column and inside one of two cards side by

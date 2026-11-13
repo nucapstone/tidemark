@@ -20,6 +20,19 @@ export const ChangeJumps = defineAsyncComponent(async () =>
 export const PassLanes = defineAsyncComponent(async () =>
   (await import('../findings/lanes.tsx')).PassLanes)
 /**
+ * A Findings page's filter at the window's corner over every gauge holding a
+ * pass, loaded apart from the page holding it, since it carries every pass
+ * at every gauge.
+ */
+export const PageFilter = defineAsyncComponent(async () =>
+  (await import('../findings/filter.tsx')).PageFilter)
+/**
+ * Coverage's filter at the window's corner over every place a pass reaches,
+ * loaded apart from the page holding it beside the figure sharing its places.
+ */
+export const LanesFilter = defineAsyncComponent(async () =>
+  (await import('../findings/reached.tsx')).LanesFilter)
+/**
  * Coverage's figure of where the looks due at the gauges go, loaded apart
  * from the page holding it, since it carries every look at every gauge.
  */

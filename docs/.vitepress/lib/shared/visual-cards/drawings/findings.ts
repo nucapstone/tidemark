@@ -172,6 +172,24 @@ export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
 }
 
 /**
+ * A Findings page's filter as every gauge holding a pass from west to east,
+ * the gauge the page opens on ringed, over the day of the pass it opens on.
+ */
+export const filter: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const xOf = (index: number): number =>
+    svg.lerp(x + 20, x + w - 20, index / Math.max(1, gauges.TRACED.length - 1))
+  const at  = gauges.TRACED.findIndex(one => one.station === found.OPENS_AT)
+  return [
+    rule(y + h / 2, x, x + w, pen.faint),
+    ...gauges.TRACED.map((_, index) => svg.circle([xOf(index), y + h / 2], 4, { fill: pen.gauge })),
+    svg.circle([xOf(at), y + h / 2], 9, { 'fill': 'none', 'stroke': pen.solve, 'stroke-width': 2 }),
+    caps(gauges.tracedOf(found.OPENS_AT).name, [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${found.dayOf(found.OPENS)}, pass ${found.OPENS.pass}`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
  * Two Causes as each gauge publishing its level high a bar of its height above
  * its neighbor in the gauge's series hue, the gauge's level above SWOT a
  * diamond on it.
@@ -222,7 +240,7 @@ export const brook: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
  */
 export const jumps: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const product = jumped.PRODUCTS[0]!.key
-  const rows    = jumped.JUMPS.filter(jump => jump.corrected && jump.station === null && spreads.productOf(jump) === product)
+  const rows    = jumped.inProduct(product).filter(jump => jump.corrected && jump.station === null)
   const reach   = jumped.reachOf(rows)
   const xOf     = (value: number): number => svg.lerp(x + 20, x + w - 20, (value + reach) / (2 * reach))
   const pitch   = (h - 110) / Math.max(1, rows.length)

@@ -8,12 +8,13 @@ import { type Named, markKey } from '../chrome/key.tsx'
 import { useConnected }        from './machine.ts'
 
 /**
- * The filter's parts: the head the figure sets it in, its trigger naming
- * what the figure shows beside the filter's own word, the backdrop, and the
- * card, under its title and close, over its body and its foot. The card is
- * a sheet across the window's foot sliding up from below it where the
- * window runs narrow, and a card at the window's lower right corner grown
- * from it as it fades in otherwise.
+ * The filter's parts: the head the figure sets it in, or the key fixed at
+ * the window's lower right corner that fades down out of the way while the
+ * card stands open, its trigger naming what the figure shows beside the
+ * filter's own word, the backdrop, and the card, under its title and close,
+ * over its body and its foot. The card is a sheet across the window's foot
+ * sliding up from below it where the window runs narrow, and a card at the
+ * window's lower right corner grown from it as it fades in otherwise.
  */
 const PARTS = tv({
   slots: {
@@ -39,6 +40,13 @@ const PARTS = tv({
     word: 'tm-button tm-button-compact ml-4 flex w-84 shrink-0 items-center justify-center gap-6 leading-16'
   },
   variants: {
+    corner: {
+      false : {},
+      true  : {
+        head    : 'fixed right-16 bottom-16 duration-settle ease-glide motion-safe:transition',
+        trigger : 'shadow-lift'
+      }
+    },
     narrow: {
       false : { card: 'right-16 bottom-16 origin-bottom-right rounded-16 border' },
       true  : { card: 'inset-x-0 bottom-0 rounded-t-16 border-t' }
@@ -95,9 +103,21 @@ const wordOf = (lit: boolean): VNode => (
 const spaced = (...sides: number[]): string => sides.map(side => `var(--tm-space-${side})`).join(' ')
 
 /**
+ * Places a trigger fixed at the window's corner, above the page and inside
+ * the window's width, fading down out of the way while the card is `open`.
+ */
+const cornered = (open: boolean): Record<string, string | number> => ({
+  maxWidth  : 'calc(100vw - var(--tm-space-32))',
+  opacity   : open ? 0 : 1,
+  transform : open ? 'translateY(var(--tm-space-12))' : 'none',
+  zIndex    : 'var(--vp-z-index-local-nav)'
+})
+
+/**
  * The filter's properties, each described where `Filter` names them.
  */
 const PROPS = {
+  corner : { default: false, type: Boolean },
   detail : { required: true, type: String },
   label  : { required: true, type: String },
   marks  : { default: () => [], type: Array as PropType<readonly Named[]> },
@@ -210,8 +230,9 @@ function cardOf(props: Props, { api, card, drawn, ended, open }: Held, body?: Sl
 }
 
 /**
- * A figure's filter, set in the figure's own head: a trigger naming what the
- * figure shows, its `title` over its `detail` beside the mark the `glyph`
+ * A figure's filter, set in the figure's own head, or a page's, fixed at the
+ * window's lower right corner where `corner` is set: a trigger naming what
+ * the figure shows, its `title` over its `detail` beside the mark the `glyph`
  * slot draws and the filter's own word, which fills with the link's water
  * while a pointer or the focus rests on it, beside the figure's key, a
  * column of `marks` each holding its name back until a reader reaches for
@@ -220,11 +241,12 @@ function cardOf(props: Props, { api, card, drawn, ended, open }: Held, body?: Sl
  * press outside it, or on its close, and hands the focus back to the
  * trigger. The card holds whatever the default slot lays out, which it
  * draws only while it stands open or moves, over the `foot` slot. The key
- * hangs from the head's end over the corner of the drawing beneath it.
- * Every filter on a page binds the same pick, so each figure carries its
- * own.
+ * hangs from the head's end over the corner of the drawing beneath it. A
+ * filter in the window's corner fades down out of the way while its card
+ * stands open.
  *
  * Args:
+ *   corner : Whether the trigger stands fixed at the window's corner.
  *   detail : The line under the title, in small capitals.
  *   label  : What the trigger is read out as after its title and detail.
  *   marks  : Each mark the figure draws, in the order the key stacks them.
@@ -244,7 +266,8 @@ export const Filter = defineComponent({
     const mounted = ref(false)
     onMounted(() => { mounted.value = true })
     return (): VNode => (
-      <div class={PARTS().head()} data-filter='head'>
+      <div class={PARTS({ corner: props.corner }).head()} data-filter='head' inert={props.corner && held.open.value}
+        style={props.corner ? cornered(held.open.value) : undefined}>
         {triggerOf(props, held, slots.glyph)}
         {props.marks.length > 0 ? markKey('top-full right-6 mt-8', props.marks) : null}
         {mounted.value ? <Teleport to='body'>{cardOf(props, held, slots.default, slots.foot)}</Teleport> : null}

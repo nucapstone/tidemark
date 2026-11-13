@@ -4,7 +4,7 @@ A gauge is compared against the Surface Water and Ocean Topography (SWOT) satell
 
 ## Pass Numbers per Gauge
 
-We counted the pass numbers the comparison pairs at each gauge, each place on a line of its own, so two sensors at one place share a line, and [One Pass Number Alone](../methods/schedule.md#one-pass-number-alone) sets out why a gauge seen on one pass number alone is flagged. A pass pairs at a gauge wherever enough of its heights lie within 5 km of the gauge, which holds at some gauges in the gap beneath the satellite as well.
+We counted the pass numbers the comparison pairs at each gauge, each place on a line of its own, so two sensors at one place share a line, and [One Pass Number Alone](../methods/schedule.md#one-pass-number-alone) sets out why a gauge seen on one pass number alone is flagged. A pass pairs at a gauge wherever enough of its heights lie within 5 km of the gauge, which holds at some gauges in the gap beneath the satellite as well. The figure below rings the gauge the filter at the foot of the window picks, and a press on a dot picks its gauge there and on every other Findings page.
 
 <!-- tidemark-paired-single -->
 

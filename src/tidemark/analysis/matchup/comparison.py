@@ -425,8 +425,9 @@ class Comparison(Tables):
         """
         Writes the statistics of each anchor's residuals, or of each
         target's, as a table of one row for each gauge in the order of its
-        label, the passes the screen keeps and those it screens out beside
-        every difference in centimeters to a tenth and the correlation to a
+        label, the label linking to the offsets page opened on the gauge,
+        the passes the screen keeps and those it screens out beside every
+        difference in centimeters to a tenth and the correlation to a
         thousandth, each with a true minus sign, a cell left empty where the
         statistic is undefined.
 
@@ -457,7 +458,7 @@ class Comparison(Tables):
                 ],
                 rows = [
                     [
-                        gauge["label"],
+                        f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
                         str(gauge["passes"]),
                         str(gauge["screened"]),
                         *(

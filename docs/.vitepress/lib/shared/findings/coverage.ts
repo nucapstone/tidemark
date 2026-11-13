@@ -31,13 +31,15 @@ export interface Cell {
 
 /**
  * One place with every pass that reaches it, meaning each pass whose nadir
- * track runs within 60 km of it and each pass that pairs there, west to east.
+ * track runs within 60 km of it and each pass that pairs there, west to east,
+ * beside the stations standing there.
  */
 export interface Lane {
-  anchor : boolean
-  cells  : readonly Cell[]
-  kept   : number
-  place  : schedule.Place
+  anchor   : boolean
+  cells    : readonly Cell[]
+  kept     : number
+  place    : schedule.Place
+  stations : readonly string[]
 }
 
 /**
@@ -100,7 +102,7 @@ export const LANES: readonly Lane[] = schedule.PLACES.flatMap(place => {
   })
   return cells.length === 0
     ? []
-    : [{ anchor: place.kind !== 'target', cells, kept: traces.filter(one => !one.screened).length, place }]
+    : [{ anchor: place.kind !== 'target', cells, kept: traces.filter(one => !one.screened).length, place, stations }]
 })
 
 /**

@@ -235,6 +235,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   establish       : () => <loaded.EstablishZ />,
   faces           : ({ words }) => <Faces>{{ default: words }}</Faces>,
   'four-sources'  : ({ words }) => <FourSources>{{ default: words }}</FourSources>,
+  filter          : ({ of, words }) => of === 'lanes'
+    ? <findings.LanesFilter>{{ default: words }}</findings.LanesFilter>
+    : <findings.PageFilter>{{ default: words }}</findings.PageFilter>,
   flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
   graph           : () => <loaded.AnalysisGraph />,
   held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,

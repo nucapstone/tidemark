@@ -4,20 +4,25 @@ import { describe, expect, vi }             from 'vitest'
 import { nextTick }                         from 'vue'
 
 import { LANES, type Lane }                     from '../../../../lib/shared/findings/coverage.ts'
+import * as found                               from '../../../../lib/shared/findings/traces.ts'
 import { PassLanes }                            from '../../../../theme/components/findings/lanes.tsx'
-import { FRAME, after, facing, resizing, test } from '../../../common/harness/mounting.ts'
+import { LanesFilter }                          from '../../../../theme/components/findings/reached.tsx'
+import { test }                                 from '../../../common/findings/page.ts'
+import { FRAME, after, facing, resizing }       from '../../../common/harness/mounting.ts'
 
 /**
- * The page's body, which holds the figure and the card its filter sets on
- * the page.
+ * The page's body, which holds the figure, the page's filter, and the card
+ * the filter sets on the page.
  */
 type Page = DOMWrapper<HTMLElement>
 
 /**
- * Mounts the figure on the page with its faces loaded.
+ * Mounts the figure and the coverage page's filter on the page with its
+ * faces loaded.
  */
 async function mounted(): Promise<Page> {
   void facing()
+  mount(LanesFilter, { attachTo: document.body })
   mount(PassLanes, { attachTo: document.body })
   await nextTick()
   return new DOMWrapper(document.body)
@@ -34,10 +39,6 @@ const shownIn = (page: Page): [string, string] =>
  */
 const placeOf = (label: string): string => label.split(',')[0]!
 
-/**
- * Counts the passes that pair at a place in the gap beneath the satellite.
- */
-const gapped = (lane: Lane): number => lane.cells.filter(cell => cell.zone === 'gap' && cell.paired > 0).length
 /**
  * A place every pass reaching it leaves without a pair, and a place one pass
  * reaches without a pair beside the passes pairing there.
@@ -60,9 +61,10 @@ describe('where each gauge sits across each pass', () => {
       .toStrictEqual([cells, cells])
   })
 
-  test('opens on a place two passes pair at in the gap beneath the satellite', async () => {
+  test('opens on the gauge every Findings figure opens on', async () => {
     const [name, said] = shownIn(await mounted())
-    expect([gapped(LANES.find(one => one.place.title === name)!) > 1, said.startsWith('Pairs')]).toStrictEqual([true, true])
+    expect([name, said.startsWith('Pairs')])
+      .toStrictEqual([LANES.find(one => one.place.station === found.OPENS_AT)!.place.title, true])
   })
 
   test('picks the place of the dot pressed, ringing its dots and naming it in the filter', async () => {
@@ -99,12 +101,12 @@ describe('the lanes at a place few passes pair at', () => {
   })
 })
 
-describe('the filter in the lanes’ head', () => {
+describe('the lanes’ key and the page’s filter', () => {
   test.override({ frame: 'clocked' })
 
   test('keys every mark the lanes draw', async () => {
     const page = await mounted()
-    expect(page.findAll('[data-filter=head] .tm-mark-key-row').map(row => row.text()))
+    expect(page.findAll('[data-visual=lanes] .tm-mark-key-row').map(row => row.text()))
       .toStrictEqual(['Under the swath', 'In the gap beneath', 'Past the swath’s edge', 'Reaches it, never pairs'])
   })
 

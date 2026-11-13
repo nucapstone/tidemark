@@ -1,5 +1,5 @@
-import { type Named, Reach, WORDS } from '@tidemark/kit/chrome'
-import * as svg                    from '@tidemark/kit/drawing'
+import { type Named, Reach, WORDS, markKey } from '@tidemark/kit/chrome'
+import * as svg                             from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import { type Cell, LANES, type Lane, NUMBERS, type Zone } from '../../../lib/shared/findings/coverage.ts'
@@ -7,8 +7,8 @@ import { SEARCHED, SWATH }                    from '../../../lib/shared/schedule
 import { cardOf, figureOf, useFigure }        from '../../shared/cards.tsx'
 import { LOOK }                               from '../../shared/drawn.tsx'
 import { tableOf }                            from './figure.tsx'
-import { GaugeFilter }                        from './filter.tsx'
-import type { Roster }                        from './plate.tsx'
+import { STATION, pickOf }                    from './page.ts'
+import { PARTS }                              from './parts.tsx'
 
 /**
  * How far off the track either side the lanes reach, the kilometers each
@@ -23,23 +23,6 @@ const RIGHT = 40
  * The inner and outer edges of each half swath, in kilometers off the track.
  */
 const [INNER, OUTER] = [SWATH.inner / 1000, SWATH.outer / 1000]
-
-/**
- * The place the figure opens on, a gauge two passes reach in the gap beneath
- * the satellite, or the first place where none does.
- */
-const HOME = (LANES.find(lane => lane.cells.filter(cell => cell.zone === 'gap' && cell.paired > 0).length > 1)
-  ?? LANES[0]!).place.station
-
-/**
- * The places the filter's map draws, every place a pass reaches.
- */
-const ROSTER: Roster = {
-  gauges : LANES.map(({ anchor, place }) => ({
-    anchor, name: place.title, station: place.station, where: { latitude: place.latitude, longitude: place.longitude }
-  })),
-  key: 'lanes'
-}
 
 /**
  * The classes each zone's marks take, and the words the key and the detail
@@ -111,26 +94,17 @@ function dotsOf(number: number, x: (km: number) => number, middle: number): Dot[
 }
 
 /**
- * Finds the place a station stands for, the place the figure opens on where
- * none does.
+ * Finds the place the station stands at, the first place where it stands at
+ * none.
  */
-const laneOf = (station: string): Lane => LANES.find(lane => lane.place.station === station) ?? LANES[0]!
+const laneOf = (station: string): Lane =>
+  LANES.find(lane => lane.place.station === station || lane.stations.includes(station)) ?? LANES[0]!
 
 /**
  * Joins pass numbers as a sentence names them.
  */
 const listed = (numbers: readonly number[]): string =>
   numbers.length < 2 ? numbers.join('') : `${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)!}`
-
-/**
- * Writes the line under the name of the place `station` stands at on the
- * filter: how many passes pair there and how many of those the screen keeps.
- */
-function captionOf(station: string): string {
-  const lane   = laneOf(station)
-  const paired = lane.cells.filter(cell => cell.paired > 0).length
-  return paired > 0 ? `${paired} ${paired === 1 ? 'pass' : 'passes'}, ${lane.kept} kept` : 'No pass pairs'
-}
 
 /**
  * Writes the sentence on a place: each zone it pairs in with its passes and
@@ -190,15 +164,13 @@ function groundOf({ bottom, lanes, left, x }: ReturnType<typeof layOf>, width: n
 /**
  * Draws one dot, a disc where its pass pairs and a ring where it reaches the
  * place without a pair, faint unless its place is the one picked, pressing
- * it picking its place.
+ * it picking its place for every figure.
  */
-const dotOf = (dot: Dot, mine: string, reach: Reach<string>, pick: (station: string) => void): VNode => (
+const dotOf = (dot: Dot, mine: string, reach: Reach<string>): VNode => (
   <g
     {...reach.marks(dot.key)}
-    aria-label={`${dot.lane.place.title}, pass ${dot.cell.number}, ${Math.abs(dot.cell.km).toFixed(1)} km off the track, ${ZONED[dot.cell.zone].said}`}
+    {...pickOf(dot.lane.place.station, `${dot.lane.place.title}, pass ${dot.cell.number}, ${Math.abs(dot.cell.km).toFixed(1)} km off the track, ${ZONED[dot.cell.zone].said}`)}
     class='cursor-pointer outline-none focus-visible:[&>circle:first-child]:stroke-link'
-    role='button' tabindex={0}
-    onClick={() => { pick(dot.lane.place.station) }}
   >
     <circle class='fill-transparent stroke-transparent stroke-2' cx={dot.x} cy={dot.y} r={Math.max(dot.r + 3, 8)} />
     <circle
@@ -246,10 +218,10 @@ const tabled = (): VNode[] => tableOf(
  * Coverage's figure of the pass numbers each gauge pairs on: every pass a
  * lane across its swath, each place it reaches a dot at its distance off the
  * track, in the hue of where the place sits and sized by the passes the
- * screen keeps there, under a filter in the figure's head that picks the
- * place on a map of the coast beside the figure's key. Picking a place,
- * there or by pressing its dot, rings its dots on every lane with their
- * distances and writes its passes beneath.
+ * screen keeps there, under the figure's key. It follows the gauge every
+ * Findings figure shows, and pressing a dot picks its place for all of
+ * them, ringing the place's dots on every lane with their distances and
+ * writing its passes beneath.
  */
 export const PassLanes = defineComponent({
   name  : 'PassLanes',
@@ -257,25 +229,23 @@ export const PassLanes = defineComponent({
 
   setup(_, { slots }) {
     const figured = useFigure()
-    const station = ref(HOME)
     const reach   = new Reach<string>(ref(''))
     const width   = computed(() => Math.max(figured.width(), 270))
     const lay     = computed(() => layOf(width.value, figured.narrow.value))
-    const pick    = (chosen: string): void => { station.value = chosen }
     return (): VNode => {
-      const [lane, mine, narrow] = [laneOf(station.value), station.value, figured.narrow.value]
+      const lane           = laneOf(STATION.value)
+      const [mine, narrow] = [lane.place.station, figured.narrow.value]
       const dots = lay.value.lanes.flatMap(one => one.dots)
       return (
         <div>
           {slots.default?.()}
           {figureOf(figured, 'lanes', [
-            <GaugeFilter detailOf={captionOf} home={HOME} marks={MARKS} picked={mine} roster={ROSTER}
-              onUpdate:picked={pick} />,
+            <div class='flex justify-end'>{markKey(PARTS.key(), MARKS)}</div>,
             cardOf('Where each gauge sits across each pass', '', (
               <svg aria-label='Where each gauge sits across each pass, and which pair' class={LOOK.drawing()} role='group'
                 viewBox={`0 0 ${width.value} ${lay.value.height}`}>
                 {groundOf(lay.value, width.value, narrow, mine)}
-                {dots.map(dot => dotOf(dot, mine, reach, pick))}
+                {dots.map(dot => dotOf(dot, mine, reach))}
                 {ringsOf(dots.filter(dot => dot.lane.place.station === mine), reach.shown.value, width.value)}
               </svg>
             ), <p aria-live='polite' class={[LOOK.said(), 'border-t border-rule pt-8', narrow ? 'min-h-128' : 'min-h-64']}>{detailOf(lane)}</p>)

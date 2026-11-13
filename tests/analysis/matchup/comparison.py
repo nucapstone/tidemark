@@ -227,10 +227,11 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
 ):
     """
     Asserts that the statistics table for the anchors, or for the targets,
-    holds one row for each gauge of that kind in the order of its label,
-    each difference in centimeters to a tenth and the correlation to a
-    thousandth with a true minus sign beside the passes the screen keeps and
-    those it screens out, under the headers the page sets.
+    holds one row for each gauge of that kind in the order of its label, the
+    label linking to the offsets page opened on the gauge, each difference
+    in centimeters to a tenth and the correlation to a thousandth with a
+    true minus sign beside the passes the screen keeps and those it screens
+    out, under the headers the page sets.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     gauges = sorted(
@@ -268,7 +269,10 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
         "Gauge", "Passes", "Screened", "Bias", "Standard Deviation",
         "RMSD", "Mean Absolute", "Median", "MAD", "Correlation"
     ]
-    assert table.rows == [[entry["label"], *cells[entry[KEY]]] for entry in gauges]
+    assert table.rows == [
+        [f"[{entry['label']}](offsets.md?gauge={entry[KEY]})", *cells[entry[KEY]]]
+        for entry in gauges
+    ]
 
 
 def test_the_gapped_list_names_each_place_no_swath_covers_nor_pass_pairs(
@@ -483,7 +487,7 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     cells = dict(
         zip(
             table.headers,
-            next(row for row in table.rows if row[0] == label),
+            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
             strict = True
         )
     )
