@@ -43,6 +43,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'residuals'       : anchors.residualsOf,
   'ring'            : ring,
   'spreads'         : findings.spread,
+  'spread-rings'    : findings.rings,
   'swath'           : swath,
   'telescope'       : findings.telescope,
   'traced'          : findings.traced,

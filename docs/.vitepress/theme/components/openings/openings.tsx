@@ -269,6 +269,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   sound           : () => <SoundAir />,
   sources         : ({ at }) => sources(at),
   spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
+  'spread-rings'  : ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
   swath           : () => <SwathShape />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   telescope       : ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,

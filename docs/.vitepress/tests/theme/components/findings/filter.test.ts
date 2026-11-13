@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { greatest }                         from 'd3-array'
 import { describe, expect, vi }             from 'vitest'
 import { nextTick }                         from 'vue'
 
@@ -80,6 +81,21 @@ describe('the page filter opening', () => {
     expect((widget.get('[data-pass]').element as HTMLElement).dataset.whole).toMatch(/\|loading$/u)
   })
 
+})
+
+describe('the page filter key', () => {
+  test('keeps its words to the widest detail whatever the gauge, cutting a longer name short', async () => {
+    const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+    const widget  = await mounted()
+    const words   = (): string | undefined => widget.get('[data-filter=key] [style*=width]').attributes('style')
+    const opened  = words()
+    const longest = greatest(gauges.TRACED, one => one.name.length)!
+    STATION.value = longest.station
+    await nextTick()
+    expect([opened, words(), longest.name.length > found.dayOf(found.OPENS).length])
+      .toStrictEqual([`width: ${9 * found.dayOf(found.OPENS).length}px;`, opened, true])
+  })
 })
 
 describe('the page filter shutting', () => {

@@ -4,30 +4,27 @@ import type { Family } from './page.ts'
 import { portGlyph }   from './port.tsx'
 
 /**
- * The canvas a line of the filter is measured on, made at the first measure.
+ * The canvas a detail of the filter is measured on, made at the first measure.
  */
 let pen: CanvasRenderingContext2D | null = null
 /**
- * Every line measured once the faces have loaded, by its face and its words.
+ * Every detail measured once the faces have loaded, by its words.
  */
 const WIDTHS = new Map<string, number>()
 /**
  * How many times a face has finished loading on the page, which a render
- * measuring a line reads, so it measures the line again once the faces
+ * measuring a detail reads, so it measures the detail again once the faces
  * load, and whether the page is listened to for them yet.
  */
 const FACED   = shallowRef(0)
 let listening = false
 
 /**
- * The two lines of the filter's trigger, each as the custom properties the
- * page sets name its face, its size, and its tracking: a gauge's name in the
- * display face at 16 px, and the detail under it in the small capitals.
+ * The detail under a gauge's name on the filter's trigger, as the custom
+ * properties the page sets name its face, its size, and its tracking, in the
+ * small capitals.
  */
-const LINES = {
-  caps : { face: '--vp-font-family-mono', size: '--tm-text-11.2', tracking: '--tm-tracking-0.1' },
-  name : { face: '--tm-font-display',     size: null,             tracking: null }
-} as const
+const CAPS = { face: '--vp-font-family-mono', size: '--tm-text-11.2', tracking: '--tm-tracking-0.1' } as const
 
 /**
  * Reads the number a length the page sets opens on, without its unit.
@@ -35,44 +32,31 @@ const LINES = {
 const amount = (length: string): number => Number(length.trim().replace(/[a-z]+$/u, ''))
 
 /**
- * Measures `words` on the canvas as the trigger's `line` sets them, rounded
- * up to a whole pixel, and again once the faces load.
+ * Measures a detail in the small capitals under a gauge's name, at the
+ * tracking they keep between letters, rounded up to a whole pixel, and again
+ * once the faces load.
  *
  * Returns:
- *   The width in pixels, or `null` where no page or no canvas stands.
+ *   The width in pixels, or 0 where no page or no canvas stands.
  */
-function measured(words: string, line: keyof typeof LINES): number | null {
-  if (typeof document === 'undefined') return null
-  const known = WIDTHS.get(`${line} ${words}`)
+export function capsWidth(detail: string): number {
+  if (typeof document === 'undefined') return 0
+  const known = WIDTHS.get(detail)
   if (known) return known
   if (!listening) document.fonts.addEventListener('loadingdone', () => { FACED.value += 1 })
   listening = true
   void FACED.value
   pen ??= document.createElement('canvas').getContext('2d')
-  if (!pen) return null
-  const { face, size, tracking } = LINES[line]
-  const styles  = getComputedStyle(document.documentElement)
-  const px      = size ? amount(styles.getPropertyValue(size)) : 16
-  const em      = tracking ? amount(styles.getPropertyValue(tracking)) : 0
-  pen.font = `${px}px ${styles.getPropertyValue(face) || 'serif'}`
-  const text = line === 'caps' ? words.toUpperCase() : words
+  if (!pen) return 0
+  const styles = getComputedStyle(document.documentElement)
+  const px     = amount(styles.getPropertyValue(CAPS.size))
+  const em     = amount(styles.getPropertyValue(CAPS.tracking))
+  pen.font = `${px}px ${styles.getPropertyValue(CAPS.face) || 'monospace'}`
+  const text = detail.toUpperCase()
   const wide = Math.ceil(pen.measureText(text).width + em * px * text.length)
-  if (document.fonts.check(pen.font)) WIDTHS.set(`${line} ${words}`, wide)
+  if (document.fonts.check(pen.font)) WIDTHS.set(detail, wide)
   return wide
 }
-
-/**
- * Measures a gauge's name in the display face at 16 px, at least 84 px, so
- * the key's words stand on whole pixels from the first render, and again
- * once the faces load.
- */
-export const wholeWidth = (name: string): number => Math.max(84, measured(name, 'name') ?? 96)
-
-/**
- * Measures a detail in the small capitals under a gauge's name, at the
- * tracking they keep between letters.
- */
-export const capsWidth = (detail: string): number => measured(detail, 'caps') ?? 0
 
 /**
  * Draws the port the filter opens on for the pass the page shows, smaller in a

@@ -6,6 +6,7 @@ import { nextTick }         from 'vue'
 import { PassAcross }  from '../../../../theme/components/findings/crossing.tsx'
 import { ChangeJumps } from '../../../../theme/components/findings/jumps.tsx'
 import { PassLanes }   from '../../../../theme/components/findings/lanes.tsx'
+import { SpreadRings } from '../../../../theme/components/findings/rings.tsx'
 import { STATION }     from '../../../../theme/components/findings/page.ts'
 import { test }        from '../../../common/findings/page.ts'
 
@@ -16,7 +17,8 @@ import { test }        from '../../../common/findings/page.ts'
 const FIGURES = [
   { figure: PassAcross, marks: '[data-part=bar]', name: 'a bar across the gauges' },
   { figure: PassLanes, marks: '[data-visual=lanes] g', name: 'a dot on the lanes' },
-  { figure: ChangeJumps, marks: '[data-part=row]', name: 'a row of the jump at each gauge' }
+  { figure: ChangeJumps, marks: '[data-part=row]', name: 'a row of the jump at each gauge' },
+  { figure: SpreadRings, marks: '[data-part=gauge]', name: 'a gauge’s ring on the coast' }
 ]
 const PRESSED = FIGURES.flatMap(one => [
   { ...one, press: { event: 'click', key: undefined } },

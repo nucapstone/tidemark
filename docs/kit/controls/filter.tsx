@@ -22,7 +22,7 @@ const PARTS = tv({
     body     : 'min-h-0 flex-1 overflow-y-auto overscroll-contain',
     close    : 'tm-button tm-button-compact grid size-28 shrink-0 place-items-center p-0',
     foot     : 'flex items-center border-t border-rule',
-    head     : 'relative flex min-w-0 items-center justify-between gap-12',
+    head     : 'flex min-w-0 items-center justify-between gap-12',
     named    : 'grid min-w-0 gap-2',
     rows     : 'flex min-w-0 items-center gap-10 p-4 pr-8',
     title    : 'm-0 border-0 p-0 font-title text-21 leading-28 text-ink',
@@ -41,7 +41,7 @@ const PARTS = tv({
   },
   variants: {
     corner: {
-      false : {},
+      false : { head: 'relative' },
       true  : {
         head    : 'fixed right-16 bottom-16 duration-settle ease-glide motion-safe:transition',
         trigger : 'shadow-lift'

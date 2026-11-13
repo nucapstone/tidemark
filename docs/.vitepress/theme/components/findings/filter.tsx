@@ -5,7 +5,7 @@ import { type PropType, type VNode, computed, defineComponent } from 'vue'
 import * as gauges                                     from '../../../lib/shared/findings/gauges.ts'
 import * as found                                      from '../../../lib/shared/findings/traces.ts'
 import { mapOf, resetOf, useCard }                     from './card.tsx'
-import { capsWidth, usePort, wholeWidth }              from './key.tsx'
+import { capsWidth, usePort }                          from './key.tsx'
 import { CompactMonth, passWord }                      from './month.tsx'
 import { HOMED, STATION, home, useAddress, useFamily } from './page.ts'
 import { type Roster, TRACING, gaugeMark }             from './plate.tsx'
@@ -29,8 +29,9 @@ const detailOf = (station: string, trace: Pick<found.Trace, 'time'>): string => 
  * figure follows, so each pick moves every figure and is written to the
  * page's address, and a gauge `roster` holds that pairs on no pass stands
  * as its mark beside its name, over no month. Its words take the room the
- * widest name and the widest detail of any gauge in `roster` need, so a pick
- * moves nothing beside them. The words given stand before the key.
+ * widest detail of any gauge in `roster` needs, a longer name cut short there
+ * and read whole on the card's map, so a pick moves nothing beside them. The
+ * words given stand before the key.
  */
 export const PageFilter = defineComponent({
   name  : 'PageFilter',
@@ -48,8 +49,7 @@ export const PageFilter = defineComponent({
     const aside  = { $stable: true, aside: () => passWord(family) }
     const gauge  = computed(() => props.roster.gauges.find(one => one.station === STATION.value))
     const paired = computed(() => pairs(STATION.value))
-    const room   = computed(() => Math.max(...props.roster.gauges.flatMap(one =>
-      [wholeWidth(one.name), capsWidth(detailOf(one.station, found.OPENS))])))
+    const room   = computed(() => Math.max(...props.roster.gauges.map(one => capsWidth(detailOf(one.station, found.OPENS)))))
     return (): VNode => {
       const [name, trace] = [gauge.value?.name ?? family.shown.value.name, family.trace.value]
       return (

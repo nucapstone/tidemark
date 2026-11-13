@@ -70,6 +70,13 @@ export const PassTelescope = defineAsyncComponent(async () =>
 export const SpreadPanels = defineAsyncComponent(async () =>
   (await import('../findings/spreads.tsx')).SpreadPanels)
 /**
+ * The findings figure of each gauge's spread, screen move, and datum on the
+ * coast, loaded apart from the page holding it, since it carries every pass
+ * at every gauge.
+ */
+export const SpreadRings = defineAsyncComponent(async () =>
+  (await import('../findings/rings.tsx')).SpreadRings)
+/**
  * The findings figure of the four large target biases grouped by their cause,
  * loaded apart from the page holding it, since it carries each gauge's level
  * beside its neighbor's.

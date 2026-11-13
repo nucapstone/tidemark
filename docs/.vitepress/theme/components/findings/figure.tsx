@@ -67,8 +67,9 @@ const slotted = (wide: number): Record<string, string> | undefined =>
 
 /**
  * Changes a value by fading the old words out as the new ones fade in on the
- * same spot, `delay` ms after the change, as a `<text>` in a drawing or as a
- * span holding its slot in a line.
+ * same spot, `delay` ms after the change, as a `<text>` in a drawing, as a
+ * span holding its slot in a line, or where `wrap` is set, as a block whose
+ * words wrap across the width it stands in.
  */
 export const Swap = defineComponent({
   inheritAttrs : false,
@@ -79,6 +80,7 @@ export const Swap = defineComponent({
     svg    : { default: false, type: Boolean },
     text   : { required: true, type: String },
     wide   : { default: 0, type: Number },
+    wrap   : { default: false, type: Boolean },
     x      : { default: 0, type: Number },
     y      : { default: 0, type: Number }
   },
@@ -97,9 +99,9 @@ export const Swap = defineComponent({
           </Transition>
         )
         : (
-          <span class={['inline-grid tabular-nums', attrs.class as string]} style={slotted(props.wide)}>
+          <span class={[props.wrap ? 'grid' : 'inline-grid', 'tabular-nums', attrs.class as string]} style={slotted(props.wide)}>
             <Transition {...fade}>
-              <span class='whitespace-nowrap col-start-1 row-start-1' key={props.text} style={style}>
+              <span class={['col-start-1 row-start-1', props.wrap ? '' : 'whitespace-nowrap']} key={props.text} style={style}>
                 {props.text}
               </span>
             </Transition>

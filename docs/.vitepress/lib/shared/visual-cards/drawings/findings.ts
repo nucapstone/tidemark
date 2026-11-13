@@ -190,6 +190,31 @@ export const filter: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
 }
 
 /**
+ * What the Screens and Anchors Change as every gauge holding a pass from west
+ * to east, the spread of its residuals a ring, the screen's move a disc inside
+ * it, and a datum the catalog measures a disc in the warm hue beneath, each
+ * disc's area in proportion to its centimeters.
+ */
+export const rings: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const xOf    = (index: number): number => svg.lerp(x + 30, x + w - 30, index / Math.max(1, gauges.MOVED.length - 1))
+  const scale  = (h - 110) / 2 / Math.sqrt(Math.max(...gauges.MOVED.map(one => Math.max(one.spread, one.datum ?? 0))))
+  const middle = y + 50 + (h - 110) / 2
+  const past   = gauges.MOVED.filter(gauges.outgrows).length
+  return [
+    ...gauges.MOVED.flatMap((one, index) => one.datum === null ? [] : [
+      svg.circle([xOf(index), middle], scale * Math.sqrt(one.datum), { 'fill': pen.warm, 'fill-opacity': 0.3, 'stroke': pen.warm, 'stroke-width': 2 })
+    ]),
+    ...gauges.MOVED.flatMap((one, index) => [
+      svg.circle([xOf(index), middle], scale * Math.sqrt(one.spread), { 'fill': 'none', 'stroke': pen.gauge, 'stroke-width': 2 }),
+      svg.circle([xOf(index), middle], Math.max(2, scale * Math.sqrt(Math.abs(one.move))), { fill: pen.gauge })
+    ]),
+    caps('What the screens and anchors change', [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${gauges.MOVED.length} gauges, ${past} ${past === 1 ? 'datum' : 'datums'} past the ring`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
  * Two Causes as each gauge publishing its level high a bar of its height above
  * its neighbor in the gauge's series hue, the gauge's level above SWOT a
  * diamond on it.
