@@ -1,15 +1,15 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, the schedule's and the example passes' checks
-after the pack, the site the `🌊 Pages` workflow built from `main`'s head,
-each file of each tar it keeps on the draft read again after the pack, every
-other file of the tar it deletes from the draft before it uploads the files
-the pack holds that the draft lacks, and the checkout, the release, the
-fetch, the pack, each check, the missing site, or the publish between its
-two reads it stops on, with every command answered by `pytest-subprocess`,
-so no test reaches GitHub or a source. The commands a run sends are compared
-against a plain snapshot under `fixtures/attach/`, so a change to what the
-task sends GitHub reads as a diff.
+run once and before the pack, the example passes' check and each check
+`Rebuild` names after the pack, the site the `🌊 Pages` workflow built from
+`main`'s head, each file of each tar it keeps on the draft read again after
+the pack, every other file of the tar it deletes from the draft before it
+uploads the files the pack holds that the draft lacks, and the checkout,
+the release, the fetch, the pack, each check, the missing site, or the
+publish between its two reads it stops on, with every command answered by
+`pytest-subprocess`, so no test reaches GitHub or a source. The commands a
+run sends are compared against a plain snapshot under `fixtures/attach/`, so
+a change to what the task sends GitHub reads as a diff.
 """
 
 from collections.abc   import Callable, Mapping
@@ -27,14 +27,11 @@ from syrupy.assertion import SnapshotAssertion
 from types            import ModuleType
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.releases import Pack
+from tidemark.sources.storage.releases import Pack, Rebuild
 from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
-CHECKS        = (
-    "mise run data:schedule -- --check", "mise run data:excerpt -- --check",
-    "mise run data:compare -- --check", "mise run data:measure -- --check"
-)
+CHECKS   = ("mise run data:excerpt -- --check", *(record.check for record in Rebuild))
 RELEASED = {
     "description" : "",
     "due_on"      : None,
@@ -97,7 +94,7 @@ def answered(
             )
 
         for command in [
-            *dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack),
+            *Pack.fetches(refresh=refresh),
             "mise run data:pack",
             *CHECKS
         ]:
@@ -237,7 +234,7 @@ def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
     [
         *(
             param(command, id=command.removeprefix("mise run "))
-            for command in dict.fromkeys(pack.fetch() for pack in Pack)
+            for command in Pack.fetches()
         ),
         param("mise run data:pack", id="pack"),
         *(param(check, id=check.split()[2]) for check in CHECKS)
@@ -253,21 +250,28 @@ def test_a_fetch_the_pack_or_a_check_failing_changes_no_file(
     Asserts that a fetch exiting nonzero stops the task naming it once every
     fetch has run, without packing, that a pack exiting nonzero stops it
     without a check, and that a check exiting nonzero stops it without the
-    check after it, each before a file of the draft is deleted or uploaded.
+    check after it, each before a file of the draft is deleted or uploaded,
+    and that a failing check of a record `Rebuild` names points the refusal
+    at `tidemark update`.
     """
     answered(attached={"coops.tar.zst": {}}, failing=failing)
 
-    with raises(SystemExit, match=f"^{failing} failed, so mise run gha:attach changed"):
+    with raises(
+        SystemExit,
+        match = f"^{failing} failed, so mise run gha:attach changed"
+    ) as refusal:
         attach.Attachment.read().apply()
 
     assert (
         not any(command[:2] == ["gh", "release"] for command in fp.calls),
         ["mise", "run", "data:pack"] in fp.calls,
-        *(split(check) in fp.calls for check in CHECKS)
+        *(split(check) in fp.calls for check in CHECKS),
+        "Run tidemark update" in str(refusal.value)
     ) == (
         True,
         failing in {"mise run data:pack", *CHECKS},
-        *(failing in CHECKS[ran:] for ran in range(len(CHECKS)))
+        *(failing in CHECKS[ran:] for ran in range(len(CHECKS))),
+        failing in CHECKS[1:]
     )
 
 

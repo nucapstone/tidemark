@@ -986,6 +986,71 @@
             ],
 
             "task": {"forwards": true, "name": "data:schedule"}
+        },
+        {
+            "name": "tidemark update",
+
+            "summary":
+                "Updates the data and the tables the package ships, running each step below once the one before it succeeds.",
+
+            "usage": "tidemark update [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "A path",
+                    "default"    : ".cache/roll/shipped.md",
+                    "flag"       : false,
+                    "help"       :
+                        "The file holding the released milestone's closing description, which the roll the command offers reads and writes from the live one where the file does not exist.",
+                    "left"       : "Default `.cache/roll/shipped.md`",
+                    "name"       : "--closing",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A path",
+                    "default"    : ".cache/roll/next.md",
+                    "flag"       : false,
+                    "help"       :
+                        "The file holding the next milestone's opening description, which the roll the command offers reads and writes from the released milestone's live one where the file does not exist.",
+                    "left"       : "Default `.cache/roll/next.md`",
+                    "name"       : "--opening",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Ask every source for every file again without asking, through the `--refresh` each fetch takes.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Take every question's default without asking, and offer no roll, so a session or a script runs the command without stopping.",
+                    "left"       : "Off",
+                    "name"       : "--yes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:update"}
         }
     ]
 }

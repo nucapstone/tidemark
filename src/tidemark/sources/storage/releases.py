@@ -460,6 +460,15 @@ class Pack(StrEnum):
 
         return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
 
+    @classmethod
+    def fetches(cls, *, refresh: bool = False) -> list[str]:
+        """
+        Lists the command each tar's files are fetched by, as `fetch` writes
+        it under `refresh`, once each in the order of the packs, the one
+        list `gha:attach` and `tidemark update` both run.
+        """
+        return list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in cls))
+
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
         Reads whether the files `sizes` names, beside how many bytes each
@@ -620,6 +629,36 @@ class Pack(StrEnum):
                     )
 
         return written.paths
+
+
+class Rebuild(StrEnum):
+    """
+    Each record of tables the package ships that a check rebuilds from the
+    parts `parts.json` records, named for the task that rebuilds it, which
+    `gha:attach` checks against the store before a release and `tidemark
+    update` rebuilds where its check reads otherwise.
+    """
+
+    SCHEDULE = auto()
+    COMPARE  = auto()
+    MEASURE  = auto()
+
+    @property
+    def check(self) -> str:
+        """
+        Writes the command that compares a rebuild with the shipped tables
+        and exits 1 where they differ, such as `mise run data:compare --
+        --check`.
+        """
+        return f"{self.rebuild} -- --check"
+
+    @property
+    def rebuild(self) -> str:
+        """
+        Writes the command that rebuilds the tables and records the parts
+        they read, such as `mise run data:compare`.
+        """
+        return f"mise run data:{self}"
 
 
 class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

@@ -6,9 +6,9 @@ Puts the week's data and site on the draft release of the open milestone,
 as the `gha:attach` task, on the repository `gh` resolves, from a checkout
 holding nothing uncommitted at the commit `main` heads. `Attachment` reads
 the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
-`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`,
-`mise run data:excerpt -- --check`, `mise run data:compare -- --check`,
-and `mise run data:measure -- --check`, and reads the draft again, keeping
+`Pack` names, as `Pack.fetches` lists them for `tidemark update` as well,
+`mise run data:pack`, `mise run data:excerpt -- --check`, and the check of
+each record of tables `Rebuild` names, and reads the draft again, keeping
 each file of a tar it carries whole with the digest of the file the pack
 holds and replacing every other, beside `NOTICE.md` and the site the `🌊
 Pages` workflow built from that commit as `site.tar`, which it refuses while
@@ -28,7 +28,7 @@ from tempfile   import TemporaryDirectory
 from typing     import Self
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.releases import Pack, Rebuild, Release
 from tidemark.sources.storage.store    import Store
 
 app = App(
@@ -51,19 +51,19 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
     def apply(self):
         """
-        Runs each command `Pack.fetch` names once, under `refresh` where
-        it is set, in the order of the packs, the catalog's check among
-        them, then `mise run data:pack`, then `mise run data:schedule --
-        --check`, `mise run data:excerpt -- --check`, `mise run data:compare
-        -- --check`, and `mise run data:measure -- --check`, which rebuild
-        the shipped schedule, the example passes, the comparison, and
-        the findings from exactly the parts `parts.json` records against
-        the store just packed, then reads the draft again, replaces its
-        `site.tar` with the site the `🌊 Pages` workflow built from `head`,
-        as `site` and `replace` set out, replaces its `NOTICE.md` where
-        it carries another than the pack's, and compares each tar's files
-        on the draft with the files the pack holds, as `Shipment.compared`
-        reads them. For each tar, it then:
+        Runs each command `Pack.fetches` lists, under `refresh` where it
+        is set, the catalog's check among them, then `mise run data:pack`,
+        then `mise run data:excerpt -- --check` and the check of each
+        record `Rebuild` names, `mise run data:schedule -- --check`,
+        `mise run data:compare -- --check`, and `mise run data:measure --
+        --check`, which rebuild the example passes, the shipped schedule,
+        the comparison, and the findings from exactly the parts `parts.json`
+        records against the store just packed, then reads the draft again,
+        replaces its `site.tar` with the site the `🌊 Pages` workflow
+        built from `head`, as `site` and `replace` set out, replaces its
+        `NOTICE.md` where it carries another than the pack's, and compares
+        each tar's files on the draft with the files the pack holds, as
+        `Shipment.compared` reads them. For each tar, it then:
 
         1. Prints a line for each file it keeps
         2. Deletes every file of the tar the draft carries that it does not
@@ -76,16 +76,17 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where a fetch, the pack, or a check fails, naming
-                        each that failed, the release is published while
-                        the data are packed, or no run of `🌊 Pages` built
-                        `head`, before the draft changes.
+                        each that failed beside `tidemark update` where
+                        a check of a record `Rebuild` names failed, the
+                        release is published while the data are packed, or
+                        no run of `🌊 Pages` built `head`, before the draft
+                        changes.
         """
         version = self.draft.tag_name
+        checks  = [record.check for record in Rebuild]
         failed  = [
             command
-            for command in dict.fromkeys(
-                pack.fetch(refresh=self.refresh) for pack in Pack
-            )
+            for command in Pack.fetches(refresh=self.refresh)
             if run(split(command)).returncode
         ]
 
@@ -94,10 +95,8 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             (
                 [command]
                 for command in (
-                    "mise run data:pack", "mise run data:schedule -- --check",
-                    "mise run data:excerpt -- --check",
-                    "mise run data:compare -- --check",
-                    "mise run data:measure -- --check"
+                    "mise run data:pack", "mise run data:excerpt -- --check",
+                    *checks
                 )
                 if run(split(command)).returncode
             ),
@@ -108,6 +107,12 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             raise SystemExit(
                 f"{' and '.join(failed)} failed, so mise run gha:attach changed no "
                 f"file on {version}."
+                + (
+                    " Run tidemark update to rebuild each table that differs, merge "
+                    "what it changed, and roll again from main's new head."
+                    if set(failed) & set(checks)
+                    else ""
+                )
             )
 
         if (shipment := Shipment.read("gha:attach")).draft is None:

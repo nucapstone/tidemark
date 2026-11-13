@@ -724,6 +724,25 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
+                    {"text": "update     ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Updates the data and the tables the package ships, running each │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "step below once the one before it succeeds.                     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
                     {"text": "--help (-h)", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {
