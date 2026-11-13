@@ -327,7 +327,7 @@ name           = "SWOT Level 3 at AVISO"
 producer       = "The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark."
 provides       = "Satellite heights"
 quoted         = [
-    "You must not Share the Licensed Material, in its original, unmodified form, through any operational platform intended for onward mass distribution — including but not limited to a web portal, public API, or cloud data infrastructure — without prior written authorization from CNES."
+    "You must not Share the Licensed Material, in its original, unmodified form, through any operational platform intended for onward mass distribution [...] without prior written authorization from CNES."
 ]
 redistribution = "Permitted for a modified copy carrying the four items §3.1 asks, whereas §3.2 bars sharing the original product through a platform built for onward mass distribution without CNES's written authorization, so a release from 1.2.0 on carries only the parts `tidemark pack` modified."
 short          = "AVISO"
