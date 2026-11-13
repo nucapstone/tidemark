@@ -30,7 +30,7 @@ from tidemark.site.identity.terminal   import Item, Sheet
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Ratings
-from tidemark.sources.storage.tables   import unmatched
+from tidemark.sources.storage.tables   import same_rows, unmatched
 from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
@@ -294,9 +294,10 @@ class Example(BaseModel, extra="forbid"):
         Returns:
             One line naming how many samples each holds and how many of
             them the two share where the two differ, and an empty list
-            where they agree.
+            where they hold the same samples in any order, as `same_rows`
+            reads them.
         """
-        return [] if self.samples.equals(live.samples) else [
+        return [] if same_rows(self.samples, live.samples) else [
             f"The example holds {len(self.samples)} samples in the package and "
             f"{len(live.samples)} in a copy from the fetch, the two sharing "
             f"{len(self.samples) - len(unmatched(self.samples, live.samples))}"

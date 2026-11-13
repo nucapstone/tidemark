@@ -19,6 +19,8 @@ from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
+from tidemark.sources.gauges.series       import ErddapSeries
+from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schemas        import Subset
@@ -70,16 +72,19 @@ def moved(
     )
 
 
-def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
+@mark.usefixtures("data")
+def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_names(
     monkeypatch: MonkeyPatch
 ):
     """
     Asserts that `Comparison.computed` handed a record brings the samples
-    table up to date and hands the steps reading `samples` and `tracks` the
-    parts the record names under `compare` alone.
+    table up to date and hands the steps reading `samples`, `tracks`, and
+    `series` the parts and the series the record names under `compare`
+    alone.
     """
-    handed = []
-    table  = SimpleNamespace(
+    bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
+    handed  = []
+    table   = SimpleNamespace(
         fetches  = ["expert"],
         narrowed = lambda names: ("samples", names),
         update   = lambda cores: None
@@ -98,13 +103,15 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
         SimpleNamespace(
             among   = lambda command, fetch: [f"{command} track"],
             compare = {"l2/expert": None},
-            names   = lambda command, fetches: {f"{command} {fetches[0]}"}
+            names   = lambda command, fetches: {f"{command} {fetches[0]}"},
+            series  = lambda command: [bounded] if command == "compare" else []
         )
     )
 
     assert handed == [
         {
             "samples" : ("samples", {"compare expert"}),
+            "series"  : [Snapshot.of(bounded)],
             "tracks"  : ("tracks", ["compare track"])
         }
     ]
@@ -115,12 +122,16 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 ):
     """
     Asserts that a rebuild holding one gauge fewer reads as one line naming
-    the residuals table, and that the shipped comparison does not drift
-    from itself.
+    the residuals table, and that the shipped comparison drifts neither from
+    itself nor from a rebuild holding its rows in reverse order.
     """
     live = comparison.model_copy(update={"residuals": comparison.residuals.slice(1)})
+    reordered = comparison.model_copy(
+        update = {"residuals": comparison.residuals.reverse()}
+    )
 
     assert comparison.drift(comparison) == []
+    assert comparison.drift(reordered) == []
     assert [line.split()[0] for line in comparison.drift(live)] == ["residuals"]
 
 
@@ -429,7 +440,7 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
                 "between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests",
                 "show the same step, a median residual of \N{MINUS SIGN}84.2 cm "
                 "over the 20 passes",
-                "\N{MINUS SIGN}43.7 cm over the 53 after it",
+                "\N{MINUS SIGN}43.6 cm over the 54 after it",
                 "standard deviation of 4.5 and 6.7 cm",
                 "the step makes up most of its standard deviation."
             ],
@@ -536,7 +547,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "when its level rose by 160.7 cm.",
+            "when its level rose by 160.6 cm.",
             id = "rose"
         ),
         param(

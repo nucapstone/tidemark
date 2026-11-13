@@ -3617,3 +3617,35 @@ def in_turn(monkeypatch: MonkeyPatch) -> Mock:
     monkeypatch.setattr(Fetched, "pool", opened)
 
     return opened
+
+
+@mark.parametrize(
+    "through, levels",
+    [
+        param(None, [0.2, 0.3, 0.4], id="every-reading"),
+        param(utc(2025, 6, 1, 0, 6), [0.2, 0.3], id="through-the-second"),
+        param(utc(2025, 6, 1, 0, 5), [0.2], id="before-the-second")
+    ]
+)
+def test_a_series_reads_and_pins_its_readings_up_to_its_through(
+    bath    : ErddapSeries,
+    june    : Span,
+    levels  : list[float],
+    through : datetime | None
+):
+    """
+    Asserts that a series bounded at `through` reads into its frame, and
+    pins, only the readings taken at or before it, through the newest of
+    them, whereas one bounded nowhere reads and pins every reading.
+    """
+    saved(bath, readings=erddap_readings([0.2, 0.3, 0.4], [0, 6, 12]))
+    bounded = bath.model_copy(update={"through": through})
+    pinned  = bounded.pinned
+
+    assert (
+        bounded.frame(june)["navd88_meters"].to_list(),
+        pinned and pinned.through
+    ) == (
+        levels,
+        utc(2025, 6, 1, 0, 6 * (len(levels) - 1))
+    )

@@ -1,4 +1,6 @@
-import sharp from 'sharp'
+import sharp, { type Metadata } from 'sharp'
+
+import { UNCAPPED } from '../../../lib/shared/reel/toned.ts'
 
 /**
  * The hex of the pixel `image` holds `at` its column and row.
@@ -12,11 +14,19 @@ export async function colorAt(image: Buffer, [left, top]: readonly [number, numb
 }
 
 /**
+ * Reads every frame of the GIF `gif`, however many pixels its frames stand to
+ * together.
+ */
+export function filmOf(gif: Buffer | string): Promise<Metadata> {
+  return sharp(gif, { ...UNCAPPED, animated: true }).metadata()
+}
+
+/**
  * How long each frame of the GIF `gif` holds, in milliseconds, beside how many
  * times it loops, where none means for good.
  */
 export async function timing(gif: Buffer): Promise<{ delay: number[], loop: number }> {
-  const { delay, loop } = await sharp(gif, { animated: true }).metadata()
+  const { delay, loop } = await filmOf(gif)
   return { delay: delay!, loop: loop! }
 }
 

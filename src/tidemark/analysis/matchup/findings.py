@@ -22,6 +22,7 @@ from tidemark.site.identity.logs          import pool
 from tidemark.site.identity.terminal      import Sheet
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.series       import Series
+from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.origins        import Origins
 from tidemark.sources.swot.samples        import Samples
@@ -192,8 +193,9 @@ class Findings(Tables):
 
         Where `recorded` names what the measurement was built from, the
         samples table is brought up to date and read from the samples of the
-        SWOT parts it names alone, handed to every step reading `samples` in
-        place of that step.
+        SWOT parts it names alone, and each gauge's series up to the newest
+        reading it names, as `Origins.series` builds them, each handed to
+        every step reading `samples` or `series` in place of that step.
         """
         graph     = graph or Graph.over()
         overrides = {}
@@ -207,6 +209,7 @@ class Findings(Tables):
             overrides["samples"] = table.narrowed(
                 recorded.names("measure", table.fetches)
             )
+            overrides["series"] = list(map(Snapshot.of, recorded.series("measure")))
 
         return super().computed(graph, overrides)
 

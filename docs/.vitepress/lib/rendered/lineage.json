@@ -3,7 +3,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -12,7 +12,7 @@
         "command"   : "measure",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 909, "l2/unsmoothed": 909, "l3/unsmoothed": 496},
 
         "steps": [
             "catalog", "crossings", "departures", "geoid", "gnss", "heights",
@@ -31,7 +31,7 @@
         "command"   : "compare",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 909, "l2/unsmoothed": 909, "l3/unsmoothed": 496},
 
         "steps": [
             "catalog", "crossings", "distances", "geoid", "gnss",
@@ -52,7 +52,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -61,7 +61,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -70,7 +70,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -79,7 +79,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -88,7 +88,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -97,7 +97,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -106,7 +106,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -115,7 +115,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -124,7 +124,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -133,7 +133,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -142,7 +142,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -151,7 +151,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -160,7 +160,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -169,7 +169,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -178,7 +178,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -187,7 +187,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -196,7 +196,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -205,7 +205,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -214,7 +214,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -223,7 +223,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -232,7 +232,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -241,7 +241,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -250,7 +250,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -276,7 +276,7 @@
         "command"   : "compare",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 909, "l2/unsmoothed": 909, "l3/unsmoothed": 496},
 
         "steps": [
             "catalog", "crossings", "distances", "geoid", "gnss",
@@ -317,7 +317,7 @@
         "command"   : "measure",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 909, "l2/unsmoothed": 909, "l3/unsmoothed": 496},
 
         "steps": [
             "catalog", "crossings", "departures", "geoid", "gnss", "heights",
@@ -345,7 +345,7 @@
         "command"   : "excerpt",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 17, "l2/unsmoothed": 17},
+        "parts"     : {"l2/expert": 16, "l2/unsmoothed": 16},
         "steps"     : [],
         "tables"    : ["src/tidemark/sources/swot/tables/example.parquet"]
     },
@@ -354,7 +354,7 @@
         "command"   : "compare",
         "release"   : "1.3.0",
         "responses" : 0,
-        "parts"     : {"l2/expert": 908, "l2/unsmoothed": 908, "l3/unsmoothed": 494},
+        "parts"     : {"l2/expert": 909, "l2/unsmoothed": 909, "l3/unsmoothed": 496},
 
         "steps": [
             "catalog", "crossings", "distances", "geoid", "gnss",

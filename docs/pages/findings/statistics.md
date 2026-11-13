@@ -18,11 +18,11 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
-| Bar Harbor | 163 | 2 | 3.5 | 3.9 | 5.2 | 4.2 | 3.0 | 2.6 | 0.999 |
-| Cutler Farris Wharf | 135 | 1 | 1.9 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
-| Eastport | 112 | 2 | 0.4 | 5.8 | 5.7 | 4.6 | 1.1 | 3.7 | 1.000 |
-| Portland | 162 | 2 | 6.2 | 4.2 | 7.5 | 6.5 | 5.9 | 2.6 | 0.999 |
-| Saco River at Camp Ellis near Saco | 160 | 5 | 4.2 | 5.3 | 6.8 | 5.3 | 3.3 | 3.3 | 0.999 |
+| Bar Harbor | 164 | 2 | 3.4 | 4.0 | 5.2 | 4.2 | 2.9 | 2.5 | 0.999 |
+| Cutler Farris Wharf | 136 | 1 | 2.0 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
+| Eastport | 113 | 2 | 0.4 | 5.7 | 5.7 | 4.6 | 1.1 | 3.6 | 1.000 |
+| Portland | 162 | 2 | 6.2 | 4.2 | 7.5 | 6.4 | 5.9 | 2.6 | 0.999 |
+| Saco River at Camp Ellis near Saco | 160 | 5 | 4.2 | 5.3 | 6.8 | 5.3 | 3.3 | 3.2 | 0.999 |
 | Seavey Island | 112 | 0 | 2.7 | 13.7 | 13.9 | 11.8 | 2.9 | 10.4 | 0.992 |
 
 <!-- /tidemark-statistics-anchors -->
@@ -36,20 +36,20 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 | Apprenticeshop, Rockland | 43 | 9 | 8.3 | 6.5 | 10.5 | 8.7 | 6.9 | 3.7 | 0.998 |
 | Cape Neddick River at Shore Road, York | 135 | 10 | 6.4 | 4.6 | 7.9 | 6.7 | 5.9 | 3.0 | 0.999 |
 | Chebeague Island | 108 | 0 | 3.0 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
-| Damariscotta River, East Boothbay | 35 | 1 | 14.3 | 5.8 | 15.4 | 14.3 | 12.6 | 3.9 | 0.999 |
-| Department of Marine Resources, Boothbay Harbor | 107 | 3 | 4.5 | 4.9 | 6.6 | 5.2 | 4.3 | 3.1 | 0.999 |
+| Damariscotta River, East Boothbay | 35 | 1 | 14.5 | 5.5 | 15.5 | 14.5 | 12.7 | 3.7 | 0.999 |
+| Department of Marine Resources, Boothbay Harbor | 106 | 4 | 4.4 | 4.6 | 6.3 | 5.1 | 4.3 | 3.0 | 0.999 |
 | Fore River, Portland | 127 | 18 | −3.3 | 13.4 | 13.7 | 10.1 | −2.4 | 6.8 | 0.991 |
-| Fort Popham, Phippsburg | 23 | 0 | 1.5 | 8.6 | 8.5 | 6.6 | 0.2 | 5.1 | 0.997 |
-| Jordan's Pier, Milbridge | 81 | 5 | −67.9 | 5.8 | 68.1 | 67.9 | −68.3 | 3.4 | 0.999 |
+| Fort Popham, Phippsburg | 23 | 0 | 1.6 | 8.5 | 8.5 | 6.5 | 0.2 | 5.1 | 0.997 |
+| Jordan's Pier, Milbridge | 82 | 5 | −68.0 | 5.9 | 68.2 | 68.0 | −68.4 | 3.5 | 0.999 |
 | Kennebunkport | 69 | 1 | 0.5 | 4.8 | 4.7 | 3.9 | 0.9 | 3.4 | 0.999 |
 | Lindsey Brook, Rockland | 9 | 0 | −291.6 | 90.3 | 303.7 | 291.6 | −317.3 | 67.9 | 0.415 |
-| Machias, radar | 78 | 6 | 14.0 | 17.6 | 22.4 | 16.3 | 8.8 | 9.8 | 0.994 |
-| Machias, ultrasonic | 75 | 15 | 10.9 | 13.7 | 17.5 | 12.7 | 6.9 | 6.7 | 0.996 |
+| Machias, radar | 78 | 7 | 13.3 | 16.9 | 21.4 | 15.6 | 8.6 | 9.3 | 0.995 |
+| Machias, ultrasonic | 76 | 15 | 10.8 | 13.7 | 17.4 | 12.6 | 6.9 | 6.4 | 0.996 |
 | Maine Maritime Museum, Bath | 81 | 1 | 2.6 | 20.2 | 20.2 | 17.2 | 7.1 | 14.9 | 0.969 |
 | Port Clyde, St. George | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
 | Rockland Public Landing, Rockland | 8 | 2 | 5.0 | 3.8 | 6.2 | 5.5 | 5.8 | 2.1 | 1.000 |
 | Stonington Harbor | 48 | 0 | −74.9 | 4.9 | 75.1 | 74.9 | −75.8 | 3.4 | 0.999 |
-| Town Pier, Jonesport | 73 | 7 | −54.4 | 19.1 | 57.6 | 54.4 | −46.9 | 8.1 | 0.988 |
+| Town Pier, Jonesport | 74 | 7 | −54.3 | 19.0 | 57.5 | 54.3 | −46.5 | 7.6 | 0.988 |
 
 <!-- /tidemark-statistics-targets -->
 
@@ -73,7 +73,7 @@ Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`
 
 <!-- tidemark-statistics-stepped -->
 
-Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The passes show the same step, a median residual of −84.2 cm over the 20 passes the screen keeps before it and −43.7 cm over the 53 after it, with a standard deviation of 4.5 and 6.7 cm on either side. The bias the table gives Town Pier therefore averages the residuals on either side of the step, and the step makes up most of its standard deviation.
+Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The passes show the same step, a median residual of −84.2 cm over the 20 passes the screen keeps before it and −43.6 cm over the 54 after it, with a standard deviation of 4.5 and 6.7 cm on either side. The bias the table gives Town Pier therefore averages the residuals on either side of the step, and the step makes up most of its standard deviation.
 
 <!-- /tidemark-statistics-stepped -->
 
