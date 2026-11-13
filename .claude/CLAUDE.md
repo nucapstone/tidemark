@@ -258,7 +258,8 @@ A question only the user can decide waits in one queue while the session moves o
 - Leave a merge, a release, a new issue, and any outward action with no recommended option
 - Park a denied action in the queue and never retry it another way
 - Move to another worktree whenever the current one waits on the user
-- Hold only a choice the user must make in a modal, so a ready PR, a finished build, or any status is reported in the reply with the PR link and its CI state, never as a modal or acknowledgment-only options
+- Hold only a choice the user must make, so a ready PR, a finished build, or any status goes in the reply with its link and CI state, never in a modal
+- Hold a PR waiting on anything outside GitHub per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`
 
 ### The Handoff File
 
