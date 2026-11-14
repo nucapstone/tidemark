@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick }                                       from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick }                             from 'vue'
 
 import { useCitations } from '../../../../theme/components/citing/citations.ts'
 import { scoped }       from '../../../common/harness/mounting.ts'
@@ -136,8 +136,6 @@ describe('the pennants a page flies', () => {
     document.body.innerHTML = '<div class="vp-doc"><span class="tm-pennant tm-pennant-flown"></span></div>'
     wire()
   })
-
-  afterEach(() => { vi.unstubAllGlobals() })
 
   it('moves each pennant by the part of a device pixel its corner stands off one', async () => {
     const hold = document.querySelector<HTMLElement>('.tm-pennant')!

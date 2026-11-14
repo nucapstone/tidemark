@@ -35,8 +35,8 @@ type Frame = 'clocked' | 'never'
  * welcomes motion and has made no choice about the site's drawings, which every
  * component test starts from, so an address one test opens reaches no other.
  * Every component the test mounts is taken off the page once it ends, and its
- * reader welcomes motion again after that, so a module the next file loads asks
- * its reduced-motion query under no setting a test made.
+ * reader welcomes motion again after that, so the next test in the file asks
+ * its reduced-motion query under no setting an earlier test made.
  */
 export const test = base.extend<{ frame: Frame, page: void }>({
   frame : 'never',

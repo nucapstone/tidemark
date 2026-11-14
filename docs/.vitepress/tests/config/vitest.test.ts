@@ -1,4 +1,5 @@
-import path from 'node:path'
+import path              from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
@@ -27,5 +28,13 @@ describe('the rerun triggers', () => {
 
   it('leave a module in the graph to the tests importing it', () => {
     expect(triggers('docs/.vitepress/lib/shared/tables/drawings.ts')).toBe(false)
+  })
+})
+
+describe('the reporters', () => {
+  it('include the one logging the error a worker thread ends on', () => {
+    const workers = fileURLToPath(new URL('../../lib/config/workers.ts', import.meta.url))
+
+    expect(config.test?.reporters).toContain(workers)
   })
 })

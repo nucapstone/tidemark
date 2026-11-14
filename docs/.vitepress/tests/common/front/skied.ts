@@ -54,8 +54,7 @@ export const calls = (on: (one: Recorded) => Mock): number[] =>
  */
 export function animating(): void {
   made.length = 0
-  // A part is a div, whose own prototype sits beneath any `animate` an earlier file left on `HTMLElement` or `Element`.
-  vi.spyOn(HTMLDivElement.prototype, 'animate').mockImplementation(function animate(this: Element) {
+  vi.spyOn(Element.prototype, 'animate').mockImplementation(function animate(this: Element) {
     const one = animation()
     made.push({ animation: one, element: this })
     return one as unknown as Animation
