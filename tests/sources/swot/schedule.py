@@ -303,8 +303,9 @@ def test_covering_names_each_pass_once_where_the_counts_first_name_it():
 def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
     """
     Asserts that a table missing rows reports how many each side holds and
-    how many the two share, while a table holding the same rows in another
-    row order and the tables that agree report nothing.
+    how many the two share, above how many each side alone holds, while a
+    table holding the same rows in another row order and the tables that
+    agree report nothing.
     """
     shipped = Schedule.shipped()
     looks   = shipped.looks
@@ -315,7 +316,8 @@ def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
 
     assert shipped.drift(rebuilt) == [
         f"looks holds {len(looks)} rows in the package and {len(looks) - 2} in a "
-        f"rebuild, the two sharing {len(looks) - 2}"
+        f"rebuild, the two sharing {len(looks) - 2}",
+        "  2 rows only in the package, 0 only in a rebuild"
     ]
 
 

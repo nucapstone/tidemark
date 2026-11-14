@@ -498,6 +498,53 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The `time` of the newest reading.
     """
 
+    columns: frozendict[str, str] = frozendict()
+    """
+    The SHA-256 digest of each column's values, sorted and written as
+    newline-delimited JSON, in hexadecimal, under the column's name, which
+    a pin recorded before columns were pinned holds none of.
+    """
+
+    rows: int | None = None
+    """
+    How many readings the pin covers, which a pin recorded before rows were
+    counted holds none of.
+    """
+
+    def against(self, now: Self | None) -> str:
+        """
+        Names how the readings `now` pins up to `through` differ from these,
+        how many each holds where the counts differ, and otherwise each
+        column whose values differ.
+
+        Returns:
+            The words following a gauge's directory in a check's failure
+            line, such as `holds 1,204 readings up to 2026-11-01 00:00:00 UTC
+            where 1,210 were recorded`, or `holds 1,210 readings up to
+            2026-11-01 00:00:00 UTC differing in failed, level`.
+        """
+        through = f"{self.through:%Y-%m-%d %H:%M:%S} UTC"
+
+        if now is None:
+            return f"holds no readings up to {through}, where readings were recorded"
+
+        held = f"holds {now.rows:,} readings up to {through}"
+
+        if self.rows is not None and self.rows != now.rows:
+            return f"{held} where {self.rows:,} were recorded"
+
+        differing = [
+            name
+            for name in sorted(self.columns.keys() | now.columns.keys())
+            if self.columns.get(name) != now.columns.get(name)
+        ]
+
+        return (
+            f"{held} differing in {', '.join(differing)}"
+            if self.columns and differing
+            else f"{held} other than the ones recorded"
+        )
+
     @classmethod
     def read(cls, readings: LazyFrame) -> Self | None:
         """
@@ -516,8 +563,33 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         written = frame.sort(frame.columns).write_ndjson()
 
         return cls(
+            columns = frozendict(
+                {
+                    name: sha256(
+                        (
+                            frame.select(frame[name].sort())
+                                 .write_ndjson()
+                                 .encode()
+                        )
+                    ).hexdigest()
+                    for name in frame.columns
+                }
+            ),
             digest  = sha256(written.encode()).hexdigest(),
+            rows    = frame.height,
             through = frame["time"].max()
+        )
+
+    def same(self, other: Self | None) -> bool:
+        """
+        Reads whether `other` pins the same readings up to the same instant,
+        comparing the digest of every reading and the instant alone, so a
+        pin recorded before columns were pinned matches one read now.
+        """
+        return (
+            other             is not None
+            and other.digest      == self.digest
+            and other.through     == self.through
         )
 
 

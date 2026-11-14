@@ -983,6 +983,13 @@ class UsgsLogin(Login):
         return key
 
 
+LOGINS: tuple[type[Login], ...] = (EarthdataLogin, AvisoLogin, UsgsLogin)
+"""
+Every login the fetches read, in the order `tidemark update` and `gha:roll`
+confirm them before any fetch.
+"""
+
+
 def reason(error: LoginAttemptFailure) -> str:
     """
     Reads what Earthdata answered when it rejected a login out of `error`,

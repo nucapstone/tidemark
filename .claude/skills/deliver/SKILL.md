@@ -195,7 +195,7 @@ The delivery then ends on a readiness report rather than on a merge, because the
 4. The approvals `.github/rulesets/main.json` requires, beside `reviewDecision`
 5. Each issue the closing issue's `blockedBy` lists, with its state, per `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies
 6. The issues `closingIssuesReferences` resolves to
-7. Whether the pull request is ready, which it is only once every check row passed on the head commit of line 1, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
+7. Whether the pull request is ready, which it is only once no open row in `.cache/decisions/pending.md` holds it, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`, and every check row passed on the head commit of line 1, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
 
 ```bash
 gh pr view <N> --repo nucapstone/tidemark \

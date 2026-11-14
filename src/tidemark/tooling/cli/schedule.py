@@ -27,16 +27,17 @@ def schedule(
         Parameter(
             help = (
                 "Computes the schedule from exactly the parts `parts.json` records "
-                "without writing it, prints one line for each table the rebuild "
-                "reads differently from the one the package ships, and exits 1 "
-                "where anything differs. Where the store lacks a recorded part or "
-                "holds it under another SHA-256, it prints a failure line naming "
-                "each such part and exits 1 before computing anything. Where the "
-                "release `parts.json` records for the schedule has published and "
-                "the record its tag holds names other parts, it prints a failure "
-                "line naming that release and exits 1 before computing anything, so "
-                "the check `mise run gha:attach` runs fails before the release "
-                "rolls rather than after it."
+                "without writing it, prints one line for each table the rebuild reads "
+                "differently from the one the package ships, beneath it how many rows "
+                "moved and the largest change in each value, the rows and the columns "
+                "only one side holds, and exits 1 where anything differs. Where the "
+                "store lacks a recorded part or holds it under another SHA-256, it "
+                "prints a failure line naming each such part and exits 1 before "
+                "computing anything. Where the release `parts.json` records for the "
+                "schedule has published and the record its tag holds names other "
+                "parts, it prints a failure line naming that release and exits 1 "
+                "before computing anything, so the check `mise run gha:attach` runs "
+                "fails before the release rolls rather than after it."
             )
         )
     ] = False,

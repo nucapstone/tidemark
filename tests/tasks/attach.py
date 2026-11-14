@@ -1,21 +1,23 @@
 """
 Pins the commands the attach task runs, covering each fetch a `Pack` names,
-run once and before the pack, the schedule's, the comparison's, and the
-findings' checks after the pack, the site the `🌊 Pages` workflow built from
-`main`'s head, each file of each tar it keeps on the draft read again after
-the pack, every other file of the tar it deletes from the draft before it
-uploads the files the pack holds that the draft lacks, and the checkout,
-the release, the fetch, the pack, each check, the missing site, or the
-publish between its two reads it stops on, with every command answered by
-`pytest-subprocess`, so no test reaches GitHub or a source. The commands a
-run sends are compared against a plain snapshot under `fixtures/attach/`, so
-a change to what the task sends GitHub reads as a diff.
+run once and before the pack, each check `Rebuild` names after the pack,
+the site the `🌊 Pages` workflow built from `main`'s head, each file of each
+tar it keeps on the draft read again after the pack, every other file of
+the tar it deletes from the draft before it uploads the files the pack holds
+that the draft lacks, and the checkout, the release, the fetch, the pack,
+each check, the missing site, or the publish between its two reads it stops
+on, with every command answered by `pytest-subprocess`, so no test reaches
+GitHub or a source. The commands a run sends are compared against a plain
+snapshot under `fixtures/attach/`, so a change to what the task sends GitHub
+reads as a diff.
 """
 
 from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
 from common.releases   import PIECED, packed, uploaded
 from common.tasks      import Drafter, HEAD, Header, TaskLoader, transcribed
+from datetime          import UTC, datetime
+from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
@@ -27,14 +29,18 @@ from syrupy.assertion import SnapshotAssertion
 from types            import ModuleType
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.releases import Pack
+from tidemark.sources.storage.releases import Pack, Rebuild
 from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., None]
-CHECKS        = (
-    "mise run data:schedule -- --check", "mise run data:compare -- --check",
-    "mise run data:measure -- --check"
+CHECKS        = tuple(record.check for record in Rebuild)
+STEPS         = [*Pack.fetches(), "mise run data:pack", *CHECKS]
+TODAY         = (
+    datetime.now(UTC)
+            .date()
+            .isoformat()
 )
+FINISHED = {"a": {"at": "2026-11-01T00:00:00Z"}}
 RELEASED = {
     "description" : "",
     "due_on"      : None,
@@ -97,7 +103,7 @@ def answered(
             )
 
         for command in [
-            *dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack),
+            *Pack.fetches(refresh=refresh),
             "mise run data:pack",
             *CHECKS
         ]:
@@ -237,7 +243,7 @@ def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
     [
         *(
             param(command, id=command.removeprefix("mise run "))
-            for command in dict.fromkeys(pack.fetch() for pack in Pack)
+            for command in Pack.fetches()
         ),
         param("mise run data:pack", id="pack"),
         *(param(check, id=check.split()[2]) for check in CHECKS)
@@ -253,21 +259,28 @@ def test_a_fetch_the_pack_or_a_check_failing_changes_no_file(
     Asserts that a fetch exiting nonzero stops the task naming it once every
     fetch has run, without packing, that a pack exiting nonzero stops it
     without a check, and that a check exiting nonzero stops it without the
-    check after it, each before a file of the draft is deleted or uploaded.
+    check after it, each before a file of the draft is deleted or uploaded,
+    and that a failing check of a record `Rebuild` names points the refusal
+    at `tidemark update`.
     """
     answered(attached={"coops.tar.zst": {}}, failing=failing)
 
-    with raises(SystemExit, match=f"^{failing} failed, so mise run gha:attach changed"):
+    with raises(
+        SystemExit,
+        match = f"^{failing} failed, so mise run gha:attach changed"
+    ) as refusal:
         attach.Attachment.read().apply()
 
     assert (
         not any(command[:2] == ["gh", "release"] for command in fp.calls),
         ["mise", "run", "data:pack"] in fp.calls,
-        *(split(check) in fp.calls for check in CHECKS)
+        *(split(check) in fp.calls for check in CHECKS),
+        "Run tidemark update" in str(refusal.value)
     ) == (
         True,
         failing in {"mise run data:pack", *CHECKS},
-        *(failing in CHECKS[ran:] for ran in range(len(CHECKS)))
+        *(failing in CHECKS[ran:] for ran in range(len(CHECKS))),
+        failing in CHECKS
     )
 
 
@@ -385,3 +398,199 @@ def test_attaching_under_refresh_asks_every_source_for_every_file_again(
         *CHECKS
     ]
 
+
+@mark.parametrize(
+    "failing, kept",
+    [
+        param(
+            Pack.fetches()[1],
+            [command for command in Pack.fetches() if command != Pack.fetches()[1]],
+            id = "fetch"
+        ),
+        param("mise run data:pack", Pack.fetches(), id="pack"),
+        *(
+            param(
+                check,
+                [*Pack.fetches(), "mise run data:pack", *CHECKS[:at]],
+                id = check.split()[2]
+            )
+            for at, check in enumerate(CHECKS)
+        )
+    ]
+)
+def test_a_rerun_after_a_failure_starts_at_the_step_that_failed(
+    answered : Answerer,
+    attach   : ModuleType,
+    capsys   : CaptureFixture[str],
+    failing  : str,
+    fp       : FakeProcess,
+    kept     : list[str]
+):
+    """
+    Asserts that a run after one that failed at a step, from the same
+    commit, keeps each step the first finished whose inputs are unchanged
+    and runs the rest, so a fetch failing reruns that fetch, the pack, and
+    every check while the other fetches are kept, and a failing pack or
+    check reruns from itself on.
+    """
+    steps = [*Pack.fetches(), "mise run data:pack", *CHECKS]
+    answered(failing=failing)
+
+    with raises(SystemExit):
+        attach.Attachment.read().apply()
+
+    answered()
+    capsys.readouterr()
+    before = len(fp.calls)
+    attach.Attachment.read().apply()
+    out = capsys.readouterr().out
+
+    assert (
+        [step for step in steps if split(step) in list(fp.calls)[before:]],
+        [step for step in steps if f"kept {step}, which finished from {HEAD}" in out]
+    ) == ([step for step in steps if step not in kept], kept)
+
+
+@mark.parametrize(
+    "recorded, read",
+    [
+        param(
+            {"commit": HEAD, "day": TODAY, "finished": FINISHED},
+            {"a"},
+            id = "same-commit"
+        ),
+        param(
+            {"commit": "0b1d2e3f", "day": TODAY, "finished": FINISHED},
+            set(),
+            id = "another-commit"
+        ),
+        param(
+            {"commit": HEAD, "day": "2026-11-01", "finished": FINISHED},
+            set(),
+            id = "earlier-day"
+        ),
+        param({"commit": HEAD, "finished": "torn"}, set(), id="another-shape")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_kept_step_counts_only_from_the_same_commit_on_the_same_day(
+    attach   : ModuleType,
+    read     : set[str],
+    recorded : dict
+):
+    """
+    Asserts that the steps kept from an earlier run count only where it ran
+    from the same commit on the same UTC day, and that a record of another
+    shape counts as none.
+    """
+    path = Store.cache("roll") / "steps.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(dumps(recorded), encoding="utf-8")
+
+    assert set(attach.Kept.read(HEAD).finished) == read
+
+
+@mark.parametrize(
+    "reads, current",
+    [
+        param([], True, id="reading-nothing"),
+        param(["fetch"], True, id="its-input-unchanged"),
+        param(["fetch", "other"], False, id="an-input-never-finished")
+    ]
+)
+def test_a_step_is_current_only_while_each_step_it_read_is_unchanged(
+    attach  : ModuleType,
+    current : bool,
+    reads   : list[str]
+):
+    """
+    Asserts that a step finished from the commit counts as current only
+    while every step it read is still recorded as finishing when it had, and
+    that a step that finished again since leaves it stale.
+    """
+    then  = datetime(2026, 11, 1, tzinfo=UTC)
+    later = datetime(2026, 11, 2, tzinfo=UTC)
+    kept  = attach.Kept(
+        commit   = HEAD,
+        finished = {
+            "fetch" : attach.Finished(at=then),
+            "pack"  : attach.Finished(at=later, read={read: then for read in reads})
+        }
+    )
+    rerun = kept.model_copy(
+        update = {"finished": kept.finished | {"fetch": attach.Finished(at=later)}}
+    )
+
+    assert (kept.current("pack", reads), rerun.current("pack", reads)) == (
+        current,
+        not reads and current
+    )
+
+
+@mark.parametrize(
+    "seeded, refresh, rerun",
+    [
+        param({}, False, [], id="all-current"),
+        param(
+            {"fetched": "2026-11-02T00:00:00Z"},
+            False,
+            ["mise run data:pack", *CHECKS],
+            id = "a-fetch-newer-than-the-pack-read"
+        ),
+        param({"day": "2026-11-01"}, False, STEPS, id="an-earlier-day"),
+        param(
+            {},
+            True,
+            [*Pack.fetches(refresh=True), "mise run data:pack", *CHECKS],
+            id = "refresh"
+        )
+    ]
+)
+def test_a_rerun_keeps_only_the_steps_whose_record_still_holds(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess,
+    refresh  : bool,
+    rerun    : list[str],
+    seeded   : dict
+):
+    """
+    Asserts that a run over a record holding every step finished keeps each
+    step, that a fetch finished later than the pack recorded reading it
+    runs the pack and every check again but no fetch, that a record from an
+    earlier UTC day runs every step, and that `--refresh` runs every step
+    whatever the record holds.
+    """
+    then = "2026-11-01T00:00:00Z"
+    path = Store.cache("roll") / "steps.json"
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_text(
+        dumps(
+            {
+                "commit"   : HEAD,
+                "day"      : seeded.get("day", TODAY),
+                "finished" : {
+                    command: {
+                        "at"   : seeded.get("fetched", then)
+                        if command == Pack.fetches()[1]
+                        else then,
+                        "read" : dict.fromkeys(
+                            Pack.fetches()
+                            if command == "mise run data:pack"
+                            else ["mise run data:pack"] if command in CHECKS else [],
+                            then
+                        )
+                    }
+                    for command in STEPS
+                }
+            }
+        ),
+        encoding = "utf-8"
+    )
+    answered(refresh=refresh)
+
+    attach.Attachment.read(refresh=refresh).apply()
+
+    assert [
+        " ".join(command) for command in fp.calls if command[:2] == ["mise", "run"]
+    ] == rerun

@@ -12,6 +12,7 @@ from polars        import DataFrame, Expr, col, when
 from pytest        import MonkeyPatch, mark, param
 from types         import SimpleNamespace
 
+from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
@@ -83,8 +84,13 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
     alone.
     """
     bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
-    handed  = []
-    table   = SimpleNamespace(
+    motion  = MidasTable(
+        velocities = frozendict(
+            BRU6 = Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001)
+        )
+    )
+    handed = []
+    table  = SimpleNamespace(
         fetches  = ["expert"],
         narrowed = lambda names: ("samples", names),
         update   = lambda cores: None
@@ -103,6 +109,7 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
         SimpleNamespace(
             among   = lambda command, fetch: [f"{command} track"],
             compare = {"l2/expert": None},
+            gnss    = lambda command: motion if command == "compare" else MidasTable(),
             names   = lambda command, fetches: {f"{command} {fetches[0]}"},
             series  = lambda command: [bounded] if command == "compare" else []
         )
@@ -111,6 +118,7 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
     assert handed == [
         {
             "samples" : ("samples", {"compare expert"}),
+            "gnss"    : Snapshot.of(motion),
             "series"  : [Snapshot.of(bounded)],
             "tracks"  : ("tracks", ["compare track"])
         }
@@ -122,8 +130,9 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 ):
     """
     Asserts that a rebuild holding one gauge fewer reads as one line naming
-    the residuals table, and that the shipped comparison drifts neither from
-    itself nor from a rebuild holding its rows in reverse order.
+    the residuals table, above a line counting the row the package alone
+    holds, and that the shipped comparison drifts neither from itself nor
+    from a rebuild holding its rows in reverse order.
     """
     live = comparison.model_copy(update={"residuals": comparison.residuals.slice(1)})
     reordered = comparison.model_copy(
@@ -132,7 +141,7 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 
     assert comparison.drift(comparison) == []
     assert comparison.drift(reordered) == []
-    assert [line.split()[0] for line in comparison.drift(live)] == ["residuals"]
+    assert [line.split()[0] for line in comparison.drift(live)] == ["residuals", "1"]
 
 
 def test_camp_ellis_is_the_one_uncertain_anchor(comparison: Comparison):

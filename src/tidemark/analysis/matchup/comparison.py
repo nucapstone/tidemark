@@ -290,6 +290,7 @@ class Comparison(Tables):
                 )
 
             overrides["series"] = list(map(Snapshot.of, recorded.series("compare")))
+            overrides["gnss"]   = Snapshot.of(recorded.gnss("compare"))
 
         return super().computed(graph, overrides)
 

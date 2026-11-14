@@ -63,6 +63,8 @@ surface heights against the water levels Maine's tide gauges record.
 │              gauge, when each cycle began, where each gauge sits across      │
 │              every pass that runs within 60 km of it, the ground track of    │
 │              each of those passes, and every look due at each gauge.         │
+│ update       Updates the data and the tables the package ships, running each │
+│              step below once the one before it succeeds.                     │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

@@ -34,6 +34,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:measure` | `data:measure` | *Rebuild how far SWOT departs from each gauge, the tables the package ships, from the samples and series under `data/`* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
+| `mise run data:update` | `data:update` | *Fetch every source, rebuild each shipped table that differs, and offer the roll once nothing changed* |
 
 <!-- /tidemark-tasks-data -->
 

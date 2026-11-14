@@ -210,6 +210,7 @@ class Findings(Tables):
                 recorded.names("measure", table.fetches)
             )
             overrides["series"] = list(map(Snapshot.of, recorded.series("measure")))
+            overrides["gnss"]   = Snapshot.of(recorded.gnss("measure"))
 
         return super().computed(graph, overrides)
 
