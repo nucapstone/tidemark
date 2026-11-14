@@ -132,12 +132,7 @@ describe('the filter over where each gauge sits', () => {
     document.documentElement.style.setProperty('--tm-tracking-0.1', '3em')
     const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
-    // The measure keeps its canvas and every width it takes while its module stands, so the filter loads afresh.
-    vi.resetModules()
-    const [reached, lanes] = await Promise.all([
-      import('../../../../theme/components/findings/reached.tsx'), import('../../../../theme/components/findings/lanes.tsx')
-    ])
-    const page  = await mounted(reached.LanesFilter, lanes.PassLanes)
+    const page  = await mounted()
     const sized = (): [number, number, number] => {
       const named = page.get<HTMLElement>('[data-filter=key] .grid')
       const [title, detail] = named.findAll('span').map(one => one.text().length)
