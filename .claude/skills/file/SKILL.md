@@ -1,6 +1,6 @@
 ---
 name: file
-description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the weekly bump issue, or edit an issue's body.
+description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal for a new issue, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the weekly bump issue, or edit an issue's body.
 argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, a folder of specs such as docs/unfiled/, bump for the weekly bump issue, or an issue number such as 12>
 ---
 
@@ -13,7 +13,7 @@ The draft is published prose and takes the full conventions at `.claude/rules/wr
 ## Hard Rules
 
 1. No new issue reaches GitHub before the approval modal in Step 2 returns its lead option, because creating an issue, with its title and its blocking edges, modifies GitHub per `CLAUDE.md` → Agent Authorization, and no mode of any skill lifts that approval. That one answer approves every create, title, label, and blocking edge the run's drafts declare, so Steps 3 through 5 run straight after it with no further ask. An issue number takes no modal, since `CLAUDE.md` → Agent Authorization lets a lone `gh issue edit` replace the body, the title, or the blocking edges of an issue the user authored, and change its labels, once Step 1's checks pass.
-2. A teammate's issue stands as filed, so a number naming an issue opened by anyone other than the login `gh api user --jq .login` prints is refused before anything else runs.
+2. A teammate's issue stands as filed, so a number naming an issue that the login `gh api user --jq .login` prints neither opened nor is assigned to is refused before anything else runs.
 3. The body travels as a file through `--body-file` and never inside a tool parameter, because a spec's `### Requirements` heading is a line opening on `#` after a newline, which `CLAUDE.md` → Hard Rules forbids in any tool parameter.
 4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per invocation, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
 
@@ -34,11 +34,11 @@ For `bump`, write the draft from the one open milestone, which stops unless exac
 scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title | split(".") | . + ["0"] | .[:3] | join(".") else error("not one open milestone") end') && ! gh release view "$version" --repo nucapstone/tidemark > /dev/null 2>&1 && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
 ```
 
-For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
+For a number, confirm the issue's author and assignees against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
 
 ```bash
 gh api user --jq .login
-gh issue view <N> --repo nucapstone/tidemark --json author,state --jq '"\(.author.login) \(.state)"'
+gh issue view <N> --repo nucapstone/tidemark --json author,assignees,state --jq '"\(.author.login) [\([.assignees[].login] | join(","))] \(.state)"'
 ```
 
 Then write the draft with one query, which quotes the title as JSON so a title opening on a backtick still reads as YAML:
