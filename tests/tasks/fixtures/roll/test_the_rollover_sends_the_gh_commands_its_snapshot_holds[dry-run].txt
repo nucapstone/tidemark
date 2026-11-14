@@ -4,6 +4,6 @@ gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
 gh api 'repos/{owner}/{repo}/issues?milestone=4&state=closed' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
-git status --porcelain
-git rev-parse HEAD
-gh api 'repos/{owner}/{repo}/commits/4f2a9c0d/check-runs' --paginate --slurp
+gh run list --commit 4f2a9c0d --json conclusion,status,workflowName
+git fetch --quiet origin main
+git rev-parse origin/main

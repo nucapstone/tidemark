@@ -1,63 +1,49 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE confirm     = "Attach the data, publish, and roll the open work over?"
-# MISE description = "Attach the data, publish the release, and roll the open work over"
+# MISE confirm     = "Publish the release main pins and roll the open work over?"
+# MISE description = "Publish the release main pins and roll the open work over"
 """
-Publishes the week's release and rolls the milestones over on release day,
-as the `gha:roll` task, on the repository `gh` resolves, and reads the
-milestones of the one `[project.urls]` names. `Rollover` reads, through
-`Shipment`, the open `Milestone` of the lowest version as the released
-one and the draft carrying its version, beside the next milestone where an
-earlier run already opened it, every open `Item` outside that milestone,
-and a `Description` for each milestone it changes, drafted from the released
-milestone's merged pull requests and the open issues as `Tidings` writes
-them under `.cache/roll/` wherever no file is given and shown with the
-plan for approval. Before any fetch, `Preflight` checks the logins, a clean
-checkout at the commit `main` heads with its check suite passed, and the
-memory of the heaviest check, and refuses with the command that settles
-each. Where the draft is unpublished, it records the commit `main` heads,
-runs `gha:attach` to put the week's data on the draft, under `--refresh`
-where it is given, and publishes the draft only once it carries exactly the
-files of each tar `data/packs/` holds, beside the site whole, and `main`
-still heads that commit. It then opens the next minor release's milestone
-or the one `--next` names, moves every open issue and pull request into it,
-and closes the released one, skipping each step an earlier run already took.
-Every run also starts `🌊 Pages` on `main` for the published release.
+Publishes the release and rolls the milestones over, as the `gha:roll`
+task, on the repository `gh` resolves, and reads the milestones of the
+one `[project.urls]` names. `Rollover` reads, through `Shipment`, the open
+`Milestone` of the lowest version as the released one and the draft carrying
+its version, beside the next milestone where an earlier run already opened
+it, every open `Item` outside that milestone, and a `Description` for each
+milestone it changes, drafted from the released milestone's merged pull
+requests and the open issues as `Tidings` writes them under `.cache/roll/`
+wherever no file is given and shown with the plan for approval. It
+fetches, packs, and rebuilds nothing. Where the draft is unpublished,
+`Preflight` checks that the commit `main` heads pins the release's files
+in `packs.json`, that `.cache/releases/` keeps each one the draft lacks,
+and that no run `Runs` waits on failed there. The rollover then waits up to
+an hour for those runs, runs `gha:attach` to put the pinned files and the
+site on the draft, and publishes the draft at that commit once it carries
+every one and `main` still heads it. It then opens the next minor release's
+milestone or the one `--next` names, moves every open issue and pull request
+into it, and closes the released one, skipping each step an earlier run
+already took. Every run also starts `🌊 Pages` on `main` for the published
+release.
 """
 
 from cyclopts          import App, Parameter
-from datetime          import date, datetime
-from itertools         import chain
+from datetime          import date, datetime, timedelta
 from operator          import attrgetter
-from os                import sysconf
 from packaging.version import Version
 from pathlib           import Path
-from pydantic          import BaseModel
+from pydantic          import BaseModel, Field
 from re                import Pattern, compile
-from rich.console      import Console
 from shlex             import join
 from subprocess        import check_output, run
 from sys               import stderr
 from task_io           import GhCall, ListedRelease
+from tenacity          import Retrying, retry_if_result, stop_after_delay, wait_fixed
 from textwrap          import indent
 from typing            import Annotated, ClassVar, Self
 from yaml              import safe_load
 
 from drafts.lint import Body
-from tidemark.sources.credentials.exceptions import Refused
-from tidemark.sources.credentials.logins     import LOGINS, Login
-from tidemark.sources.storage.releases       import Asset, Compared, Milestone, Pack, Rebuild, Release
-from tidemark.sources.storage.store          import Fingerprint, Store
+from tidemark.sources.storage.releases import Asset, Milestone, Packs, Release
+from tidemark.sources.storage.store    import Store
 
-type Refreshing = Annotated[
-    bool,
-    Parameter(
-        help = "Ask every source for every file again before packing, through the "
-        "`--refresh` each fetch takes, so a revision the fetches' own checks miss "
-        "reaches the release, and run every step of the data step again, where a "
-        "rerun from the same commit on the same UTC day otherwise keeps each step "
-        "that finished."
-    )
-]
 app = App(
     default_parameter = Parameter(negative=()),
     name              = "gha:roll",
@@ -68,8 +54,8 @@ app = App(
 class Condition(BaseModel, extra="forbid", frozen=True):
     """
     One condition a later step of the rollover needs, as `Preflight` checks
-    it before any fetch, with what the check found and, where the condition
-    does not hold, the command that settles it.
+    it before the rollover waits on anything, with what the check found and,
+    where the condition does not hold, the command that settles it.
     """
 
     found  : str
@@ -164,11 +150,40 @@ class Merge(BaseModel, extra="ignore", frozen=True):
     merged_at: datetime | None = None
 
 
+class Run(BaseModel, extra="ignore", frozen=True):
+    """
+    One run of a workflow on a commit, as `gh run list` lists it, beside how
+    it ended once it finished.
+    """
+
+    conclusion : str
+    status     : str
+    workflow   : str = Field(alias="workflowName")
+
+    @property
+    def failed(self) -> bool:
+        """
+        Reads whether the run finished other than passing, skipped, or
+        neutral.
+        """
+        return (
+            self.finished and self.conclusion not in {"neutral", "skipped", "success"}
+        )
+
+    @property
+    def finished(self) -> bool:
+        """
+        Reads whether the run has finished, its `status` reading
+        `completed`.
+        """
+        return self.status == "completed"
+
+
 class Shipment(BaseModel, extra="forbid", frozen=True):
     """
     Every open milestone, the one of the lowest version among them, which
-    the week's release ships, and the draft of that release until it is
-    published, as `gha:roll` and `gha:attach` both read them.
+    the release ships, and the draft of that release until it is published,
+    as `gha:roll` and `gha:attach` both read them.
     """
 
     draft      : ListedRelease | None
@@ -189,55 +204,28 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
             )
         }
 
-    @property
-    def compared(self) -> dict[Pack, Compared]:
+    def differing(self, packs: Packs) -> list[str]:
         """
-        Compares the files of each tar a `Pack` names that the draft carries
-        with the files `data/packs/` holds for it, as `Pack.compared`
-        reads them. Each file there is hashed on a pool of threads, as
-        `Fingerprint.read` hashes.
-        """
-        packs   = Store().packs
-        digests = Fingerprint.read(packs, packs.glob("*")).digests
-
-        return {pack: pack.compared(self.carried, digests) for pack in Pack}
-
-    @property
-    def differing(self) -> list[str]:
-        """
-        Names each file the draft and `data/packs/` hold otherwise,
-        tar by tar, as `Compared.differing` names them, the notice,
-        `Release.notice`, where the draft carries another, and the site's
-        file, `Release.site`, where the draft does not carry it whole.
+        Names each file of a tar the draft carries that `packs` does not
+        pin, as `Packs.stale` names them, each file `packs` pins that the
+        draft lacks whole under its digest, as `Packs.differing` names them,
+        and the site's file, `Release.site`, where the draft does not carry
+        it whole.
         """
         site = self.carried.get(Release.site)
 
         return [
-            *chain.from_iterable(each.differing for each in self.compared.values()),
-            *([] if self.noticed else [Release.notice]),
+            *packs.stale(self.carried),
+            *packs.differing(self.carried),
             *([] if site and site.whole else [Release.site])
         ]
-
-    @property
-    def noticed(self) -> bool:
-        """
-        Reads whether the draft carries the notice `data/packs/` holds,
-        whole and under its digest.
-        """
-        carried = self.carried.get(Release.notice)
-        written = Store().packs / Release.notice
-
-        return (
-            carried is not None
-            and written.exists()
-            and carried.holds(Fingerprint.digest(written))
-        )
 
     @staticmethod
     def head() -> str:
         """
-        Fetches `main` from `origin` and reads the commit it heads, which
-        the week's data are packed from and the release's tag is written at.
+        Fetches `main` from `origin` and reads the commit it heads, whose
+        `packs.json` names the files the release carries and which the
+        release's tag is written at.
         """
         run(["git", "fetch", "--quiet", "origin", "main"], check=True)
 
@@ -315,17 +303,10 @@ class Item(BaseModel, extra="ignore", frozen=True):
 
 class Preflight(BaseModel, extra="forbid", frozen=True):
     """
-    The conditions the rollover's later steps need, checked within seconds
-    before any fetch, meaning the logins the fetches read, a checkout at the
-    commit `main` heads holding nothing uncommitted with every check run on
-    that commit passed, and the memory the heaviest check holds.
-    """
-
-    heaviest: ClassVar[int] = 12_894 * 2**20
-    """
-    The bytes `mise run data:measure -- --check` held at its peak, the most
-    any step of the data step holds, as its resident set measured on a full
-    store.
+    The conditions the rollover's later steps need, checked within
+    seconds before it waits on anything, meaning a `packs.json` at the
+    commit `main` heads, each file it pins that the draft lacks kept in
+    `.cache/releases/`, and no run on that commit `Runs` waits on failed.
     """
 
     conditions: tuple[Condition, ...] = ()
@@ -338,132 +319,235 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         return [condition for condition in self.conditions if not condition.held]
 
     @staticmethod
-    def checkout(head: str) -> list[Condition]:
+    def kept(head: str, shipment: Shipment) -> Condition:
         """
-        Checks that the checkout holds nothing uncommitted and its `HEAD` is
-        `head`, the commit `main` heads.
+        Checks that `head` holds a `packs.json` and that `.cache/releases/`
+        keeps each file it pins that the draft `shipment` reads lacks, as
+        `Packs.missing` reads them.
         """
-        uncommitted = check_output(["git", "status", "--porcelain"], text=True)
-        at          = check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-
-        return [
-            Condition(
-                found = (
-                    "the checkout holds uncommitted changes"
-                    if uncommitted
-                    else "the checkout holds nothing uncommitted"
-                ),
-                held   = not uncommitted,
-                remedy = "Commit or set aside each change git status names."
-            ),
-            Condition(
-                found  = f"the checkout is at {at}, where main heads {head}",
-                held   = at == head,
-                remedy = "Run git switch --detach origin/main."
-            )
-        ]
-
-    @staticmethod
-    def login(kind: type[Login]) -> Condition:
-        """
-        Checks the login `kind` names as `Login.reported` reads it, without
-        prompting and printing nothing, as `tidemark update` confirms it.
-        """
-        quiet = Console(quiet=True)
-
-        try:
-            found = kind(console=quiet, error_console=quiet).reported()
-        except Refused as refusal:
+        if (packs := Packs.at(head)) is None:
             return Condition(
-                found  = str(refusal).removesuffix("."),
+                found  = f"{head} pins no release files in packs.json",
                 held   = False,
-                remedy = refusal.remedy
+                remedy = "Run mise run data:pack, then merge the packs.json it writes."
             )
 
-        return Condition(found=found, held=True, remedy="")
-
-    @classmethod
-    def memory(cls) -> Condition:
-        """
-        Checks that the machine holds at least the memory `heaviest` names,
-        as the size of its physical memory.
-        """
-        held = sysconf("SC_PAGE_SIZE") * sysconf("SC_PHYS_PAGES")
+        differing = packs.differing(shipment.carried)
+        missing   = packs.missing(differing)
 
         return Condition(
             found = (
-                f"the machine holds {held // 2**20:,} MiB of memory, where "
-                f"{Rebuild.MEASURE.check} holds {cls.heaviest // 2**20:,} MiB"
+                f".cache/releases/ lacks {', '.join(missing)}, which packs.json on "
+                f"{head} pins"
+                if missing
+                else f"{len(differing)} of the {len(packs.assets)} files packs.json on "
+                f"{head} pins differ on the draft, each kept in .cache/releases/"
             ),
-            held   = held >= cls.heaviest,
-            remedy = "Run the rollover on a machine holding more memory."
+            held   = not missing,
+            remedy = (
+                "Run mise run data:pack from a checkout of that commit on the machine "
+                "holding the data it was packed from."
+            )
         )
 
     @classmethod
-    def read(cls, head: str | None) -> Self:
+    def read(cls, head: str | None, shipment: Shipment) -> Self:
         """
-        Checks every condition where `head` names the commit the data step
-        packs from, and none where it is `None`, as for a release already
-        published.
+        Checks every condition where `head` names the commit the release is
+        published at, against the draft `shipment` reads, and none where it
+        is `None`, as for a release already published.
         """
         return cls(
             conditions = (
-                (
-                    *map(cls.login, LOGINS),
-                    *cls.checkout(head),
-                    cls.suite(head),
-                    cls.memory()
-                )
+                (cls.kept(head, shipment), Runs.read(head).condition)
                 if head
                 else ()
             )
         )
 
-    @staticmethod
-    def suite(head: str) -> Condition:
+
+class Runs(BaseModel, extra="forbid", frozen=True):
+    """
+    The newest run of each workflow a release waits on, on `head`, beside
+    the commit `main` heads when they were read.
+    """
+
+    ci: ClassVar[str] = "🌊 CI"
+    """
+    The workflow running the checks, which starts on no push to `main`, so
+    the rollover starts it there where it has not run on `head`.
+    """
+
+    patience: ClassVar[timedelta] = timedelta(hours=1)
+    """
+    How long the rollover waits for every run to finish.
+    """
+
+    pause: ClassVar[timedelta] = timedelta(seconds=30)
+    """
+    How long the rollover waits between two reads of the runs.
+    """
+
+    watched: ClassVar[tuple[str, ...]] = (ci, "🌊 Draft", "🌊 Pages")
+    """
+    The workflows whose runs on `head` the release waits on.
+    """
+
+    head : str
+    main : str
+    runs : dict[str, Run]
+
+    @property
+    def blocking(self) -> list[str]:
         """
-        Checks that every check run on `head` finished passing, skipped, or
-        neutral, and that any ran at all.
+        Names what keeps the release from being published at `head`, each
+        workflow whose newest run there failed, each still pending once the
+        rollover stops waiting, and `main` moving to another commit.
         """
-        runs = [
-            each
-            for page in GhCall.listing(f"commits/{head}/check-runs").read()
-            for each in page["check_runs"]
+        return [
+            *(
+                [f"{', '.join(self.failed)} failed on {self.head}"]
+                if self.failed
+                else []
+            ),
+            *(
+                [
+                    f"{', '.join(self.pending)} had not finished on {self.head} "
+                    f"within {self.patience}"
+                ]
+                if self.settling
+                else []
+            ),
+            *([f"main moved from {self.head} to {self.main}"] if self.moved else [])
         ]
-        unpassed = sorted(
-            {
-                each["name"]
-                for each in runs
-                if each["conclusion"] not in {"neutral", "skipped", "success"}
+
+    @property
+    def condition(self) -> Condition:
+        """
+        Checks that no run on `head` failed, naming how each stands.
+        """
+        return Condition(
+            found  = f"the runs on {self.head}: {self.shown}",
+            held   = not self.failed,
+            remedy = "Run gh run rerun on each that failed, or merge a fix to main."
+        )
+
+    @property
+    def failed(self) -> list[str]:
+        """
+        Names each workflow whose newest run on `head` failed.
+        """
+        return [name for name, each in self.runs.items() if each.failed]
+
+    @property
+    def moved(self) -> bool:
+        """
+        Reads whether `main` heads another commit than `head`.
+        """
+        return self.main != self.head
+
+    @property
+    def pending(self) -> list[str]:
+        """
+        Names each workflow `watched` names that has not run on `head` or
+        whose newest run there has not finished.
+        """
+        return [
+            name
+            for name in self.watched
+            if name not in self.runs or not self.runs[name].finished
+        ]
+
+    @property
+    def settling(self) -> bool:
+        """
+        Reads whether a run `watched` names is pending while none has failed
+        and `main` still heads `head`, which the rollover waits on.
+        """
+        return bool(self.pending) and not (self.failed or self.moved)
+
+    @property
+    def shown(self) -> str:
+        """
+        Writes how the newest run of each workflow `watched` names stands,
+        such as `🌊 CI passed, 🌊 Draft in progress, 🌊 Pages not run`.
+        """
+        return ", ".join(
+            f"{name} "
+            + (
+                "not run" if (each := self.runs.get(name)) is None
+                else "failed" if each.failed
+                else "passed" if each.finished
+                else "in progress"
+            )
+            for name in self.watched
+        )
+
+    @classmethod
+    def read(cls, head: str) -> Self:
+        """
+        Reads the newest run of each workflow `watched` names on `head`,
+        through `gh run list`, which lists the newest first, beside the
+        commit `main` heads now.
+        """
+        listed = GhCall.of(
+            "run",
+            "list",
+            "--commit",
+            head,
+            "--json",
+            "conclusion,status,workflowName"
+        ).read()
+
+        return cls(
+            head = head,
+            main = Shipment.head(),
+            runs = {
+                each.workflow: each
+                for each in map(Run.model_validate, reversed(listed))
+                if each.workflow in cls.watched
             }
         )
 
-        return Condition(
-            found = (
-                f"the check suite on {head} has not passed: {', '.join(unpassed)}"
-                if unpassed
-                else f"the check suite on {head} passed"
-                if runs
-                else f"no check ran on {head}"
+    def waited(self) -> Self:
+        """
+        Reads the runs again every `pause` while one `watched` names is
+        pending, none has failed, and `main` heads `head`, for at most
+        `patience`, printing which it waits on before each pause, having
+        started `ci` on `main` first where it has not run on `head`.
+
+        Returns:
+            The runs as last read, which are these where none was pending
+            or `main` had moved.
+        """
+        if not self.settling:
+            return self
+
+        if self.ci not in self.runs:
+            GhCall.of("workflow", "run", "ci.yml", "--ref", "main").call()
+            print(f"started {self.ci} on main", flush=True)
+
+        return Retrying(
+            before_sleep = lambda state: print(
+                f"waiting on {', '.join(state.outcome.result().pending)}",
+                flush = True
             ),
-            held   = bool(runs) and not unpassed,
-            remedy = (
-                f"Run gh run list --commit {head}, then wait for each run it lists "
-                "or rerun it with gh run rerun."
-            )
-        )
+            retry                = retry_if_result(attrgetter("settling")),
+            retry_error_callback = lambda state: state.outcome.result(),
+            stop                 = stop_after_delay(self.patience),
+            wait                 = wait_fixed(self.pause)
+        )(self.read, self.head)
 
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
     The released milestone, the draft of its release until it is published,
-    the title of the next milestone, that milestone where an earlier run
-    opened it, the date it takes, every open issue and pull request outside
-    it, the description the milestone that opens and the one that closes
-    each take, and whether the data step asks every source for every file
-    again, beside the commit `main` headed when the run checked `preflight`,
-    the conditions its later steps need, and each description this run
-    drafted.
+    the title of the next milestone, that milestone where an earlier
+    run opened it, the date it takes, every open issue and pull request
+    outside it, the description the milestone that opens and the one that
+    closes each take, beside the commit `main` headed when the run checked
+    `preflight`, the conditions its later steps need, and each description
+    this run drafted.
     """
 
     closing   : Description
@@ -477,7 +561,6 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     drafted   : tuple[Path, ...] = ()
     head      : str | None       = None
     preflight : Preflight        = Preflight()
-    refresh   : bool             = False
 
     @property
     def plan(self) -> str:
@@ -510,9 +593,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def publishing(self) -> str:
         """
-        Writes the step publishing the release, after `gha:attach` puts the
-        week's data on it, or that the release is published already, beside
-        the deploy that follows either.
+        Writes the step publishing the release at `head`, after the runs
+        on it finish and `gha:attach` puts the pinned files and the site on
+        it, or that the release is published already, beside the deploy that
+        follows either.
         """
         version = self.released.version
 
@@ -520,24 +604,16 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             return f"{version} is published, deploy the site again"
 
         return (
-            f"put the week's data on {version} through "
-            f"{join(['gha:attach', *self.refreshing])}, publish it, and deploy "
-            "the site again"
+            f"wait for {', '.join(Runs.watched)} on {self.head}, put the files "
+            f"packs.json pins and the site on {version} through gha:attach, publish "
+            f"it at {self.head}, and deploy the site again"
         )
-
-    @property
-    def refreshing(self) -> list[str]:
-        """
-        Writes `--refresh` where the rollover sets `refresh`, and nothing
-        otherwise.
-        """
-        return ["--refresh"] if self.refresh else []
 
     @property
     def rerun(self) -> str:
         """
         Writes the command that runs the rollover again with the files, the
-        due date, the next milestone, and the refresh this run read.
+        due date, and the next milestone this run read.
         """
         return join(
             [
@@ -545,18 +621,17 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 f"--closing={self.closing.path}",
                 f"--opening={self.opening.path}",
                 f"--due={self.due}",
-                f"--next={self.successor}",
-                *self.refreshing
+                f"--next={self.successor}"
             ]
         )
 
     def apply(self):
         """
-        Publishes the draft with the week's data on it, as `publish` sets
-        out, runs `🌊 Pages` on `main` for that release on every run,
-        opens the next milestone where no earlier run did, moves every open
-        issue and pull request outside it into it by number, and closes the
-        released milestone.
+        Publishes the draft with the files `packs.json` pins on it, as
+        `publish` sets out, runs `🌊 Pages` on `main` for that release on
+        every run, opens the next milestone where no earlier run did, moves
+        every open issue and pull request outside it into it by number, and
+        closes the released milestone.
         """
         if self.draft is not None:
             self.publish()
@@ -618,26 +693,30 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
     def publish(self):
         """
-        Runs `gha:attach` to put the week's data on the draft from `head`,
-        the commit `main` headed when `preflight` was checked, under
-        `--refresh` where the rollover sets `refresh`, reads the draft
-        again, and publishes it once it carries, for every tar a `Pack`
-        names, exactly the files `data/packs/` holds, each uploaded
-        with the digest of the file there, beside the site whole, as
-        `Shipment.differing` reads them, and `main` still heads `head`,
-        which the tag is then written at.
+        Waits for the runs on `head`, the commit `main` headed when
+        `preflight` was checked, as `Runs.waited` waits, runs `gha:attach`
+        to put the files the `packs.json` there pins and the site on
+        the draft, reads the draft again, and publishes it at `head` in
+        one step once it carries every pinned file under its digest and
+        the site whole, with no file of a tar the record leaves out, as
+        `Shipment.differing` reads them, and `main` still heads `head`.
 
         Raises:
-            SystemExit: Where `gha:attach` fails, the release is published
-                        meanwhile, the draft and `data/packs/` then hold
-                        any file otherwise, naming each, or `main` has
-                        moved since the commit recorded, before the draft is
-                        published, naming the command to run again.
+            SystemExit: Where a run on `head` failed or had not finished
+                        within `Runs.patience`, `main` moved, `gha:attach`
+                        fails, the release is published meanwhile, or the
+                        draft then differs, naming each file, before the
+                        draft is published, naming the command to run again.
         """
         version = self.released.version
-        packed  = self.head
 
-        if run(["mise", "run", "--yes", "gha:attach", *self.refreshing]).returncode:
+        if blocking := Runs.read(self.head).waited().blocking:
+            raise SystemExit(
+                f"{' and '.join(blocking)}, so mise run gha:roll published nothing. "
+                f"Run {self.rerun} again once main's head passes."
+            )
+
+        if run(["mise", "run", "--yes", "gha:attach"]).returncode:
             raise SystemExit(
                 f"mise run gha:attach failed, so mise run gha:roll published "
                 f"nothing. Run {self.rerun} again once it passes."
@@ -645,22 +724,25 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         if (shipment := Shipment.read("gha:roll")).draft is None:
             raise SystemExit(
-                f"{version} was published while the data were packed, so mise run "
+                f"{version} was published while the files went up, so mise run "
                 f"gha:roll published nothing. Run {self.rerun} again to roll the "
                 "milestones over."
             )
 
-        differing = shipment.differing
-        head      = Shipment.head()
+        differing = shipment.differing(Packs.at(self.head))
+        main      = Shipment.head()
         reasons   = [
             *(
-                [f"{version} and data/packs/ differ in {', '.join(differing)}"]
+                [
+                    f"{version} and packs.json on {self.head} differ in "
+                    f"{', '.join(differing)}"
+                ]
                 if differing
                 else []
             ),
             *(
-                [f"main moved from {packed} to {head} after the data were packed"]
-                if head != packed
+                [f"main moved from {self.head} to {main} while the files went up"]
+                if main != self.head
                 else []
             )
         ]
@@ -668,10 +750,20 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         if reasons:
             raise SystemExit(
                 f"{' and '.join(reasons)}, so mise run gha:roll published nothing. "
-                f"Run {self.rerun} again from a checkout of main's head."
+                f"Run {self.rerun} again."
             )
 
-        GhCall.of("release", "edit", version, "--draft=false").call()
+        (
+            GhCall.of(
+                "release",
+                "edit",
+                version,
+                "--draft=false",
+                "--target",
+                self.head
+            )
+                  .call()
+        )
 
     @classmethod
     def read(
@@ -680,19 +772,17 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         closing   : Path | None,
         due       : date | None,
         opening   : Path | None,
-        successor : Version | None,
-        refresh   : bool = False
+        successor : Version | None
     ) -> Self:
         """
         Reads, through `Shipment`, the open milestone of the lowest version
         as the released one and the draft of its release, the next milestone
         where it is open, and every open issue and pull request outside
-        it, beside the two descriptions and `refresh`, which the data step
-        passes to `gha:attach`, then checks `Preflight`, under the commit
-        `main` heads where the draft is unpublished. The next milestone is
-        the one `successor` names where it is given, its title leaving out a
-        patch of zero, so `1.0.0` names `1.0`, and the next minor release's
-        otherwise.
+        it, beside the two descriptions, then checks `Preflight` under
+        the commit `main` heads, where the draft is unpublished. The next
+        milestone is the one `successor` names where it is given, its title
+        leaving out a patch of zero, so `1.0.0` names `1.0`, and the next
+        minor release's otherwise.
 
         Each description is read from the file `closing` or `opening` names,
         or from `closing.md` or `opening.md` in the folder `.cache/roll/`
@@ -778,8 +868,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             items     = [item.number for item in items if not item.within(opened)],
             opened    = opened,
             opening   = opens,
-            preflight = Preflight.read(head),
-            refresh   = refresh,
+            preflight = Preflight.read(head, shipment),
             released  = released,
             successor = title
         )
@@ -874,7 +963,6 @@ def main(
             "drafted into this file where it does not exist."
         )
     ] = None,
-    refresh   : Refreshing = False,
     successor : Annotated[
         Version | None,
         Parameter(
@@ -889,9 +977,9 @@ def main(
     ] = None
 ):
     """
-    Prints each condition the rollover checks before any fetch and each
-    change it sends, then sends them unless `--dry-run` is given, a
-    condition does not hold, or the run drafted a description, which then
+    Prints each condition the rollover checks before it waits on anything
+    and each change it sends, then sends them unless `--dry-run` is given,
+    a condition does not hold, or the run drafted a description, which then
     waits for approval of the plan.
 
     Raises:
@@ -904,7 +992,6 @@ def main(
         closing   = closing,
         due       = due,
         opening   = opening,
-        refresh   = refresh,
         successor = successor
     )
     # A pipe holds the plan back past the commands the run starts unless it is flushed.
@@ -915,7 +1002,7 @@ def main(
     if rollover.preflight.refused:
         raise SystemExit(
             "Each refused line above names a condition the rollover needs, so mise "
-            "run gha:roll fetched and sent nothing."
+            "run gha:roll sent nothing."
             + (
                 f" It drafted {drafted}, shown above, to review before running again."
                 if drafted
