@@ -39,7 +39,7 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 7. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
 8. Runs `🌊 Pages` on `main` on every run, with the published release as its `published` input, which deploys the site again so each stamp naming that release links its tag page
 9. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
-10. Moves every open issue and pull request into it by number
+10. Moves every open issue and pull request into it by number, those still in the released milestone among them, each named on the plan's move line
 11. Closes the released milestone, which does not close on its own even at 100% completion
 
 It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the deploy and the milestones. The deploy runs again on each run, so one whose dispatch failed reaches the site on the next.
@@ -54,10 +54,9 @@ The roll checks, within seconds and before any fetch, each condition a later ste
 | A checkout holding nothing uncommitted | *Commit or set aside each change `git status` names* |
 | A checkout at the commit `main` heads | *`git switch --detach origin/main`* |
 | Every check run on that commit passed | *`gh run list --commit <sha>`, then wait for each run it lists or rerun it with `gh run rerun`* |
-| No open issue in the released milestone | *Close each or move it to a later milestone, as `gh issue list --milestone <title>` lists them* |
 | The memory `mise run data:measure -- --check` holds, about 12.9 GB | *Run the roll on a machine holding more* |
 
-A published draft skips the checks the data step needs, since the run goes straight to the deploy and the milestones. `tidemark update` prints the same plan before it offers the roll.
+A published draft skips every check, since the run goes straight to the deploy and the milestones. `tidemark update` prints the same plan before it offers the roll.
 
 ### The Data Step
 

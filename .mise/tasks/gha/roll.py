@@ -12,17 +12,16 @@ and a `Description` for each milestone it changes, drafted from the released
 milestone's merged pull requests and the open issues as `Tidings` writes
 them under `.cache/roll/` wherever no file is given and shown with the
 plan for approval. Before any fetch, `Preflight` checks the logins, a clean
-checkout at the commit `main` heads with its check suite passed, no open
-issue in the released milestone, and the memory of the heaviest check, and
-refuses with the command that settles each. Where the draft is unpublished,
-it records the commit `main` heads, runs `gha:attach` to put the week's data
-on the draft, under `--refresh` where it is given, and publishes the draft
-only once it carries exactly the files of each tar `data/packs/` holds,
-beside the site whole, and `main` still heads that commit. It then opens the
-next minor release's milestone or the one `--next` names, moves every open
-issue and pull request into it, and closes the released one, skipping each
-step an earlier run already took. Every run also starts `🌊 Pages` on `main`
-for the published release.
+checkout at the commit `main` heads with its check suite passed, and the
+memory of the heaviest check, and refuses with the command that settles
+each. Where the draft is unpublished, it records the commit `main` heads,
+runs `gha:attach` to put the week's data on the draft, under `--refresh`
+where it is given, and publishes the draft only once it carries exactly the
+files of each tar `data/packs/` holds, beside the site whole, and `main`
+still heads that commit. It then opens the next minor release's milestone
+or the one `--next` names, moves every open issue and pull request into it,
+and closes the released one, skipping each step an earlier run already took.
+Every run also starts `🌊 Pages` on `main` for the published release.
 """
 
 from cyclopts          import App, Parameter
@@ -319,8 +318,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
     The conditions the rollover's later steps need, checked within seconds
     before any fetch, meaning the logins the fetches read, a checkout at the
     commit `main` heads holding nothing uncommitted with every check run on
-    that commit passed, no open issue left in the released milestone, and
-    the memory the heaviest check holds.
+    that commit passed, and the memory the heaviest check holds.
     """
 
     heaviest: ClassVar[int] = 12_894 * 2**20
@@ -366,28 +364,6 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         ]
 
     @staticmethod
-    def issues(items: list[Item], released: Milestone) -> Condition:
-        """
-        Checks that no open issue among `items` sits in `released`.
-        """
-        left = [
-            f"#{each.number}" for each in items if each.issue and each.within(released)
-        ]
-
-        return Condition(
-            found = (
-                f"milestone {released.title} holds open issues {', '.join(left)}"
-                if left
-                else f"milestone {released.title} holds no open issue"
-            ),
-            held   = not left,
-            remedy = (
-                f"Close each or move it to a later milestone, as gh issue list "
-                f"--milestone {released.title} lists them."
-            )
-        )
-
-    @staticmethod
     def login(kind: type[Login]) -> Condition:
         """
         Checks the login `kind` names as `Login.reported` reads it, without
@@ -424,31 +400,22 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         )
 
     @classmethod
-    def read(
-        cls,
-        *,
-        head     : str | None,
-        items    : list[Item],
-        released : Milestone
-    ) -> Self:
+    def read(cls, head: str | None) -> Self:
         """
         Checks every condition where `head` names the commit the data step
-        packs from, and the open issues of `released` alone where it is
-        `None`, as for a release already published.
+        packs from, and none where it is `None`, as for a release already
+        published.
         """
         return cls(
             conditions = (
-                *(
-                    (
-                        *map(cls.login, LOGINS),
-                        *cls.checkout(head),
-                        cls.suite(head),
-                        cls.memory()
-                    )
-                    if head
-                    else ()
-                ),
-                cls.issues(items, released)
+                (
+                    *map(cls.login, LOGINS),
+                    *cls.checkout(head),
+                    cls.suite(head),
+                    cls.memory()
+                )
+                if head
+                else ()
             )
         )
 
@@ -485,65 +452,6 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 "or rerun it with gh run rerun."
             )
         )
-
-
-class Tidings(BaseModel, extra="forbid", frozen=True):
-    """
-    The labels whose pull requests and issues take no tiding in a drafted
-    milestone description, read off the categories of `.github/release.yml`
-    that `untold` names.
-    """
-
-    numbered: ClassVar[Pattern[str]] = compile(r"\[\d+\]\s*")
-    """
-    The issue number a pull request's title opens on, such as `[12] `.
-    """
-
-    untold: ClassVar[tuple[str, ...]] = ("🦞 Fixes", "⛵ Tooling")
-    """
-    The release-notes categories whose changes take no tiding.
-    """
-
-    left: frozenset[str]
-
-    @classmethod
-    def read(cls, path: Path = Path(".github/release.yml")) -> Self:
-        """
-        Reads the labels of each category `untold` names from the
-        release-notes categories at `path`.
-        """
-        categories = safe_load(
-            path.read_text(encoding="utf-8")
-        )["changelog"]["categories"]
-
-        return cls(
-            left = frozenset(
-                label
-                for category in categories
-                if category["title"] in cls.untold
-                for label in category["labels"]
-            )
-        )
-
-    def written(self, items: list[Item], title: str) -> str:
-        """
-        Drafts the description of milestone `title`, a line naming its
-        release above a Tidings header over one bullet for each of `items`
-        carrying no label `left` holds, its title without the issue number a
-        pull request's opens on, leaving the header out where none is left.
-        """
-        bullets = [
-            f"- {self.numbered.sub('', item.title, count=1)}"
-            for item in items
-            if not {label.name for label in item.labels} & self.left
-        ]
-
-        return "\n\n".join(
-            [
-                f"The {title} release of *Tidemark*.",
-                *([f"{'#' * 3} 🌊 Tidings", "\n".join(bullets)] if bullets else [])
-            ]
-        ) + "\n"
 
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
@@ -870,11 +778,70 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             items     = [item.number for item in items if not item.within(opened)],
             opened    = opened,
             opening   = opens,
-            preflight = Preflight.read(head=head, items=items, released=released),
+            preflight = Preflight.read(head),
             refresh   = refresh,
             released  = released,
             successor = title
         )
+
+
+class Tidings(BaseModel, extra="forbid", frozen=True):
+    """
+    The labels whose pull requests and issues take no tiding in a drafted
+    milestone description, read off the categories of `.github/release.yml`
+    that `untold` names.
+    """
+
+    numbered: ClassVar[Pattern[str]] = compile(r"\[\d+\]\s*")
+    """
+    The issue number a pull request's title opens on, such as `[12] `.
+    """
+
+    untold: ClassVar[tuple[str, ...]] = ("🦞 Fixes", "⛵ Tooling")
+    """
+    The release-notes categories whose changes take no tiding.
+    """
+
+    left: frozenset[str]
+
+    @classmethod
+    def read(cls, path: Path = Path(".github/release.yml")) -> Self:
+        """
+        Reads the labels of each category `untold` names from the
+        release-notes categories at `path`.
+        """
+        categories = safe_load(
+            path.read_text(encoding="utf-8")
+        )["changelog"]["categories"]
+
+        return cls(
+            left = frozenset(
+                label
+                for category in categories
+                if category["title"] in cls.untold
+                for label in category["labels"]
+            )
+        )
+
+    def written(self, items: list[Item], title: str) -> str:
+        """
+        Drafts the description of milestone `title`, a line naming its
+        release above a Tidings header over one bullet for each of `items`
+        carrying no label `left` holds, its title without the issue number a
+        pull request's opens on, leaving the header out where none is left.
+        """
+        bullets = [
+            f"- {self.numbered.sub('', item.title, count=1)}"
+            for item in items
+            if not {label.name for label in item.labels} & self.left
+        ]
+
+        return "\n\n".join(
+            [
+                f"The {title} release of *Tidemark*.",
+                *([f"{'#' * 3} 🌊 Tidings", "\n".join(bullets)] if bullets else [])
+            ]
+        ) + "\n"
 
 
 @app.default

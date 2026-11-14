@@ -77,8 +77,7 @@ READY = [
     f"ready: the checkout is at {HEAD}, where main heads {HEAD}",
     f"ready: the check suite on {HEAD} passed",
     "ready: the machine holds 32,768 MiB of memory, where mise run data:measure -- "
-    "--check holds 12,894 MiB",
-    "ready: milestone 0.4 holds no open issue"
+    "--check holds 12,894 MiB"
 ]
 TIDINGS = f"{'#' * 3} 🌊 Tidings"
 """
@@ -496,21 +495,6 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
             id = "no-checks"
         ),
         param(
-            {
-                "items": (
-                    {
-                        "milestone" : RELEASED,
-                        "number"    : 70,
-                        "title"     : "Open",
-                        "labels"    : []
-                    },
-                )
-            },
-            "milestone 0.4 holds open issues #70. Close each or move it to a later "
-            "milestone, as gh issue list --milestone 0.4 lists them.",
-            id = "open-issue"
-        ),
-        param(
             {"memory": 8 * 2**30},
             "the machine holds 8,192 MiB of memory, where mise run data:measure -- "
             "--check holds 12,894 MiB. Run the rollover on a machine holding more "
@@ -532,10 +516,10 @@ def test_each_condition_a_later_step_needs_refuses_before_any_fetch(
     """
     Asserts that the rollover checks each condition a later step needs
     before any fetch, the logins, a clean checkout at `main`'s head with
-    every check run on it passed, no open issue left in the released
-    milestone, and the memory the heaviest check holds, and that one not
-    holding prints its line with the command that settles it and stops a run
-    and a dry run alike before `gha:attach` runs or GitHub is written.
+    every check run on it passed, and the memory the heaviest check holds,
+    and that one not holding prints its line with the command that settles
+    it and stops a run and a dry run alike before `gha:attach` runs or
+    GitHub is written.
     """
     answered(**state)
 
@@ -836,11 +820,63 @@ def test_the_plan_names_each_change_the_rollover_sends(
     rolled("--dry-run", *words)
 
     assert capsys.readouterr().out.splitlines() == [
-        *(READY[-1:] if plan[0].endswith(
-            "published, deploy the site again"
-        ) else READY),
+        *(() if plan[0].endswith("published, deploy the site again") else READY),
         *(line.format(**descriptions) for line in plan)
     ]
+
+
+@mark.parametrize(
+    "state, numbers, moving",
+    [
+        param(
+            {},
+            (70,),
+            "3 open issues and pull requests into 0.5: #99, #64, #70",
+            id = "one"
+        ),
+        param(
+            {},
+            (70, 71),
+            "4 open issues and pull requests into 0.5: #99, #64, #70, #71",
+            id = "two"
+        ),
+        param(
+            RESUMED,
+            (70,),
+            "2 open issues and pull requests into 0.5: #64, #70",
+            id = "published"
+        )
+    ]
+)
+def test_open_issues_in_the_released_milestone_pass_and_the_plan_moves_each(
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    moving   : str,
+    numbers  : tuple[int, ...],
+    rolled   : Roller,
+    state    : dict
+):
+    """
+    Asserts that open issues left in the released milestone refuse nothing,
+    whether the draft is unpublished or published, and that the plan's move
+    line names each of them beside the other open items.
+    """
+    answered(
+        **state,
+        items = tuple(
+            {
+                "milestone" : RELEASED,
+                "number"    : number,
+                "title"     : f"Open {number}",
+                "labels"    : []
+            }
+            for number in numbers
+        )
+    )
+    rolled("--dry-run")
+
+    out = capsys.readouterr().out
+    assert ("refused:" in out, f"move {moving}" in out.splitlines()) == (False, True)
 
 
 @mark.parametrize(
