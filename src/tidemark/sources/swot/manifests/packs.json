@@ -3,8 +3,8 @@
     "assets" : {
         "NOTICE.md": {
             "digest" :
-                "sha256:563bff375eec3375f2607defb8689177d7e1d53fc892ee7ff9a0fe4ab628855d",
-            "size"   : 29049
+                "sha256:a42a60318af6a470571d1e0ce65a52e055f46ee680f13eba3ba1faa4e3f1e0d1",
+            "size"   : 29137
         },
 
         "catalog.tar.zst": {
