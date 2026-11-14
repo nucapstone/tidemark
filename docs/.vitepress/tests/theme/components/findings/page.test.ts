@@ -52,3 +52,23 @@ describe('the pass every figure follows', () => {
     expect(new URLSearchParams(location.search).get('pass')).toBe(PASS.value.replace('/', '-'))
   })
 })
+
+describe('the browser’s history of picks', () => {
+  test('returns to the pick before on the back button, from a figure’s press', async () => {
+    window.history.replaceState(null, '', '/')
+    mount(PageFilter, { attachTo: document.body })
+    const across = mount(PassAcross, { attachTo: document.body })
+    await nextTick()
+    const was    = [STATION.value, PASS.value]
+    const bars   = across.findAll('[data-part=bar]')
+    await bars.find(mark => mark.attributes('data-station') !== STATION.value)!.trigger('click')
+    await nextTick()
+    const picked = STATION.value
+    const popped = new Promise(done => { window.addEventListener('popstate', done, { once: true }) })
+    window.history.back()
+    await popped
+    await nextTick()
+    const asked  = new URLSearchParams(location.search).get('gauge')
+    expect([picked === was[0], [STATION.value, PASS.value], asked]).toStrictEqual([false, was, was[0]])
+  })
+})

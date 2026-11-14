@@ -1,13 +1,13 @@
-import type * as svg       from '@tidemark/kit/drawing'
-import { quantile }        from 'd3-array'
-import type { Ref, VNode } from 'vue'
+import type * as svg  from '@tidemark/kit/drawing'
+import { quantile }   from 'd3-array'
+import type { VNode } from 'vue'
 
-import { centimeters } from '../../../lib/shared/common/lengths.ts'
-import type { Traced } from '../../../lib/shared/findings/gauges.ts'
-import * as found      from '../../../lib/shared/findings/traces.ts'
-import { screenedAt }  from '../../shared/drawn.tsx'
-import * as figured    from './figure.tsx'
-import type { Family } from './page.ts'
+import { centimeters }                           from '../../../lib/shared/common/lengths.ts'
+import type { Traced }                           from '../../../lib/shared/findings/gauges.ts'
+import * as found                                from '../../../lib/shared/findings/traces.ts'
+import { screenedAt }                            from '../../shared/drawn.tsx'
+import * as figured                              from './figure.tsx'
+import { type Family, PASS, passOf, steppingOf } from './page.ts'
 
 /**
  * Each hue a group of passes is drawn in, as the utilities paint it: its
@@ -147,7 +147,8 @@ export function groupingOf(one: Traced, key: Grouped): Grouping {
  * What every chart of the figure reads: the page's family, the gauge it
  * shows, how its passes group, which of them the dropped groups leave kept,
  * and those kept, the gauge's pass the page picks where the gauge holds it,
- * and how far either side of its usual residual the charts reach.
+ * how far either side of its usual residual the charts reach, and the pass
+ * the Tab key stops on among those kept, oldest first.
  */
 export interface Charting {
   readonly family   : Family
@@ -157,7 +158,15 @@ export interface Charting {
   readonly one      : Traced
   readonly picked   : found.Trace | undefined
   readonly reach    : number
+  readonly stop     : string
 }
+
+/**
+ * Binds the arrow keys on a chart of the figure to step the page's pass along
+ * the passes the chart keeps, oldest first, from the chart's stop.
+ */
+export const steppedOf = ({ held, stop }: Charting): Record<string, unknown> =>
+  steppingOf(held.map(found.keyOf), stop)
 
 /**
  * Finds the reach either side of a gauge's usual residual its charts span,
@@ -169,20 +178,25 @@ export function reachOf(values: readonly number[], least: number): number {
 }
 
 /**
- * Draws one pass's mark on a chart, a dot in its group's hue, the screen's
- * cross where the screen sets the pass aside, or a ring, which a press picks
- * and which travels to its place and fades as its group is dropped.
+ * Draws the mark of the pass at `index` among the gauge's passes on a chart,
+ * a dot in its group's hue, the screen's cross where the screen sets the pass
+ * aside, or a ring, which a press picks for every figure and which travels to
+ * its place and fades, out of the keyboard's reach, as its group is dropped.
+ * The Tab key stops on the run's stop among the dots and passes every ring,
+ * which marks the same pass as a dot beside it.
  */
 export function markOf(
-  pass  : Ref<string>,
-  trace : found.Trace,
-  kept  : boolean,
-  [x, y] : svg.Point,
-  look   : Hue | 'ring',
-  r      = 2.6
+  { keeps, one, stop } : Charting,
+  index                : number,
+  [x, y]               : svg.Point,
+  look                 : Hue | 'ring',
+  r                    = 2.6
 ): VNode {
-  const on   = found.keyOf(trace) === pass.value
-  const mark = (): VNode | (VNode | null)[] => {
+  const trace = one.passes[index]!
+  const kept  = keeps[index]!
+  const key   = found.keyOf(trace)
+  const on    = key === PASS.value
+  const mark  = (): VNode | (VNode | null)[] => {
     if (look === 'ring') return <circle class={['fill-none stroke-1.5', on ? 'stroke-ink' : 'stroke-quiet']} r={r} />
     if (trace.screened) {
       return [screenedAt([0, 0], on ? r + 1 : r), on ? <circle class='fill-none stroke-ink stroke-1' r={r + 3} /> : null]
@@ -192,14 +206,14 @@ export function markOf(
         r={on ? r + 1 : r} />
     )
   }
+  const aside = trace.screened ? ', set aside by the screen' : ''
+  const label = `${found.passNamed(trace)}, ${centimeters(trace.residual, { signed: true })}${aside}`
   return (
-    <g aria-label={`${found.passNamed(trace)}, ${centimeters(trace.residual, { signed: true })}${trace.screened ? ', set aside by the screen' : ''}`}
-      class={['cursor-pointer', figured.MOVE, kept ? 'opacity-100' : 'pointer-events-none opacity-12']}
-      role='button' style={{ transform: figured.at(x, y) }}
-      onClick={() => { pass.value = found.keyOf(trace) }}>
+    <g {...passOf(key, label, look === 'ring' || !kept ? '' : stop)}
+      class={[figured.MOVE, kept ? 'opacity-100' : 'pointer-events-none opacity-12']}
+      style={{ transform: figured.at(x, y) }}>
       <circle class='fill-transparent' r={5} />
       {mark()}
     </g>
   )
 }
-

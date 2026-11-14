@@ -69,8 +69,8 @@ const readoutOf = (one: Ringed, narrow: boolean): VNode => (
  * bar picks for every figure, and which the focus lights.
  */
 const gaugeOf = (one: Ringed, faint: boolean, reach: Reach<string>): VNode => (
-  <g {...pickOf(one.moved.station, labelOf(one))} class={['outline-none', FADING, faint ? 'opacity-35' : '']} data-part='gauge'
-    onBlur={reach.release} onFocus={() => { reach.hold(one.moved.station) }}>
+  <g {...pickOf(one.moved.station, labelOf(one))} class={[FADING, faint ? 'opacity-35' : '']}
+    data-part='gauge' onBlur={reach.release} onFocus={() => { reach.hold(one.moved.station) }}>
     <circle class={DRAWN.ring} cx={fmt(one.spot.x)} cy={fmt(one.spot.y)} r={fmt(one.ring)} />
     <circle class={one.still ? DRAWN.none : DRAWN.move} cx={fmt(one.spot.x)} cy={fmt(one.spot.y)} r={fmt(one.dot)} />
   </g>

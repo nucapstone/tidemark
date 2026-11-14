@@ -1,10 +1,12 @@
 import * as svg       from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
-import * as gauges        from '../../../lib/shared/findings/gauges.ts'
-import * as found         from '../../../lib/shared/findings/traces.ts'
-import * as drawn         from './figure.tsx'
-import { HUES, type Hue } from './marks.tsx'
+import { centimeters }        from '../../../lib/shared/common/lengths.ts'
+import * as gauges            from '../../../lib/shared/findings/gauges.ts'
+import * as found             from '../../../lib/shared/findings/traces.ts'
+import * as drawn             from './figure.tsx'
+import { HUES, type Hue }     from './marks.tsx'
+import { passOf, steppingOf } from './page.ts'
 
 /**
  * How far either side of zero the timeline draws a pass's lean before
@@ -13,14 +15,19 @@ import { HUES, type Hue } from './marks.tsx'
 const LEANING = 15
 
 /**
+ * The key of every pass of three gauges or more, oldest first.
+ */
+const KEYS: readonly string[] = gauges.LEANS.map(each => each.crossing.key)
+
+/**
  * Picks the hue of a lean, Apricot above the usual and Toronto below it.
  */
 export const hueOf = (value: number): Hue => value >= 0 ? 'apricot' : 'toronto'
 
 /**
  * Draws every pass of three gauges or more along time, each a stem from zero
- * to the median of how far its gauges sit from their usual, the pass shown
- * in the ink with its day over it.
+ * to the median of how far its gauges sit from their usual, which a press
+ * picks for every figure, the pass shown in the ink with its day over it.
  */
 export function timelineOf(crossing: found.Crossing, width: number): VNode {
   const tall   = 96
@@ -36,13 +43,26 @@ export function timelineOf(crossing: found.Crossing, width: number): VNode {
   const dated  = svg.fmt(svg.clamp(there, left, right))
   const years  = [...new Set(gauges.LEANS.map(each => each.crossing.time.slice(0, 4)))]
   return (
-    <svg aria-label='Every pass of three gauges or more along time, by how its gauges lean'
-      class='block h-auto w-full select-none' role='img' viewBox={`0 0 ${width} ${tall}`}>
+    <svg {...steppingOf(KEYS, crossing.key)}
+      aria-label={
+          'Every pass of three gauges or more along time, by how its gauges lean. '
+        + 'Press one, or use the arrow keys to step along time'
+      }
+      class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       <path class='pen-celadon-shown stroke-1' d={svg.level(y(0), left, right)} />
-      {gauges.LEANS.map(({ lean }, index) => (
-        <path class={[HUES[hueOf(lean)].line, 'stroke-2', index === picked ? 'opacity-0' : 'opacity-70']}
-          d={svg.plumb(x(times[index]!), y(0), y(lean))} data-part='stem' />
-      ))}
+      {gauges.LEANS.map(({ crossing: one, lean }, index) => {
+        const along = x(times[index]!)
+        const said  = `${found.dayOf(one)}, cycle ${one.cycle}, pass ${one.pass}, `
+                    + `its gauges ${centimeters(lean, { signed: true })} from their usual`
+        return (
+          <g {...passOf(one.key, said, crossing.key)}>
+            <rect class='fill-transparent' height={svg.fmt(Math.abs(y(lean) - y(0)) + 6)} width={6}
+              x={svg.fmt(along - 3)} y={svg.fmt(Math.min(y(0), y(lean)) - 3)} />
+            <path class={[HUES[hueOf(lean)].line, 'stroke-2', index === picked ? 'opacity-0' : 'opacity-70']}
+              d={svg.plumb(along, y(0), y(lean))} data-part='stem' />
+          </g>
+        )
+      })}
       <g class={drawn.MOVE} style={{ transform: drawn.at(there, 0) }}>
         <path class='pen-ink stroke-1' d={svg.plumb(0, top - 4, bottom + 2)} />
         <circle class='fill-ink' cy={svg.fmt(y(gauges.LEANS[picked]?.lean ?? 0))} r={4} />

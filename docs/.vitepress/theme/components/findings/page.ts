@@ -1,5 +1,7 @@
-import { type Point }                                from '@tidemark/kit/drawing'
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { landing }                                                         from '@tidemark/kit/controls'
+import { type Point }                                                      from '@tidemark/kit/drawing'
+import { useEventListener }                                                from '@vueuse/core'
+import { type Ref, computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 
 import * as gauges      from '../../../lib/shared/findings/gauges.ts'
 import * as found       from '../../../lib/shared/findings/traces.ts'
@@ -56,19 +58,69 @@ export const LAUNCH = shallowRef<Point | null>(null)
 export const FOLLOWING: readonly Opening[] = ['traced', 'telescope', 'crossing', 'spread-rings', 'pass-lanes', 'jumps']
 
 /**
- * What a mark naming the gauge `station` takes in any Findings figure, read
- * out as `label`, pressed while the gauge stands picked, and carrying the
- * gauge's key, so a press or Enter or the space bar picks the gauge for
- * every figure and sets `LAUNCH` at the mark's middle.
+ * The classes every mark a press picks the page's gauge or pass by takes, the
+ * pointer over it and, while the keyboard's focus stands on it, a stroke in
+ * the link's color about its first part, the area a press lands in.
  */
-export const pickOf = (station: string, label: string): Record<string, unknown> => ({
-  ...pressing(STATION.value === station, label, (event: Event) => {
-    const box     = (event.currentTarget as Element).getBoundingClientRect()
-    LAUNCH.value  = [box.left + box.width / 2, box.top + box.height / 2]
-    STATION.value = station
+const PICKING = 'cursor-pointer outline-none focus-visible:[&>:first-child]:stroke-link '
+              + 'focus-visible:[&>:first-child]:stroke-2'
+
+/**
+ * What a mark setting `held` to `value` takes in any Findings figure, read
+ * out as `label` and pressed while `held` stands on `value`, so a press or
+ * Enter or the space bar sets it for every figure and sets `LAUNCH` at the
+ * mark's middle.
+ */
+const picking = (held: Ref<string>, value: string, label: string): Record<string, unknown> => ({
+  ...pressing(held.value === value, label, (event: Event) => {
+    const box    = (event.currentTarget as Element).getBoundingClientRect()
+    LAUNCH.value = [box.left + box.width / 2, box.top + box.height / 2]
+    held.value   = value
   }),
-  'data-station': station
+  class: PICKING
 })
+
+/**
+ * What a mark naming the pass `key`, its cycle and pass, takes, read out as
+ * `label`, so a press picks the pass for every figure, the Tab key stopping on
+ * it where it is the pass `stop` of its run of pass marks.
+ */
+export const passOf = (key: string, label: string, stop: string): Record<string, unknown> =>
+  ({ ...picking(PASS, key, label), 'data-pass': key, 'tabindex': key === stop ? 0 : -1 })
+
+/**
+ * What a mark naming the gauge `station` takes, read out as `label`, so a
+ * press picks the gauge for every figure.
+ */
+export const pickOf = (station: string, label: string): Record<string, unknown> =>
+  ({ ...picking(STATION, station, label), 'data-station': station })
+
+/**
+ * Binds the arrow keys on a run of pass marks, the passes `keys` in the order
+ * they stand, to step the page's pass from the run's stop `stop` to the next
+ * pass or the one before, Home and End taking it to the first pass and the
+ * last, and move the keyboard's focus onto its mark.
+ */
+export const steppingOf = (keys: readonly string[], stop: string): Record<string, unknown> => ({
+  onKeydown: (event: KeyboardEvent): void => {
+    const at = keys.indexOf(stop)
+    const to = at < 0 ? undefined : landing(event.key, at, keys.length, false)
+    if (to === undefined) return
+    event.preventDefault()
+    const next = keys[to]!
+    const run  = event.currentTarget as Element
+    PASS.value = next
+    void nextTick(() => { run.querySelector<SVGElement>(`[data-pass="${next}"][tabindex="0"]`)?.focus() })
+  }
+})
+
+/**
+ * The pass of a run of pass marks, the passes `keys` in the order they stand,
+ * that the Tab key stops on, the page's pass where the run holds it and its
+ * first pass elsewhere.
+ */
+export const stopOf = (keys: readonly string[]): string =>
+  keys.includes(PASS.value) ? PASS.value : keys[0] ?? ''
 
 /**
  * The room a card's own padding and hairline take from the column, in
@@ -81,24 +133,62 @@ const INSET = 30
 const GAP = 14
 
 /**
+ * The page's address naming the gauge `gauge` and the pass `key`.
+ */
+function addressOf(gauge: string, key: string): URL {
+  const url = new URL(location.href)
+  url.searchParams.set('gauge', gauge)
+  url.searchParams.set('pass', key.replace('/', '-'))
+  return url
+}
+
+/**
+ * The gauge, one of `stations`, and the pass the page's address names, a
+ * pass's cycle and pass joined there by a dash, each left out where the
+ * address names none of them.
+ */
+function askedOf(stations: readonly string[]): { gauge?: string, pass?: string } {
+  const asked = new URLSearchParams(location.search)
+  const gauge = asked.get('gauge') ?? ''
+  const pass  = asked.get('pass')?.replace('-', '/') ?? ''
+  return {
+    gauge : stations.includes(gauge) ? gauge : undefined,
+    pass  : found.CROSSINGS.some(one => one.key === pass) ? pass : undefined
+  }
+}
+
+/**
+ * Sets the page's pick to the gauge and the pass its address names.
+ *
+ * Returns:
+ *   Whether the pick moved.
+ */
+function readAddress(stations: readonly string[]): boolean {
+  const was = [STATION.value, PASS.value]
+  const { gauge, pass } = askedOf(stations)
+  if (pass) PASS.value = pass
+  if (gauge) STATION.value = gauge
+  follow(STATION.value)
+  return STATION.value !== was[0] || PASS.value !== was[1]
+}
+
+/**
  * Reads the gauge, one of `stations`, and the pass from the page's address
- * once the filter mounts, a pass's cycle and pass joined there by a dash,
- * and writes each pick back to it.
+ * once the filter mounts and again as the browser steps back or forward, and
+ * writes each pick to a new entry of the browser's history, so its back button
+ * returns to the pick before. Each entry holds no state, which the site's
+ * router reads as a step it has no page to load for.
  */
 export function useAddress(stations: readonly string[]): void {
   onMounted(() => {
-    const asked = new URLSearchParams(location.search)
-    const gauge = asked.get('gauge')
-    const named = asked.get('pass')?.replace('-', '/')
-    if (named && found.CROSSINGS.some(one => one.key === named)) PASS.value = named
-    if (gauge && stations.includes(gauge)) STATION.value = gauge
-    follow(STATION.value)
+    if (readAddress(stations)) history.replaceState(history.state, '', addressOf(STATION.value, PASS.value))
   })
-  watch([STATION, PASS], ([gauge, key]) => {
-    const url = new URL(location.href)
-    url.searchParams.set('gauge', gauge)
-    url.searchParams.set('pass', key.replace('/', '-'))
-    history.replaceState(history.state, '', url)
+  useEventListener('popstate', () => { readAddress(stations) })
+  watch([STATION, PASS], ([gauge, key], [was, held]) => {
+    const asked = askedOf(stations)
+    if (asked.gauge === gauge && asked.pass === key) return
+    history.replaceState(null, '', addressOf(was, held))
+    history.pushState(null, '', addressOf(gauge, key))
   })
 }
 
