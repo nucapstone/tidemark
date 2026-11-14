@@ -65,8 +65,8 @@ const row = (word: string, ...values: VNode[]): VNode => (
 
 /**
  * The commit the build read, then every data file the visual reads, each a
- * chip carrying its source's mark, then each release whose tars feed those
- * files, each a chip of its own under the word naming whether it is published.
+ * chip carrying its source's mark, then the one release whose tars feed those
+ * files, a chip under the word naming whether it is published.
  */
 const facts = (visual: Stamped, built: Provenance): VNode[] => worded(built, visual).map(([word, held]) => {
   if (word === 'Commit') {

@@ -70,7 +70,7 @@ A rebuild and a check both refuse a shipped table that fails the schema the pack
 
 A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a datum other than NAVD 88, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
 
-A rebuild records each service's answers under `data/gauges/catalog/` and writes the answers it recorded and the release they ship in to the `parts.json` holding the schedule's and the comparison's. It stops first where that release is already published, naming the `mise run bump` moving past it, as `tidemark schedule` does.
+A rebuild records each service's answers under `data/gauges/catalog/` and writes the answers it recorded to the `parts.json` holding the schedule's and the comparison's.
 
 ```console
 tidemark catalog [OPTIONS]
@@ -78,7 +78,7 @@ tidemark catalog [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing* |
+| `--check` | No value | Off | *Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the newest release carrying the catalog's tar, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing* |
 
 Rebuild the table the package ships from the services that publish the gauge metadata:
 
@@ -141,9 +141,7 @@ Rebuilds the comparison of SWOT with the gauges the package ships from the passe
 
 A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where no pass pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
 
-A rebuild also records in the package's `parts.json` every part of each SWOT file the samples and the nadir tracks are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names, and the version of the package as the release whose tars carry them.
-
-Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry nothing read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+A rebuild also records in the package's `parts.json` every part of each SWOT file the samples and the nadir tracks are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names.
 
 ```console
 tidemark compare [OPTIONS]
@@ -151,7 +149,7 @@ tidemark compare [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the comparison from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part. Where the release `parts.json` records for the comparison has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
+| `--check` | No value | Off | *Computes the comparison from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the comparison once the fetches have added passes or readings:
@@ -528,9 +526,7 @@ Each sample within the search radius of a gauge the lab keeps pairs with the gau
 
 A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and how many samples the rows rest on, beneath which it counts the steps it computed and the steps it read back. Where no sample pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
 
-A rebuild also records in the package's `parts.json` every part of each SWOT file the samples are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names, and the version of the package as the release whose tars carry them.
-
-Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry nothing read after it.
+A rebuild also records in the package's `parts.json` every part of each SWOT file the samples are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names.
 
 ```console
 tidemark measure [OPTIONS]
@@ -538,7 +534,7 @@ tidemark measure [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the tables from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
+| `--check` | No value | Off | *Computes the tables from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the tables once the fetches have added passes or readings:
@@ -575,9 +571,11 @@ Ahead of packing, it adds to each Level 3 part what the pipeline works out from 
 - `gauge_distance`, each sample's distance to the nearest gauge
 - `coastline_distance`, each sample's distance to the OpenStreetMap coastline, for each sample within reach of a gauge
 
-Each tar opens on `CREDITS.md`, the notice of every source and license `docs/licenses.toml` names it under, which no seed moves into `data/`, and `NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
+`NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license, then how the fetch cut the files of each tar, under the tar's name. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
-Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, meaning the fingerprint of each record whose files it holds, the text of its credits, the digest of the code writing it, and the version of zstd. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
+Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, the fingerprint of each record whose files it holds. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
+
+Once every tar is written, it pins each tar or piece and `NOTICE.md` in the package's `packs.json`, by the SHA-256 and the size of each, beside the SHA-256 of the package's `parts.json`, and links each into `.cache/releases/` under its SHA-256, where `gha:attach` uploads it from and a seed finds it, so committing `packs.json` beside `parts.json` names what the next release carries.
 
 Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `docs/licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
 
@@ -589,6 +587,7 @@ tidemark pack [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
+| `--check` | No value | Off | *Packs nothing, and compares the SHA-256 `packs.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `packs.json`, and printing nothing otherwise. It reads no data and no release* |
 | `--release` | Text | Optional | *The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`* |
 
 Pack every source's files into `data/packs/`:
@@ -601,6 +600,12 @@ Write the Level 3 tar release 1.1.0 carries as a modified product:
 
 ```bash
 mise run data:pack -- --release 1.1.0
+```
+
+Check that `packs.json` pins the tars packed beside `parts.json`:
+
+```bash
+mise run data:pack -- --check
 ```
 
 ### `tidemark present`
@@ -694,9 +699,7 @@ Rebuilds the pass schedule the package ships from the passes `tidemark fetch swo
 
 A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
-A rebuild also writes the package's `parts.json`, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them, and the version of the package as the release whose tars carry those parts.
-
-Where the repository has already published the release of that version, a rebuild prints a failure line naming that release and the one the next open milestone ships, beside the `mise run bump` moving the package to it, and exits 1 before computing anything, since the tars of a published release carry no part read after it. Where `gh` cannot list the milestones or none open ships a later release, the line names the next open milestone in place of its release. Where `gh` cannot list the releases, it prints a notice saying so and goes on.
+A rebuild also writes the package's `parts.json`, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them.
 
 ```console
 tidemark schedule [OPTIONS]
@@ -704,7 +707,7 @@ tidemark schedule [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything. Where the release `parts.json` records for the schedule has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it* |
+| `--check` | No value | Off | *Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the schedule once a fetch has added passes:
@@ -724,9 +727,10 @@ mise run data:schedule -- --check
 Updates the data and the tables the package ships, running each step below once the one before it succeeds.
 
 1. Confirms the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
-2. Runs every fetch `mise run gha:roll` runs, from the one list both read, every one at once but the two SWOT fetches, which run after them one at a time
+2. Runs every fetch, every one at once but the two SWOT fetches, which run after them one at a time
 3. Checks each record of shipped tables against the store, as `mise run data:schedule -- --check`, `mise run data:compare -- --check`, and `mise run data:measure -- --check` check them
-4. Rebuilds each record whose check fails, renders the page regions through `mise run docs:render`, and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`
+4. Rebuilds each record whose check fails, then packs again each tar whose files changed and pins every file a release carries in `packs.json` through `mise run data:pack`
+5. Where a record was rebuilt, renders the page regions through `mise run docs:render` and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`
 
 It asks before fetching whether to ask every source for every file again, defaulting to no, once the checks name the records that differ whether to rebuild them, below each line naming how many rows a table holds in the package and in a rebuild and how many the two share, defaulting to yes, and once the tests name pins that moved whether to carry on, defaulting to no. Once a file has changed, it asks whether to commit them to a new branch, `update/` and the day's date, defaulting to no, and once nothing has and the checkout is `main`'s head, whether to roll the release, below the checks and the plan `mise run gha:roll -- --dry-run` prints, defaulting to no.
 

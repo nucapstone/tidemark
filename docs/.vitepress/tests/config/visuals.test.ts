@@ -2,14 +2,14 @@ import fs from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURES }                  from '../../lib/config/figures.ts'
-import { PLACED }                   from '../../lib/config/placements.ts'
-import { provenance, unreleasedOf } from '../../lib/config/visuals.ts'
-import { OPENINGS, SANDBOX }        from '../../lib/shared/site/content-schemas.ts'
-import { projectFacts }             from '../../lib/shared/site/manifest.ts'
-import { repoRoot }                 from '../../lib/shared/site/paths.ts'
-import { sidebar }                  from '../common/front/front.ts'
-import { built }                    from '../common/sandbox/built.ts'
+import { FIGURES }                 from '../../lib/config/figures.ts'
+import { PLACED }                  from '../../lib/config/placements.ts'
+import { provenance, publishedOf } from '../../lib/config/visuals.ts'
+import { OPENINGS, SANDBOX }       from '../../lib/shared/site/content-schemas.ts'
+import { projectFacts }            from '../../lib/shared/site/manifest.ts'
+import { repoRoot }                from '../../lib/shared/site/paths.ts'
+import { sidebar }                 from '../common/front/front.ts'
+import { built }                   from '../common/sandbox/built.ts'
 
 /**
  * Every drawing a widget draws in its place, which stands as no visual of its own.
@@ -40,29 +40,29 @@ describe('every visual the site places', () => {
     })
   })
 
-  it('names the commit the checkout holds, the repository the manifest names, and the version it records', () => {
+  it('names the commit the checkout holds, the repository the manifest names, and the release its version names', () => {
     const facts = projectFacts(import.meta.url)
-    expect([/^[\da-f]{40}$/u.test(built.commit), built.repository, built.unreleased])
-      .toStrictEqual([true, facts.repository, facts.version])
+    expect([/^[\da-f]{40}$/u.test(built.commit), built.repository, built.release, built.published])
+      .toStrictEqual([true, facts.repository, facts.version, false])
   })
 })
 
-describe('the version a build records as unreleased', () => {
+describe('whether a build records its version as published', () => {
   it.each([
-    { published: undefined, unreleased: '1.2.0' },
-    { published: '',        unreleased: '1.2.0' },
-    { published: '1.1.0',   unreleased: '1.2.0' },
-    { published: '1.2.0',   unreleased: null    }
-  ])('reads 1.2.0 as $unreleased where PUBLISHED holds $published', ({ published, unreleased }) => {
-    vi.stubEnv('PUBLISHED', published)
-    expect(unreleasedOf('1.2.0')).toBe(unreleased)
+    { held: undefined, published: false },
+    { held: '',        published: false },
+    { held: '1.1.0',   published: false },
+    { held: '1.2.0',   published: true  }
+  ])('reads 1.2.0 as published $published where PUBLISHED holds $held', ({ held, published }) => {
+    vi.stubEnv('PUBLISHED', held)
+    expect(publishedOf('1.2.0')).toBe(published)
   })
 })
 
 describe('the deploy a published release starts', () => {
-  it('records no version as unreleased once PUBLISHED names the one the commit records', async () => {
+  it('records the release as published once PUBLISHED names the version the commit records', async () => {
     vi.stubEnv('PUBLISHED', projectFacts(import.meta.url).version)
-    expect((await provenance(import.meta.url, sidebar)).built.unreleased).toBeNull()
+    expect((await provenance(import.meta.url, sidebar)).built.published).toBe(true)
   })
 
   it('runs from gha:roll through the input the build reads', () => {
