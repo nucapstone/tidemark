@@ -46,7 +46,7 @@ Each definition lists the tools it leaves out under `disallowedTools`, and a `mo
 |---|---|---|
 | `builder` | Opus, with `experimental.cacheTtl` holding its prompt cache for an hour unless a subscription draws usage credits | *Builds one issue under `/build --no-user` and stops at its commit* |
 | `graybeard` | Opus | *Reviews one committed SHA through one lens and edits nothing* |
-| `board` | Opus | *Builds one round of takes for a visual decision and publishes nothing* |
+| `board` | Opus | *Builds one round of takes for a visual decision on the real component and views each render* |
 | `lookup` | Sonnet, with `omitClaudeMd` | *Covers a lookup, a sweep, a log or CI read, a link or citation check, and a read-only audit* |
 | `mover` | Sonnet, with `omitClaudeMd` | *Moves named files and rewrites each reference to them* |
 
