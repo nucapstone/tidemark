@@ -422,9 +422,11 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     """
     Asserts that a gauge holding no range asks the ERDDAP for the time, the
     water surface elevation, and the flag column the dataset publishes from
-    1970-01-01 to now, writes the bytes the server answered with under the
-    name of that range, counted as one range new to the gauge, and records
-    the request in `manifest.json`, leaving no temporary file behind.
+    1970-01-01 to now, writes the readings the server answered with under
+    the name of that range compressed with zstd alone, holding every value
+    and column type it answered with, counted as one range new to the gauge,
+    and records the request in `manifest.json`, leaving no temporary file
+    behind.
     """
     answer = erddap_series([0.259, 0.204], [0, 6], qartod_qc_rollup=[1, 1])
     answering(ErddapRecord, erddap_info(flagged=True), answer)
@@ -432,7 +434,11 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     covered = Range.whole(frozen)
 
     assert (fetched.new, fetched.revised) == (1, 0)
-    assert (bath.directory / covered.name).read_bytes() == answer.content
+    assert bath.ranges.codecs(bath.directory / covered.name) == {"ZSTD"}
+    assert_frame_equal(
+        read_parquet(bath.directory / covered.name),
+        read_parquet(answer.content)
+    )
     assert from_json((bath.directory / "manifest.json").read_text()) == {
         "dataset"   : "Hohonu_tide_Bath_ME",
         "variables" : ["navd88_meters", "qartod_qc_rollup", "time"]

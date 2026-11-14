@@ -699,7 +699,9 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         the draft, reads the draft again, and publishes it at `head` in
         one step once it carries every pinned file under its digest and
         the site whole, with no file of a tar the record leaves out, as
-        `Shipment.differing` reads them, and `main` still heads `head`.
+        `Shipment.differing` reads them, and `main` still heads `head`, then
+        prunes `.cache/releases/` to the files that `packs.json` pins, as
+        `Packs.prune` sets out.
 
         Raises:
             SystemExit: Where a run on `head` failed or had not finished
@@ -729,7 +731,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 "milestones over."
             )
 
-        differing = shipment.differing(Packs.at(self.head))
+        pinned    = Packs.at(self.head)
+        differing = shipment.differing(pinned)
         main      = Shipment.head()
         reasons   = [
             *(
@@ -764,6 +767,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             )
                   .call()
         )
+        pinned.prune()
 
     @classmethod
     def read(

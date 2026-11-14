@@ -7,7 +7,7 @@ naming each, and the file the record is written to and read back from.
 """
 
 from common.midas    import line
-from common.series   import saved, utc
+from common.series   import pinned_through, saved, utc
 from common.services import erddap_readings, taped
 from pathlib         import Path
 from polars          import DataFrame, lit
@@ -521,7 +521,10 @@ def test_a_record_holds_a_series_the_erddap_grades_again_unless_a_reading_fails(
     "readings",
     [
         param(None, id="recorded-by-its-files"),
-        param(Pinned(digest="0" * 64, through=utc(2025, 6, 1)), id="pinned")
+        param(
+            pinned_through(2025, 6, 1),
+            id = "pinned"
+        )
     ]
 )
 @mark.usefixtures("data")
