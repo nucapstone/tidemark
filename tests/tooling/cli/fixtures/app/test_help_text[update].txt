@@ -6,32 +6,42 @@ the one before it succeeds.
  1 Confirms the Earthdata, AVISO+, and USGS logins, the last two optional, and  
    that the checkout holds nothing uncommitted                                  
  2 Runs every fetch, every one at once but the two SWOT fetches, which run after
-   them one at a time                                                           
- 3 Checks each record of shipped tables against the store, as mise run          
-   data:schedule -- --check, mise run data:compare -- --check, and mise run     
-   data:measure -- --check check them                                           
- 4 Rebuilds each record whose check fails, then packs again each tar whose files
-   changed and pins every file a release carries in packs.json through mise run 
-   data:pack                                                                    
+   them one at a time, leaving the rest to finish where one fails               
+ 3 Checks each record of shipped tables against the store in turn, the station  
+   catalog first, as mise run data:catalog -- --check and the same check of     
+   data:schedule, data:compare, and data:measure check them, and rebuilds each  
+   record whose check fails                                                     
+ 4 Packs again each tar whose files changed and pins every file a release       
+   carries in packs.json through mise run data:pack, keeping the pin the        
+   checkout held for each tar a failed fetch fills                              
  5 Where a record was rebuilt, renders the page regions through mise run        
    docs:render and runs the tests the changed tables reach through mise run     
-   py:affected and mise run site:affected                                       
+   py:affected and mise run site:affected, recording again the values the tests 
+   marked data pin where any test fails                                         
+ 6 Commits the files that changed and pushes them to a draft pull request in the
+   open milestone, on a new branch, update/ and the day's date, or onto the     
+   branch of the pull request an earlier update left open                       
 
 It asks before fetching whether to ask every source for every file again,       
-defaulting to no, once the checks name the records that differ whether to       
-rebuild them, below each line naming how many rows a table holds in the package 
-and in a rebuild and how many the two share, defaulting to yes, and once the    
-tests name pins that moved whether to carry on, defaulting to no. Once a file   
-has changed, it asks whether to commit them to a new branch, update/ and the    
-day's date, defaulting to no, and once nothing has and the checkout is main's   
-head, whether to roll the release, below the checks and the plan mise run       
+defaulting to no, below the lines each check that fails prints, which name how  
+many rows a table holds in the package and in a rebuild and how many the two    
+share, whether to rebuild that record, defaulting to yes, once the tests fail   
+whether to record the values again, defaulting to yes, and once a file has      
+changed whether to carry them to the pull request, defaulting to yes. Once      
+nothing has changed, every fetch passed, and the checkout is main's head, it    
+asks whether to roll the release, below the checks and the plan mise run        
 gha:roll -- --dry-run prints, defaulting to no.                                 
 
+A run that stops partway records each step it finished under .cache/update/, and
+a rerun from the same commit carries on past them, over the files the stopped   
+run left uncommitted.                                                           
+
 It ends on one report, exiting 0 where nothing changed, 3 where it lists the    
-files that changed, and 1 where it names the step that stopped it beside the    
-command that runs that step again, such as mise run data:login:earthdata for a  
-missing Earthdata login. A question with no terminal to answer it stops the run 
-as well.
+files that changed, and 1 where it names a fetch that failed or the step that   
+stopped it, each beside the command that runs it again, such as mise run        
+data:login:earthdata for a missing Earthdata login. A question with no terminal 
+to answer it stops the run as well, and a test that still fails once the values 
+are recorded again stops it before the commit.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --closing PATH  The file holding the released milestone's closing            │
