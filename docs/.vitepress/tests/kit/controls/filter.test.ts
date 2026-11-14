@@ -111,6 +111,22 @@ describe('a filter shutting', () => {
       .toStrictEqual(['hidden', false])
   })
 
+  test('keeps drawing its body while its card glides shut, and stops once the card’s own transition ends', async () => {
+    const { page } = await filtered()
+    await opening(page)
+    const card = page.get<HTMLElement>('[data-filter=card]').element
+    card.getAnimations = () => [new Animation()]
+    const ending = async (target: Element): Promise<boolean> => {
+      target.dispatchEvent(new Event('transitionend', { bubbles: true }))
+      await nextTick()
+      return page.find('[data-place]').exists()
+    }
+    const opened = await ending(card)
+    await page.get('[aria-label="Close the filters"]').trigger('click')
+    await flushPromises()
+    expect([opened, await ending(page.get('[data-place]').element), await ending(card)]).toStrictEqual([true, true, false])
+  })
+
 })
 
 describe('a filter’s card', () => {

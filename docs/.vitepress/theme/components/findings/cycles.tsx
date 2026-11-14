@@ -101,16 +101,19 @@ function edgesOf({ h, lead, w }: ReturnType<typeof gridOf>, narrow: boolean): VN
 /**
  * Draws one cycle's cell at `x`, `y`: washed darker the more passes it pairs,
  * hatched over the share of its looks gone missing, its pairs and its looks
- * missing written in it, pointing at it or pressing it showing its card.
+ * missing written over it apart from the cell its label names, pointing at
+ * it or pressing it showing its card.
  */
-function cellOf(one: Cycle, [x, y]: readonly [number, number], [w, h]: readonly [number, number], narrow: boolean, hatch: string, reach: Reach<number>): VNode {
+function cellOf(one: Cycle, [x, y]: readonly [number, number], [w, h]: readonly [number, number], narrow: boolean, hatch: string, reach: Reach<number>): VNode[] {
   const lost = one.due > 0 ? one.missing / one.due : 0
-  return (
+  return [
     <g {...reach.marks(one.cycle)} aria-label={cycleSaid(one)} class='cursor-pointer outline-none focus-visible:[&>rect:first-child]:stroke-link'
       data-cycle={one.cycle} role='button' tabindex={0}>
       <rect class='fill-raised stroke-transparent stroke-2' height={fmt(h)} rx={3} width={fmt(w)} x={fmt(x)} y={fmt(y)} />
       <rect class='fill-toronto-shown' fill-opacity={fixed(0.12 + 0.68 * one.paired / MOST, 3)} height={fmt(h)} rx={3} width={fmt(w)} x={fmt(x)} y={fmt(y)} />
       {lost > 0 ? <rect fill={`url(#${hatch})`} height={fmt(Math.max(4, lost * h))} width={fmt(w)} x={fmt(x)} y={fmt(y)} /> : null}
+    </g>,
+    <g aria-hidden='true' class='pointer-events-none'>
       <text class={LOOK.value()} dominant-baseline='middle' x={fmt(x + 6)} y={fmt(narrow ? y + h / 2 : y + h - 13)}>{one.paired}</text>
       {one.missing > 0
         ? (
@@ -121,7 +124,7 @@ function cellOf(one: Cycle, [x, y]: readonly [number, number], [w, h]: readonly 
         )
         : null}
     </g>
-  )
+  ]
 }
 
 /**
@@ -138,7 +141,7 @@ function calendarOf(width: number, narrow: boolean, hatch: string, reach: Reach<
       viewBox={`0 0 ${fmt(width)} ${fmt(grid.height)}`}>
       {hatchOf(hatch)}
       {edgesOf(grid, narrow)}
-      {PLACED.map(({ col, one, row }) => cellOf(one, grid.at(row, col), size, narrow, hatch, reach))}
+      {PLACED.flatMap(({ col, one, row }) => cellOf(one, grid.at(row, col), size, narrow, hatch, reach))}
       <rect aria-hidden='true' class='pointer-events-none fill-none stroke-ink duration-settle ease-glide motion-safe:transition-transform'
         height={fmt(size[1] + 4)} rx={5} stroke-width={1.8} style={{ transform: `translate(${fmt(x)}px, ${fmt(y)}px)` }}
         width={fmt(size[0] + 4)} x={-2} y={-2} />

@@ -139,9 +139,9 @@ function layOf(width: number, narrow: boolean) {
  */
 function groundOf({ bottom, lanes, left, x }: ReturnType<typeof layOf>, width: number, narrow: boolean, mine: string): VNode[] {
   return [
-    ...BANDS.map(([from, to, zone]) => <rect class={ZONED[zone].veil} height={bottom - TOP + 4} width={x(to) - x(from)} x={x(from)} y={TOP - 2} />),
+    ...BANDS.map(([from, to, zone]) => <rect class={ZONED[zone].veil} height={bottom - TOP + 4} width={svg.fmt(x(to) - x(from))} x={svg.fmt(x(from))} y={TOP - 2} />),
     <path class='fill-none stroke-rule stroke-1' d={svg.plumb(x(0), TOP - 6, bottom + 2)} stroke-dasharray='2 3' />,
-    <text class={LOOK.label()} text-anchor='middle' x={x(0)} y={TOP - 12}>Nadir</text>,
+    <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(0))} y={TOP - 12}>Nadir</text>,
     ...lanes.map(one => (
       <g>
         <path class='stroke-rule stroke-1' d={svg.level(one.y + LANE, left, width - RIGHT)} />
@@ -154,7 +154,7 @@ function groundOf({ bottom, lanes, left, x }: ReturnType<typeof layOf>, width: n
       </g>
     )),
     ...[-OUTER, -INNER, INNER, OUTER].map(km => (
-      <text class={LOOK.label()} text-anchor={km === -INNER ? 'end' : km === INNER ? 'start' : 'middle'} x={x(km)} y={bottom + 18}>
+      <text class={LOOK.label()} text-anchor={km === -INNER ? 'end' : km === INNER ? 'start' : 'middle'} x={svg.fmt(x(km))} y={bottom + 18}>
         {`${Math.abs(km)} KM`}
       </text>
     ))
@@ -172,13 +172,13 @@ const dotOf = (dot: Dot, mine: string, reach: Reach<string>): VNode => (
     {...pickOf(dot.lane.place.station, `${dot.lane.place.title}, pass ${dot.cell.number}, ${Math.abs(dot.cell.km).toFixed(1)} km off the track, ${ZONED[dot.cell.zone].said}`)}
     class='cursor-pointer outline-none focus-visible:[&>circle:first-child]:stroke-link'
   >
-    <circle class='fill-transparent stroke-transparent stroke-2' cx={dot.x} cy={dot.y} r={Math.max(dot.r + 3, 8)} />
+    <circle class='fill-transparent stroke-transparent stroke-2' cx={svg.fmt(dot.x)} cy={svg.fmt(dot.y)} r={svg.fmt(Math.max(dot.r + 3, 8))} />
     <circle
       class={[
         dot.cell.paired > 0 ? ZONED[dot.cell.zone].fill : ['fill-raised stroke-1.5', ZONED[dot.cell.zone].pen],
         'duration-settle ease-glide motion-safe:transition-opacity', dot.lane.place.station === mine ? '' : 'opacity-40'
       ]}
-      cx={dot.x} cy={dot.y} r={dot.r}
+      cx={svg.fmt(dot.x)} cy={svg.fmt(dot.y)} r={svg.fmt(dot.r)}
     />
   </g>
 )
@@ -192,10 +192,10 @@ function ringsOf(dots: readonly Dot[], shown: string, width: number): VNode[] {
     const flip = dot.x > width - RIGHT - 40
     return (
       <g class='pointer-events-none'>
-        <circle class={['fill-none stroke-1.5', dot.key === shown ? 'stroke-ink' : 'stroke-quiet']} cx={dot.x} cy={dot.y} r={dot.r + 3} />
+        <circle class={['fill-none stroke-1.5', dot.key === shown ? 'stroke-ink' : 'stroke-quiet']} cx={svg.fmt(dot.x)} cy={svg.fmt(dot.y)} r={svg.fmt(dot.r + 3)} />
         <text
           class='fill-ink font-numerals text-11 tracking-0.1' paint-order='stroke' stroke='var(--tm-raised)' stroke-linejoin='round' stroke-width='3'
-          text-anchor={flip ? 'end' : 'start'} x={dot.x + (flip ? -dot.r - 6 : dot.r + 6)} y={dot.y - dot.r - 3}
+          text-anchor={flip ? 'end' : 'start'} x={svg.fmt(dot.x + (flip ? -dot.r - 6 : dot.r + 6))} y={svg.fmt(dot.y - dot.r - 3)}
         >
           {`${Math.abs(dot.cell.km).toFixed(1)} KM`}
         </text>

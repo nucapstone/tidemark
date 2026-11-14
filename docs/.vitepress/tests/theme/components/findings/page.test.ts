@@ -32,6 +32,8 @@ const eastward = (widget: DOMWrapper<HTMLElement>): Promise<void> => gauges.TRAC
 )
 
 describe('the pass every figure follows', () => {
+  test.override({ frame: 'clocked' })
+
   test('moves with a gauge lacking it, every figure and the address on one pass', async () => {
     const widget = mount(PageFilter, { attachTo: document.body })
     const across = mount(PassAcross)

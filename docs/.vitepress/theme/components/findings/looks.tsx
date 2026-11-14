@@ -1,5 +1,5 @@
 import { type Named, Reach, WORDS, markKey } from '@tidemark/kit/chrome'
-import { PAUSES }                            from '@tidemark/kit/drawing'
+import { PAUSES, fixed }                     from '@tidemark/kit/drawing'
 import { refDebounced }                      from '@vueuse/core'
 import { type VNode, defineComponent, ref }  from 'vue'
 
@@ -78,7 +78,7 @@ function listOf(fate: Fate, width: number, narrow: boolean): VNode {
             {firsts ? <Swap svg anchor='end' class={[MONO, 'fill-quiet']} delay={index * PAUSES.deal} text={one ? firstOf(one) : ''} x={width - 14} y={line} /> : null}
             <path class='stroke-rule stroke-1' d={`M${names} ${mid}H${end}`} />
             <rect class={[one ? FATED_AS[fate].fill : 'fill-transparent', 'origin-left transform-fill', SETTLE]} height={3} rx={1.5}
-              style={{ ...wait, transform: `scaleX(${share})` }} width={end - names} x={names} y={mid - 1.5} />
+              style={{ ...wait, transform: `scaleX(${fixed(share, 3)})` }} width={end - names} x={names} y={mid - 1.5} />
             <g class={SETTLE} style={{ ...wait, transform: `translateX(${(share * (end - names)).toFixed(2)}px)` }}>
               <circle class={one ? [FATED_AS[fate].fill, 'stroke-raised stroke-2'] : 'fill-transparent'} cx={names} cy={mid} r={7} />
               <text class={NUMERAL} x={names + 14} y={mid + 6}>{one ? counted(one.fates[fate]) : ''}</text>

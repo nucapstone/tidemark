@@ -95,3 +95,29 @@ describe('the readout beneath the map', () => {
     expect([STATION.value, widget.get('[data-readout]').attributes('style')]).toStrictEqual([PAST.station, opened])
   })
 })
+
+describe('the map under a pointer', () => {
+  test('lights the gauge the pointer reaches on the map, and lets it go once the pointer moves off every gauge or leaves', async () => {
+    const widget = mount(SpreadRings)
+    const map    = widget.get('svg[role=group]')
+    const { height, scale, width } = LAYOUTS[0]!
+    const { spot } = ringsOf(width, height, scale).rings.find(one => one.moved.station === PAST.station)!
+    map.element.getBoundingClientRect = () => DOMRect.fromRect({ height, width, x: 0, y: 0 })
+    const settled = async (): Promise<[string, boolean]> => { await after(PAUSES.reach); await after(PAUSES.hold); return shownIn(widget) }
+    const picked  = shownIn(widget)
+    await map.trigger('pointermove', { clientX: spot.x, clientY: spot.y })
+    const lit = await settled()
+    await map.trigger('pointermove', { clientX: -width, clientY: -height })
+    const off = await settled()
+    await map.trigger('pointermove', { clientX: spot.x, clientY: spot.y })
+    await settled()
+    await map.trigger('pointerleave')
+    const left = await settled()
+    await map.trigger('click', { clientX: spot.x, clientY: spot.y })
+    const station = STATION.value
+    await map.trigger('click', { clientX: -width, clientY: -height })
+    expect([lit, off, left, station, STATION.value]).toStrictEqual([
+      [PAST.name, true], picked, picked, PAST.station, PAST.station
+    ])
+  })
+})

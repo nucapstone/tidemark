@@ -18,12 +18,13 @@ type Page = DOMWrapper<HTMLElement>
 
 /**
  * Mounts the figure and the coverage page's filter on the page with its
- * faces loaded.
+ * faces loaded, `filter` and `figure` standing in for them where a test
+ * loads them afresh.
  */
-async function mounted(): Promise<Page> {
+async function mounted(filter = LanesFilter, figure = PassLanes): Promise<Page> {
   void facing()
-  mount(LanesFilter, { attachTo: document.body })
-  mount(PassLanes, { attachTo: document.body })
+  mount(filter, { attachTo: document.body })
+  mount(figure, { attachTo: document.body })
   await nextTick()
   return new DOMWrapper(document.body)
 }
@@ -131,7 +132,12 @@ describe('the filter over where each gauge sits', () => {
     document.documentElement.style.setProperty('--tm-tracking-0.1', '3em')
     const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
-    const page  = await mounted()
+    // The measure keeps its canvas and every width it takes while its module stands, so the filter loads afresh.
+    vi.resetModules()
+    const [reached, lanes] = await Promise.all([
+      import('../../../../theme/components/findings/reached.tsx'), import('../../../../theme/components/findings/lanes.tsx')
+    ])
+    const page  = await mounted(reached.LanesFilter, lanes.PassLanes)
     const sized = (): [number, number, number] => {
       const named = page.get<HTMLElement>('[data-filter=key] .grid')
       const [title, detail] = named.findAll('span').map(one => one.text().length)

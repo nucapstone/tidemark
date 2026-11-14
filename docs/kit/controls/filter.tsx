@@ -40,6 +40,7 @@ const PARTS = tv({
     ],
     word: 'tm-button tm-button-compact ml-4 flex w-84 shrink-0 items-center justify-center gap-6 leading-16'
   },
+  compoundVariants: [{ class: { head: 'translate-y-12 opacity-0' }, corner: true, open: true }],
   variants: {
     corner: {
       false : { head: 'relative' },
@@ -106,14 +107,9 @@ const spaced = (...sides: number[]): string => sides.map(side => `var(--tm-space
 
 /**
  * Places a trigger fixed at the window's corner, above the page and inside
- * the window's width, fading down out of the way while the card is `open`.
+ * the window's width.
  */
-const cornered = (open: boolean): Record<string, string | number> => ({
-  maxWidth  : 'calc(100vw - var(--tm-space-32))',
-  opacity   : open ? 0 : 1,
-  transform : open ? 'translateY(var(--tm-space-12))' : 'none',
-  zIndex    : 'var(--vp-z-index-local-nav)'
-})
+const CORNERED = { maxWidth: 'calc(100vw - var(--tm-space-32))', zIndex: 'var(--vp-z-index-local-nav)' }
 
 /**
  * The filter's properties, each described where `Filter` names them.
@@ -273,8 +269,8 @@ export const Filter = defineComponent({
     const mounted = ref(false)
     onMounted(() => { mounted.value = true })
     return (): VNode => (
-      <div class={PARTS({ corner: props.corner }).head()} data-filter='head' inert={props.corner && held.open.value}
-        style={props.corner ? cornered(held.open.value) : undefined}>
+      <div class={PARTS({ corner: props.corner, open: held.open.value }).head()} data-filter='head'
+        inert={props.corner && held.open.value} style={props.corner ? CORNERED : undefined}>
         {props.corner && slots.over ? <div class={PARTS().over()}>{slots.over()}</div> : null}
         {triggerOf(props, held, slots.glyph)}
         {props.marks.length > 0 ? markKey('top-full right-6 mt-8', props.marks) : null}
