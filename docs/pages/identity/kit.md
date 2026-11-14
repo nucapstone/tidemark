@@ -56,6 +56,10 @@
 
 <<< @/../kit/controls/pager.tsx
 
+`docs/kit/controls/filter.tsx` holds **Filter**.
+
+<<< @/../kit/controls/filter.tsx
+
 `docs/kit/controls/grip.ts` holds **Grip**.
 
 <<< @/../kit/controls/grip.ts

@@ -135,6 +135,28 @@ export function named(place: Place, room = Number.POSITIVE_INFINITY): string {
   return words.join(' ')
 }
 
+/**
+ * A place's name without the words after an "at".
+ */
+const shortOf = (place: Place): string => place.title.split(' at ')[0]!
+/**
+ * The places under each shortened name, so a shared one never stands alone.
+ */
+const SHARED = Map.groupBy(PLACES, shortOf)
+
+/**
+ * A place's name at the longest form that fits `room` characters, keeping its
+ * town beside a shortened name so two places on one river stay apart, and
+ * falling to the town alone where a shortened name is shared, then to the
+ * forms `named` cuts.
+ */
+export function namedApart(place: Place, room: number): string {
+  const short = shortOf(place)
+  const town  = place.locality ?? (place.title.includes(' at ') ? place.title.split(' at ').at(-1)! : null)
+  const forms = [place.title, town && !short.includes(town) ? `${short}, ${town}` : null, SHARED.get(short)!.length === 1 ? short : null, town]
+  return forms.find((form): form is string => !!form && form.length <= room) ?? named(place, room)
+}
+
 const listed = (places: readonly string[]): string =>
   places.length < 2 ? places.join('') : `${places.slice(0, -1).join(', ')} and ${places.at(-1)}`
 

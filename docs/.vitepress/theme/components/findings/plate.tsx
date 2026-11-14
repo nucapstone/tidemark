@@ -17,6 +17,34 @@ type Reach = 'coast' | 'wide'
 export type Place = (point: { latitude: number, longitude: number }) => svg.Point
 
 /**
+ * A gauge a map draws, meaning its key, its name, whether it anchors, and
+ * where it stands.
+ */
+interface Gauge {
+  anchor  : boolean
+  name    : string
+  station : string
+  where   : { latitude: number, longitude: number }
+}
+
+/**
+ * The gauges a map draws, west to east, under the name its plates are kept
+ * by.
+ */
+export interface Roster {
+  gauges : readonly Gauge[]
+  key    : string
+}
+
+/**
+ * Every gauge holding a pass, the roster the offsets page's map draws.
+ */
+export const TRACING: Roster = {
+  gauges : gauges.TRACED.map(one => ({ anchor: one.where.anchor, name: one.name, station: one.station, where: one.where })),
+  key    : 'traced'
+}
+
+/**
  * Finds the catalog entry of the gauge `station`, which places it and names
  * its standing, falling back to the gauge the figures open on where
  * `station` holds no pass.
@@ -24,17 +52,18 @@ export type Place = (point: { latitude: number, longitude: number }) => svg.Poin
 export const stationOf = (station: string): stations.Station => gauges.tracedOf(station).where
 
 /**
- * Reads the hue of a gauge's standing, as the gauge map and its key set it.
+ * Reads the hue of a gauge's standing, an anchor's where `anchor`, as the
+ * gauge map and its key set it.
  */
-export const hueOf = (station: string): string =>
-  stations.huedOf(stations.standingOf(stationOf(station)))['--tm-hue']
+export const hueOf = (anchor: boolean): string => stations.huedOf(stations.standingOf({ anchor }))['--tm-hue']
 
 /**
- * Finds the gauges a plate's projection is fitted to, every gauge holding a
- * pass, or two corners about one gauge three quarters of a degree across.
+ * Finds the places a plate's projection is fitted to, every gauge `roster`
+ * holds, or two corners about the gauge `station` three quarters of a degree
+ * across.
  */
-function boxOf(reach: Reach, station: string): stations.Station[] {
-  if (reach === 'coast') return gauges.TRACED.map(one => one.where)
+function boxOf(reach: Reach, station: string, roster: Roster): stations.Station[] {
+  if (reach === 'coast') return roster.gauges.map(one => one.where as stations.Station)
   const { latitude, longitude } = stationOf(station)
   return [-1, 1].map(
     side => ({ latitude: latitude + side * 0.4, longitude: longitude + side * 0.75 }) as stations.Station
@@ -63,24 +92,26 @@ function shoreOf(place: Place, width: number, height: number): string {
 }
 
 /**
- * Every plate drawn so far, by its size, reach, and gauge.
+ * Every plate drawn so far, by its size, reach, gauge, and roster.
  */
 const PLATES = new Map<string, { place: Place, shore: string }>()
 
 /**
  * Projects a plate `width` by `height` reaching as far as `reach` about the
- * gauge `station` and traces its shore, once for each size, reach, and gauge.
+ * gauge `station`, or about every gauge `roster` holds, and traces its
+ * shore, once for each size, reach, gauge, and roster.
  */
 export function plateOf(
   width   : number,
   height  : number,
   reach   : Reach,
-  station : string
+  station : string,
+  roster  = TRACING
 ): { place: Place, shore: string } {
-  const key  = `${width}x${height}:${reach}:${reach === 'coast' ? '' : station}`
+  const key  = `${width}x${height}:${reach}:${reach === 'coast' ? roster.key : station}`
   const kept = PLATES.get(key)
   if (kept) return kept
-  const { place } = mapping(boxOf(reach, station), { height, margin: reach === 'coast' ? 7 : 0, width })
+  const { place } = mapping(boxOf(reach, station, roster), { height, margin: reach === 'coast' ? 7 : 0, width })
   const made  = { place, shore: shoreOf(place, width, height) }
   PLATES.set(key, made)
   return made
@@ -90,9 +121,9 @@ export function plateOf(
  * Draws a gauge's mark, a square for an anchor and a disc for a target, in
  * its standing's hue, ringed in the page's ground.
  */
-export const gaugeMark = (station: string, size: number): VNode => stationOf(station).anchor
+export const gaugeMark = (anchor: boolean, size: number): VNode => anchor
   ? (
     <rect class='fill-hue stroke-page stroke-1.5' height={size * 2} rx={1}
-      style={{ '--tm-hue': hueOf(station) }} width={size * 2} x={-size} y={-size} />
+      style={{ '--tm-hue': hueOf(anchor) }} width={size * 2} x={-size} y={-size} />
   )
-  : <circle class='fill-hue stroke-page stroke-1.5' r={size} style={{ '--tm-hue': hueOf(station) }} />
+  : <circle class='fill-hue stroke-page stroke-1.5' r={size} style={{ '--tm-hue': hueOf(anchor) }} />

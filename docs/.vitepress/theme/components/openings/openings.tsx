@@ -235,7 +235,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   establish       : () => <loaded.EstablishZ />,
   faces           : ({ words }) => <Faces>{{ default: words }}</Faces>,
   'four-sources'  : ({ words }) => <FourSources>{{ default: words }}</FourSources>,
-  filter          : ({ words }) => <findings.PageFilter>{{ default: words }}</findings.PageFilter>,
+  filter          : ({ of, words }) => of === 'lanes'
+    ? <findings.LanesFilter>{{ default: words }}</findings.LanesFilter>
+    : <findings.PageFilter>{{ default: words }}</findings.PageFilter>,
   flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
   graph           : () => <loaded.AnalysisGraph />,
   held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,
@@ -250,6 +252,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
   pairing         : () => <PairingWindow />,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
+  'pass-lanes'    : ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
+  'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
+  'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
   pass            : () => <PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
@@ -264,6 +269,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   sound           : () => <SoundAir />,
   sources         : ({ at }) => sources(at),
   spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
+  'spread-rings'  : ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
   swath           : () => <SwathShape />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   telescope       : ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,

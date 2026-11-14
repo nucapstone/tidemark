@@ -31,18 +31,19 @@ type Frame = 'clocked' | 'never'
 /**
  * An empty page at the site's root address on a stopped clock, in a window of
  * the default size, whose frames never fire unless `frame` says otherwise,
- * whose root carries no season, and whose reader welcomes motion and has made
- * no choice about the site's drawings, which every component test starts
- * from, so an address one test opens reaches no other. Every component the
- * test mounts is taken off the page once it ends, and its reader welcomes
- * motion again after that, so a module the next file loads asks its
- * reduced-motion query under no setting a test made.
+ * whose root carries no season and no style a test set on it, and whose reader
+ * welcomes motion and has made no choice about the site's drawings, which every
+ * component test starts from, so an address one test opens reaches no other.
+ * Every component the test mounts is taken off the page once it ends, and its
+ * reader welcomes motion again after that, so a module the next file loads asks
+ * its reduced-motion query under no setting a test made.
  */
 export const test = base.extend<{ frame: Frame, page: void }>({
   frame : 'never',
   page  : [async ({ frame, onTestFinished: finished }, use) => {
     document.body.replaceChildren()
     document.documentElement.removeAttribute(OCTOBER)
+    document.documentElement.removeAttribute('style')
     window.history.replaceState(null, '', '/')
     browser().setViewport({ height: 768, width: 1024 })
     useMotion().choice.value = null
@@ -64,7 +65,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
 })
 
 /**
- * Sets the page's faces at `status` for the one test, since happy-dom
+ * Sets the page's faces at `status` for the one test, as a set a listener
+ * can wait on whose check passes once they have loaded, since happy-dom
  * carries no `document.fonts`, which every browser the site serves does.
  *
  * Returns:
@@ -72,7 +74,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
  */
 export function facing(status: FontFaceSetLoadStatus = 'loaded'): Promise<FontFaceSet> {
   const ready = Promise.resolve({ status } as FontFaceSet)
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { ready, status } })
+  const fonts = Object.assign(new EventTarget(), { check: () => status === 'loaded', ready, status })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
   onTestFinished(() => { Reflect.deleteProperty(document, 'fonts') })
   return ready
 }
@@ -219,24 +222,32 @@ export function measuring(step = 10): void {
 }
 
 /**
- * Holds every observer a component asks to be told whether an element is on
- * the screen, and hands back what tells each of them the element has come onto
- * it or gone off it, once the page has set its observers up, and waits for the
- * page to answer, since happy-dom tells no observer anything.
+ * Holds every observer a component asks to be told how much of an element is
+ * on the screen, and hands back what tells each of them `entries`, once the
+ * page has set its observers up, and waits for the page to answer, since
+ * happy-dom tells no observer anything.
  */
-export function seeing(): (shown: boolean) => Promise<void> {
+export function observing(): (entries: readonly Partial<IntersectionObserverEntry>[]) => Promise<void> {
   const watching: IntersectionObserverCallback[] = []
   vi.stubGlobal('IntersectionObserver', class {
     constructor(told: IntersectionObserverCallback) { watching.push(told) }
     disconnect(): void {}
     observe(): void {}
   })
-  return async shown => {
+  return async entries => {
     await nextTick()
-    const entries = [{ isIntersecting: shown, time: 0 }] as unknown as IntersectionObserverEntry[]
-    for (const told of watching) told(entries, {} as IntersectionObserver)
+    for (const told of watching) told(entries as IntersectionObserverEntry[], {} as IntersectionObserver)
     await nextTick()
   }
+}
+
+/**
+ * Tells every observer a component sets up whether an element has come onto
+ * the screen or gone off it, as `observing` does.
+ */
+export function seeing(): (shown: boolean) => Promise<void> {
+  const tell = observing()
+  return shown => tell([{ isIntersecting: shown, time: 0 }])
 }
 
 /**

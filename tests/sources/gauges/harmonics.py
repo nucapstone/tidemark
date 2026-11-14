@@ -18,7 +18,8 @@ STATIONS = DataFrame({"coops_id": ["8418150"], "station": ["NWLON_8418150"]})
 def test_a_changed_constant_drifts_the_table(answering: object):
     """
     Asserts that a table whose constant at a station changed drifts on one
-    line counting the rows the two share, and an unchanged one does not.
+    line counting the rows the two share beside how far the row moved, and
+    an unchanged one does not.
     """
     answering(CoopsHarmonics, coops_harmonics(("M2", 1.375, 102.2)))
     shipped = Harmonics.assembled(STATIONS)
@@ -26,7 +27,8 @@ def test_a_changed_constant_drifts_the_table(answering: object):
 
     assert shipped.drift(shipped) == []
     assert shipped.drift(Harmonics.assembled(STATIONS)) == [
-        "constants holds 1 rows in the package and 1 in a rebuild, the two sharing 0"
+        "constants holds 1 rows in the package and 1 in a rebuild, the two sharing 0",
+        "  1 rows moved, amplitude by up to 0.025"
     ]
 
 

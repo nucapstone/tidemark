@@ -66,6 +66,10 @@ jobs:
         env  : { MISE_GITHUB_TOKEN: "${{ github.token }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
         run  : ${{ matrix.command }}
 
+      - name : mise run data:pack -- --check
+        if   : ${{ !cancelled() && matrix.name == '🤿 Suite' }}
+        run  : mise run data:pack -- --check
+
       - name : Attach the coverage report
         id   : attach
         if   : ${{ !cancelled() && matrix.report }}

@@ -76,7 +76,7 @@ export const pairs: Drawing = ([x, y, w, h], { ground, letters: { caps, said }, 
 }
 
 /**
- * Each Gauge Against SWOT as every gauge's median residual a point on the line
+ * Every Gauge’s Offset as every gauge's median residual a point on the line
  * of its median absolute deviation, filled where the lab rates the gauge high
  * and a ring otherwise, the anchors above the targets, against the goal's band
  * either side of zero on an axis reaching ±100 cm.

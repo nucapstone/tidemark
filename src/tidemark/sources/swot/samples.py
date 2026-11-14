@@ -4,8 +4,8 @@ Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed fetches
 in the `samples/` folder of the SWOT directory in `data/`, beside `Footer`,
 what one file of it records, and `Sampling`, what every file is read with.
 `tidemark fetch swot` brings the folder up to date after each fetch, as
-`tidemark run` does in its `samples` step and `tidemark excerpt` before it
-copies its pass, and the `heights` and `selection` steps read it.
+`tidemark run` does in its `samples` step, and the `heights` and `selection`
+steps read it, as `docs:render` does to draw the methods page's passes.
 """
 
 from collections.abc    import Collection, Iterable, Mapping

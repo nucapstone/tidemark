@@ -12,7 +12,7 @@ paragraphs the statistics page sets out.
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, col, concat_str, corr, max_horizontal, when
+from polars          import DataFrame, Float64, Int64, List, String, col, concat_str, corr, format, max_horizontal, when
 from typing          import Self
 
 from tidemark.analysis.geodesy.sphere    import Position
@@ -21,9 +21,9 @@ from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import Graph
 from tidemark.analysis.pipeline.promises import Promises
-from tidemark.site.docs.outputs          import Table
+from tidemark.site.docs.outputs          import Bullets, Table
 from tidemark.site.identity.logs         import pool
-from tidemark.site.identity.terminal     import Sheet
+from tidemark.site.identity.terminal     import Sheet, Unit
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.series      import Series
@@ -31,6 +31,7 @@ from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.storage.tables     import Tables
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Samples
+from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Reach, Subset
 
 FAR = "further below zero than the RMSD at any anchor"
@@ -40,7 +41,7 @@ as the pages write it.
 """
 
 
-class Compared(Tables):
+class ComparedTables(Tables):
     """
     The tables `tidemark compare` ships, which a rebuild computes again
     from the SWOT parts and the ranges of each gauge's series the `compare`
@@ -69,13 +70,15 @@ class Compared(Tables):
         Where `recorded` names what the comparison was built from, the
         samples table is brought up to date and read from the samples of
         the SWOT parts it names alone, and the nadir tracks from those parts
-        alone, on every processor core at once, each handed to every step
-        reading `samples` or `tracks` in place of that step, so a store
-        holding later passes rebuilds the comparison the record describes.
+        alone, on every processor core at once, and each gauge's series up
+        to the newest reading it names, as `Origins.series` builds them,
+        each handed to every step reading `samples`, `tracks`, or `series`
+        in place of that step, so a store holding later passes or readings
+        rebuilds the comparison the record describes.
 
         Returns:
-            Those two results under the names of the steps they stand in
-            for, or none where `recorded` names nothing.
+            Those results under the names of the steps they stand in for,
+            or none where `recorded` names nothing.
         """
         overrides = {}
 
@@ -93,10 +96,13 @@ class Compared(Tables):
                     recorded.among("compare", subset) or []
                 )
 
+            overrides["series"] = list(map(Snapshot.of, recorded.series("compare")))
+            overrides["gnss"]   = Snapshot.of(recorded.gnss("compare"))
+
         return overrides
 
 
-class Comparison(Compared):
+class Comparison(ComparedTables):
     """
     The comparison of SWOT with the gauges, meaning the statistics of each
     gauge's residuals and the passes behind them beside the lab's rating of
@@ -137,6 +143,22 @@ class Comparison(Compared):
         }
 
         return self.tabled(notes)
+
+    @property
+    def paired(self) -> DataFrame:
+        """
+        Gathers, for each gauge the traces hold, the pass number of every
+        pass paired there, each once and in order, and how many of its
+        passes the screen keeps.
+        """
+        return self.traces.group_by(KEY).agg(
+            kept = (
+                col("screened").not_()
+                               .sum()
+                               .cast(Int64)
+            ),
+            pass_numbers = col("pass_number").unique().sort()
+        )
 
     @property
     def traced(self) -> dict[str, object]:
@@ -375,12 +397,48 @@ class Comparison(Compared):
                  .sort("bias")
         )
 
+    def gapped(self, catalog: Catalog, schedule: Schedule) -> str:
+        """
+        Writes the list the page sets out of each place no swath covers and
+        no pass pairs at, from south to north.
+
+        Args:
+            catalog  : The station catalog naming each gauge.
+            schedule : The pass schedule counting the passes whose swath
+                       covers each gauge.
+        """
+        return str(
+            Bullets(
+                items = (
+                    catalog.listed.join(schedule.uncovered, how="semi", on=KEY)
+                           .join(self.paired, how="anti", on=KEY)
+                           .sort("latitude", maintain_order=True)
+                )["listed"]
+                .to_list()
+            )
+        )
+
     def labels(self, catalog: Catalog) -> DataFrame:
         """
         Separates out the label the site gives each gauge, under `label`,
         beside its key, as `named` writes it.
         """
         return self.named(catalog).select(KEY, "label")
+
+    def most(self, catalog: Catalog) -> str:
+        """
+        Writes the sentence and the list the page sets out of the places
+        paired on the most pass numbers, the sentence counting those pass
+        numbers.
+        """
+        placed = self.placed(catalog)
+        many   = col("pass_numbers").list.len()
+        most   = placed.select(many.max()).item()
+
+        return (
+            f"Each gauge below pairs on {most} pass numbers, the most of any:\n\n"
+            f"{Bullets(items=placed.filter(many == most)['listed'].to_list())}"
+        )
 
     def named(self, catalog: Catalog) -> DataFrame:
         """
@@ -480,20 +538,35 @@ class Comparison(Compared):
     def opened(self, catalog: Catalog, neighbors: Neighbors) -> str:
         """
         Writes the sentence the statistics page closes its opening on,
-        counting the targets `far` picks out, or saying it picks out none.
+        naming what follows the tables, the screens and the uncertain
+        anchors first, then the targets `far` picks out, counted, and traced
+        to each gauge's own published level where a neighbor traces every
+        one, or saying it picks out none.
 
         Args:
             catalog   : The station catalog naming each gauge.
             neighbors : Each gauge set beside a neighbor.
         """
-        count = self.far(catalog, neighbors).height
+        far     = self.far(catalog, neighbors)
+        count   = far.height
+        screens = (
+            "What the screens remove and how certain the NAVD 88 offsets the "
+            "catalog measures at Bar Harbor and Camp Ellis are follow the tables"
+        )
 
         if not count:
-            return f"No target's bias sits {FAR}."
+            return f"{screens}, whereas no target's bias sits {FAR}."
+
+        traced = (
+            f", {'traced' if count == 1 else 'each traced'} to the gauge's own "
+            "published level"
+            if far["traced"].all()
+            else ""
+        )
 
         return (
-            f"The {'one target' if count == 1 else f'{count} targets'} whose bias "
-            f"sits {FAR} {'follows' if count == 1 else 'follow'} the tables."
+            f"{screens}, then the {'one target' if count == 1 else f'{count} targets'} "
+            f"whose bias sits {FAR}{traced}."
         )
 
     @staticmethod
@@ -529,6 +602,13 @@ class Comparison(Compared):
         nothing.
         """
         return reads((*Samples.over(config=config).fetches, Subset.over(config=config)))
+
+    def placed(self, catalog: Catalog) -> DataFrame:
+        """
+        Sets each gauge the traces hold beside its place as `Catalog.listed`
+        names it, ordered by name.
+        """
+        return self.paired.join(catalog.listed, on=KEY).sort("name", KEY)
 
     def published(self, catalog: Catalog, neighbors: Neighbors) -> str:
         """
@@ -596,6 +676,36 @@ class Comparison(Compared):
                 if narrow and owned
                 else "."
             )
+        )
+
+    def reached(self, catalog: Catalog, schedule: Schedule) -> str:
+        """
+        Writes the sentence and the list the page sets out of each place
+        no swath covers where passes still pair, from south to north, each
+        beside the pass numbers paired there and the passes the screen
+        keeps.
+
+        Args:
+            catalog  : The station catalog naming each gauge.
+            schedule : The pass schedule counting the passes whose swath
+                       covers each gauge.
+        """
+        places = (
+            self.placed(catalog)
+                .join(schedule.uncovered, how="semi", on=KEY)
+                .with_columns(col("pass_numbers").cast(List(String)))
+                .sort("latitude", maintain_order=True)
+        )
+        radius = PipelineConfig().radius_m / 1000
+        lines  = [
+            f"{place['listed']}, on passes {Promises.listed(place['pass_numbers'])}, "
+            f"{Unit.PASS.amount(place['kept'])} the screen keeps"
+            for place in places.to_dicts()
+        ]
+
+        return (
+            f"Heights within {radius:g} km of each gauge below still pair with its "
+            f"level, though no swath covers it:\n\n{Bullets(items=lines)}"
         )
 
     @staticmethod
@@ -710,12 +820,39 @@ class Comparison(Compared):
                  .sort(KEY, "start")
         )
 
+    def single(self, catalog: Catalog) -> str:
+        """
+        Writes the sentence and the list the page sets out of each place
+        paired on one pass number alone, each beside that pass, in the order
+        of its number, or the sentence stating no place is.
+        """
+        alone  = col("pass_numbers").list.first()
+        places = self.placed(catalog).filter(col("pass_numbers").list.len() == 1)
+
+        if places.is_empty():
+            return (
+                "The comparison pairs each gauge it holds on two or more pass numbers, "
+                "so no gauge rests on one pass number alone."
+            )
+
+        return "Each gauge below pairs on one pass number alone:\n\n" + str(
+            Bullets(
+                items = (
+                    places.sort(alone, "name")
+                          .select(format("{}, on pass {}", "listed", alone))
+                          .to_series()
+                          .to_list()
+                )
+            )
+        )
+
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
         Writes the statistics of each anchor's residuals, or of each
         target's, as a table of one row for each gauge in the order of its
-        label, the passes the screen keeps and those it screens out beside
-        every difference in centimeters to a tenth and the correlation to a
+        label, the label linking to the offsets page opened on the gauge,
+        the passes the screen keeps and those it screens out beside every
+        difference in centimeters to a tenth and the correlation to a
         thousandth, each with a true minus sign, a cell left empty where the
         statistic is undefined.
 
@@ -746,7 +883,7 @@ class Comparison(Compared):
                 ],
                 rows = [
                     [
-                        gauge["label"],
+                        f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
                         str(gauge["passes"]),
                         str(gauge["screened"]),
                         *(

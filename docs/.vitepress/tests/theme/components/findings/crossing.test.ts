@@ -53,7 +53,7 @@ describe('one pass across the gauges, its readout and its bars', () => {
     const away   = found.median(kept.map(gauges.departureOf))
     const side   = kept.filter(trace => Math.sign(gauges.departureOf(trace)) === Math.sign(away))
     const widget = mounted(found.OPENS_AT, found.OPENS.key)
-    const shown  = widget.find('[data-visual=crossing] > div:first-child').text()
+    const shown  = widget.find('[data-visual=crossing] [data-readout]').text()
     expect(shown).toMatch(/gauges (?:above|below) their usual$/u)
     expect(shown.startsWith(`${signed(away)}${side.length} of ${kept.length} gauges`)).toBe(true)
   })
@@ -63,7 +63,7 @@ describe('one pass across the gauges, its readout and its bars', () => {
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
     expect(widget.findAll('[data-part=bar] [data-mark=screened]'))
       .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
-    expect(widget.find('[data-visual=crossing] > div:first-child').text())
+    expect(widget.find('[data-visual=crossing] [data-readout]').text())
       .toContain(`of ${crossing.traces.filter(trace => !trace.screened).length} gauges`)
     expect(widget.findAll('details tbody tr').filter(row => row.findAll('td').at(-1)!.text() === 'Set aside'))
       .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
@@ -95,7 +95,7 @@ describe('one pass across the gauges, leaning below and past its reach', () => {
   test('says how many gauges sit below their usual where the crossing leans below', () => {
     const crossing = gauges.CROSSED.find(each => gauges.leanOf(each) < 0)!
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
-    expect(widget.find('[data-visual=crossing] > div:first-child').text()).toMatch(/gauges below their usual$/u)
+    expect(widget.find('[data-visual=crossing] [data-readout]').text()).toMatch(/gauges below their usual$/u)
   })
 
   test('holds a bar past its reach at the plot’s edge, its value marked toward the side it runs', () => {

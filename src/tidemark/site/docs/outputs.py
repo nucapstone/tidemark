@@ -395,8 +395,8 @@ class Document(Region):
     """
     One file the task writes whole, which carries no markers because its
     format has no comment to hold them, beside the tables the package ships
-    that it is written from, where it is written from any, and the command
-    writing those tables.
+    or the store holds that it is written from, where it is written from
+    any, and the command writing those tables.
     """
 
     command: str | None = None
@@ -404,6 +404,13 @@ class Document(Region):
     The `tidemark` subcommand writing the tables the document is written
     from, such as `schedule`, or none for a document written from the
     repository's declarations alone.
+    """
+
+    kept: Callable[[], bool] | None = None
+    """
+    Reads whether the task leaves the file as it stands, as for a file drawn
+    from a store holding nothing to draw it from, or none for a file the
+    task always writes afresh.
     """
 
     steps: tuple[str, ...] = ()
@@ -414,7 +421,8 @@ class Document(Region):
 
     tables: tuple[Path, ...] = ()
     """
-    Each table the package ships that the document is written from.
+    Each table the package ships or the store holds that the document is
+    written from.
     """
 
     @classmethod
@@ -423,19 +431,22 @@ class Document(Region):
         name    : str,
         page    : Path,
         value   : Callable[[], object],
-        command : str | None       = None,
-        steps   : tuple[str, ...]  = (),
-        tables  : tuple[Path, ...] = ()
+        command : str | None                = None,
+        kept    : Callable[[], bool] | None = None,
+        steps   : tuple[str, ...]           = (),
+        tables  : tuple[Path, ...]          = ()
     ) -> Self:
         """
         Builds a document holding `value` as JSON written on one line and
         then laid out by `laid`, so every line break in the file is one
         Prose places and the file reads the same however the declaration it
         came from is ordered, written from `tables` where `command` writes
-        any, which `steps` compute where the analysis graph computes them.
+        any, which `steps` compute where the analysis graph computes them,
+        and left as it stands wherever `kept` reads so.
         """
         return cls(
             command  = command,
+            kept     = kept,
             name     = name,
             page     = page,
             rendered = lambda: cls.laid(f"{dumps(value(), ensure_ascii=False)}\n"),
@@ -474,9 +485,10 @@ class Document(Region):
 
     def spliced(self, text: str) -> str:
         """
-        Renders the file afresh, whatever `text` held.
+        Renders the file afresh, whatever `text` held, or leaves `text` as
+        it stands where `kept` reads so.
         """
-        return self.rendered()
+        return text if self.kept and self.kept() else self.rendered()
 
 
 class Noted(Region):

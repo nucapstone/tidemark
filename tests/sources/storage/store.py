@@ -2,12 +2,14 @@
 Pins the `data/` layout and the manifest contract, covering where each
 source's directory resolves from any working directory, when `prepare`
 empties a fetched directory, which request values it refuses, what a
-snapshot of a directory lists, and what `clean` leaves in place.
+snapshot of a directory lists, which readings pin alike, and what `clean`
+leaves in place.
 """
 
 from datetime      import UTC, date, datetime
 from hashlib       import sha256
 from pathlib       import Path
+from polars        import DataFrame, LazyFrame, concat
 from pydantic      import BaseModel, ValidationError
 from pydantic_core import from_json
 from pytest        import Config, MonkeyPatch, TempPathFactory, mark, param, raises
@@ -15,8 +17,8 @@ from types         import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import Box, Span
 from tidemark.sources.storage          import store
-from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Snapshot
-from tidemark.sources.storage.store    import Source, Store
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Pinned, Replacement, Replacements, Request
+from tidemark.sources.storage.store    import Snapshot, Source, Store
 
 # `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
 # one revising an earlier range of the series.
@@ -156,6 +158,26 @@ def test_a_fingerprint_hashes_every_file_but_the_manifest_it_reads_as_text(
     )
 
 
+def test_a_pin_recorded_before_columns_were_pinned_is_the_same():
+    """
+    Asserts that a pin carrying no columns or row count matches one read now
+    from the same readings, and names the readings alone where they differ.
+    """
+    pinned = Pinned.read(READINGS.lazy())
+
+    assert pinned is not None
+
+    older = Pinned(digest=pinned.digest, through=pinned.through)
+
+    assert (
+        older.same(pinned),
+        older.against(Pinned.read(READINGS.head(2).lazy()))
+    ) == (
+        True,
+        "holds 2 readings up to 2025-06-01 02:00:00 UTC other than the ones recorded"
+    )
+
+
 def test_a_request_reads_back_the_manifest_prepare_wrote(tmp_path: Path):
     """
     Asserts that the request `prepare` recorded reads back equal to itself.
@@ -252,23 +274,6 @@ def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     }
 
 
-def test_clean_unlinks_a_linked_directory(
-    data             : Store,
-    tmp_path_factory : TempPathFactory
-):
-    """
-    Asserts that `clean` removes a symlinked source directory as a link,
-    leaving the files it points to in place.
-    """
-    external = tmp_path_factory.mktemp("external")
-    (external / "pass.nc").touch()
-    data.directory(Source.SWOT).symlink_to(external)
-    data.clean()
-
-    assert list(data.root.iterdir()) == []
-    assert (external / "pass.nc").exists()
-
-
 @mark.parametrize(
     "written",
     [
@@ -300,15 +305,21 @@ def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_tex
     assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
 
 
-def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
+def test_clean_unlinks_a_linked_directory(
+    data             : Store,
+    tmp_path_factory : TempPathFactory
+):
     """
-    Asserts that `prepare` removes the files in a directory no manifest
-    describes before writing its own.
+    Asserts that `clean` removes a symlinked source directory as a link,
+    leaving the files it points to in place.
     """
-    (tmp_path / "stray.nc").touch()
-    Store.prepare(tmp_path, Gauge(station="8418150"))
+    external = tmp_path_factory.mktemp("external")
+    (external / "pass.nc").touch()
+    data.directory(Source.SWOT).symlink_to(external)
+    data.clean()
 
-    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
+    assert list(data.root.iterdir()) == []
+    assert (external / "pass.nc").exists()
 
 
 @mark.parametrize(
@@ -335,6 +346,17 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
         Store.prepare(tmp_path, Loose(variables=value))
 
     assert (tmp_path / "pass.nc").exists()
+
+
+def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` removes the files in a directory no manifest
+    describes before writing its own.
+    """
+    (tmp_path / "stray.nc").touch()
+    Store.prepare(tmp_path, Gauge(station="8418150"))
+
+    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
 def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
@@ -369,27 +391,6 @@ def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
         )
 
     assert not directory.exists()
-
-
-def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
-    """
-    Asserts that `prepare` writes a span as its first and last day, into the
-    directory it prepares.
-    """
-    directory = tmp_path / "series"
-
-    Store.prepare(
-        directory,
-        Series(
-            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
-            station = "Hohonu_tide_Bath_ME"
-        )
-    )
-
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "station" : "Hohonu_tide_Bath_ME",
-        "span"    : ["2026-01-01", "2026-06-30"]
-    }
 
 
 @mark.parametrize(
@@ -486,6 +487,27 @@ def test_replacements_add_each_one_once_in_the_order_fetched(
     ) == (recorded, bool(recorded))
 
 
+def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
+    """
+    Asserts that `prepare` writes a span as its first and last day, into the
+    directory it prepares.
+    """
+    directory = tmp_path / "series"
+
+    Store.prepare(
+        directory,
+        Series(
+            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
+            station = "Hohonu_tide_Bath_ME"
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "station" : "Hohonu_tide_Bath_ME",
+        "span"    : ["2026-01-01", "2026-06-30"]
+    }
+
+
 def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
     """
     Asserts that `prepare` creates the directory with its parents and writes
@@ -507,19 +529,6 @@ def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
         "stop"  : "2024-02-01 00:00:00+00:00",
         "box"   : [-71.2, 43.0, -66.8, 45.2]
     }
-
-
-def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Path):
-    """
-    Asserts that recording replacements the file already holds rewrites
-    nothing, so the file keeps the bytes it was written with.
-    """
-    Replacements.record(tmp_path, [MEAN_MAY, TALLY_JUNE])
-    written = Store.revisions(tmp_path).read_bytes()
-    Store.revisions(tmp_path).write_bytes(written + b"\n")
-    Replacements.record(tmp_path, [TALLY_JUNE])
-
-    assert Store.revisions(tmp_path).read_bytes() == written + b"\n"
 
 
 @mark.parametrize(
@@ -550,13 +559,17 @@ def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
     assert Store.records(tmp_path) == [tmp_path / name for name in records]
 
 
-def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
+def test_readings_pin_through_the_newest_and_none_pins_nothing():
     """
-    Asserts that a store names the stakeholder's directory and the record of
-    each run as the directories `clean` leaves behind.
+    Asserts that a pin runs through the instant of the newest reading, and
+    that a series holding none pins nothing.
     """
-    assert data.provided == data.root / "provided"
-    assert data.runs     == data.root / "runs"
+    pinned = Pinned.read(READINGS.lazy())
+
+    assert (pinned and pinned.through, Pinned.read(READINGS.clear().lazy())) == (
+        datetime(2025, 6, 1, 2, tzinfo=UTC),
+        None
+    )
 
 
 @mark.parametrize(
@@ -604,3 +617,114 @@ def test_the_store_finds_the_folder_a_file_provider_syncs(
     monkeypatch.setattr(store, "run", listed)
 
     assert Store(root=root).synced == (found and tmp_path / found)
+
+
+READINGS = DataFrame(
+    {
+        "level" : [0.2, 0.3, None],
+        "time"  : [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(3)]
+    }
+)
+"""
+Three readings an hour apart, the last holding no level, which every case
+of `test_readings_pin_alike_wherever_they_hold_the_same_values` pins.
+"""
+
+
+@mark.parametrize(
+    "readings, same",
+    [
+        param(READINGS.lazy(), True, id="as-read"),
+        param(READINGS.reverse().lazy(), True, id="reordered"),
+        param(
+            concat([READINGS.tail(1), READINGS.head(2)], rechunk=False).lazy(),
+            True,
+            id = "split-across-files"
+        ),
+        param(
+            READINGS.with_columns(level=READINGS["level"] + 0.001).lazy(),
+            False,
+            id = "revised"
+        ),
+        param(READINGS.head(2).lazy(), False, id="removed"),
+        param(
+            concat([READINGS, READINGS.head(1)]).lazy(),
+            False,
+            id = "repeated"
+        )
+    ]
+)
+def test_readings_pin_alike_wherever_they_hold_the_same_values(
+    readings : LazyFrame,
+    same     : bool
+):
+    """
+    Asserts that two reads of the same readings pin alike whatever order and
+    however many files they come in, and that a reading revised, removed, or
+    repeated pins otherwise.
+    """
+    assert (Pinned.read(readings) == Pinned.read(READINGS.lazy())) is same
+
+
+@mark.parametrize(
+    "now, words",
+    [
+        param(
+            None,
+            "holds no readings up to {}, where readings were recorded",
+            id = "none"
+        ),
+        param(
+            READINGS.head(2),
+            "holds 2 readings up to {} where 3 were recorded",
+            id = "removed"
+        ),
+        param(
+            READINGS.with_columns(level=READINGS["level"] + 0.001),
+            "holds 3 readings up to {} differing in level",
+            id = "revised"
+        ),
+        param(
+            READINGS.with_columns(level=READINGS["level"].reverse()),
+            "holds 3 readings up to {} other than the ones recorded",
+            id = "reordered-within-a-column"
+        )
+    ]
+)
+def test_a_pin_names_how_the_readings_now_differ(now: DataFrame | None, words: str):
+    """
+    Asserts that a pin read against the readings a series holds now names
+    how many each holds where the counts differ, each column whose values
+    differ otherwise, and the readings alone where every column holds the
+    same values in other rows, while the two never read as the same.
+    """
+    recorded = Pinned.read(READINGS.lazy())
+    pinned   = now if now is None else Pinned.read(now.lazy())
+
+    assert recorded is not None
+    assert (recorded.against(pinned), recorded.same(pinned)) == (
+        words.format("2025-06-01 02:00:00 UTC"),
+        False
+    )
+
+
+def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Path):
+    """
+    Asserts that recording replacements the file already holds rewrites
+    nothing, so the file keeps the bytes it was written with.
+    """
+    Replacements.record(tmp_path, [MEAN_MAY, TALLY_JUNE])
+    written = Store.revisions(tmp_path).read_bytes()
+    Store.revisions(tmp_path).write_bytes(written + b"\n")
+    Replacements.record(tmp_path, [TALLY_JUNE])
+
+    assert Store.revisions(tmp_path).read_bytes() == written + b"\n"
+
+
+def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
+    """
+    Asserts that a store names the stakeholder's directory and the record of
+    each run as the directories `clean` leaves behind.
+    """
+    assert data.provided == data.root / "provided"
+    assert data.runs     == data.root / "runs"

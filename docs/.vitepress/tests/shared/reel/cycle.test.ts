@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 
-import sharp                    from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { opacityOf }               from '../../../lib/shared/drawing/paint.ts'
@@ -10,6 +9,7 @@ import { Reel }                    from '../../../lib/shared/reel/reel.ts'
 import { REELING }                 from '../../../lib/shared/reel/schemas.ts'
 import * as markup                 from '../../common/harness/markup.ts'
 import { FRAMES, GROUND, sheetOf } from '../../common/reel/frames.ts'
+import { filmOf }                  from '../../common/reel/gif.ts'
 
 const DRAWN = FRAMES.map(frame => frame.marks.join(''))
 /**
@@ -24,11 +24,11 @@ const fillsOf = (marks: string): string[] =>
   [...marks.matchAll(/class="tr-cycle-pin" fill-opacity="(?<fill>[^"]+)"/gu)].map(({ groups }) => groups!.fill!)
 
 describe('the file the README embeds', () => {
-  it('stands committed as one loop of the lap a reel plays, at its width and inside its budget', async () => {
-    const { file }               = Reel.of(() => FRAMES, import.meta.url)
-    const { loop, pages, width } = await sharp(file, { animated: true }).metadata()
-    expect([width, loop, pages, fs.statSync(file).size <= REELING.budget])
-      .toStrictEqual([REELING.width, 0, FRAMES.length, true])
+  it('stands committed as one loop of the lap a reel plays, at its width and delay and inside its budget', async () => {
+    const { file }                      = Reel.of(() => FRAMES, import.meta.url)
+    const { delay, loop, pages, width } = await filmOf(file)
+    expect([width, loop, pages, new Set(delay), fs.statSync(file).size <= REELING.budget])
+      .toStrictEqual([REELING.width, 0, FRAMES.length, new Set([REELING.delay]), true])
   })
 })
 

@@ -1,14 +1,20 @@
 """
 Packs what each source's fetch keeps under `data/` into the Zstandard tars
-a release carries for it, in `data/packs/`, and writes the Level 3 tar an
+a release carries for it, in `data/packs/`, pins them in `packs.json`, which
+`gha:attach` puts on a draft release from, and writes the Level 3 tar an
 earlier release carries as the modified product every release carries. The
-`data:pack` task runs `tidemark pack`, which `gha:attach` runs before it
-puts the tars on the week's draft release.
+`data:pack` task runs `tidemark pack`.
+
+The help for `--check` and for `--release` sits in each one's annotation
+rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
+sets out.
 """
 
 from collections.abc import Iterable, Sequence
+from cyclopts        import Parameter
 from pathlib         import Path
 from shutil          import rmtree
+from typing          import Annotated
 
 from tidemark.analysis.geodesy.coast     import Coastline
 from tidemark.analysis.geodesy.geoid     import GeoidGrid
@@ -21,9 +27,10 @@ from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.releases   import Pack, Packed, Release
+from tidemark.sources.storage.releases   import Pack, Packed, Packs, Release
 from tidemark.sources.storage.store      import Store
 from tidemark.sources.swot.aviso         import AvisoSubset
+from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.schemas       import Subset
 from tidemark.tooling.cli.fetch          import published
 from tidemark.tooling.cli.screen         import screen
@@ -114,7 +121,28 @@ def modified(paths: Iterable[Path], shown: Screen) -> bool:
     return not lacking
 
 
-def pack(*, release: str | None = None) -> int:
+def pack(
+    *,
+    check   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Packs nothing, and compares the SHA-256 `packs.json` records for "
+                "`parts.json` with the digest of the `parts.json` the package ships, "
+                "printing a failure line and exiting 1 where they differ or the "
+                "package ships no `packs.json`, and printing nothing otherwise. It "
+                "reads no data and no release."
+            )
+        )
+    ] = False,
+    release : Annotated[
+        str | None,
+        Parameter(
+            help = "The release whose Level 3 tar to write again, by its tag or by a "
+            "day written as `2026-10-29`."
+        )
+    ] = None
+) -> int:
     """
     Packs the files each source's fetch keeps under `data/` into the
     Zstandard tars a release carries, one for each source and one for each
@@ -155,19 +183,24 @@ def pack(*, release: str | None = None) -> int:
     - `coastline_distance`, each sample's distance to the OpenStreetMap
       coastline, for each sample within reach of a gauge
 
-    Each tar opens on `CREDITS.md`, the notice of every source and license
-    `docs/licenses.toml` names it under, which no seed moves into `data/`,
-    and `NOTICE.md` beside the tars holds the notice of every source
-    whose terms are established and of every license. A tar reaching the
-    2 GiB GitHub allows a release file is written across numbered pieces,
+    `NOTICE.md` beside the tars holds the notice of every source whose
+    terms are established and of every license, then how the fetch cut
+    the files of each tar, under the tar's name. A tar reaching the 2
+    GiB GitHub allows a release file is written across numbered pieces,
     `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Beside each tar it writes the record of what the tar was packed from,
-    such as `coops.json`, meaning the fingerprint of each record whose files
-    it holds, the text of its credits, the digest of the code writing it,
-    and the version of zstd. A tar whose record reads the same on the next
-    pack and whose files are whole is kept as it stands, and every other tar
-    is written again.
+    such as `coops.json`, the fingerprint of each record whose files it
+    holds. A tar whose record reads the same on the next pack and whose
+    files are whole is kept as it stands, and every other tar is written
+    again.
+
+    Once every tar is written, it pins each tar or piece and `NOTICE.md`
+    in the package's `packs.json`, by the SHA-256 and the size of each,
+    beside the SHA-256 of the package's `parts.json`, and links each into
+    `.cache/releases/` under its SHA-256, where `gha:attach` uploads it
+    from and a seed finds it, so committing `packs.json` beside `parts.json`
+    names what the next release carries.
 
     Where the catalog's answers, any gauge, the grid, the table, or a
     SWOT file holds no file under `data/` beyond its `manifest.json`
@@ -192,10 +225,6 @@ def pack(*, release: str | None = None) -> int:
     manifest and every variable, so the tag's own code reads the new tar's
     parts as it read the old tar's.
 
-    Args:
-        release: The release whose Level 3 tar to write again, by its tag or
-                 by a day written as `2026-10-29`.
-
     Examples:
         Pack every source's files into `data/packs/`:
 
@@ -208,8 +237,18 @@ def pack(*, release: str | None = None) -> int:
         ```bash
         mise run data:pack -- --release 1.1.0
         ```
+
+        Check that `packs.json` pins the tars packed beside `parts.json`:
+
+        ```bash
+        mise run data:pack -- --check
+        ```
     """
-    shown   = screen()
+    shown = screen()
+
+    if check:
+        return pinned(shown)
+
     catalog = Catalog.shipped()
 
     if release is not None:
@@ -271,10 +310,8 @@ def pack(*, release: str | None = None) -> int:
         with shown.waiting("Deriving"), pool() as cores:
             level3.derive(coastline, cores, parts)
 
-    bibliography = Bibliography.shipped()
-    packed       = {
+    packed = {
         each: Packed(
-            credits      = records[0].credit.text(each.asset, bibliography, licensing),
             fingerprints = {
                 str(record.directory.relative_to(store.root)): record.fingerprint
                 for record in records
@@ -288,10 +325,7 @@ def pack(*, release: str | None = None) -> int:
         if (paths := record.kept(store.packs, each))
     }
 
-    notice  = store.packs / Release.notice
-    keeping = {
-        *[*paths, store.packs / each.packed] for each, paths in kept.items()
-    } | {notice}
+    keeping = {*[*paths, store.packs / each.packed] for each, paths in kept.items()}
     for path in {*store.packs.glob("*")} - keeping:
         path.unlink()
 
@@ -302,12 +336,7 @@ def pack(*, release: str | None = None) -> int:
 
         if not (paths := kept.get(each)):
             with shown.waiting("Packing"):
-                paths = each.write(
-                    files,
-                    credits   = packed[each].credits,
-                    directory = store.packs,
-                    root      = store.root
-                )
+                paths = each.write(files, directory=store.packs, root=store.root)
             packed[each].write(store.packs, each)
 
         if each is level3.pack and not modified(paths, shown):
@@ -322,10 +351,20 @@ def pack(*, release: str | None = None) -> int:
             )
         )
 
-    notice.write_text(licensing.notice(bibliography), encoding="utf-8")
+    (store.packs / Release.notice).write_text(
+        licensing.notice(
+            Bibliography.shipped(),
+            {each.asset: records[0].credit.cut for each, records in held.items()}
+        ),
+        encoding = "utf-8"
+    )
+
+    pins = Packs.pinned(store.packs, Origins.destination())
+    pins.cache(store.packs)
+    pins.write()
 
     shown.closed(
-        guide = Guide(read="data/#the-weekly-release"),
+        guide = Guide(read="data/#the-release"),
         sheet = Sheet.counts(written),
         where = store.packs,
         word  = "Packed"
@@ -334,13 +373,42 @@ def pack(*, release: str | None = None) -> int:
     return 0
 
 
+def pinned(shown: Screen) -> int:
+    """
+    Compares the SHA-256 the package's `packs.json` records for `parts.json`
+    with the digest of the package's `parts.json`, printing a failure line
+    where they differ or the package ships no `packs.json`.
+
+    Returns:
+        The exit status, 1 after a failure line and 0 otherwise.
+    """
+    pins = Packs.shipped()
+
+    if pins is not None and pins.agrees(Origins.destination()):
+        return 0
+
+    shown.errors.print(
+        Failure(
+            item    = relative(Packs.destination()),
+            link    = documented("reproduce/commands#tidemark-pack"),
+            problem = (
+                "pins no tars" if pins is None
+                else "pins the tars packed beside another parts.json"
+            ),
+            remedy = "mise run data:pack, then commit packs.json"
+        )
+    )
+
+    return 1
+
+
 def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
     """
     Writes the Level 3 tar the release `named` names carries
     into `.cache/repacked/<tag>/` as a tar of parts holding what
     `AvisoSubset.added` names, measured from the coastline `data/coast/`
     holds, beside the manifest and the record of revisions the release's own
-    tar holds, under the credits the package declares.
+    tar holds.
 
     Returns:
         The exit status, 1 where `gh` cannot read the release, it carries
@@ -374,16 +442,7 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
             subset.derive(coastline, cores, parts)
             rmtree(cache / release.tag, ignore_errors=True)
 
-            paths = each.write(
-                files,
-                credits = subset.credit.text(
-                    each.asset,
-                    Bibliography.shipped(),
-                    Licensing.shipped()
-                ),
-                directory = cache / release.tag,
-                root      = staged
-            )
+            paths = each.write(files, directory=cache / release.tag, root=staged)
     except Unseeded as why:
         shown.errors.print(
             Failure(
@@ -399,7 +458,7 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
         return 1
 
     shown.closed(
-        guide = Guide(read="data/#the-weekly-release"),
+        guide = Guide(read="data/#the-release"),
         sheet = Sheet.counts([ledgered(each, len(files), paths)]),
         where = paths[0].parent,
         word  = "Packed"

@@ -15,8 +15,8 @@ from importlib.resources import files
 from more_itertools      import partition
 from operator            import attrgetter, call
 from pathlib             import Path
-from polars              import Decimal, String, col, concat_str, format as formatted, from_dicts, read_parquet
-from polars              import selectors, struct, when
+from polars              import DataFrame, Decimal, String, col, concat_str, format as formatted, from_dicts, lit
+from polars              import read_parquet, selectors, struct, when
 from pydantic            import BaseModel, ValidationError
 from re     import sub
 from typing import Self
@@ -99,6 +99,23 @@ class Catalog(BaseModel, extra="forbid"):
                     rest  = ("station", note)
                 )
             ]
+        )
+
+    @property
+    def listed(self) -> DataFrame:
+        """
+        Names each gauge the way a list on a page names it, marking an
+        anchor as one, beside its name and its latitude.
+        """
+        return self.stations.select(
+            KEY,
+            "latitude",
+            "name",
+            listed = concat_str(
+                "name",
+                when(StationSchema.anchored()).then(lit(", an anchor")),
+                ignore_nulls = True
+            )
         )
 
     @property
@@ -357,12 +374,15 @@ class Catalog(BaseModel, extra="forbid"):
     @staticmethod
     def built[S: Series](kind: type[S], rows: StationFrame) -> list[S]:
         """
-        Builds a series of `kind` from each of `rows`, reading the fields
-        `kind` declares, in the rows' own order.
+        Builds a series of `kind` from each of `rows`, reading each field
+        `kind` declares that the rows carry, in the rows' own order, which
+        leaves `Series.through` unset.
         """
         return [
             kind.model_validate(row)
-            for row in rows.select(*kind.model_fields).to_dicts()
+            for row in rows.select(
+                selectors.by_name(*kind.model_fields, require_all=False)
+            ).to_dicts()
         ]
 
     @classmethod

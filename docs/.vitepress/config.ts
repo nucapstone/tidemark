@@ -4,7 +4,7 @@ import * as head                                                      from './li
 import { buildNav, buildSidebar }                                     from './lib/config/navigation.ts'
 import { DEFERRED, KATEX, bundled, components, layered, stylesheets } from './lib/config/plugins.ts'
 import { liftedData }                                                 from './lib/config/sandbox.ts'
-import { type Themed, provenance }                                    from './lib/config/visuals.ts'
+import { type Themed, provenance, stampedOnce }                       from './lib/config/visuals.ts'
 import { SITE_MARKDOWN, SITE_SEARCH }                                 from './lib/markdown/options.ts'
 import { PAGES_DIR, SITE_TITLE }                                      from './lib/shared/site/constants.ts'
 import { projectFacts }                                               from './lib/shared/site/manifest.ts'
@@ -29,6 +29,7 @@ export default defineConfig<Themed>({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : context => [...head.fontPreloads(context.assets), ...KATEX.head(context), ...previews.head(context)],
+  transformHtml     : (code, id) => { stampedOnce(code, id) },
   transformPageData : transform,
 
   themeConfig: {

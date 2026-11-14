@@ -18,7 +18,7 @@ The two sensors at Machias were both raised between 2024-09-27 and 2024-10-02, a
 
 ## The Jump at Each Change
 
-The figure below sets each jump as a point on its 95% interval, each switch in SWOT's processing across every gauge and each change to a sensor at the gauge it touches, and a press on a change lists its jump at each gauge.
+The figure below sets each jump as a point on its 95% interval, each switch in SWOT's processing across every gauge and each change to a sensor at the gauge it touches, and a press on a change lists its jump at each gauge. The row of the gauge the filter at the foot of the window picks stands at full strength beside the others, and a press on a gauge's row picks it there and on every other Findings page.
 
 ## The Processing Switches
 

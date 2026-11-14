@@ -5,13 +5,15 @@ as `Shipment.read` makes it, `headed`, which answers each fetch of `main`
 and each read of the commit it heads, `listed`, which answers the read of
 every page of a GitHub listing a task makes through `gh`, `milestoned`,
 which answers the read of the open milestones `Milestone.opened` makes,
-`load_task`, which imports a task script as a module, `placed`, which puts
+`load_task`, which imports a task script as a module, `pinning`, which
+answers each read of the `packs.json` a commit holds, `placed`, which puts
 a stand-in for a command a bash task runs ahead of the real one on the path,
 and `repository`, a scratch git repository on one commit.
 """
 
-from collections.abc   import Iterable, Sequence
-from common.tasks      import Drafter, Header, Lister, Placer, Repository, TaskLoader
+from collections.abc   import Collection, Iterable, Sequence
+from common.releases   import uploaded
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Repository, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
 from json              import dumps
 from os                import pathsep
@@ -22,7 +24,7 @@ from sys               import modules
 from task_io           import GhCall
 from types             import ModuleType
 
-from tidemark.sources.storage.releases import Milestone
+from tidemark.sources.storage.releases import Milestone, Packs, Pin, Release
 
 
 @fixture
@@ -155,6 +157,52 @@ def load_task(pytestconfig: Config) -> TaskLoader:
         return module
 
     return load
+
+
+@fixture
+def pinning(monkeypatch: MonkeyPatch, pins: Path) -> Pinner:
+    """
+    Answers each read of the `packs.json` a commit holds, as `Packs.at`
+    makes it, without `git`.
+
+    Returns:
+        A function pinning each file it is given under the digest `uploaded`
+        lists for it and a size of one byte for each letter of its name,
+        held by each commit `heads` names and by no other, which keeps each
+        file `kept` names, or every one where it names none, in the release
+        cache as the bytes of its name, and returns the record.
+    """
+
+    def answer(
+        *names : str,
+        heads  : Collection[str]      = (HEAD,),
+        kept   : Iterable[str] | None = None
+    ) -> Packs:
+        """
+        Pins `names` at each of `heads`, keeping `kept` in the cache.
+        """
+        packs = Packs(
+            assets = frozendict(
+                {
+                    name: Pin(digest=uploaded(name)["digest"], size=len(name))
+                    for name in names
+                }
+            ),
+            parts = "0" * 64
+        )
+        monkeypatch.setattr(
+            Packs,
+            "at",
+            classmethod(lambda cls, ref: packs if ref in heads else None)
+        )
+
+        Release.cache().mkdir(exist_ok=True, parents=True)
+        for name in names if kept is None else kept:
+            packs.assets[name].kept.write_bytes(name.encode())
+
+        return packs
+
+    return answer
 
 
 @fixture

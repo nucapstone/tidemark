@@ -1,35 +1,31 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE confirm     = "Fetch and pack every source, then replace the tars that changed?"
-# MISE description = "Fetch and pack every source onto the week's draft release"
+# MISE confirm     = "Put the pinned files and the site on the draft release?"
+# MISE description = "Put the pinned files and the site on the draft release"
 """
-Puts the week's data and site on the draft release of the open milestone,
-as the `gha:attach` task, on the repository `gh` resolves, from a checkout
-holding nothing uncommitted at the commit `main` heads. `Attachment` reads
-the draft through `Shipment`, as `gha:roll` reads it, runs the fetch each
-`Pack` names, `mise run data:pack`, `mise run data:schedule -- --check`,
-`mise run data:excerpt -- --check`, `mise run data:compare -- --check`,
-and `mise run data:measure -- --check`, and reads the draft again, keeping
-each file of a tar it carries whole with the digest of the file the pack
-holds and replacing every other, beside `NOTICE.md` and the site the `🌊
-Pages` workflow built from that commit as `site.tar`, which it refuses while
-the site holds a source whose terms `docs/licenses.toml` does not list.
-`gha:roll` runs it before it publishes, and a run between releases refreshes
-the draft's files alone.
+Puts the release's files and its site on the draft release of the open
+milestone, as the `gha:attach` task, on the repository `gh` resolves.
+`Attachment` reads the draft through `Shipment`, as `gha:roll` reads it,
+and the `Packs` record the commit `main` heads holds in `packs.json`, then
+deletes each file of a tar the draft carries that the record does not pin
+and uploads, in one `gh release upload --clobber`, each pinned file the
+draft lacks under its digest, from `.cache/releases/`, where `tidemark pack`
+keeps each under its SHA-256, beside the site the `🌊 Pages` workflow built
+from that commit as `site.tar`, which it refuses while the site holds a
+source whose terms `docs/licenses.toml` does not list. It fetches, packs,
+and checks nothing. `gha:roll` runs it before it publishes, and a run
+between releases puts `main`'s files on the draft alone.
 """
 
-from cyclopts   import App, Parameter
-from pathlib    import Path
-from pydantic   import BaseModel
-from roll       import Refreshing, Shipment
-from shlex      import split
-from subprocess import check_output, run
-from task_io    import GhCall, ListedRelease
-from tempfile   import TemporaryDirectory
-from typing     import Self
+from cyclopts import App, Parameter
+from pathlib  import Path
+from pydantic import BaseModel
+from roll     import Shipment
+from task_io  import GhCall
+from tempfile import TemporaryDirectory
+from typing   import Self
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.releases import Pack, Release
-from tidemark.sources.storage.store    import Store
+from tidemark.sources.storage.releases import Packs, Release
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -41,146 +37,89 @@ app = App(
 class Attachment(BaseModel, extra="forbid", frozen=True):
     """
     The draft release of the open milestone of the lowest version, which the
-    week's data go on, beside the commit `main` heads, whose site goes on it
-    too, and whether each fetch asks its source for every file again.
+    release's files go on, beside the commit `main` heads, whose site goes
+    on it too, and the files the `packs.json` there pins.
     """
 
-    draft   : ListedRelease
-    head    : str
-    refresh : bool = False
+    head     : str
+    packs    : Packs
+    shipment : Shipment
+
+    @property
+    def version(self) -> str:
+        """
+        Names the draft by its tag.
+        """
+        return self.shipment.draft.tag_name
 
     def apply(self):
         """
-        Runs each command `Pack.fetch` names once, under `refresh` where
-        it is set, in the order of the packs, the catalog's check among
-        them, then `mise run data:pack`, then `mise run data:schedule --
-        --check`, `mise run data:excerpt -- --check`, `mise run data:compare
-        -- --check`, and `mise run data:measure -- --check`, which rebuild
-        the shipped schedule, the example passes, the comparison, and
-        the findings from exactly the parts `parts.json` records against
-        the store just packed, then reads the draft again, replaces its
-        `site.tar` with the site the `🌊 Pages` workflow built from `head`,
-        as `site` and `replace` set out, replaces its `NOTICE.md` where
-        it carries another than the pack's, and compares each tar's files
-        on the draft with the files the pack holds, as `Shipment.compared`
-        reads them. For each tar, it then:
-
-        1. Prints a line for each file it keeps
-        2. Deletes every file of the tar the draft carries that it does not
-           keep, as `Pack.matching` picks them out, printing a line for each
-        3. Uploads every file the pack holds that the draft lacks, printing
-           a line for the upload
-
-        So a piece past a count that shrank never survives, and every piece
-        left in place is the pack's own.
+        Compares the files the draft carries with the files `packs` pins,
+        deletes each file of a tar the draft carries that `packs` does not
+        pin, as `Packs.stale` names them, then uploads in one call, under
+        `--clobber`, each pinned file the draft lacks under its digest,
+        as `Packs.differing` names them, linked under its own name out of
+        `.cache/releases/`, beside the site `site` downloads, printing a
+        line for each file it deletes and one for the upload.
 
         Raises:
-            SystemExit: Where a fetch, the pack, or a check fails, naming
-                        each that failed, the release is published while
-                        the data are packed, or no run of `🌊 Pages` built
-                        `head`, before the draft changes.
+            SystemExit: Where `.cache/releases/` lacks a pinned file the
+                        draft lacks, naming each, or no run of `🌊 Pages` on
+                        `head` kept its site, before the draft changes.
         """
-        version = self.draft.tag_name
-        failed  = [
-            command
-            for command in dict.fromkeys(
-                pack.fetch(refresh=self.refresh) for pack in Pack
-            )
-            if run(split(command)).returncode
-        ]
+        carried   = self.shipment.carried
+        differing = self.packs.differing(carried)
 
-        # The pack waits on every fetch, and each check on what ran before it.
-        failed = failed or next(
-            (
-                [command]
-                for command in (
-                    "mise run data:pack", "mise run data:schedule -- --check",
-                    "mise run data:excerpt -- --check",
-                    "mise run data:compare -- --check",
-                    "mise run data:measure -- --check"
-                )
-                if run(split(command)).returncode
-            ),
-            []
-        )
-
-        if failed:
+        if missing := self.packs.missing(differing):
             raise SystemExit(
-                f"{' and '.join(failed)} failed, so mise run gha:attach changed no "
-                f"file on {version}."
+                f".cache/releases/ lacks {', '.join(missing)}, which packs.json on "
+                f"{self.head} pins, so mise run gha:attach changed no file on "
+                f"{self.version}. Run mise run data:pack from a checkout of "
+                f"{self.head} on the machine holding the data it was packed from, "
+                "then run it again."
             )
 
-        if (shipment := Shipment.read("gha:attach")).draft is None:
-            raise SystemExit(
-                f"{version} was published while the data were packed, so mise run "
-                "gha:attach changed no tar on it."
-            )
+        cache = Release.cache()
+        cache.mkdir(exist_ok=True, parents=True)
 
-        with TemporaryDirectory(prefix="tidemark-site.") as landing:
-            self.replace(self.site(Path(landing)), shipment)
+        with TemporaryDirectory(dir=cache, prefix=".attach-") as landing:
+            attached = [*differing, self.site(Path(landing)).name]
 
-        packs = Store().packs
+            # Each line is flushed so a pipe holds it in order beside what `gh` prints.
+            for name in self.packs.stale(carried):
+                GhCall.of("release", "delete-asset", self.version, name, "--yes").call()
+                print(f"deleted {name} from {self.version}", flush=True)
 
-        if not shipment.noticed:
-            self.replace(packs / Release.notice, shipment)
+            for name in differing:
+                Path(landing, name).hardlink_to(self.packs.assets[name].kept)
 
-        # Each line is flushed so a pipe holds it in order beside what `gh` prints.
-        for compared in shipment.compared.values():
-            for name in compared.kept:
-                print(f"kept {name} on {version}", flush=True)
-
-            for name in compared.stale:
-                GhCall.of("release", "delete-asset", version, name, "--yes").call()
-                print(f"deleted {name} from {version}", flush=True)
-
-            if compared.lacking:
-                GhCall.of(
-                    "release",
-                    "upload",
-                    version,
-                    *(str(packs / name) for name in compared.lacking)
-                ).call()
-                print(
-                    f"attached {', '.join(compared.lacking)} to {version}",
-                    flush = True
-                )
+            GhCall.of(
+                "release",
+                "upload",
+                self.version,
+                "--clobber",
+                *(str(Path(landing, name)) for name in attached)
+            ).call()
+            print(f"attached {', '.join(attached)} to {self.version}", flush=True)
 
     @classmethod
-    def read(cls, *, refresh: bool = False) -> Self:
+    def read(cls) -> Self:
         """
-        Reads the draft through `Shipment`, once the checkout holds nothing
-        uncommitted and its `HEAD` is the commit `main` heads after a fetch,
-        beside `refresh`.
+        Reads the draft through `Shipment` and the `packs.json` the commit
+        `main` heads after a fetch holds.
 
         Raises:
             SystemExit: Where the site holds a source whose terms
-                        `docs/licenses.toml` does not list, the checkout
-                        holds an uncommitted change, its `HEAD` is another
-                        commit than `main`'s head, or the release of the
-                        open milestone of the lowest version is published
-                        or missing, as `Shipment.read` sets out, before
-                        anything is fetched or sent.
+                        `docs/licenses.toml` does not list, the release
+                        of the open milestone of the lowest version is
+                        published or missing, as `Shipment.read` sets out,
+                        or `main`'s head holds no `packs.json`, before
+                        anything is sent.
         """
         if refused := Licensing.shipped().refused(Release.site):
             raise SystemExit(
                 f"{Release.site} holds {', '.join(refused)}, whose terms "
-                f"{Licensing.file} does not list, so mise run gha:attach fetched "
-                "and sent nothing."
-            )
-
-        if check_output(["git", "status", "--porcelain"], text=True):
-            raise SystemExit(
-                "The checkout holds uncommitted changes, so mise run gha:attach "
-                "fetched and sent nothing."
-            )
-
-        if (at := check_output(["git", "rev-parse", "HEAD"], text=True).strip()) != (
-            head := Shipment.head()
-        ):
-            raise SystemExit(
-                f"The checkout is at {at} rather than main's head {head}, so mise run "
-                f"gha:attach fetched and sent nothing. Check out {head}, then run it "
-                "again."
+                f"{Licensing.file} does not list, so mise run gha:attach sent nothing."
             )
 
         shipment = Shipment.read("gha:attach")
@@ -190,22 +129,14 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
                 "sent nothing."
             )
 
-        return cls(draft=shipment.draft, head=head, refresh=refresh)
+        if (packs := Packs.at(head := Shipment.head())) is None:
+            raise SystemExit(
+                f"{head} pins no release files in packs.json, so mise run gha:attach "
+                "sent nothing. Run mise run data:pack, then merge the packs.json it "
+                "writes."
+            )
 
-    def replace(self, path: Path, shipment: Shipment):
-        """
-        Deletes the file named as `path` the draft `shipment` reads carries,
-        where it carries one, and uploads `path` in its place, printing a
-        line for each.
-        """
-        version = self.draft.tag_name
-
-        if path.name in shipment.carried:
-            GhCall.of("release", "delete-asset", version, path.name, "--yes").call()
-            print(f"deleted {path.name} from {version}", flush=True)
-
-        GhCall.of("release", "upload", version, str(path)).call()
-        print(f"attached {path.name} to {version}", flush=True)
+        return cls(head=head, packs=packs, shipment=shipment)
 
     def site(self, landing: Path) -> Path:
         """
@@ -247,20 +178,20 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         ).attempt().returncode:
             raise SystemExit(
                 f"No run of 🌊 Pages on {self.head} kept its site, so mise run "
-                f"gha:attach changed no file on {self.draft.tag_name}. Run 🌊 Pages on "
-                "main under Actions, then run it again."
+                f"gha:attach changed no file on {self.version}. Run 🌊 Pages on main "
+                "under Actions, then run it again."
             )
 
         return (landing / "artifact.tar").rename(landing / Release.site)
 
 
 @app.default
-def main(*, refresh: Refreshing = False):
+def main():
     """
-    Fetches and packs every source, then replaces the draft's tars and its
-    site.
+    Puts the files the `packs.json` on `main`'s head pins and its site on
+    the draft release.
     """
-    Attachment.read(refresh=refresh).apply()
+    Attachment.read().apply()
 
 
 if __name__ == "__main__":

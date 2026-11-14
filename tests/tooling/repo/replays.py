@@ -291,7 +291,6 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
 
     assert {name: each.passed for name, each in replay.check().items()} == {
         "compare"   : True,
-        "excerpt"   : True,
         "measure"   : True,
         "render"    : True,
         "schedule"  : False,
@@ -387,8 +386,7 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
     its `looks.parquet` and its `parts.json` at the paths that tag holds,
     and so drops each Level 2 part of a pass beginning after the last pass
     its schedule saw only where the tag holds no `parts.json`, whichever
-    directory the tag keeps the parts in, and that the record reads back
-    from the tag.
+    directory the tag keeps the parts in.
     """
     looks = BytesIO()
     DataFrame(
@@ -400,12 +398,11 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
             ]
         }
     ).write_parquet(looks)
-    record = Origins(releases=frozendict({"schedule": "1.1.0"}))
     replay = tagged(
         {
             f"{tables}/looks.parquet": looks.getvalue(),
             **(
-                {f"{manifests}/parts.json": record.model_dump_json().encode()}
+                {f"{manifests}/parts.json": Origins().model_dump_json().encode()}
                 if recorded
                 else {}
             )
@@ -414,7 +411,6 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
 
     assert replay.seed() == 0
     assert started(replay) == kept
-    assert Origins.tagged("1.1.0") == (record if recorded else Origins())
 
 
 @mark.usefixtures("data")
@@ -428,40 +424,6 @@ def test_a_replay_of_a_tag_shipping_no_schedule_keeps_every_part(
 
     assert replay.seed() == 0
     assert started(replay) == ["20261010T000000", "20261011T000000"]
-
-
-@mark.usefixtures("data")
-def test_a_replay_writes_the_samples_table_of_a_tag_whose_fetch_alone_writes_it(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    tmp_path    : Path
-):
-    """
-    Asserts that a replay of a tag `tabled` names runs the tag's own code
-    once the tars move in, and exits with its status.
-    """
-    root   = tmp_path / "root"
-    folder = root / "gauges"
-    folder.mkdir(parents=True)
-    Store.manifest(folder).write_text("{}")
-    released(
-        carried = {
-            Pack.COOPS: tarred(
-                Pack.COOPS,
-                folder,
-                directory = tmp_path / "tars",
-                root      = root
-            )
-        }
-    )
-    monkeypatch.setattr(Replay, "tabled", {"0.4.0": "written"})
-    monkeypatch.setattr(Replay, "trim", lambda self: None)
-    released.fp.register(
-        ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", "written"],
-        returncode = 3
-    )
-
-    assert Replay(tag="0.4.0").seed() == 3
 
 
 @mark.usefixtures("data")

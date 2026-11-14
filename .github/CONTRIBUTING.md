@@ -1,6 +1,6 @@
 # Contributing
 
-***Tidemark*** compares satellite sea level against tide gauge series, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in that week's release notes. This page follows the work a teammate does from setting up to the weekly release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` opens on what *Tidemark* checks and lists the pages of the [site](https://tidemark.fyi/) that set out the rest.
+***Tidemark*** compares satellite sea level against tide gauge series, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in the next release's notes. This page follows the work a teammate does from setting up to the release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` opens on what *Tidemark* checks and lists the pages of the [site](https://tidemark.fyi/) that set out the rest.
 
 ---
 
@@ -12,7 +12,7 @@
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
 | Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
 | Squash merge | `main` | One commit per pull request |
-| Release | GitHub Releases, drafted when the week's version bump merges, and published once a week | The notes and the tag |
+| Release | GitHub Releases, drafted when the version bump merges, and published ahead of each Thursday class as the suggested cadence | The notes and the tag |
 
 ---
 
@@ -35,7 +35,7 @@
 
 Filing a new one in the browser starts from a template, where `Issue spec` opens on the problem and the change it needs, and `Bug` arrives already carrying the bug label.
 
-1. Take an issue from the open milestone, named as Releasing Every Week below sets out, and assign yourself.
+1. Take an issue from the open milestone, named as Publishing a Release below sets out, and assign yourself.
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
 4. Build and commit on that branch, and open the pull request when `mise verify` is green.
@@ -203,27 +203,26 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 
 ---
 
-## 🌕 Releasing Every Week
+## 🌕 Publishing a Release
 
-A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) at the start of each week. That change merges before any other, so the draft for the week's release exists before the first of the week's changes lands, and its notes list each pull request as it merges.
+A release carries whatever merged since the last one, and one ahead of each Thursday class is the suggested cadence, so the checkin can read off its notes, whereas nothing in the flow depends on the day. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) as each release opens. That change merges before any other, so the draft for the release exists before the first of its changes lands, and its notes list each pull request as it merges.
 
 1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch from the issue's Development section or through `gh issue develop <N> --base main --name <N>/version-bump`, which links the pull request to the issue so its merge closes it (*`63/version-bump`*).
 2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`, whereas `mise bump -- --major` moves it to the next major release (*`0.5.0` to `1.0.0`*) and `mise bump -- --patch` to the next patch release (*`1.0.0` to `1.0.1`*).
-3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label and the fixed body at `.claude/skills/deliver/bump.md`, and squash-merge it ahead of every other pull request that week. Every merge to `main` then fires the `🌊 Draft` workflow, which creates or refreshes the week's draft as `.claude/docs/ci.md` → The Draft on Every Merge sets out.
-4. On release day, `mise run gha:roll` fetches every source, packs the tars a release carries, puts them on the draft, publishes the draft once `main` still heads the commit they were packed from, and rolls the milestones over into the next minor release's milestone, or into the one `-- --next <title>` names, a major and a minor version (*`1.0` after `0.5`*) or one with a patch as well (*`1.0.1` after `1.0`*), refusing a title of any other form or one naming no later version than the released one. It runs from a checkout of `main`'s head holding nothing uncommitted, and it is the one way a release is published, never the Publish button on the Releases page, since a release published there carries only the tars the draft already held and takes none afterward. The rollover writes to GitHub, so it runs through the steps `.claude/docs/release.md` → Release Day sets out.
+3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label and the fixed body at `.claude/skills/deliver/bump.md`, and squash-merge it ahead of every other pull request of the release. Every merge to `main` then fires the `🌊 Draft` workflow, which creates or refreshes the draft as `.claude/docs/ci.md` → The Draft on Every Merge sets out.
+4. Bring the data up to date first, since a release carries only the files the `packs.json` on `main` pins. `mise run data:update` fetches every source, rebuilds each shipped table that differs from the store, packs again each tar whose files changed and pins every file a release carries in `src/tidemark/sources/swot/manifests/packs.json`, renders the pages and runs the tests drawn from a rebuilt table, and offers to commit what changed for a pull request, as `.claude/docs/release.md` → Updating the Data sets out. It is the check that a commit's data match what the sources serve, so a release follows an update run on the commit it publishes.
+5. On release day, `mise run gha:roll`, run from the checkout whose pack wrote that `packs.json`, waits up to an hour for `🌊 CI`, `🌊 Draft`, and `🌊 Pages` on `main`'s head, refusing a failed run or a head that moved, puts the files `packs.json` pins and the site on the draft from that checkout's `.cache/releases/`, publishes the draft at that commit in one step, and rolls the milestones over into the next minor release's milestone, or into the one `-- --next <title>` names, a major and a minor version (*`1.0` after `0.5`*) or one with a patch as well (*`1.0.1` after `1.0`*), refusing a title of any other form or one naming no later version than the released one. It fetches, packs, and rebuilds nothing and reads no login beyond `gh`'s, and it is the one way a release is published, never the Publish button on the Releases page, since a release published there carries whatever files the draft held and takes none afterward. The rollover writes to GitHub, so it runs through the steps `.claude/docs/release.md` → Release Day sets out.
 
-A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
-
-Once a release is published, `mise run data:catalog`, `mise run data:schedule`, `mise run data:excerpt`, and `mise run data:compare` each refuse a rebuild until the next version bump merges, since the tars of a published release carry nothing read after it. Each prints a failure line naming the published release beside the `mise run bump` moving the package to the release the next open milestone ships, and exits before computing anything.
+A fix merged after the bump ships in that release, because the version on `main` already names that release from the moment the bump merges.
 
 | **Item** | **Convention** |
 |---|---|
-| Bump | `mise bump`, merged ahead of every other pull request that week |
+| Bump | `mise bump`, merged ahead of every other pull request of the release |
 | Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix, so the `uv` and PEP 440 spellings coincide |
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
-| Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the Thursday its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from, beside `NOTICE.md`, which holds those notices together, and the site its build deployed as `site.tar` |
+| Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the day its release ships |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying the files `packs.json` pins, one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, which a clone's first fetch seeds from, beside `NOTICE.md`, the one file holding the credits of every source and license, and the site its build deployed as `site.tar` |
 
 ---
 
@@ -330,7 +329,7 @@ A product is added once a page shows its data:
 1. Read the citation of a product carrying a DOI from the resolver as CSL-JSON with `curl -sL -H "Accept: application/vnd.citationstyles.csl+json" https://doi.org/<doi>`, since its BibTeX comes back as `@misc` and drops the version, and take each other product's from the publisher's own page.
 2. Save the entry in its alphabetical place under the key `<name><year>`, built from the first producer's short name (*`statcan2021`, `aviso2024`*).
 3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from, or the publisher's own page for it where the project reads it from more than one address or reads none of it. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
-4. Add the product to `docs/licenses.toml` under the entry's key, giving its terms, what they permit, the release assets and files it reaches, and an `acknowledgment` holding what the terms ask work using the product to carry, word for word where the terms word one and worded from what they ask acknowledged where they word none, naming any change the project makes to the data, and none where the terms ask for none. `mise run docs:render` writes the acknowledgment once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, and `tidemark pack` writes it into the `CREDITS.md` of each release tar holding the product's data.
+4. Add the product to `docs/licenses.toml` under the entry's key, giving its terms, what they permit, the release assets and files it reaches, and an `acknowledgment` holding what the terms ask work using the product to carry, word for word where the terms word one and worded from what they ask acknowledged where they word none, naming any change the project makes to the data, and none where the terms ask for none. `mise run docs:render` writes the acknowledgment once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, and `tidemark pack` writes it into the release's `NOTICE.md`, the one file of a release holding its credits.
 5. Add a `shorthand`, the producer and the publisher as a caption shows them (*`AVISO/DUACS, CNES`*).
 6. Add an `annote` saying what the project reads from the product.
 

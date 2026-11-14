@@ -1,6 +1,7 @@
 gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
+gh api 'repos/{owner}/{repo}/issues?milestone=4&state=closed' --paginate --slurp
 gh workflow run pages.yml --ref main --raw-field published=0.4.0
 gh api 'repos/{owner}/{repo}/milestones/4' --method PATCH --silent --input -
   {"description": "The release that shipped.\n", "state": "closed"}

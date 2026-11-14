@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Fetch every source, rebuild each shipped table that differs, and offer the roll once nothing changed"
+
+tidemark update "$@"

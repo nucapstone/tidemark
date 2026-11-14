@@ -51,7 +51,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
+                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the newest release carrying the catalog's tar, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -123,7 +123,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the comparison from exactly the SWOT parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the comparison has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Computes the comparison from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -155,45 +155,6 @@
             "usage"   : "tidemark downloads",
             "options" : [],
             "task"    : {"forwards": true, "name": "data:downloads"}
-        },
-        {
-            "name": "tidemark excerpt",
-
-            "summary":
-                "Copies the samples within 10 km of each gauge on the Level 2 Unsmoothed pass the methods page draws there, the one whose height stands nearest the median of the heights above the ellipsoid the gauge's Level 2 passes give, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
-
-            "usage": "tidemark excerpt [OPTIONS]",
-
-            "options": [
-                {
-                    "accepts"    : "No value",
-                    "default"    : null,
-                    "flag"       : true,
-                    "help"       :
-                        "Copies the passes without writing them, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the passes or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the passes has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
-                    "left"       : "Off",
-                    "name"       : "--check",
-                    "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
-                },
-                {
-                    "accepts"    : "No value",
-                    "default"    : null,
-                    "flag"       : true,
-                    "help"       :
-                        "Print the log lines the analysis steps write to standard error.",
-                    "left"       : "Off",
-                    "name"       : "--verbose",
-                    "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
-                }
-            ],
-
-            "task": {"forwards": true, "name": "data:excerpt"}
         },
         {
             "name": "tidemark fetch coast",
@@ -494,7 +455,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the tables from exactly the SWOT parts `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or range or holds it under another SHA-256, it prints a failure line naming each and exits 1 before computing anything. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Computes the tables from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -527,19 +488,34 @@
 
             "usage": "tidemark pack [OPTIONS]",
 
-            "options": [{
-                "accepts"    : "Text",
-                "default"    : null,
-                "flag"       : false,
-                "help"       :
-                    "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
-                "left"       : "Optional",
-                "name"       : "--release",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }],
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Packs nothing, and compares the SHA-256 `packs.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `packs.json`, and printing nothing otherwise. It reads no data and no release.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
+                    "left"       : "Optional",
+                    "name"       : "--release",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
 
             "task": {"forwards": true, "name": "data:pack"}
         },
@@ -651,6 +627,45 @@
                         "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries.",
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
+                    "flag"       : false,
+                    "help"       :
+                        "The gauges whose sensor reads the bed rather than the water at low tide, each named by its key in the station catalog, by default Fore River at Portland, whose readings level off near the same height at every low tide, spring and neap alike. A tide fit leaves out each reading of such a gauge at or below its floor, the 95th percentile of its daily lowest readings, and a pass where the fitted tide reaches no higher than the floor takes no tide reading.",
+                    "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
+                    "name"       : "--dry-beds",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "A number, any number of times",
+                    "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
+                    "flag"    : false,
+                    "help"    :
+                        "The length in hours of each stretch of readings the anchors hide to measure how far the tide's reading misses across a gap that long, from half an hour, which the window between two readings already pairs across, to two weeks.",
+                    "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
+                    "name"    : "--gap-hours",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "500",
+                    "flag"       : false,
+                    "help"       :
+                        "The stretches of each length in `gap_hours` hidden at each anchor.",
+                    "left"       : "Default `500`",
+                    "name"       : "--gap-trials",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -862,7 +877,7 @@
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
-                        "The seed the random draws of the bootstrap and of each jump's resamples start from, so a run draws the same resamples every time.",
+                        "The seed the random draws of the bootstrap, of each jump's resamples, and of the stretches the anchors hide start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
@@ -872,7 +887,7 @@
                 },
                 {
                     "accepts":
-                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`",
+                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
 
                     "default" : "[continental-water, open-ocean]",
                     "flag"    : false,
@@ -962,7 +977,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything. Where the release `parts.json` records for the schedule has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -986,6 +1001,71 @@
             ],
 
             "task": {"forwards": true, "name": "data:schedule"}
+        },
+        {
+            "name": "tidemark update",
+
+            "summary":
+                "Updates the data and the tables the package ships, running each step below once the one before it succeeds.",
+
+            "usage": "tidemark update [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The file holding the released milestone's closing description, which the roll the command offers reads in place of the one it drafts from the milestone's merged pull requests.",
+                    "left"       : "Optional",
+                    "name"       : "--closing",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The file holding the next milestone's opening description, which the roll the command offers reads in place of the one it drafts from the open issues.",
+                    "left"       : "Optional",
+                    "name"       : "--opening",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Ask every source for every file again without asking, through the `--refresh` each fetch takes.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Take every question's default without asking, and offer no roll, so a session or a script runs the command without stopping.",
+                    "left"       : "Off",
+                    "name"       : "--yes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:update"}
         }
     ]
 }

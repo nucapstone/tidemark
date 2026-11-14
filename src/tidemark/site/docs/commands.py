@@ -20,6 +20,7 @@ from cyclopts.help        import create_parameter_help_panel, format_usage
 from cyclopts.help.help   import docstring_parse
 from datetime             import date
 from enum                 import EnumType
+from pathlib              import Path
 from pydantic             import BaseModel, Field, computed_field
 from re     import DOTALL, split, sub
 from typing import Protocol, Self, get_args, get_origin, runtime_checkable
@@ -147,6 +148,7 @@ class CommandOption(
         ).entries[0]
         flag  = entry.type is bool
         words = {
+            Path  : "A path",
             bool  : "No value",
             date  : "A date, as `YYYY-MM-DD`",
             float : "A number",

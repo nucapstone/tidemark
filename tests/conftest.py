@@ -56,13 +56,13 @@ from tidemark.sources.gauges.schemas      import CoopsInventory
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
-from tidemark.sources.storage.releases    import Release
+from tidemark.sources.storage.releases    import Packs, Release
 from tidemark.sources.storage.store       import Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
 from tidemark.sources.swot.aviso          import AvisoPass
-from tidemark.sources.swot.example        import Example
 from tidemark.sources.swot.origins        import Origins
+from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import OpendapPass
 from tidemark.tooling.cli                 import fetch
@@ -304,25 +304,6 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
     monkeypatch.setattr("logging.lastResort", lastResort)
 
 
-@fixture
-def excerpted(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
-    """
-    Points every read and write of the example passes' Parquet file at a
-    copy inside `tmp_path` and returns that directory, so a test copies the
-    passes without touching the file the package ships, nor the record of
-    the parts it was copied out of, which `recorded` points there too.
-    """
-    Example.destination().copy(tmp_path / "example.parquet")
-
-    monkeypatch.setattr(
-        Example,
-        "destination",
-        classmethod(lambda cls: tmp_path / "example.parquet")
-    )
-
-    return tmp_path
-
-
 @fixture(autouse=True, scope="session")
 def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
     """
@@ -410,9 +391,14 @@ def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
 def outputs() -> tuple[Output, ...]:
     """
     Lists every file `docs:render` writes, in the order the task writes
-    them, once for every case that only reads the listing.
+    them, once for every case that only reads the listing, over a samples
+    folder holding no file, as a clone holds before its first fetch, so
+    each pass file stands as the repository tracks it whatever the machine's
+    store holds.
     """
-    return tuple(Outputs.shipped())
+    with MonkeyPatch.context() as patch:
+        patch.setattr(Samples, "tables", property(lambda _: []))
+        return tuple(Outputs.shipped())
 
 
 @fixture(autouse=True)
@@ -700,6 +686,22 @@ def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Pa
     """
     path = tmp_path / "parts.json"
     monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))
+
+    return path
+
+
+@fixture
+def pins(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `packs.json` at a file inside `tmp_path`,
+    which holds no record until a test writes one, and returns its path,
+    and keeps each file a pack links into the cache under `tmp_path`
+    as `released` keeps each download, so a pack pins its files without
+    touching the record the package ships or the repository's cache.
+    """
+    path = tmp_path / "packs.json"
+    monkeypatch.setattr(Packs, "destination", classmethod(lambda cls: path))
+    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
 
     return path
 

@@ -4,15 +4,30 @@ records reading, what it reports under `--check`, the record a check hands
 its rebuild, and the status each mode exits with.
 """
 
-from common.cli         import Rebuilding, invoke
-from importlib.metadata import version
-from pathlib            import Path
-from pytest             import MonkeyPatch, fixture, mark, param
+from common.cli    import Rebuilding, invoke
+from common.midas  import MEASURED
+from common.series import utc
+from pathlib       import Path
+from pytest        import MonkeyPatch, fixture, mark, param
 
 from tidemark.analysis.matchup.findings import Findings
 from tidemark.site.identity.terminal    import relative
-from tidemark.sources.storage.store     import Fingerprint
+from tidemark.sources.storage.store     import Fingerprint, Pinned
 from tidemark.sources.swot.origins      import Origins
+
+ABSENT = Fingerprint(digests=frozendict({"absent": "0" * 64}), manifest=None)
+"""
+A record of one file the store holds none of.
+"""
+
+PINNED = Fingerprint(
+    digests  = frozendict(),
+    manifest = None,
+    readings = Pinned(digest="0" * 64, through=utc(2025, 6, 1))
+)
+"""
+A record of a gauge's readings, whose directory the store holds none of.
+"""
 
 
 @fixture
@@ -43,33 +58,37 @@ def test_the_measure_check_alone_rebuilds_from_the_record_parts_json_holds(
 
 
 @mark.parametrize(
-    "folder, remedy",
+    "folder, fingerprint, remedy",
     [
-        param("swot/l2/expert", "mise run data:fetch:swot", id="part"),
-        param("gauges/Hohonu_tide_Bath_ME", "mise run data:fetch:gauges", id="range")
+        param("swot/l2/expert", ABSENT, "mise run data:fetch:swot", id="part"),
+        param(
+            "gauges/Hohonu_tide_Bath_ME",
+            ABSENT,
+            "mise run data:fetch:gauges",
+            id = "range"
+        ),
+        param(
+            "gauges/Hohonu_tide_Bath_ME",
+            PINNED,
+            "mise run data:fetch:gauges",
+            id = "readings"
+        )
     ]
 )
 @mark.usefixtures("measured", "data")
 def test_the_measure_check_names_each_recorded_read_the_store_lacks_before_computing(
     folder      : str,
     monkeypatch : MonkeyPatch,
+    fingerprint : Fingerprint,
     remedy      : str
 ):
     """
     Asserts that `tidemark measure --check` exits 1 naming each SWOT part
     or range of a gauge's series `parts.json` records that the store lacks,
+    and each gauge whose readings it records that the store holds none of,
     beside the fetch that keeps it again, before it computes anything.
     """
-    Origins(
-        measure = frozendict(
-            {
-                folder: Fingerprint(
-                    digests  = frozendict({"absent": "0" * 64}),
-                    manifest = None
-                )
-            }
-        )
-    ).write()
+    Origins(measure=frozendict({folder: fingerprint})).write()
     monkeypatch.setattr(Findings, "computed", None)
     result = invoke("measure", "--check")
 
@@ -162,7 +181,10 @@ def test_the_measure_command_writes_only_when_it_is_not_checking(
     ) in result.unwrapped
     assert result.unwrapped.endswith("Read tidemark.fyi/findings/")
     assert Findings.shipped().departures.equals(departures)
-    assert (Origins.shipped().measure, Origins.shipped().releases) == (
+    assert (
+        Origins.shipped().measure,
+        Origins.shipped().velocities
+    ) == (
         Origins().kept("measure", Findings.parts()).measure,
-        {"measure": version("tidemark")}
+        {"measure": MEASURED}
     )

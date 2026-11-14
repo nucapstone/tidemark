@@ -7,7 +7,7 @@ analysis graph and compares with the files the package carries.
 from collections.abc     import Mapping
 from importlib.resources import files
 from pathlib             import Path
-from polars              import DataFrame, read_parquet
+from polars              import DataFrame, col, read_parquet
 from pydantic            import BaseModel
 from typing              import Self, get_args
 
@@ -70,18 +70,22 @@ class Tables(BaseModel, extra="forbid"):
         them.
 
         Returns:
-            One line for each table the two read differently, naming how
-            many rows each holds and how many of them the two share, and an
-            empty list where the two agree.
+            For each table the two read differently, a line naming how many
+            rows each holds and how many of them the two share, beneath it
+            the lines `moved` writes, and an empty list where the two agree.
         """
         return [
-            f"{table} holds {len(mine)} rows in the package and {len(theirs)} in a "
-            f"rebuild, the two sharing {len(mine) - len(unmatched(mine, theirs))}"
+            line
             for table, mine, theirs in (
                 (table, getattr(self, table), getattr(live, table))
                 for table in type(self).model_fields
             )
             if not same_rows(mine, theirs)
+            for line in [
+                f"{table} holds {len(mine)} rows in the package and {len(theirs)} in a "
+                f"rebuild, the two sharing {len(mine) - len(unmatched(mine, theirs))}",
+                *(f"  {each}" for each in moved(rebuilt=theirs, shipped=mine))
+            ]
         ]
 
     @classmethod
@@ -143,6 +147,70 @@ class Tables(BaseModel, extra="forbid"):
             getattr(self, table).write_parquet(self.destination(table))
 
 
+def moved(*, rebuilt: DataFrame, shipped: DataFrame) -> list[str]:
+    """
+    Names what differs between the rows of `shipped` and of `rebuilt` that
+    the other does not hold, as `unmatched` separates them out. Two such
+    rows pair up where every column the two share outside the floating-point
+    ones reads alike, and each floating-point column is named beside the
+    largest absolute change across the pairs. A row pairing with none is
+    counted on its side, and a column one side alone holds is named.
+
+    Returns:
+        A line for the columns that moved, one for the rows that paired with
+        none, and one for each side's own columns, each where it has any.
+    """
+    shared  = [name for name in shipped.columns if name in rebuilt.columns]
+    floats  = [name for name in shared if shipped.schema[name].is_float()]
+    keys    = [name for name in shared if name not in floats]
+    package = unmatched(shipped.select(shared), rebuilt.select(shared))
+    rebuild = unmatched(rebuilt.select(shared), shipped.select(shared))
+    paired  = package.join(
+        rebuild,
+        how         = "inner",
+        nulls_equal = True,
+        on          = keys,
+        suffix      = "_rebuilt"
+    ) if keys else package.clear()
+    changes = paired.select(
+        (col(name) - col(f"{name}_rebuilt")).abs().max() for name in floats
+    ).row(0, named=True) if floats and not paired.is_empty() else {}
+    alone = [
+        len(side) - len(side.join(other, how="semi", nulls_equal=True, on=keys))
+        if keys else len(side)
+        for side, other in ((package, rebuild), (rebuild, package))
+    ]
+    columns = {
+        "the package" : [name for name in shipped.columns if name not in shared],
+        "a rebuild"   : [name for name in rebuilt.columns if name not in shared]
+    }
+
+    return [
+        *(
+            [
+                f"{len(paired):,} rows moved, "
+                + " and ".join(
+                    f"{name} by up to {change:.3g}"
+                    for name, change in changes.items()
+                    if change
+                )
+            ]
+            if any(changes.values())
+            else []
+        ),
+        *(
+            [f"{alone[0]:,} rows only in the package, {alone[1]:,} only in a rebuild"]
+            if any(alone)
+            else []
+        ),
+        *(
+            f"columns only in {side}: {', '.join(names)}"
+            for side, names in columns.items()
+            if names
+        )
+    ]
+
+
 def same_rows(frame: DataFrame, other: DataFrame) -> bool:
     """
     Reads whether `frame` and `other` hold the same columns and the same
@@ -161,7 +229,12 @@ def same_rows(frame: DataFrame, other: DataFrame) -> bool:
 
 def unmatched(frame: DataFrame, other: DataFrame) -> DataFrame:
     """
-    Separates out the rows of `frame` that `other` does not hold, reading
-    two empty values as matching.
+    Separates out the rows of `frame` that `other` does not hold across the
+    columns the two share, reading two empty values as matching.
     """
-    return frame.join(other, how="anti", nulls_equal=True, on=frame.columns)
+    return frame.join(
+        other,
+        how         = "anti",
+        nulls_equal = True,
+        on          = [name for name in frame.columns if name in other.columns]
+    )

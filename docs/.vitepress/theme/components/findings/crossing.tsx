@@ -7,7 +7,7 @@ import * as gauges                from '../../../lib/shared/findings/gauges.ts'
 import * as found                 from '../../../lib/shared/findings/traces.ts'
 import * as drawn                 from './figure.tsx'
 import { HUES, type Hue }         from './marks.tsx'
-import { type Family, useFamily } from './page.ts'
+import { type Family, pickOf, useFamily } from './page.ts'
 import { hueOf, timelineOf }      from './timeline.tsx'
 
 /**
@@ -138,7 +138,7 @@ interface Place {
  * how far it sits from it, a pointer resting on the row reaching the gauge
  * and a press picking it for the page.
  */
-function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: Place): VNode {
+function barOf(trace: found.Trace, reach: Reach<string>, place: Place): VNode {
   const { names, width, x, y } = place
   const away  = gauges.departureOf(trace)
   const [end, zero] = [x(away), x(0)]
@@ -152,9 +152,9 @@ function barOf(family: Family, trace: found.Trace, reach: Reach<string>, place: 
   const label = `${shown}, ${signed(away)} from usual${aside}${shown === name ? '' : `, ${name}`}`
   const hue   = trace.screened ? { dot: 'fill-quiet', label: 'fill-quiet' } : HUES[hueOf(away)]
   return (
-    <g aria-label={label}
-      class={['cursor-pointer', drawn.MOVE]} data-part='bar' key={trace.station} role='button'
-      style={{ transform: drawn.at(0, y) }} onClick={() => { family.station.value = trace.station }}
+    <g {...pickOf(trace.station, label)}
+      class={['cursor-pointer', drawn.MOVE]} data-part='bar' key={trace.station}
+      style={{ transform: drawn.at(0, y) }}
       onPointerenter={() => { reach.hold(trace.station) }} onPointerleave={reach.release}>
       <rect class={on ? 'veil-ink/6' : 'fill-transparent'} height={ROW - 2} width={width} />
       <text class={['fill-ink text-13', on ? 'font-600' : '']} x={0} y={18}>
@@ -190,7 +190,7 @@ function barsOf(family: Family, crossing: found.Crossing, reach: Reach<string>, 
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       <path class='pen-celadon-shown stroke-2' d={svg.plumb(x(0), 16, tall)} />
       <text class='caps fill-celadon-text' text-anchor='middle' x={svg.fmt(x(0))} y={10}>Its usual</text>
-      {sorted.map((trace, index) => barOf(family, trace, reach, { names, width, x, y: 22 + index * ROW }))}
+      {sorted.map((trace, index) => barOf(trace, reach, { names, width, x, y: 22 + index * ROW }))}
     </svg>
   )
 }

@@ -23,7 +23,7 @@ from tidemark.site.docs.holdings          import Holdings
 from tidemark.site.docs.kit               import Kit
 from tidemark.site.docs.lineage           import Lineage
 from tidemark.site.docs.outputs           import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.site.docs.records           import Columns, Identity, Records
+from tidemark.site.docs.records           import Identity, Records
 from tidemark.site.docs.repository        import Doctor, Labels, Pins, Tasks
 from tidemark.site.docs.session           import Session
 from tidemark.site.docs.talks             import Talk
@@ -34,7 +34,7 @@ from tidemark.site.identity.values        import Values
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.releases    import Release
 from tidemark.sources.swot.example        import Example
-from tidemark.sources.swot.frames         import ExampleSchema
+from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
 from tidemark.tooling.cli                 import app
 from tidemark.tooling.repo.schemas        import Citation
@@ -66,7 +66,10 @@ class Outputs(RootModel[list[Output]]):
         a region that cites an entry, as a caption does, gets its definition
         in the same run. The command page and the file the site's panel
         reads share one reading of the command, taken by the first output
-        that needs it.
+        that needs it. The pass the methods page draws at each gauge is
+        drawn out of the store, as `Example.drawn` draws it, and where the
+        store holds no pass, each gauge's file the repository tracks stays
+        as it stands.
 
         Args:
             tree: The checkout the task page reads its listing through and
@@ -91,7 +94,24 @@ class Outputs(RootModel[list[Output]]):
         schedule     = cache(Schedule.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
-        rendered     = [
+        stations     = example().stations or sorted(
+            [
+                Example.STATION,
+                *(
+                    page.stem.removeprefix("pass-")
+                    for page in Output.listed(f"{RENDERED}/pass-*.json")
+                )
+            ]
+        )
+        drawn = partial(
+            Document.json,
+            command = "compare",
+            kept    = example().samples.is_empty,
+            steps   = ("samples",),
+            tables  = (Samples.folder(),)
+        )
+
+        rendered = [
             *(
                 Document(
                     name     = Path(path).stem,
@@ -138,33 +158,29 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: holdings.document
             ),
             *(
-                Document.json(
-                    command = "excerpt",
-                    name    = station,
-                    page    = (
+                drawn(
+                    name = station,
+                    page = (
                         RENDERED / "example.json"
                         if station == Example.STATION
                         else RENDERED / f"pass-{station}.json"
                     ),
-                    tables = (Example.destination(),),
-                    value  = partial(
+                    value = partial(
                         lambda key: example().document(catalog(), key),
                         station
                     )
                 )
-                for station in example().stations
+                for station in stations
             ),
             Document.json(
                 name  = "credited",
                 page  = RENDERED / "credits.json",
                 value = lambda: licensing().credited(bibliography)
             ),
-            Document.json(
-                command = "excerpt",
-                name    = "talk",
-                page    = RENDERED / "talk.json",
-                tables  = (Example.destination(),),
-                value   = lambda: example().document(
+            drawn(
+                name  = "talk",
+                page  = RENDERED / "talk.json",
+                value = lambda: example().document(
                     catalog(),
                     Example.STATION,
                     pinned = True
@@ -337,11 +353,6 @@ class Outputs(RootModel[list[Output]]):
             ),
             *identity.regions(),
             Region(
-                name     = "example",
-                page     = Path("docs/pages/data/swot.md"),
-                rendered = lambda: Columns(model=ExampleSchema).table
-            ),
-            Region(
                 name     = "kit",
                 page     = Path(".claude/docs/docs-site.md"),
                 rendered = lambda: kit.table
@@ -376,13 +387,24 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/methods/schedule.md"),
                 "schedule-",
                 {
-                    "gapped" : lambda: schedule().gapped(catalog()),
-                    "held"   : lambda: schedule().held,
-                    "looks"  : lambda: schedule().tally(catalog()),
-                    "most"   : lambda: schedule().most(catalog()),
-                    "sides"  : lambda: schedule().sides(catalog()),
-                    "single" : lambda: schedule().single(catalog())
+                    "looks" : lambda: schedule().tally(catalog()),
+                    "sides" : lambda: schedule().sides(catalog())
                 }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/coverage.md"),
+                "paired-",
+                {
+                    "gapped"  : lambda: comparison().gapped(catalog(), schedule()),
+                    "most"    : lambda: comparison().most(catalog()),
+                    "reached" : lambda: comparison().reached(catalog(), schedule()),
+                    "single"  : lambda: comparison().single(catalog())
+                }
+            ),
+            Region(
+                name     = "schedule-held",
+                page     = Path("docs/pages/findings/coverage.md"),
+                rendered = lambda: schedule().held
             ),
             *Region.each(
                 Path("docs/pages/methods/comparison.md"),

@@ -187,7 +187,7 @@ The milestone passes by its title through `--milestone`, which resolves open mil
 
 Then run the recipe's commands in order, with no modal, per `CLAUDE.md` → Agent Authorization. A build under `--no-user` has stopped at its commit by this point, so the session supervising it runs this skill, per `/build` → Mode Selection → Unattended Mode. Once the commands return, verify with `gh pr view <N> --json milestone,labels,assignees` and report the returned PR URL. Rename every other scratch directory this delivery made the way Step 3 renames its clone. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
-The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge:
+The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge, and name each pull request and issue by its link, per `.claude/rules/writing-style.md` → Linking Pull Requests and Issues:
 
 1. The pull request's head commit
 2. Each check row's conclusion
@@ -195,7 +195,7 @@ The delivery then ends on a readiness report rather than on a merge, because the
 4. The approvals `.github/rulesets/main.json` requires, beside `reviewDecision`
 5. Each issue the closing issue's `blockedBy` lists, with its state, per `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies
 6. The issues `closingIssuesReferences` resolves to
-7. Whether the pull request is ready, which it is only once every check row passed on the head commit of line 1, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
+7. Whether the pull request is ready, which it is only once no open row in `.cache/decisions/pending.md` holds it, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`, and every check row passed on the head commit of line 1, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
 
 ```bash
 gh pr view <N> --repo nucapstone/tidemark \

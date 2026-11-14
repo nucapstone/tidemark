@@ -455,19 +455,6 @@ def test_each_source_s_acknowledgment_stands_in_the_data_page_s_credits(
     assert shipped.sources[key].acknowledgment in shipped.credits
 
 
-def test_each_tar_carries_the_notice_of_every_source_it_holds(
-    references : Bibliography,
-    shipped    : Licensing
-):
-    """
-    Asserts that the coast tar's sections carry the Open Database License's
-    address.
-    """
-    coast = "\n".join(shipped.notices(Pack.COAST.asset, references))
-
-    assert shipped.licenses["ODbL-1.0"].address in coast
-
-
 def test_the_attribution_names_each_license_above_the_sources_by_what_each_provides(
     declared: Licensing
 ):
@@ -578,23 +565,20 @@ def test_the_level_3_tar_carries_each_modification_beside_the_coastline_s_licens
 ):
     """
     Asserts that the Level 3 tar falls under the AVISO License and the Open
-    Database License, and that its sections state each variable a pack adds
-    beside the share-alike terms over `coastline_distance`, as the data
-    page's credits and the release's notice do.
+    Database License, and that the data page's credits and the release's
+    notice state each variable a pack adds beside the share-alike terms over
+    `coastline_distance`.
     """
-    asset    = Pack.SWOT_L3_UNSMOOTHED.asset
-    sections = "\n".join(shipped.notices(asset, references))
+    asset = Pack.SWOT_L3_UNSMOOTHED.asset
 
     assert [*shipped.holding(asset)] == ["aviso2024", "osm2026"]
     assert shipped.licenses["ODbL-1.0"].carries(asset)
 
-    for written in (sections, shipped.credits, shipped.notice(references)):
+    for written in (shipped.credits, shipped.notice(references, {})):
         assert shipped.sources["aviso2024"].modified in written
         assert "Open Database License" in written
         assert "under the same license" in written
         assert all(f"`{name}`" in written for name in AvisoSubset.added)
-
-    assert shipped.licenses["ODbL-1.0"].address in sections
 
 
 def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):
@@ -617,6 +601,26 @@ def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):
     assert fonts.opening(tmp_path) == ["Copyright A", "Copyright B"]
 
 
+def test_the_release_notice_closes_on_how_each_tar_was_cut_under_its_name(
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that the notice closes on a section for each tar it is given, in
+    the order of the tars' names, its heading the tar's name above how the
+    fetch cut the files the tar holds.
+    """
+    notice = shipped.notice(
+        references,
+        {Pack.COAST.asset: "Cut to Maine.", Pack.COOPS.asset: "One month a file."}
+    )
+
+    assert notice.endswith(
+        f"## {Pack.COAST.asset}\n\nCut to Maine.\n\n"
+        f"## {Pack.COOPS.asset}\n\nOne month a file.\n"
+    )
+
+
 def test_the_release_notice_holds_every_established_source_and_every_license(
     references : Bibliography,
     shipped    : Licensing
@@ -626,7 +630,7 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     are established and each license, each font family's and each bundled
     package's copyright lines, and one copy of the font license's body.
     """
-    notice = shipped.notice(references)
+    notice = shipped.notice(references, {})
 
     assert all(
         f"## {source.name}\n" in notice
@@ -648,21 +652,6 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
 
 
-def test_the_site_s_credits_file_sets_its_licenses_and_no_source(
-    declared   : Licensing,
-    references : Bibliography
-):
-    """
-    Asserts that the file below the sentence pointing to the sources holds a
-    section for each license the asset falls under, and none for a source.
-    """
-    assert findall(
-        r"^#+ .*$|^Each.*$",
-        declared.pointed("a.tar", references, "Each source stands elsewhere."),
-        flags = M
-    ) == ["# Credits for the Site", "Each source stands elsewhere.", "## Attribution"]
-
-
 @mark.parametrize(
     "asset",
     [*(pack.asset for pack in Pack), Release.notice, Release.site]
@@ -678,3 +667,18 @@ def test_the_shipped_declaration_refuses_no_release_asset(
     """
     assert shipped.lacking(assets=[asset], files=[]) == []
     assert shipped.refused(asset) == []
+
+
+def test_the_site_s_credits_file_sets_its_licenses_and_no_source(
+    declared   : Licensing,
+    references : Bibliography
+):
+    """
+    Asserts that the file below the sentence pointing to the sources holds a
+    section for each license the asset falls under, and none for a source.
+    """
+    assert findall(
+        r"^#+ .*$|^Each.*$",
+        declared.pointed("a.tar", references, "Each source stands elsewhere."),
+        flags = M
+    ) == ["# Credits for the Site", "Each source stands elsewhere.", "## Attribution"]

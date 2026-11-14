@@ -10,13 +10,13 @@ the comparison, which is what `tidemark compare` and the `data:compare`
 task run.
 """
 
-from tidemark.analysis.matchup.comparison import Compared
+from tidemark.analysis.matchup.comparison import ComparedTables
 from tidemark.analysis.tides.frames       import ConstituentFrame, GapFrame, OutageFrame, ReferenceFrame, ShortenedFrame
 from tidemark.site.identity.terminal      import Sheet
 from tidemark.sources.gauges.frames       import KEY
 
 
-class Tides(Compared):
+class Tides(ComparedTables):
     """
     The tide fit at every gauge the lab keeps, the miss of the tide's
     reading across each gap the anchors measure, the passes the window

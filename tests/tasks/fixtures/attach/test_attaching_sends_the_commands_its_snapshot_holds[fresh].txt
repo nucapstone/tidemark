@@ -1,46 +1,8 @@
-git status --porcelain
-git rev-parse HEAD
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
+gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
-gh api repos/nucapstone/tidemark/milestones --paginate --slurp
-gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
-mise run data:catalog -- --check
-mise run data:fetch:coast
-mise run data:fetch:gauges
-mise run data:fetch:geoid
-mise run data:fetch:gnss --refresh
-mise run data:fetch:swot --yes
-mise run data:fetch:swot l3 --yes
-mise run data:pack
-mise run data:schedule -- --check
-mise run data:excerpt -- --check
-mise run data:compare -- --check
-mise run data:measure -- --check
-gh api repos/nucapstone/tidemark/milestones --paginate --slurp
-gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
 gh run download 41 --dir landing --name github-pages
-gh release upload 0.4.0 landing/site.tar
-gh release upload 0.4.0 data/packs/NOTICE.md
-gh release upload 0.4.0 data/packs/catalog.tar.zst
-gh release upload 0.4.0 data/packs/coast.tar.zst
-gh release upload 0.4.0 data/packs/coops.tar.zst
-gh release upload 0.4.0 data/packs/erddap.tar.zst
-gh release upload 0.4.0 data/packs/geoid.tar.zst
-gh release upload 0.4.0 data/packs/gnss.tar.zst
-gh release upload 0.4.0 data/packs/swot-expert.tar.zst
-gh release upload 0.4.0 data/packs/swot-l3-unsmoothed.tar.zst
-gh release upload 0.4.0 data/packs/swot-unsmoothed.tar.zst.1 data/packs/swot-unsmoothed.tar.zst.2
-gh release upload 0.4.0 data/packs/usgs.tar.zst
-attached site.tar to 0.4.0
-attached NOTICE.md to 0.4.0
-attached catalog.tar.zst to 0.4.0
-attached coast.tar.zst to 0.4.0
-attached coops.tar.zst to 0.4.0
-attached erddap.tar.zst to 0.4.0
-attached geoid.tar.zst to 0.4.0
-attached gnss.tar.zst to 0.4.0
-attached swot-expert.tar.zst to 0.4.0
-attached swot-l3-unsmoothed.tar.zst to 0.4.0
-attached swot-unsmoothed.tar.zst.1, swot-unsmoothed.tar.zst.2 to 0.4.0
-attached usgs.tar.zst to 0.4.0
+gh release upload 0.4.0 --clobber landing/catalog.tar.zst landing/coast.tar.zst landing/coops.tar.zst landing/erddap.tar.zst landing/geoid.tar.zst landing/gnss.tar.zst landing/swot-expert.tar.zst landing/swot-l3-unsmoothed.tar.zst landing/swot-unsmoothed.tar.zst landing/usgs.tar.zst landing/NOTICE.md landing/site.tar
+attached catalog.tar.zst, coast.tar.zst, coops.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst, usgs.tar.zst, NOTICE.md, site.tar to 0.4.0

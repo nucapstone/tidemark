@@ -74,7 +74,8 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             sit within `config.window_minutes` of each other and that sits as
             far out to sea as `PipelineConfig.seaward` keeps, holding the
             sample's product, band, pass, and conditions beside the level
-            and the difference in meters, or `None` where no sample pairs.
+            and the difference in meters, ordered by time and then by every
+            other column, or `None` where no sample pairs.
         """
         if (passes := self.near.collect(engine="streaming")).is_empty():
             return None
@@ -93,9 +94,12 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         if paired.is_empty():
             return None
 
-        return paired.with_columns(
-            difference = CENTERED.cast(Float32)
-        ).drop("above")
+        # Rows tied on `time` come in any order, and `corr` and `cov` sum in row order.
+        return (
+            paired.sort("time", *paired.drop("time").columns)
+                  .with_columns(difference=CENTERED.cast(Float32))
+                  .drop("above")
+        )
 
     @property
     def summaries(self) -> tuple[DataFrame, DataFrame] | None:

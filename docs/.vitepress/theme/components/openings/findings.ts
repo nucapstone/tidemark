@@ -14,6 +14,37 @@ export const BrookAgainstHarbor = defineAsyncComponent(async () =>
 export const ChangeJumps = defineAsyncComponent(async () =>
   (await import('../findings/jumps.tsx')).ChangeJumps)
 /**
+ * Coverage's figure of where each gauge sits across each pass, loaded apart
+ * from the page holding it, since it carries every pass at every place.
+ */
+export const PassLanes = defineAsyncComponent(async () =>
+  (await import('../findings/lanes.tsx')).PassLanes)
+/**
+ * A Findings page's filter at the window's corner over every gauge holding a
+ * pass, loaded apart from the page holding it, since it carries every pass
+ * at every gauge.
+ */
+export const PageFilter = defineAsyncComponent(async () =>
+  (await import('../findings/filter.tsx')).PageFilter)
+/**
+ * Coverage's filter at the window's corner over every place a pass reaches,
+ * loaded apart from the page holding it beside the figure sharing its places.
+ */
+export const LanesFilter = defineAsyncComponent(async () =>
+  (await import('../findings/reached.tsx')).LanesFilter)
+/**
+ * Coverage's figure of where the looks due at the gauges go, loaded apart
+ * from the page holding it, since it carries every look at every gauge.
+ */
+export const LooksKept = defineAsyncComponent(async () =>
+  (await import('../findings/looks.tsx')).LooksKept)
+/**
+ * Coverage's figure of the looks held through the cycles, loaded apart from
+ * the page holding it, since it carries every gauge's part in every cycle.
+ */
+export const CycleSlots = defineAsyncComponent(async () =>
+  (await import('../findings/cycles.tsx')).CycleSlots)
+/**
  * The findings figure of one pass across the gauges, loaded apart from the
  * page holding it, since it carries every pass at every gauge.
  */
@@ -25,13 +56,6 @@ export const PassAcross = defineAsyncComponent(async () =>
  */
 export const GaugeGrouped = defineAsyncComponent(async () =>
   (await import('../findings/gauge.tsx')).GaugeGrouped)
-/**
- * The offsets page's filter picking the gauge and the pass every figure on
- * the page shows, loaded apart from the page holding it, since it carries
- * every pass at every gauge.
- */
-export const PageFilter = defineAsyncComponent(async () =>
-  (await import('../findings/filter.tsx')).PageFilter)
 /**
  * The findings figure tracing one pass from the ellipsoid to its residual,
  * loaded apart from the page holding it, since it carries every pass at
@@ -45,6 +69,13 @@ export const PassTelescope = defineAsyncComponent(async () =>
  */
 export const SpreadPanels = defineAsyncComponent(async () =>
   (await import('../findings/spreads.tsx')).SpreadPanels)
+/**
+ * The findings figure of each gauge's spread, screen move, and datum on the
+ * coast, loaded apart from the page holding it, since it carries every pass
+ * at every gauge.
+ */
+export const SpreadRings = defineAsyncComponent(async () =>
+  (await import('../findings/rings.tsx')).SpreadRings)
 /**
  * The findings figure of the four large target biases grouped by their cause,
  * loaded apart from the page holding it, since it carries each gauge's level
