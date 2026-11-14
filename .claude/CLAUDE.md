@@ -36,7 +36,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **Commit freely on an issue or release branch.** `git add` and `git commit` there run under a standing approval, so build, edit, test, commit, and show diffs freely, whereas a commit on `main` waits for the user's go-ahead, since the user reviews a branch's work through its pull request.
 
-**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the delivery steps, body replacements, and labels Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the steps Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
 **The user merges every pull request.** No agent runs `gh pr merge` unless the user hands it a specific pull request to merge, because a squash onto `main` is the one step in the flow that no later edit walks back, so an approval to commit or to push never extends to it. A delivery ends at a readiness report instead, per `/deliver` → Step 7.
 
@@ -233,12 +233,12 @@ The rules below supersede the autonomy granted by auto mode, and both are absolu
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond a body replacement or a label the rows below exempt, `gh release/label create`, any other `gh` or `gh api` call changing server-side state, and the `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` tasks | Yes, and one `/file` answer covers each create and blocking edge its drafts declare |
+| `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond the edits the rows below exempt, `gh release/label create`, any other `gh` or `gh api` write, and the `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` tasks | Yes, one `/file` answer covering each create and edge its drafts declare |
 | `gh pr merge`, a release, a new issue, a push to `main`, a force push, a merge of `main` into a teammate's branch | The user's own, per Hard Rules |
 | A commit on `main`, and `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
 | `git add` and `git commit` on an issue or release branch | No |
-| `gh issue edit` and `gh pr edit` adding or removing a label the repository already carries, on the user's own issue or PR | No, whereas a teammate's waits for approval |
-| An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file` | No |
+| `gh issue edit` and `gh pr edit` adding or removing a label the repository already carries, on the user's own issue or PR | No, whereas a teammate's waits |
+| An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file`, a lone `gh issue edit` of the body, title, or blockers on an issue the user wrote or is assigned | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
 Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
@@ -247,7 +247,7 @@ A `.claude/` edit a denial stops is neither dropped nor made another way (*a for
 
 ### The Approval Modal
 
-Every gate that waits on the user (*a staged commit plan, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on it is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
+Every gate that waits on the user (*a commit on `main`, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on it is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
 
 ### The Decisions Queue
 
