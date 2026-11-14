@@ -1,4 +1,4 @@
-import { type DefaultTheme, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import { type DefaultTheme, createMarkdownRenderer } from 'vitepress'
 import { describe, expect } from 'vitest'
 
 import { buildNav, buildSidebar } from '../../lib/config/navigation.ts'
@@ -58,7 +58,6 @@ describe('buildSidebar', () => {
     const before = await createMarkdownRenderer(pages)
     await buildSidebar(pages)
     const after = await createMarkdownRenderer(pages)
-    disposeMdItInstance()
     expect(after).not.toBe(before)
   })
 
