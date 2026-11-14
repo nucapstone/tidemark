@@ -11,7 +11,7 @@
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more steps over small committed fixtures, such as one clipped SWOT granule and one week of a gauge's series | pytest with `tests/<group>/<subpackage>/fixtures/` | *Lands with the first data issue* |
 | Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
-| End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/deliver` rather than in the suite* |
+| End-to-end | The install from a fresh clone through to the first `tidemark`, and each data task a change adds | The six-month rule at `reproducibility.md` → The Six-Month Rule | *The install runs as the `🪼 Clone` row on every push, and a change's data tasks run once in `/deliver`* |
 | Live | A fetch against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
 
 A research repository leans on the snapshot and regression kinds more than a service does, because the question is whether a number is right and stays right rather than whether a request succeeds.
@@ -234,14 +234,14 @@ A change meets the tests at two tiers, the fast check locally and the full suite
 | **Tier** | **Command** | **Runs** |
 |---|---|---|
 | Fast check | `mise check`, covering `gha:lint`, `lock:check`, `py:lint`, `site:lint`, `site:typecheck`, `py:affected`, and `site:affected` | *In each build round and before every commit* |
-| Full suite | Every row of `🌊 CI` and `🌊 Site`, which `mise verify` runs locally | *On every push to a pull request, for each workflow whose paths the change reaches, and locally only where a skill names a full run, such as the clone `/deliver` proves through `mise stamp`* |
+| Full suite | Every row of `🌊 CI` and `🌊 Site`, which `mise verify` runs locally | *On every push to a pull request, for each workflow whose paths the change reaches, and locally only where a skill names a full run* |
 
 - `py:affected` runs the tests `pytest-testmon` records as executing the Python changed since its last passing run, through `--testmon-forceselect` because `addopts` passes `-m`, which otherwise switches selection off. `TESTMON_DATAFILE` in the `[env]` block of `.mise/config.toml` keeps the record under `.cache/testmon/`
 - Testmon traces only the Python a test process runs, whereas a Python test also reads files no trace records (*the fixtures and snapshots, the tables, `pyproject.toml`, `uv.lock`, `.mise/`, `docs/package.json`, `bun.lock`, the pages under `docs/`*), so the task keys every tracked file but the Python under `src/`, `tests/`, and `.claude/` and runs every test once through `--testmon-noselect` whenever that key moves, which also refreshes the record
 - `site:affected` runs `vitest --changed` against the commit the branch left `main` at, since a bare `--changed` reads only uncommitted files, and `forceRerunTriggers` in `docs/.vitepress/config/vitest.config.ts` runs every site test once a file outside Vite's module graph changes (*the suite's config and plugins, `bun.lock`, a stylesheet, a snapshot, a page, `pyproject.toml`, `.mise/`, the tables*)
 - Neither selected run measures coverage, builds the site, runs `repo:audit`, or exercises the orderings a full shuffled run reaches, which CI covers on every push
 - A pull request is ready only once CI is green on its head SHA, and a failing row goes back to a fresh builder as a finding, per `/build` → Step 14a
-- `mise stamp` runs `mise verify` unless a passing run already holds the same tree on disk, tool versions, platform, and day, which `/deliver` reads to skip a second full sweep of a commit it already proved
+- `mise stamp` runs `mise verify` unless a passing run already holds the same tree on disk, tool versions, platform, and day, so a second full local sweep of an unchanged tree is skipped
 
 ## Heavy Runs
 

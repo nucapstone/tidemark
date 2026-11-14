@@ -6,7 +6,7 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 | **Workflow** | **Fires On** | **Jobs** |
 |---|---|---|
-| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, and `🗝️ Workflows`, then the `⚓ All Clear` gate* |
+| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, and `🗝️ Workflows`, a `🪼 Clone` job, then the `⚓ All Clear` gate* |
 | `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *A `build` matrix holding `🪚 Build` alone, a `check` matrix holding `🦈 Audit` and the rows that read the source, a `built` matrix holding the rows that read the built site, which waits on `build`, then its own `⚓ All Clear` gate* |
 | `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that writes the workflow step summary* |
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch`, which `gha:roll` sends on `main` naming the release it published as the `published` input | *A `🪸 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress under `PUBLISHED` set from that input, a `🚢 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
@@ -14,7 +14,7 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` carries its own `python3` at 3.14, which `cut.py` and `prune.py` run on, so those two scripts and the `task_io.py` they import keep to the syntax and the standard library Python 3.14 reads, whereas every other module runs on the 3.15 the project pins. The jobs running `gha:cut` and `gha:prune` provision `gh` through the composite, as the `🪸 Build` job of `🌊 Pages`, which installs every pinned tool, does for `gha:reuse`.
 
-The CI rows, each a `mise run` of one task:
+The CI rows, each a `mise run` of one task but `🪼 Clone`, which runs the commands a reader pastes:
 
 | **Row** | **Task** | **Local Alias** | **Fails When** |
 |---|---|---|---|
@@ -23,6 +23,7 @@ The CI rows, each a `mise run` of one task:
 | `🪻 Prose` | `py:lint` | `mise lint` | The formatter reports a rewrite or a lint finding, each shown as an annotation on the changed line through `--output-format github` |
 | `🤿 Suite` | `py:cover`, then `data:pack -- --check` | `mise cover` | A test fails under coverage, the project total falls below the 95% `fail_under` threshold, or the `parts.json` the package ships hashes otherwise than the digest `packs.json` records, a check that reads no data and downloads nothing |
 | `🗝️ Workflows` | `gha:lint` | | zizmor reports a finding in a workflow or in the composite action, each shown as an annotation through `--format github` |
+| `🪼 Clone` | | | A command **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives fails from the runner's checkout with no tool or package cache, per `reproducibility.md` → The Six-Month Rule |
 | `🪚 Build` | `site:build` | `mise build` | VitePress fails to build a page, a link between pages leads nowhere, or `docs/bundled.json` differs from the packages the bundle's modules and assets name, with their licenses and copyright lines |
 | `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript, Stylelint reports a problem in its stylesheets past the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds at the base commit, or the branch's baseline holds a problem the sheets no longer carry |
 | `🚩 Types` | `site:typecheck` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript |
@@ -133,6 +134,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 | Every `⚓ All Clear` gate | `python uv` | *None* |
 | The site rows | `aqua:lycheeverse/lychee bun node` | `bun`, and `bun chromium` on the two Access rows |
 | `🗝️ Workflows` | `zizmor` | *None* |
+| `🪼 Clone` | *Every pinned tool, through mise's installer and `mise install` rather than the composite* | *None* |
 | The `🌊 Draft` job of `🌊 Draft`, `🧹 Prune` | `gh` | *None* |
 | `🎒 GitHub Kit`, `🎒 Package Kit`, `🎒 Site Kit`, `🎒 Workflow Kit` | *The subset each is named for* | *None* |
 
