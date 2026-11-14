@@ -386,8 +386,7 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
     its `looks.parquet` and its `parts.json` at the paths that tag holds,
     and so drops each Level 2 part of a pass beginning after the last pass
     its schedule saw only where the tag holds no `parts.json`, whichever
-    directory the tag keeps the parts in, and that the record reads back
-    from the tag.
+    directory the tag keeps the parts in.
     """
     looks = BytesIO()
     DataFrame(
@@ -399,12 +398,11 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
             ]
         }
     ).write_parquet(looks)
-    record = Origins(releases=frozendict({"schedule": "1.1.0"}))
     replay = tagged(
         {
             f"{tables}/looks.parquet": looks.getvalue(),
             **(
-                {f"{manifests}/parts.json": record.model_dump_json().encode()}
+                {f"{manifests}/parts.json": Origins().model_dump_json().encode()}
                 if recorded
                 else {}
             )
@@ -413,7 +411,6 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
 
     assert replay.seed() == 0
     assert started(replay) == kept
-    assert Origins.tagged("1.1.0") == (record if recorded else Origins())
 
 
 @mark.usefixtures("data")

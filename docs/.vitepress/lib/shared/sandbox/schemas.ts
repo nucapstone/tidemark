@@ -16,17 +16,21 @@ export type Lineal = (typeof lineage)[Datum]
 /**
  * Where the site's build stands, which the stamp of every visual reading data
  * names: the commit its code was read at, the repository it lives in, and the
- * version that commit records while its release is unpublished.
+ * release that carries the commit's data.
  */
 export interface Provenance {
   commit     : string
-  repository : string
   /**
-   * The version `[project].version` records, which the draft the commit
-   * belongs to carries, or nothing where the build deploys the site again
-   * once `gha:roll` has published that release.
+   * Whether the build deploys the site again once `gha:roll` has published the
+   * release `release` names.
    */
-  unreleased : string | null
+  published  : boolean
+  /**
+   * The version `[project].version` records, which names the release that
+   * carries the commit's data.
+   */
+  release    : string
+  repository : string
   visuals    : readonly Visual[]
 }
 

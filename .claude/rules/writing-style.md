@@ -403,7 +403,7 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | The structure of a PR body | `pr-template.md` |
 | What an unfiled spec carries and how it reads | `spec-writing.md` |
 | Wiring a spec's `depends` frontmatter into GitHub | `issue-deps.md` |
-| The weekly release from version bump to published tag | `release.md` |
+| The release from version bump to published tag | `release.md` |
 | The workflows, the rows, the gate, and the decisions behind them | `ci.md` |
 | The shape of a file under `.mise/tasks/` | `bash-style.md` |
 | Labels, module names, config keys, and CLI subcommands | `taxonomy.md` |

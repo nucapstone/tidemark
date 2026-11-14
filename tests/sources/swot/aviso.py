@@ -1304,8 +1304,8 @@ def test_a_part_stating_another_wording_of_the_modifications_is_added_to_again(
     """
     Asserts that a part whose `history` reads otherwise than the statement
     `docs/licenses.toml` declares is listed to add to, and takes that
-    statement once added to again, so a tar's parts and its `CREDITS.md`
-    read the same.
+    statement once added to again, so a tar's parts and the release's
+    `NOTICE.md` read the same.
     """
     subset = AvisoSubset(reach=reach)
     subset.prepare()
@@ -1376,7 +1376,6 @@ def test_a_tar_names_every_part_a_fetch_cut(tmp_path: Path):
     assert AvisoSubset.unmodified(
         Pack.SWOT_L3_UNSMOOTHED.write(
             [level3(folder / "a.nc"), level3(folder / "b.nc")],
-            credits   = "credits",
             directory = tmp_path / "packs",
             root      = tmp_path / "root"
         )
@@ -1465,7 +1464,6 @@ def test_a_tar_is_read_for_any_part_a_fetch_cut(
 
     paths = Pack.SWOT_L3_UNSMOOTHED.write(
         [plain, added],
-        credits   = "credits",
         directory = tmp_path / "packs",
         root      = root
     )

@@ -33,11 +33,7 @@ def schedule(
                 "only one side holds, and exits 1 where anything differs. Where the "
                 "store lacks a recorded part or holds it under another SHA-256, it "
                 "prints a failure line naming each such part and exits 1 before "
-                "computing anything. Where the release `parts.json` records for the "
-                "schedule has published and the record its tag holds names other "
-                "parts, it prints a failure line naming that release and exits 1 "
-                "before computing anything, so the check `mise run gha:attach` runs "
-                "fails before the release rolls rather than after it."
+                "computing anything."
             )
         )
     ] = False,
@@ -61,17 +57,7 @@ def schedule(
 
     A rebuild also writes the package's `parts.json`, recording each
     part it read the nadir tracks of by name beside its SHA-256 and the
-    `manifest.json` of the directory holding them, and the version of the
-    package as the release whose tars carry those parts.
-
-    Where the repository has already published the release of that version,
-    a rebuild prints a failure line naming that release and the one the
-    next open milestone ships, beside the `mise run bump` moving the package
-    to it, and exits 1 before computing anything, since the tars of a
-    published release carry no part read after it. Where `gh` cannot list
-    the milestones or none open ships a later release, the line names the
-    next open milestone in place of its release. Where `gh` cannot list the
-    releases, it prints a notice saying so and goes on.
+    `manifest.json` of the directory holding them.
 
     Examples:
         Rebuild the schedule once a fetch has added passes:

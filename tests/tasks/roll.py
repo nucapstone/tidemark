@@ -1,16 +1,18 @@
 """
 Pins the `gh` commands the rollover task sends and the body each
 write carries, loading the task with every `gh` command answered by
-`pytest-subprocess`, so no test reaches GitHub. The commands a rollover, a
-dry run, and a rollover finishing an earlier run's work send are compared
-against a plain snapshot under `fixtures/roll/`, so a change to what the
-task sends GitHub reads as a diff.
+`pytest-subprocess` and every read of a commit's `packs.json` by `pinning`,
+so no test reaches GitHub or `git`. The commands a rollover, a dry run, and
+a rollover finishing an earlier run's work send are compared against a plain
+snapshot under `fixtures/roll/`, so a change to what the task sends GitHub
+reads as a diff.
 """
 
-from collections.abc   import Callable, Mapping
+from collections.abc   import Callable, Mapping, Sequence
 from common.hooks      import ROOT
-from common.releases   import PIECED, packed, uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, TaskLoader, transcribed
+from common.releases   import PIECED, uploaded
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
+from datetime          import timedelta
 from json              import dumps, loads
 from pathlib           import Path
 from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
@@ -21,13 +23,11 @@ from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
-from tidemark.sources.credentials.logins import EarthdataLogin, LOGINS, Login
-from tidemark.sources.storage.releases   import Pack, Release
-from tidemark.sources.storage.store      import Store
+from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.store    import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
-ATTACHED      = (*(pack.asset for pack in Pack), Release.notice, Release.site)
 ITEMS         = [99, 64]
 MERGED        = [
     {
@@ -62,22 +62,33 @@ NEXT = {
     "number"      : 5,
     "title"       : "0.5"
 }
-PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false"]
+PINNED = (*(pack.asset for pack in Pack), Release.notice)
+"""
+The files `packs.json` pins where every tar is whole.
+"""
+ATTACHED = (*PINNED, Release.site)
+"""
+The files a draft carries once `gha:attach` has put the pinned files and
+the site on it.
+"""
+LISTED = [
+    "gh", "run", "list", "--commit", HEAD, "--json", "conclusion,status,workflowName"
+]
+MOVED      = "0b1d2e3f"
+PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false", "--target", HEAD]
 PUBLISHING = (
-    "put the week's data on 0.4.0 through gha:attach, publish it, and deploy the "
-    "site again"
+    f"wait for 🌊 CI, 🌊 Draft, 🌊 Pages on {HEAD}, put the files packs.json pins "
+    f"and the site on 0.4.0 through gha:attach, publish it at {HEAD}, and deploy "
+    "the site again"
 )
 REDEPLOY = [
     "gh", "workflow", "run", "pages.yml",
     "--ref", "main", "--raw-field", "published=0.4.0"
 ]
 READY = [
-    *(f"ready: {kind.name} is saved" for kind in LOGINS),
-    "ready: the checkout holds nothing uncommitted",
-    f"ready: the checkout is at {HEAD}, where main heads {HEAD}",
-    f"ready: the check suite on {HEAD} passed",
-    "ready: the machine holds 32,768 MiB of memory, where mise run data:measure -- "
-    "--check holds 12,894 MiB"
+    f"ready: {len(PINNED)} of the {len(PINNED)} files packs.json on {HEAD} pins "
+    "differ on the draft, each kept in .cache/releases/",
+    f"ready: the runs on {HEAD}: 🌊 CI passed, 🌊 Draft passed, 🌊 Pages passed"
 ]
 TIDINGS = f"{'#' * 3} 🌊 Tidings"
 """
@@ -90,10 +101,17 @@ RELEASED = {
     "number"      : 4,
     "title"       : "0.4"
 }
-RUNS = [
-    {"conclusion": "success", "name": "Tests"},
-    {"conclusion": "skipped", "name": "Site"}
-]
+RUNS = (
+    {"conclusion": "", "status": "in_progress", "workflowName": "🌊 Pages"},
+    {"conclusion": "success", "status": "completed", "workflowName": "🌊 CI"},
+    {"conclusion": "skipped", "status": "completed", "workflowName": "🌊 Draft"},
+    {"conclusion": "success", "status": "completed", "workflowName": "🌊 Pages"},
+    {"conclusion": "failure", "status": "completed", "workflowName": "Tests"}
+)
+"""
+The runs `gh run list` lists on `HEAD`, newest first, every watched one
+finished, each but `🌊 Pages` once, and a run no release waits on failed.
+"""
 SHIPPED    = "  The release that shipped."
 UNSMOOTHED = Pack.SWOT_UNSMOOTHED.asset
 
@@ -101,37 +119,23 @@ DRAFTED = {
     "closing" : f"The 0.4 release of *Tidemark*.\n\n{TIDINGS}\n\n- Load the gauges\n",
     "opening" : f"The 0.5 release of *Tidemark*.\n\n{TIDINGS}\n\n- Item 99\n"
 }
+FINISHED = (RUNS[1:],) * 2
+"""
+The runs each read before `gha:attach` lists, the one `Preflight` makes and
+the one the rollover waits on.
+"""
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
 
-def refused(login: Login) -> str:
-    """
-    Refuses `login` as `Login.reported` does where no source holds a login
-    every fetch needs.
-
-    Raises:
-        Refused: Always, naming the service.
-    """
-    raise login.refused(f"No {login.name} login is saved.")
-
-
-def saved(login: Login) -> str:
-    """
-    Names `login` as saved, as `Login.reported` names a login a source
-    holds.
-    """
-    return f"{login.name} is saved"
-
-
 @fixture
 def answered(
-    data        : Store,
     drafted     : Drafter,
     fp          : FakeProcess,
     headed      : Header,
     listed      : Lister,
     monkeypatch : MonkeyPatch,
+    pinning     : Pinner,
     roll        : ModuleType
 ) -> Answerer:
     """
@@ -139,8 +143,8 @@ def answered(
     issues and pull requests are `ITEMS`, issue 99 and pull request 64,
     each in the milestone `HELD` gives it until an earlier run moved it, the
     items closed in the released milestone are `MERGED`, and the milestone
-    the rollover opens is number 5. Each condition `Preflight` checks holds
-    unless a case says otherwise, the machine holding 32 GiB.
+    the rollover opens is number 5. The rollover reads the runs again with
+    no pause between reads.
 
     Returns:
         A function that registers those answers beside the open milestones,
@@ -149,25 +153,23 @@ def answered(
         opened milestone as, and returns the list each body a write sends
         lands in, in the order sent.
     """
+    monkeypatch.setattr(roll.Runs, "pause", timedelta(0))
 
     def answer(
         *,
-        attached    : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
-        at          : str              = HEAD,
-        attaching   : int              = 0,
-        due_on      : str              = "2026-10-22T00:00:00Z",
-        failing     : tuple[str, ...]  = (),
-        heads       : tuple[str, str]  = (HEAD, HEAD),
-        holding     : tuple[str, ...]  = ATTACHED,
-        items       : tuple[dict, ...] = (),
-        memory      : int              = 32 * 2**30,
-        milestones  : tuple[dict, ...] = (RELEASED,),
-        moved       : tuple[int, ...]  = (),
-        refresh     : bool             = False,
-        releases    : tuple[bool, ...] = (True,),
-        reread      : tuple[bool, ...] | None = None,
-        runs        : tuple[dict, ...]        = tuple(RUNS),
-        uncommitted : str = ""
+        attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
+        attaching  : int              = 0,
+        due_on     : str              = "2026-10-22T00:00:00Z",
+        heads      : tuple[str, ...]  = (HEAD,) * 4,
+        items      : tuple[dict, ...] = (),
+        kept       : Sequence[str] | None     = None,
+        milestones : tuple[dict, ...]         = (RELEASED,),
+        moved      : tuple[int, ...]          = (),
+        pinned     : Sequence[str]            = PINNED,
+        pinned_at  : tuple[str, ...]          = (HEAD,),
+        releases   : tuple[bool, ...]         = (True,),
+        reread     : tuple[bool, ...] | None  = None,
+        runs       : Sequence[Sequence[dict]] = FINISHED
     ) -> list[str]:
         """
         Registers the answer to each read and each write the rollover sends,
@@ -176,35 +178,18 @@ def answered(
         them to the first and as `reread` gives them to the second, or alike
         where it gives none, each release given by whether it is a draft
         and carrying no file ahead of `gha:attach` and after it each file
-        `attached` names, uploaded with the digest of the file of its name
-        among those `holding` names in `data/packs/`, or with the digest and
-        the state a case gives it, as `packed` and `uploaded` write them,
-        beside the run of `gha:attach`, under `--refresh` where `refresh` is
-        set, exiting with `attaching` and the commits `heads` gives `main`
-        before and after it. Ahead of them sit the answers `Preflight`
-        reads, each login read as saved, or refused where `failing` names
-        its task, the checkout at `at` holding `uncommitted`, the check runs
-        `runs` on `main`'s head, `items` open beside `ITEMS`, and `memory`
-        bytes.
+        `attached` names, uploaded with the digest `uploaded` lists for its
+        name or with the digest and the state a case gives it, beside the
+        run of `gha:attach`, exiting with `attaching`, and the commits each
+        read of `main`'s head gives in turn from `heads`. The commit each
+        of `pinned_at` names pins `pinned`, each kept in the release cache,
+        or those `kept` names, and each read of the runs on `HEAD` lists the
+        next of `runs`.
         """
-        packed(data, *holding)
-        for kind in LOGINS:
-            monkeypatch.setattr(
-                kind,
-                "reported",
-                refused if kind.task in failing else saved
-            )
-        fp.register(["git", "status", "--porcelain"], stdout=uncommitted)
-        fp.register(["git", "rev-parse", "HEAD"], stdout=f"{at}\n")
-        listed(f"commits/{heads[0]}/check-runs", {"check_runs": list(runs)})
+        pinning(*pinned, heads=pinned_at, kept=kept)
         listed(
             "issues?milestone=4&state=closed",
             [item | {"milestone": RELEASED} for item in MERGED]
-        )
-        monkeypatch.setattr(
-            roll,
-            "sysconf",
-            {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": memory // 4096}.get
         )
 
         sent = []
@@ -215,10 +200,10 @@ def answered(
                 milestones = milestones
             )
         headed(*heads)
-        fp.register(
-            ["mise", "run", "--yes", "gha:attach", *(["--refresh"] if refresh else [])],
-            returncode = attaching
-        )
+        for listing in runs:
+            fp.register(LISTED, stdout=dumps(list(listing)))
+        fp.register(["gh", "workflow", "run", "ci.yml", "--ref", "main"])
+        fp.register(["mise", "run", "--yes", "gha:attach"], returncode=attaching)
         listed(
             "issues?state=open",
             [
@@ -351,16 +336,16 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     one per line, each write beside the body it carries. The snapshots pin
     the reads of the open milestones, the releases, and the open issues and
     pull requests, the released milestone's closed items, then the commit
-    `main` heads, the check of each login, the checkout's status and commit,
-    the check runs on that commit, the run of `gha:attach`, the draft read
-    again and `main`'s head read again, the draft published, `🌊 Pages` run
-    on `main` for the release, the milestone opened at noon UTC a week after
-    the released one's due date, each item moved into it by number, and
-    the released milestone closed by number, as well as a dry run's reads
-    alone, a second run that skips each step an earlier run took, whether
-    it stopped after publishing, after opening the next milestone and moving
-    one item, or after moving every item, and the milestone `--next` names
-    opened in place of the next minor release's.
+    `main` heads, the runs on that commit read before the plan and again
+    before the upload, the run of `gha:attach`, the draft read again and
+    `main`'s head read again, the draft published at that commit in one `gh
+    release edit`, `🌊 Pages` run on `main` for the release, the milestone
+    opened at noon UTC a week after the released one's due date, each item
+    moved into it by number, and the released milestone closed by number,
+    as well as a dry run's reads alone, a second run that skips each step an
+    earlier run took, whether it stopped after publishing, after opening the
+    next milestone and moving one item, or after moving every item, and the
+    milestone `--next` names opened in place of the next minor release's.
     """
     rolled(*words)
 
@@ -461,50 +446,39 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     "state, refused",
     [
         param(
-            {"failing": ("data:login:earthdata",)},
-            "No NASA Earthdata login is saved. Run `mise run data:login:earthdata` "
-            "to save a new login, or register a free account at "
-            f"{EarthdataLogin.registration}.",
-            id = "login"
+            {"pinned_at": ()},
+            f"{HEAD} pins no release files in packs.json. Run mise run data:pack, "
+            "then merge the packs.json it writes.",
+            id = "no record"
         ),
         param(
-            {"uncommitted": " M README.md\n"},
-            "the checkout holds uncommitted changes. Commit or set aside each change "
-            "git status names.",
-            id = "uncommitted"
+            {"kept": PINNED[1:]},
+            f".cache/releases/ lacks {PINNED[0]}, which packs.json on {HEAD} pins. "
+            "Run mise run data:pack from a checkout of that commit on the machine "
+            "holding the data it was packed from.",
+            id = "uncached"
         ),
         param(
-            {"at": "0b1d2e3f"},
-            f"the checkout is at 0b1d2e3f, where main heads {HEAD}. Run git switch "
-            "--detach origin/main.",
-            id = "off-main"
-        ),
-        *(
-            param(
-                {"runs": (*RUNS, {"conclusion": conclusion, "name": "Lint"})},
-                f"the check suite on {HEAD} has not passed: Lint. Run gh run list "
-                f"--commit {HEAD}, then wait for each run it lists or rerun it with gh "
-                "run rerun.",
-                id = f"check-{conclusion}"
-            )
-            for conclusion in ("failure", None)
-        ),
-        param(
-            {"runs": ()},
-            f"no check ran on {HEAD}. Run gh run list --commit {HEAD}",
-            id = "no-checks"
-        ),
-        param(
-            {"memory": 8 * 2**30},
-            "the machine holds 8,192 MiB of memory, where mise run data:measure -- "
-            "--check holds 12,894 MiB. Run the rollover on a machine holding more "
-            "memory.",
-            id = "memory"
+            {
+                "runs": (
+                    (
+                        {
+                            "conclusion"   : "failure",
+                            "status"       : "completed",
+                            "workflowName" : "🌊 Draft"
+                        },
+                        *RUNS
+                    ),
+                )
+            },
+            f"the runs on {HEAD}: 🌊 CI passed, 🌊 Draft failed, 🌊 Pages in progress. "
+            "Run gh run rerun on each that failed, or merge a fix to main.",
+            id = "failed"
         )
     ]
 )
 @mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
-def test_each_condition_a_later_step_needs_refuses_before_any_fetch(
+def test_each_condition_a_later_step_needs_refuses_before_any_wait(
     answered : Answerer,
     capsys   : CaptureFixture[str],
     fp       : FakeProcess,
@@ -515,11 +489,11 @@ def test_each_condition_a_later_step_needs_refuses_before_any_fetch(
 ):
     """
     Asserts that the rollover checks each condition a later step needs
-    before any fetch, the logins, a clean checkout at `main`'s head with
-    every check run on it passed, and the memory the heaviest check holds,
-    and that one not holding prints its line with the command that settles
-    it and stops a run and a dry run alike before `gha:attach` runs or
-    GitHub is written.
+    before it waits on anything, a `packs.json` at `main`'s head, each file
+    it pins that the draft lacks kept in `.cache/releases/`, and no run the
+    release waits on failed there, and that one not holding prints its line
+    with the command that settles it and stops a run and a dry run alike
+    before `gha:attach` runs or GitHub is written.
     """
     answered(**state)
 
@@ -542,7 +516,7 @@ def test_a_refused_run_names_the_descriptions_it_drafted(
     Asserts that a run a condition refuses still names each description it
     drafted, so the run it points at never sends them unread.
     """
-    answered(memory=8 * 2**30)
+    answered(pinned_at=())
     for path in descriptions.values():
         path.unlink()
 
@@ -668,27 +642,6 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
     ) == (DRAFTED, True, [])
 
 
-def test_a_rollover_under_refresh_names_the_refresh_in_the_command_to_run_again(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    rolled       : Roller
-):
-    """
-    Asserts that a rollover under `--refresh` whose `gha:attach` fails names
-    the command to run again with `--refresh` after its other options.
-    """
-    answered(attaching=1, refresh=True)
-
-    with raises(SystemExit, match="mise run gha:attach failed") as stopped:
-        rolled("--refresh")
-
-    assert (
-        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
-        f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 --refresh "
-        "again"
-    ) in str(stopped.value)
-
-
 @mark.parametrize(
     "state, words, plan",
     [
@@ -766,18 +719,6 @@ def test_a_rollover_under_refresh_names_the_refresh_in_the_command_to_run_again(
                 "close 0.4 with {closing}:", SHIPPED
             ],
             id = "next-patch"
-        ),
-        param(
-            {},
-            ["--refresh"],
-            [
-                PUBLISHING.replace("gha:attach", "gha:attach --refresh"),
-                "open 0.5, due 2026-10-22, with {opening}:", OPENS,
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}:",
-                SHIPPED
-            ],
-            id = "refresh"
         ),
         *(
             param(
@@ -880,83 +821,56 @@ def test_open_issues_in_the_released_milestone_pass_and_the_plan_moves_each(
 
 
 @mark.parametrize(
-    "draft, differing",
+    "pinned, carried, differing",
     [
-        param(None, list(ATTACHED), id="no draft"),
-        param({}, [], id="every file the pack holds"),
+        param(PINNED, {}, list(ATTACHED), id="nothing carried"),
+        param(PINNED, dict.fromkeys(ATTACHED, {}), [], id="every file"),
         param(
-            {"gnss.tar.zst": {"state": "starter"}},
+            PINNED,
+            dict.fromkeys(ATTACHED, {}) | {"gnss.tar.zst": {"state": "starter"}},
             ["gnss.tar.zst"],
             id = "an upload cut short"
         ),
         param(
-            {
+            PINNED,
+            dict.fromkeys(ATTACHED, {}) | {
                 "coops.tar.zst"  : {"digest": "sha256:0000"},
                 "erddap.tar.zst" : {"digest": None}
             },
             ["coops.tar.zst", "erddap.tar.zst"],
             id = "another digest or none"
+        ),
+        param(
+            PINNED,
+            dict.fromkeys(ATTACHED, {}) | {Release.site: {"state": "starter"}},
+            [Release.site],
+            id = "the site cut short"
+        ),
+        param(
+            PIECED,
+            dict.fromkeys((*PIECED, UNSMOOTHED, f"{UNSMOOTHED}.3", Release.site), {}),
+            [UNSMOOTHED, f"{UNSMOOTHED}.3"],
+            id = "a tar whole and a piece past the count"
         )
     ]
 )
-def test_the_shipment_names_each_file_its_draft_and_the_pack_hold_otherwise(
-    data      : Store,
+def test_the_shipment_names_each_file_its_draft_and_the_record_hold_otherwise(
+    carried   : dict[str, dict],
     differing : list[str],
-    draft     : dict[str, dict] | None,
+    pinned    : tuple[str, ...],
+    pinning   : Pinner,
     roll      : ModuleType
 ):
     """
-    Asserts that the shipment names every file `data/packs/` holds where no
-    draft remains, none where the draft carries each one uploaded with its
-    digest, and each file an upload cut short left as `starter` or whose
-    listed digest is another or none.
+    Asserts that the shipment names each file of a tar the draft carries
+    that `packs.json` does not pin, then each pinned file the draft lacks,
+    carries cut short, or lists under another digest or none, then the site
+    where the draft lacks it whole, and none where the draft carries every
+    one.
     """
-    packed(data, *ATTACHED)
-
-    shipment = roll.Shipment(
-        draft = None if draft is None else ListedRelease(
-            assets   = [uploaded(name, **draft.get(name, {})) for name in ATTACHED],
-            draft    = True,
-            html_url = "u",
-            tag_name = "0.4.0"
-        ),
-        milestones = [],
-        released   = roll.Milestone.model_validate(RELEASED)
-    )
-
-    assert shipment.differing == differing
-
-
-@mark.parametrize(
-    "assets, holding, noticed",
-    [
-        param({}, (Release.notice,), False, id="draft carrying none"),
-        param({Release.notice: {}}, (), False, id="pack holding none"),
-        param(
-            {Release.notice: {"digest": "sha256:0000"}},
-            (Release.notice,),
-            False,
-            id = "another digest"
-        ),
-        param({Release.notice: {}}, (Release.notice,), True, id="the pack's own")
-    ]
-)
-def test_the_shipment_reads_whether_the_draft_carries_the_pack_s_notice(
-    assets  : dict[str, dict],
-    data    : Store,
-    holding : tuple[str, ...],
-    noticed : bool,
-    roll    : ModuleType
-):
-    """
-    Asserts that the draft counts as carrying the notice only where the pack
-    holds one and the draft lists its digest.
-    """
-    packed(data, *holding)
-
     shipment = roll.Shipment(
         draft = ListedRelease(
-            assets   = [uploaded(name, **asset) for name, asset in assets.items()],
+            assets   = [uploaded(name, **asset) for name, asset in carried.items()],
             draft    = True,
             html_url = "u",
             tag_name = "0.4.0"
@@ -965,7 +879,7 @@ def test_the_shipment_reads_whether_the_draft_carries_the_pack_s_notice(
         released   = roll.Milestone.model_validate(RELEASED)
     )
 
-    assert shipment.noticed is noticed
+    assert shipment.differing(pinning(*pinned)) == differing
 
 
 @mark.parametrize(
@@ -1047,7 +961,7 @@ def test_each_finding_a_description_fails_on_is_printed(
         param(
             {
                 "attached" : frozendict.fromkeys((*PIECED, Release.site), {}),
-                "holding"  : PIECED
+                "pinned"   : PIECED
             },
             id = "in pieces"
         ),
@@ -1057,19 +971,19 @@ def test_each_finding_a_description_fails_on_is_printed(
         )
     ]
 )
-def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
+def test_the_rollover_publishes_the_draft_at_the_commit_it_read_in_one_step(
     answered : Answerer,
     fp       : FakeProcess,
     rolled   : Roller,
     state    : dict
 ):
     """
-    Asserts that the rollover publishes the draft once `gha:attach`
-    leaves it holding, for every tar a `Pack` names, exactly the files
-    `data/packs/` holds, whole or in pieces, each uploaded with the digest
-    of the file there, beside a file of no tar, and `main` heads the same
-    commit after the run as before it, then runs `🌊 Pages` on `main` for
-    the release it published.
+    Asserts that the rollover publishes the draft at `main`'s head, in one
+    `gh release edit` naming the commit as its target, once `gha:attach`
+    leaves it carrying every file the `packs.json` there pins under its
+    digest, whole or in pieces, and the site, beside a file of no tar, and
+    `main` heads the same commit after the run as before it, then runs `🌊
+    Pages` on `main` for the release it published.
     """
     answered(**state)
 
@@ -1079,75 +993,138 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
 
 
 @mark.parametrize(
+    "runs, printed",
+    [
+        param(
+            (RUNS[2:], RUNS[2:], RUNS[2:], RUNS[1:]),
+            ["started 🌊 CI on main", "waiting on 🌊 CI"],
+            id = "starting 🌊 CI"
+        ),
+        param(
+            (RUNS[1:], RUNS, RUNS, RUNS, RUNS[1:]),
+            ["waiting on 🌊 Pages", "waiting on 🌊 Pages"],
+            id = "a run in progress"
+        )
+    ]
+)
+def test_the_rollover_waits_for_each_run_it_watches_before_it_attaches(
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    fp       : FakeProcess,
+    rolled   : Roller,
+    runs     : tuple[tuple[dict, ...], ...],
+    printed  : list[str]
+):
+    """
+    Asserts that the rollover starts `🌊 CI` on `main` where it has not run
+    on `main`'s head, since no push to `main` starts it, and reads the runs
+    again until each it watches has finished, printing which it waits on
+    before each pause, then runs `gha:attach` and publishes.
+    """
+    answered(heads=(HEAD,) * (len(runs) + 2), runs=runs)
+
+    rolled()
+
+    assert (
+        [line for line in capsys.readouterr().out.splitlines() if line in printed],
+        ["gh", "workflow", "run", "ci.yml", "--ref", "main"] in fp.calls,
+        PUBLISH in fp.calls
+    ) == (printed, "started 🌊 CI on main" in printed, True)
+
+
+@mark.parametrize(
     "state, refusal",
     [
+        param(
+            {
+                "runs": (
+                    RUNS[1:],
+                    (
+                        {
+                            "conclusion"   : "cancelled",
+                            "status"       : "completed",
+                            "workflowName" : "🌊 Pages"
+                        },
+                        *RUNS[1:]
+                    )
+                )
+            },
+            f"🌊 Pages failed on {HEAD}",
+            id = "a run failing meanwhile"
+        ),
+        param(
+            {"heads": (HEAD, HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED}, so",
+            id = "main moved while waiting"
+        ),
+        param(
+            {"runs": (RUNS[2:],) * 2, "heads": (HEAD, HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED}, so",
+            id = "main moved before 🌊 CI ran"
+        ),
+        param(
+            {
+                "runs": (
+                    RUNS[1:],
+                    RUNS,
+                    (
+                        {
+                            "conclusion"   : "failure",
+                            "status"       : "completed",
+                            "workflowName" : "🌊 Draft"
+                        },
+                        *RUNS
+                    )
+                )
+            },
+            f"🌊 Draft failed on {HEAD}, so",
+            id = "a run failing while another runs"
+        ),
         param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),
         param(
             {"reread": (False,)},
-            "0.4.0 was published while the data were packed",
+            "0.4.0 was published while the files went up",
             id = "published meanwhile"
         ),
         param(
             {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
-            "0.4.0 and data/packs/ differ in catalog.tar.zst",
+            f"0.4.0 and packs.json on {HEAD} differ in catalog.tar.zst",
             id = "a tar missing"
         ),
         param(
             {
                 "attached": frozendict.fromkeys(ATTACHED, {}) | {
                     "coops.tar.zst" : {"state": "starter"},
-                    "gnss.tar.zst"  : {"state": "starter"}
+                    "gnss.tar.zst"  : {"digest": "sha256:0000"}
                 }
             },
-            "0.4.0 and data/packs/ differ in coops.tar.zst, gnss.tar.zst",
-            id = "an upload cut short"
+            f"0.4.0 and packs.json on {HEAD} differ in coops.tar.zst, gnss.tar.zst",
+            id = "an upload cut short or another digest"
         ),
         param(
-            {"attached": frozendict.fromkeys(ATTACHED[:-1], {})},
-            f"0.4.0 and data/packs/ differ in {Release.site}",
+            {"attached": frozendict.fromkeys(PINNED, {})},
+            f"0.4.0 and packs.json on {HEAD} differ in {Release.site}",
             id = "the site missing"
         ),
         param(
             {
-                "attached": frozendict.fromkeys(ATTACHED, {}) | {
-                    Release.site: {"state": "starter"}
-                }
+                "attached" : frozendict.fromkeys(
+                    (*PIECED, f"{UNSMOOTHED}.3", Release.site),
+                    {}
+                ),
+                "pinned"   : PIECED
             },
-            f"0.4.0 and data/packs/ differ in {Release.site}",
-            id = "the site cut short"
-        ),
-        param(
-            {
-                "attached": frozendict.fromkeys(ATTACHED, {}) | {
-                    "erddap.tar.zst" : {"digest": "sha256:0000"},
-                    "geoid.tar.zst"  : {"digest": None}
-                }
-            },
-            "0.4.0 and data/packs/ differ in erddap.tar.zst, geoid.tar.zst",
-            id = "another digest or none"
-        ),
-        param(
-            {
-                "attached" : frozendict.fromkeys((*PIECED, f"{UNSMOOTHED}.3"), {}),
-                "holding"  : PIECED
-            },
-            f"0.4.0 and data/packs/ differ in {UNSMOOTHED}.3",
+            f"0.4.0 and packs.json on {HEAD} differ in {UNSMOOTHED}.3",
             id = "a piece past a count that shrank"
         ),
         param(
-            {"holding": PIECED},
-            f"0.4.0 and data/packs/ differ in {UNSMOOTHED}, {UNSMOOTHED}.1, "
-            f"{UNSMOOTHED}.2",
-            id = "a tar whole where the pack holds pieces"
-        ),
-        param(
-            {"heads": (HEAD, "0b1d2e3f")},
-            f"main moved from {HEAD} to 0b1d2e3f after the data were packed",
-            id = "main moved"
+            {"heads": (HEAD, HEAD, HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED} while the files went up",
+            id = "main moved while the files went up"
         )
     ]
 )
-def test_the_rollover_publishes_nothing_until_the_draft_holds_every_tar_from_mains_head(
+def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_file(
     answered     : Answerer,
     descriptions : dict[str, Path],
     fp           : FakeProcess,
@@ -1157,12 +1134,13 @@ def test_the_rollover_publishes_nothing_until_the_draft_holds_every_tar_from_mai
 ):
     """
     Asserts that the rollover stops before it publishes or writes anything
-    else where `gha:attach` fails, the release is published while it runs,
-    the draft and `data/packs/` then hold a tar's files otherwise, as one
-    missing, one an upload cut short, one listing another digest or none,
-    a piece past a count that shrank, or the tar whole where the pack holds
-    pieces, naming each, or `main` heads another commit after the run than
-    before it, naming the command to run again.
+    else where a run it waits on fails, `main` moves while it waits, even
+    before `🌊 CI` runs on the commit it read, or `gha:attach` fails, where
+    the release is published while it runs, or where the draft and the
+    `packs.json` on `main`'s head then differ, as a file missing, one an
+    upload cut short, one listing another digest, the site missing, or a
+    piece past a count that shrank, naming each, or `main` heads another
+    commit after the upload than before it, naming the command to run again.
     """
     answered(**state)
 
@@ -1198,6 +1176,33 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     ] == [DRAFTED["opening"], DRAFTED["closing"]]
 
 
+def test_the_rollover_publishes_nothing_once_its_patience_runs_out(
+    answered    : Answerer,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that a run still in progress on `main`'s head once
+    `Runs.patience` has passed stops the rollover before `gha:attach`,
+    naming the run and the time it waited.
+    """
+    monkeypatch.setattr(roll.Runs, "patience", timedelta(0))
+    answered(runs=(RUNS[1:], RUNS, RUNS))
+
+    with raises(
+        SystemExit,
+        match = f"🌊 Pages had not finished on {HEAD} within 0:00:00"
+    ):
+        rolled()
+
+    assert (
+        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
+        writes(fp.calls)
+    ) == (False, [])
+
+
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     """
     Asserts that `mise run gha:roll` asks for confirmation before the task
@@ -1213,25 +1218,6 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     )
 
     assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
-
-
-def test_the_rollover_under_refresh_runs_attach_under_refresh(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller
-):
-    """
-    Asserts that the rollover's `--refresh` runs `gha:attach --refresh`, so
-    every fetch asks its source for every file again, before it publishes.
-    """
-    answered(refresh=True)
-
-    rolled("--refresh")
-
-    assert (
-        ["mise", "run", "--yes", "gha:attach", "--refresh"] in fp.calls,
-        PUBLISH in fp.calls
-    ) == (True, True)
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:

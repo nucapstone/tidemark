@@ -154,8 +154,8 @@ function reaches(root: HTMLElement | null, row: HTMLElement | null): boolean {
  * disk, at rest on the line beneath the visual, which turns over once a mouse
  * has rested on it for the pause `PAUSES.hold` names, or once it is pressed
  * or reached with the keyboard, as its fields write in along the line one after
- * another, the commit, the data file the visual reads, and the release of each
- * file it reads, each linking where it can be read. A pointer crossing it
+ * another, the commit, the data file the visual reads, and the release the
+ * build's version names, each linking where it can be read. A pointer crossing it
  * on its way elsewhere opens nothing, and one leaving it closes it after the
  * pause `PAUSES.grace` names. On the line a widget's table folds shut on, where
  * its open fields would reach that line's own words, those words make way while

@@ -54,16 +54,17 @@ def update(
 
     1. Confirms the Earthdata, AVISO+, and USGS logins, the last two
        optional, and that the checkout holds nothing uncommitted
-    2. Runs every fetch `mise run gha:roll` runs, from the one list both
-       read, every one at once but the two SWOT fetches, which run after
-       them one at a time
+    2. Runs every fetch, every one at once but the two SWOT fetches, which
+       run after them one at a time
     3. Checks each record of shipped tables against the store, as `mise run
        data:schedule -- --check`, `mise run data:compare -- --check`, and
        `mise run data:measure -- --check` check them
-    4. Rebuilds each record whose check fails, renders the page regions
-       through `mise run docs:render`, and runs the tests the changed
-       tables reach through `mise run py:affected` and `mise run
-       site:affected`
+    4. Rebuilds each record whose check fails, then packs again each tar
+       whose files changed and pins every file a release carries in
+       `packs.json` through `mise run data:pack`
+    5. Where a record was rebuilt, renders the page regions through `mise
+       run docs:render` and runs the tests the changed tables reach through
+       `mise run py:affected` and `mise run site:affected`
 
     It asks before fetching whether to ask every source for every file
     again, defaulting to no, once the checks name the records that differ

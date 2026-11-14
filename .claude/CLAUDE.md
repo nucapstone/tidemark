@@ -327,7 +327,7 @@ Each change passes `mise check` before its commit, CI runs the suites on every p
 
 ## The Class
 
-DS5500 meets on Thursdays, and a release ships each week ahead of it so the checkin reads off the release notes. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what the weekly release and the label-sorted notes exist to produce.
+DS5500 meets on Thursdays, and a release ahead of each is the suggested cadence, so the checkin reads off the release notes. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what each release and its label-sorted notes exist to produce.
 
 ---
 

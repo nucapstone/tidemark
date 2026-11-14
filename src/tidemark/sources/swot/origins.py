@@ -1,36 +1,31 @@
 """
 Holds `Origins`, the record of what each table the package ships was built
-from and the release each command rebuilt it for, meaning the SWOT parts
-`tidemark schedule` reads, the SWOT parts and the readings of each gauge's
-series `tidemark compare` and `tidemark measure` read beside the rate of
-each GNSS station they took the land's motion from, and the service answers
-`tidemark catalog` recorded, which each writes as `parts.json` in the
-manifests folder and reads back under `--check`, so a rebuild reads exactly
-what the shipped tables were built from, and never records a release already
-published.
+from, meaning the SWOT parts `tidemark schedule` reads, the SWOT parts
+and the readings of each gauge's series `tidemark compare` and `tidemark
+measure` read beside the rate of each GNSS station they took the land's
+motion from, and the service answers `tidemark catalog` recorded, which
+each writes as `parts.json` in the manifests folder and reads back under
+`--check`, so a rebuild reads exactly what the shipped tables were built
+from.
 """
 
 from collections.abc     import Iterable, Mapping
-from importlib.metadata  import version
 from importlib.resources import files
 from json                import dumps
 from pathlib             import Path
-from pydantic            import BaseModel, ValidationError
+from pydantic            import BaseModel
 from typing              import ClassVar, Literal, Self, get_args
 
-from tidemark.analysis.geodesy.motion    import MidasTable, Velocity
-from tidemark.site.docs.outputs          import Document
-from tidemark.site.identity.terminal     import Failure, Notice, Screen, documented, relative
-from tidemark.sources.gauges.catalog     import Catalog
-from tidemark.sources.gauges.frames      import KEY
-from tidemark.sources.gauges.responses   import Responses
-from tidemark.sources.gauges.series      import GaugeSeries, Series
-from tidemark.sources.services.tapes     import Tape
-from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.releases   import Milestone, Release
-from tidemark.sources.storage.shipped    import Shipped
-from tidemark.sources.storage.store      import Fingerprint, Source, Store
-from tidemark.sources.swot.schemas       import Parts
+from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
+from tidemark.site.docs.outputs        import Document
+from tidemark.site.identity.terminal   import Failure, Screen, documented, relative
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.responses import Responses
+from tidemark.sources.gauges.series    import GaugeSeries, Series
+from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.store    import Fingerprint, Source, Store
+from tidemark.sources.swot.schemas     import Parts
 
 type Command = Literal["catalog", "compare", "measure", "schedule"]
 
@@ -40,7 +35,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     What each command writing a table the package ships read, under the
     command's name, each a `Fingerprint` of what it read in one directory,
     filed under that directory's path below the `root` of the command, such
-    as `l2/expert`, beside the release each command rebuilt them for.
+    as `l2/expert`.
     """
 
     sources: ClassVar[frozendict[str, tuple[Source, ...]]] = frozendict(
@@ -73,13 +68,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The SWOT parts `tidemark measure` read the samples of, and the readings
     of each gauge's series it paired them with, each directory filed below
     `data/` itself, as `compare` files them.
-    """
-
-    releases: frozendict[Command, str] = frozendict()
-    """
-    The version of the package each command last wrote its parts at, filed
-    under the command's name, which names the release whose tars carry those
-    parts. `lacking` compares the parts alone.
     """
 
     schedule: frozendict[str, Fingerprint] = frozendict()
@@ -163,9 +151,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         there, the directory's `manifest.json` included, which for a gauge's
         series holds the readings `Series.pinned` pins in place of the files
         holding them, `velocities` in place of the velocities it recorded
-        before, or none where `velocities` is none, and the version of the
-        package in place of the release `command` recorded before, leaving
-        every other command's as it stands.
+        before, or none where `velocities` is none, leaving every other
+        command's as it stands.
         """
         return self.model_copy(
             update = {
@@ -185,7 +172,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         for parts, paths in read.items()
                     }
                 ),
-                "releases"   : self.releases | {command: version("tidemark")},
                 "velocities" : frozendict(
                     {
                         name: recorded
@@ -281,67 +267,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if (root / folder).is_relative_to(swot)
         }
 
-    def released(self, command: Command, *, check: bool) -> Failure | Notice | None:
-        """
-        Reads the release `command` would record, the version of the
-        package, or under `check` the release it recorded, among the
-        releases the repository has published, as `Release.listed` lists
-        them, since the tars of a published release carry no part read after
-        it.
-
-        Returns:
-            A failure line where a rebuild would record a published release,
-            naming the release the next open milestone ships, as
-            `Milestone.upcoming` reads it, beside the `mise run bump` moving
-            the package to it, or naming that milestone alone where `gh`
-            cannot list the milestones or none open ships a later release,
-            or where `command` recorded a published release whose tag
-            records other parts for it, as `tagged` reads that tag, a notice
-            where `gh` cannot list the releases, and `None` otherwise.
-        """
-        current  = version("tidemark")
-        named    = self.releases.get(command) if check else current
-        recorded = getattr(self, command)
-
-        if named is None:
-            return None
-
-        try:
-            release = {each.tag: each for each in Release.listed()}.get(named)
-        except Unseeded as why:
-            return Notice(
-                item   = f"release {named}",
-                reason = f"is taken as unpublished, since {why}"
-            )
-
-        if release is None or (
-            check and getattr(self.tagged(release.tag), command) == recorded
-        ):
-            return None
-
-        problem, remedy = (
-            (
-                f"records {release.named}, whose tars lack the parts recorded",
-                f"mise run data:{command}, so release {current} carries them"
-            )
-            if check
-            else (
-                f"would record {release.named}, whose tars lack the parts read now",
-                f"{upcoming.bump(current)}, then mise run data:{command}, so release "
-                f"{upcoming.version} carries them"
-                if (upcoming := Milestone.upcoming(current))
-                else f"mise run bump, then mise run data:{command}, so the release "
-                "the next open milestone names carries them"
-            )
-        )
-
-        return Failure(
-            item    = relative(self.destination()),
-            link    = documented(f"reproduce/commands#tidemark-{command}"),
-            problem = problem,
-            remedy  = remedy
-        )
-
     def responses(self, command: str) -> int:
         """
         Counts the service answers the command named `command` recorded,
@@ -430,8 +355,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def stopped(self, command: Command, shown: Screen, *, check: bool) -> bool:
         """
         Prints on `shown` the failure lines `failures` writes for `command`
-        under `check`, or else the line `released` writes, which a rebuild
-        and a check both print before computing anything.
+        under `check`, which a check prints before computing anything.
 
         Returns:
             Whether `command` stops, meaning a failure line was printed.
@@ -440,31 +364,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             shown.errors.print(*lacking)
             return True
 
-        match self.released(command, check=check):
-            case Failure() as failure:
-                shown.errors.print(failure)
-                return True
-            case Notice() as notice: shown.noted([notice])
-
         return False
-
-    @classmethod
-    def tagged(cls, tag: str) -> Self:
-        """
-        Reads the record the commit `tag` names holds, wherever that
-        commit keeps it, through `Shipped` in the clone `Store.repository`
-        resolves, or an empty one where git reads none there, as for a tag
-        older than the record or one the clone has not fetched, or reads one
-        in another shape than this one.
-        """
-        try:
-            return cls.model_validate_json(
-                Shipped(checkout=Store.repository(), ref=tag).read(
-                    cls.destination().name
-                )
-            )
-        except ValidationError:
-            return cls()
 
     def write(self):
         """

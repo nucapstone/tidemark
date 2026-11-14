@@ -54,7 +54,7 @@ from tidemark.sources.gauges.schemas      import CoopsInventory
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
-from tidemark.sources.storage.releases    import Release
+from tidemark.sources.storage.releases    import Packs, Release
 from tidemark.sources.storage.store       import Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
@@ -679,6 +679,22 @@ def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Pa
     """
     path = tmp_path / "parts.json"
     monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))
+
+    return path
+
+
+@fixture
+def pins(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `packs.json` at a file inside `tmp_path`,
+    which holds no record until a test writes one, and returns its path,
+    and keeps each file a pack links into the cache under `tmp_path`
+    as `released` keeps each download, so a pack pins its files without
+    touching the record the package ships or the repository's cache.
+    """
+    path = tmp_path / "packs.json"
+    monkeypatch.setattr(Packs, "destination", classmethod(lambda cls: path))
+    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
 
     return path
 

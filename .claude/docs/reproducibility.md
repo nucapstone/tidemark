@@ -14,7 +14,7 @@ tidemark/
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
 │   ├── README.md       About, where to start, attribution
-│   └── CONTRIBUTING.md The path a change takes from issue to weekly release
+│   └── CONTRIBUTING.md The path a change takes from issue to release
 ├── .gitattributes      Checks every text file out with LF line endings, and marks
 │                       each lockfile generated so a diff collapses it
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the
@@ -47,7 +47,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 
 | **Table** | **Holds** |
 |---|---|
-| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
+| `[project]` | The name, the version each release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.tooling.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
 | `[dependency-groups].dev` | The formatter, the test tools, `minijinja` for the summary templates the audit's `TemplateCheck` reads, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.site.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens and the suite reads each saved table through, every one of which a task or a workflow runs through `uv run` |
@@ -153,7 +153,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | SWOT Level 3 files | AVISO's THREDDS server through the fetch's own HTTPS session, with `pydap` decoding each DAP2 answer, an answer carrying data in the attempt that requests it, so one cut short is sent again as a refused request is, with `mise run data:login:aviso` checking a typed credential against the server and writing the `tds-odatis.aviso.altimetry.fr` entry of `~/.netrc`, which `requests` reads on every request | *A free AVISO+ account, optional, since only a Level 3 pass the newest release lacks needs it, never entering the repository* | `data/` through a fetch task seeded from the newest release, never committed, under the AVISO License as `swot-data.md` → The AVISO License sets out |
 | The gauge series | The NERACOOS ERDDAP through `erddapy` for every gauge but the NOAA stations, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA station metadata | The CO-OPS metadata API, read by `mise run data:catalog` into the station catalog with the heights of each station's datums above its station datum | *None* | `src/tidemark/sources/gauges/` |
-| The weekly release's data | `gh release list`, `gh release view`, and `gh release download`, which the fetch tasks run on the newest release the repository has published that carries each tar, or on the one `--release` names, checking each against the SHA-256 digest GitHub lists for it | *A `gh` login that reads the private repository, or `GH_TOKEN`, and without one the fetch prints why and seeds nothing* | `data/`, through a staging directory beneath it, and `.cache/releases/`, which keeps each download under its SHA-256 |
+| A release's data | `gh release list`, `gh release view`, and `gh release download`, which the fetch tasks run on the newest release the repository has published that carries each tar, or on the one `--release` names, checking each against the SHA-256 digest GitHub lists for it | *A `gh` login that reads the private repository, or `GH_TOKEN`, and without one the fetch prints why and seeds nothing* | `data/`, through a staging directory beneath it, and `.cache/releases/`, which keeps each download under its SHA-256 |
 | The NOAA stations' series | The CO-OPS Data API on the station datum, a month at a time, every month of every station at once, each refused request sent again once its host reopens, at the pace that host's refusals set, over the months the CO-OPS data inventory lists, through `mise run data:fetch:gauges` | *None* | `data/gauges/` |
 | The USGS gauges' series | The USGS Water Data API through the fetch's own session, every request to the API alone carrying the key `API_USGS_PAT` holds or `mise run data:login:usgs` saved in its `X-Api-Key` header, through `mise run data:fetch:gauges` | *None, or a free API key, optional, which raises the API's hourly limit on requests and never enters the repository* | `data/gauges/` |
 | The OpenStreetMap coastline | osmdata's daily coastline split into lines in WGS 84, seeded from the newest release carrying it or downloaded and cut to the box around every gauge by `mise run data:fetch:coast`, which keeps the cut it holds and records the day of the OpenStreetMap data until `-- --refresh` replaces it | *None* | `data/coast/` |
@@ -161,6 +161,10 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, seeded from the newest release carrying it or downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/<group>/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
+
+### The Data a Commit Pins
+
+A clone takes its code from git and its data from the release whose tag it checks out, and the record tying the two is the tracked `packs.json` beside `parts.json` in `src/tidemark/sources/swot/manifests/`, which pins each file a release carries by its SHA-256 and its size. `tidemark update`, which `mise run data:update` runs, is the check that the data and the tables a commit holds match what the sources serve, because it runs every fetch, rebuilds each shipped table that differs from the store, and packs and pins again each tar whose files changed. A release therefore follows an update run on the commit it publishes, and `mise run gha:roll` publishes the draft at that commit, uploading the files its `packs.json` pins and fetching nothing, as `release.md` → Release Day sets out. The `🤿 Suite` row fails where a commit's `parts.json` hashes otherwise than the digest its `packs.json` records, so a table rebuilt without a pack fails the pull request carrying it.
 
 ## The README
 

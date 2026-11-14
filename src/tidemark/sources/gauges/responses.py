@@ -2,8 +2,8 @@
 Holds `Responses`, the answers the services the station catalog
 reads gave its last rebuild, which `tidemark catalog` records under
 `data/gauges/catalog/`, `tidemark pack` packs into `catalog.tar.zst`, and
-`tidemark catalog --check` seeds from the release `parts.json` names and
-rebuilds the catalog from.
+`tidemark catalog --check` seeds from the newest release carrying that tar
+and rebuilds the catalog from.
 """
 
 from collections.abc import Iterator
@@ -13,13 +13,12 @@ from pathlib         import Path
 from typing          import ClassVar
 from urllib.parse    import urlsplit
 
-from tidemark.analysis.geodesy.schemas   import NgsMarks, VdatumConversion
-from tidemark.sources.gauges.schemas     import CoopsRecord, CoopsSheet, ErddapRecord, UsgsFetched
-from tidemark.sources.services.schemas   import Fetched
-from tidemark.sources.services.tapes     import Tape
-from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded
-from tidemark.sources.storage.store      import Fingerprint, Request, Source, Store
+from tidemark.analysis.geodesy.schemas import NgsMarks, VdatumConversion
+from tidemark.sources.gauges.schemas   import CoopsRecord, CoopsSheet, ErddapRecord, UsgsFetched
+from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.releases import Credit, Pack, Seeded
+from tidemark.sources.storage.store    import Fingerprint, Request, Source, Store
 
 
 class Responses(Request):
@@ -43,8 +42,8 @@ class Responses(Request):
         )
     )
     """
-    How the recording cuts the tar's files, which `Credit.text` sets above the
-    notices `docs/licenses.toml` lists under the tar.
+    How the recording cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
     """
 
     pack: ClassVar[Pack] = Pack.CATALOG
@@ -120,25 +119,16 @@ class Responses(Request):
         with Fetched.taping(Tape.played(self.directory)) as tape:
             yield tape
 
-    def restored(self, tag: str | None) -> Seeded | None:
+    def restored(self) -> Seeded | None:
         """
-        Seeds the answers from the tar the release `tag` names carries.
+        Seeds the answers from the catalog's tar the newest release carrying
+        one holds.
 
         Returns:
-            What `Pack.seed` returns, or why `gh` read no such release, and
-            `None` where no release is named.
+            What `Pack.seed` returns.
         """
-        if tag is None:
-            return None
-
-        try:
-            release = Release.tagged(tag)
-        except Unseeded as why:
-            return Seeded(pack=self.pack, why=str(why))
-
         return self.pack.seed(
             lagging = lambda instant: [self],
-            release = release,
             take    = lambda chosen, staged: self.seed(staged)
         )
 

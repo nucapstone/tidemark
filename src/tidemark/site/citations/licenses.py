@@ -3,11 +3,10 @@ Holds `Licensing`, every license and every data source `docs/licenses.toml`
 declares, beside `License`, one license's terms and what they cover,
 `Family`, one font family under a license, `Holder`, the packages under a
 license that share copyright lines, and `DataSource`, one source's terms
-and where its data ship. `tidemark pack` writes each tar's notice and the
-release's `NOTICE.md` through them, `docs:render` writes the data page's
-credits, each source's entry in the Credits widget, the README's list
-of licenses, and the site's `CREDITS.md`, and `repo:audit` compares the
-checkout with them.
+and where its data ship. `tidemark pack` writes the release's `NOTICE.md`
+through them, `docs:render` writes the data page's credits, each source's
+entry in the Credits widget, the README's list of licenses, and the site's
+`CREDITS.md`, and `repo:audit` compares the checkout with them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
@@ -559,36 +558,27 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
 
         return self
 
-    def notice(self, bibliography: Bibliography) -> str:
+    def notice(self, bibliography: Bibliography, cuts: Mapping[str, str]) -> str:
         """
         Writes the file a release carries beside its tars, holding the
         notice of every source whose terms are established and of every
-        license.
+        license, then a section for each tar `cuts` names, its heading the
+        tar's name above how the fetch cut the files it holds.
         """
         return self.written(
             title    = "Notices for Every Source and License",
-            sections = self.sections(
-                bibliography = bibliography,
-                licenses     = self.licenses.values(),
-                sources      = {
-                    key: source
-                    for key, source in self.sources.items()
-                    if source.established
-                }
-            )
-        )
-
-    def notices(self, asset: str, bibliography: Bibliography) -> list[str]:
-        """
-        Lists the sections a copy of `asset` keeps, one for each source and
-        each license the declaration names it under.
-        """
-        return self.sections(
-            bibliography = bibliography,
-            licenses     = [
-                each for each in self.licenses.values() if each.carries(asset)
-            ],
-            sources = self.holding(asset)
+            sections = [
+                *self.sections(
+                    bibliography = bibliography,
+                    licenses     = self.licenses.values(),
+                    sources      = {
+                        key: source
+                        for key, source in self.sources.items()
+                        if source.established
+                    }
+                ),
+                *(f"## {asset}\n\n{cut}" for asset, cut in cuts.items())
+            ]
         )
 
     def pointed(self, asset: str, bibliography: Bibliography, sources: str) -> str:

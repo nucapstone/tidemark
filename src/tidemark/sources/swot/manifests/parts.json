@@ -10190,12 +10190,6 @@
             }
         }
     },
-    "releases"   : {
-        "catalog"  : "1.2.0",
-        "compare"  : "1.3.0",
-        "measure"  : "1.3.0",
-        "schedule" : "1.2.0"
-    },
     "schedule"   : {
         "l2/expert": {
             "manifest":

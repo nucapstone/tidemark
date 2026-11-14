@@ -4,12 +4,11 @@ records reading, what it reports under `--check`, the record a check hands
 its rebuild, and the status each mode exits with.
 """
 
-from common.cli         import Rebuilding, invoke
-from common.midas       import MEASURED
-from common.series      import utc
-from importlib.metadata import version
-from pathlib            import Path
-from pytest             import MonkeyPatch, fixture, mark, param
+from common.cli    import Rebuilding, invoke
+from common.midas  import MEASURED
+from common.series import utc
+from pathlib       import Path
+from pytest        import MonkeyPatch, fixture, mark, param
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.site.identity.terminal      import relative
@@ -182,10 +181,8 @@ def test_the_compare_command_writes_only_when_it_is_not_checking(
     assert Comparison.shipped().residuals.equals(residuals)
     assert (
         Origins.shipped().compare,
-        Origins.shipped().releases,
         Origins.shipped().velocities
     ) == (
         Origins().kept("compare", Comparison.parts()).compare,
-        {"compare": version("tidemark")},
         {"compare": MEASURED}
     )

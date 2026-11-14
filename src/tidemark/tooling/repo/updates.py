@@ -6,7 +6,7 @@ and `Report`, the one report a run ends on, whose `Outcome` is the status
 the command exits with.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from contextlib      import suppress
 from datetime        import date
 from enum            import IntEnum
@@ -217,7 +217,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
         """
         Writes the command rolling the release, over the two descriptions
         where they are given, which `--dry-run` turns into the checks the
-        roll runs before any fetch and its plan alone.
+        roll runs before it waits on anything and its plan alone.
         """
         return [
             "mise", "run", "--yes", "gha:roll", "--",
@@ -326,9 +326,9 @@ class Update(BaseModel, extra="forbid", frozen=True):
     def fetched(self):
         """
         Asks whether to ask every source for every file again, unless
-        `refresh` is set, then runs every fetch the roll runs, through the
-        commands `Pack.fetch_all` writes, in turn, printing what each prints
-        as it runs.
+        `refresh` is set, then runs every fetch, through the commands
+        `Pack.fetch_all` writes, in turn, printing what each prints as it
+        runs.
 
         Raises:
             Stopped: Where a fetch exits nonzero, which the lines above the
@@ -416,17 +416,20 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 )
             )
 
-    def rebuilt(self, records: Iterable[Rebuild]):
+    def rebuilt(self, records: Collection[Rebuild]):
         """
-        Rebuilds each of `records`, then renders the page regions drawn from
-        the tables.
+        Rebuilds each of `records`, packs the store's tars again and pins
+        them in `packs.json`, which writes again only a tar whose files
+        changed, then renders the page regions drawn from the tables where
+        any record was rebuilt.
 
         Raises:
-            Stopped: Where a rebuild or the render exits nonzero.
+            Stopped: Where a rebuild, the pack, or the render exits nonzero.
         """
         for command in (
             *(record.rebuild for record in records),
-            "mise run docs:render"
+            "mise run data:pack",
+            *(["mise run docs:render"] if records else [])
         ):
             if not self.shell.run(command).passed:
                 raise Stopped(
@@ -436,7 +439,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
     def report(self) -> Report:
         """
         Runs each step once the one before it succeeds, `ready`, `fetched`,
-        `checked`, `rebuilt` and `tested` where any record differs, then
+        `checked`, `rebuilt`, `tested` where any record differs, then
         `committed` where any file changed and `offered` where none did.
 
         Returns:
@@ -447,8 +450,10 @@ class Update(BaseModel, extra="forbid", frozen=True):
             self.ready()
             self.fetched()
 
-            if differs := self.checked():
-                self.rebuilt(differs)
+            differs = self.checked()
+            self.rebuilt(differs)
+
+            if differs:
                 self.tested()
 
             if changed := self.changed:

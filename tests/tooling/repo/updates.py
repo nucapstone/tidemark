@@ -108,7 +108,7 @@ def updating(fp: FakeProcess) -> Updating:
             *Pack.fetch_all(refresh=bool(fields.get("refresh"))),
             *(record.check for record in Rebuild),
             *(record.rebuild for record in Rebuild),
-            "mise run docs:render",
+            "mise run data:pack", "mise run docs:render",
             *TESTS
         ]:
             fp.register(
@@ -157,7 +157,10 @@ def updating(fp: FakeProcess) -> Updating:
 
 
 CHECKS  = [record.check for record in Rebuild]
-REBUILT = [Rebuild.COMPARE.rebuild, "mise run docs:render", *TESTS]
+REBUILT = [
+    Rebuild.COMPARE.rebuild, "mise run data:pack", "mise run docs:render",
+    *TESTS
+]
 
 
 def eof(*_: object, **__: object) -> bool:
@@ -172,7 +175,7 @@ def eof(*_: object, **__: object) -> bool:
     [
         param(
             {},
-            [*FETCH, *CHECKS, "git fetch"],
+            [*FETCH, *CHECKS, "mise run data:pack", "git fetch"],
             [False],
             Report(),
             id = "unchanged off main's head"
@@ -218,7 +221,7 @@ def eof(*_: object, **__: object) -> bool:
         ),
         param(
             {"failing": {Rebuild.COMPARE.check, TESTS[0]}},
-            [*FETCH, *CHECKS, *REBUILT[:3]],
+            [*FETCH, *CHECKS, *REBUILT[:4]],
             [False, True, False],
             Report(
                 stop = Stop(
@@ -300,11 +303,12 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
 ):
     """
     Asserts that an update fetches only once the logins and the checkout
-    pass, checks every record once every fetch has run, rebuilds only the
-    records that differ before rendering the pages and running the tests,
-    and asks at each point a choice changes what follows, stopping at the
-    first step that fails or that the answer turns down and naming the
-    command that runs it again.
+    pass, checks every record once every fetch has run, packs the tars on
+    every run, rebuilds only the records that differ before the pack, and
+    renders the pages and runs the tests only after a rebuild, and asks at
+    each point a choice changes what follows, stopping at the first step
+    that fails or that the answer turns down and naming the command that
+    runs it again.
     """
     update, questions = updating(**built)
 
@@ -321,10 +325,14 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             [*FETCH, *CHECKS, Rebuild.SCHEDULE.rebuild, *REBUILT[1:]],
             id = "rebuilt"
         ),
-        param({"at": HEAD}, [*FETCH, *CHECKS], id = "at main's head"),
+        param(
+            {"at": HEAD},
+            [*FETCH, *CHECKS, "mise run data:pack"],
+            id = "at main's head"
+        ),
         param(
             {"at": HEAD, "refresh": True},
-            [*Pack.fetch_all(refresh=True), *CHECKS],
+            [*Pack.fetch_all(refresh=True), *CHECKS, "mise run data:pack"],
             id = "refreshed"
         )
     ]

@@ -39,19 +39,18 @@ def catalog(*, check: bool = False) -> int:
     how many each service supplied.
 
     A rebuild records each service's answers under `data/gauges/catalog/`
-    and writes the answers it recorded and the release they ship in to the
-    `parts.json` holding the schedule's and the comparison's. It stops first
-    where that release is already published, naming the `mise run bump`
-    moving past it, as `tidemark schedule` does.
+    and writes the answers it recorded to the `parts.json` holding the
+    schedule's and the comparison's.
 
     Args:
         check: Rebuilds the table from the answers `parts.json` records
                without writing anything, seeding any it lacks from the
-               release `parts.json` names, asking no service and carrying
-               each low-cost gauge's sensor type from the shipped table. It
-               prints every station that rebuild adds, drops, or changes,
-               with each gauge it left out of the table among the added, and
-               exits 1 where anything differs or an answer is missing.
+               newest release carrying the catalog's tar, asking no service
+               and carrying each low-cost gauge's sensor type from the
+               shipped table. It prints every station that rebuild adds,
+               drops, or changes, with each gauge it left out of the table
+               among the added, and exits 1 where anything differs or an
+               answer is missing.
 
     Examples:
         Rebuild the table the package ships from the services that publish
@@ -80,7 +79,7 @@ def catalog(*, check: bool = False) -> int:
     responses = Responses()
 
     if check and recorded.lacking("catalog"):
-        seeding(partial(responses.restored, recorded.releases.get("catalog")), shown)
+        seeding(responses.restored, shown)
 
     if recorded.stopped("catalog", shown, check=check):
         return 1
