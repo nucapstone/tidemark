@@ -14,15 +14,15 @@ Every week's release follows one path from the version bump to a published GitHu
 
 Release day is one command, `mise run gha:roll`, which puts the week's data on the draft, publishes the draft, and rolls the milestones over, so nothing about the release waits on a step done earlier in the week or on a clock. A release is published only through it and never through the Publish button on the Releases page, because the button publishes a draft whatever data it carries, and an [immutable release](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) takes no file once it is published.
 
-1. Write both milestone descriptions from the released milestone's live one by naming two files that do not exist yet. A session holds no terminal, so `--yes` ahead of the task name answers the task's confirm prompt:
+1. Draft both milestone descriptions and see the plan. A session holds no terminal, so `--yes` ahead of the task name answers the task's confirm prompt:
 
    ```bash
-   mise run --yes gha:roll -- --dry-run --closing <scratch>/shipped.md --opening <scratch>/next.md
+   mise run --yes gha:roll -- --dry-run
    ```
 
-   The task writes the live description into each missing file and sends nothing.
+   The plan opens on a line for each condition a later step needs, each reading `ready` or `refused` beside the command that settles it, as The Preflight below sets out, and the task sends nothing. With no `--closing` or `--opening` given, it drafts the released milestone's notes from its merged pull requests, and the next milestone's description from the open issues, under `.cache/roll/<title>/`, and shows each beneath the plan.
 
-2. Rewrite `shipped.md` to what the release shipped, and `next.md` for the next milestone, carrying each tiding whose issues are still open into `next.md`. Each opens on one line saying what the release is, then the Tidings header the file already carries over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/rules/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
+2. Rewrite either draft where it needs it. Each opens on one line saying what the release is, then the Tidings header over a bullet for each pull request or issue, outside the labels `.github/release.yml` files under `🦞 Fixes` and `⛵ Tooling`. Keep the bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/rules/writing-style.md`, merge related ones into one, and drop small pages. `--closing` and `--opening` name another file in place of a draft, and `--due` another date in place of a week after the released milestone's.
 
 3. Run the same command again, and set the plan it prints and both descriptions before the user in the approval modal. The task refuses a description that fails `drafts:lint` or holds no text, because an empty description sent to GitHub blanks the milestone's. A roll into a major or a patch release adds `--next <title>` to this run, the next, and any run finishing one that stopped partway (*`--next 1.0` after `0.5`, `--next 1.0.1` after `1.0`*), so the plan names that milestone. The title takes a major and a minor version or one with a patch as well, and a patch of zero is left out of the milestone it opens (*`--next 1.0.0` opens `1.0`*), so each release ships from one milestone title. The task refuses a title of any other form and one naming no later version than the released milestone's.
 
@@ -32,29 +32,46 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 
 1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
 2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
-3. Runs `mise run --yes gha:attach`, with `--refresh` where the roll was given it, which puts the week's data on the draft, as The Data Step below sets out
-4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, `NOTICE.md` as the pack wrote it, and `site.tar` whole, as `Shipment.differing` reads them, naming each file that differs
-5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
-6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
-7. Runs `🌊 Pages` on `main` on every run, with the published release as its `published` input, which deploys the site again so each stamp naming that release links its tag page
-8. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
-9. Moves every open issue and pull request into it by number
-10. Closes the released milestone, which does not close on its own even at 100% completion
+3. Checks each condition The Preflight below names, and stops before any fetch where one does not hold
+4. Runs `mise run --yes gha:attach`, with `--refresh` where the roll was given it, which puts the week's data on the draft, as The Data Step below sets out
+5. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, `NOTICE.md` as the pack wrote it, and `site.tar` whole, as `Shipment.differing` reads them, naming each file that differs
+6. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
+7. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
+8. Runs `🌊 Pages` on `main` on every run, with the published release as its `published` input, which deploys the site again so each stamp naming that release links its tag page
+9. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
+10. Moves every open issue and pull request into it by number, those still in the released milestone among them, each named on the plan's move line
+11. Closes the released milestone, which does not close on its own even at 100% completion
 
 It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the deploy and the milestones. The deploy runs again on each run, so one whose dispatch failed reaches the site on the next.
+
+### The Preflight
+
+The roll checks, within seconds and before any fetch, each condition a later step needs, prints a line for each, and refuses where any does not hold, naming the command that settles each:
+
+| **Condition** | **Command That Settles It** |
+|---|---|
+| Each login a fetch reads, as `tidemark login <source> --check` reads it | *`mise run data:login:<source>`* |
+| A checkout holding nothing uncommitted | *Commit or set aside each change `git status` names* |
+| A checkout at the commit `main` heads | *`git switch --detach origin/main`* |
+| Every check run on that commit passed | *`gh run list --commit <sha>`, then wait for each run it lists or rerun it with `gh run rerun`* |
+| The memory `mise run data:measure -- --check` holds, about 12.9 GB | *Run the roll on a machine holding more* |
+
+A published draft skips every check, since the run goes straight to the deploy and the milestones. `tidemark update` prints the same plan before it offers the roll.
 
 ### The Data Step
 
 1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
-3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:catalog -- --check`, which asks no service and takes no `--refresh`, `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
+3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, as `Pack.fetches` lists them for `tidemark update` as well, meaning `mise run data:catalog -- --check`, which asks no service and takes no `--refresh`, `mise run data:fetch:coast`, `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
 4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where the catalog's answers, the coastline, a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
-5. Runs `mise run data:schedule -- --check`, `mise run data:excerpt -- --check`, `mise run data:compare -- --check`, and `mise run data:measure -- --check`, which rebuild the shipped schedule, the example passes, the comparison, and the findings from exactly the parts `parts.json` records against the store just packed, and stops where any fails
+5. Runs the check of each record `Rebuild` in `tidemark.sources.storage.releases` names, `mise run data:schedule -- --check`, `mise run data:compare -- --check`, and `mise run data:measure -- --check`, which rebuild the shipped schedule, the comparison, and the findings from exactly the parts `parts.json` records against the store just packed, and stops where any fails
 6. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
 7. Replaces the draft's `site.tar`, where it carries one, with the `github-pages` artifact of the newest successful `🌊 Pages` run on the commit checked out, refusing before the draft changes where no run kept its site
 8. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
 
-It records nothing beyond the tars and the site, meaning no stamp asset, no label, no text in the body beyond the line `gha:cut` opens the notes on, which names `mise run site:replay -- <version>`, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
+It records each step it finishes in `.cache/roll/steps.json` beside the commit checked out and the UTC day, so a rerun from the same commit on the same UTC day after a failure or a stopped machine prints a `kept` line for each finished step and starts at the one that failed. A step counts as finished only while each step it read finished when it did then, so a fetch run again runs the pack and every check after it again, and a checkout at another commit or a run on a later UTC day runs every step, as `mise stamp` keys a passing run to its day. A change to `data/` made outside the roll is not seen, so `mise run gha:attach -- --refresh` starts from no record and runs every step again.
+
+It records nothing on the draft beyond the tars and the site, meaning no stamp asset, no label, no text in the body beyond the line `gha:cut` opens the notes on, which names `mise run site:replay -- <version>`, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
 
 ### The Refusals
 
@@ -66,13 +83,14 @@ Every refusal stops the run before the write it guards and names the command to 
 | `No milestone is open` | `gha:roll`, `gha:attach` | *Open the milestone the week's release ships from* |
 | `No release carries X` | `gha:roll`, `gha:attach` | *Let the bump's merge fire `🌊 Draft`, or run it under Actions → 🌊 Draft → Run workflow* |
 | `Milestone X has no due date` or `is open due` another date | `gha:roll` | *Pass `--due` for a released milestone with no date, or the date the open milestone already carries* |
-| `X fails drafts:lint or holds no text`, or `Wrote milestone X's description` | `gha:roll` | *Rewrite the description file the line names* |
+| `X fails drafts:lint or holds no text`, or `Drafted X` | `gha:roll` | *Rewrite the description file the line names* |
+| `Each refused line above names a condition` | `gha:roll` | *Run the command beside each `refused` line* |
 | `The checkout holds uncommitted changes` | `gha:attach` | *Commit or set aside the changes, or run from `worktrees/main`* |
 | `The checkout is at X rather than main's head Y` | `gha:attach` | *Run `git pull --ff-only` in a checkout of `main`* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the data on the next release day* |
 | `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
 | `mise run data:catalog -- --check failed` | `gha:attach` | *Read what the check names. A station rebuilt differently, or an answer named missing, leaves the shipped table behind the recorded answers, so rerun `mise run data:catalog`, commit its table and `parts.json` through a pull request, move the `data/gauges/catalog/` that rebuild wrote into this checkout's `data/gauges/`, and run the task again from the new head* |
-| `mise run data:schedule -- --check failed`, `mise run data:excerpt -- --check failed`, `mise run data:compare -- --check failed`, or `mise run data:measure -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so rerun the command without `--check`, merge its tables and `parts.json`, and run the roll again* |
+| `mise run data:schedule -- --check failed`, `mise run data:compare -- --check failed`, or `mise run data:measure -- --check failed` | `gha:attach` | *Read what the check names. A table rebuilt differently, or a recorded part named missing or differing after the fetch replaced it as revised, leaves the shipped tables behind the store, so run `tidemark update`, as Bringing the Tables Up to Date below sets out, merge what it changed, and run the roll again from the new head* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
 | `site.tar holds X, whose terms docs/licenses.toml does not list` | `gha:attach` | *List the terms in `docs/licenses.toml`, or take the source's data out of the site and its entry out of `docs/licenses.toml`* |
@@ -80,6 +98,18 @@ Every refusal stops the run before the write it guards and names the command to 
 | `X was published while the data were packed` | `gha:roll`, `gha:attach` | *Nothing beyond the roll's rerun, which skips the data step and rolls the milestones over* |
 | `X and data/packs/ differ in Y` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |
 | `main moved from X to Y after the data were packed` | `gha:roll` | *Run `git pull --ff-only`, since a merge landed while the data were packed* |
+
+### Bringing the Tables Up to Date
+
+A new SWOT cycle or a revised pass can move the shipped tables, and then the attach's checks refuse the release until the tables are rebuilt from the store. `tidemark update`, which `mise run data:update` runs, takes that whole path from a clean checkout on a machine holding The One-Time Logins below:
+
+1. Confirms each login and that the checkout holds nothing uncommitted, naming the login task for one that is missing
+2. Runs every fetch the attach runs, from the `Pack.fetches` list both read, every one at once but the SWOT fetches, which `Pack.fetch_all` runs after them one at a time so two worker pools never hold memory together
+3. Runs the check of each record `Rebuild` names, and rebuilds each record whose check fails
+4. Renders the page regions through `mise run docs:render`, and runs `mise run py:affected` and `mise run site:affected` over the tables that changed
+5. Offers to commit what changed to a new branch for a pull request, or, where nothing changed and the checkout is `main`'s head, offers the roll below the plan its dry run prints
+
+Each question offers a default, which `--yes` takes without asking, and under `--yes` the roll is never offered, so a session runs `mise run data:update -- --yes` and opens the pull request from what it lists. The run ends on one report, exiting 0 where nothing changed, 3 where it lists the files that changed, and 1 where it names the step that stopped it beside the command that runs that step again.
 
 ### The One-Time Logins
 
@@ -131,7 +161,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 | *`data/provided/`* | It holds the stakeholder's files, which reach a clone by hand rather than through a fetch and are not the project's to share onward |
 | *`data/runs/`* | It holds the record of each run, which `tidemark run` computes again from the inputs the tars carry |
 | *`data/packs/`* | It holds the tars themselves, beside the record of what each was packed from |
-| *The station catalog, the pass schedule, and the example passes* | They ship with the package in git |
+| *The station catalog, the pass schedule, and the example passes* | They are tracked in git, the catalog and the schedule as tables the package ships and the passes as the files the site draws |
 
 ### The Reach
 

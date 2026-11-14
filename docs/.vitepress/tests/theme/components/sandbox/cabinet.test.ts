@@ -65,7 +65,6 @@ const READING = listed
 const REPLAYED: Replayed = {
   checks   : {
     compare   : { command: 'compare', lines: [], passed: true },
-    excerpt   : { command: 'excerpt', lines: [], passed: true },
     measure   : { command: 'measure', lines: [], passed: true },
     render    : { command: 'render', lines: [], passed: true },
     schedule  : { command: 'schedule', lines: [], passed: true },

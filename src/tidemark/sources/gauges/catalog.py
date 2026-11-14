@@ -374,12 +374,15 @@ class Catalog(BaseModel, extra="forbid"):
     @staticmethod
     def built[S: Series](kind: type[S], rows: StationFrame) -> list[S]:
         """
-        Builds a series of `kind` from each of `rows`, reading the fields
-        `kind` declares, in the rows' own order.
+        Builds a series of `kind` from each of `rows`, reading each field
+        `kind` declares that the rows carry, in the rows' own order, which
+        leaves `Series.through` unset.
         """
         return [
             kind.model_validate(row)
-            for row in rows.select(*kind.model_fields).to_dicts()
+            for row in rows.select(
+                selectors.by_name(*kind.model_fields, require_all=False)
+            ).to_dicts()
         ]
 
     @classmethod

@@ -7,9 +7,10 @@ on, and the entries the package ships.
 
 from common.matchup import BATH, FAIL, GOOD, flagged
 from common.series  import utc
-from datetime       import timedelta
+from datetime       import datetime, timedelta
 from polars         import DataFrame
-from pytest         import approx
+from pydantic       import ValidationError
+from pytest         import approx, mark, param, raises
 
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig
@@ -18,6 +19,32 @@ from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.storage.store      import Store
 
 NEIGHBOR = "Hohonu_tide_Jordans_Pier_ME"
+
+
+@mark.parametrize(
+    ("settled", "shifted"),
+    [
+        param(None, utc(2025, 10, 20, 15, 27), id="unsettled"),
+        param(utc(2025, 10, 20, 16, 28), None, id="unshifted"),
+        param(utc(2025, 10, 20, 15, 27), utc(2025, 10, 20, 16, 28), id="reversed")
+    ]
+)
+def test_a_step_names_its_shift_before_it_settles(
+    settled : datetime | None,
+    shifted : datetime | None
+):
+    """
+    Asserts that an entry naming one instant of its step without the other,
+    or a step settling no later than it shifts, fails validation.
+    """
+    with raises(ValidationError, match="one is missing or out of order"):
+        Neighbor(
+            neighbor = NEIGHBOR,
+            reason   = "A case",
+            settled  = settled,
+            shifted  = shifted,
+            station  = BATH
+        )
 
 
 def test_leveled_sets_each_hours_mean_beside_the_neighbors(data: Store):
@@ -77,6 +104,7 @@ def test_sided_sets_each_row_on_its_side_of_the_step():
             Neighbor(
                 neighbor = NEIGHBOR,
                 reason   = "A case",
+                settled  = stepped + timedelta(hours=1),
                 shifted  = stepped,
                 station  = BATH
             ),
@@ -115,6 +143,7 @@ def test_the_frame_holds_one_row_per_gauge_and_its_step():
             Neighbor(
                 neighbor = NEIGHBOR,
                 reason   = "A case",
+                settled  = stepped + timedelta(hours=1),
                 shifted  = stepped,
                 station  = BATH
             ),
@@ -128,15 +157,18 @@ def test_the_frame_holds_one_row_per_gauge_and_its_step():
     ]
 
 
-def test_the_shipped_neighbors_draw_every_hour_of_the_brook_alone():
+def test_the_shipped_neighbors_draw_every_hour_of_the_brook_alone(neighbors: Neighbors):
     """
     Asserts that the site draws every hour of Lindsey Brook's level, and of
     no other gauge's.
     """
-    assert Neighbors.shipped().drawn == ["brown_tide_ME_RLB"]
+    assert neighbors.drawn == ["brown_tide_ME_RLB"]
 
 
-def test_the_shipped_neighbors_name_catalogued_gauges(catalog: Catalog):
+def test_the_shipped_neighbors_name_catalogued_gauges(
+    catalog   : Catalog,
+    neighbors : Neighbors
+):
     """
     Asserts that every gauge the package sets beside a neighbor, and every
     neighbor, is a key the station catalog files.
@@ -144,6 +176,18 @@ def test_the_shipped_neighbors_name_catalogued_gauges(catalog: Catalog):
     keys = set(catalog.written[KEY])
 
     assert all(
-        {entry.neighbor, entry.station} <= keys
-        for entry in Neighbors.shipped().neighbors
+        {entry.neighbor, entry.station} <= keys for entry in neighbors.neighbors
+    )
+
+
+def test_the_shipped_neighbors_split_the_steady_gauges_from_the_stepped(
+    neighbors: Neighbors
+):
+    """
+    Asserts that Jordan's Pier and Stonington Harbor sit beside their
+    neighbor at one height, and that Jonesport's level alone stepped.
+    """
+    assert (neighbors.steady, neighbors.stepped) == (
+        ["Hohonu_tide_Jordans_Pier_ME", "Hohonu_tide_Stonington_Harbor_ME"],
+        ["Hohonu_tide_ME_JON"]
     )

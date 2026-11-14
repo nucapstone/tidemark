@@ -23,7 +23,6 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:compare` | `data:compare` | *Rebuild the comparison of SWOT with the gauges the package ships from the passes and series under `data/`* |
 | `mise run data:downloads` | `data:downloads` | *Print how many times GitHub has served the AVISO tar each release carries* |
-| `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
 | `mise run data:fetch:coast` | `data:fetch:coast` | *Seed the OpenStreetMap coastline osmdata derives from the newest release carrying it, or fetch it and cut it to the box around every gauge, into `data/coast/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations and the USGS gauges from the newest release carrying each, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
@@ -35,6 +34,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:measure` | `data:measure` | *Rebuild how far SWOT departs from each gauge, the tables the package ships, from the samples and series under `data/`* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
+| `mise run data:update` | `data:update` | *Fetch every source, rebuild each shipped table that differs, and offer the roll once nothing changed* |
 
 <!-- /tidemark-tasks-data -->
 
@@ -130,7 +130,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise run site:affected` | `site:affected` | *Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments* |
-| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core` under Playwright Test* |
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, and at 390 and 768 px for a page wider than the viewport, under Playwright Test* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out* |
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |

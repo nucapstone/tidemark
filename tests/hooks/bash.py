@@ -1471,3 +1471,32 @@ def test_bash_denies_through_a_symlinked_working_directory(
     link.symlink_to(real)
     monkeypatch.setattr(Checkout, "repository", classmethod(lambda cls: real))
     assert Payload.bash("git stash pop", link).verdict() == Verdict(deny="stash")
+
+
+@mark.parametrize(
+    ("line", "named"),
+    [
+        param("Merge #12 first", ["`#12`"], id="bare-number"),
+        param(
+            "Merge #12 https://github.com/nucapstone/tidemark/pull/12",
+            [],
+            id = "linked-number"
+        )
+    ]
+)
+def test_bash_names_each_unlinked_number_appended_to_the_queue(
+    line      : str,
+    named     : list[str],
+    workspace : Path
+):
+    """
+    Pins the `links` advisory for a line a command appends to the decisions
+    queue, naming each number the line carries without its link.
+    """
+    command = f"echo '{line}' >> {workspace}/.cache/decisions/pending.md"
+
+    assert Payload.bash(command, workspace).verdict() == Verdict.naming(
+        "links",
+        named,
+        "These numbers carry no link:"
+    )

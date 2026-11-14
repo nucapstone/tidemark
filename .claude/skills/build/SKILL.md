@@ -471,6 +471,7 @@ A session supervising several builds keeps each one moving without the user, und
 - Park a builder that reports STUCK, recording its issue and evidence in the decisions queue, and never launch it again on the same brief
 - Move to another worktree the moment the current one waits on the user, so the open work keeps moving
 - Post one plain progress line each time an item lands or is parked, naming the issue, its branch, and the commit or the reason, so the conversation alone shows how far the queue has come
+- Write each pull request and issue a progress line, a queue row, a report, or `merge-order.md` names beside its link, per `.claude/rules/writing-style.md` → Linking Pull Requests and Issues
 - Before the queue runs out of work, review every open branch together and write `.cache/decisions/merge-order.md` at the workspace root, giving the order the branches should merge in, each pair's conflicts, and why each sits where it does
 
 The cross-branch review runs in two steps:

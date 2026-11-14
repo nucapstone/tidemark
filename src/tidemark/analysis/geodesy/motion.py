@@ -3,22 +3,44 @@ Declares `MidasTable`, the vertical rate the Nevada Geodetic Laboratory's
 MIDAS estimator measures at each GNSS station in the IGS20 frame, which
 moves a pass's height on NAVD 88 at its instant back to the epoch GEOID18
 is defined for, by the rate of the station chosen for each gauge. `tidemark
-fetch gnss`, which the `data:fetch:gnss` task runs, seeds the table from the
-newest release carrying it or downloads it into `data/gnss/`.
+fetch gnss`, which the `data:fetch:gnss` task runs, seeds the table from
+the newest release carrying it or downloads it into `data/gnss/`, and
+`Velocity`, the rate of one station a shipped table read, which `Origins`
+records so a check reads the rates a table was built from.
 """
 
 from email.utils import parsedate_to_datetime
-from polars      import DataFrame, Float64, col, read_lines, when
+from polars      import DataFrame, Float64, String, col, read_lines, when
+from pydantic    import BaseModel, Field
 from typing      import ClassVar
 
 from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
 from tidemark.analysis.geodesy.sphere       import Position
 from tidemark.analysis.pipeline.config      import PipelineConfig
+from tidemark.sources.gauges.frames         import KEY
 from tidemark.sources.services.schemas      import Fetched
 from tidemark.sources.storage.releases      import Credit, Pack
 from tidemark.sources.storage.store         import Dated, Source, Store
 from tidemark.sources.swot.schemas          import Reach
+
+
+class Velocity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The up velocity of one GNSS station in IGS20, as NGL's table gave
+    it when a table the package ships was built, beside each gauge that
+    `MidasTable.chosen` chose the station for.
+    """
+
+    gauges: tuple[str, ...]
+    """
+    The key of each gauge reading its land motion from the station.
+    """
+
+    rate_up: float
+    """
+    The station's up velocity in meters a year in IGS20.
+    """
 
 
 class MidasTable(Dated):
@@ -59,6 +81,13 @@ class MidasTable(Dated):
     address: str = "https://geodesy.unr.edu/gps_timeseries/IGS20/midas/midas.IGS.txt"
     """
     Where NGL serves the table, which it rewrites every week.
+    """
+
+    velocities: frozendict[str, Velocity] | None = Field(default=None, exclude=True)
+    """
+    The velocity of each station a table the package ships read, under the
+    station's name, which `to_reference` reads in place of the table where
+    set, and which the directory's `manifest.json` leaves out.
     """
 
     def chosen(self, config: PipelineConfig, positions: DataFrame) -> DataFrame:
@@ -152,6 +181,42 @@ class MidasTable(Dated):
 
         return True
 
+    def measured(
+        self,
+        config : PipelineConfig,
+        gauges : DataFrame
+    ) -> frozendict[str, Velocity]:
+        """
+        Records the velocity of the station `chosen` chooses for each gauge
+        of `gauges`, which a rebuild writes beside the tables it built.
+
+        Args:
+            config : The settings `chosen` reads.
+            gauges : One row for each gauge, with its key, its `latitude`,
+                     and its `longitude` in degrees.
+
+        Returns:
+            The velocity of each station chosen, under the station's name,
+            naming each gauge reading it in the order of their keys.
+        """
+        chosen = self.chosen(config, gauges.select("latitude", "longitude").unique())
+
+        return frozendict(
+            {
+                row["gnss_station"]: Velocity(
+                    gauges  = tuple(row[KEY]),
+                    rate_up = row["rate_up"]
+                )
+                for row in (
+                    gauges.join(chosen, on=["latitude", "longitude"])
+                          .group_by("gnss_station")
+                          .agg(col(KEY).sort(), col("rate_up").first())
+                          .sort("gnss_station")
+                          .iter_rows(named=True)
+                )
+            }
+        )
+
     def read(self) -> DataFrame:
         """
         Reads the station, the span, the up velocity, its uncertainty,
@@ -181,6 +246,37 @@ class MidasTable(Dated):
             gnss_longitude = Reach.centered(fields.get(25).cast(Float64))
         )
 
+    def recalled(self, frame: DataFrame) -> DataFrame:
+        """
+        Sets beside each gauge of `frame` the station `velocities` records
+        for it and that station's up velocity, in place of the ones `chosen`
+        reads out of the table.
+
+        Args:
+            frame: One row for each pass at each gauge, with the gauge's
+                   key, `latitude`, and `longitude` in degrees.
+
+        Returns:
+            One row for each position, beside `gnss_station` and `rate_up`,
+            however many gauges share it.
+        """
+        recorded = DataFrame(
+            [
+                {"gnss_station": name, "rate_up": velocity.rate_up, KEY: gauge}
+                for name, velocity in (self.velocities or {}).items()
+                for gauge in velocity.gauges
+            ],
+            schema = {"gnss_station": String, "rate_up": Float64, KEY: String}
+        )
+
+        return (
+            frame.select(KEY, "latitude", "longitude")
+                 .unique(maintain_order=True)
+                 .join(recorded, how="left", maintain_order="left", on=KEY)
+                 .select("latitude", "longitude", "gnss_station", "rate_up")
+                 .unique(maintain_order=True)
+        )
+
     def to_reference(self, config: PipelineConfig, frame: DataFrame) -> DataFrame:
         """
         Moves each pass's height on NAVD 88 at the instant it was measured
@@ -200,24 +296,27 @@ class MidasTable(Dated):
         rate is the chosen station's up velocity in IGS20 beside the drift
         `FrameChange.drift` gives a point held still in ITRF2020 through
         NAD83(2011), which together give the land's rate in NAD83(2011).
+        Where `velocities` is set, each gauge reads the station and the
+        velocity recorded for it, as `recalled` sets them, in place of the
+        ones `chosen` reads out of the table.
 
         Args:
             config : The settings `chosen` reads.
-            frame  : One row for each pass at each gauge, with the
-                     `longitude` and `latitude` of the gauge in degrees,
-                     the UTC `time` the pass crossed it at, and its
+            frame  : One row for each pass at each gauge, with the gauge's
+                     key, the `longitude` and `latitude` of the gauge in
+                     degrees, the UTC `time` the pass crossed it at, and its
                      `height_navd88` in meters.
 
         Returns:
-            The frame beside the columns `chosen` adds, `rate_up_nad83`, the
-            land's rate in meters a year in NAD83(2011), `land_shift`, the
-            meters the motion adds, and `height_navd88_2010`, the height in
-            meters on NAVD 88 at `GeoidGrid.EPOCH`.
+            The frame beside the columns `chosen` or `recalled` adds,
+            `rate_up_nad83`, the land's rate in meters a year in NAD83(2011),
+            `land_shift`, the meters the motion adds, and `height_navd88_2010`,
+            the height in meters on NAVD 88 at `GeoidGrid.EPOCH`.
         """
         stations = self.chosen(
             config,
             frame.select("latitude", "longitude").unique(maintain_order=True)
-        )
+        ) if self.velocities is None else self.recalled(frame)
         drifts = FrameChange(source="EPSG:9989").drift(
             latitude  = stations["latitude"].to_numpy(),
             longitude = stations["longitude"].to_numpy()

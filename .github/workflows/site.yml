@@ -116,6 +116,9 @@ jobs:
           - caches  : *browser
             command : mise run site:axe -- --project dark
             name    : "🌙 Access: Dark"
+          - caches  : *browser
+            command : mise run site:axe -- --project width
+            name    : 📐 Widths
           - command : mise run site:weigh
             name    : 🪨 Ballast
 

@@ -11,9 +11,11 @@ sets out.
 from cyclopts import Parameter
 from typing   import Annotated
 
+from tidemark.analysis.geodesy.motion   import MidasTable
 from tidemark.analysis.matchup.findings import Findings
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import Failure, Guide, Sheet, documented, relative
+from tidemark.sources.gauges.catalog    import Catalog
 from tidemark.sources.storage.store     import Source, Store
 from tidemark.sources.swot.origins      import Origins
 from tidemark.tooling.cli.logs          import Verbose
@@ -26,17 +28,23 @@ def measure(
         bool,
         Parameter(
             help = (
-                "Computes the tables from exactly the SWOT parts `parts.json` "
-                "records without writing them, prints one line for each table the "
-                "rebuild reads differently from the one the package ships, and "
-                "exits 1 where anything differs. Where the store lacks a recorded "
-                "part or range or holds it under another SHA-256, it prints a "
-                "failure line naming each and exits 1 before computing anything. "
-                "Where the release `parts.json` records for the departures has "
-                "published and the record its tag holds names other parts, it "
-                "prints a failure line naming that release and exits 1 before "
-                "computing anything, so the check `mise run gha:attach` runs fails "
-                "before the release rolls rather than after it."
+                "Computes the tables from exactly the SWOT parts, the gauge readings, "
+                "and the GNSS station rates `parts.json` records, whatever NGL's table "
+                "holds after a later fetch, without writing them, prints one line for "
+                "each table the rebuild reads differently from the one the package "
+                "ships, beneath it how many rows moved and the largest change in each "
+                "value, the rows and the columns only one side holds, and exits 1 "
+                "where anything differs. Where the store lacks a recorded part or "
+                "holds it under another SHA-256, or lacks a gauge whose readings it "
+                "records or holds other readings up to the newest recorded, or where "
+                "`parts.json` names no GNSS station for a gauge the catalog names, it "
+                "prints a failure line naming each and how its readings differ, and "
+                "exits 1 before computing anything, whereas readings a later fetch "
+                "adds after the newest recorded play no part. Where the release "
+                "`parts.json` records for the departures has published and the record "
+                "its tag holds names other parts, it prints a failure line naming that "
+                "release and exits 1 before computing anything, so the check `mise run "
+                "gha:attach` runs fails before the release rolls rather than after it."
             )
         )
     ] = False,
@@ -65,11 +73,13 @@ def measure(
     pairs with a gauge's level, it prints a failure line saying so and exits
     1 without writing anything.
 
-    A rebuild also records in the package's `parts.json` every part of
-    each SWOT file the samples are read from and the ranges of each gauge's
-    series it read, each by name beside its SHA-256 and the `manifest.json`
-    of the directory holding it, and the version of the package as the
-    release whose tars carry them.
+    A rebuild also records in the package's `parts.json` every part of each
+    SWOT file the samples are read from, each by name beside its SHA-256,
+    and the readings of each gauge's series it read, as the instant of
+    the newest beside the SHA-256 of every reading up to it, each beside
+    the `manifest.json` of the directory holding it, the rate of the GNSS
+    station `MidasTable.chosen` chose for each gauge the catalog names, and
+    the version of the package as the release whose tars carry them.
 
     Where the repository has already published the release of that version,
     a rebuild prints a failure line naming that release and the one the next
@@ -113,7 +123,11 @@ def measure(
 
     if not check:
         live.write()
-        recorded.kept("measure", Findings.parts(graph.config)).write()
+        recorded.kept(
+            "measure",
+            Findings.parts(graph.config),
+            MidasTable().measured(graph.config, Catalog.shipped().stations)
+        ).write()
         shown.closed(
             guide = Guide(read="findings/"),
             sheet = Sheet.counts(

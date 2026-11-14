@@ -1,5 +1,19 @@
+import { globSync } from 'node:fs'
+import path         from 'node:path'
+
 import { type BrowserContext, test as base } from '@playwright/test'
 import { APPEARANCE_KEY }                    from 'vitepress/dist/client/shared.js'
+
+import { docsDir } from '../../../lib/shared/site/paths.ts'
+
+/**
+ * Lists every page the site build writes, by its path under the built site,
+ * in order, leaving out the bundled assets.
+ */
+export const built = globSync('**/*.html', {
+  cwd     : path.join(docsDir(import.meta.url), '.vitepress/dist'),
+  exclude : ['assets/**']
+}).toSorted()
 
 /**
  * Extends Playwright's test with one browser context per worker, whose cache

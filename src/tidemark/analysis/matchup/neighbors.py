@@ -8,7 +8,7 @@ passes span, which the `hourly` step gathers and `tidemark compare` ships.
 from collections.abc     import Mapping
 from importlib.resources import files
 from polars              import DataFrame, Float64, col, lit, when
-from pydantic            import AwareDatetime, BaseModel
+from pydantic            import AwareDatetime, BaseModel, model_validator
 from tomllib             import loads
 from typing              import Self
 
@@ -41,6 +41,13 @@ class Neighbor(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
     Whether the site draws every hour of the gauge's level against the
     neighbor's.
+    """
+
+    settled: AwareDatetime | None = None
+    """
+    The instant of the last reading QARTOD's tests fail as the level
+    stepped, the readings from `shifted` up to it all failing, or `None`
+    where it holds one level throughout.
     """
 
     shifted: AwareDatetime | None = None
@@ -94,6 +101,22 @@ class Neighbor(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             )
         )
 
+    @model_validator(mode="after")
+    def the_step_settles_after_it_shifts(self) -> Self:
+        """
+        Raises where the entry names one of `shifted` and `settled` without
+        the other, or names a `settled` instant no later than `shifted`.
+        """
+        if (self.shifted is None) != (self.settled is None) or (
+            self.shifted and self.settled <= self.shifted
+        ):
+            raise ValueError(
+                f"{self.station} names a step shifting at {self.shifted} and "
+                f"settling at {self.settled}, so one is missing or out of order"
+            )
+
+        return self
+
 
 class Neighbors(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -121,10 +144,29 @@ class Neighbors(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         """
         return DataFrame(
             [entry.model_dump(
-                exclude = {"hourly", "reason"}
+                exclude = {"hourly", "reason", "settled"}
             ) for entry in self.neighbors],
             schema = {"neighbor": str, "shifted": Instant, KEY: str}
         )
+
+    @property
+    def steady(self) -> list[str]:
+        """
+        Lists the key of each gauge set beside its neighbor at one height,
+        meaning its level never stepped and the site draws none of its
+        hours.
+        """
+        return [
+            entry.station for entry in self.neighbors
+            if not (entry.hourly or entry.shifted)
+        ]
+
+    @property
+    def stepped(self) -> list[str]:
+        """
+        Lists the key of each gauge whose published level stepped.
+        """
+        return [entry.station for entry in self.neighbors if entry.shifted]
 
     @classmethod
     def shipped(cls) -> Self:

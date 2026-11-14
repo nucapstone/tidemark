@@ -338,71 +338,6 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
-                    {"text": "excerpt    ", "styles": ["cyan"]},
-                    {"text": "  ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "Copies the samples within 10 km of each gauge on the Level 2    │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "Unsmoothed pass the methods page draws there, the one whose     │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "height stands nearest the median of the heights above the       │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "ellipsoid the gauge's Level 2 passes give, out of the samples   │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "table into the package, once it has brought the table up to     │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {"text": "date with the passes ", "styles": []},
-                    {
-                        "text"   : "tidemark fetch swot",
-                        "styles" : ["bold", "cyan", "on-black"]
-                    },
-                    {"text": " kept, on every         │", "styles": []}
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "processor core at once.                                         │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
                     {"text": "fetch      ", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {
@@ -719,6 +654,25 @@
                     {
                         "text"   :
                             "each of those passes, and every look due at each gauge.         │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "update     ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Updates the data and the tables the package ships, running each │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "step below once the one before it succeeds.                     │",
                         "styles" : []
                     }
                 ],

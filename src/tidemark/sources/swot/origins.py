@@ -1,12 +1,13 @@
 """
 Holds `Origins`, the record of what each table the package ships was built
 from and the release each command rebuilt it for, meaning the SWOT parts
-`tidemark schedule` and `tidemark excerpt` read, the SWOT parts and the
-gauge series `tidemark compare` and `tidemark measure` read, and the service
-answers `tidemark catalog` recorded, which each writes as `parts.json` in
-the manifests folder and reads back under `--check`, so a rebuild reads
-exactly what the shipped tables were built from, and never records a release
-already published.
+`tidemark schedule` reads, the SWOT parts and the readings of each gauge's
+series `tidemark compare` and `tidemark measure` read beside the rate of
+each GNSS station they took the land's motion from, and the service answers
+`tidemark catalog` recorded, which each writes as `parts.json` in the
+manifests folder and reads back under `--check`, so a rebuild reads exactly
+what the shipped tables were built from, and never records a release already
+published.
 """
 
 from collections.abc     import Iterable, Mapping
@@ -17,10 +18,13 @@ from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
 from typing              import ClassVar, Literal, Self, get_args
 
+from tidemark.analysis.geodesy.motion    import MidasTable, Velocity
 from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Failure, Notice, Screen, documented, relative
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.responses   import Responses
-from tidemark.sources.gauges.series      import Series
+from tidemark.sources.gauges.series      import GaugeSeries, Series
 from tidemark.sources.services.tapes     import Tape
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Milestone, Release
@@ -28,7 +32,7 @@ from tidemark.sources.storage.shipped    import Shipped
 from tidemark.sources.storage.store      import Fingerprint, Source, Store
 from tidemark.sources.swot.schemas       import Parts
 
-type Command = Literal["catalog", "compare", "excerpt", "measure", "schedule"]
+type Command = Literal["catalog", "compare", "measure", "schedule"]
 
 
 class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -41,9 +45,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     sources: ClassVar[frozendict[str, tuple[Source, ...]]] = frozendict(
         catalog  = (Source.GAUGES,),
-        compare  = (Source.SWOT, Source.GAUGES),
-        excerpt  = (Source.SWOT,),
-        measure  = (Source.SWOT, Source.GAUGES),
+        compare  = (Source.SWOT, Source.GAUGES, Source.GNSS),
+        measure  = (Source.SWOT, Source.GAUGES, Source.GNSS),
         schedule = (Source.SWOT,)
     )
     """
@@ -60,22 +63,16 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     compare: frozendict[str, Fingerprint] = frozendict()
     """
     The SWOT parts `tidemark compare` read the samples and the nadir tracks
-    of, and each gauge's series it paired them with, each directory filed
-    below `data/` itself, such as `swot/l2/expert` or `gauges/8413320`.
-    """
-
-    excerpt: frozendict[str, Fingerprint] = frozendict()
-    """
-    The parts `tidemark excerpt` copied the example out of, meaning the
-    Level 2 Unsmoothed part of each pass beside the Expert part it takes its
-    corrections from.
+    of, and the readings of each gauge's series it paired them with, pinned
+    as `Series.pinned` reads them, each directory filed below `data/`
+    itself, such as `swot/l2/expert` or `gauges/8413320`.
     """
 
     measure: frozendict[str, Fingerprint] = frozendict()
     """
-    The SWOT parts `tidemark measure` read the samples of, and each gauge's
-    series it paired them with, each directory filed below `data/` itself,
-    as `compare` files them.
+    The SWOT parts `tidemark measure` read the samples of, and the readings
+    of each gauge's series it paired them with, each directory filed below
+    `data/` itself, as `compare` files them.
     """
 
     releases: frozendict[Command, str] = frozendict()
@@ -89,6 +86,14 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
     The parts `tidemark schedule` read the nadir tracks of, meaning every
     part of the file the settings name.
+    """
+
+    velocities: frozendict[Command, frozendict[str, Velocity]] = frozendict()
+    """
+    The velocity of each GNSS station a command took the land's motion from,
+    as `MidasTable.measured` records it, filed under the command's name, so
+    a check reads those in place of the ones a later fetch of NGL's table
+    holds.
     """
 
     def among(self, command: Command, parts: Parts) -> list[Path] | None:
@@ -116,12 +121,13 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def failures(self, *commands: Command) -> list[Failure]:
         """
-        Writes a failure line for each part a command of `commands`, or
-        any command where it names none, recorded that the store lacks or
-        holds under another SHA-256, as `lacking` finds them, each naming
+        Writes a failure line for each part a command of `commands`, or any
+        command where it names none, recorded that the store lacks or holds
+        under another SHA-256, and each gauge whose recorded readings the
+        store lacks or holds otherwise, as `lacking` finds them, each naming
         the fetch that seeds or fetches a lost part again, then the command
-        rerun without `--check`, which records a part its source revised, or
-        for `tidemark catalog` naming that rebuild alone.
+        rerun without `--check`, which records a part or a reading its
+        source revised, or for `tidemark catalog` naming that rebuild alone.
         """
         return [
             self.restoring(command, path, problem)
@@ -138,53 +144,104 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return parts.directory.relative_to(cls.root(command)).as_posix()
 
+    def gnss(self, command: Command) -> MidasTable:
+        """
+        Names NGL's table as `command` reads it, through the velocities it
+        recorded where it recorded any, or else as `data/gnss/` holds it.
+        """
+        return MidasTable(velocities=self.velocities.get(command))
+
     def kept(
         self,
-        command : Command,
-        read    : Mapping[Parts | Responses | Series, Iterable[Path]]
+        command    : Command,
+        read       : Mapping[Parts | Responses | Series, Iterable[Path]],
+        velocities : Mapping[str, Velocity] | None = None
     ) -> Self:
         """
-        Records what `command` read in place of what it recorded before, as
-        the fingerprint of each directory `read` names beside the files read
-        there, the directory's `manifest.json` included, and the version
-        of the package in place of the release `command` recorded before,
-        leaving every other command's as it stands.
+        Records what `command` read in place of what it recorded before,
+        as the record of each directory `read` names beside the files read
+        there, the directory's `manifest.json` included, which for a gauge's
+        series holds the readings `Series.pinned` pins in place of the files
+        holding them, `velocities` in place of the velocities it recorded
+        before, or none where `velocities` is none, and the version of the
+        package in place of the release `command` recorded before, leaving
+        every other command's as it stands.
         """
         return self.model_copy(
             update = {
-                command    : frozendict(
+                command      : frozendict(
                     {
-                        self.folder(command, parts): Fingerprint.read(
-                            parts.directory,
-                            [Store.manifest(parts.directory), *paths]
+                        self.folder(command, parts): (
+                            Fingerprint.read(
+                                parts.directory,
+                                [Store.manifest(parts.directory)]
+                            ).model_copy(update={"readings": parts.pinned})
+                            if isinstance(parts, Series)
+                            else Fingerprint.read(
+                                parts.directory,
+                                [Store.manifest(parts.directory), *paths]
+                            )
                         )
                         for parts, paths in read.items()
                     }
                 ),
-                "releases" : self.releases | {command: version("tidemark")}
+                "releases"   : self.releases | {command: version("tidemark")},
+                "velocities" : frozendict(
+                    {
+                        name: recorded
+                        for name, recorded in self.velocities.items()
+                        if name != command
+                    }
+                    | ({command: frozendict(velocities)} if velocities else {})
+                )
             }
         )
 
     def lacking(self, command: Command) -> dict[Path, str]:
         """
-        Compares each part `command` recorded with the part of that name the
-        store holds now, hashing each one the store holds.
+        Compares each part `command` recorded with the part of that name
+        the store holds now, hashing each one the store holds, the readings
+        of each gauge's series it recorded with the ones `series` reads up
+        to the newest of them, and, where it recorded any velocities, the
+        gauges they name with every gauge the catalog names.
 
         Returns:
             Each part the store lacks or holds under another SHA-256 than
-            the recorded one, as its path under the `root` of `command`,
-            beside what is wrong with it, and nothing where the store holds
-            every part as recorded.
+            the recorded one, and each gauge's directory the store lacks or
+            holding other readings up to the newest recorded, as its path
+            under the `root` of `command`, and the record itself where its
+            velocities leave a gauge out, each beside what is wrong with it,
+            which for a gauge's readings `Pinned.against` words, and nothing
+            where every part, reading, and gauge is as recorded.
         """
-        root = self.root(command)
+        root     = self.root(command)
+        recorded = getattr(self, command)
+        pinned   = {
+            self.folder(command, each): each.pinned for each in self.series(command)
+        }
+        velocities = self.velocities.get(command, {})
+        missing    = sorted(
+            set(Catalog.shipped().stations[KEY])
+            - {gauge for each in velocities.values() for gauge in each.gauges}
+        ) if velocities else []
 
         return {
             path: "differs from the part recorded" if path.is_file() else "is missing"
-            for folder, recorded in getattr(self, command).items()
-            for name, digest in recorded.digests.items()
+            for folder, kept in recorded.items()
+            for name, digest in kept.digests.items()
             if not (path := root / folder / name).is_file()
             or Fingerprint.digest(path) != digest
-        }
+        } | {
+            root / folder: (
+                kept.readings.against(pinned.get(folder))
+                if (root / folder).is_dir() else "is missing"
+            )
+            for folder, kept in recorded.items()
+            if kept.readings and not kept.readings.same(pinned.get(folder))
+        } | (
+            {self.destination(): f"records no GNSS station for {', '.join(missing)}"}
+            if missing else {}
+        )
 
     def named(self, command: Command, parts: Parts) -> frozenset[str] | None:
         """
@@ -306,15 +363,16 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Writes the failure line for `path`, which `command` recorded, naming
         the rebuild alone where `command` records the service answers it
-        reads, and otherwise the fetch that seeds or fetches the SWOT part
-        or the gauge's series at `path` again before it.
+        reads or `path` is the record itself, and otherwise the fetch that
+        seeds or fetches the SWOT part or the gauge's series at `path` again
+        before it.
         """
         fetched = (
             "swot" if path.is_relative_to(Store().directory(Source.SWOT)) else "gauges"
         )
         anchor, remedy = (
             (command, f"mise run data:{command}")
-            if cls.sources[command] == (Source.GAUGES,)
+            if cls.sources[command] == (Source.GAUGES,) or path == cls.destination()
             else (
                 f"fetch-{fetched}",
                 f"mise run data:fetch:{fetched}, then mise run data:{command}"
@@ -337,6 +395,27 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         match cls.sources[command]:
             case (source,) : return Store().directory(source)
             case _         : return Store().root
+
+    def series(self, command: Command) -> list[GaugeSeries]:
+        """
+        Builds the series of each gauge the catalog names that `command`
+        recorded, each read up to the newest reading recorded, as
+        `Series.through` bounds it, or read whole where the record holds the
+        digests of its files in place of its readings, reading no catalog
+        where `command` reads no gauges or recorded nothing.
+        """
+        recorded = getattr(self, command)
+
+        if not recorded or Source.GAUGES not in self.sources[command]:
+            return []
+
+        return [
+            each.model_copy(
+                update = {"through": kept.readings.through if kept.readings else None}
+            )
+            for each in Catalog.shipped().series()
+            if (kept := recorded.get(self.folder(command, each)))
+        ]
 
     @classmethod
     def shipped(cls) -> Self:

@@ -7,12 +7,14 @@ from a record reads.
 """
 
 from common.matchup import BATH
+from common.series  import utc
 from contextlib     import nullcontext
 from operator       import itemgetter
-from polars         import DataFrame, col, concat, lit, when
+from polars         import DataFrame, Expr, col, concat, lit, when
 from pytest         import MonkeyPatch, fixture, mark, param
 from types          import SimpleNamespace
 
+from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
@@ -20,14 +22,19 @@ from tidemark.site.docs.outputs           import Bullets, Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
+from tidemark.sources.gauges.series       import ErddapSeries
+from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import Subset
 
 BROOK       = "brown_tide_ME_RLB"
+FORE        = "Hohonu_tide_Fore_River_Portland_ME"
 FORT_POPHAM = "Greenstream_tide_ME_FPP"
+JONESPORT   = "Hohonu_tide_ME_JON"
 STONINGTON  = "Hohonu_tide_Stonington_Harbor_ME"
+STEPPED     = (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16))
 
 
 @mark.parametrize("table", list(Comparison.model_fields))
@@ -44,6 +51,30 @@ def test_the_shipped_comparison_holds_each_table_its_schema_checks(
 
     assert Comparison.schemas()[table].validate(shipped).equals(shipped)
     assert Comparison.folder().parts[-2:] == ("matchup", "tables")
+
+
+def moved(
+    comparison : Comparison,
+    rows       : Expr,
+    table      : str,
+    **columns  : object
+) -> Comparison:
+    """
+    Copies `comparison` with each of `columns` in `table` replaced by its
+    expression on the `rows` it matches, leaving every other row as it was.
+    """
+    return comparison.model_copy(
+        update = {
+            table: getattr(comparison, table).with_columns(
+                (
+                    when(rows).then(value)
+                              .otherwise(col(name))
+                              .alias(name)
+                )
+                for name, value in columns.items()
+            )
+        }
+    )
 
 
 def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
@@ -80,14 +111,22 @@ def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     )
 
 
-def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
+@mark.usefixtures("data")
+def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_names(
     monkeypatch: MonkeyPatch
 ):
     """
     Asserts that `Comparison.computed` handed a record brings the samples
-    table up to date and hands the steps reading `samples` and `tracks` the
-    parts the record names under `compare` alone.
+    table up to date and hands the steps reading `samples`, `tracks`, and
+    `series` the parts and the series the record names under `compare`
+    alone.
     """
+    bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
+    motion  = MidasTable(
+        velocities = frozendict(
+            BRU6 = Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001)
+        )
+    )
     handed = []
     table  = SimpleNamespace(
         fetches  = ["expert"],
@@ -108,13 +147,17 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
         SimpleNamespace(
             among   = lambda command, fetch: [f"{command} track"],
             compare = {"l2/expert": None},
-            names   = lambda command, fetches: {f"{command} {fetches[0]}"}
+            gnss    = lambda command: motion if command == "compare" else MidasTable(),
+            names   = lambda command, fetches: {f"{command} {fetches[0]}"},
+            series  = lambda command: [bounded] if command == "compare" else []
         )
     )
 
     assert handed == [
         {
             "samples" : ("samples", {"compare expert"}),
+            "gnss"    : Snapshot.of(motion),
+            "series"  : [Snapshot.of(bounded)],
             "tracks"  : ("tracks", ["compare track"])
         }
     ]
@@ -125,13 +168,18 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 ):
     """
     Asserts that a rebuild holding one gauge fewer reads as one line naming
-    the residuals table, and that the shipped comparison does not drift
-    from itself.
+    the residuals table, above a line counting the row the package alone
+    holds, and that the shipped comparison drifts neither from itself nor
+    from a rebuild holding its rows in reverse order.
     """
     live = comparison.model_copy(update={"residuals": comparison.residuals.slice(1)})
+    reordered = comparison.model_copy(
+        update = {"residuals": comparison.residuals.reverse()}
+    )
 
     assert comparison.drift(comparison) == []
-    assert [line.split()[0] for line in comparison.drift(live)] == ["residuals"]
+    assert comparison.drift(reordered) == []
+    assert [line.split()[0] for line in comparison.drift(live)] == ["residuals", "1"]
 
 
 def test_camp_ellis_is_the_one_uncertain_anchor(comparison: Comparison):
@@ -145,32 +193,43 @@ def test_camp_ellis_is_the_one_uncertain_anchor(comparison: Comparison):
     ]
 
 
-def test_the_document_carries_an_uncertain_anchors_offset(
-    catalog  : Catalog,
-    document : dict[str, object]
+def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors
 ):
     """
-    Asserts that every uncertain anchor carries the uncertainty of its NAVD
-    88 offset in centimeters, which the figure brackets around its median,
-    as the catalog's uncertainty in meters times 100.
+    Asserts that the targets `far` picks out are those whose bias sits
+    further below zero than the RMSD at any anchor, from the lowest bias up,
+    and that a neighbor accounts for each of them in the shipped comparison.
     """
-    offsets = dict(
-        catalog.stations.select(KEY, "navd88_offset_uncertainty_m").iter_rows()
+    far = comparison.far(catalog, neighbors)
+
+    assert far[KEY].to_list() == [
+        BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
+    ]
+    assert far["traced"].all()
+    assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
+
+
+def test_the_biases_name_a_far_target_no_entry_sets_beside_a_neighbor(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors
+):
+    """
+    Asserts that a target far below zero that no entry sets beside a
+    neighbor counts as one no neighbor accounts for, and that no cause names
+    it.
+    """
+    entries = Neighbors(
+        neighbors = [entry for entry in neighbors.neighbors if entry.station != BROOK]
     )
+    text = comparison.biased(catalog, entries)
 
-    assert all(
-        entry["anchor"] and entry["offset"] == round(offsets[entry[KEY]] * 100, 1)
-        for entry in document["gauges"]
-        if entry["uncertain"]
-    )
-
-
-def test_the_document_carries_the_default_window(document: dict[str, object]):
-    """
-    Asserts that the figures' document carries the default most minutes
-    apart the readings around a pass may sit for the pass to pair.
-    """
-    assert document["window"] == PipelineConfig().window_minutes
+    assert text.count("Lindsey Brook") == 1
+    assert "no neighbor accounts for the bias at Lindsey Brook in Rockland." in text
+    assert text.endswith("by one that steps once at Town Pier.")
 
 
 @mark.parametrize(
@@ -201,21 +260,24 @@ def test_the_document_labels_a_gauge_by_its_place(
     ] == [label]
 
 
-def test_the_document_holds_every_gauge_in_centimeters(
-    comparison : Comparison,
-    document   : dict[str, object]
+def test_the_document_carries_an_uncertain_anchors_offset(
+    catalog  : Catalog,
+    document : dict[str, object]
 ):
     """
-    Asserts that the figure's document holds one entry for each gauge
-    the residuals summarize, its median and median absolute deviation in
-    centimeters.
+    Asserts that every uncertain anchor carries the uncertainty of its NAVD
+    88 offset in centimeters, which the figure brackets around its median,
+    as the catalog's uncertainty in meters times 100.
     """
-    gauges = document["gauges"]
-    first  = comparison.residuals.row(0, named=True)
+    offsets = dict(
+        catalog.stations.select(KEY, "navd88_offset_uncertainty_m").iter_rows()
+    )
 
-    assert [entry[KEY] for entry in gauges] == sorted(comparison.residuals[KEY])
-    assert gauges[0]["median"] == round(first["median"] * 100, 1)
-    assert gauges[0]["mad"] == round(first["mad"] * 100, 1)
+    assert all(
+        entry["anchor"] and entry["offset"] == round(offsets[entry[KEY]] * 100, 1)
+        for entry in document["gauges"]
+        if entry["uncertain"]
+    )
 
 
 @mark.parametrize("anchor", [param(True, id="anchors"), param(False, id="targets")])
@@ -275,6 +337,31 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
     ]
 
 
+def test_the_document_carries_the_default_window(document: dict[str, object]):
+    """
+    Asserts that the figures' document carries the default most minutes
+    apart the readings around a pass may sit for the pass to pair.
+    """
+    assert document["window"] == PipelineConfig().window_minutes
+
+
+def test_the_document_holds_every_gauge_in_centimeters(
+    comparison : Comparison,
+    document   : dict[str, object]
+):
+    """
+    Asserts that the figure's document holds one entry for each gauge
+    the residuals summarize, its median and median absolute deviation in
+    centimeters.
+    """
+    gauges = document["gauges"]
+    first  = comparison.residuals.row(0, named=True)
+
+    assert [entry[KEY] for entry in gauges] == sorted(comparison.residuals[KEY])
+    assert gauges[0]["median"] == round(first["median"] * 100, 1)
+    assert gauges[0]["mad"] == round(first["mad"] * 100, 1)
+
+
 def test_the_gapped_list_names_each_place_no_swath_covers_nor_pass_pairs(
     catalog    : Catalog,
     comparison : Comparison,
@@ -304,7 +391,8 @@ def test_the_gapped_list_names_each_place_no_swath_covers_nor_pass_pairs(
 
 def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
     catalog    : Catalog,
-    comparison : Comparison
+    comparison : Comparison,
+    neighbors  : Neighbors
 ):
     """
     Asserts that the neighbors document sets each gauge beside its neighbor
@@ -312,10 +400,8 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
     passes the traces the screen keeps between its first and its last day,
     and every hour of each gauge it draws hour by hour in centimeters.
     """
-    entries  = Neighbors.shipped()
-    document = comparison.neighbored(catalog, entries)
+    document = comparison.neighbored(catalog, neighbors)
     sides    = DataFrame(document["sides"])
-    stepped  = {entry.station for entry in entries.neighbors if entry.shifted}
     first    = (
         comparison.hourly.filter(col(KEY) == BROOK)
                   .sort("time")
@@ -328,12 +414,15 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
              .sort(KEY)
              .rows()
     ) == sorted(
-        (entry.station, ["before", "after"] if entry.station in stepped else ["whole"])
-        for entry in entries.neighbors
+        (
+            entry.station,
+            ["before", "after"] if entry.station in neighbors.stepped else ["whole"]
+        )
+        for entry in neighbors.neighbors
     )
     assert sides["passes"].sum() == comparison.traces.filter(
         ~col("screened") & col(KEY).is_in(
-            [entry.station for entry in entries.neighbors]
+            [entry.station for entry in neighbors.neighbors]
         )
     ).height
     assert document["hours"][BROOK]["level"][0] == round(first["level_navd88"] * 100, 1)
@@ -384,6 +473,26 @@ def schedule() -> Schedule:
     return Schedule.shipped()
 
 
+@mark.parametrize(
+    "stated",
+    [
+        param(
+            "whose bias sits further below zero than the RMSD at any anchor to ",
+            id = "far"
+        ),
+        param("lies within the largest anchor RMSD of its median residual", id="traced")
+    ]
+)
+def test_the_outlined_paragraph_states_each_threshold(stated: str):
+    """
+    Asserts that the paragraph the comparison method closes its statistics
+    on states how far below zero a target's bias sits for the statistics
+    page to trace it, and how close a neighbor's level sits for the neighbor
+    to account for it.
+    """
+    assert stated in Comparison.outlined()
+
+
 def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
     """
     Asserts that no gauge the lab drops, the three USGS gauges up the
@@ -392,19 +501,20 @@ def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Compariso
     assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
 
 
-def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
+def test_the_sides_keep_each_neighbors_distance_and_quarters(
     catalog    : Catalog,
-    comparison : Comparison
+    comparison : Comparison,
+    neighbors  : Neighbors
 ):
     """
-    Asserts that where every gauge the shipped comparison holds pairs on two
-    or more pass numbers the region states it in place of a list.
+    Asserts that the brook sits 0.6 km from the public landing, and that the
+    means over the quarters of each steady gauge's span lie within 2 cm of
+    each other.
     """
-    assert comparison.paired["pass_numbers"].list.len().min() > 1
-    assert comparison.single(catalog) == (
-        "The comparison pairs each gauge it holds on two or more pass numbers, so "
-        "no gauge rests on one pass number alone."
-    )
+    sides = comparison.sides(catalog, neighbors).filter(col("side") == "whole")
+
+    assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
+    assert (sides.filter(col(KEY) != BROOK)["drift"] < 2).all()
 
 
 @mark.parametrize(
@@ -452,6 +562,336 @@ def test_the_most_list_names_the_places_paired_on_the_most_pass_numbers(
         f"Each gauge below pairs on {most} pass numbers, the most of any:\n\n"
         f"{Bullets(items=names)}"
     )
+
+
+def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that where every gauge the shipped comparison holds pairs on two
+    or more pass numbers the region states it in place of a list.
+    """
+    assert comparison.paired["pass_numbers"].list.len().min() > 1
+    assert comparison.single(catalog) == (
+        "The comparison pairs each gauge it holds on two or more pass numbers, so "
+        "no gauge rests on one pass number alone."
+    )
+
+
+@mark.parametrize(
+    ("written", "said"),
+    [
+        param(
+            "opened",
+            [
+                "follow the tables, then the 4 targets whose bias sits further "
+                "below zero than the RMSD",
+                "each traced to the gauge's own published level."
+            ],
+            id = "opened"
+        ),
+        param(
+            "biased",
+            [
+                "at Lindsey Brook in Rockland, Stonington Harbor, Jordan's Pier in "
+                "Milbridge, and Town Pier in Jonesport sit",
+                "by about as much as its passes do. We compared",
+                "At Stonington Harbor, Jordan's Pier, and Town Pier, the published "
+                "level sits well above NAVD 88 as the 2 NOAA CO-OPS stations nearby "
+                "read it, "
+                "by a steady height at Stonington Harbor and Jordan's Pier and by "
+                "one that steps once at Town Pier, whereas at Lindsey Brook, the "
+                "level does not follow the tide."
+            ],
+            id = "biased"
+        ),
+        param(
+            "published",
+            [
+                "Bar Harbor's hourly level sits on NAVD 88 through [its offset from "
+                "mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington "
+                "Harbor's hourly level averages 79.5 cm above Bar Harbor's over the "
+                "hours the two share from 2025-06-09. Jordan's Pier's hourly level "
+                "averages 73.3 cm",
+                "varies by less than 2 cm",
+                "within 5 cm of the median residual",
+                "no wider than at the anchors, so each residual"
+            ],
+            id = "published"
+        ),
+        param(
+            "stepped",
+            [
+                "until 2025-10-20, when its level dropped by 39.3 cm.",
+                "averages 88.8 cm above Cutler Farris Wharf's from its first pass "
+                "on 2025-04-17 until the step and 49.5 cm after it",
+                "between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests",
+                "show the same step, a median residual of \N{MINUS SIGN}84.2 cm "
+                "over the 20 passes",
+                "\N{MINUS SIGN}43.6 cm over the 54 after it",
+                "standard deviation of 4.5 and 6.7 cm",
+                "the step makes up most of its standard deviation."
+            ],
+            id = "stepped"
+        ),
+        param(
+            "brook",
+            [
+                "first pass on 2026-09-19",
+                "between 2.84 and 4.74 m",
+                "the Rockland Public Landing, 0.6 km away, ranges from "
+                "\N{MINUS SIGN}1.93 to 2.01 m",
+                "correlate at \N{MINUS SIGN}0.02.",
+                "at 0.415, below every other gauge's, the lowest of which is 0.969."
+            ],
+            id = "brook"
+        )
+    ]
+)
+def test_each_paragraph_states_the_shipped_numbers(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors,
+    said       : list[str],
+    written    : str
+):
+    """
+    Asserts that each paragraph the statistics page writes from the
+    comparison the package ships states each number and each comparison the
+    page sets out.
+    """
+    text = getattr(comparison, written)(catalog, neighbors)
+
+    assert all(phrase in text for phrase in said)
+
+
+@mark.parametrize(
+    ("table", "rows", "columns", "written", "said"),
+    [
+        param(
+            "hourly",
+            col(KEY) == BROOK,
+            {"level_navd88": col("level_navd88") + 1},
+            "biased",
+            ", whereas no neighbor accounts for the bias at Lindsey Brook in Rockland.",
+            id = "untraced"
+        ),
+        param(
+            "residuals",
+            col("anchor"),
+            {"deviation": col("deviation") / 10},
+            "published",
+            "spread wider than at some anchor.",
+            id = "wider"
+        ),
+        param(
+            "hourly",
+            col(KEY) == STONINGTON,
+            {"level_navd88": col("level_navd88") + 0.5},
+            "published",
+            "spread no wider than at the anchors.",
+            id = "unowned"
+        ),
+        param(
+            "residuals",
+            col(KEY) == FORE,
+            {"bias": -0.14},
+            "opened",
+            "the 5 targets",
+            id = "past the widest anchor"
+        ),
+        param(
+            "residuals",
+            col(KEY) == FORE,
+            {"bias": -0.10},
+            "opened",
+            "the 4 targets",
+            id = "within the widest anchor"
+        ),
+        param(
+            "hourly",
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "biased",
+            ", whereas no neighbor accounts for the bias at Town Pier in Jonesport.",
+            id = "one side untraced"
+        ),
+        param(
+            "hourly",
+            col(KEY) == STONINGTON,
+            {
+                "level_navd88": col("level_navd88") + when(
+                    col("time") < utc(2025, 10, 1)
+                ).then(0.05).when(col("time") > utc(2026, 7, 15)).then(-0.05).otherwise(
+                    0
+                )
+            },
+            "published",
+            "spread no wider than at the anchors.",
+            id = "drifting"
+        ),
+        param(
+            "hourly",
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "stepped",
+            "when its level rose by 160.6 cm.",
+            id = "rose"
+        ),
+        param(
+            "hourly",
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "stepped",
+            "The passes show a step of 40.6 cm,",
+            id = "unmatched"
+        ),
+        param(
+            "residuals",
+            col(KEY) == JONESPORT,
+            {"deviation": col("deviation") / 4},
+            "stepped",
+            "the step makes up part of its standard deviation.",
+            id = "part"
+        ),
+        param(
+            "residuals",
+            col(KEY) == JONESPORT,
+            {"deviation": 0.07},
+            "stepped",
+            "the step makes up part of its standard deviation.",
+            id = "under half the square"
+        ),
+        param(
+            "residuals",
+            col(KEY) == BROOK,
+            {"correlation": 0.999},
+            "brook",
+            "sets its correlation in the table at 0.999.",
+            id = "higher"
+        )
+    ]
+)
+def test_each_paragraph_changes_where_its_comparison_fails(
+    catalog    : Catalog,
+    columns    : dict[str, object],
+    comparison : Comparison,
+    neighbors  : Neighbors,
+    rows       : Expr,
+    said       : str,
+    table      : str,
+    written    : str
+):
+    """
+    Asserts that a paragraph the statistics page writes changes its sentence
+    where a rebuild moves a number past the comparison the sentence draws.
+    """
+    changed = moved(comparison, rows, table, **columns)
+
+    assert said in getattr(changed, written)(catalog, neighbors)
+
+
+@mark.parametrize(
+    ("kept", "dropped", "said"),
+    [
+        param(
+            [],
+            [],
+            {
+                "biased": "No target's bias sits further below zero than the RMSD "
+                          "at any anchor.",
+
+                "opened": "What the screens remove and how certain the NAVD 88 offsets "
+                          "the catalog measures at Bar Harbor and Camp Ellis are "
+                          "follow the tables, whereas no target's bias sits "
+                          "further below zero than the RMSD at any anchor."
+            },
+            id = "none"
+        ),
+        param(
+            [STONINGTON],
+            [],
+            {
+                "biased": "The bias far below zero at Stonington Harbor sits in the "
+                          "gauge's published level rather than in SWOT, since the "
+                          "gauge's level departs from a neighboring gauge's by about "
+                          "as much as its passes do. We compared this gauge with its "
+                          "neighbor over the hours both series hold across the days "
+                          "its passes span, as hourly means of the readings the "
+                          "screens keep, and found the cause in each record. At "
+                          "Stonington Harbor, the published level sits well above "
+                          "NAVD 88 as the NOAA CO-OPS station nearby read it, by a "
+                          "steady height at Stonington Harbor.",
+
+                "opened": "What the screens remove and how certain the NAVD 88 offsets "
+                          "the catalog measures at Bar Harbor and Camp Ellis are "
+                          "follow the tables, then the one target whose "
+                          "bias sits further below zero than the RMSD at any "
+                          "anchor, traced to the gauge's own published level."
+            },
+            id = "one"
+        ),
+        param(
+            [BROOK],
+            [BROOK],
+            {
+                "biased": "No neighbor accounts for the bias far below zero at "
+                          "Lindsey Brook in Rockland.",
+
+                "opened": "What the screens remove and how certain the NAVD 88 offsets "
+                          "the catalog measures at Bar Harbor and Camp Ellis are "
+                          "follow the tables, then the one target whose "
+                          "bias sits further below zero than the RMSD at any "
+                          "anchor."
+            },
+            id = "one with no neighbor"
+        ),
+        param(
+            [BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT],
+            [],
+            {
+                "biased" : "We compared each of these gauges with its neighbor",
+                "opened" : "then the 4 targets whose bias sits further below zero "
+                           "than the RMSD at any anchor, each traced to the "
+                           "gauge's own published level."
+            },
+            id = "many"
+        )
+    ]
+)
+def test_the_far_paragraphs_count_none_one_or_many_targets(
+    catalog    : Catalog,
+    comparison : Comparison,
+    dropped    : list[str],
+    kept       : list[str],
+    neighbors  : Neighbors,
+    said       : dict[str, str]
+):
+    """
+    Asserts that the opening and the paragraph on the large biases write
+    a true sentence where `far` picks out no target, take a singular noun
+    where it picks out one, and count the targets where it picks out more,
+    each far target outside `kept` moved to a bias of zero and each entry
+    for a gauge in `dropped` left out.
+    """
+    far     = comparison.far(catalog, neighbors)[KEY]
+    changed = moved(
+        bias       = 0.0,
+        rows       = col(KEY).is_in(far) & ~col(KEY).is_in(kept),
+        comparison = comparison,
+        table      = "residuals"
+    )
+    entries = Neighbors(
+        neighbors = [
+            entry for entry in neighbors.neighbors if entry.station not in dropped
+        ]
+    )
+
+    assert [
+        written for written, phrase in said.items()
+        if phrase not in getattr(changed, written)(catalog, entries)
+    ] == []
 
 
 def test_the_statistics_table_leaves_an_undefined_statistic_empty(

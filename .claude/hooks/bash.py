@@ -8,7 +8,8 @@ beside the part of the conventional form a commit message lacks and the
 steps its build has not completed, the merge advisory when a command merges
 `main` into the branch, the PR body advisory ahead of a draft lint, a `gh pr
 create`, or a `gh pr edit`, and the advisory the path rules attach to each
-file the command writes.
+file the command writes, beside the `links` advisory where it writes the
+decisions queue or a handoff file and names a number without its link.
 """
 
 from collections.abc import Iterator
@@ -22,7 +23,7 @@ from hooks.gh       import Gh
 from hooks.git      import Git
 from hooks.options  import program
 from hooks.paths    import Checkout
-from hooks.protocol import Advice, Request, Verdict
+from hooks.protocol import Advice, Handoff, Request, Verdict
 from hooks.shell    import Script
 
 
@@ -160,6 +161,7 @@ def run(request: Request) -> Verdict:
     directory that no rule matches.
     """
     checkout = Checkout()
+    handoff  = Handoff.of(request)
     resolve  = checkout.resolve
     script   = Script.parsed(request.arguments.command)
     start    = request.cwd.resolve()
@@ -209,5 +211,13 @@ def run(request: Request) -> Verdict:
         ),
         Verdict(advice=("merge",)) if merges(calls) else Verdict(),
         Verdict(advice=("pr",)) if drafts else Verdict(),
-        *(checkout.rule(resolve(here.path, path)) for path in script.writes)
+        *(checkout.rule(resolve(here.path, path)) for path in script.writes),
+        *(
+            checkout.linking(
+                handoff,
+                resolve(here.path, path),
+                request.arguments.command
+            )
+            for path in script.writes
+        )
     )

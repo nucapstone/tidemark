@@ -96,7 +96,7 @@ export class Reel {
     const { budget, delay, hold } = this.spec
     const gif                     = await toned.held(every, hold.within).gif(delay)
     if (gif.length <= budget) return gif
-    if (every >= hold.every) throw new Error(`the reel takes ${gif.length} bytes, past its ${budget}`)
+    if ((every + 1) * delay > hold.longest) throw new Error(`the reel takes ${gif.length} bytes, past its ${budget}`)
     return this.#fitted(toned, every + 1)
   }
 

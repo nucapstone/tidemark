@@ -28,9 +28,10 @@ export default defineConfig({
   forbidOnly    : true,
   fullyParallel : true,
   outputDir     : cacheDir(import.meta.url, 'playwright-test'),
-  projects      : SCHEMES.map(
-    scheme => ({ name: scheme, testMatch: 'axe.spec.ts', use: { colorScheme: scheme } })
-  ),
+  projects      : [
+    ...SCHEMES.map(scheme => ({ name: scheme, testMatch: 'axe.spec.ts', use: { colorScheme: scheme } })),
+    { name: 'width', testMatch: 'width.spec.ts', use: { colorScheme: 'light' } }
+  ],
   reporter      : '../tests/common/browser/reporter.ts',
   testDir       : '../tests/browser',
 

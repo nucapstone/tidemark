@@ -6,9 +6,11 @@ rebuild of a shipped record computes.
 """
 
 from common.cli    import Rebuilding, Step
+from common.midas  import MEASURED
 from pytest        import MonkeyPatch, fixture
 from rich.progress import Progress
 
+from tidemark.analysis.geodesy.motion import MidasTable
 from tidemark.analysis.pipeline.graph import Graph
 from tidemark.site.identity.terminal  import Count
 from tidemark.sources.storage.store   import Store
@@ -66,7 +68,8 @@ def opened(monkeypatch: MonkeyPatch) -> list[Step]:
 def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
     """
     Hands a test the means to pose what a rebuild of a shipped record would
-    compute, without reading a fetched pass or series.
+    compute, without reading a fetched pass, series, or NGL's table, whose
+    velocities a rebuild records as `MEASURED`.
 
     Returns:
         A function pointing `computed` on the record's class at the record
@@ -91,6 +94,11 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
             )
         )
         monkeypatch.setattr(Graph, "executed", property(lambda self: []))
+        monkeypatch.setattr(
+            MidasTable,
+            "measured",
+            lambda self, config, gauges: MEASURED
+        )
 
         return handed
 

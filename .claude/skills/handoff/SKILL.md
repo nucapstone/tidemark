@@ -35,13 +35,13 @@ The file runs to about **250 lines** at most and is written entirely as tables, 
 
 1. The header, naming the session, its session id, the UTC time the file was written, the path of this session's transcript, which `/resume` still opens after the clear, and each worktree's `HEAD`
 2. The next three actions, each beside the command that checks it
-3. Every decision waiting on the user, in the question's own words beside the options it offers
+3. Every decision waiting on the user, in the question's own words beside the options it offers, and every pull request an open row holds, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`
 4. The task list, meaning every open item with its subject, its status, and its description, since a clear empties it
 5. The rest of the open work, meaning the running agents, workflows, and timers and the relays awaiting a reply, each beside the command that checks it
 6. The checked facts the next context need not check again
 7. The risks, each beside what to do once it happens
 
-The `Written` row holds the bare time outside backticks, because the hooks report that cell's text unchanged and a backtick would break the string comparison with the clear time. A pipe character inside a cell is escaped as `\|`, since a bare one ends the cell. The file never holds a secret or a lasting preference, since a lasting preference belongs in the memory bank.
+The `Written` row holds the bare time outside backticks, because the hooks report that cell's text unchanged and a backtick would break the string comparison with the clear time. A pipe character inside a cell is escaped as `\|`, since a bare one ends the cell, and each pull request or issue a row names carries its link, per `.claude/rules/writing-style.md` → Linking Pull Requests and Issues. The file never holds a secret or a lasting preference, since a lasting preference belongs in the memory bank.
 
 ```
 | Header | Value |

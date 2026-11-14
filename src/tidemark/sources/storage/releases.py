@@ -29,6 +29,7 @@ from pydantic           import AwareDatetime, BaseModel, Field, TypeAdapter, Val
 from re                 import escape, fullmatch
 from rich.table         import Table
 from rich.text          import Text
+from shlex              import join, split
 from shutil             import copytree, ignore_patterns
 from subprocess         import run
 from tarfile            import ReadError, TarInfo, open as opened
@@ -195,7 +196,7 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
     One milestone of the project's repository as GitHub's REST API describes
     it, whose title names the release it ships, and of which the open one
     of the lowest version ships next, as `gha:roll` reads it and `tidemark
-    schedule` and `tidemark excerpt` name it.
+    schedule` names it.
     """
 
     description : str | None
@@ -374,6 +375,15 @@ class Pack(StrEnum):
         return f"{self}.json"
 
     @property
+    def pooled(self) -> bool:
+        """
+        Reads whether the tar's files are fetched through a pool of worker
+        processes, as each SWOT tar's are, a fetch `fetch_all` runs alone so
+        two such pools never hold memory at once.
+        """
+        return self.startswith("swot-")
+
+    @property
     def unit(self) -> tuple[str, Unit]:
         """
         Names what one file of the tar holds, as its source beside the unit
@@ -459,6 +469,38 @@ class Pack(StrEnum):
         }[self]
 
         return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
+
+    @classmethod
+    def fetch_all(cls, *, refresh: bool = False) -> list[str]:
+        """
+        Writes the `mise run` commands running every command `fetches`
+        lists, first one running every fetch of a tar `pooled` leaves out
+        at once, as many jobs as commands, joined by mise's `:::`, then each
+        fetch of a `pooled` tar alone, in turn, skipping its dependencies,
+        since the coastline each SWOT fetch cuts to runs in the first.
+
+        Returns:
+            The commands, in the order they run.
+        """
+        alone         = {pack.fetch(refresh=refresh) for pack in cls if pack.pooled}
+        shared, apart = (
+            [[word for word in split(command)[2:] if word != "--"] for command in part]
+            for part in partition(alone.__contains__, cls.fetches(refresh=refresh))
+        )
+
+        return [
+            f"mise run --jobs={len(shared)} {' ::: '.join(map(join, shared))}",
+            *(join(["mise", "run", "--skip-deps", *task]) for task in apart)
+        ]
+
+    @classmethod
+    def fetches(cls, *, refresh: bool = False) -> list[str]:
+        """
+        Lists the command each tar's files are fetched by, as `fetch` writes
+        it under `refresh`, once each in the order of the packs, the one
+        list `gha:attach` and `tidemark update` both run.
+        """
+        return list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in cls))
 
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
@@ -620,6 +662,36 @@ class Pack(StrEnum):
                     )
 
         return written.paths
+
+
+class Rebuild(StrEnum):
+    """
+    Each record of tables the package ships that a check rebuilds from the
+    parts `parts.json` records, named for the task that rebuilds it, which
+    `gha:attach` checks against the store before a release and `tidemark
+    update` rebuilds where its check reads otherwise.
+    """
+
+    SCHEDULE = auto()
+    COMPARE  = auto()
+    MEASURE  = auto()
+
+    @property
+    def check(self) -> str:
+        """
+        Writes the command that compares a rebuild with the shipped tables
+        and exits 1 where they differ, such as `mise run data:compare --
+        --check`.
+        """
+        return f"{self.rebuild} -- --check"
+
+    @property
+    def rebuild(self) -> str:
+        """
+        Writes the command that rebuilds the tables and records the parts
+        they read, such as `mise run data:compare`.
+        """
+        return f"mise run data:{self}"
 
 
 class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

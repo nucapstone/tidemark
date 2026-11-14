@@ -56,6 +56,34 @@ def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
     assert document.drift == []
 
 
+@mark.parametrize(
+    ("kept", "written"),
+    [
+        param(True, "{}\n", id="kept"),
+        param(False, '{"a": 1}\n', id="rendered")
+    ]
+)
+def test_a_document_kept_as_it_stands_neither_drifts_nor_is_rewritten(
+    kept     : bool,
+    tmp_path : Path,
+    written  : str
+):
+    """
+    Asserts a file the task writes whole stays as it stands, and reads as in
+    step, wherever `kept` reads so, and is rendered afresh otherwise.
+    """
+    document = Document.json(
+        kept  = lambda: kept,
+        name  = "pass",
+        page  = tmp_path / "pass.json",
+        value = lambda: {"a": 1}
+    )
+    document.page.write_text("{}\n", encoding="utf-8")
+    document.write()
+
+    assert (document.page.read_text(encoding="utf-8"), document.drift) == (written, [])
+
+
 def test_a_file_missing_its_closing_newline_reads_as_drifted(tmp_path: Path):
     """
     Asserts that a written file lacking only its closing newline counts

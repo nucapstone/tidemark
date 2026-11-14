@@ -4,11 +4,13 @@
 """
 Rewrites each part of a page that a declaration in the repository
 already describes, as the `docs:render` task. `Outputs` in
-`tidemark.site.docs.inventory` lists every file the task renders, and
-the task writes each one that has drifted. Run with `--check`, it writes
-nothing, prints the lines that have drifted, and exits nonzero where any
-file has. The `🦈 Audit` row checks the same files by reading `Outputs` in
-its own process.
+`tidemark.site.docs.inventory` lists every file the task renders, and the
+task writes each one that has drifted. The pass the methods page draws at
+each gauge is drawn out of the samples table under `data/`, and where that
+table holds no sample each pass file stands as the repository tracks it. Run
+with `--check`, it writes nothing, prints the lines that have drifted, and
+exits nonzero where any file has. The `🦈 Audit` row checks the same files
+by reading `Outputs` in its own process.
 """
 
 from cyclopts import App, Parameter

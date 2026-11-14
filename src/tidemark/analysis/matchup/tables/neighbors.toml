@@ -1,21 +1,22 @@
 [[neighbors]]
 station  = "Hohonu_tide_ME_JON"
 neighbor = "NWLON_8411060"
-reason   = "Cutler Farris Wharf, the nearest anchor, 33.5 km off"
+reason   = "Cutler Farris Wharf, the nearest anchor"
 shifted  = 2025-10-20T15:27:00Z
+settled  = 2025-10-20T16:28:00Z
 
 [[neighbors]]
 station  = "Hohonu_tide_Jordans_Pier_ME"
 neighbor = "NWLON_8413320"
-reason   = "Bar Harbor, the nearest anchor, 30.8 km off"
+reason   = "Bar Harbor, the nearest anchor"
 
 [[neighbors]]
 station  = "Hohonu_tide_Stonington_Harbor_ME"
 neighbor = "NWLON_8413320"
-reason   = "Bar Harbor, the nearest anchor, 45.1 km off"
+reason   = "Bar Harbor, the nearest anchor"
 
 [[neighbors]]
 station  = "brown_tide_ME_RLB"
 neighbor = "brown_tide_ME_RPL"
 hourly   = true
-reason   = "Rockland Public Landing, 0.6 km off in the same harbor, which the same vendor operates"
+reason   = "Rockland Public Landing, in the same harbor, which the same vendor operates"
