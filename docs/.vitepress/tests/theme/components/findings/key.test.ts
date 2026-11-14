@@ -37,9 +37,7 @@ const measuring = (): void => {
 describe('a gauge’s detail measured for the filter', () => {
   beforeEach(async () => {
     vi.resetModules()
-    const fresh = await import('../../../../theme/components/findings/key.tsx')
-    capsWidth   = fresh.capsWidth
-    ticksOf     = fresh.ticksOf
+    capsWidth = (await import('../../../../theme/components/findings/key.tsx')).capsWidth
   })
 
   test('measures the detail again once a face loads, holding no width while the faces load', async () => {
@@ -71,15 +69,23 @@ describe('the ticks over the filter', () => {
   })
 
   test.for([
-    { count: 1, on: -1, said: 'Sets 1 figure', ticks: ['false'], wide: 117 },
-    { count: 3, on: 2, said: 'Figure 3 of 3', ticks: ['false', 'false', 'true'], wide: 126 }
+    { count: 1, on: -1, said: 'Sets 1 figure', ticks: [false], wide: 117 },
+    { count: 3, on: 2, said: 'Figure 3 of 3', ticks: [false, false, true], wide: 126 },
+    { count: 100, on: -1, said: 'Sets 100 figures', ticks: Array.from({ length: 100 }, () => false), wide: 153 }
   ])('draws $count ticks, the one at $on filled, its words as wide as the widest it takes', ({ count, on, said, ticks, wide }) => {
     void facing()
     measuring()
     EACH.width = 9
     const row = mount(() => ticksOf(count, on))
-    expect([row.text(), row.findAll('circle').map(tick => tick.attributes('data-on')), row.get('span').attributes('style')])
+    expect([row.text(), row.findAll('circle').map(tick => tick.attributes('data-on') !== undefined), row.get('span').attributes('style')])
       .toStrictEqual([said, ticks, `width: ${wide}px;`])
+  })
+
+  test('fills a tick through the attribute that marks it on, leaving the others clear', () => {
+    void facing()
+    const tick = mount(() => ticksOf(1, 0)).get('circle')
+    expect([tick.classes('fill-transparent'), tick.classes('data-on:fill-link'), tick.classes('fill-link')])
+      .toStrictEqual([true, true, false])
   })
 })
 
@@ -100,25 +106,73 @@ async function marked(station: string, x = 120): Promise<DOMWrapper<Element>> {
 const litIn = (widget: DOMWrapper<HTMLElement>): string =>
   widget.get<HTMLElement>('[data-filter=key] > span > span:last-child').element.style.getPropertyValue('--tm-water')
 
+/**
+ * Mounts the page filter, its key's glyph boxed at the window's lower right,
+ * and presses a gauge other than the one the page opens on, each flight
+ * finishing as `finished` settles.
+ *
+ * Returns:
+ *   The frames and the timing the dot flew by, the gauge pressed, and the
+ *   page.
+ */
+async function launched(finished: Promise<void>): Promise<{
+  frames  : Keyframe[]
+  station : string
+  timing  : KeyframeAnimationOptions
+  widget  : DOMWrapper<HTMLElement>
+}> {
+  const flown  = vi.spyOn(Element.prototype, 'animate').mockImplementation(() =>
+    ({ cancel: noop, finished }) as unknown as Animation)
+  const widget = await mounted()
+  const other  = gauges.TRACED.find(one => one.station !== found.OPENS_AT)!
+  vi.spyOn(widget.get('[data-filter=key] svg').element, 'getBoundingClientRect')
+    .mockReturnValue(DOMRect.fromRect({ height: 20, width: 20, x: 900, y: 700 }))
+  await (await marked(other.station)).trigger('click')
+  await flushPromises()
+  const [frames, timing] = flown.mock.calls[0]! as [Keyframe[], KeyframeAnimationOptions]
+  return { frames, station: other.station, timing, widget }
+}
+
+describe('the page filter flight path', () => {
+  test('bends the dot up from the pressed gauge and lands it shrunk on the middle of the key', async () => {
+    const { frames } = await launched(Promise.withResolvers<void>().promise)
+    expect(frames.map(frame => frame.transform)).toMatchInlineSnapshot(`
+      [
+        "translate(125px, 405px) scale(1)",
+        "translate(173.75px, 392.109375px) scale(0.975)",
+        "translate(222.5px, 383.4375px) scale(0.95)",
+        "translate(271.25px, 378.984375px) scale(0.925)",
+        "translate(320px, 378.75px) scale(0.9)",
+        "translate(368.75px, 382.734375px) scale(0.875)",
+        "translate(417.5px, 390.9375px) scale(0.85)",
+        "translate(466.25px, 403.359375px) scale(0.825)",
+        "translate(515px, 420px) scale(0.8)",
+        "translate(563.75px, 440.859375px) scale(0.775)",
+        "translate(612.5px, 465.9375px) scale(0.75)",
+        "translate(661.25px, 495.234375px) scale(0.725)",
+        "translate(710px, 528.75px) scale(0.7)",
+        "translate(758.75px, 566.484375px) scale(0.675)",
+        "translate(807.5px, 608.4375px) scale(0.6499999999999999)",
+        "translate(856.25px, 654.609375px) scale(0.625)",
+        "translate(905px, 705px) scale(0.6)",
+      ]
+    `)
+  })
+})
+
 describe('the page filter flight', () => {
   test.override({ frame: 'clocked' })
 
   test('sends a dot from a pressed gauge into the key, which lights as it lands and goes out a pulse later', async () => {
-    const landing = Promise.withResolvers<void>()
-    const flown   = vi.spyOn(Element.prototype, 'animate').mockImplementation(() =>
-      ({ cancel: noop, finished: landing.promise }) as unknown as Animation)
-    const widget = await mounted()
-    const other  = gauges.TRACED.find(one => one.station !== found.OPENS_AT)!
-    await (await marked(other.station)).trigger('click')
-    await flushPromises()
-    const [frames, timing] = flown.mock.calls[0]! as [Keyframe[], KeyframeAnimationOptions]
+    const landing                             = Promise.withResolvers<void>()
+    const { frames, station, timing, widget } = await launched(landing.promise)
     const flying = litIn(widget)
     landing.resolve()
     await flushPromises()
     const landed = litIn(widget)
     await after(DURATIONS.pulse)
-    expect([STATION.value, frames[0]!.transform, frames.at(-1)!.opacity, timing.duration, flying, landed, litIn(widget)])
-      .toStrictEqual([other.station, 'translate(125px, 405px) scale(1)', 0, DURATIONS.travel, '0', '1', '0'])
+    expect([STATION.value, frames.at(-1)!.opacity, timing.duration, flying, landed, litIn(widget)])
+      .toStrictEqual([station, 0, DURATIONS.travel, '0', '1', '0'])
   })
 
   test('stops a dot still flying when a second press sends another', async () => {

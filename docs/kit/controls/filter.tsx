@@ -80,9 +80,10 @@ const cross = (): VNode => (
 )
 
 /**
- * Draws the filter's own word, which fills with the link's water while `lit`.
+ * Draws the filter's own word, which fills with the link's water while `lit`,
+ * after the link's pause where it `waits` on a pointer or the focus.
  */
-const wordOf = (lit: boolean): VNode => (
+const wordOf = (lit: boolean, waits: boolean): VNode => (
   <span
     aria-hidden='true'
     class={PARTS().word()}
@@ -90,7 +91,7 @@ const wordOf = (lit: boolean): VNode => (
       '--tm-water'      : lit ? '1' : '0',
       'borderColor'     : lit ? 'var(--tm-link)' : 'transparent',
       'color'           : lit ? 'var(--tm-page)' : 'var(--tm-link)',
-      'transitionDelay' : lit ? 'var(--tm-pause-link)' : '0ms'
+      'transitionDelay' : waits ? 'var(--tm-pause-link)' : '0ms'
     }}
   >
     {sliders()}Filter
@@ -184,7 +185,7 @@ function triggerOf(props: Props, { api, hot }: Held, glyph?: Slot): VNode {
           <span class='truncate caps leading-16 text-quiet tabular-nums'>{props.detail}</span>
         </span>
         {' '}
-        {wordOf(hot.value || props.lit)}
+        {wordOf(hot.value || props.lit, hot.value)}
       </span>
     </button>
   )
@@ -254,7 +255,7 @@ function cardOf(props: Props, { api, card, drawn, ended, open }: Held, body?: Sl
  *   detail : The line under the title, in small capitals.
  *   label  : What the trigger is read out as after its title and detail.
  *   lit    : Whether the filter's own word fills as a pointer resting on it
- *     fills it.
+ *     fills it, though at once, without the link's pause.
  *   marks  : Each mark the figure draws, in the order the key stacks them.
  *   narrow : Whether the card opens as a sheet across the window's foot.
  *   pad    : The card's padding, in pixels.

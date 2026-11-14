@@ -4,11 +4,11 @@ import { greatest }                         from 'd3-array'
 import { describe, expect, vi }             from 'vitest'
 import { nextTick }                         from 'vue'
 
-import * as gauges                      from '../../../../lib/shared/findings/gauges.ts'
-import * as found                       from '../../../../lib/shared/findings/traces.ts'
-import { PageFilter }                   from '../../../../theme/components/findings/filter.tsx'
-import { PASS, STATION }                from '../../../../theme/components/findings/page.ts'
-import { mounted, test }                from '../../../common/findings/page.ts'
+import * as gauges                              from '../../../../lib/shared/findings/gauges.ts'
+import * as found                               from '../../../../lib/shared/findings/traces.ts'
+import { PageFilter }                           from '../../../../theme/components/findings/filter.tsx'
+import { PASS, STATION }                        from '../../../../theme/components/findings/page.ts'
+import { mounted, test }                        from '../../../common/findings/page.ts'
 import { FRAME, after, asking, facing, observing } from '../../../common/harness/mounting.ts'
 
 /**
@@ -16,7 +16,6 @@ import { FRAME, after, asking, facing, observing } from '../../../common/harness
  * page.
  */
 type Page = DOMWrapper<HTMLElement>
-
 
 /**
  * Reads whether the filter's card stands open.
@@ -237,8 +236,8 @@ function placed(name: string): HTMLElement {
 /**
  * Reads, for each tick over the key, whether it stands filled.
  */
-const ticksIn = (widget: Page): string[] =>
-  widget.findAll('[data-filter=ticks] circle').map(tick => tick.attributes('data-on')!)
+const ticksIn = (widget: Page): boolean[] =>
+  widget.findAll('[data-filter=ticks] circle').map(tick => tick.attributes('data-on') !== undefined)
 
 describe('the page filter ticks', () => {
   test('counts the figures the pick drives as each arrives or leaves, once each with the drawing inside it, leaving the others out', async () => {
@@ -251,7 +250,7 @@ describe('the page filter ticks', () => {
     const [arrived, said] = [ticksIn(widget), widget.get('[data-filter=ticks]').text()]
     traced.remove()
     await flushPromises()
-    expect([before, arrived, said, ticksIn(widget)]).toStrictEqual([['false'], ['false', 'false'], 'Sets 2 figures', ['false']])
+    expect([before, arrived, said, ticksIn(widget)]).toStrictEqual([[false], [false, false], 'Sets 2 figures', [false]])
   })
 
   test('draws no ticks on a page whose figures the pick drives none of', async () => {
@@ -261,9 +260,9 @@ describe('the page filter ticks', () => {
   })
 
   test.for([
-    { heights: [0, 300, 120], on: ['false', 'true', 'false'], said: 'Figure 2 of 3' },
-    { heights: [200, 0, 0], on: ['true', 'false', 'false'], said: 'Figure 1 of 3' },
-    { heights: [0, 0, 0], on: ['false', 'false', 'false'], said: 'Sets 3 figures' }
+    { heights: [0, 300, 120], on: [false, true, false], said: 'Figure 2 of 3' },
+    { heights: [200, 0, 0], on: [true, false, false], said: 'Figure 1 of 3' },
+    { heights: [0, 0, 0], on: [false, false, false], said: 'Sets 3 figures' }
   ])('fills the tick of the figure the window shows most of, for $heights px shown', async ({ heights, on, said }) => {
     const view    = observing()
     const figures = ['traced', 'telescope', 'crossing'].map(placed)

@@ -140,4 +140,28 @@ describe('the key beside a filter', () => {
     await key.trigger('pointerleave')
     expect([lit, water()]).toStrictEqual(['1', '0'])
   })
+
+  test.for([
+    { corner: true, drawn: true },
+    { corner: false, drawn: false }
+  ])('draws what the over slot holds only in the window’s corner, where corner is $corner', async ({ corner, drawn }) => {
+    void facing()
+    mount(() => h(Filter, { corner, detail: 'Pass 7', label: 'Filter', title: 'Bath', width: 320 }, {
+      over: () => h('i', { class: 'tm-over' })
+    }), { attachTo: document.body })
+    await nextTick()
+    expect(document.body.querySelector('.tm-over') !== null).toBe(drawn)
+  })
+
+  test('fills the filter’s word at once while lit, and after the link’s pause under a pointer', async () => {
+    void facing()
+    const lit  = ref(true)
+    const key  = mount(() => h(Filter, { detail: 'Pass 7', label: 'Filter', lit: lit.value, title: 'Bath', width: 320 }))
+      .get('[data-filter=key]')
+    const word = (): CSSStyleDeclaration => key.get<HTMLElement>('[aria-hidden=true]:last-child').element.style
+    const [water, pause] = [word().getPropertyValue('--tm-water'), word().transitionDelay]
+    lit.value = false
+    await key.trigger('pointerenter')
+    expect([water, pause, word().transitionDelay]).toStrictEqual(['1', '0ms', 'var(--tm-pause-link)'])
+  })
 })

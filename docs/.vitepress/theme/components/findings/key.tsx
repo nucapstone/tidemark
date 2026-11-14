@@ -1,7 +1,24 @@
-import { DURATIONS, EASED, type Point, lerp, range }                                                                         from '@tidemark/kit/drawing'
-import { useMotion }                                                                                                  from '@tidemark/kit/motion'
-import { defaultDocument, noop, useIntersectionObserver, useMounted, useMutationObserver, useTimeoutFn }              from '@vueuse/core'
-import { type ComputedRef, type Ref, type VNode, Teleport, computed, onMounted, ref, shallowRef, watch }              from 'vue'
+import { DURATIONS, EASED, type Point, lerp, range } from '@tidemark/kit/drawing'
+import { useMotion }                                  from '@tidemark/kit/motion'
+import {
+  defaultDocument,
+  noop,
+  useIntersectionObserver,
+  useMounted,
+  useMutationObserver,
+  useTimeoutFn
+} from '@vueuse/core'
+import {
+  type ComputedRef,
+  type Ref,
+  type VNode,
+  Teleport,
+  computed,
+  onMounted,
+  ref,
+  shallowRef,
+  watch
+} from 'vue'
 
 import { FOLLOWING, type Family, LAUNCH } from './page.ts'
 import { portGlyph }                      from './port.tsx'
@@ -140,8 +157,8 @@ export function ticksOf(count: number, on: number): VNode {
       <span class='caps text-right text-quiet tabular-nums' style={room ? { width: `${room}px` } : undefined}>{said}</span>
       <svg class='shrink-0' height='10' viewBox={`0 0 ${wide} 10`} width={wide}>
         {Array.from({ length: count }, (_, at) => (
-          <circle class={['stroke-link stroke-1.5 duration-settle ease-glide motion-safe:transition-colors', at === on ? 'fill-link' : 'fill-transparent']}
-            cx={15 * at + 5} cy='5' data-on={String(at === on)} r='4' />
+          <circle class='fill-transparent stroke-link stroke-1.5 duration-settle ease-glide data-on:fill-link motion-safe:transition-colors'
+            cx={15 * at + 5} cy='5' data-on={at === on || undefined} r='4' />
         ))}
       </svg>
     </div>
@@ -157,6 +174,11 @@ const DOT = 10
  * How far above the higher of its two ends the dot's curve bends, in pixels.
  */
 const LIFT = 120
+/**
+ * The shares of its flight at which the dot's place on its curve is worked
+ * out, every sixteenth, so its path between them runs close to the curve.
+ */
+const SHARES = range(0, 1, 1 / 16)
 /**
  * Where a dot `DOT` px across flying along the curve from `from` past `bend`
  * to `to` stands at the share `u` of its flight, its middle on the curve,
@@ -192,7 +214,7 @@ export function useFlight(key: () => Element | null | undefined): { drawn: () =>
     if (paused.value || !dot.value) { land(); return }
     const to: Point   = [box.left + box.width / 2, box.top + box.height / 2]
     const bend: Point = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - LIFT]
-    flying = dot.value.animate([0, 0.25, 0.5, 0.75, 1].map(u => flownAt(u, from, bend, to)), { duration: DURATIONS.travel, easing: EASED })
+    flying = dot.value.animate(SHARES.map(u => flownAt(u, from, bend, to)), { duration: DURATIONS.travel, easing: EASED })
     flying.finished.then(land, noop)
   })
   const drawn = (): VNode | null => mounted.value
