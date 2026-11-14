@@ -37,13 +37,13 @@ export const footOf = (name: string, value: string): VNode => (
 
 /**
  * What a mark a reader presses takes, read out as `label` and `pressed`, so a
- * press or Enter or the space bar runs `act`.
+ * press or Enter or the space bar runs `act` on the event that pressed it.
  */
-export const pressing = (pressed: boolean, label: string, act: () => void): Record<string, unknown> => ({
+export const pressing = (pressed: boolean, label: string, act: (event: Event) => void): Record<string, unknown> => ({
   'aria-label'   : label,
   'aria-pressed' : pressed,
   'onClick'      : act,
-  'onKeydown'    : (event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); act() } },
+  'onKeydown'    : (event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); act(event) } },
   'role'         : 'button',
   'tabindex'     : 0
 })

@@ -1,9 +1,11 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { type Point }                                from '@tidemark/kit/drawing'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
-import * as gauges   from '../../../lib/shared/findings/gauges.ts'
-import * as found    from '../../../lib/shared/findings/traces.ts'
-import { pressing }  from '../../shared/cards.tsx'
-import { useColumn } from '../../shared/drawn.tsx'
+import * as gauges      from '../../../lib/shared/findings/gauges.ts'
+import * as found       from '../../../lib/shared/findings/traces.ts'
+import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
+import { pressing }     from '../../shared/cards.tsx'
+import { useColumn }    from '../../shared/drawn.tsx'
 
 /**
  * The gauge every Findings figure shows, held once for the site, so the
@@ -41,13 +43,30 @@ export function home(): void {
 }
 
 /**
+ * The middle of the last mark a reader pressed in a Findings figure, in the
+ * window's pixels, which the page's filter reads to send a dot from it into
+ * its key.
+ */
+export const LAUNCH = shallowRef<Point | null>(null)
+
+/**
+ * The figures on any Findings page that follow the page's pick, by the
+ * opening each is placed as, which the page's filter counts.
+ */
+export const FOLLOWING: readonly Opening[] = ['traced', 'telescope', 'crossing', 'spread-rings', 'pass-lanes', 'jumps']
+
+/**
  * What a mark naming the gauge `station` takes in any Findings figure, read
  * out as `label`, pressed while the gauge stands picked, and carrying the
  * gauge's key, so a press or Enter or the space bar picks the gauge for
- * every figure.
+ * every figure and sets `LAUNCH` at the mark's middle.
  */
 export const pickOf = (station: string, label: string): Record<string, unknown> => ({
-  ...pressing(STATION.value === station, label, () => { STATION.value = station }),
+  ...pressing(STATION.value === station, label, (event: Event) => {
+    const box     = (event.currentTarget as Element).getBoundingClientRect()
+    LAUNCH.value  = [box.left + box.width / 2, box.top + box.height / 2]
+    STATION.value = station
+  }),
   'data-station': station
 })
 

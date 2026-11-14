@@ -1,14 +1,14 @@
-import { WORDS }                                          from '@tidemark/kit/chrome'
-import { Filter }                                         from '@tidemark/kit/controls'
-import { type PropType, type VNode, computed, defineComponent } from 'vue'
+import { WORDS }                                                     from '@tidemark/kit/chrome'
+import { Filter }                                                    from '@tidemark/kit/controls'
+import { type PropType, type VNode, computed, defineComponent, ref } from 'vue'
 
-import * as gauges                                     from '../../../lib/shared/findings/gauges.ts'
-import * as found                                      from '../../../lib/shared/findings/traces.ts'
-import { mapOf, resetOf, useCard }                     from './card.tsx'
-import { capsWidth, usePort }                          from './key.tsx'
-import { CompactMonth, passWord }                      from './month.tsx'
-import { HOMED, STATION, home, useAddress, useFamily } from './page.ts'
-import { type Roster, TRACING, gaugeMark }             from './plate.tsx'
+import * as gauges                                            from '../../../lib/shared/findings/gauges.ts'
+import * as found                                             from '../../../lib/shared/findings/traces.ts'
+import { mapOf, resetOf, useCard }                            from './card.tsx'
+import { capsWidth, ticksOf, useFlight, usePort, useReading } from './key.tsx'
+import { CompactMonth, passWord }                             from './month.tsx'
+import { HOMED, STATION, home, useAddress, useFamily }        from './page.ts'
+import { type Roster, TRACING, gaugeMark }                    from './plate.tsx'
 
 /**
  * Whether the gauge `station` pairs on a pass.
@@ -43,21 +43,24 @@ export const PageFilter = defineComponent({
 
   setup(props, { slots }) {
     useAddress(props.roster.gauges.map(one => one.station))
-    const family = useFamily()
-    const card   = useCard()
-    const port   = usePort(family, card.narrow)
-    const aside  = { $stable: true, aside: () => passWord(family) }
-    const gauge  = computed(() => props.roster.gauges.find(one => one.station === STATION.value))
-    const paired = computed(() => pairs(STATION.value))
-    const room   = computed(() => Math.max(...props.roster.gauges.map(one => capsWidth(detailOf(one.station, found.OPENS)))))
+    const family  = useFamily()
+    const card    = useCard()
+    const port    = usePort(family, card.narrow)
+    const aside   = { $stable: true, aside: () => passWord(family) }
+    const gauge   = computed(() => props.roster.gauges.find(one => one.station === STATION.value))
+    const paired  = computed(() => pairs(STATION.value))
+    const room    = computed(() => Math.max(...props.roster.gauges.map(one => capsWidth(detailOf(one.station, found.OPENS)))))
+    const root    = ref<HTMLElement>()
+    const reading = useReading()
+    const flight  = useFlight(() => root.value?.querySelector('[data-filter="key"] svg'))
     return (): VNode => {
       const [name, trace] = [gauge.value?.name ?? family.shown.value.name, family.trace.value]
       return (
-        <div class='contents'>
+        <div class='contents' ref={root}>
           {slots.default?.()}
           <Filter corner detail={detailOf(STATION.value, trace)}
             label={`Filter: change the gauge or pass, now ${paired.value ? found.passNamed(trace) : name}`}
-            narrow={card.narrow.value} pad={card.pad.value} room={room.value} title={name}
+            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} room={room.value} title={name}
             width={card.inner.value}>
             {{
               default: () => (
@@ -79,9 +82,11 @@ export const PageFilter = defineComponent({
                   <svg aria-hidden='true' class='ml-8 shrink-0' height='20' viewBox='-10 -10 20 20' width='20'>
                     {gaugeMark(gauge.value?.anchor ?? false, 6)}
                   </svg>
-                )
+                ),
+              over: reading.count.value > 0 ? () => ticksOf(reading.count.value, reading.on.value) : undefined
             }}
           </Filter>
+          {flight.drawn()}
         </div>
       )
     }

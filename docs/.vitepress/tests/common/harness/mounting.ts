@@ -221,24 +221,32 @@ export function measuring(step = 10): void {
 }
 
 /**
- * Holds every observer a component asks to be told whether an element is on
- * the screen, and hands back what tells each of them the element has come onto
- * it or gone off it, once the page has set its observers up, and waits for the
- * page to answer, since happy-dom tells no observer anything.
+ * Holds every observer a component asks to be told how much of an element is
+ * on the screen, and hands back what tells each of them `entries`, once the
+ * page has set its observers up, and waits for the page to answer, since
+ * happy-dom tells no observer anything.
  */
-export function seeing(): (shown: boolean) => Promise<void> {
+export function observing(): (entries: readonly Partial<IntersectionObserverEntry>[]) => Promise<void> {
   const watching: IntersectionObserverCallback[] = []
   vi.stubGlobal('IntersectionObserver', class {
     constructor(told: IntersectionObserverCallback) { watching.push(told) }
     disconnect(): void {}
     observe(): void {}
   })
-  return async shown => {
+  return async entries => {
     await nextTick()
-    const entries = [{ isIntersecting: shown, time: 0 }] as unknown as IntersectionObserverEntry[]
-    for (const told of watching) told(entries, {} as IntersectionObserver)
+    for (const told of watching) told(entries as IntersectionObserverEntry[], {} as IntersectionObserver)
     await nextTick()
   }
+}
+
+/**
+ * Tells every observer a component sets up whether an element has come onto
+ * the screen or gone off it, as `observing` does.
+ */
+export function seeing(): (shown: boolean) => Promise<void> {
+  const tell = observing()
+  return shown => tell([{ isIntersecting: shown, time: 0 }])
 }
 
 /**

@@ -24,6 +24,7 @@ const PARTS = tv({
     foot     : 'flex items-center border-t border-rule',
     head     : 'flex min-w-0 items-center justify-between gap-12',
     named    : 'grid min-w-0 gap-2',
+    over     : 'pointer-events-none absolute right-0 bottom-full mb-8',
     rows     : 'flex min-w-0 items-center gap-10 p-4 pr-8',
     title    : 'm-0 border-0 p-0 font-title text-21 leading-28 text-ink',
     top      : 'flex items-center justify-between gap-8 border-b border-rule',
@@ -120,6 +121,7 @@ const PROPS = {
   corner : { default: false, type: Boolean },
   detail : { required: true, type: String },
   label  : { required: true, type: String },
+  lit    : { default: false, type: Boolean },
   marks  : { default: () => [], type: Array as PropType<readonly Named[]> },
   narrow : { default: false, type: Boolean },
   pad    : { default: 16, type: Number },
@@ -158,7 +160,8 @@ type Held = ReturnType<typeof useHeld>
 
 /**
  * Draws the filter's trigger, its `glyph` beside its title over its detail
- * and its own word, lit while a pointer or the focus rests on it.
+ * and its own word, lit while a pointer or the focus rests on it or while
+ * the filter is `lit`.
  */
 function triggerOf(props: Props, { api, hot }: Held, glyph?: Slot): VNode {
   const rest = (on: boolean) => (): void => { hot.value = on }
@@ -181,7 +184,7 @@ function triggerOf(props: Props, { api, hot }: Held, glyph?: Slot): VNode {
           <span class='truncate caps leading-16 text-quiet tabular-nums'>{props.detail}</span>
         </span>
         {' '}
-        {wordOf(hot.value)}
+        {wordOf(hot.value || props.lit)}
       </span>
     </button>
   )
@@ -242,13 +245,16 @@ function cardOf(props: Props, { api, card, drawn, ended, open }: Held, body?: Sl
  * trigger. The card holds whatever the default slot lays out, which it
  * draws only while it stands open or moves, over the `foot` slot. The key
  * hangs from the head's end over the corner of the drawing beneath it. A
- * filter in the window's corner fades down out of the way while its card
- * stands open.
+ * filter in the window's corner stands under whatever the `over` slot draws,
+ * which takes no room and no press, and fades down out of the way with it
+ * while its card stands open.
  *
  * Args:
  *   corner : Whether the trigger stands fixed at the window's corner.
  *   detail : The line under the title, in small capitals.
  *   label  : What the trigger is read out as after its title and detail.
+ *   lit    : Whether the filter's own word fills as a pointer resting on it
+ *     fills it.
  *   marks  : Each mark the figure draws, in the order the key stacks them.
  *   narrow : Whether the card opens as a sheet across the window's foot.
  *   pad    : The card's padding, in pixels.
@@ -268,6 +274,7 @@ export const Filter = defineComponent({
     return (): VNode => (
       <div class={PARTS({ corner: props.corner }).head()} data-filter='head' inert={props.corner && held.open.value}
         style={props.corner ? cornered(held.open.value) : undefined}>
+        {props.corner && slots.over ? <div class={PARTS().over()}>{slots.over()}</div> : null}
         {triggerOf(props, held, slots.glyph)}
         {props.marks.length > 0 ? markKey('top-full right-6 mt-8', props.marks) : null}
         {mounted.value ? <Teleport to='body'>{cardOf(props, held, slots.default, slots.foot)}</Teleport> : null}
