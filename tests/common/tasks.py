@@ -26,6 +26,7 @@ scratch repository gives `git`, and `Repository`, the scratch repository the
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses     import dataclass
 from json            import dumps, loads
+from os              import utime
 from pathlib         import Path
 from shlex           import join
 from subprocess      import check_output
@@ -94,6 +95,31 @@ class Repository:
             What `git` prints, stripped.
         """
         return check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def rewritten(self, files: Mapping[str, str]):
+        """
+        Writes `files` over tracked files of the same size, as an edit made
+        in the second git last wrote the index. Git checks an entry whose
+        stat matches against the file's content only while the index file is
+        no newer than the entry.
+
+        Sets `core.checkStat` to `minimal` and `core.trustCtime` to `false`,
+        leaving the whole second of each file's modification time and its
+        size as the only fields git compares. Each file takes a time early
+        in 2001 before `git update-index --refresh` caches it and again
+        after the edit, and the index file then takes the same time. That
+        time is older than any index the test writes.
+        """
+        cached = (10**9, 10**9)
+        self.git("config", "core.checkStat", "minimal")
+        self.git("config", "core.trustCtime", "false")
+        paths = [self.root / name for name in files]
+        for path in paths:
+            utime(path, cached)
+        self.git("update-index", "--refresh")
+        self.written(files)
+        for path in [*paths, self.root / ".git/index"]:
+            utime(path, cached)
 
     def written(self, files: Mapping[str, str | None]):
         """
