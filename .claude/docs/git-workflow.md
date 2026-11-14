@@ -266,7 +266,7 @@ The sweep keeps an entry changed in the last 90 minutes, and one a spec under th
 |---|---|
 | A session's own scratch under `/tmp/tidemark-<issue>-*`, whether a directory holding a study clone or a staged corpus, or a PR body draft | Renamed to end in `.junk` once its work is done, and otherwise left for the sweep once three days pass with nothing in it changed |
 | A stray file a session left in a worktree | Moves into a fresh scratch directory with `mv` |
-| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it, and staging waits for the user's approval |
+| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it ahead of the commit plan `/commit` presents |
 | A measurement arm | Nothing is left to clear, because an arm runs in the issue's worktree against the dependencies already installed there, whereas a fresh clone would need a second full install of `node_modules` and `.venv` |
 | A worktree's `.venv/`, `.cache/`, `docs/node_modules/`, and `docs/.vitepress/dist/` | With the worktree, through `/cleanup` once its PR merges |
 
