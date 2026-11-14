@@ -1,7 +1,7 @@
 """
 Holds `Shipped`, the files the package holds at one commit of a checkout,
-which `Origins.tagged` and `Replay.trim` read a tag's own files through,
-wherever that tag keeps them.
+which `Packs.at` and `Replay.trim` read a commit's own files through,
+wherever that commit keeps them.
 """
 
 from functools  import cached_property

@@ -1,6 +1,7 @@
 """
 Pins the `tidemark pack` command, covering the tar it writes for each
-source, the files each holds beneath the credits of its source, the ledger
+source, the files each holds, the notice setting how each was cut under
+its name, the record pinning every file beside `parts.json`, the ledger
 it closes on, the tars and pieces of an earlier pack it clears, the pieces
 a tar too large for one release file is written across, and each record
 holding no file that it refuses before writing any tar, beside the record of
@@ -14,7 +15,7 @@ from collections.abc    import Callable
 from common.cli         import CliRun, invoke
 from common.coast       import coasted
 from common.granules    import level3
-from common.releases    import CREDIT, Releasing, tarred
+from common.releases    import Releasing, tarred
 from common.series      import saved, saved_levels, whole_month
 from common.services    import Answering, erddap_readings, taped
 from concurrent.futures import ThreadPoolExecutor
@@ -36,9 +37,10 @@ from tidemark.site.citations.schemas   import Bibliography
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.responses import Responses
-from tidemark.sources.storage.releases import Credit, Pack, Packed, Release
+from tidemark.sources.storage.releases import Pack, Packed, Packs, Release
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Subset
 from tidemark.tooling.cli.pack         import holders
@@ -49,7 +51,7 @@ The one address `filled` records an answer for.
 """
 
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
-# data root, beneath the `CREDITS.md` each opens on.
+# data root.
 PACKED = {
     "catalog.tar.zst": sorted(
         [
@@ -98,7 +100,8 @@ def filled(
     catalog     : Catalog,
     clone       : Store,
     landing     : Store,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    pins        : Path
 ) -> Store:
     """
     Fills the data root with one recorded answer of the station catalog,
@@ -168,8 +171,7 @@ def filled(
 def altered(pack: Pack, store: Store, **fields: object):
     """
     Rewrites the record of what the tar of `pack` was packed from with
-    `fields` in place of its own, as a pack by other code or another zstd
-    writes it.
+    `fields` in place of its own.
     """
     path = store.packs / pack.packed
     path.write_text(dumps(loads(path.read_text(encoding="utf-8")) | fields))
@@ -247,7 +249,7 @@ def stamps(store: Store) -> dict[str, tuple[int, int]]:
 
 @mark.parametrize(
     "largest",
-    [param(Release.largest, id="whole"), param(63, id="in pieces")]
+    [param(Release.largest, id="whole"), param(64, id="in pieces")]
 )
 def test_a_second_pack_keeps_every_tar_as_it_stands(
     filled      : Store,
@@ -281,70 +283,23 @@ def test_a_pack_carries_each_level_3_part_with_what_the_pipeline_adds(filled: St
 
 
 @mark.parametrize("pack", Pack)
-def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
-    catalog    : Catalog,
-    filled     : Store,
-    pack       : Pack,
-    references : Bibliography
+def test_the_notice_sets_the_cut_every_holder_of_a_tar_s_files_declares(
+    catalog : Catalog,
+    filled  : Store,
+    pack    : Pack
 ):
     """
     Asserts that each tar is the one some record holding a source's files
     names, so `tidemark pack` writes every tar a release carries, and
-    that it opens on a `CREDITS.md` holding the credits every such record
-    declares alike.
+    that the notice sets how the fetch cut its files, as every such record
+    declares alike, under the tar's name.
     """
     (credit,) = {holder.credit for holder in holders(catalog)[pack]}
     invoke("pack")
 
-    with opened(filled.packs / pack.asset, "r:zst") as tar:
-        assert (
-            tar.extractfile(Credit.path)
-               .read()
-               .decode()
-        ) == credit.text(pack.asset, references, Licensing.shipped())
-
-
-@mark.parametrize(
-    ("pack", "names"),
-    [
-        param(
-            Pack.CATALOG,
-            (
-                "NOAA CO-OPS, USGS Water Data API, NERACOOS ERDDAP, NGS Data Explorer, "
-                "VDatum"
-            ),
-            id = "catalog"
-        ),
-        param(Pack.COAST, "OpenStreetMap coastline", id="coast"),
-        param(Pack.COOPS, "NOAA CO-OPS", id="coops"),
-        param(Pack.ERDDAP, "NERACOOS ERDDAP", id="erddap"),
-        param(Pack.GEOID, "GEOID18 at PROJ's CDN", id="geoid"),
-        param(Pack.GNSS, "Nevada Geodetic Laboratory", id="gnss"),
-        param(Pack.SWOT_EXPERT, "SWOT Level 2 at PO.DAAC", id="swot-expert"),
-        param(
-            Pack.SWOT_L3_UNSMOOTHED,
-            "SWOT Level 3 at AVISO, OpenStreetMap coastline",
-            id = "swot-l3-unsmoothed"
-        ),
-        param(Pack.SWOT_UNSMOOTHED, "SWOT Level 2 at PO.DAAC", id="swot-unsmoothed"),
-        param(Pack.USGS, "USGS Water Data API", id="usgs")
-    ]
-)
-def test_each_tar_s_heading_names_the_sources_the_declaration_lists_it_under(
-    catalog    : Catalog,
-    names      : str,
-    pack       : Pack,
-    references : Bibliography
-):
-    """
-    Asserts that the credits every record holding a tar's files declares
-    open on one heading naming each source `docs/licenses.toml` lists the
-    tar under.
-    """
-    (credit,) = {holder.credit for holder in holders(catalog)[pack]}
-    text      = credit.text(pack.asset, references, Licensing.shipped())
-
-    assert text.splitlines()[0] == f"# Credits for {names}"
+    assert f"## {pack.asset}\n\n{credit.cut}\n" in (
+        filled.packs / Release.notice
+    ).read_text(encoding="utf-8")
 
 
 def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
@@ -362,6 +317,25 @@ def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_the
         {pack.asset for pack in Pack},
         sorted([*PACKED, *(pack.packed for pack in Pack), Release.notice])
     )
+
+
+def test_a_pack_pins_every_file_it_leaves_and_keeps_each_in_the_cache(
+    filled : Store,
+    pins   : Path
+):
+    """
+    Asserts that a pack pins each tar, each piece, and the notice it leaves
+    in `data/packs/` in `packs.json` beside the digest of `parts.json`, as
+    `Packs.pinned` reads them, and keeps each pinned file in the cache, so a
+    check of the pins passes.
+    """
+    assert invoke("pack").code == 0
+
+    pinned = Packs.shipped()
+
+    assert pinned == Packs.pinned(filled.packs, Origins.destination())
+    assert pinned.missing(pinned.assets) == []
+    assert invoke("pack", "--check").code == 0
 
 
 def test_a_pack_refuses_a_kept_tar_holding_a_part_as_the_fetch_cut_it(
@@ -463,24 +437,15 @@ def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
 
 
-def test_each_tar_is_recorded_beside_what_it_was_packed_from(
-    filled     : Store,
-    references : Bibliography
-):
+def test_each_tar_is_recorded_beside_what_it_was_packed_from(filled: Store):
     """
     Asserts that each tar is written beside the record of what it was packed
     from, the fingerprint of each record whose files it holds under the
-    record's directory below `data/`, the text of the credits it opens on,
-    the digest of the module writing it, and the zstd version.
+    record's directory below `data/`.
     """
     invoke("pack")
     assert {each: Packed.recorded(filled.packs, each) for each in Pack} == {
         each: Packed(
-            credits = records[0].credit.text(
-                each.asset,
-                references,
-                Licensing.shipped()
-            ),
             fingerprints = {
                 str(record.directory.relative_to(filled.root)): record.fingerprint
                 for record in records
@@ -654,9 +619,16 @@ def test_pack_writes_every_source_s_notice_beside_the_tars(
 ):
     """
     Asserts that `tidemark pack` writes `Release.notice` beside the tars
-    from the declaration, and that a second pack keeps it in place.
+    from the declaration and the cut of each tar, and that a second pack
+    keeps it in place.
     """
-    written = Licensing.shipped().notice(references)
+    written = Licensing.shipped().notice(
+        references,
+        {
+            each.asset: records[0].credit.cut
+            for each, records in holders(Catalog.shipped()).items()
+        }
+    )
     invoke("pack")
     assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
 
@@ -666,19 +638,17 @@ def test_pack_writes_every_source_s_notice_beside_the_tars(
 
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
     """
-    Asserts that every source takes one tar in `data/packs/`, holding
-    `CREDITS.md` and then each file its fetch keeps under its path below
-    `data/`, never a SWOT samples file, and that the command closes on
-    `data/packs/` over a ledger row for each tar naming how many files of
-    its source it holds and its size in bytes, above the page section that
-    explains the weekly release.
+    Asserts that every source takes one tar in `data/packs/`, holding each
+    file its fetch keeps under its path below `data/`, never a SWOT samples
+    file, and that the command closes on `data/packs/` over a ledger row for
+    each tar naming how many files of its source it holds and its size in
+    bytes, above the page section that explains the release.
     """
     result = invoke("pack")
     tars   = sorted(filled.packs.glob("*.tar.zst"))
 
     assert (result.code, {tar.name: members(tar) for tar in tars}) == (
-        0,
-        {name: ["CREDITS.md", *files] for name, files in PACKED.items()}
+        0, PACKED
     )
     assert search(
         r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
@@ -693,37 +663,19 @@ def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store
     )
 
 
-def test_the_bibliography_is_read_once_for_the_credits_of_every_tar(
+def test_the_bibliography_is_read_once_for_the_notice(
     filled      : Store,
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts that `tidemark pack` reads `docs/references.bib` once, however
-    many tars it writes the credits of.
+    many tars it writes.
     """
     read = Mock(wraps=Bibliography.read)
     monkeypatch.setattr(Bibliography, "read", read)
     invoke("pack")
 
     assert read.call_args_list == [call(Bibliography.located())]
-
-
-def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(
-    filled   : Store,
-    released : Releasing,
-    tmp_path : Path
-):
-    """
-    Asserts that `--release` leaves no piece of an earlier run beside the
-    tar it writes, which an upload from that directory would carry.
-    """
-    carrying_the_parts(filled, released, tmp_path)
-    stale = Store.cache("repacked") / "0.4.0" / f"{Pack.SWOT_L3_UNSMOOTHED.asset}.3"
-    stale.parent.mkdir(parents=True)
-    stale.write_bytes(b"piece")
-
-    assert invoke("pack", "--release", "0.4.0").code == 0
-    assert not stale.exists()
 
 
 @mark.parametrize(
@@ -745,27 +697,13 @@ def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(
             id = "a manifest"
         ),
         param(
-            Pack.GNSS,
-            lambda store, monkeypatch: monkeypatch.setattr(
-                MidasTable,
-                "credit",
-                CREDIT
-            ),
-            id = "the credits"
-        ),
-        param(
             Pack.SWOT_EXPERT,
-            lambda store, monkeypatch: altered(Pack.SWOT_EXPERT, store, code="0" * 64),
-            id = "the code"
-        ),
-        param(
-            Pack.SWOT_L3_UNSMOOTHED,
             lambda store, monkeypatch: altered(
-                pack  = Pack.SWOT_L3_UNSMOOTHED,
-                store = store,
-                zstd  = [1, 5, 6]
+                fingerprints = {},
+                pack         = Pack.SWOT_EXPERT,
+                store        = store
             ),
-            id = "the zstd version"
+            id = "the fingerprints"
         ),
         param(
             Pack.ERDDAP,
@@ -790,11 +728,10 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a change to a file a tar holds, to a manifest, to the
-    credits it opens on, to the code or the zstd version a record names, a
-    record that is not JSON, and a tar missing each write that tar again on
-    the next pack, keeping every other tar as it stands and noting it kept
-    on its ledger row.
+    Asserts that a change to a file a tar holds, to a manifest, or to
+    the fingerprints a record names, a record that is not JSON, and a tar
+    missing each write that tar again on the next pack, keeping every other
+    tar as it stands and noting it kept on its ledger row.
     """
     invoke("pack")
     before = stamps(filled)
@@ -812,6 +749,24 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
 
 
+def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(
+    filled   : Store,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that `--release` leaves no piece of an earlier run beside the
+    tar it writes, which an upload from that directory would carry.
+    """
+    carrying_the_parts(filled, released, tmp_path)
+    stale = Store.cache("repacked") / "0.4.0" / f"{Pack.SWOT_L3_UNSMOOTHED.asset}.3"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"piece")
+
+    assert invoke("pack", "--release", "0.4.0").code == 0
+    assert not stale.exists()
+
+
 def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
     filled   : Store,
     released : Releasing,
@@ -820,9 +775,8 @@ def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
     """
     Asserts that `--release` writes the release's Level 3 tar under the
     repacked cache holding the manifest it held in the same bytes, every
-    part holding what the pipeline adds, and the credits the package
-    declares, leaving the parts under `data/` and `data/packs/` as they
-    were.
+    part holding what the pipeline adds, leaving the parts under `data/` and
+    `data/packs/` as they were.
     """
     pack     = Pack.SWOT_L3_UNSMOOTHED
     subset   = AvisoSubset.over()
@@ -842,21 +796,11 @@ def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
 
     with opened(tar, "r:zst") as written:
         assert written.getnames() == [
-            Credit.path, "swot/l3/unsmoothed/manifest.json",
-            "swot/l3/unsmoothed/pass.nc"
+            "swot/l3/unsmoothed/manifest.json", "swot/l3/unsmoothed/pass.nc"
         ]
         assert written.extractfile(
             "swot/l3/unsmoothed/manifest.json"
         ).read() == manifest
-        assert (
-            written.extractfile(Credit.path)
-                   .read()
-                   .decode()
-        ) == subset.credit.text(
-            pack.asset,
-            Bibliography.shipped(),
-            Licensing.shipped()
-        )
 
 
 def test_the_tar_of_an_earlier_release_refuses_a_missing_coastline_first(
@@ -875,25 +819,6 @@ def test_the_tar_of_an_earlier_release_refuses_a_missing_coastline_first(
         invoke("pack", "--release", "0.4.0")
 
     assert "download" not in {call[2] for call in released.calls}
-
-
-def test_the_tar_of_an_earlier_release_refuses_a_part_as_the_fetch_cut_it(
-    filled      : Store,
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    tmp_path    : Path
-):
-    """
-    Asserts that `--release` fails on a line naming the part where the tar
-    it wrote reads back with a part lacking what the pipeline adds.
-    """
-    carrying_the_parts(filled, released, tmp_path)
-    monkeypatch.setattr(AvisoSubset, "derive", lambda *_: None)
-
-    result = invoke("pack", "--release", "0.4.0")
-
-    assert result.code == 1
-    assert "swot/l3/unsmoothed/pass.nc" in result.errors
 
 
 @mark.parametrize(
@@ -923,3 +848,64 @@ def test_the_tar_of_an_earlier_release_refuses_a_release_it_cannot_read(
     assert result.code == 1
     assert said in " ".join(result.errors.split())
     assert not (Store.cache("repacked") / "0.4.0").exists()
+
+
+def test_the_tar_of_an_earlier_release_refuses_a_part_as_the_fetch_cut_it(
+    filled      : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that `--release` fails on a line naming the part where the tar
+    it wrote reads back with a part lacking what the pipeline adds.
+    """
+    carrying_the_parts(filled, released, tmp_path)
+    monkeypatch.setattr(AvisoSubset, "derive", lambda *_: None)
+
+    result = invoke("pack", "--release", "0.4.0")
+
+    assert result.code == 1
+    assert "swot/l3/unsmoothed/pass.nc" in result.errors
+
+
+@mark.parametrize(
+    "written, problem",
+    [
+        param(None, "pins no tars", id="no record"),
+        param(
+            b"other parts",
+            "pins the tars packed beside another parts.json",
+            id = "another parts.json"
+        ),
+        param(b"parts", None, id="agreeing")
+    ]
+)
+@mark.usefixtures("pins")
+def test_a_check_of_the_pins_compares_them_with_parts_json_alone(
+    problem  : str | None,
+    recorded : Path,
+    written  : bytes | None
+):
+    """
+    Asserts that `--check` exits 1 naming `packs.json` where the package
+    ships none or one pinning the tars packed beside another `parts.json`,
+    and exits 0 printing nothing where the digest it records is that of
+    `parts.json`, reading no data.
+    """
+    recorded.write_bytes(b"parts")
+
+    if written is not None:
+        recorded.with_name("other").write_bytes(written)
+        Packs(
+            assets = frozendict(),
+            parts  = Fingerprint.digest(recorded.with_name("other"))
+        ).write()
+
+    result = invoke("pack", "--check")
+
+    assert (
+        result.code,
+        problem and problem in result.refused,
+        "mise run data:pack, then commit packs.json" in result.refused
+    ) == (int(problem is not None), problem and True, problem is not None)

@@ -758,8 +758,8 @@ class ErddapSeries(Series):
         )
     )
     """
-    How the fetch cuts the tar's files, which `Credit.text` sets above the
-    notices `docs/licenses.toml` lists under the tar.
+    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
     """
 
     pack: ClassVar[Pack] = Pack.ERDDAP
@@ -1074,8 +1074,8 @@ class CoopsSeries(RequestedSeries):
         )
     )
     """
-    How the fetch cuts the tar's files, which `Credit.text` sets above the
-    notices `docs/licenses.toml` lists under the tar.
+    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
     """
 
     means_name: ClassVar[str] = "means.parquet"
@@ -1417,8 +1417,8 @@ class UsgsSeries(RequestedSeries):
         )
     )
     """
-    How the fetch cuts the tar's files, which `Credit.text` sets above the
-    notices `docs/licenses.toml` lists under the tar.
+    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
     """
 
     pack: ClassVar[Pack] = Pack.USGS

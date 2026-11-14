@@ -4,11 +4,10 @@ Holds `Releasing`, what the `released` fixture returns, which answers the
 runs, beside the listing of the open milestones, and reads back the calls it
 answered, beside `viewed`, the JSON `gh release view` prints for a release
 carrying the tars given, each file uploaded, and `tarred`, which packs a
-store's directories into the tar a release carries for them, or its pieces,
-under the stand-in `CREDIT`, whose text `CREDITS` holds. `packed` writes
-the files `PIECED` names, or any others, into `data/packs/` as a pack leaves
-them, and `uploaded` writes the entry the release listing gives a draft's
-file of the same name.
+store's directories into the tar a release carries for them, or its pieces.
+`packed` writes the files `PIECED` names, or any others, into `data/packs/`
+as a pack leaves them, and `uploaded` writes the entry the release listing
+gives a draft's file of the same name.
 """
 
 from collections       import deque
@@ -23,24 +22,8 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from shutil import copyfile
 
-from tidemark.site.citations.licenses  import Licensing
-from tidemark.site.citations.schemas   import Bibliography
-from tidemark.sources.storage.releases import Credit, Milestone, Pack, Release
+from tidemark.sources.storage.releases import Milestone, Pack, Release
 from tidemark.sources.storage.store    import Store
-
-CREDIT = Credit(cut="This tar holds what a test packed.")
-"""
-The credit every tar `tarred` writes carries, in place of its source's own.
-"""
-
-CREDITS = CREDIT.text(
-    Pack.SWOT_EXPERT.asset,
-    Bibliography.shipped(),
-    Licensing.shipped()
-)
-"""
-The text of `CREDIT`, which every tar `tarred` writes opens on.
-"""
 
 PIECED = (
     *(pack.asset for pack in Pack if pack is not Pack.SWOT_UNSMOOTHED),
@@ -189,7 +172,7 @@ def tarred(pack: Pack, *within: Path, directory: Path, root: Path) -> list[Path]
         path for folder in within for path in folder.rglob("*") if path.is_file()
     )
 
-    return pack.write(files, credits=CREDITS, directory=directory, root=root)
+    return pack.write(files, directory=directory, root=root)
 
 
 def uploaded(name: str, **fields: object) -> dict[str, object]:

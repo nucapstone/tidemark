@@ -40,11 +40,7 @@ def compare(
                 "`parts.json` names no GNSS station for a gauge the catalog names, it "
                 "prints a failure line naming each and how its readings differ, and "
                 "exits 1 before computing anything, whereas readings a later fetch "
-                "adds after the newest recorded play no part. Where the release "
-                "`parts.json` records for the comparison has published and the record "
-                "its tag holds names other parts, it prints a failure line naming that "
-                "release and exits 1 before computing anything, so the check `mise run "
-                "gha:attach` runs fails before the release rolls rather than after it."
+                "adds after the newest recorded play no part."
             )
         )
     ] = False,
@@ -72,17 +68,7 @@ def compare(
     the instant of the newest beside the SHA-256 of every reading up to it,
     each beside the `manifest.json` of the directory holding it, the rate
     of the GNSS station `MidasTable.chosen` chose for each gauge the catalog
-    names, and the version of the package as the release whose tars carry
-    them.
-
-    Where the repository has already published the release of that version,
-    a rebuild prints a failure line naming that release and the one the
-    next open milestone ships, beside the `mise run bump` moving the package
-    to it, and exits 1 before computing anything, since the tars of a
-    published release carry nothing read after it. Where `gh` cannot list
-    the milestones or none open ships a later release, the line names the
-    next open milestone in place of its release. Where `gh` cannot list the
-    releases, it prints a notice saying so and goes on.
+    names.
 
     Examples:
         Rebuild the comparison once the fetches have added passes or

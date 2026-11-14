@@ -40,11 +40,7 @@ def measure(
                 "`parts.json` names no GNSS station for a gauge the catalog names, it "
                 "prints a failure line naming each and how its readings differ, and "
                 "exits 1 before computing anything, whereas readings a later fetch "
-                "adds after the newest recorded play no part. Where the release "
-                "`parts.json` records for the departures has published and the record "
-                "its tag holds names other parts, it prints a failure line naming that "
-                "release and exits 1 before computing anything, so the check `mise run "
-                "gha:attach` runs fails before the release rolls rather than after it."
+                "adds after the newest recorded play no part."
             )
         )
     ] = False,
@@ -78,14 +74,7 @@ def measure(
     and the readings of each gauge's series it read, as the instant of
     the newest beside the SHA-256 of every reading up to it, each beside
     the `manifest.json` of the directory holding it, the rate of the GNSS
-    station `MidasTable.chosen` chose for each gauge the catalog names, and
-    the version of the package as the release whose tars carry them.
-
-    Where the repository has already published the release of that version,
-    a rebuild prints a failure line naming that release and the one the next
-    open milestone ships, beside the `mise run bump` moving the package to
-    it, and exits 1 before computing anything, since the tars of a published
-    release carry nothing read after it.
+    station `MidasTable.chosen` chose for each gauge the catalog names.
 
     Examples:
         Rebuild the tables once the fetches have added passes or readings:
