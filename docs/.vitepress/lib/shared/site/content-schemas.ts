@@ -160,7 +160,8 @@ export const OPENINGS  = [
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
   'establish', 'install', 'kit', 'offset', 'pairing', 'pass', 'plate', 'rail', 'residuals', 'sandbox', 'tides',
   'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute',
-  'credits', 'traced', 'telescope', 'crossing', 'spreads', 'compared', 'causes', 'brook', 'filter', 'jumps'
+  'credits', 'traced', 'telescope', 'crossing', 'spreads', 'compared', 'causes', 'brook', 'filter', 'jumps',
+  'pass-lanes', 'cycle-slots', 'looks-kept', 'spread-rings'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

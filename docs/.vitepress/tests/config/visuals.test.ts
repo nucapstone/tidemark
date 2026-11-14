@@ -2,14 +2,14 @@ import fs from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURES }                 from '../../lib/config/figures.ts'
-import { PLACED }                  from '../../lib/config/placements.ts'
-import { provenance, publishedOf } from '../../lib/config/visuals.ts'
-import { OPENINGS, SANDBOX }       from '../../lib/shared/site/content-schemas.ts'
-import { projectFacts }            from '../../lib/shared/site/manifest.ts'
-import { repoRoot }                from '../../lib/shared/site/paths.ts'
-import { sidebar }                 from '../common/front/front.ts'
-import { built }                   from '../common/sandbox/built.ts'
+import { FIGURES }                               from '../../lib/config/figures.ts'
+import { PLACED }                                from '../../lib/config/placements.ts'
+import { provenance, publishedOf, stampedOnce }  from '../../lib/config/visuals.ts'
+import { OPENINGS, SANDBOX }                     from '../../lib/shared/site/content-schemas.ts'
+import { projectFacts }                          from '../../lib/shared/site/manifest.ts'
+import { repoRoot }                              from '../../lib/shared/site/paths.ts'
+import { sidebar }                               from '../common/front/front.ts'
+import { built }                                 from '../common/sandbox/built.ts'
 
 /**
  * Every drawing a widget draws in its place, which stands as no visual of its own.
@@ -40,10 +40,46 @@ describe('every visual the site places', () => {
     })
   })
 
+  it.each([
+    { key: 'ring', valued: true, wraps: true },
+    { key: 'rail', valued: false, wraps: true },
+    { key: 'traced', valued: true, wraps: false },
+    { key: 'spreads', valued: true, wraps: false },
+    { key: 'kit', valued: false, wraps: true }
+  ])('sets the stamp in the values line of $key, which wraps its section: $wraps, only where its line carries one', ({ key, valued, wraps }) => {
+    expect(built.visuals.find(visual => visual.key === key)).toMatchObject({ valued, wraps })
+  })
+
   it('names the commit the checkout holds, the repository the manifest names, and the release its version names', () => {
     const facts = projectFacts(import.meta.url)
     expect([/^[\da-f]{40}$/u.test(built.commit), built.repository, built.release, built.published])
       .toStrictEqual([true, facts.repository, facts.version, false])
+  })
+})
+
+/**
+ * A page drawing the visual `name` `drawn` times, beside `stamped` stamps.
+ */
+const paged = (name: string, drawn: number, stamped: number): string =>
+  `${`<div data-visual="${name}"></div>`.repeat(drawn)}${`<span data-stamp="${name}"></span>`.repeat(stamped)}`
+
+describe('the stamps each built page sets', () => {
+  it.each([
+    { drawn: 1, stamped: 1 },
+    { drawn: 2, stamped: 2 },
+    { drawn: 1, stamped: 0 }
+  ])('passes a page drawing a visual $drawn times beside $stamped stamps', ({ drawn, stamped }) => {
+    expect(() => { stampedOnce(paged('traced', drawn, stamped), 'offsets.md') }).not.toThrow()
+  })
+
+  it('fails a page stamping a visual twice beneath one drawing', () => {
+    expect(() => { stampedOnce(paged('traced', 1, 2) + paged('ring', 1, 1), 'offsets.md') })
+      .toThrow('offsets.md stamps traced more often than it draws it')
+  })
+
+  it('fails a page stamping a visual it never draws', () => {
+    expect(() => { stampedOnce(paged('traced', 0, 1), 'offsets.md') })
+      .toThrow('offsets.md stamps traced more often than it draws it')
   })
 })
 

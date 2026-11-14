@@ -12,7 +12,7 @@ import { test }            from '../../../common/findings/page.ts'
 /**
  * Reads the number the figure leads with.
  */
-const ledBy = (widget: VueWrapper): string => widget.find('[data-visual=gauge] .font-title').text()
+const ledBy = (widget: VueWrapper): string => widget.find('[data-visual=gauge] [data-readout] .font-title').text()
 
 /**
  * Reads the line naming how many passes the number leads with.

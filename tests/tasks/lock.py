@@ -15,11 +15,12 @@ checkout's own lockfile.
 
 from collections.abc import Callable
 from common.audit    import Copy
-from common.hooks    import Command
+from common.hooks    import Command, ROOT
 from common.tasks    import Placer
 from fnmatch         import fnmatchcase
 from pytest          import MonkeyPatch, fixture, mark, param
 from re              import MULTILINE, search
+from subprocess      import check_output
 
 type Calls = Callable[[], list[str]]
 INSTALL    = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
@@ -175,13 +176,21 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     checks `docs/bun.lock` against the site's manifest, runs `bun audit`
     over it, locks the tools mise pins at the level that prints a failed
     resolution, and closes on a locked install of the tools the project
-    pins.
+    pins. The case reads the scripts it expects from the tracked task files,
+    leaving out the bytecode a run writes beside them.
     """
+    tracked = check_output(
+        ["git", "ls-files", ".mise/tasks"],
+        cwd  = ROOT,
+        text = True
+    ).splitlines()
     scripts = [
-        path.relative_to(audited.root).as_posix()
-        for path in (audited.root / ".mise/tasks").rglob("*")
-        if path.is_file()
-        and search("^# /// script", path.read_text(encoding="utf-8"), MULTILINE)
+        script for script in tracked
+        if search(
+            "^# /// script",
+            (audited.root / script).read_text(encoding="utf-8"),
+            MULTILINE
+        )
     ]
 
     assert checked(audited) == 0

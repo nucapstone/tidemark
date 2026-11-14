@@ -1,7 +1,9 @@
 import shipped from '../../rendered/jumps.json' with { type: 'json' }
 
-import { GAUGES }                   from '../residuals/residuals.ts'
-import { type Product, productsIn } from './spreads.ts'
+import { GAUGES }                              from '../residuals/residuals.ts'
+import { type Product, productOf, productsIn } from './spreads.ts'
+
+export type { Product } from './spreads.ts'
 
 /**
  * The jump one change makes in SWOT less the gauge for one product and
@@ -38,6 +40,11 @@ export const JUMPS = shipped.jumps as readonly Jump[]
  * Every product the jumps file holds a jump of, Level 3 first.
  */
 export const PRODUCTS: readonly Product[] = productsIn(JUMPS)
+
+/**
+ * Every jump of the product `key`, in the order the jumps file keeps them.
+ */
+export const inProduct = (key: string): readonly Jump[] => JUMPS.filter(jump => productOf(jump) === key)
 
 /**
  * How far from zero the farthest end of any interval of `held` reaches, in

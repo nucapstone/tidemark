@@ -13,7 +13,7 @@ import { test }          from '../../../common/findings/page.ts'
  * Reads the lines of the readout over the figure, the residual first.
  */
 const readoutOf = (widget: VueWrapper): string[] =>
-  widget.findAll('[data-visual=pass] > div:first-child span.whitespace-nowrap').map(line => line.text())
+  widget.findAll('[data-visual=pass] [data-readout] span.whitespace-nowrap').map(line => line.text())
 
 /**
  * Reads the names of the steps down the telescope's panels.

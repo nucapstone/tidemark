@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect }                     from 'vitest'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect }                 from 'vitest'
+import { nextTick }                         from 'vue'
 
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
@@ -9,7 +10,6 @@ import { PageFilter }    from '../../../../theme/components/findings/filter.tsx'
 import { GaugeGrouped }  from '../../../../theme/components/findings/gauge.tsx'
 import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
 import { test }          from '../../../common/findings/page.ts'
-import { facing }        from '../../../common/harness/mounting.ts'
 
 /**
  * The place west to east of the gauge the page opens on, and of the first
@@ -23,7 +23,7 @@ const LACKS  = OPENED + 1 + gauges.TRACED.slice(OPENED + 1)
  * Presses the arrow to the east on the filter's map once for each gauge
  * between the gauge the page opens on and the one lacking its pass.
  */
-const eastward = (widget: VueWrapper): Promise<void> => gauges.TRACED.slice(OPENED, LACKS).reduce(
+const eastward = (widget: DOMWrapper<HTMLElement>): Promise<void> => gauges.TRACED.slice(OPENED, LACKS).reduce(
   async (pressed: Promise<void>) => {
     await pressed
     await widget.get('[data-map]').trigger('keydown', { key: 'ArrowRight' })
@@ -32,12 +32,16 @@ const eastward = (widget: VueWrapper): Promise<void> => gauges.TRACED.slice(OPEN
 )
 
 describe('the pass every figure follows', () => {
+  test.override({ frame: 'clocked' })
+
   test('moves with a gauge lacking it, every figure and the address on one pass', async () => {
-    void facing()
     const widget = mount(PageFilter, { attachTo: document.body })
     const across = mount(PassAcross)
     const gauged = mount(GaugeGrouped)
-    await eastward(widget)
+    await nextTick()
+    await widget.get('[data-filter=key]').trigger('click')
+    await flushPromises()
+    await eastward(new DOMWrapper(document.body))
     await flushPromises()
     const trace    = gauges.tracedOf(STATION.value).passes.find(one => found.keyOf(one) === PASS.value)!
     const crossing = gauges.crossedOf(gauges.crossingOf(PASS.value), STATION.value)

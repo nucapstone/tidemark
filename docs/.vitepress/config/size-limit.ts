@@ -7,11 +7,19 @@ import type { Loads, Weighed } from '../lib/config/weighing.ts'
  */
 const BUDGET = '100 kB'
 /**
- * The visuals whose data may weigh past `BUDGET`, the pass's gauge picker
- * gathering the gauges by the passes the shipped schedule finds covering
- * each.
+ * The visuals whose data may weigh past `BUDGET`, each reading the shipped
+ * schedule: the pass's gauge picker gathering the gauges by the passes it
+ * finds covering each, coverage's lanes, cycles, and looks counting every
+ * look it dates at every gauge, and coverage's filter listing every place
+ * the lanes figure finds a pass reaching.
  */
-const BUDGETS: Readonly<Record<string, string>> = { pass: '151 kB' }
+const BUDGETS: Readonly<Record<string, string>> = {
+  'cycle-slots' : '120 kB',
+  'filter'      : '120 kB',
+  'looks-kept'  : '120 kB',
+  'pass'        : '151 kB',
+  'pass-lanes'  : '120 kB'
+}
 /**
  * The kilobytes each limit on what a reader loads sits above what the build
  * weighs, brotlied.
