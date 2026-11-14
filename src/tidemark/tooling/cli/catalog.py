@@ -8,8 +8,9 @@ this command.
 from functools import partial
 from pydantic  import ValidationError
 
-from tidemark.site.identity.terminal      import Guide, Unit
+from tidemark.site.identity.terminal      import Guide, Sheet, Unit
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.responses    import Responses
 from tidemark.sources.services.exceptions import Unrecorded
 from tidemark.sources.swot.origins        import Origins
@@ -90,7 +91,8 @@ def catalog(*, check: bool = False) -> int:
     if check:
         try:
             with responses.replaying():
-                live = Catalog.assembled(shipped, track=track)
+                live      = Catalog.assembled(shipped, track=track)
+                harmonics = Harmonics.assembled(live.coops)
         except Unrecorded as unrecorded:
             shown.errors.print(
                 Origins.restoring(
@@ -102,17 +104,21 @@ def catalog(*, check: bool = False) -> int:
             return 1
 
         shown.noted(live.notices)
-        return shown.drifted(shipped.drift(live))
+        return shown.drifted(
+            [*shipped.drift(live), *Harmonics.shipped().drift(harmonics)]
+        )
 
     with responses.recording():
-        live = Catalog.assembled(shipped, track=track)
+        live      = Catalog.assembled(shipped, track=track)
+        harmonics = Harmonics.assembled(live.coops)
 
     shown.noted(live.notices)
     live.write()
+    harmonics.write()
     recorded.kept("catalog", {responses: responses.files}).write()
     shown.closed(
         guide = Guide(read="data/stations"),
-        sheet = live.ledger,
+        sheet = Sheet.tables([*live.ledger.items, *harmonics.ledger.items]),
         where = Catalog.destination().parent,
         word  = "Wrote"
     )

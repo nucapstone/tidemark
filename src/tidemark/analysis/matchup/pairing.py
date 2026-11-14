@@ -8,7 +8,7 @@ through `gathered`, several gauges at a time on a thread pool.
 from collections.abc    import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from functools          import cached_property
-from polars             import DataFrame, col, lit, min_horizontal
+from polars             import DataFrame, Expr, col, lit, min_horizontal
 from pydantic           import BaseModel, InstanceOf
 from typing             import Self
 
@@ -50,32 +50,20 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
     @property
-    def leveled(self) -> DataFrame:
+    def bracketed(self) -> DataFrame:
         """
-        Sets beside each of `passes` the gauge's level at its instant,
-        interpolated linearly in time between the readings on either side
-        that `screened` keeps, as Fan and colleagues interpolate a gauge's
-        level to the instant of a pass. A reading taken at the instant of
-        a row is the one before it, and the level runs from that reading by
-        the change to the next per microsecond times the microseconds since.
+        Sets beside each of `passes` the readings `screened` keeps on either
+        side of its instant, a reading taken at the instant of a row being
+        the one before it, at any gap between the two.
 
         Returns:
-            Each row whose readings on either side sit within
-            `window_minutes` of each other, beside the level, the minutes
-            between the two readings, the minutes to the nearer of them,
-            and the gauge's key, and no row where the gauge is `dropped`.
+            Each row holding a reading on both sides, beside the instants
+            and the levels of the two, under `before` and `after` and
+            `level_before` and `level_after`, the minutes between them, and
+            the gauge's key.
         """
-        if self.dropped:
-            return self.passes.clear()
-
-        time, before, after = col("time"), col("before"), col("after")
-        gap                 = after - before
-        readings            = self.screened.select(time.cast(Instant), "navd88_meters")
-        level               = col("level_before") + (
-            col("level_after") - col("level_before")
-        ) / gap.dt.total_microseconds() * (
-            time - before
-        ).dt.total_microseconds()
+        time     = col("time")
+        readings = self.screened.select(time.cast(Instant), "navd88_meters")
 
         return (
             self.passes.with_columns(time.cast(Instant))
@@ -92,14 +80,41 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 right_on            = "after",
                 strategy            = "forward"
             )
+            .drop_nulls(["before", "after"])
             .with_columns(
-                gap_minutes     = gap.dt.total_minutes(fractional=True),
-                level_navd88    = level,
-                nearest_minutes = min_horizontal(time - before, after - time)
-                .dt.total_minutes(fractional=True),
+                gap_minutes = (col("after") - col("before")).dt.total_minutes(
+                    fractional = True
+                ),
                 station = lit(self.station)
             )
-            .filter(col("gap_minutes") <= self.window_minutes)
+        )
+
+    @property
+    def leveled(self) -> DataFrame:
+        """
+        Sets beside each of `passes` the gauge's level at its instant,
+        interpolated linearly in time between the readings on either side
+        that `bracketed` finds, as Fan and colleagues interpolate a gauge's
+        level to the instant of a pass.
+
+        Returns:
+            Each row whose readings on either side sit within
+            `window_minutes` of each other, beside the level, the minutes
+            between the two readings, the minutes to the nearer of them,
+            and the gauge's key, and no row where the gauge is `dropped`.
+        """
+        if self.dropped:
+            return self.passes.clear()
+
+        time, before, after = col("time"), col("before"), col("after")
+
+        return (
+            self.bracketed.filter(col("gap_minutes") <= self.window_minutes)
+            .with_columns(
+                level_navd88 = interpolated(after="level_after", before="level_before"),
+                nearest_minutes = min_horizontal(time - before, after - time)
+                .dt.total_minutes(fractional=True)
+            )
             .drop("after", "before", "level_after", "level_before")
         )
 
@@ -159,11 +174,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Leaves out of `readings` each reading with no level and each reading
         either screen of `removed` counts.
         """
-        return self.readings.filter(
-            col("navd88_meters").is_not_null(),
-            ~SeriesSchema.failed(),
-            ~SeriesSchema.no_distance()
-        )
+        return self.readings.filter(SeriesSchema.kept())
 
     @property
     def station(self) -> str:
@@ -218,3 +229,17 @@ def gathered[T](gauges: Iterable[object], read: Callable[[object], T]) -> list[T
     # Polars releases the GIL while it reads and joins, so the gauges run at once.
     with ThreadPoolExecutor() as threads:
         return list(threads.map(read, gauges))
+
+
+def interpolated(after: str, before: str) -> Expr:
+    """
+    Interpolates the column `before`, read at the instant `before`, and the
+    column `after`, read at the instant `after`, linearly in time to the
+    row's `time`, running from the value before by the change to the value
+    after per microsecond times the microseconds since.
+    """
+    gap = col("after") - col("before")
+
+    return col(before) + (col(after) - col(before)) / gap.dt.total_microseconds() * (
+        (col("time") - col("before")).dt.total_microseconds()
+    )

@@ -40,7 +40,63 @@ as the pages write it.
 """
 
 
-class Comparison(Tables):
+class Compared(Tables):
+    """
+    The tables `tidemark compare` ships, which a rebuild computes again
+    from the SWOT parts and the ranges of each gauge's series the `compare`
+    record names.
+    """
+
+    @classmethod
+    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
+        """
+        Computes every table from the passes and the series the fetches
+        kept, through `graph`, or through the analysis graph over the
+        default each setting declares, reading back each table the graph's
+        cache keeps under the same key, with the results `overridden` gives
+        in place of the steps it names.
+        """
+        graph = graph or Graph.over()
+
+        return super().computed(graph, cls.overridden(graph, recorded))
+
+    @staticmethod
+    def overridden(graph: Graph, recorded: Origins | None) -> dict[str, object]:
+        """
+        Reads what a rebuild of the comparison the record `recorded` names
+        reads in place of the steps it was built from.
+
+        Where `recorded` names what the comparison was built from, the
+        samples table is brought up to date and read from the samples of
+        the SWOT parts it names alone, and the nadir tracks from those parts
+        alone, on every processor core at once, each handed to every step
+        reading `samples` or `tracks` in place of that step, so a store
+        holding later passes rebuilds the comparison the record describes.
+
+        Returns:
+            Those two results under the names of the steps they stand in
+            for, or none where `recorded` names nothing.
+        """
+        overrides = {}
+
+        if recorded and recorded.compare:
+            table  = Samples.over(config=graph.config)
+            subset = Subset.over(config=graph.config)
+
+            with pool() as cores:
+                table.update(cores)
+                overrides["samples"] = table.narrowed(
+                    recorded.names("compare", table.fetches)
+                )
+                overrides["tracks"] = subset.tracks(
+                    cores,
+                    recorded.among("compare", subset) or []
+                )
+
+        return overrides
+
+
+class Comparison(Compared):
     """
     The comparison of SWOT with the gauges, meaning the statistics of each
     gauge's residuals and the passes behind them beside the lab's rating of
@@ -254,40 +310,6 @@ class Comparison(Tables):
             )
 
         return "\n\n".join(map(written, sides.to_dicts()))
-
-    @classmethod
-    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
-        """
-        Computes every table from the passes and the series the fetches
-        kept, through `graph`, or through the analysis graph over the
-        default each setting declares, reading back each table the graph's
-        cache keeps under the same key.
-
-        Where `recorded` names what the comparison was built from, the
-        samples table is brought up to date and read from the samples of
-        the SWOT parts it names alone, and the nadir tracks from those parts
-        alone, on every processor core at once, each handed to every step
-        reading `samples` or `tracks` in place of that step, so a store
-        holding later passes rebuilds the comparison the record describes.
-        """
-        graph     = graph or Graph.over()
-        overrides = {}
-
-        if recorded and recorded.compare:
-            table  = Samples.over(config=graph.config)
-            subset = Subset.over(config=graph.config)
-
-            with pool() as cores:
-                table.update(cores)
-                overrides["samples"] = table.narrowed(
-                    recorded.names("compare", table.fetches)
-                )
-                overrides["tracks"] = subset.tracks(
-                    cores,
-                    recorded.among("compare", subset) or []
-                )
-
-        return super().computed(graph, overrides)
 
     def document(self, catalog: Catalog) -> dict[str, object]:
         """

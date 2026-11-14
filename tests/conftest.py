@@ -42,6 +42,7 @@ from unittest.mock import MagicMock, Mock, patch
 from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.inventory         import Outputs
@@ -50,6 +51,7 @@ from tidemark.site.docs.talks             import Talk
 from tidemark.sources.credentials         import logins
 from tidemark.sources.credentials.prompts import Entered
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.schemas      import CoopsInventory
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
@@ -587,12 +589,14 @@ def service(monkeypatch: MonkeyPatch) -> Service:
 @fixture
 def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Points every read and write of `stations.parquet` at a copy inside
-    `tmp_path` and returns that copy, so a test rebuilds the table without
-    touching the one the package ships.
+    Points every read and write of `stations.parquet` and of the
+    `constants.parquet` beside it at a copy inside `tmp_path` and returns
+    the copy of the station table, so a test rebuilds both without touching
+    the tables the package ships.
     """
     copy = Catalog.destination().copy(tmp_path / "stations.parquet")
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
+    shipping(monkeypatch, Harmonics, tmp_path)
 
     return copy
 
@@ -665,8 +669,11 @@ def compared(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     Points every read and write of the comparison's Parquet files at copies
     inside `tmp_path` and returns that directory, so a test rebuilds the
     comparison without touching the files the package ships, nor the record
-    of what it read, which `recorded` points there too.
+    of what it read, which `recorded` points there too, with the tide fit's
+    files beside them.
     """
+    shipping(monkeypatch, Tides, tmp_path)
+
     return shipping(monkeypatch, Comparison, tmp_path)
 
 

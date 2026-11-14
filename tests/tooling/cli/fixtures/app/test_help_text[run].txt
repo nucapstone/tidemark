@@ -41,6 +41,27 @@ anything.
 │                              beside the collection's name. PO.DAAC ends each │
 │                              Version D collection's short name with the same │
 │                              letter this setting carries. [default: D]       │
+│ --dry-beds STR...            The gauges whose sensor reads the bed rather    │
+│                              than the water at low tide, each named by its   │
+│                              key in the station catalog, by default Fore     │
+│                              River at Portland, whose readings level off     │
+│                              near the same height at every low tide, spring  │
+│                              and neap alike. A tide fit leaves out each      │
+│                              reading of such a gauge at or below its floor,  │
+│                              the 95th percentile of its daily lowest         │
+│                              readings, and a pass where the fitted tide      │
+│                              reaches no higher than the floor takes no tide  │
+│                              reading. [default:                              │
+│                              ['Hohonu_tide_Fore_River_Portland_ME']]         │
+│ --gap-hours FLOAT...         The length in hours of each stretch of readings │
+│                              the anchors hide to measure how far the tide's  │
+│                              reading misses across a gap that long, from     │
+│                              half an hour, which the window between two      │
+│                              readings already pairs across, to two weeks.    │
+│                              [default: [0.5, 1, 2, 3, 6, 12, 24, 48, 96,     │
+│                              168, 336]]                                      │
+│ --gap-trials INT             The stretches of each length in gap_hours       │
+│                              hidden at each anchor. [default: 500]           │
 │ --gnss-radius-m INT          The distance in meters from a gauge within      │
 │                              which its land motion is read from the GNSS     │
 │                              station whose vertical rate NGL measures with   │
@@ -148,10 +169,10 @@ anything.
 │                              interval, 1,000 by default and at least 2,      │
 │                              since the standard error of one resample is     │
 │                              undefined. [default: 1000]                      │
-│ --seed INT                   The seed the random draws of the bootstrap and  │
-│                              of each jump's resamples start from, so a run   │
-│                              draws the same resamples every time. [default:  │
-│                              0]                                              │
+│ --seed INT                   The seed the random draws of the bootstrap, of  │
+│                              each jump's resamples, and of the stretches the │
+│                              anchors hide start from, so a run draws the     │
+│                              same resamples every time. [default: 0]         │
 │ --surfaces CHOICE...         The surface types a selection keeps a Level 2   │
 │                              sample over, by default open ocean and          │
 │                              continental water. [choices:                    │

@@ -218,6 +218,17 @@ def deviation(values: Expr) -> Expr:
     return (values - values.median()).abs()
 
 
+def rms(values: Expr) -> Expr:
+    """
+    Takes the root-mean-square of `values`.
+    """
+    return (
+        values.pow(2)
+              .mean()
+              .sqrt()
+    )
+
+
 def screened(config: PipelineConfig) -> Expr:
     """
     Marks each pass whose residual sits more than `max_deviations` standard

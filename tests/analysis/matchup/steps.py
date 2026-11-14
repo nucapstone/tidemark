@@ -21,6 +21,7 @@ from tidemark.analysis.matchup.frames    import Condition
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing
 from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.tides.frames      import READ
 from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.ratings     import Rating, Ratings, Tier
 from tidemark.sources.gauges.series      import ErddapSeries
@@ -38,10 +39,11 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     Hohonu gauge at Bath rated in `tier`.
     """
     return {
-        "config"  : PipelineConfig(window_minutes=pairing.window_minutes),
-        "heights" : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
-        "ratings" : rated(tier),
-        "series"  : [Snapshot.of(pairing.series)]
+        "config"   : PipelineConfig(window_minutes=pairing.window_minutes),
+        "heights"  : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
+        "ratings"  : rated(tier),
+        "series"   : [Snapshot.of(pairing.series)],
+        "stations" : stationed().with_columns(latitude=lit(43.9))
     }
 
 
@@ -394,6 +396,10 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
             "level_navd88"       : [0.4, 0.4, 0.4],
             "residual"           : [0.1, 0.2, 240.0]
         }
+        | dict.fromkeys(
+            [*READ, "tide_error"],
+            [None] * 3
+        )
     )
     heights = DataFrame(keys).with_columns(
         *(

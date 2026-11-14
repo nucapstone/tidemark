@@ -12,7 +12,7 @@ from polars        import DataFrame, Expr, col, when
 from pytest        import MonkeyPatch, mark, param
 from types         import SimpleNamespace
 
-from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.comparison import Compared, Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.site.docs.outputs           import Table
@@ -110,6 +110,14 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_tracks_it_names(
     ]
 
 
+def test_a_rebuild_handed_no_record_overrides_no_step():
+    """
+    Asserts that a rebuild handed no record reads every step from the graph,
+    standing nothing in for `samples` or `tracks`.
+    """
+    assert Compared.overridden(SimpleNamespace(config=PipelineConfig()), None) == {}
+
+
 def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
     comparison: Comparison
 ):
@@ -147,14 +155,15 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
     """
     Asserts that the targets `far` picks out are those whose bias sits
     further below zero than the RMSD at any anchor, from the lowest bias up,
-    and that a neighbor accounts for each of them in the shipped comparison.
+    and that a neighbor accounts for each of them but Lindsey Brook in the
+    shipped comparison.
     """
     far = comparison.far(catalog, neighbors)
 
     assert far[KEY].to_list() == [
         BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
     ]
-    assert far["traced"].all()
+    assert far["traced"].to_list() == [False, True, True, True]
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
 
 
@@ -398,9 +407,10 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
         param(
             "biased",
             [
-                "at Lindsey Brook in Rockland, Stonington Harbor, Jordan's Pier in "
-                "Milbridge, and Town Pier in Jonesport sit",
-                "by about as much as its passes do. We compared",
+                "at Stonington Harbor, Jordan's Pier in Milbridge, and Town Pier in "
+                "Jonesport sit",
+                "by about as much as its passes do, whereas no neighbor accounts for "
+                "the bias at Lindsey Brook in Rockland. We compared",
                 "At Stonington Harbor, Jordan's Pier, and Town Pier, the published "
                 "level sits well above NAVD 88 as the 2 NOAA CO-OPS stations nearby "
                 "read it, "
@@ -433,8 +443,8 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
                 "between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests",
                 "show the same step, a median residual of \N{MINUS SIGN}84.2 cm "
                 "over the 20 passes",
-                "\N{MINUS SIGN}43.6 cm over the 54 after it",
-                "standard deviation of 4.5 and 6.7 cm",
+                "\N{MINUS SIGN}43.9 cm over the 54 after it",
+                "standard deviation of 4.5 and 6.9 cm",
                 "the step makes up most of its standard deviation."
             ],
             id = "stepped"
@@ -446,8 +456,8 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
                 "between 2.84 and 4.74 m",
                 "the Rockland Public Landing, 0.6 km away, ranges from "
                 "\N{MINUS SIGN}1.93 to 2.01 m",
-                "correlate at \N{MINUS SIGN}0.02.",
-                "at 0.415, below every other gauge's, the lowest of which is 0.969."
+                "correlate at \N{MINUS SIGN}0.00.",
+                "at 0.413, below every other gauge's, the lowest of which is 0.969."
             ],
             id = "brook"
         )
@@ -518,7 +528,8 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "biased",
-            ", whereas no neighbor accounts for the bias at Town Pier in Jonesport.",
+            ", whereas no neighbor accounts for the bias at Lindsey Brook in Rockland "
+            "and Town Pier in Jonesport.",
             id = "one side untraced"
         ),
         param(
@@ -548,7 +559,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of 40.6 cm,",
+            "The passes show a step of 40.3 cm,",
             id = "unmatched"
         ),
         param(

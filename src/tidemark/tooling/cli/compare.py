@@ -1,7 +1,7 @@
 """
-Rebuilds the comparison of SWOT with the gauges the package ships from the
-passes and the series the fetches kept, or reports how far a rebuild would
-read from it. The `data:compare` task runs this command.
+Rebuilds the comparison of SWOT with the gauges and the tide fit the package
+ships from the passes and the series the fetches kept, or reports how far a
+rebuild would read from it. The `data:compare` task runs this command.
 
 The help for `--check` and for `--verbose` sits in each one's annotation
 rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
@@ -13,6 +13,7 @@ from typing   import Annotated
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.storage.store       import Source, Store
 from tidemark.sources.swot.origins        import Origins
@@ -48,6 +49,13 @@ def compare(
     gauges` kept, meaning the statistics of each gauge's residuals and
     the passes behind them beside the lab's rating of the gauge, and the
     readings each screen removes from each gauge's series.
+
+    Beside the comparison it rebuilds the tide fit, meaning each gauge's
+    fitted constituents, how far the tide's reading misses across gaps of
+    each length at the anchors, each pass too far from a reading to pair
+    beside the tide's reading of the gauge, and the fit at each NOAA station
+    set against the constants NOAA publishes, over NOAA's years and over
+    stretches as long as each low-cost gauge's record.
 
     A table is read back from the analysis graph's cache wherever its code,
     the data it reads, and the settings read as they did when a run computed
@@ -94,8 +102,10 @@ def compare(
         return 1
 
     with shown.computing() as progress:
-        graph = Graph.over(progress=progress)
-        live  = Comparison.computed(graph, recorded if check else None)
+        graph  = Graph.over(progress=progress)
+        handed = recorded if check else None
+        live   = Comparison.computed(graph, handed)
+        tides  = Tides.computed(graph, handed)
 
     if live.residuals.is_empty():
         shown.errors.print(
@@ -110,15 +120,22 @@ def compare(
 
     if not check:
         live.write()
+        tides.write()
         recorded.kept("compare", Comparison.parts(graph.config)).write()
         shown.closed(
             guide = Guide(read="methods/residuals"),
             sheet = Sheet.counts(
-                [*live.ledger.items, *graph.ledger(Comparison.model_fields).items]
+                [
+                    *live.ledger.items,
+                    *tides.ledger.items,
+                    *graph.ledger([*Comparison.model_fields, *Tides.model_fields]).items
+                ]
             ),
             where = Comparison.folder(),
             word  = "Wrote"
         )
         return 0
 
-    return shown.drifted(Comparison.shipped().drift(live))
+    return shown.drifted(
+        [*Comparison.shipped().drift(live), *Tides.shipped().drift(tides)]
+    )

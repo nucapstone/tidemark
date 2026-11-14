@@ -13,13 +13,14 @@ of a series accepts, each beside the name and the definition the manual on
 QARTOD's flags gives it.
 """
 
-from enum           import IntEnum
-from importlib      import import_module
-from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
+from collections.abc import Iterable
+from enum            import IntEnum
+from importlib       import import_module
+from pandera.polars  import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
-from polars                import Datetime, Expr, LazyFrame, List, String, col
+from polars                import Datetime, Expr, LazyFrame, List, String, col, concat
 from re     import search
-from typing import Any, Literal, Self
+from typing import Any, Literal, NamedTuple, Self
 
 from tidemark.analysis.geodesy.datums  import Datum
 from tidemark.analysis.geodesy.offsets import Route
@@ -49,6 +50,100 @@ OFFSET        = {"source": "CO-OPS, NGS, VDatum, and USGS"}
 SENSED        = {"source": "The previous table and CO-OPS", "supplied": True}
 SUPPLIED      = {"source": "The previous table", "supplied": True}
 VDATUM        = {"source": "VDatum"}
+
+
+class Placement(NamedTuple):
+    """
+    Whether a gauge is an anchor and the latitude it sits at.
+    """
+
+    anchor: bool
+    """
+    Whether an agency has already established the gauge's vertical
+    reference.
+    """
+
+    latitude: float
+    """
+    The gauge's latitude in degrees north.
+    """
+
+    @classmethod
+    def placed(cls, stations: DataFrame) -> dict[str, Self]:
+        """
+        Looks up the placement of each of `stations`, the station table's
+        rows.
+
+        Returns:
+            Each gauge's placement, under its key.
+        """
+        return {
+            station: cls(anchor=anchor, latitude=latitude)
+            for station, anchor, latitude in stations.select(
+                KEY,
+                "anchor",
+                "latitude"
+            ).iter_rows()
+        }
+
+
+def catalog_key() -> Any:
+    """
+    Declares the column naming the gauge a row is about by the key the
+    station catalog files it under, which every table about one gauge
+    carries.
+    """
+    return Field(
+        description =
+            "Which gauge a row is about, named as the station catalog files it"
+    )
+
+
+def exceeded(limit: str) -> Any:
+    """
+    Declares a column holding one of the flags NOAA's CO-OPS Data API sets
+    on a NOAA station's reading, 1 where the reading exceeded `limit` and 0
+    otherwise, as the API's response help page defines the flag, which stays
+    empty on every other gauge.
+    """
+    return optional(
+        description = f"The NOAA flag set to 1 where the reading exceeded the {limit}",
+        isin        = [0, 1]
+    )
+
+
+def flagged(test: str) -> Any:
+    """
+    Declares a column holding the code one QARTOD test set on each reading,
+    which stays empty for a gauge whose dataset publishes no such column.
+
+    Args:
+        test: What the test checks, in the words its description opens on.
+    """
+    return optional(
+        description = f"The QARTOD flag the {test} test set on the reading",
+        isin        = list(QartodFlag)
+    )
+
+
+def optional(**given: Any) -> Any:
+    """
+    Declares a nullable column, empty by default and coerced to its own
+    type, with `given` naming the rest of what the column declares.
+    """
+    return Field(coerce=True, default=None, nullable=True, **given)
+
+
+def survey(holds: str) -> Any:
+    """
+    Declares a column a survey fills, which no service publishes and which
+    stays empty where the table carries no survey, with `holds` naming what
+    the column holds.
+    """
+    return optional(
+        description = f"{holds}, empty where the table carries no survey",
+        metadata    = SUPPLIED
+    )
 
 
 class QartodFlag(IntEnum):
@@ -140,65 +235,6 @@ class QartodFlag(IntEnum):
         return self.name.capitalize()
 
 
-def catalog_key() -> Any:
-    """
-    Declares the column naming the gauge a row is about by the key the
-    station catalog files it under, which every table about one gauge
-    carries.
-    """
-    return Field(
-        description =
-            "Which gauge a row is about, named as the station catalog files it"
-    )
-
-
-def exceeded(limit: str) -> Any:
-    """
-    Declares a column holding one of the flags NOAA's CO-OPS Data API sets
-    on a NOAA station's reading, 1 where the reading exceeded `limit` and 0
-    otherwise, as the API's response help page defines the flag, which stays
-    empty on every other gauge.
-    """
-    return optional(
-        description = f"The NOAA flag set to 1 where the reading exceeded the {limit}",
-        isin        = [0, 1]
-    )
-
-
-def flagged(test: str) -> Any:
-    """
-    Declares a column holding the code one QARTOD test set on each reading,
-    which stays empty for a gauge whose dataset publishes no such column.
-
-    Args:
-        test: What the test checks, in the words its description opens on.
-    """
-    return optional(
-        description = f"The QARTOD flag the {test} test set on the reading",
-        isin        = list(QartodFlag)
-    )
-
-
-def optional(**given: Any) -> Any:
-    """
-    Declares a nullable column, empty by default and coerced to its own
-    type, with `given` naming the rest of what the column declares.
-    """
-    return Field(coerce=True, default=None, nullable=True, **given)
-
-
-def survey(holds: str) -> Any:
-    """
-    Declares a column a survey fills, which no service publishes and which
-    stays empty where the table carries no survey, with `holds` naming what
-    the column holds.
-    """
-    return optional(
-        description = f"{holds}, empty where the table carries no survey",
-        metadata    = SUPPLIED
-    )
-
-
 class TableSchema(DataFrameModel):
     """
     The options every table the package checks shares and the order its
@@ -245,18 +281,57 @@ class TableSchema(DataFrameModel):
             " ".join(cls.__doc__.split())
         )[1]
 
+    @classmethod
+    def stacked(cls, frames: Iterable[DataFrame]) -> DataFrame:
+        """
+        Stacks `frames` beneath an empty frame of the table.
 
-class MeansSchema(TableSchema):
+        Returns:
+            One frame carrying every column the table declares, in the
+            order `columns` gives and typed as declared, whether or not any
+            of `frames` holds a row.
+        """
+        return concat([cls.empty(), *frames], how="diagonal_relaxed").select(
+            cls.columns()
+        )
+
+
+class HarmonicSchema(TableSchema):
     """
-    The verified monthly mean water levels NOAA's CO-OPS Data API gives
-    for one NOAA station, one row per month, which `means.parquet` in the
-    station's directory records.
+    The harmonics table, one row for each harmonic constituent the CO-OPS
+    metadata API publishes for each NOAA station, beside the calendar years
+    the analysis behind it spans.
     """
 
-    msl: float = Field(
-        description = "The month's mean sea level, in meters above the station datum"
+    amplitude: float = Field(
+        description = "The constituent's amplitude NOAA publishes, in meters",
+        ge          = 0
     )
-    time: Instant = Field(description="The month's first instant, in UTC")
+    constituent : str = Field(description="The constituent's standard name, such as M2")
+    first_year  : int = optional(
+        description = (
+            "The first calendar year the analysis behind the constants spans, as "
+            "NOAA's comment on M2 names it, empty where the comment names none"
+        )
+    )
+    last_year: int = optional(
+        description = (
+            "The last calendar year the analysis behind the constants spans, empty "
+            "where the comment names none"
+        )
+    )
+    phase: float = Field(
+        description = "The Greenwich phase lag NOAA publishes, in degrees",
+        in_range    = {"max_value": 360, "min_value": 0}
+    )
+    station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one constituent at one station.
+        """
+
+        unique = [KEY, "constituent"]
 
 
 class SeriesSchema(TableSchema):
@@ -414,6 +489,14 @@ class SeriesSchema(TableSchema):
         `qartod_qc_rollup` records.
         """
         return col("qartod_qc_rollup").eq_missing(QartodFlag.FAIL)
+
+    @classmethod
+    def kept(cls) -> Expr:
+        """
+        Matches a reading holding a level that no QARTOD test failed and
+        that is not the level a sensor reports when it measures no distance.
+        """
+        return col("navd88_meters").is_not_null() & ~cls.failed() & ~cls.no_distance()
 
     @classmethod
     def no_distance(cls) -> Expr:
@@ -653,5 +736,19 @@ class StationSchema(TableSchema):
         return col("sensor_navd88_m").is_not_null()
 
 
-SeriesFrame  = DataFrame[SeriesSchema]
-StationFrame = DataFrame[StationSchema]
+class MeansSchema(TableSchema):
+    """
+    The verified monthly mean water levels NOAA's CO-OPS Data API gives
+    for one NOAA station, one row per month, which `means.parquet` in the
+    station's directory records.
+    """
+
+    msl: float = Field(
+        description = "The month's mean sea level, in meters above the station datum"
+    )
+    time: Instant = Field(description="The month's first instant, in UTC")
+
+
+HarmonicFrame = DataFrame[HarmonicSchema]
+SeriesFrame   = DataFrame[SeriesSchema]
+StationFrame  = DataFrame[StationSchema]

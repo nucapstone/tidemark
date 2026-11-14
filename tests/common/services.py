@@ -371,6 +371,34 @@ def usgs_feature(
     }
 
 
+def coops_harmonics(
+    *constituents : tuple[str, float, float],
+    comment       : str = "Vector Average of 5 years (2015-2019)."
+) -> Answered:
+    """
+    Builds the response the CO-OPS harmonic constituents listing gives for
+    a station, one entry per name beside its amplitude in meters and its
+    Greenwich phase lag, each carrying `comment`.
+
+    Returns:
+        The response carrying that listing.
+    """
+    return Answered(
+        body = {
+            "HarmonicConstituents" : [
+                {
+                    "amplitude" : amplitude,
+                    "comments"  : comment,
+                    "name"      : name,
+                    "phase_GMT" : phase
+                }
+                for name, amplitude, phase in constituents
+            ],
+            "units"                : "meters"
+        }
+    )
+
+
 def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
     """
     Builds the SOAP envelope the CO-OPS data inventory answers with.

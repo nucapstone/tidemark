@@ -23,12 +23,14 @@ from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, Depar
 from tidemark.analysis.matchup.frames    import JumpFrame, JumpSchema, Matched, Measured, PairFrame, PairSchema
 from tidemark.analysis.matchup.frames    import ResidualFrame, ResidualSchema, ScreenFrame, ScreenSchema, SpreadFrame
 from tidemark.analysis.matchup.frames    import SpreadSchema, TraceFrame, TraceSchema
-from tidemark.analysis.matchup.measures  import Measure, deviation, screened, summarized
+from tidemark.analysis.matchup.measures  import Measure, deviation, rms, screened, summarized
 from tidemark.analysis.matchup.neighbors import Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing, gathered
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import checked
-from tidemark.sources.gauges.frames      import KEY, StationFrame
+from tidemark.analysis.tides.frames      import READ
+from tidemark.analysis.tides.pairs       import TidePairs
+from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
 from tidemark.sources.gauges.ratings     import Ratings
 from tidemark.sources.gauges.series      import GaugeSeries
 from tidemark.sources.storage.store      import Snapshot
@@ -96,37 +98,31 @@ def measurements(
     )
 
     return {
-        "departures" : concat(
-            [DepartureSchema.empty(), *(departed for departed, _ in gauges)],
-            how = "diagonal_relaxed"
+        "departures": (
+            DepartureSchema.stacked(departed for departed, _ in gauges)
+                           .drop("anchor", "residual_mad", "tier")
+                           .join(
+                               residuals.select(KEY, residual_mad="mad"),
+                               how = "left",
+                               on  = KEY
+                           )
+                           .join(stations.select(KEY, "anchor"), on=KEY)
+                           .join(ratings.frame.select(KEY, "tier"), on=KEY)
+                           .select(DepartureSchema.columns())
+                           .sort(KEY, "level", "file", "corrected", "band")
+        ),
+        "spreads" : SpreadSchema.stacked(
+            summarized(
+                config = config,
+                frame  = pooled.with_columns(bin=condition.binned).drop_nulls("bin"),
+                gauges = col(KEY).n_unique(),
+                keys   = ["level", "file", "corrected", "bin"]
+            ).with_columns(condition=lit(condition))
+            for condition in Condition
+            if gauges
         )
-        .drop("anchor", "residual_mad", "tier")
-        .join(residuals.select(KEY, residual_mad="mad"), how="left", on=KEY)
-        .join(stations.select(KEY, "anchor"), on=KEY)
-        .join(ratings.frame.select(KEY, "tier"), on=KEY)
-        .select(DepartureSchema.columns())
-        .sort(KEY, "level", "file", "corrected", "band"),
-        "spreads"    : concat(
-            [
-                SpreadSchema.empty(),
-                *(
-                    summarized(
-                        config = config,
-                        frame  = pooled.with_columns(bin=condition.binned).drop_nulls(
-                            "bin"
-                        ),
-                        gauges = col(KEY).n_unique(),
-                        keys   = ["level", "file", "corrected", "bin"]
-                    ).with_columns(condition=lit(condition))
-                    for condition in Condition
-                    if gauges
-                )
-            ],
-            how = "diagonal_relaxed"
-        )
-        .select(SpreadSchema.columns())
         .sort("level", "file", "corrected", "condition", "bin"),
-        "jumps"      : DataFrame(
+        "jumps"   : DataFrame(
             Changes.read(pooled).jumps(config, pooled) if gauges else [],
             schema = JumpSchema.empty().schema
         )
@@ -174,11 +170,7 @@ def hourly(
         ]
     )
 
-    return (
-        concat([HourlySchema.empty(), *levels], how="diagonal_relaxed")
-        .select(HourlySchema.columns())
-        .sort(KEY, "time")
-    )
+    return HourlySchema.stacked(levels).sort(KEY, "time")
 
 
 @cache(behavior="recompute")
@@ -294,12 +286,8 @@ def residuals(
             mean_absolute = residual.abs().mean(),
             median        = residual.median(),
             passes        = residual.len().cast(Int64),
-            rmsd          = (
-                residual.pow(2)
-                        .mean()
-                        .sqrt()
-            ),
-            screened = (
+            rmsd          = rms(residual),
+            screened      = (
                 kept.not_()
                     .sum()
                     .cast(Int64)
@@ -346,41 +334,56 @@ def departures(measurements: Measured) -> DepartureFrame:
 
 
 def pairings(
-    config  : PipelineConfig,
-    heights : PassHeightFrame,
-    ratings : Ratings,
-    series  : list[Snapshot[GaugeSeries]]
+    config   : PipelineConfig,
+    heights  : PassHeightFrame,
+    ratings  : Ratings,
+    series   : list[Snapshot[GaugeSeries]],
+    stations : StationFrame
 ) -> Matched:
     """
-    Pairs each pass over every gauge the lab keeps with the gauge's level
-    at the pass's instant, and counts the readings each screen removes from
-    each gauge's series over the days its passes span, reading each series
-    once for both and several gauges at a time.
+    Pairs each pass over every gauge the lab keeps with the gauge's level at
+    the pass's instant, reads the gauge there from its fitted tide as well,
+    and counts the readings each screen removes from each gauge's series
+    over the days its passes span, reading each series once for all three
+    and several gauges at a time.
 
-    The screens count every reading of a gauge the lab does not trust
-    and, at every other gauge, each reading a QARTOD test failed and each
-    other reading at the level the gauge reports when its sensor measures
-    no distance.
+    The screens count every reading of a gauge the lab does not trust and,
+    at every other gauge, each reading a QARTOD test failed and each other
+    reading at the level the gauge reports when its sensor measures no
+    distance. `TidePairs.over` reads the gauge from its tide and sets the
+    error the anchors measure on each reading.
 
     Args:
-        config  : The settings naming the window between two readings.
-        heights : The height each pass gives at each gauge.
-        ratings : The lab's rating of each gauge.
-        series  : The snapshot of each gauge's series.
+        config   : The settings naming the window between two readings, the
+                   gauges reading a dry bed, and the stretches hidden at
+                   each anchor and the seed they are drawn from.
+        heights  : The height each pass gives at each gauge.
+        ratings  : The lab's rating of each gauge.
+        series   : The snapshot of each gauge's series.
+        stations : Every gauge the catalog holds, its latitude and whether
+                   it is an anchor.
     """
-    gauges = gathered(
-        read   = attrgetter("pairs", "removed", "station"),
-        gauges = Pairing.over(config, heights, ratings, series)
-    )
+    pairings = Pairing.over(config, heights, ratings, series)
+    placed   = Placement.placed(stations)
+    gauges   = gathered(read=attrgetter("pairs", "removed", "station"), gauges=pairings)
+    tides    = TidePairs.over(config=config, pairings=pairings, placed=placed)
+    keys     = [KEY, "cycle_number", "pass_number"]
+    tidal    = [*READ, "tide_error"]
 
     return {
-        "pairs"   : concat(
-            [PairSchema.empty(), *(pairs for pairs, _, _ in gauges)],
-            how = "diagonal_relaxed"
+        "constituents" : tides.constituents,
+        "gaps"         : tides.gaps.frame,
+        "outages"      : tides.outages(config.window_minutes),
+        "pairs"        : PairSchema.stacked(pairs for pairs, _, _ in gauges)
+        .drop(tidal)
+        .join(
+            tides.read.select(*keys, *tidal),
+            how = "left",
+            on  = keys
         )
         .select(PairSchema.columns())
         .sort(KEY, "time"),
-        "screens" : DataFrame(
+        "screens"      : DataFrame(
             [
                 {"removed": count, "screen": screen, KEY: station}
                 for _, removed, station in gauges

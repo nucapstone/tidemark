@@ -6,6 +6,13 @@ meaning the statistics of each gauge's residuals and the passes behind them
 beside the lab's rating of the gauge, and the readings each screen removes from 
 each gauge's series.                                                            
 
+Beside the comparison it rebuilds the tide fit, meaning each gauge's fitted     
+constituents, how far the tide's reading misses across gaps of each length at   
+the anchors, each pass too far from a reading to pair beside the tide's reading 
+of the gauge, and the fit at each NOAA station set against the constants NOAA   
+publishes, over NOAA's years and over stretches as long as each low-cost gauge's
+record.                                                                         
+
 A table is read back from the analysis graph's cache wherever its code, the data
 it reads, and the settings read as they did when a run computed it. A rebuild   
 closes on the folder it wrote beside the time the command took, over a ledger   

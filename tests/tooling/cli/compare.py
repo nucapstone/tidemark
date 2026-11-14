@@ -10,15 +10,33 @@ from pathlib            import Path
 from pytest             import MonkeyPatch, fixture, mark, param
 
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import relative
 from tidemark.sources.storage.store       import Fingerprint
 from tidemark.sources.swot.origins        import Origins
 
 
 @fixture
-def handed(compared: Path, rebuilding: Rebuilding) -> list[Origins | None]:
+def tided(compared: Path, rebuilding: Rebuilding) -> list[Origins | None]:
     """
-    Points the rebuild at the comparison the package ships.
+    Points the rebuild of the tide fit at the tide fit the package ships.
+
+    Returns:
+        The record each rebuild of the tide fit was handed, as the rebuilds
+        run.
+    """
+    return rebuilding(Tides.shipped())
+
+
+@fixture
+def handed(
+    compared   : Path,
+    rebuilding : Rebuilding,
+    tided      : list[Origins | None]
+) -> list[Origins | None]:
+    """
+    Points the rebuild at the comparison the package ships, beside the tide
+    fit `tided` points it at.
 
     Returns:
         The record each rebuild was handed, as the rebuilds run.
@@ -30,16 +48,19 @@ def handed(compared: Path, rebuilding: Rebuilding) -> list[Origins | None]:
 @mark.usefixtures("data")
 def test_the_compare_check_alone_rebuilds_from_the_record_parts_json_holds(
     flags  : tuple[str, ...],
-    handed : list[Origins | None]
+    handed : list[Origins | None],
+    tided  : list[Origins | None]
 ):
     """
     Asserts that `tidemark compare --check` hands its rebuild the record
     `parts.json` holds, so the rebuild reads exactly the parts it names, and
-    that a rebuild writing the comparison hands it none.
+    that a rebuild writing the comparison hands it none, handing the tide
+    fit's rebuild the same.
     """
     invoke("compare", *flags)
 
     assert handed == [Origins.shipped() if flags else None]
+    assert tided == handed
 
 
 @mark.parametrize(
@@ -83,7 +104,7 @@ def test_the_compare_check_names_each_recorded_read_the_store_lacks_before_compu
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
-@mark.usefixtures("compared")
+@mark.usefixtures("compared", "tided")
 def test_the_compare_command_exits_on_whether_the_comparison_matches(
     dropped    : int,
     rebuilding : Rebuilding
@@ -103,6 +124,7 @@ def test_the_compare_command_exits_on_whether_the_comparison_matches(
     assert ("residuals holds" in result.output) == bool(dropped)
 
 
+@mark.usefixtures("tided")
 def test_the_compare_command_refuses_a_rebuild_that_paired_no_pass(
     compared   : Path,
     rebuilding : Rebuilding
@@ -124,7 +146,7 @@ def test_the_compare_command_refuses_a_rebuild_that_paired_no_pass(
     assert (compared / "residuals.parquet").read_bytes() == before
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "tided")
 def test_the_compare_command_writes_only_when_it_is_not_checking(
     compared    : Path,
     monkeypatch : MonkeyPatch,
@@ -157,6 +179,10 @@ def test_the_compare_command_writes_only_when_it_is_not_checking(
     assert (
         f"screens.parquet {len(shipped.screens):,} screen "
         f"{shipped.screens['removed'].sum():,} readings removed"
+    ) in result.unwrapped
+    assert (
+        f"gaps.parquet {len(Tides.shipped().gaps):,} length "
+        f"{Tides.shipped().gaps['trials'].sum():,} stretches"
     ) in result.unwrapped
     assert result.unwrapped.endswith("Read tidemark.fyi/methods/residuals")
     assert Comparison.shipped().residuals.equals(residuals)
