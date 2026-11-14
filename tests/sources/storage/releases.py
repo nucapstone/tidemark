@@ -200,6 +200,7 @@ def test_a_cache_keeps_each_pinned_file_under_its_digest_once(
 
     assert pinned.missing(names) == []
     assert short.read_bytes() == b"coops"
+    assert short.samefile(tmp_path / "packs" / "coops.tar.zst")
 
 
 @mark.parametrize(

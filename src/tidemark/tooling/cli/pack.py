@@ -325,10 +325,7 @@ def pack(
         if (paths := record.kept(store.packs, each))
     }
 
-    notice  = store.packs / Release.notice
-    keeping = {
-        *[*paths, store.packs / each.packed] for each, paths in kept.items()
-    } | {notice}
+    keeping = {*[*paths, store.packs / each.packed] for each, paths in kept.items()}
     for path in {*store.packs.glob("*")} - keeping:
         path.unlink()
 
@@ -354,7 +351,7 @@ def pack(
             )
         )
 
-    notice.write_text(
+    (store.packs / Release.notice).write_text(
         licensing.notice(
             Bibliography.shipped(),
             {each.asset: records[0].credit.cut for each, records in held.items()}

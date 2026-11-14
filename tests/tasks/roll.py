@@ -1062,6 +1062,24 @@ def test_the_rollover_waits_for_each_run_it_watches_before_it_attaches(
             f"main moved from {HEAD} to {MOVED}, so",
             id = "main moved before 🌊 CI ran"
         ),
+        param(
+            {
+                "runs": (
+                    RUNS[1:],
+                    RUNS,
+                    (
+                        {
+                            "conclusion"   : "failure",
+                            "status"       : "completed",
+                            "workflowName" : "🌊 Draft"
+                        },
+                        *RUNS
+                    )
+                )
+            },
+            f"🌊 Draft failed on {HEAD}, so",
+            id = "a run failing while another runs"
+        ),
         param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),
         param(
             {"reread": (False,)},

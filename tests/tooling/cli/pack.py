@@ -402,6 +402,29 @@ def test_a_second_pack_adds_only_to_a_part_that_needs_it(
     assert added == [[directory / "further.nc"]]
 
 
+def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
+    filled      : Store,
+    monkeypatch : MonkeyPatch,
+    pins        : Path
+):
+    """
+    Asserts that a pack writing a notice that reads otherwise leaves the
+    notice the first pack kept in `Release.cache` holding the bytes its
+    digest names.
+    """
+    invoke("pack")
+    first   = Packs.shipped().assets[Release.notice]
+    shipped = Licensing.notice
+    monkeypatch.setattr(
+        Licensing,
+        "notice",
+        lambda licensing, *given: shipped(licensing, *given) + "\nRead otherwise.\n"
+    )
+    invoke("pack")
+
+    assert Fingerprint.digest(first.kept) == first.hexdigest
+
+
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     filled      : Store,
     monkeypatch : MonkeyPatch
