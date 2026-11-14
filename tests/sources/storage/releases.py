@@ -116,7 +116,7 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
         param(
             False,
             [
-                "mise run data:catalog", "mise run data:fetch:coast",
+                "mise run data:catalog -- --check", "mise run data:fetch:coast",
                 "mise run data:fetch:gauges", "mise run data:fetch:geoid",
                 "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
                 "mise run data:fetch:swot l3 --yes"
@@ -126,7 +126,8 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
         param(
             True,
             [
-                "mise run data:catalog", "mise run data:fetch:coast --refresh",
+                "mise run data:catalog -- --check",
+                "mise run data:fetch:coast --refresh",
                 "mise run data:fetch:gauges --refresh",
                 "mise run data:fetch:geoid --refresh",
                 "mise run data:fetch:gnss --refresh",
@@ -141,8 +142,8 @@ def test_each_tar_names_the_command_that_fills_it(commands: list[str], refresh: 
     """
     Asserts that the tars name each command filling them, in their order,
     asking NGL for its newest table on every update and every other source
-    for every file again under `refresh` alone, the catalog's answers coming
-    from its rebuild, which takes no `refresh`.
+    for every file again under `refresh` alone, the catalog's check asking
+    no source at all.
     """
     assert list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack)) == commands
 

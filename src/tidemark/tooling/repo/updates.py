@@ -227,6 +227,22 @@ class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     Each record of shipped tables the update rebuilt.
     """
 
+    skipped: tuple[Rebuild, ...] = ()
+    """
+    Each record reading a tar in `held`, which the update left as shipped.
+    """
+
+    def finished(self, step: str) -> Self:
+        """
+        Records `step` done, unless a fetch failed, which leaves every step
+        to run again on a rerun from the same commit.
+        """
+        return (
+            self
+            if self.failures
+            else self.model_copy(update={"done": (*self.done, step)})
+        )
+
     @classmethod
     def read(cls, commit: str, path: Path) -> Self | None:
         """
@@ -244,6 +260,13 @@ class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
         return progress if progress.commit == commit else None
 
+    def reported(self, **fields: object) -> Report:
+        """
+        Writes the report over `fields` naming each fetch that failed and
+        each record left as shipped.
+        """
+        return Report(failures=self.failures, skipped=self.skipped, **fields)
+
     def write(self, path: Path):
         """
         Writes the record to `path`, making the folder holding it where it
@@ -256,15 +279,17 @@ class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 class Report(BaseModel, extra="forbid", frozen=True):
     """
     The one report an update ends on, naming each file it changed and the
-    branch and the pull request carrying them, each fetch that failed, and
-    the step it stopped at, or none of them where nothing changed.
+    branch and the pull request carrying them, each fetch that failed and
+    each record it left as shipped for it, and the step it stopped at, or
+    none of them where nothing changed.
     """
 
-    branch   : str | None       = None
-    changed  : tuple[str, ...]  = ()
-    failures : tuple[Stop, ...] = ()
-    pull     : Pull | None      = None
-    stop     : Stop | None      = None
+    branch   : str | None          = None
+    changed  : tuple[str, ...]     = ()
+    failures : tuple[Stop, ...]    = ()
+    pull     : Pull | None         = None
+    skipped  : tuple[Rebuild, ...] = ()
+    stop     : Stop | None         = None
 
     @property
     def outcome(self) -> Outcome:
@@ -281,9 +306,10 @@ class Report(BaseModel, extra="forbid", frozen=True):
     def shown(self, screen: Screen) -> int:
         """
         Prints the report on `screen`, the files changed and where they
-        were committed as lines on the console, then each failed fetch and
-        the stop as failure lines on the error console, or one line on the
-        console where nothing changed and nothing failed.
+        were committed, and the records left as shipped, as lines on the
+        console, then each failed fetch and the stop as failure lines on the
+        error console, or one line on the console where nothing changed and
+        nothing failed.
 
         Returns:
             The status the report exits with.
@@ -300,6 +326,12 @@ class Report(BaseModel, extra="forbid", frozen=True):
             screen.console.print(
                 "Nothing changed, so every shipped table rebuilds from the store as "
                 "the package ships it."
+            )
+
+        if self.skipped:
+            screen.console.print(
+                f"Left {', '.join(self.skipped)} as shipped, since each reads a tar a "
+                "failed fetch fills."
             )
 
         for stop in (*self.failures, *filter(None, [self.stop])):
@@ -456,14 +488,18 @@ class Update(BaseModel, extra="forbid", frozen=True):
         where the check differs asks whether to rebuild it, below the lines
         the check printed, which name how many rows each table holds in the
         package and in a rebuild and how many the two share, then rebuilds
-        it.
+        it, leaving it as shipped where it reads a tar a failed fetch fills.
 
         Returns:
-            `progress` naming `record` among those rebuilt where it was.
+            `progress` naming `record` among those rebuilt where it was, or
+            among those skipped where it reads a held tar.
 
         Raises:
             Stopped: Where the answer is no or the rebuild exits nonzero.
         """
+        if record.reads & {*progress.held}:
+            return progress.model_copy(update={"skipped": (*progress.skipped, record)})
+
         if (ran := self.shell.run(record.check, read=True)).passed:
             return progress
 
@@ -504,7 +540,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
             "Commit the files that changed and carry them to a draft pull request?",
             default = True
         ):
-            return Report(changed=changed, failures=progress.failures)
+            return progress.reported(changed=changed)
 
         retry = "tidemark update"
         try:
@@ -545,19 +581,14 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 Stop(command=retry, problem=str(error), step="pull request")
             ) from error
 
-        return Report(
-            branch   = branch,
-            changed  = changed,
-            failures = progress.failures,
-            pull     = pull
-        )
+        return progress.reported(branch=branch, changed=changed, pull=pull)
 
     def described(self, changed: Iterable[str], progress: Progress) -> str:
         """
         Writes the body of the pull request carrying `changed`, listing each
         file, the staged diff of each value the tests pinning data values
-        recorded again, and each fetch that failed beside the command that
-        runs it again.
+        recorded again, each fetch that failed beside the command that runs
+        it again, and the command rebuilding each record left as shipped.
         """
         return "\n".join(
             [
@@ -585,6 +616,17 @@ class Update(BaseModel, extra="forbid", frozen=True):
                     ]
                     if progress.failures
                     else []
+                ),
+                *(
+                    [
+                        "",
+                        "Tables left as shipped, since each reads a tar a failed "
+                        "fetch fills:",
+                        "",
+                        *(f"- `{record.rebuild}`" for record in progress.skipped)
+                    ]
+                    if progress.skipped
+                    else []
                 )
             ]
         )
@@ -598,7 +640,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         Returns:
             `progress` naming each fetch that exited nonzero and each tar it
-            fills.
+            fills, and no record skipped yet.
         """
         refresh = self.refresh or self.ask(
             "Ask every source for every file again, past what its own checks "
@@ -621,7 +663,8 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 "failures" : tuple(
                     Stop(command=command, step="fetch") for command, _ in failed
                 ),
-                "held"     : tuple(chain.from_iterable(packs for _, packs in failed))
+                "held"     : tuple(chain.from_iterable(packs for _, packs in failed)),
+                "skipped"  : ()
             }
         )
 
@@ -780,12 +823,13 @@ class Update(BaseModel, extra="forbid", frozen=True):
             if not progress.failures:
                 self.offered()
         except Stopped as stopped:
-            return Report(
-                failures = progress.failures if progress else (),
-                stop     = stopped.stop
+            return (
+                progress.reported(stop=stopped.stop)
+                if progress
+                else Report(stop=stopped.stop)
             )
 
-        return Report(failures=progress.failures)
+        return progress.reported()
 
     def resumed(
         self,
@@ -795,15 +839,17 @@ class Update(BaseModel, extra="forbid", frozen=True):
     ) -> Progress:
         """
         Runs `work` on `progress` unless `step` is among the steps it names
-        done, then records `step` done and writes the record to `progress`.
+        done, then records `step` done, as `Progress.finished` records it,
+        and writes the record to `progress`.
 
         Returns:
-            The progress `work` returned, naming `step` done.
+            The progress `work` returned, naming `step` done unless a fetch
+            failed.
         """
         if step in progress.done:
             return progress
 
-        finished = work(progress).model_copy(update={"done": (*progress.done, step)})
+        finished = work(progress).finished(step)
         finished.write(self.progress)
 
         return finished

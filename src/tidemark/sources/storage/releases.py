@@ -325,11 +325,12 @@ class Pack(StrEnum):
         which a pack finding none of them names, answering the SWOT fetch's
         prompt ahead of time and asking NGL for its newest table, and
         under `refresh` asking every other source for every file again. The
-        catalog's answers come from its rebuild, which records what each
-        service answers and takes no `refresh`.
+        catalog's answers come from the catalog's check, which seeds and
+        replays what the last rebuild recorded, asking no service, and takes
+        no `refresh`.
         """
         if self is Pack.CATALOG:
-            return Rebuild.CATALOG.rebuild
+            return Rebuild.CATALOG.check
 
         task = {
             Pack.COAST              : "data:fetch:coast",
@@ -562,6 +563,20 @@ class Rebuild(StrEnum):
         --check`.
         """
         return f"{self.rebuild} -- --check"
+
+    @property
+    def reads(self) -> frozenset[Pack]:
+        """
+        Names each tar holding the directories `parts.json` files under the
+        record's name, the catalog's own answers for the catalog, the Level
+        2 Expert passes for the schedule, and every SWOT pass, gauge series,
+        and GNSS rate for the comparison and the measures.
+        """
+        match self:
+            case Rebuild.CATALOG  : return frozenset({Pack.CATALOG})
+            case Rebuild.SCHEDULE : return frozenset({Pack.SWOT_EXPERT})
+            case Rebuild.COMPARE | Rebuild.MEASURE:
+                return frozenset(Pack) - {Pack.CATALOG, Pack.COAST, Pack.GEOID}
 
     @property
     def rebuild(self) -> str:

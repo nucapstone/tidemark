@@ -10,7 +10,8 @@ the one before it succeeds.
  3 Checks each record of shipped tables against the store in turn, the station  
    catalog first, as mise run data:catalog -- --check and the same check of     
    data:schedule, data:compare, and data:measure check them, and rebuilds each  
-   record whose check fails                                                     
+   record whose check fails, leaving as shipped each record reading a tar a     
+   failed fetch fills                                                           
  4 Packs again each tar whose files changed and pins every file a release       
    carries in packs.json through mise run data:pack, keeping the pin the        
    checkout held for each tar a failed fetch fills                              
@@ -34,14 +35,16 @@ gha:roll -- --dry-run prints, defaulting to no.
 
 A run that stops partway records each step it finished under .cache/update/, and
 a rerun from the same commit carries on past them, over the files the stopped   
-run left uncommitted.                                                           
+run left uncommitted. A run in which a fetch failed records no step finished, so
+a rerun fetches every source again.                                             
 
 It ends on one report, exiting 0 where nothing changed, 3 where it lists the    
-files that changed, and 1 where it names a fetch that failed or the step that   
-stopped it, each beside the command that runs it again, such as mise run        
-data:login:earthdata for a missing Earthdata login. A question with no terminal 
-to answer it stops the run as well, and a test that still fails once the values 
-are recorded again stops it before the commit.
+files that changed, and 1 where it names a fetch that failed, beside each record
+it left as shipped, or the step that stopped it, each beside the command that   
+runs it again, such as mise run data:login:earthdata for a missing Earthdata    
+login. A question with no terminal to answer it stops the run as well, and a    
+test that still fails once the values are recorded again stops it before the    
+commit.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --closing PATH  The file holding the released milestone's closing            │

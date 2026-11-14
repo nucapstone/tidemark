@@ -46,6 +46,15 @@ ROLL = [
 ]
 TODAY = f"update/{date.today()}"
 NEW   = Pull(headRefName=TODAY, number=413, url="https://github.com/o/r/pull/413")
+EVERY = Progress(
+    commit   = "0b1d2e3f",
+    done     = ("fetch", Rebuild.CATALOG),
+    failures = (Stop(command=FETCH[1], step="fetch"),),
+    held     = (Pack.COOPS, Pack.ERDDAP, Pack.USGS),
+    moved    = ("tests/fixtures/a.txt",),
+    rebuilt  = (Rebuild.SCHEDULE,),
+    skipped  = (Rebuild.COMPARE, Rebuild.MEASURE)
+)
 
 
 class Held(UsgsLogin):
@@ -222,9 +231,19 @@ def updating(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Updat
         fp.register(["git", "rev-parse", "HEAD"], occurrences=2, stdout=f"{at}\n")
         fp.register(["git", "rev-parse", "origin/main"], stdout=f"{HEAD}\n")
         fp.register([*ROLL, "--dry-run"], stdout="publish 1.3.0\n")
-        fp.register(["git", "diff", fp.any()], occurrences=2, stdout="-a\n+b\n")
+        fp.register(
+            ["git", "diff", "--cached", "--no-color", "--", fp.any()],
+            occurrences = 2,
+            stdout      = "-a\n+b\n"
+        )
         fp.register(["git", "write-tree"], stdout="7e3a\n")
-        fp.register(["git", "commit-tree", fp.any()], stdout="9c1d\n")
+        fp.register(
+            [
+                "git", "commit-tree", "7e3a", "-p", "FETCH_HEAD",
+                "-p", "HEAD", "-m", Update.message
+            ],
+            stdout = "9c1d\n"
+        )
         fp.register(["git", "switch", fp.any()])
         fp.register(["git", "add", fp.any()])
         fp.register(["git", "commit", fp.any()])
@@ -414,17 +433,34 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
             id = "rebuild failed"
         ),
         param(
-            {"failing": {FETCH[1]}},
+            {"failing": {FETCH[0]}},
             [*FETCH, *checked(), "mise run data:pack"],
             [False],
+            Report(failures=(Stop(command=FETCH[0], step="fetch"),)),
+            id = "a fetch no record reads failed"
+        ),
+        param(
+            {"failing": {FETCH[1]}},
+            [
+                *FETCH,
+                Rebuild.CATALOG.check, Rebuild.SCHEDULE.check, "mise run data:pack"
+            ],
+            [False],
             Report(
-                failures = (Stop(
-                    command = FETCH[1],
-                    problem = "exited nonzero",
-                    step    = "fetch"
-                ),)
+                failures = (Stop(command=FETCH[1], step="fetch"),),
+                skipped  = (Rebuild.COMPARE, Rebuild.MEASURE)
             ),
-            id = "fetch failed"
+            id = "the gauges' fetch failed"
+        ),
+        param(
+            {"failing": {FETCH[4]}},
+            [*FETCH, Rebuild.CATALOG.check, "mise run data:pack"],
+            [False],
+            Report(
+                failures = (Stop(command=FETCH[4], step="fetch"),),
+                skipped  = (Rebuild.SCHEDULE, Rebuild.COMPARE, Rebuild.MEASURE)
+            ),
+            id = "the Level 2 fetch failed"
         ),
         param(
             {"status": " M pyproject.toml\n"},
@@ -568,11 +604,16 @@ def test_a_failed_fetch_keeps_its_tars_pins(
 @mark.parametrize(
     ("done", "commands"),
     [
-        param(("fetch",), [*checked(), "mise run data:pack"], id="fetched"),
+        param(("fetch",), [*checked(), *PACKED], id="fetched"),
         param(
             ("fetch", "catalog", "schedule"),
-            [Rebuild.COMPARE.check, Rebuild.MEASURE.check, "mise run data:pack"],
+            [Rebuild.COMPARE.check, Rebuild.MEASURE.check, *PACKED],
             id = "partway through the checks"
+        ),
+        param(
+            ("fetch", *Rebuild, "pack"),
+            ["mise run docs:render", *Update.tests],
+            id = "past the pack of a rebuild"
         ),
         param(("fetch", *Rebuild, "pack", "render", "tests"), [], id="every step")
     ]
@@ -585,11 +626,14 @@ def test_a_rerun_carries_on_past_the_steps_an_earlier_run_finished(
 ):
     """
     Asserts that a rerun from the commit an interrupted update started at
-    skips each step it finished and carries the files its own rebuild left
-    uncommitted to the pull request, rather than stopping over them.
+    skips each step it finished, rendering and testing where the earlier run
+    rebuilt a record, and carries the files its own rebuild left uncommitted
+    to the pull request, rather than stopping over them.
     """
     update, _ = updating(status=" M stations.parquet\n")
-    Progress(commit="0b1d2e3f", done=done).write(update.progress)
+    Progress(commit="0b1d2e3f", done=done, rebuilt=(Rebuild.COMPARE,)).write(
+        update.progress
+    )
 
     assert (update.report(), ran(fp)) == (
         Report(branch=TODAY, changed=("stations.parquet",), pull=NEW),
@@ -600,40 +644,57 @@ def test_a_rerun_carries_on_past_the_steps_an_earlier_run_finished(
 @mark.parametrize(
     ("written", "commit", "read"),
     [
-        param(
-            '{"commit": "0b1d2e3f", "done": ["fetch"]}',
-            "0b1d2e3f",
-            ("fetch",),
-            id = "same commit"
-        ),
-        param(
-            '{"commit": "0b1d2e3f", "done": ["fetch"]}',
-            "4f1c2a9e",
-            None,
-            id = "another commit"
-        ),
-        param('{"commit": 0b1d', "0b1d2e3f", None, id="unreadable"),
-        param(None, "0b1d2e3f", None, id="missing")
+        param(EVERY.model_dump_json(), EVERY.commit, EVERY, id="same commit"),
+        param(EVERY.model_dump_json(), HEAD, None, id="another commit"),
+        param('{"commit": 0b1d', EVERY.commit, None, id="unreadable"),
+        param(None, EVERY.commit, None, id="missing")
     ]
 )
 def test_progress_reads_only_what_a_run_from_the_same_commit_wrote(
     commit   : str,
-    read     : tuple[str, ...] | None,
+    read     : Progress | None,
     tmp_path : Path,
     written  : str | None
 ):
     """
-    Asserts that the progress an earlier run wrote is read back only
-    from the commit it started at, and not where the file is missing or
-    unreadable.
+    Asserts that the progress an earlier run wrote is read back whole, every
+    field as written, only from the commit it started at, and not where the
+    file is missing or unreadable.
     """
     path = tmp_path / "progress.json"
     if written:
         path.write_text(written, encoding="utf-8")
 
-    progress = Progress.read(commit, path)
+    assert Progress.read(commit, path) == read
 
-    assert (progress and progress.done) == read
+
+def test_a_rerun_after_a_failed_fetch_fetches_again(
+    fp       : FakeProcess,
+    updating : Updating
+):
+    """
+    Asserts that a run in which a fetch failed records no step finished,
+    so a rerun from the same commit, once the first stops at a declined
+    rebuild, runs every fetch again rather than carrying on past them.
+    """
+    first, _ = updating(
+        answers = (False, False),
+        failing = {FETCH[0], Rebuild.COMPARE.check}
+    )
+    second, _ = updating()
+
+    assert (first.report(), second.report(), ran(fp)) == (
+        Report(
+            failures = (Stop(command=FETCH[0], step="fetch"),),
+            stop     = Stop(
+                command = Rebuild.COMPARE.rebuild,
+                problem = "differs from the store and was left as it is",
+                step    = "compare"
+            )
+        ),
+        Report(),
+        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
+    )
 
 
 def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
@@ -641,7 +702,8 @@ def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
 ):
     """
     Asserts that the text a pull request carries lists each file changed,
-    the diff of each value recorded again, and each failed fetch.
+    the diff of each value recorded again, each failed fetch, and the
+    command rebuilding each record left as shipped.
     """
     update, _ = updating()
 
@@ -649,18 +711,17 @@ def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
         ("residuals.parquet",),
         Progress(
             commit   = "0b1d2e3f",
-            failures = (Stop(
-                command = "mise run a",
-                problem = "exited nonzero",
-                step    = "fetch"
-            ),),
-            moved = ("tests/fixtures/a.txt",)
+            failures = (Stop(command="mise run a", step="fetch"),),
+            moved    = ("tests/fixtures/a.txt",),
+            skipped  = (Rebuild.MEASURE,)
         )
     ).splitlines() == [
         "Rebuilds the shipped tables from the store.", "", "Changed:", "",
         "- `residuals.parquet`", "", "Values the tests pin moved:", "",
         "```diff", "-a", "+b", "```",
-        "", "Fetches that failed, whose tars keep their pins:", "", "- `mise run a`"
+        "", "Fetches that failed, whose tars keep their pins:", "", "- `mise run a`",
+        "", "Tables left as shipped, since each reads a tar a failed fetch fills:", "",
+        f"- `{Rebuild.MEASURE.rebuild}`"
     ]
 
 
@@ -899,6 +960,16 @@ def test_a_question_reaches_the_terminal_or_stops_the_update(
             1,
             "fetch exited nonzero · Run mise run data:fetch:geoid again.",
             id = "a fetch failed"
+        ),
+        param(
+            Report(
+                failures = (Stop(command="mise run data:fetch:gauges", step="fetch"),),
+                skipped  = (Rebuild.COMPARE, Rebuild.MEASURE)
+            ),
+            1,
+            "Left compare, measure as shipped, since each reads a tar a failed fetch "
+            "fills.",
+            id = "records left as shipped"
         ),
         param(
             Report(
