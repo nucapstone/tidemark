@@ -138,6 +138,17 @@ def test_a_failed_run_keeps_every_test_in_the_next(
     ).stdout == "--testmon-noselect -k value\n"
 
 
+def test_an_edit_in_the_second_of_the_index_runs_every_test(tested: Repository):
+    """
+    Pins that every test runs after a same-size edit to a file the record
+    cannot trace, made in the second git last wrote the index.
+    """
+    ran(tested.root, PYTHON)
+    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
+
+    assert ran(tested.root, PYTHON).stdout == "--testmon-noselect\n"
+
+
 @mark.parametrize(
     ("tracked", "base"),
     [param(False, "HEAD^1", id="parent"), param(True, "HEAD~2", id="origin")]
