@@ -149,7 +149,6 @@ describe('what the scroll does to the water', () => {
 
 afterEach(() => {
   stops.splice(0).forEach(stop => stop())
-  vi.restoreAllMocks()
   window.scrollTo(0, 0)
 })
 

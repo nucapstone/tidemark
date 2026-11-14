@@ -8,6 +8,7 @@ import { placedModule }            from '../lib/config/sandbox.ts'
 import { projectFacts }            from '../lib/shared/site/manifest.ts'
 import { cacheDir }                from '../lib/shared/site/paths.ts'
 
+const reporters       = ['default', fileURLToPath(new URL('../lib/config/workers.ts', import.meta.url))]
 const { gate, sheet } = projectFacts(import.meta.url)
 
 export default defineConfig({
@@ -23,12 +24,12 @@ export default defineConfig({
       '**/pyproject.toml', '**/tables/**', '**/{vitest,vite}.config.*'
     ],
     include             : ['.vitepress/tests/**/*.test.ts'],
-    isolate             : false,
+    isolate             : true,
     pool                : 'threads',
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : ['.vitepress/tests/common/harness/fresh.ts', '.vitepress/tests/common/harness/matchers.ts'],
+    setupFiles          : ['.vitepress/tests/common/harness/matchers.ts'],
     unstubEnvs          : true,
     unstubGlobals       : true,
 
@@ -57,7 +58,7 @@ export default defineConfig({
     },
 
     reporters: process.env.GITHUB_ACTIONS
-             ? ['default', ['github-actions', { jobSummary: { enabled: false } }]]
-             : ['default']
+             ? [...reporters, ['github-actions', { jobSummary: { enabled: false } }]]
+             : reporters
   }
 })
