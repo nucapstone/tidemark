@@ -223,7 +223,7 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark update': [
     { lead: 'Fetch every source' }, { flag: '--refresh', off: '', on: ' for every file again', turns: true },
     ' and rebuild each shipped table that differs from the store',
-    { flag: '--yes', off: ', asking at each choice', on: ', taking every default and offering no roll', turns: true }, '.'
+    { flag: '--yes', off: ', asking at each choice', on: ', taking each default', turns: true }, '.'
   ],
   'tidemark run': [
     { lead: 'Compute' }, ' ', { blank: 'STEPS' }, ', comparing each gauge with the ',
