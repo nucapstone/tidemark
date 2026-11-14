@@ -103,15 +103,14 @@ class Repository:
         stat matches against the file's content only while the index file is
         no newer than the entry.
 
-        Sets `core.checkStat` to `minimal` and `core.trustCtime` to `false`,
-        leaving the whole second of each file's modification time and its
-        size as the only fields git compares. Each file takes a time early
-        in 2001 before `git update-index --refresh` caches it and again
-        after the edit, and the index file then takes the same time. That
-        time is older than any index the test writes.
+        Sets `core.trustCtime` to `false`, leaving the modification time,
+        the size, the inode, and the owner as the fields git compares.
+        Each file takes a whole-second time in September 2001 before `git
+        update-index --refresh` caches it and again after the edit, which
+        writes the file in place, and the index file then takes the same
+        time. That time is older than any index the test writes.
         """
         cached = (10**9, 10**9)
-        self.git("config", "core.checkStat", "minimal")
         self.git("config", "core.trustCtime", "false")
         paths = [self.root / name for name in files]
         for path in paths:
