@@ -31,18 +31,19 @@ type Frame = 'clocked' | 'never'
 /**
  * An empty page at the site's root address on a stopped clock, in a window of
  * the default size, whose frames never fire unless `frame` says otherwise,
- * whose root carries no season, and whose reader welcomes motion and has made
- * no choice about the site's drawings, which every component test starts
- * from, so an address one test opens reaches no other. Every component the
- * test mounts is taken off the page once it ends, and its reader welcomes
- * motion again after that, so a module the next file loads asks its
- * reduced-motion query under no setting a test made.
+ * whose root carries no season and no style a test set on it, and whose reader
+ * welcomes motion and has made no choice about the site's drawings, which every
+ * component test starts from, so an address one test opens reaches no other.
+ * Every component the test mounts is taken off the page once it ends, and its
+ * reader welcomes motion again after that, so a module the next file loads asks
+ * its reduced-motion query under no setting a test made.
  */
 export const test = base.extend<{ frame: Frame, page: void }>({
   frame : 'never',
   page  : [async ({ frame, onTestFinished: finished }, use) => {
     document.body.replaceChildren()
     document.documentElement.removeAttribute(OCTOBER)
+    document.documentElement.removeAttribute('style')
     window.history.replaceState(null, '', '/')
     browser().setViewport({ height: 768, width: 1024 })
     useMotion().choice.value = null
