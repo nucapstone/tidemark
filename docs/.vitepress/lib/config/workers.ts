@@ -18,8 +18,9 @@ const CHANNEL = 'worker_threads'
 /**
  * The report Vitest runs beside its own, loading it from this file's path. It
  * writes to the run's log the error each worker thread ends on, such as
- * `ERR_WORKER_OUT_OF_MEMORY`, since Vitest's pool drops that error and logs
- * only the exit code and the test file the worker was running.
+ * `ERR_WORKER_OUT_OF_MEMORY`, which Vitest's pool attaches to the failed task
+ * and never prints, since the error it raises on the worker's exit has no
+ * listener and ends the run first, naming only the exit code and the test file.
  */
 export default class WorkerErrors {
   onInit(run: Run): void {
