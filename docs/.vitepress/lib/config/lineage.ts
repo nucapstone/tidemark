@@ -1,15 +1,10 @@
 import path from 'node:path'
 
 import { type ModuleInfo, type OutputBundle, type PluginContext, rolldown } from 'rolldown'
-import { parseAst }                                                         from 'rolldown/parseAst'
 
-import { DATA, type Datum } from '../shared/sandbox/schemas.ts'
-
-/**
- * A node of a module's syntax tree as Rolldown's parser writes it, read
- * through the fields each kind of node carries.
- */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string }
+import { DATA, type Datum }                                  from '../shared/sandbox/schemas.ts'
+import { type Node, bindings, declaring, isNode, statements } from './syntax.ts'
+import { type Table, tableOf }                                from './tabled.ts'
 
 /**
  * The module graph of the registries every visual and its card are drawn
@@ -54,46 +49,6 @@ export const RENDERED = path.join('lib', 'rendered')
  */
 const SCANNED = /^[./].*\.(?:json|tsx?)$/u
 /**
- * The fields of a node holding a type the code declares rather than a value it
- * reads, which no module the build runs is reached through.
- */
-const TYPED = new Set(['returnType', 'typeAnnotation', 'typeArguments', 'typeParameters'])
-
-const isNode = (value: unknown): value is Node =>
-  typeof value === 'object' && value !== null && typeof (value as Node).type === 'string'
-
-/**
- * Whether `field` of `node` holds a name the code writes rather than a binding
- * it reads, meaning a property's key, a member's name, or an attribute's name.
- */
-const named = (node: Node, field: string): boolean =>
-  !node.computed && (node.type === 'Property' && field === 'key'
-    || node.type === 'MemberExpression' && field === 'property'
-    || node.type === 'JSXAttribute' && field === 'name')
-
-/**
- * The bindings `node` reads, each a name or, for a member of a namespace, the
- * namespace and the member joined by a dot, where an element of a TSX module
- * reads the component it names as an identifier reads its binding.
- */
-function bindings(node: unknown, found = new Set<string>()): Set<string> {
-  if (Array.isArray(node)) {
-    for (const each of node) bindings(each, found)
-  } else if (isNode(node)) {
-    if (node.type === 'Identifier' || node.type === 'JSXIdentifier') found.add(node.name as string)
-    else if ((node.type === 'MemberExpression' && !node.computed || node.type === 'JSXMemberExpression')
-      && isNode(node.object) && (node.object.type === 'Identifier' || node.object.type === 'JSXIdentifier')) {
-      found.add(`${node.object.name as string}.${(node.property as Node).name as string}`)
-    } else {
-      for (const [field, value] of Object.entries(node)) {
-        if (!named(node, field) && !TYPED.has(field)) bindings(value, found)
-      }
-    }
-  }
-  return found
-}
-
-/**
  * Every string `import()` a node holds, by the module it names.
  */
 function dynamic(node: unknown, found: string[] = []): string[] {
@@ -106,16 +61,6 @@ function dynamic(node: unknown, found: string[] = []): string[] {
   }
   return found
 }
-
-/**
- * Each statement of a module's top level, an exported declaration read as
- * the declaration it exports.
- */
-const statements = (info: ModuleInfo): Node[] =>
-  (parseAst(info.code ?? '', { lang: info.id.endsWith('.tsx') ? 'tsx' : 'ts' }, info.id).body as unknown as Node[])
-    .map(statement => statement.type === 'ExportNamedDeclaration' && isNode(statement.declaration)
-      ? statement.declaration
-      : statement)
 
 /**
  * Every module reached from `ids` through the imports each makes, static and
@@ -135,28 +80,6 @@ export function closure(
     waiting.push(...info.importedIds, ...info.dynamicallyImportedIds)
   }
   return reached
-}
-
-/**
- * What `statement` binds `binding` to, the module an import names, and
- * whether the import binds the whole of it as a namespace, or the value a
- * declaration gives it, or nothing where it binds no such name.
- */
-function declaring(statement: Node, binding: string): { namespace: boolean, source: string } | { value: Node } | undefined {
-  if (statement.type === 'ImportDeclaration') {
-    const specifier = (statement.specifiers as Node[]).find(each => (each.local as Node).name === binding)
-    return specifier && {
-      namespace : specifier.type === 'ImportNamespaceSpecifier',
-      source    : (statement.source as Node).value as string
-    }
-  }
-  if (statement.type === 'FunctionDeclaration') {
-    return (statement.id as Node | null)?.name === binding ? { value: statement } : undefined
-  }
-  const declared = statement.type === 'VariableDeclaration'
-    ? (statement.declarations as Node[]).find(each => (each.id as Node).name === binding)?.init as Node | undefined
-    : undefined
-  return declared && { value: declared }
 }
 
 /**
@@ -253,18 +176,18 @@ export const drawn = (scan: Scanned, key: string): readonly string[] => scan.rea
 
 /**
  * The data each registry's key reads, meaning every file of `DATA` the modules
- * its value reaches import, beside whether the modules drawing it set the
- * region's table beneath the visual through `everyValue`.
+ * its value reaches import, beside where the values line those modules set
+ * through `everyValue` takes its table from.
  *
  * Args:
  *   scan : The module graph of the registries.
  *   key  : The opening's or the drawing's name.
  */
-export function readOf(scan: Scanned, key: string): { data: Datum[], valued: boolean } {
+export function readOf(scan: Scanned, key: string): { data: Datum[], table: Table | null } {
   const drawing = drawn(scan, key)
-  const files   = [...closure(scan.graph, drawing)].filter(id => path.dirname(id).endsWith(RENDERED))
   return {
-    data   : files.map(id => path.basename(id)).filter((file): file is Datum => Object.hasOwn(DATA, file)).toSorted(),
-    valued : drawing.some(id => scan.graph.get(id)?.code?.includes('everyValue(') === true)
+    data  : [...closure(scan.graph, drawing)].filter(id => path.dirname(id).endsWith(RENDERED)).map(id => path.basename(id))
+      .filter((file): file is Datum => Object.hasOwn(DATA, file)).toSorted(),
+    table : tableOf(scan.graph, drawing)
   }
 }

@@ -62,6 +62,11 @@ export const CYCLES: readonly { cycle: number, start: number }[] = shipped.cycle
   cycle : one.cycle_number,
   start : one.start
 }))
+/**
+ * The time in milliseconds between the starts of two cycles in a row, the
+ * mean spacing of every cycle the fetched passes span.
+ */
+export const REPEAT = (CYCLES.at(-1)!.start - CYCLES[0]!.start) / (CYCLES.length - 1)
 const KILOMETERS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 /**
  * The radius in meters of the sphere every distance in the schedule is

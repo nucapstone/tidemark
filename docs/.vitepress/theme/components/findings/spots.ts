@@ -1,8 +1,7 @@
 import { mean } from 'd3-array'
 
-import { TRACED }              from '../../../lib/shared/findings/gauges.ts'
-import type { Spot }           from './beside.ts'
-import { type Place, plateOf } from './plate.tsx'
+import type { Spot }                                 from './beside.ts'
+import { type Place, type Roster, TRACING, plateOf } from './plate.tsx'
 
 /**
  * How near two gauges' marks stand before the map fans them apart, in pixels.
@@ -15,16 +14,16 @@ const NEAR = 11
 export const PAD = 10
 
 /**
- * Places the gauges holding a pass through the plate's projection `place`,
+ * Places the gauges `roster` holds through the plate's projection `place`,
  * inside its padding, west to east, fanning each set nearer than `NEAR` to
  * one another on a small ring about their middle, the westmost to the left,
  * so every mark stands clear.
  */
-function spotsOf(place: Place): readonly Spot[] {
-  const spots: Spot[] = TRACED.map(one => {
+function spotsOf(place: Place, roster: Roster): readonly Spot[] {
+  const spots: Spot[] = roster.gauges.map(one => {
     const [x, y] = place(one.where).map(value => value + PAD) as [number, number]
     const [head = one.name, ...rest] = one.name.split(', ')
-    return { head, rest: rest.join(', '), station: one.station, true: [x, y] as const, x, y }
+    return { anchor: one.anchor, head, rest: rest.join(', '), station: one.station, true: [x, y] as const, x, y }
   })
   const seen = new Set<number>()
   for (let first = 0; first < spots.length; first++) {
@@ -52,20 +51,21 @@ function spotsOf(place: Place): readonly Spot[] {
 }
 
 /**
- * Every plate a map has drawn so far, by its size.
+ * Every plate a map has drawn so far, by its size and roster.
  */
 const PLATED = new Map<string, { shore: string, spots: readonly Spot[] }>()
 
 /**
- * Builds the shore and the gauges' places a map of `width` by `height`
- * draws, once for each size.
+ * Builds the shore and the places of the gauges `roster` holds, every gauge
+ * holding a pass unless named, a map of `width` by `height` draws, once for
+ * each size and roster.
  */
-export function platedOf(width: number, height: number): { shore: string, spots: readonly Spot[] } {
-  const key  = `${width}x${height}`
+export function platedOf(width: number, height: number, roster = TRACING): { shore: string, spots: readonly Spot[] } {
+  const key  = `${width}x${height}:${roster.key}`
   const kept = PLATED.get(key)
   if (kept) return kept
-  const { place, shore } = plateOf(width - 2 * PAD, height - 2 * PAD, 'coast', '')
-  const made = { shore, spots: spotsOf(place) }
+  const { place, shore } = plateOf(width - 2 * PAD, height - 2 * PAD, 'coast', '', roster)
+  const made = { shore, spots: spotsOf(place, roster) }
   PLATED.set(key, made)
   return made
 }

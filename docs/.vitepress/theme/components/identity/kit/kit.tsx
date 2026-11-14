@@ -1,7 +1,7 @@
-import { Reach, reaching } from '@tidemark/kit/chrome'
-import { Choice }          from '@tidemark/kit/controls'
+import { Reach, STAMPED, reaching } from '@tidemark/kit/chrome'
+import { Choice }                   from '@tidemark/kit/controls'
 import { type UseCycleListReturn, useCycleList, useElementBounding } from '@vueuse/core'
-import { tv }              from 'tailwind-variants/lite'
+import { tv }                       from 'tailwind-variants/lite'
 import { type VNode, computed, defineComponent, h, onMounted, provide, reactive, shallowRef, watch } from 'vue'
 
 import { PieceCard }                                   from './card.tsx'
@@ -131,7 +131,9 @@ function useSpotted(stage: () => HTMLElement | undefined, key: () => string) {
  * the walk stands in, and beneath it the card reading out the piece the walk
  * stands on, or the one a reader points at without moving the walk. The
  * page's includes of each file the pieces are written in stand in the card's
- * well, which shows the shown piece's on request.
+ * well, which shows the shown piece's on request. A values line a piece
+ * sets as its example carries no stamp, which stands on its own line
+ * beneath the catalog.
  */
 export const KitCatalog = defineComponent({
   name: 'KitCatalog',
@@ -145,6 +147,7 @@ export const KitCatalog = defineComponent({
     const guided = useSpotted(() => stage.value, () => reach.picked.value)
     const pick   = (event: Event): void => { reach.picked.value = keyOf(event) ?? reach.picked.value }
     provide(MARKING, key => key === reach.pointing.value && key !== reach.picked.value)
+    provide(STAMPED, null)
     return () => {
       const held = pieceOf(reach.picked.value)
       return (

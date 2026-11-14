@@ -1,10 +1,10 @@
 # Statistics and Biases
 
-Where a Surface Water and Ocean Topography (*SWOT*) pass crosses a gauge, the residual is the pass's height less the gauge's level, both on NAVD 88, and the `residuals` table summarizes each gauge's residuals by the statistics [Each Gauge's Statistics](../methods/comparison.md#each-gauge-s-statistics) sets out, every difference in centimeters over the passes the robust screen keeps. The tables below give those statistics as the comparison the package ships holds them, which [`mise run data:compare`](../reproduce/tasks.md#data) computes again from the passes and the series a fresh clone fetches and `mise run docs:render` writes here.
+Where a Surface Water and Ocean Topography (*SWOT*) pass crosses a gauge, the residual is the pass's height less the gauge's level, both on NAVD 88, and the `residuals` table summarizes each gauge's residuals by the statistics [Each Gauge's Statistics](../methods/comparison.md#each-gauge-s-statistics) sets out, every difference in centimeters over the passes the robust screen keeps. The tables below give those statistics as the comparison the package ships holds them, which [`mise run data:compare`](../reproduce/tasks.md#data) computes again from the passes and the series a fresh clone fetches and `mise run docs:render` writes here. Each gauge's name opens [Offsets and Spreads](offsets.md) on that gauge.
 
 <!-- tidemark-statistics-opened -->
 
-The 4 targets whose bias sits further below zero than the RMSD at any anchor follow the tables.
+What the screens remove and how certain the NAVD 88 offsets the catalog measures at Bar Harbor and Camp Ellis are follow the tables, then the 4 targets whose bias sits further below zero than the RMSD at any anchor, each traced to the gauge's own published level.
 
 <!-- /tidemark-statistics-opened -->
 
@@ -18,12 +18,12 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
-| Bar Harbor | 164 | 2 | 3.4 | 4.0 | 5.2 | 4.2 | 2.9 | 2.5 | 0.999 |
-| Cutler Farris Wharf | 136 | 1 | 2.0 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
-| Eastport | 113 | 2 | 0.4 | 5.7 | 5.7 | 4.6 | 1.1 | 3.6 | 1.000 |
-| Portland | 162 | 2 | 6.2 | 4.2 | 7.5 | 6.4 | 5.9 | 2.6 | 0.999 |
-| Saco River at Camp Ellis near Saco | 160 | 5 | 4.2 | 5.3 | 6.8 | 5.3 | 3.3 | 3.2 | 0.999 |
-| Seavey Island | 112 | 0 | 2.7 | 13.7 | 13.9 | 11.8 | 2.9 | 10.4 | 0.992 |
+| [Bar Harbor](offsets.md?gauge=NWLON_8413320) | 164 | 2 | 3.4 | 4.0 | 5.2 | 4.2 | 2.9 | 2.5 | 0.999 |
+| [Cutler Farris Wharf](offsets.md?gauge=NWLON_8411060) | 136 | 1 | 2.0 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
+| [Eastport](offsets.md?gauge=NWLON_8410140) | 113 | 2 | 0.4 | 5.7 | 5.7 | 4.6 | 1.1 | 3.6 | 1.000 |
+| [Portland](offsets.md?gauge=NWLON_8418150) | 162 | 2 | 6.2 | 4.2 | 7.5 | 6.4 | 5.9 | 2.6 | 0.999 |
+| [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 160 | 5 | 4.2 | 5.3 | 6.8 | 5.3 | 3.3 | 3.2 | 0.999 |
+| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 112 | 0 | 2.7 | 13.7 | 13.9 | 11.8 | 2.9 | 10.4 | 0.992 |
 
 <!-- /tidemark-statistics-anchors -->
 
@@ -33,25 +33,33 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
-| Apprenticeshop, Rockland | 43 | 9 | 8.3 | 6.5 | 10.5 | 8.7 | 6.9 | 3.7 | 0.998 |
-| Cape Neddick River at Shore Road, York | 135 | 10 | 6.4 | 4.6 | 7.9 | 6.7 | 5.9 | 3.0 | 0.999 |
-| Chebeague Island | 108 | 0 | 3.0 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
-| Damariscotta River, East Boothbay | 35 | 1 | 14.5 | 5.5 | 15.5 | 14.5 | 12.7 | 3.7 | 0.999 |
-| Department of Marine Resources, Boothbay Harbor | 106 | 4 | 4.4 | 4.6 | 6.3 | 5.1 | 4.3 | 3.0 | 0.999 |
-| Fore River, Portland | 127 | 18 | −3.3 | 13.4 | 13.7 | 10.1 | −2.4 | 6.8 | 0.991 |
-| Fort Popham, Phippsburg | 23 | 0 | 1.6 | 8.5 | 8.5 | 6.5 | 0.2 | 5.1 | 0.997 |
-| Jordan's Pier, Milbridge | 82 | 5 | −68.0 | 5.9 | 68.2 | 68.0 | −68.4 | 3.5 | 0.999 |
-| Kennebunkport | 69 | 1 | 0.5 | 4.8 | 4.7 | 3.9 | 0.9 | 3.4 | 0.999 |
-| Lindsey Brook, Rockland | 9 | 0 | −291.6 | 90.3 | 303.7 | 291.6 | −317.3 | 67.9 | 0.415 |
-| Machias, radar | 78 | 7 | 13.3 | 16.9 | 21.4 | 15.6 | 8.6 | 9.3 | 0.995 |
-| Machias, ultrasonic | 76 | 15 | 10.8 | 13.7 | 17.4 | 12.6 | 6.9 | 6.4 | 0.996 |
-| Maine Maritime Museum, Bath | 81 | 1 | 2.6 | 20.2 | 20.2 | 17.2 | 7.1 | 14.9 | 0.969 |
-| Port Clyde, St. George | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
-| Rockland Public Landing, Rockland | 8 | 2 | 5.0 | 3.8 | 6.2 | 5.5 | 5.8 | 2.1 | 1.000 |
-| Stonington Harbor | 48 | 0 | −74.9 | 4.9 | 75.1 | 74.9 | −75.8 | 3.4 | 0.999 |
-| Town Pier, Jonesport | 74 | 7 | −54.3 | 19.0 | 57.5 | 54.3 | −46.5 | 7.6 | 0.988 |
+| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 43 | 9 | 8.3 | 6.5 | 10.5 | 8.7 | 6.9 | 3.7 | 0.998 |
+| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 135 | 10 | 6.4 | 4.6 | 7.9 | 6.7 | 5.9 | 3.0 | 0.999 |
+| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 108 | 0 | 3.0 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
+| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 35 | 1 | 14.5 | 5.5 | 15.5 | 14.5 | 12.7 | 3.7 | 0.999 |
+| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 106 | 4 | 4.4 | 4.6 | 6.3 | 5.1 | 4.3 | 3.0 | 0.999 |
+| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 127 | 18 | −3.3 | 13.4 | 13.7 | 10.1 | −2.4 | 6.8 | 0.991 |
+| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | 23 | 0 | 1.6 | 8.5 | 8.5 | 6.5 | 0.2 | 5.1 | 0.997 |
+| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 82 | 5 | −68.0 | 5.9 | 68.2 | 68.0 | −68.4 | 3.5 | 0.999 |
+| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 69 | 1 | 0.5 | 4.8 | 4.7 | 3.9 | 0.9 | 3.4 | 0.999 |
+| [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | 9 | 0 | −291.6 | 90.3 | 303.7 | 291.6 | −317.3 | 67.9 | 0.415 |
+| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 78 | 7 | 13.3 | 16.9 | 21.4 | 15.6 | 8.6 | 9.3 | 0.995 |
+| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 76 | 15 | 10.8 | 13.7 | 17.4 | 12.6 | 6.9 | 6.4 | 0.996 |
+| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 81 | 1 | 2.6 | 20.2 | 20.2 | 17.2 | 7.1 | 14.9 | 0.969 |
+| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
+| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 8 | 2 | 5.0 | 3.8 | 6.2 | 5.5 | 5.8 | 2.1 | 1.000 |
+| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 48 | 0 | −74.9 | 4.9 | 75.1 | 74.9 | −75.8 | 3.4 | 0.999 |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 74 | 7 | −54.3 | 19.0 | 57.5 | 54.3 | −46.5 | 7.6 | 0.988 |
 
 <!-- /tidemark-statistics-targets -->
+
+## Screens and Uncertain Anchors
+
+Over the days the passes span, every reading at the level the [`no_distance` screen](../methods/residuals.md#screening-the-readings) removes also fails a QARTOD test in the shipped series, so the `screens` table counts no such reading at any gauge. Wells, which NOAA removed on 2022-08-03, shows no row in the two statistics tables above or in [Every Gauge’s Offset](offsets.md#every-gauge-s-offset), since its record ends before SWOT's first pass over it.
+
+Camp Ellis is marked as uncertain under [the rule on an anchor's offset](../methods/residuals.md#screening-the-readings), since [its monitoring location](https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/USGS-432742070225401?f=html) at USGS gives the altitude of its gage datum as 0.0 ft above NAVD 88 within 4.3 ft, or 1.31 m, interpolated from a digital elevation model rather than surveyed, and [Every Gauge’s Offset](offsets.md#every-gauge-s-offset) brackets that offset. At Bar Harbor, the offset from mark `PE0281` differs from VDatum's by far less than the uncertainty VDatum gives its own, as the table of [The NAVD 88 Offset](../data/stations.md#the-navd-88-offset) shows.
+
+The map below draws each gauge's spread, the median absolute deviation of its residuals, as a ring, and how far the screen moves their median as a disc inside it, beneath a disc in Apricot for each NAVD 88 offset whose uncertainty the catalog gives, each disc's area in proportion to its centimeters. We found every move inside its gauge's ring, whereas the uncertainty of Camp Ellis's offset reaches far past its own. Point at a gauge to read its numbers, and press it to set the page's filter on it.
 
 ## The Large Target Biases
 

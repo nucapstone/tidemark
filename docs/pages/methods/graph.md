@@ -16,7 +16,7 @@ Hamilton's own [glossary](https://hamilton.apache.org/concepts/glossary/), like 
 
 The [station catalog](../data/stations.md) holds two kinds of gauge, the [anchors and the targets](../data/stations.md#anchors-and-targets), and its `anchor` column says which is which. The graph's first steps read the catalog the package ships, and two of them narrow it to each kind, `anchors` to the anchors and `targets` to the targets. The comparison holds an anchor's vertical reference rather than estimating it, and judges a target that has a Global Navigation Satellite System (*GNSS*) survey against that survey.
 
-The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations[^coops2026] all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services)[^usgs1994] sit up two rivers, where a pass covers only the one at Camp Ellis[^swot2025], as [Across the Network](schedule.md#across-the-network) sets out.
+The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations[^coops2026] all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services)[^usgs1994] sit up two rivers, where a pass covers only the one at Camp Ellis[^swot2025], as [The Kennebec Gap](../findings/coverage.md#the-kennebec-gap) sets out.
 
 `Catalog.shipped()` reads the catalog, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 

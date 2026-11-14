@@ -138,7 +138,7 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     whose opening markers the page carries, across every page a region is
     written onto and every page under `docs/pages/`, so a region dropped
     from the listing, such as the vendors table on the stations page or a
-    count on the schedule page, and a pair of markers no region fills each
+    list on the coverage page, and a pair of markers no region fills each
     fail the suite rather than leaving a page unrendered.
     """
     regions = [

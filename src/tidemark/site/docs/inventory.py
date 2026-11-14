@@ -387,13 +387,24 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/methods/schedule.md"),
                 "schedule-",
                 {
-                    "gapped" : lambda: schedule().gapped(catalog()),
-                    "held"   : lambda: schedule().held,
-                    "looks"  : lambda: schedule().tally(catalog()),
-                    "most"   : lambda: schedule().most(catalog()),
-                    "sides"  : lambda: schedule().sides(catalog()),
-                    "single" : lambda: schedule().single(catalog())
+                    "looks" : lambda: schedule().tally(catalog()),
+                    "sides" : lambda: schedule().sides(catalog())
                 }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/coverage.md"),
+                "paired-",
+                {
+                    "gapped"  : lambda: comparison().gapped(catalog(), schedule()),
+                    "most"    : lambda: comparison().most(catalog()),
+                    "reached" : lambda: comparison().reached(catalog(), schedule()),
+                    "single"  : lambda: comparison().single(catalog())
+                }
+            ),
+            Region(
+                name     = "schedule-held",
+                page     = Path("docs/pages/findings/coverage.md"),
+                rendered = lambda: schedule().held
             ),
             *Region.each(
                 Path("docs/pages/methods/comparison.md"),

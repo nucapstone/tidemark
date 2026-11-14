@@ -55,3 +55,21 @@ describe('the pass a figure shows', () => {
       .toBeCloseTo(found.median(gauges.CROSSED[0]!.traces.map(gauges.departureOf)), 9)
   })
 })
+
+describe('what the screen and the anchors change', () => {
+  it('moves each gauge by the median the screen keeps less the median of every pass, beside its shipped spread', () => {
+    expect(gauges.MOVED.map(one => [one.station, one.passes, one.set, one.move])).toStrictEqual(gauges.TRACED.map(one => [
+      one.station, one.passes.length, one.passes.filter(trace => trace.screened).length,
+      found.offsetOf(one.passes) - found.median(one.passes.map(trace => trace.residual))
+    ]))
+  })
+
+  it.for([
+    { datum: null, outgrows: false, spread: 3 },
+    { datum: 2, outgrows: false, spread: 3 },
+    { datum: 3, outgrows: false, spread: 3 },
+    { datum: 131, outgrows: true, spread: 3 }
+  ])('reads a datum of $datum cm against a spread of $spread cm as outgrowing it: $outgrows', ({ datum, outgrows, spread }) => {
+    expect(gauges.outgrows({ datum, spread })).toBe(outgrows)
+  })
+})

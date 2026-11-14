@@ -51,10 +51,13 @@ packages   = ["@vueuse/core", "@vueuse/integrations", "@vueuse/shared"]
 copyrights = ["Copyright (c) 2021 Chakra UI"]
 packages   = [
     "@zag-js/anatomy",
+    "@zag-js/aria-hidden",
     "@zag-js/collection",
     "@zag-js/core",
+    "@zag-js/dialog",
     "@zag-js/dismissable",
     "@zag-js/dom-query",
+    "@zag-js/focus-trap",
     "@zag-js/focus-visible",
     "@zag-js/interact-outside",
     "@zag-js/live-region",
@@ -62,6 +65,7 @@ packages   = [
     "@zag-js/pagination",
     "@zag-js/popper",
     "@zag-js/radio-group",
+    "@zag-js/remove-scroll",
     "@zag-js/select",
     "@zag-js/switch",
     "@zag-js/types",
