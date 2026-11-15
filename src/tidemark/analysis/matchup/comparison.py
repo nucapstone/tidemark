@@ -12,7 +12,7 @@ paragraphs the statistics page sets out.
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, Int64, List, String, col, concat_str, corr, format, max_horizontal, when
+from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal
 from typing          import Self
 
 from tidemark.analysis.geodesy.sphere    import Position
@@ -100,6 +100,13 @@ class ComparedTables(Tables):
             overrides["gnss"]   = Snapshot.of(recorded.gnss("compare"))
 
         return overrides
+
+    @staticmethod
+    def said(value: float, digits: int = 1) -> str:
+        """
+        Writes `value` to `digits` places, with a true minus sign.
+        """
+        return f"{value:.{digits}f}".replace("-", "\N{MINUS SIGN}")
 
 
 class Comparison(ComparedTables):
@@ -455,27 +462,16 @@ class Comparison(ComparedTables):
             catalog: The station catalog naming each gauge.
         """
         return (
-            self.residuals.join(
-                catalog.stations.select(
-                    KEY,
-                    "name",
-                    "sensor",
-                    offset = "navd88_offset_uncertainty_m"
-                ),
+            self.residuals.join(catalog.labeled(self.residuals[KEY]), on=KEY)
+            .join(
+                catalog.stations.select(KEY, offset="navd88_offset_uncertainty_m"),
                 on = KEY
             )
-            .with_columns(col("name").str.replace(r", (ME|Maine)$", ""))
             .with_columns(
-                label = concat_str(
-                    "name",
-                    when(col("name").is_duplicated()).then("sensor"),
-                    ignore_nulls = True,
-                    separator    = ", "
-                ),
                 located = col("name").str.replace(", ", " in ", literal=True),
                 place   = col("name").str.split(", ").list.first()
             )
-            .drop("name", "sensor")
+            .drop("name")
             .with_columns(col(Float64).exclude("correlation") * 100)
             .sort(KEY)
         )
@@ -707,13 +703,6 @@ class Comparison(ComparedTables):
             f"Heights within {radius:g} km of each gauge below still pair with its "
             f"level, though no swath covers it:\n\n{Bullets(items=lines)}"
         )
-
-    @staticmethod
-    def said(value: float, digits: int = 1) -> str:
-        """
-        Writes `value` to `digits` places, with a true minus sign.
-        """
-        return f"{value:.{digits}f}".replace("-", "\N{MINUS SIGN}")
 
     def sides(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """

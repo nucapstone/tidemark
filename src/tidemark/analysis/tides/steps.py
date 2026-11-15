@@ -23,6 +23,7 @@ from tidemark.sources.gauges.frames     import KEY, Placement, StationFrame
 from tidemark.sources.gauges.harmonics  import Harmonics
 from tidemark.sources.gauges.series     import CoopsSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
+from tidemark.sources.swot.frames       import PassHeightFrame
 
 
 @checked
@@ -74,6 +75,7 @@ def harmonics() -> Harmonics:
 
 def checks(
     harmonics : Harmonics,
+    heights   : PassHeightFrame,
     series    : list[Snapshot[GaugeSeries]],
     stations  : StationFrame
 ) -> Referenced:
@@ -81,11 +83,14 @@ def checks(
     Checks the tide fit at each NOAA station whose series `tidemark fetch
     gauges` kept against the constants NOAA publishes for it, over the
     calendar years NOAA's analysis spans, and over stretches of those years
-    as long as the record of each low-cost gauge whose series was kept,
+    as long as the record each low-cost gauge's own fit reads, the days its
+    series holds between its first pass and its last, both ends included,
     several stations at a time.
 
     Args:
         harmonics : The constants NOAA publishes for each NOAA station.
+        heights   : The height each pass gives at each gauge, whose first
+                    and last instants bound the days each gauge's fit reads.
         series    : The snapshot of each gauge's series.
         stations  : Every gauge the catalog holds, its latitude and whether
                     it is an anchor.
@@ -95,12 +100,20 @@ def checks(
         for snapshot in series
         if snapshot.paths
     }
-    placed  = Placement.placed(stations)
+    placed = Placement.placed(stations)
+    spans  = heights.group_by(KEY).agg(
+        first = col("time").min().dt.date(),
+        last  = col("time").max().dt.date()
+    )
     lengths = {
-        station: (extent.last - extent.first).days
-        for station, record in fetched.items()
-        if not placed[station].anchor
-        and (extent := record.ranges.extent).first is not None
+        station: days
+        for station, first, last in spans.iter_rows()
+        if station in fetched and not placed[station].anchor
+        and (extent := fetched[station].ranges.extent).first is not None
+        and (days := (min(last, extent.last.date()) - max(
+            first,
+            extent.first.date()
+        )).days + 1) > 0
     }
     checked = gathered(
         read   = lambda reference: (reference.references, reference.shortened(lengths)),

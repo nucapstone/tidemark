@@ -650,7 +650,7 @@
                     "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
                     "flag"    : false,
                     "help"    :
-                        "The length in hours of each stretch of readings the anchors hide to measure how far the tide's reading misses across a gap that long, from half an hour, which the window between two readings already pairs across, to two weeks.",
+                        "The length in hours of each stretch of readings the anchors hide to measure how far the tide's reading misses across a gap that long, from half an hour, about as long as the window between two readings, to two weeks.",
                     "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
                     "name"    : "--gap-hours",
                     "positional" : false,

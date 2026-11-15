@@ -10,9 +10,16 @@ the comparison, which is what `tidemark compare` and the `data:compare`
 task run.
 """
 
+from polars import DataFrame, col
+
 from tidemark.analysis.matchup.comparison import ComparedTables
-from tidemark.analysis.tides.frames       import ConstituentFrame, GapFrame, OutageFrame, ReferenceFrame, ShortenedFrame
+from tidemark.analysis.matchup.measures   import rms
+from tidemark.analysis.pipeline.promises  import Promises
+from tidemark.analysis.tides.frames       import CHECKED, ConstituentFrame, GapFrame, OutageFrame, ReferenceFrame
+from tidemark.analysis.tides.frames       import ShortenedFrame
+from tidemark.site.docs.outputs           import Table
 from tidemark.site.identity.terminal      import Sheet
+from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 
 
@@ -58,4 +65,256 @@ class Tides(ComparedTables):
                     f"{self.shortened['gauge'].n_unique():,} records"
                 )
             }
+        )
+
+    @property
+    def missed(self) -> str:
+        """
+        Writes the table the tide page sets out of how far each reading
+        misses across each length of stretch hidden at the anchors, the
+        tide's reading beside the straight line's, in centimeters to a
+        tenth.
+        """
+        return str(
+            Table(
+                headers = ["Gap", "Stretches", "Tide Reading", "Straight Line"],
+                rows    = [
+                    [
+                        self.gap(gap["gap_hours"]),
+                        f"{gap['trials']:,}",
+                        self.said(gap["rmsd"] * 100),
+                        self.said(gap["line_rmsd"] * 100)
+                    ]
+                    for gap in self.gaps.sort("gap_hours").to_dicts()
+                ]
+            )
+        )
+
+    @property
+    def unpaired(self) -> str:
+        """
+        Writes the paragraph the tide page sets out of the passes the window
+        between two readings leaves unpaired, how many the tide reads, how
+        many of those span a gap no longer than the longest stretch the
+        anchors hide and so take an error, and the median of that error in
+        centimeters to a tenth.
+        """
+        read    = self.outages.filter(col("tide_level_navd88").is_not_null())
+        errored = read.filter(col("tide_error").is_not_null())
+        longest = self.gaps["gap_minutes"].max() / 1440
+        median  = errored["tide_error"].median()
+        error   = (
+            f", with a median error of {self.said(median * 100)} cm"
+            if len(errored) else ""
+        )
+
+        return (
+            f"The window between two readings leaves {len(self.outages):,} passes "
+            f"unpaired, and the tide reads the gauge at {len(read):,} of them. "
+            f"Of those, {len(errored):,} span a gap no longer than about "
+            f"{longest:.0f} days and take the error the anchors measure across "
+            f"a gap that long{error}, whereas each of the rest spans a longer gap "
+            f"and takes no error."
+        )
+
+    def checked(self, catalog: Catalog) -> str:
+        """
+        Writes the table the tide page sets out of the fit at each NOAA
+        station against NOAA's constants, one row for each station and
+        constituent, each amplitude in centimeters to a tenth beside its
+        difference in millimeters to a tenth, and each Greenwich phase lag
+        in degrees to a tenth beside its difference to a hundredth.
+
+        Args:
+            catalog: The station catalog naming each station.
+        """
+        return str(
+            Table(
+                headers = [
+                    "Station", "Constituent", "Amplitude", "NOAA",
+                    "Difference", "Phase", "NOAA", "Difference"
+                ],
+                rows = [
+                    [
+                        row["label"],
+                        row["constituent"],
+                        self.said(row["amplitude"] * 100),
+                        self.said(row["noaa_amplitude"] * 100),
+                        self.said(row["amplitude_difference"] * 1000),
+                        self.said(row["phase"]),
+                        self.said(row["noaa_phase"]),
+                        self.said(row["phase_difference"], 2)
+                    ]
+                    for row in self.compared(catalog).to_dicts()
+                ]
+            )
+        )
+
+    def compared(self, catalog: Catalog) -> DataFrame:
+        """
+        Sets beside the fit at each NOAA station against NOAA's constants
+        the label the site gives the station, under `label`, ordered by the
+        label and then the constituent.
+
+        Args:
+            catalog: The station catalog naming each station.
+        """
+        return (
+            self.references.join(catalog.labeled(self.references[KEY]), on=KEY)
+                .sort("label", "constituent")
+        )
+
+    def drawn(self, catalog: Catalog) -> dict[str, object]:
+        """
+        Writes what the site's tide figures draw, the fit less NOAA at each
+        station and constituent in millimeters and degrees, each record
+        length's departure from NOAA pooled across the stations as the short
+        record tables pool it, in millimeters and degrees, and each gap's
+        miss through the tide and along the straight line in centimeters.
+
+        Args:
+            catalog: The station catalog naming each station and gauge.
+
+        Returns:
+            The entries under `checked`, `short`, and `gaps`, each to a
+            tenth but the phase less NOAA's, to a hundredth.
+        """
+        checked = (
+            self.compared(catalog)
+                .select(
+                    "label",
+                    "constituent",
+                    (col("amplitude_difference") * 1000).round(1).alias("amplitude"),
+                    col("phase_difference").round(2).alias("phase")
+                )
+        )
+        short = self.pooled(catalog).with_columns(col("amplitude", "phase").round(1))
+        gaps  = self.gaps.sort("gap_hours").select(
+            col("gap_hours").alias("hours"),
+            "trials",
+            (col("rmsd") * 100).round(1).alias("tide"),
+            (col("line_rmsd") * 100).round(1).alias("line")
+        )
+
+        return {
+            "checked" : checked.to_dicts(),
+            "gaps"    : gaps.to_dicts(),
+            "short"   : short.to_dicts()
+        }
+
+    @staticmethod
+    def gap(hours: float) -> str:
+        """
+        Writes a length of stretch the way the tide page names it, in
+        minutes under an hour, in hours under a day, and in days beyond.
+        """
+        if hours < 1:
+            return f"{hours * 60:g} min"
+
+        return f"{hours:g} h" if hours < 24 else f"{hours / 24:g} d"
+
+    def matched(self, catalog: Catalog) -> str:
+        """
+        Writes the sentence the tide page opens its check on, naming the
+        stations, the calendar years each fit covers, and the largest
+        difference in amplitude, in millimeters to a tenth, and in phase, in
+        degrees to a tenth, across every station and constituent.
+
+        Args:
+            catalog: The station catalog naming each station.
+        """
+        stations = catalog.labeled(self.references[KEY]).sort(
+            "label"
+        )["label"].to_list()
+        years            = self.references["years"]
+        amplitude, phase = self.references.select(
+            col("amplitude_difference").abs().max() * 1000,
+            col("phase_difference").abs().max()
+        ).row(0)
+        spans = (
+            f"{years.min()} calendar years"
+            if years.min() == years.max()
+            else f"{years.min()} to {years.max()} calendar years"
+        )
+
+        return (
+            f"Over the {spans} NOAA's analysis spans at each of "
+            f"{Promises.listed(stations)}, the fit's amplitude of "
+            f"each constituent sits within {self.said(amplitude)} mm of NOAA's and "
+            f"its Greenwich phase lag within {self.said(phase)}\N{DEGREE SIGN}."
+        )
+
+    def pooled(self, catalog: Catalog) -> DataFrame:
+        """
+        Pools across the NOAA stations how far fits over records as
+        short as each low-cost gauge's depart from NOAA's constants, the
+        root-mean-square of the stations' departures of each constituent.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+
+        Returns:
+            One row for each gauge and constituent, ordered by the record's
+            length, the gauge's label, and the constituent, the label under
+            `label` beside `days`, the fewest stretches any station fits
+            under `stretches`, and the departure in amplitude in millimeters
+            and in phase lag in degrees under `amplitude` and `phase`.
+        """
+        return (
+            self.shortened.group_by("gauge", "days", "constituent")
+                .agg(
+                    amplitude = rms(col("amplitude_rmsd")) * 1000,
+                    phase     = rms(col("phase_rmsd")),
+                    stretches = col("stretches").min()
+                )
+                .join(
+                    catalog.labeled(self.shortened["gauge"]),
+                    left_on  = "gauge",
+                    right_on = KEY
+                )
+                .select(
+                    "label",
+                    "days",
+                    "stretches",
+                    "constituent",
+                    "amplitude",
+                    "phase"
+                )
+                .sort("days", "label", "constituent")
+        )
+
+    def short(self, amplitude: bool, catalog: Catalog) -> str:
+        """
+        Writes the table the tide page sets out of how far fits over records
+        as short as each low-cost gauge's depart from NOAA's constants,
+        one row for each gauge in the order of its record's length, the
+        root-mean-square departure of each constituent pooled across the
+        NOAA stations, in millimeters to a tenth for the amplitude or in
+        degrees to a tenth for the phase, beside the fewest stretches any
+        station fits.
+
+        Args:
+            amplitude : Whether the table sets out the amplitude or the
+                        phase.
+            catalog   : The station catalog naming each gauge.
+        """
+        pooled = self.pooled(catalog).pivot(
+            "constituent",
+            index  = ["label", "days", "stretches"],
+            values = "amplitude" if amplitude else "phase"
+        )
+
+        return str(
+            Table(
+                headers = ["Gauge", "Days", "Stretches", *CHECKED],
+                rows    = [
+                    [
+                        row["label"],
+                        f"{row['days']:,}",
+                        str(row["stretches"]),
+                        *(self.said(row[constituent]) for constituent in CHECKED)
+                    ]
+                    for row in pooled.to_dicts()
+                ]
+            )
         )

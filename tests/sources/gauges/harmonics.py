@@ -65,8 +65,9 @@ def test_the_years_come_from_the_comment_on_m2(
 
 def test_a_station_s_listing_asks_for_metric_constants(answering: object):
     """
-    Asserts that a station's listing asks for its constants in meters at the
-    station's own address, reading each one's phase from `phase_GMT`.
+    Asserts that the request for a station's listing names the station's
+    own address and metric units, and that each constant reads its phase
+    from `phase_GMT`.
     """
     answering(CoopsHarmonics, coops_harmonics(("M2", 1.375, 102.2)))
     harmonics = CoopsHarmonics.from_station("8418150")

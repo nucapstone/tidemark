@@ -318,6 +318,26 @@
         "tables"    : ["data/swot/samples"]
     },
 
+    "tides.json": {
+        "command"   : "compare",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 911, "l2/unsmoothed": 911, "l3/unsmoothed": 489},
+
+        "steps": [
+            "catalog", "checks", "constituents", "crossings", "gaps", "geoid", "gnss",
+            "harmonics", "heights", "outages", "pairings", "parts", "ratings",
+            "references", "samples", "series", "shortened", "stations", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/tides/tables/constituents.parquet",
+            "src/tidemark/analysis/tides/tables/gaps.parquet",
+            "src/tidemark/analysis/tides/tables/outages.parquet",
+            "src/tidemark/analysis/tides/tables/references.parquet",
+            "src/tidemark/analysis/tides/tables/shortened.parquet"
+        ]
+    },
+
     "traces.json": {
         "command"   : "compare",
         "responses" : 0,

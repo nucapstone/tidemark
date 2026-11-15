@@ -488,8 +488,8 @@ class PipelineConfig(
     """
     The length in hours of each stretch of readings the anchors hide to
     measure how far the tide's reading misses across a gap that long, from
-    half an hour, which the window between two readings already pairs
-    across, to two weeks.
+    half an hour, about as long as the window between two readings, to two
+    weeks.
     """
 
     gap_trials: Annotated[int, Field(ge=1)] = 500

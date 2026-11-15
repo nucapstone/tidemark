@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+
+import * as tides from '../../../lib/shared/findings/tides.ts'
+
+describe('the constituents the tide figures name', () => {
+  it('describes each constituent checked against NOAA, and no other', () => {
+    expect(Object.keys(tides.DESCRIBED).sort()).toStrictEqual([...tides.CONSTITUENTS])
+  })
+
+  it.each([
+    ['K1', 'The moon and sun once a day, 23.93 h'],
+    ['M2', 'The moon twice a day, 12.42 h'],
+    ['N2', 'The moon’s changing distance, 12.66 h'],
+    ['O1', 'The moon once a day, 25.82 h'],
+    ['S2', 'The sun twice a day, 12.00 h']
+  ] as const)('describes %s as %s', (name, described) => {
+    expect(tides.describedOf(name)).toBe(described)
+  })
+})
+
+describe('the record lengths the short records figure draws', () => {
+  it('groups every gauge sharing a length into one, shortest first', () => {
+    const days = tides.LENGTHS.map(length => length.days)
+    expect(days).toStrictEqual([...new Set(tides.SHORT.map(row => row.days))].sort((one, other) => one - other))
+    expect(tides.LENGTHS.flatMap(length => length.gauges).sort()).toStrictEqual([...new Set(tides.SHORT.map(row => row.label))].sort())
+  })
+
+  it('holds a departure of every constituent at every length', () => {
+    expect(tides.LENGTHS.every(length => tides.CONSTITUENTS.every(name => length.values[name]?.constituent === name))).toBe(true)
+  })
+})
+
+describe('the gaps the gap figure names', () => {
+  it.each([
+    [0.5, '30 min'],
+    [6, '6 h'],
+    [48, '2 d']
+  ] as const)('names a gap of %s hours %s', (hours, named) => {
+    expect(tides.gapNamed(hours)).toBe(named)
+  })
+
+  it('names one station per row the check sets, in the order the table sets them', () => {
+    expect(tides.STATIONS).toStrictEqual([...new Set(tides.CHECKED.map(row => row.label))].sort())
+  })
+})

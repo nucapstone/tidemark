@@ -14,6 +14,7 @@ from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports
 from tidemark.site.citations.schemas      import Bibliography
@@ -92,6 +93,7 @@ class Outputs(RootModel[list[Output]]):
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
         schedule     = cache(Schedule.shipped)
+        tides        = cache(Tides.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
         stations     = example().stations or sorted(
@@ -272,6 +274,14 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document.json(
                 command = "compare",
+                name    = "tides",
+                page    = RENDERED / "tides.json",
+                steps   = tuple(Tides.model_fields),
+                tables  = Tides.destinations(),
+                value   = lambda: tides().drawn(catalog())
+            ),
+            Document.json(
+                command = "compare",
                 name    = "traces",
                 page    = RENDERED / "traces.json",
                 steps   = tuple(Comparison.model_fields),
@@ -440,6 +450,18 @@ class Outputs(RootModel[list[Output]]):
                         comparison().labels(catalog()),
                         False
                     )
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/tides.md"),
+                "tides-",
+                {
+                    "amplitudes" : lambda: tides().short(True, catalog()),
+                    "checked"    : lambda: tides().checked(catalog()),
+                    "matched"    : lambda: tides().matched(catalog()),
+                    "missed"     : lambda: tides().missed,
+                    "phases"     : lambda: tides().short(False, catalog()),
+                    "unpaired"   : lambda: tides().unpaired
                 }
             ),
             *Region.each(

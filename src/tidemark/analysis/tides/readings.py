@@ -85,8 +85,8 @@ class TidePair(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             instant, beside the gap between the readings, the tide, the
             reading from it, and the minutes from the nearest predicted
             high water, the reading left empty where the tide reaches no
-            higher than `floor`, and none of those four where no tide was
-            fit.
+            higher than `floor`, and none of the last three where no tide
+            was fit.
         """
         bracketed = self.pairing.bracketed
 

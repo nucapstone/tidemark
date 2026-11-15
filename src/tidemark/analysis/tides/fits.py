@@ -1,9 +1,9 @@
 """
 Holds `Tide`, the harmonic fit of one gauge's water levels that UTide solves
-from the hourly values of its screened readings, beside the tide the fit
-predicts at any instants, the readings left once that tide is out, and
-each instant's time from the nearest predicted high water, for the steps in
-`tidemark.analysis.tides.steps` to read.
+from the six-minute mean of its screened readings at each hour, beside the
+tide the fit predicts at any instants, the readings left once that tide is
+out, and each instant's time from the nearest predicted high water, for the
+steps in `tidemark.analysis.tides.steps` to read.
 """
 
 from collections.abc import Iterable
@@ -20,8 +20,8 @@ from tidemark.sources.gauges.frames import Instant
 
 class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One gauge's tide, as UTide's robust fit of its hourly values sets it out
-    in the constituents the record's length resolves.
+    One gauge's tide, as UTide's robust fit of its six-minute means at each
+    hour sets it out in the constituents the record's length resolves.
 
     UTide implements the harmonic analysis Codiga (2011) describes for
     a series with gaps at irregular times, solving it by iteratively
@@ -159,8 +159,9 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         `time` and `navd88_meters`.
 
         Returns:
-            The readings beside `tide` and `residual`, the reading less the
-            tide, which holds the surge and the weather.
+            The readings beside `tide` and, under `residual`, the non-tidal
+            level, the reading less the tide, which holds the surge and the
+            weather.
         """
         return readings.with_columns(
             tide = self.predicted(readings["time"])
@@ -177,10 +178,8 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
         Under times spaced evenly, `utide.solve` fits the values an hour
         holds and estimates the noise behind each constituent's confidence
-        interval from the FFT of the residuals interpolated across the
-        empty hours, whereas under times spaced unevenly it computes a
-        Lomb-Scargle periodogram, whose memory grows with the square of the
-        values and reaches several gigabytes over a record of three years.
+        interval from the FFT of the residuals interpolated across the empty
+        hours.
 
         Args:
             latitude : The gauge's latitude in degrees north, which sets the
