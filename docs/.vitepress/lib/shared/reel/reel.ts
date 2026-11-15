@@ -20,7 +20,7 @@ export const SHEET = '../../../theme/tailwind/reel.css'
 /**
  * One drawing in motion as a GIF: every frame of one loop, rasterized by resvg
  * in one scheme on that scheme's ground and set in the faces `fonts` holds,
- * then encoded by sharp as one GIF that loops for good, written under the
+ * then encoded by gifenc as one GIF that loops for good, written under the
  * repository's `root`.
  */
 export class Reel {
@@ -92,9 +92,9 @@ export class Reel {
    * Encodes `toned` with its slowest tones refreshed every `every` frames, and
    * every frame further apart where that runs past the reel's budget.
    */
-  async #fitted(toned: Toned, every: number): Promise<Buffer> {
+  #fitted(toned: Toned, every: number): Buffer {
     const { budget, delay, hold } = this.spec
-    const gif                     = await toned.held(every, hold.within).gif(delay)
+    const gif                     = toned.held(every, hold.within).gif(delay)
     if (gif.length <= budget) return gif
     if ((every + 1) * delay > hold.longest) throw new Error(`the reel takes ${gif.length} bytes, past its ${budget}`)
     return this.#fitted(toned, every + 1)
