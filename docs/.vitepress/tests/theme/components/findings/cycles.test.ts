@@ -3,9 +3,9 @@ import { PAUSES }                 from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import { CYCLES, SCHEDULED }     from '../../../../lib/shared/findings/coverage.ts'
-import { CycleSlots }            from '../../../../theme/components/findings/cycles.tsx'
-import { after, resizing, test } from '../../../common/harness/mounting.ts'
+import { CYCLES, LANES, SCHEDULED } from '../../../../lib/shared/findings/coverage.ts'
+import { CycleSlots }               from '../../../../theme/components/findings/cycles.tsx'
+import { after, resizing, test }    from '../../../common/harness/mounting.ts'
 
 /**
  * Reads the cycle the card in the slot names.
@@ -27,6 +27,12 @@ const OPENED = CYCLES.findLast(one => one.missing > 0)!
 const MISSED = CYCLES.find(one => one.missing > 0)!
 
 describe('the cycles calendar', () => {
+  test('names on its strips only the gauges the coverage page’s filter draws', () => {
+    const named = mount(CycleSlots).findAll('[data-slot] svg [data-station]').map(dot => dot.attributes('data-station')!)
+    expect([named.length > 0, named.filter(one => !LANES.some(lane => lane.place.station === one))])
+      .toStrictEqual([true, []])
+  })
+
   test('draws a cell for every cycle, hatching each one a look went missing in, and a row for each in its table', () => {
     const widget = mount(CycleSlots)
     expect([
@@ -80,7 +86,7 @@ describe('the card in the cycles’ slot', () => {
 
   test('names the gauge a pointer rests on in the strip, west to east', async () => {
     const widget = mount(CycleSlots)
-    const strip  = widget.findAll('[data-slot] svg g[role=img]')
+    const strip  = widget.findAll('[data-slot] svg [data-station]')
     await strip[0]!.trigger('pointerenter')
     const first = OPENED.gauges[0]!
     expect([strip.length, widget.get('[data-named]').text().startsWith(first.name)])
@@ -89,7 +95,7 @@ describe('the card in the cycles’ slot', () => {
 
   test('names no gauge once the pointer leaves the strip', async () => {
     const widget = mount(CycleSlots)
-    await widget.findAll('[data-slot] svg g[role=img]')[0]!.trigger('pointerenter')
+    await widget.findAll('[data-slot] svg [data-station]')[0]!.trigger('pointerenter')
     await widget.get('[data-slot] svg[role=group]').trigger('pointerleave')
     expect(widget.get('[data-named]').text()).toBe('Gauges, west to east')
   })

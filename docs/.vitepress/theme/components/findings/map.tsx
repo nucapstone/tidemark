@@ -163,9 +163,9 @@ const pointedOf = (
 /**
  * The gauge filter's map, every gauge `roster` holds drawn on the coast and
  * nothing else, every gauge holding a pass where it names none. The picked
- * gauge is ringed and named beside it, and a pointer resting near another
- * gauge grows a halo under it after the link pause and names it clear of
- * the picked one.
+ * gauge is ringed and named beside it and in the map's accessible name, and
+ * a pointer resting near another gauge grows a halo under it after the link
+ * pause and names it clear of the picked one.
  */
 export const GaugePicker = defineComponent({
   emits : { 'update:picked': (station: string) => station.length > 0 },
@@ -191,10 +191,12 @@ export const GaugePicker = defineComponent({
       const ring   = { from: spots[chosen]!.x - 12, tall: 24, top: spots[chosen]!.y - 12, wide: 24 }
       const ghost  = shown ? besideOf(shown, spots, width, height, false, [ring, pinned]) : null
       const aside  = ghost !== null && crossed(ghost, pinned)
+      const named  = roster.gauges.find(one => one.station === spots[chosen]!.station)?.name
+                  ?? spots[chosen]!.head
       return (
         <div
           aria-label={
-            'The gauges along the Maine coast; press one, '
+            `The gauges along the Maine coast, ${named} picked. Press one, `
           + 'or use the arrow keys to walk the coast'
           }
           class={

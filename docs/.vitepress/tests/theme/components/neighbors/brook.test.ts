@@ -2,10 +2,13 @@
 import { type DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import * as found                   from '../../../../lib/shared/findings/traces.ts'
 import { HOURLY, HOURS, crossedAt } from '../../../../lib/shared/neighbors/neighbors.ts'
 import { BrookAgainstHarbor }       from '../../../../theme/components/neighbors/brook.tsx'
 import { cm }                       from '../../../../theme/components/neighbors/parts.tsx'
-import { resizing, test }           from '../../../common/harness/mounting.ts'
+import { PASS, STATION }            from '../../../../theme/shared/picks.ts'
+import { mounted, test }            from '../../../common/findings/page.ts'
+import { resizing }                 from '../../../common/harness/mounting.ts'
 
 /**
  * Where each circle of `circles` sits in the drawing, across and down.
@@ -107,5 +110,17 @@ describe('the brook in a narrow column', () => {
     await resize(358)
     await widget.findAll('[data-part=pass]')[0]!.trigger('click')
     expect(widget.text()).toContain(`${crossedAt(HOURLY)[0]!.trace.time.slice(0, 10)} · SWOT less gauge`)
+  })
+})
+
+describe('the pass a press on the brook picks', () => {
+  test('picks the brook’s gauge beside a pass the page’s gauge never crossed, so the filter’s key names that pass', async () => {
+    const page    = await mounted()
+    const widget  = mount(BrookAgainstHarbor, { attachTo: document.body })
+    const crossed = new Set(found.tracesAt(STATION.value).map(found.keyOf))
+    const { trace } = crossedAt(HOURLY).find(one => !crossed.has(found.keyOf(one.trace)))!
+    await widget.get(`[data-part=pass][data-pass="${found.keyOf(trace)}"]`).trigger('click')
+    expect([STATION.value, PASS.value, page.get('[data-filter=key]').attributes('aria-label')])
+      .toStrictEqual([HOURLY, found.keyOf(trace), expect.stringContaining(`now ${found.passNamed(trace)}`)])
   })
 })

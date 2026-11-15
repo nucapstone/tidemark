@@ -7,7 +7,7 @@ import * as found                                             from '../../../lib
 import { mapOf, resetOf, useCard }                            from './card.tsx'
 import { capsWidth, ticksOf, useFlight, usePort, useReading } from './key.tsx'
 import { CompactMonth, passWord }                             from './month.tsx'
-import { HOMED, STATION, home, useAddress, useFamily }        from './page.ts'
+import { HOMED, home, useAddress, useFamily }                 from './page.ts'
 import { type Roster, TRACING, gaugeMark }                    from './plate.tsx'
 
 /**
@@ -47,8 +47,8 @@ export const PageFilter = defineComponent({
     const card    = useCard()
     const port    = usePort(family, card.narrow)
     const aside   = { $stable: true, aside: () => passWord(family) }
-    const gauge   = computed(() => props.roster.gauges.find(one => one.station === STATION.value))
-    const paired  = computed(() => pairs(STATION.value))
+    const gauge   = computed(() => props.roster.gauges.find(one => one.station === family.station.value))
+    const paired  = computed(() => pairs(family.station.value))
     const room    = computed(() => Math.max(...props.roster.gauges.map(one => capsWidth(detailOf(one.station, found.OPENS)))))
     const root    = ref<HTMLElement>()
     const reading = useReading()
@@ -58,14 +58,14 @@ export const PageFilter = defineComponent({
       return (
         <div class='contents' ref={root}>
           {slots.default?.()}
-          <Filter corner detail={detailOf(STATION.value, trace)}
+          <Filter corner detail={detailOf(family.station.value, trace)}
             label={`Filter: change the gauge or pass, now ${paired.value ? found.passNamed(trace) : name}`}
             lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} room={room.value} title={name}
             width={card.inner.value}>
             {{
               default: () => (
                 <div class='grid gap-12'>
-                  {mapOf(props.roster, STATION.value, card.inner.value, (station: string) => { STATION.value = station })}
+                  {mapOf(props.roster, family.station, card.inner.value)}
                   {paired.value
                     ? (
                       <section aria-label='Pass'>

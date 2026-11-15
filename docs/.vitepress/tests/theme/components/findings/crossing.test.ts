@@ -5,7 +5,7 @@ import { describe, expect }                        from 'vitest'
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
 import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
-import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
+import { PASS, STATION } from '../../../../theme/shared/picks.ts'
 import { test }          from '../../../common/findings/page.ts'
 
 /**

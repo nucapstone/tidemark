@@ -3,6 +3,7 @@ import { type DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import { centimeters }               from '../../../../lib/shared/common/lengths.ts'
+import { TRACED }                    from '../../../../lib/shared/findings/gauges.ts'
 import { WIDGETS }                   from '../../../../lib/shared/identity/schemas.ts'
 import * as residuals                from '../../../../lib/shared/residuals/residuals.ts'
 import { GaugeResiduals }            from '../../../../theme/components/residuals/residuals.tsx'
@@ -25,6 +26,20 @@ const ANCHORED: Readonly<Record<string, number>> = { end: 1, middle: 0.5, start:
  * Whether the catalog measures a NAVD 88 offset for the gauge.
  */
 const offset = (gauge: residuals.Gauge): boolean => gauge.offset !== null
+
+/**
+ * The words in `text`, split at every character that is neither a letter nor
+ * a digit.
+ */
+const wordsOf = (text: string): string[] => text.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+/**
+ * The words a row draws, its text content outside its `title` joined with
+ * nothing between its nodes, as a page's text reads to a check of a control's
+ * visible label.
+ */
+const drawnIn = (row: DOMWrapper<Element>): string[] =>
+  wordsOf([...row.element.childNodes].filter(node => node.nodeName !== 'title').map(node => node.textContent).join(''))
 
 describe('the residuals figure', () => {
   test('opens at ±100 cm, one row for each gauge under the anchors and the targets', () => {
@@ -53,14 +68,14 @@ describe('the residuals figure', () => {
   test('names an uncertain anchor\'s median, spread, passes, and offset to a screen reader', () => {
     const widget = mount(GaugeResiduals)
     const saco   = residuals.GAUGES.find(gauge => gauge.uncertain)!
-    expect(widget.find(`[aria-label^="${saco.label}."]`).attributes('aria-label')).toContain(
+    expect(widget.find(`[aria-label^="${saco.label},"]`).attributes('aria-label')).toContain(
       `NAVD 88 offset ±${centimeters(saco.offset!)}.`)
   })
 
   test('sets the tier word beside a lower quality gauge', () => {
     const widget = mount(GaugeResiduals)
     const lower  = residuals.GAUGES.find(gauge => gauge.tier === 'lower')!
-    expect(widget.find(`[aria-label^="${lower.label}."]`).findAll('[data-part=label]').map(label => label.text()))
+    expect(widget.find(`[aria-label^="${lower.label},"]`).findAll('[data-part=label]').map(label => label.text()))
       .toContain('lower quality')
   })
 
@@ -144,7 +159,7 @@ describe('the residuals figure at the column\'s width', () => {
   ] as const)('draws a %i pixel column at its own width in the %s layout, its plot %i pixels across, the words beside a name set where it sets them', async (across, _, plot, words) => {
     const resize = resizing()
     const widget = mount(GaugeResiduals, { attachTo: document.body })
-    const lower  = widget.find(`[aria-label^="${residuals.GAUGES.find(gauge => gauge.tier === 'lower')!.label}."]`)
+    const lower  = widget.find(`[aria-label^="${residuals.GAUGES.find(gauge => gauge.tier === 'lower')!.label},"]`)
     await resize(across)
     const [name, label] = [lower.find('text'), lower.find('[data-part=label]')]
     const [from, to]    = [centimeters(-100, { trimmed: true }), centimeters(100, { trimmed: true })]
@@ -157,5 +172,23 @@ describe('the residuals figure at the column\'s width', () => {
       plot   : to! - from!,
       x      : Number(label.attributes('x'))
     }).toStrictEqual({ ...words, plot })
+  })
+})
+
+describe('the names the residuals figure\'s rows read out', () => {
+  test.each([342, 688])('opens the name each row of a %i pixel column reads out on the words it draws, in its order', async across => {
+    const resize = resizing()
+    const widget = mount(GaugeResiduals, { attachTo: document.body })
+    await resize(across)
+    const rows = widget.findAll('[data-part=row]').map(row => [drawnIn(row), wordsOf(row.attributes('aria-label')!)] as const)
+    expect(rows.map(([drawn, named]) => named.slice(0, drawn.length))).toStrictEqual(rows.map(([drawn]) => drawn))
+  })
+})
+
+describe('the gauges the residuals figure names', () => {
+  test('names on its rows only the gauges a pass crosses, the gauges the page’s filter draws', () => {
+    const named = mount(GaugeResiduals).findAll('[data-part=row]').map(row => row.attributes('data-station')!)
+    expect([named.length > 0, named.filter(one => !TRACED.some(traced => traced.station === one))])
+      .toStrictEqual([true, []])
   })
 })

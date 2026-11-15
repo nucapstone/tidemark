@@ -2,6 +2,7 @@
 import { type DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import * as gauges        from '../../../../lib/shared/findings/gauges.ts'
 import { HOURLY, SIDES } from '../../../../lib/shared/neighbors/neighbors.ts'
 import { TwoCauses }     from '../../../../theme/components/neighbors/causes.tsx'
 import { frames, resizing, test } from '../../../common/harness/mounting.ts'
@@ -25,6 +26,12 @@ const alongOf = (bar: DOMWrapper<Element>, diamond: DOMWrapper<Element>): number
   (placedAt(diamond) - Number(bar.attributes('x'))) / Number(bar.attributes('width'))
 
 describe('the two causes of the large target biases', () => {
+  test('names on its rows only the gauges a pass crosses, the gauges the page’s filter draws', () => {
+    const named = mount(TwoCauses).findAll('[data-part=row]').map(row => row.attributes('data-station')!)
+    expect([named.length > 0, named.filter(one => !gauges.TRACED.some(traced => traced.station === one))])
+      .toStrictEqual([true, []])
+  })
+
   test('draws one row for each side of a gauge publishing its level high, and the brook apart beneath them', () => {
     const widget = mount(TwoCauses)
     expect(widget.findAll('[data-part=row]').map(row => row.attributes('data-station'))).toStrictEqual(HIGH.map(side => side.station))

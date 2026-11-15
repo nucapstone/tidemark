@@ -5,8 +5,8 @@ import { describe, expect }       from 'vitest'
 import { figure }        from '../../../../lib/shared/common/lengths.ts'
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
-import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
 import { PassTelescope } from '../../../../theme/components/findings/pass.tsx'
+import { PASS, STATION } from '../../../../theme/shared/picks.ts'
 import { test }          from '../../../common/findings/page.ts'
 
 /**
