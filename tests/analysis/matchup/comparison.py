@@ -6,13 +6,14 @@ each gauge the coverage page sets out, and the samples and tracks a rebuild
 from a record reads.
 """
 
-from common.matchup import BATH
-from common.series  import utc
-from contextlib     import nullcontext
-from operator       import itemgetter
-from polars         import DataFrame, Expr, col, concat, lit, when
-from pytest         import MonkeyPatch, fixture, mark, param
-from types          import SimpleNamespace
+from common.matchup   import BATH
+from common.series    import utc
+from contextlib       import nullcontext
+from operator         import itemgetter
+from polars           import DataFrame, Expr, col, concat, lit, when
+from pytest           import MonkeyPatch, fixture, mark, param
+from syrupy.assertion import SnapshotAssertion
+from types            import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
 from tidemark.analysis.matchup.comparison import Comparison
@@ -182,15 +183,16 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
     assert [line.split()[0] for line in comparison.drift(live)] == ["residuals", "1"]
 
 
-def test_camp_ellis_is_the_one_uncertain_anchor(comparison: Comparison):
+@mark.data
+def test_camp_ellis_is_the_one_uncertain_anchor(
+    comparison : Comparison,
+    snapshot   : SnapshotAssertion
+):
     """
-    Asserts that the comparison the package ships marks Camp Ellis, whose
-    gage datum USGS interpolated from an elevation model, as its one
-    uncertain anchor.
+    Pins the anchors the comparison the package ships marks uncertain, Camp
+    Ellis alone, whose gage datum USGS interpolated from an elevation model.
     """
-    assert comparison.residuals.filter("uncertain")[KEY].to_list() == [
-        "USGS_tide_Saco_ME"
-    ]
+    assert "\n".join(comparison.residuals.filter("uncertain")[KEY]) == snapshot
 
 
 def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
@@ -579,91 +581,20 @@ def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
     )
 
 
-@mark.parametrize(
-    ("written", "said"),
-    [
-        param(
-            "opened",
-            [
-                "follow the tables, then the 4 targets whose bias sits further "
-                "below zero than the RMSD",
-                "each traced to the gauge's own published level."
-            ],
-            id = "opened"
-        ),
-        param(
-            "biased",
-            [
-                "at Lindsey Brook in Rockland, Stonington Harbor, Jordan's Pier in "
-                "Milbridge, and Town Pier in Jonesport sit",
-                "by about as much as its passes do. We compared",
-                "At Stonington Harbor, Jordan's Pier, and Town Pier, the published "
-                "level sits well above NAVD 88 as the 2 NOAA CO-OPS stations nearby "
-                "read it, "
-                "by a steady height at Stonington Harbor and Jordan's Pier and by "
-                "one that steps once at Town Pier, whereas at Lindsey Brook, the "
-                "level does not follow the tide."
-            ],
-            id = "biased"
-        ),
-        param(
-            "published",
-            [
-                "Bar Harbor's hourly level sits on NAVD 88 through [its offset from "
-                "mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington "
-                "Harbor's hourly level averages 79.5 cm above Bar Harbor's over the "
-                "hours the two share from 2025-06-09. Jordan's Pier's hourly level "
-                "averages 73.3 cm",
-                "varies by less than 2 cm",
-                "within 5 cm of the median residual",
-                "no wider than at the anchors, so each residual"
-            ],
-            id = "published"
-        ),
-        param(
-            "stepped",
-            [
-                "until 2025-10-20, when its level dropped by 39.3 cm.",
-                "averages 88.8 cm above Cutler Farris Wharf's from its first pass "
-                "on 2025-04-17 until the step and 49.5 cm after it",
-                "between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests",
-                "show the same step, a median residual of \N{MINUS SIGN}84.2 cm "
-                "over the 20 passes",
-                "\N{MINUS SIGN}43.6 cm over the 54 after it",
-                "standard deviation of 4.5 and 6.7 cm",
-                "the step makes up most of its standard deviation."
-            ],
-            id = "stepped"
-        ),
-        param(
-            "brook",
-            [
-                "first pass on 2026-09-19",
-                "between 2.84 and 4.74 m",
-                "the Rockland Public Landing, 0.6 km away, ranges from "
-                "\N{MINUS SIGN}1.93 to 2.01 m",
-                "correlate at \N{MINUS SIGN}0.02.",
-                "at 0.415, below every other gauge's, the lowest of which is 0.969."
-            ],
-            id = "brook"
-        )
-    ]
-)
+@mark.data
+@mark.parametrize("written", ["opened", "biased", "published", "stepped", "brook"])
 def test_each_paragraph_states_the_shipped_numbers(
     catalog    : Catalog,
     comparison : Comparison,
     neighbors  : Neighbors,
-    said       : list[str],
+    snapshot   : SnapshotAssertion,
     written    : str
 ):
     """
-    Asserts that each paragraph the statistics page writes from the
-    comparison the package ships states each number and each comparison the
-    page sets out.
+    Pins each paragraph the statistics page writes from the comparison the
+    package ships, with each number and each comparison the page sets out.
     """
-    text = getattr(comparison, written)(catalog, neighbors)
-
-    assert all(phrase in text for phrase in said)
+    assert getattr(comparison, written)(catalog, neighbors) == snapshot
 
 
 @mark.parametrize(

@@ -30,6 +30,8 @@ from tidemark.analysis.pipeline.runs   import Legible, Recorder, Revision, Run
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import Half
 
+pytestmark = mark.usefixtures("shelved")
+
 # The measured tables, which the recorded run's two passes leave without a row
 UNMEASURED = {"departures", "jumps", "spreads"}
 UNPAIRED   = {"hourly"}

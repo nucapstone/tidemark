@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import shipped        from '../../../lib/rendered/schedule.json' with { type: 'json' }
-import * as coverage from '../../../lib/shared/findings/coverage.ts'
-import * as schedule from '../../../lib/shared/schedule/schedule.ts'
-import * as found    from '../../../lib/shared/findings/traces.ts'
-import { SITE_OF }   from '../../../lib/shared/gauges/map/stations.ts'
+import shipped           from '../../../lib/rendered/schedule.json' with { type: 'json' }
+import { summed }        from '../../../lib/shared/common/columns.ts'
+import * as coverage     from '../../../lib/shared/findings/coverage.ts'
+import * as schedule     from '../../../lib/shared/schedule/schedule.ts'
+import * as found        from '../../../lib/shared/findings/traces.ts'
+import { SITE_OF }       from '../../../lib/shared/gauges/map/stations.ts'
 
 /**
  * Every place beside each pass whose nadir track the schedule measures it
@@ -52,15 +53,14 @@ describe('the cycles of the orbit', () => {
   })
 
   it('counts every look the schedule dates, and every look it misses', () => {
-    const looks = shipped.gauges.flatMap(gauge => gauge.looks)
     expect([coverage.CYCLES.reduce((sum, one) => sum + one.due, 0), coverage.CYCLES.reduce((sum, one) => sum + one.missing, 0)])
-      .toStrictEqual([looks.length, looks.filter(look => !look.seen).length])
+      .toStrictEqual([LOOKED.length, LOOKED.filter(look => !look.seen).length])
   })
 
   it('dates a cycle past the schedule one orbit after the one before it', () => {
     const [last, past] = coverage.CYCLES.slice(coverage.SCHEDULED - 1, coverage.SCHEDULED + 1)
-    const [first, final] = [shipped.cycles[0]!, shipped.cycles.at(-1)!]
-    expect(past!.start - last!.start).toBe((final.start - first.start) / (shipped.cycles.length - 1))
+    const starts       = summed(shipped.cycles.start)
+    expect(past!.start - last!.start).toBe((starts.at(-1)! - starts[0]!) / (starts.length - 1))
   })
 
   it('marks as paired in each cycle every gauge a pass the screen keeps pairs at', () => {
@@ -80,7 +80,7 @@ describe('the cycles of the orbit', () => {
 /**
  * Every look the shipped schedule dates, under the station it is due at.
  */
-const LOOKED = shipped.gauges.flatMap(gauge => gauge.looks.map(look => ({ ...look, station: gauge.station })))
+const LOOKED = schedule.LOOKS
 /**
  * Every pass the screen keeps, under its station, its cycle, and its pass.
  */

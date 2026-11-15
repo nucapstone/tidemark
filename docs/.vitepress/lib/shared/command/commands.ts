@@ -1,5 +1,7 @@
 import reference from '../../rendered/commands.json' with { type: 'json' }
 
+import { rowsOf } from '../common/columns.ts'
+
 /**
  * What a reader has set on a subcommand, each option's name beside its value,
  * where a flag holds whether it is on and an argument read by position holds
@@ -61,7 +63,7 @@ export type TaskState =
   | { kind: 'same', line: string }
 
 // No cast, so a field the render task stops writing fails to compile here.
-export const SUBCOMMANDS: readonly Subcommand[] = reference.subcommands
+export const SUBCOMMANDS: readonly Subcommand[] = rowsOf(reference.subcommands)
 
 /**
  * Sorts a subcommand's options into the order its line sets them out, the

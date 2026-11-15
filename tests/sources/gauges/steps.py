@@ -15,6 +15,8 @@ from tidemark.sources.gauges          import steps
 from tidemark.sources.gauges.catalog  import Catalog
 from tidemark.sources.gauges.frames   import COOPS, KEY, NERACOOS, StationSchema
 
+pytestmark = mark.usefixtures("shelved")
+
 
 @mark.usefixtures("data")
 def test_a_kept_result_comes_back_as_the_table_it_was():

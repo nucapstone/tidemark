@@ -7,16 +7,20 @@ takes from another.
 """
 
 from collections.abc import Mapping
-from common.series   import utc, whole_month
+from common.series   import saved, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
+from io              import BytesIO
 from pathlib         import Path
-from polars          import DataFrame, col
+from polars          import DataFrame, col, read_parquet
+from polars.testing  import assert_frame_equal
 from pydantic        import ValidationError
 from pytest          import mark, param, raises
+from typing          import Literal
 
 from tidemark.sources.gauges.frames import Instant
 from tidemark.sources.gauges.ranges import Extent, Range, Ranges, UsgsRanges
+from tidemark.sources.gauges.series import ErddapRequest, ErddapSeries
 from tidemark.sources.storage.store import Evidence, Replacement
 
 
@@ -163,6 +167,37 @@ def test_a_range_writes_its_instants_as_the_interval_a_usgs_query_reads():
     covered = Range(end=utc(2010, 10, 5, 5), start=utc(2007, 10, 1, 5))
 
     assert covered.interval == "2007-10-01T05:00:00+00:00/2010-10-05T05:00:00+00:00"
+
+
+@mark.parametrize(
+    "compression, rewritten",
+    [param("snappy", True, id="snappy"), param("zstd", False, id="zstd")]
+)
+def test_an_erddap_range_held_compressed_otherwise_is_written_again_with_zstd(
+    bath        : ErddapSeries,
+    compression : Literal["snappy", "zstd"],
+    rewritten   : bool
+):
+    """
+    Asserts that compressing an ERDDAP gauge's ranges writes a range held
+    compressed with any codec but zstd again with zstd alone, holding the
+    same readings, and leaves a range already compressed with zstd as it
+    stands.
+    """
+    readings = erddap_readings([0.2, -0.0], [0, 6])
+    held     = BytesIO()
+    saved(bath, readings=readings)
+    readings.write_parquet(held, compression=compression)
+    path = bath.directory / Range.whole(utc(2025, 6, 3)).name
+    path.write_bytes(held.getvalue())
+
+    bath.ranges.compress(ErddapRequest.recorded(bath.directory))
+
+    assert (bath.ranges.codecs(path), path.read_bytes() != held.getvalue()) == (
+        {"ZSTD"},
+        rewritten
+    )
+    assert_frame_equal(read_parquet(path), readings)
 
 
 def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):

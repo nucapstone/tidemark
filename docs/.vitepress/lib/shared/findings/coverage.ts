@@ -1,7 +1,6 @@
 import { DEGREE } from '@tidemark/kit/drawing'
 import { sum }    from 'd3-array'
 
-import shipped                       from '../../rendered/schedule.json' with { type: 'json' }
 import { SITE_OF }   from '../gauges/map/stations.ts'
 import { footOf }    from '../schedule/passes.ts'
 import * as schedule from '../schedule/schedule.ts'
@@ -48,10 +47,6 @@ export interface Lane {
 export const NUMBERS: readonly number[] = [...schedule.PASSES.keys()].toSorted((one, other) => one - other)
 
 /**
- * Every look the schedule dates, under the station it is due at.
- */
-const LOOKED = new Map(shipped.gauges.map(gauge => [gauge.station, gauge.looks]))
-/**
  * Every station a pass pairs at.
  */
 const PAIRED = new Set(TRACES.map(trace => trace.station))
@@ -62,7 +57,7 @@ const PAIRED = new Set(TRACES.map(trace => trace.station))
  */
 const stationsAt = (place: schedule.Place): string[] => (SITE_OF.get(place.station) ?? [])
   .map(one => one.station)
-  .filter(station => LOOKED.has(station) || PAIRED.has(station))
+  .filter(station => schedule.SCHEDULE.has(station) || PAIRED.has(station))
 
 /**
  * Finds the signed distance in kilometers from `place` to the nearest point
@@ -134,8 +129,8 @@ export interface Cycle {
 /**
  * Every look due, under the cycle it falls in, its pass, and its station.
  */
-const LOOKS = shipped.gauges.flatMap(gauge => gauge.looks.map(look =>
-  ({ cycle: schedule.cycleOf(look.time), number: look.pass_number, seen: look.seen, station: gauge.station })))
+const LOOKS = schedule.LOOKS.map(look =>
+  ({ cycle: schedule.cycleOf(look.time), number: look.pass_number, seen: look.seen, station: look.station }))
 
 /**
  * Every station a look is due at or a pass pairs at, west to east, beside the
@@ -234,7 +229,7 @@ export const FATED: readonly Fated[] = schedule.PLACES.flatMap(place => {
     const traces = TRACES.filter(trace => trace.station === station)
     const first  = traces.length > 0 ? Math.min(...traces.map(trace => Date.parse(trace.time))) : null
     const paired = new Map(traces.map(trace => [keyOf(trace), trace]))
-    for (const look of LOOKED.get(station) ?? []) fates[fateOf(look, paired, first)] += 1
+    for (const look of schedule.SCHEDULE.get(station)?.looks ?? []) fates[fateOf(look, paired, first)] += 1
     return first === null ? [] : [first]
   })
   return sum(FATES, fate => fates[fate]) === 0 ? [] : [{ fates, first: firsts.length > 0 ? Math.min(...firsts) : null, place }]

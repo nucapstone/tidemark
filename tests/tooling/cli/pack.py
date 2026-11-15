@@ -45,6 +45,8 @@ from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Subset
 from tidemark.tooling.cli.pack         import holders
 
+pytestmark = mark.usefixtures("shelved")
+
 ANSWERED = "https://data.neracoos.org/erddap/info"
 """
 The one address `filled` records an answer for.
