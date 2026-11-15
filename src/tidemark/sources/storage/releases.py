@@ -22,7 +22,7 @@ from importlib.metadata  import version
 from importlib.resources import files
 from io                import RawIOBase
 from itertools         import chain, count, takewhile
-from more_itertools    import partition
+from more_itertools    import map_reduce, partition
 from operator          import attrgetter
 from os                import replace
 from packaging.version import InvalidVersion, Version
@@ -268,6 +268,15 @@ class Pack(StrEnum):
         return f"{self}.tar.zst"
 
     @property
+    def fetched(self) -> bool:
+        """
+        Reads whether a fetch writes the tar's files, as it writes every
+        tar's but the catalog's, whose answers the catalog's rebuild
+        records.
+        """
+        return self is not Pack.CATALOG
+
+    @property
     def packed(self) -> str:
         """
         Names the file `tidemark pack` writes `Packed` to beside the tar,
@@ -279,8 +288,8 @@ class Pack(StrEnum):
     def pooled(self) -> bool:
         """
         Reads whether the tar's files are fetched through a pool of worker
-        processes, as each SWOT tar's are, a fetch `fetch_all` runs alone so
-        two such pools never hold memory at once.
+        processes, as each SWOT tar's are, whose fetch `fetch_all` runs
+        alone so two such pools never hold memory at once.
         """
         return self.startswith("swot-")
 
@@ -312,16 +321,16 @@ class Pack(StrEnum):
 
     def fetch(self, *, refresh: bool = False) -> str:
         """
-        Writes the command that fetches the files the tar holds into `data/`
-        from their source, which `tidemark update` runs and a pack finding
-        none of them names, answering the SWOT fetch's prompt ahead of time
-        and asking NGL for its newest table, and under `refresh` asking
-        every other source for every file again. The catalog's answers come
-        from the catalog's check, which seeds and replays what the last
-        rebuild recorded, asking no service, and takes no `refresh`.
+        Writes the command that writes the files the tar holds into `data/`,
+        which a pack finding none of them names, answering the SWOT fetch's
+        prompt ahead of time and asking NGL for its newest table, and
+        under `refresh` asking every other source for every file again. The
+        catalog's answers come from the catalog's check, which seeds and
+        replays what the last rebuild recorded, asking no service, and takes
+        no `refresh`.
         """
         if self is Pack.CATALOG:
-            return "mise run data:catalog -- --check"
+            return Rebuild.CATALOG.check
 
         task = {
             Pack.COAST              : "data:fetch:coast",
@@ -338,36 +347,41 @@ class Pack(StrEnum):
         return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
 
     @classmethod
-    def fetch_all(cls, *, refresh: bool = False) -> list[str]:
+    def fetch_all(cls, *, refresh: bool = False) -> list[dict[str, tuple[Self, ...]]]:
         """
-        Writes the `mise run` commands running every command `fetches`
-        lists, first one running every fetch of a tar `pooled` leaves out
-        at once, as many jobs as commands, joined by mise's `:::`, then each
-        fetch of a `pooled` tar alone, in turn, skipping its dependencies,
-        since the coastline each SWOT fetch cuts to runs in the first.
+        Groups the command fetching each tar `fetched` names, as `fetch`
+        writes it under `refresh`, into the waves `tidemark update` runs,
+        each wave's commands at once and the waves in turn. The first wave
+        holds every fetch of a tar `pooled` leaves out, each printing its
+        lines behind its task's name, and each fetch of a `pooled` tar then
+        runs alone, skipping its dependencies, since the coastline each SWOT
+        fetch cuts to runs in the first.
 
         Returns:
-            The commands, in the order they run.
+            The waves in the order they run, each naming its commands in
+            the order of the packs beside the tars each one fetches.
         """
-        alone         = {pack.fetch(refresh=refresh) for pack in cls if pack.pooled}
-        shared, apart = (
-            [[word for word in split(command)[2:] if word != "--"] for command in part]
-            for part in partition(alone.__contains__, cls.fetches(refresh=refresh))
+        commands = map_reduce(
+            (pack for pack in cls if pack.fetched),
+            lambda pack: pack.fetch(refresh=refresh)
+        )
+        shared, apart = partition(
+            lambda command: commands[command][0].pooled,
+            commands
         )
 
         return [
-            f"mise run --jobs={len(shared)} {' ::: '.join(map(join, shared))}",
-            *(join(["mise", "run", "--skip-deps", *task]) for task in apart)
+            {
+                join(["mise", "run", option, *split(command)[2:]]): tuple(
+                    commands[command]
+                )
+                for command in wave
+            }
+            for option, wave in [
+                ("--output=prefix", shared),
+                *(("--skip-deps", [command]) for command in apart)
+            ]
         ]
-
-    @classmethod
-    def fetches(cls, *, refresh: bool = False) -> list[str]:
-        """
-        Lists the command each tar's files are fetched by, as `fetch` writes
-        it under `refresh`, once each in the order of the packs, the list
-        `tidemark update` runs.
-        """
-        return list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in cls))
 
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
@@ -532,9 +546,11 @@ class Rebuild(StrEnum):
     Each record of tables the package ships that a check rebuilds from the
     parts `parts.json` records, named for the task that rebuilds it, which
     `tidemark update` checks against the store and rebuilds where its check
-    reads otherwise.
+    reads otherwise. The catalog's check replays the service answers its
+    last rebuild recorded, and its rebuild asks each service again.
     """
 
+    CATALOG  = auto()
     SCHEDULE = auto()
     COMPARE  = auto()
     MEASURE  = auto()
@@ -547,6 +563,20 @@ class Rebuild(StrEnum):
         --check`.
         """
         return f"{self.rebuild} -- --check"
+
+    @property
+    def reads(self) -> frozenset[Pack]:
+        """
+        Names each tar holding the directories `parts.json` files under the
+        record's name, the catalog's own answers for the catalog, the Level
+        2 Expert passes for the schedule, and every SWOT pass, gauge series,
+        and GNSS rate for the comparison and the measures.
+        """
+        match self:
+            case Rebuild.CATALOG  : return frozenset({Pack.CATALOG})
+            case Rebuild.SCHEDULE : return frozenset({Pack.SWOT_EXPERT})
+            case Rebuild.COMPARE | Rebuild.MEASURE:
+                return frozenset(Pack) - {Pack.CATALOG, Pack.COAST, Pack.GEOID}
 
     @property
     def rebuild(self) -> str:
@@ -734,6 +764,30 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             for name, pin in self.assets.items()
             if not ((asset := carried.get(name)) and asset.holds(pin.hexdigest))
         ]
+
+    def keeping(self, earlier: Self, packs: Collection[Pack]) -> Self:
+        """
+        Restores the pins `earlier` holds for each tar of `packs`, such as
+        the tars a failed fetch left as they were, keeping every other pin
+        the record holds, in the order of the packs with the notice last.
+
+        Returns:
+            The record with those pins in place of its own.
+        """
+        held = {pack: earlier if pack in packs else self for pack in Pack}
+
+        return self.model_copy(
+            update = {
+                "assets": frozendict(
+                    {
+                        name: held[pack].assets[name]
+                        for pack in Pack
+                        for name in pack.matching(held[pack].assets)
+                    }
+                    | {Release.notice: self.assets[Release.notice]}
+                )
+            }
+        )
 
     def missing(self, names: Iterable[str]) -> list[str]:
         """
