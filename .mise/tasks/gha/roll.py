@@ -27,6 +27,7 @@ release.
 from cyclopts          import App, Parameter
 from datetime          import date, datetime, timedelta
 from itertools         import takewhile
+from markdown_it       import MarkdownIt
 from operator          import attrgetter
 from packaging.version import Version
 from pathlib           import Path
@@ -100,17 +101,21 @@ class Description(BaseModel, extra="forbid", frozen=True):
     @property
     def themes(self) -> int:
         """
-        Counts the bullets under the header `Tidings.header` names, up to
-        the next header, and none where `text` carries no such header.
+        Counts the top-level list items under the header `Tidings.header`
+        names, up to the next header, as CommonMark parses `text`, and none
+        where `text` carries no such header.
         """
-        lines = iter(self.text.splitlines())
-        # The `in` test reads `lines` up to the header, so the count starts below it.
-        if Tidings.header not in lines:
+        title  = Tidings.header.partition(" ")[2]
+        tokens = iter(MarkdownIt("commonmark").parse(self.text))
+        # The `any` reads `tokens` up to the header, so the count starts below it.
+        if not any(
+            token.type == "inline" and token.content == title for token in tokens
+        ):
             return 0
 
         return sum(
-            line.startswith("- ")
-            for line in takewhile(lambda line: not line.startswith("#"), lines)
+            token.type == "list_item_open" and token.level == 1
+            for token in takewhile(lambda token: token.type != "heading_open", tokens)
         )
 
     @staticmethod
