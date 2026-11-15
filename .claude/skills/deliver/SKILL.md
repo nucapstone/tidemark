@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Prepare the delivery artifacts for a completed issue, adversarially comparing the implementation against its spec, proving the six-month rule from a fresh clone, drafting the PR body and keeping only the notes no Key Changes bullet can absorb, and running the publish recipe (push + `gh pr create`) once its gate passes
+description: Prepare the delivery artifacts for a completed issue, adversarially comparing the implementation against its spec, running each data task the change adds and reading the six-month rule's proof off CI, drafting the PR body and keeping only the notes no Key Changes bullet can absorb, and running the publish recipe (push + `gh pr create`) once its gate passes
 argument-hint: <issue number, e.g. 12>
 ---
 
@@ -18,7 +18,7 @@ Run every step this skill names, in sequence, exactly as written. Never abridge,
 
 This skill writes for both audiences `.claude/rules/writing-style.md` separates. The PR body is published prose and takes the full conventions, whereas a summary to the user takes the narrower set at Talking to the User. Never shorten the body because a summary runs short.
 
-The skill's checks run adversarially, presuming the implementation departed from the spec somewhere, the clone will not reproduce, and the draft carries a citation or style violation the mechanical lint misses, so Step 2's comparison, Step 3's clone, and Step 6's cross-check exist to prove otherwise rather than to confirm the delivery is ready.
+The skill's checks run adversarially, presuming the implementation departed from the spec somewhere, the change will not reproduce, and the draft carries a citation or style violation the mechanical lint misses, so Step 2's comparison, Step 3's data run, the `🪼 Clone` row Step 7 reads, and Step 6's cross-check exist to prove otherwise rather than to confirm the delivery is ready.
 
 ## Never Cite a Local Path
 
@@ -64,19 +64,11 @@ Where it does apply, invoke `/adjudicate` via the `Skill` tool with the branch's
 
 Each returned disagreement then faces one further judgment this skill owns. A disagreement the branch took deliberately is a departure rather than a defect, so it becomes a candidate Implementation Note and enters the Step 4 roster, where it faces the same two tests every other candidate note faces and is dropped unless no Key Changes bullet can absorb it. A disagreement the branch did not intend is a defect to fix on the branch through `/commit` before the body is drafted, exactly as a Step 2 requirement that was not met is. A gap in the account is a page to write rather than a note to draft, so it lands under the repository's `docs/` or in the docstring the sentence belongs to.
 
-## Step 3: Prove the Six-Month Rule
+## Step 3: Run the Change's Data Tasks
 
-Before a single word of the body is drafted, clone the branch into a fresh temporary directory outside the workspace and run the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives under `mise x --` with `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` unset and `TERM=dumb`, per `.claude/docs/reproducibility.md` → The Six-Month Rule. The reproducibility claim then rests on a tree the grader could have cloned rather than on the worktree this session edited:
+The `🪼 Clone` row of `🌊 CI` proves the six-month rule on every push `🌊 CI` runs on, running the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives from the runner's checkout with no tool or package cache, per `.claude/docs/reproducibility.md` → The Six-Month Rule. This step therefore clones nothing and runs no full local sweep, since Step 7 reads that row's result on the pushed head commit.
 
-```bash
-scratch=$(mktemp -d /tmp/tidemark-$ARGUMENTS-repro.XXXXXX)
-git clone --branch <branch> ~/Projects/tidemark/.bare "$scratch/repo"
-cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
-mise trust && mise install && mise x -- tidemark
-VERIFY_STAMPS=~/Projects/tidemark/worktrees/<NN>-<slug>/.cache/verify mise stamp
-```
-
-The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces. `mise stamp` runs `mise verify` unless a passing run already holds the same key, meaning the tree on disk, the tool versions, the platform, and the day, and records each passing run in the worktree's `.cache/verify`, so a second delivery of an unchanged commit installs and runs `tidemark` again without a second full sweep. That sweep is the one full local run a delivery keeps, and it waits in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs. Where the branch adds a fetch task or a figure builder, run that task and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. Once the clone reproduces, rename it by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. This clone runs once, before the push, and never again after the push or the merge.
+The row reaches no credential, so it fetches no data. Before a single word of the body is drafted, run each data task and subcommand the branch adds once in the worktree, in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs, and where one writes a figure under `docs/pages/figures/`, diff the regenerated figure against the committed one. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. A branch adding no data task or subcommand passes this step with nothing to run.
 
 ## Step 4: Choose What the Notes Carry
 
@@ -159,7 +151,7 @@ Present the draft and the recipe together in one message, the body rendered once
 Lead with what the recipe itself does not carry:
 
 1. A one-sentence summary of spec versus implementation (*"All requirements met as written"* or *"N requirements met, M departed"*)
-2. The Step 3 result, naming the scratch clone and that `mise stamp` and the named tasks reproduced every figure
+2. The Step 3 result, naming each data task or subcommand the branch adds that ran and each figure it reproduced, or that the branch adds none
 3. The assignee and the milestone the PR mirrors from the issue, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through a later commit on the branch before the merge
@@ -185,7 +177,7 @@ The title is single-quoted, because it backticks its code tokens and a double-qu
 
 The milestone passes by its title through `--milestone`, which resolves open milestones alone, and the one an open issue carries is always open, because `mise run gha:roll` moves every open issue and pull request into the next milestone before it closes the released one.
 
-Then run the recipe's commands in order, with no modal, per `CLAUDE.md` → Agent Authorization. A build under `--no-user` has stopped at its commit by this point, so the session supervising it runs this skill, per `/build` → Mode Selection → Unattended Mode. Once the commands return, verify with `gh pr view <N> --json milestone,labels,assignees` and report the returned PR URL. Rename every other scratch directory this delivery made the way Step 3 renames its clone. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then run the recipe's commands in order, with no modal, per `CLAUDE.md` → Agent Authorization. A build under `--no-user` has stopped at its commit by this point, so the session supervising it runs this skill, per `/build` → Mode Selection → Unattended Mode. Once the commands return, verify with `gh pr view <N> --json milestone,labels,assignees` and report the returned PR URL. Rename every scratch directory this delivery made, as `mv <path> <path>.junk`, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
 The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge, and name each pull request and issue by its link, per `.claude/rules/writing-style.md` → Linking Pull Requests and Issues:
 
@@ -195,7 +187,7 @@ The delivery then ends on a readiness report rather than on a merge, because the
 4. The approvals `.github/rulesets/main.json` requires, beside `reviewDecision`
 5. Each issue the closing issue's `blockedBy` lists, with its state, per `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies
 6. The issues `closingIssuesReferences` resolves to
-7. Whether the pull request is ready, which it is only once no open row in `.cache/decisions/pending.md` holds it, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`, and every check row passed on the head commit of line 1, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
+7. Whether the pull request is ready, which it is only once no open row in `.cache/decisions/pending.md` holds it, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`, and every check row passed on the head commit of line 1, the `🪼 Clone` row proving the six-month rule among them wherever `🌊 CI` ran on that commit, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
 
 ```bash
 gh pr view <N> --repo nucapstone/tidemark \
