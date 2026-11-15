@@ -5,6 +5,7 @@ import { type Ref, type VNode, defineComponent, onMounted, ref } from 'vue'
 import { HOURLY, HOURLY_SIDE, SIDES, type Side } from '../../../lib/shared/neighbors/neighbors.ts'
 import { LOOK, sketched }           from '../../shared/drawn.tsx'
 import { GLIDE, type Figure, cardOf, figureOf, footOf, litAt, pressOf, useFigure } from '../../shared/cards.tsx'
+import { PICKING, STATION, pick }   from '../../shared/picks.ts'
 import { cm, correlationOf, paintOf, sidesTable, swatched } from './parts.tsx'
 
 /**
@@ -107,9 +108,9 @@ function brookCardOf(layout: Layout): VNode {
  * The four large target biases grouped by their cause: a card of every gauge
  * that publishes its level high, its mean height above its neighbor a bar and
  * its level above SWOT a diamond on it, Jonesport's two sides of its step
- * apart, a press on a row naming the neighbor and how closely the two agree,
- * and beneath it a card of the brook, its level hundreds of centimeters above
- * the harbor's.
+ * apart, a press on a row naming the neighbor and how closely the two agree
+ * and picking the row's gauge for every figure, and beneath it a card of the
+ * brook, its level hundreds of centimeters above the harbor's.
  */
 export const TwoCauses = defineComponent({
   name: 'TwoCauses',
@@ -135,7 +136,7 @@ function causesOf(figured: Figure, risen: boolean, on: Ref<number | null>): VNod
   const shown  = on.value === null ? null : HIGH[on.value] ?? null
   const tall   = HIGH.length * step + 22
   const bar = (side: Side, at: number): VNode => (
-    <g class={['cursor-pointer outline-none focus-visible:[&>rect:first-child]:stroke-link', GLIDE, litAt(on, at) ? 'opacity-100' : 'opacity-40']} data-part='row' data-station={side.station} {...pressOf(on, at, `${nameOf(side)}, ${cm(side.gap)} above ${side.neighbor_label}`)}>
+    <g class={[PICKING, GLIDE, litAt(on, at) ? 'opacity-100' : 'opacity-40']} data-part='row' data-station={side.station} {...pressOf(on, at, `${nameOf(side)}, ${cm(side.gap)} above ${side.neighbor_label}`, event => { pick(STATION, side.station, event) })}>
       <rect class='fill-transparent stroke-2' height={30} rx={4} width={w} x={0} y={-15} />
       <rect class={[paintOf(side.station).fill, GLIDE]} height={12} rx={2} style={{ transform: `scaleX(${risen ? 1 : 0})`, transformOrigin: `${svg.fmt(x(0))}px 0`, transitionDelay: `calc(var(--tm-pause-reach) * ${at})` }} width={svg.fmt(x(side.gap) - x(0))} x={svg.fmt(x(0))} y={-6} />
       <path class={['fill-apricot-shown stroke-raised stroke-1.5', GLIDE, risen ? 'opacity-100' : 'opacity-0']} d={DIAMOND} style={{ transform: `translateX(${svg.fmt(x(aboveOf(side)))}px)`, transitionDelay: `calc(var(--tm-pause-reach) * ${at} + var(--tm-pause-hold))` }} />

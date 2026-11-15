@@ -4,9 +4,9 @@ import { type VueWrapper, mount }     from '@vue/test-utils'
 import { describe, expect }           from 'vitest'
 
 import { MOVED, outgrows }            from '../../../../lib/shared/findings/gauges.ts'
-import { STATION }                    from '../../../../theme/components/findings/page.ts'
 import { ringsOf, verdictOf }         from '../../../../theme/components/findings/ringed.tsx'
 import { SpreadRings }                from '../../../../theme/components/findings/rings.tsx'
+import { STATION }                    from '../../../../theme/shared/picks.ts'
 import { test }                       from '../../../common/findings/page.ts'
 import { after, resizing }            from '../../../common/harness/mounting.ts'
 

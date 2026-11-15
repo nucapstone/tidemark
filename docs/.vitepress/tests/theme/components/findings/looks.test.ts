@@ -3,9 +3,9 @@ import { PAUSES }                 from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import { FATED, FATES, FATE_TOTALS, type Fate } from '../../../../lib/shared/findings/coverage.ts'
-import { LooksKept }                            from '../../../../theme/components/findings/looks.tsx'
-import { after, resizing, test }                from '../../../common/harness/mounting.ts'
+import { FATED, FATES, FATE_TOTALS, type Fate, LANES } from '../../../../lib/shared/findings/coverage.ts'
+import { LooksKept }                                   from '../../../../theme/components/findings/looks.tsx'
+import { after, resizing, test }                       from '../../../common/harness/mounting.ts'
 
 /**
  * Finds the press targets of `fate`'s block.
@@ -29,6 +29,12 @@ const countsOf = (fate: Fate): string[] => {
 }
 
 describe('the looks due by fate', () => {
+  test('names on its rows only the gauges the coverage page’s filter draws', () => {
+    const named = mount(LooksKept).findAll('svg[role=list] [data-station]').map(row => row.attributes('data-station')!)
+    expect([named.length > 0, named.filter(one => !LANES.some(lane => lane.place.station === one))])
+      .toStrictEqual([true, []])
+  })
+
   test('draws a block for every fate, a press target over each, and every gauge in its table', () => {
     const widget = mount(LooksKept)
     expect([

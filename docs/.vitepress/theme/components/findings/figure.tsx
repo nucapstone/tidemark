@@ -8,6 +8,7 @@ import { LOOK }        from '../../shared/drawn.tsx'
 import type { Family } from './page.ts'
 
 export { figureOf, footOf } from '../../shared/cards.tsx'
+export { pickOf }           from '../../shared/picks.ts'
 
 /**
  * The classes of a mark that travels to its new place along the site's

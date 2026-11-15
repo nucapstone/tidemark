@@ -66,3 +66,13 @@ describe('the spread by condition', () => {
     expect(widget.find('[data-part=readout]').text()).toMatch(/^Point at a panel/u)
   })
 })
+
+describe('the spread’s marks', () => {
+  test('leaves each bin and pooled line, which stand for every gauge, with no press', () => {
+    const widget = mount(SpreadPanels)
+    const marks  = widget.findAll('[data-part=bin], [data-part=pooled]')
+    expect(marks.length).toBeGreaterThan(0)
+    const picks  = '[role=button], [data-station], [data-pass], .cursor-pointer'
+    expect(marks.filter(mark => mark.element.closest(picks))).toStrictEqual([])
+  })
+})

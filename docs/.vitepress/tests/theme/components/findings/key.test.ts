@@ -7,7 +7,7 @@ import { computed, h, nextTick }            from 'vue'
 
 import * as gauges                     from '../../../../lib/shared/findings/gauges.ts'
 import * as found                      from '../../../../lib/shared/findings/traces.ts'
-import { STATION, pickOf }             from '../../../../theme/components/findings/page.ts'
+import { STATION, pickOf }             from '../../../../theme/shared/picks.ts'
 import { mounted }                     from '../../../common/findings/page.ts'
 import { after, asking, facing, test } from '../../../common/harness/mounting.ts'
 

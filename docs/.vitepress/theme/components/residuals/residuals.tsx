@@ -6,6 +6,7 @@ import { type VNode, defineComponent, ref } from 'vue'
 import { centimeters }                from '../../../lib/shared/common/lengths.ts'
 import * as residuals                 from '../../../lib/shared/residuals/residuals.ts'
 import { LOOK, sketched, useColumn, useLayout } from '../../shared/drawn.tsx'
+import { pickOf }                     from '../../shared/picks.ts'
 import { PARTS }                      from './parts.ts'
 
 /**
@@ -15,15 +16,24 @@ import { PARTS }                      from './parts.ts'
 const reachNamed = (axis: residuals.Axis): string => axis === 'all' ? 'All' : `±${centimeters(Number(axis), { trimmed: true })}`
 
 /**
- * The words a reader takes from one gauge's row, its name, what kind of gauge
- * it is, its median and spread, and the uncertainty of an uncertain anchor's
- * offset.
+ * The words a reader takes from one gauge's row, opening on the words the row
+ * draws in the order it draws them, its name, the words beside it, and its
+ * pass count, then whether it is an anchor or a target, its median and
+ * spread, and the uncertainty of an uncertain anchor's offset.
  */
 function described(gauge: residuals.Gauge): string {
-  const said = `${gauge.label}. ${residuals.kindOf(gauge)}. Median ${centimeters(gauge.median, { signed: true })}, `
-    + `median absolute deviation ${centimeters(gauge.mad)}, over ${gauge.passes} passes.`
+  const drawn = [gauge.label, residuals.besideOf(gauge), `${gauge.passes} passes`].filter(Boolean).join(', ')
+  const said  = `${drawn}. ${gauge.anchor ? 'Anchor' : 'Target'}. Median ${centimeters(gauge.median, { signed: true })}, `
+    + `median absolute deviation ${centimeters(gauge.mad)}.`
   return gauge.uncertain && gauge.offset !== null ? `${said} NAVD 88 offset ±${centimeters(gauge.offset)}.` : said
 }
+
+/**
+ * Sets a space between each of the `words` a row draws, which a drawing never
+ * renders outside a `text`, so the row's text content reads as the separate
+ * words it draws.
+ */
+const spaced = (words: VNode[]): (VNode | string)[] => words.flatMap((word, at) => at === 0 ? [word] : [' ', word])
 
 /**
  * An arrow at the axis's edge on the side a median or an offset's end falls
@@ -70,7 +80,8 @@ function bracketed(gauge: residuals.Gauge, scale: residuals.Scale, tuning: resid
  * otherwise, or an arrow where the median falls past the axis. The name sits
  * wrapped beside the plot, the plot midway down the row, or on one line
  * above it where the layout stacks them, with the words beside it on a line
- * of their own beneath the name either way.
+ * of their own beneath the name either way. A press on the row picks its
+ * gauge for every figure.
  */
 function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.Tuning, y: number): VNode {
   const { inset, lined, middle: down, named, point, stacked, width, worded } = tuning
@@ -79,26 +90,26 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
   const middle = stacked ? y + down + tall - tuning.row : y + tall / 2
   const side   = residuals.besideOf(gauge)
   const off    = scale.past(gauge.median)
-  return (
-    <g aria-label={described(gauge)} class={PARTS.row()} data-part='row' role='listitem' tabindex={0}>
-      <title>{described(gauge)}</title>
+  const mark   = (
+    <g class={PARTS.row()} data-part='row' {...pickOf(gauge.station, described(gauge))}>
       <rect class={PARTS.hit()} height={tall} width={width} x={0} y={y} />
-      {stacked
-        ? <text class={PARTS.name()} x={inset} y={y + named}>{gauge.label}</text>
-        : lines.map((line, index) => (
-            <text class={PARTS.name()} x={inset} y={y + named + index * lined}>{line}</text>
-          ))}
-      {side
-        ? <text
-            class={LOOK.label()}
-            data-part='label'
-            x={inset}
-            y={y + named + (stacked ? worded : lines.length * lined)}
-          >
-            {side}
-          </text>
-        : null}
-      <text class={LOOK.label()} data-part='label' text-anchor='end' x={width - inset} y={middle + 4}>{String(gauge.passes)}</text>
+      <title>{described(gauge)}</title>
+      {spaced([
+        ...(stacked ? [gauge.label] : lines).map((line, index) => (
+          <text class={PARTS.name()} x={inset} y={y + named + index * lined}>{line}</text>
+        )),
+        ...side
+          ? [<text
+              class={LOOK.label()}
+              data-part='label'
+              x={inset}
+              y={y + named + (stacked ? worded : lines.length * lined)}
+            >
+              {side}
+            </text>]
+          : [],
+        <text class={LOOK.label()} data-part='label' text-anchor='end' x={width - inset} y={middle + 4}>{String(gauge.passes)}</text>
+      ])}
       {bracketed(gauge, scale, tuning, middle)}
       {off
         ? past(tuning, off, middle)
@@ -118,6 +129,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
         ]}
     </g>
   )
+  return <g role='listitem'>{mark}</g>
 }
 
 /**
