@@ -87,7 +87,7 @@ describe('setting frames in one palette', () => {
       [at % 128 * 2, Math.floor(at / 128) * 2, 40] as const)
     const { pixels, width } = await Toned.of(await Promise.all([pngOf(ramp, 128), pngOf(ramp, 128)]))
     const colors            = ramp.map((_, at) => colorOf(pixels, at))
-    expect(stepsOf(colors, width) / colors.length).toBeLessThan(0.2)
+    expect(stepsOf(colors, width) / colors.length).toBeLessThan(0.15)
   })
 
   it('keeps the colors of a sheet a palette holds as they were drawn', async () => {

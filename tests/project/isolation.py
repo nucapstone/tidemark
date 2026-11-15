@@ -164,3 +164,4 @@ def test_each_read_through_shelved_returns_a_record_of_its_own(tmp_path: Path):
 
     assert first == second
     assert first is not second
+    assert first.datasets["noaa2024"].names is not second.datasets["noaa2024"].names

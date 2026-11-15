@@ -79,6 +79,7 @@ Each fixture below lives in `tests/conftest.py`. The autouse `isolated` fixture 
 | `catalog` | The `Catalog` the package ships in `stations.parquet`, read once for the session for every case that only reads the table, which a case rebuilding it through `shipped` leaves as it is |
 | `catalogued` | The mock standing in for `AvisoPass.listed`, listing no pass until a case sets the passes it lists through `return_value` or the error it raises through `side_effect`, so no case reaches AVISO's THREDDS server |
 | `clone` | The `data` store with the directory above it made a git clone, holding one commit of a `uv.lock` beside the repository's own `.gitignore`, so a recorded run reads its revision from a clone of its own |
+| `committed` | The files `data` lays out, made a git clone once for the session, which `clone` copies into each test's own directory |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
 | `isolated` | The isolation the whole run takes before any wider fixture is built, autouse and scoped to the session, beside the directory, one per worker, that the autouse `environment` fixture makes each test's home, ledger, and scratch directories in through `tempfile.mkdtemp`, outside every `tmp_path`, since `tmp_path_factory.mktemp` reads every entry beside a directory to number it |
 | `logged` | A list loguru writes each line to, from its debug level up, for the test alone, through a queue a worker process writes to as well where a case passes `True` through `indirect`, each entry the message carrying the `record` it was written from, with no place left to write once the test ends |
@@ -98,6 +99,7 @@ Each fixture below lives in `tests/conftest.py`. The autouse `isolated` fixture 
 | `saved` | A saved AVISO+ login in place of the `~/.netrc` entry, so a fetch of the Level 3 passes the release lacks reaches AVISO's server without one |
 | `scheduled` | Copies of the pass schedule's Parquet files the test owns, in one directory, with every read and write pointed at them |
 | `service` | The stand-in for PO.DAAC's OPeNDAP service every thread's session is pointed at, which a case sets to refuse a pass, to fail it, to cut its answer short or a line short, or to move it far from every gauge by naming it |
+| `shelved` | Nothing a case reads, since a module takes it through `pytestmark` so `Catalog.shipped` and each `Bibliography.read` read a file once for each content it holds during the run, under the session's `shelf`, and return each case a deep copy of the record |
 | `shipped` | A copy of `stations.parquet` the test owns, with every read and write pointed at it |
 | `snapshot` | The syrupy assertion routed through the plain-file extension, writing under `fixtures/` |
 | `stale` | A function building the stations region over a scratch page whose table is out of date, rendering the text it is given, typed as `StaleRegion` from `common/docs.py` |
