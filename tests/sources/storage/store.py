@@ -10,14 +10,15 @@ from collections.abc import Callable
 from datetime        import UTC, date, datetime
 from hashlib         import sha256
 from io              import BytesIO
+from math            import nan
 from os              import utime
 from pathlib         import Path
-from polars          import Categorical, DataFrame, Int32, Int64, LazyFrame, List, Series as Column, String, col, concat
-from polars          import read_parquet
+from polars          import Categorical, DataFrame, Float64, Int32, Int64, LazyFrame, List, Series as Column, String
+from polars          import col, concat, read_parquet
 from pydantic        import BaseModel, ValidationError
 from pydantic_core   import from_json
 from pytest          import Config, MonkeyPatch, TempPathFactory, mark, param, raises
-from struct          import pack
+from struct          import pack, unpack
 from types           import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import Box, Span
@@ -180,6 +181,16 @@ def replaced(path: Path):
     beside.replace(path)
 
 
+def restored(path: Path):
+    """
+    Writes other bytes of the same length into the file at `path` in place
+    and moves its modification time back to the one it held.
+    """
+    held = path.stat()
+    path.write_bytes(path.read_bytes().upper())
+    utime(path, ns=(held.st_atime_ns, held.st_mtime_ns))
+
+
 def retimed(path: Path):
     """
     Moves the modification time of the file at `path` a second later.
@@ -200,6 +211,7 @@ def rewritten(path: Path):
         param(kept, [], id="unchanged"),
         param(rewritten, ["b.nc"], id="rewritten"),
         param(replaced, ["b.nc"], id="replaced"),
+        param(restored, ["b.nc"], id="restored"),
         param(retimed, ["b.nc"], id="retimed")
     ]
 )
@@ -212,8 +224,8 @@ def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
 ):
     """
     Asserts that a second read of a folder hashes only the files whose size,
-    inode, or modification time changed since the first read stamped them,
-    reading the rest from their stamps.
+    inode, modification time, or inode change time changed since the first
+    read stamped them, reading the rest from their stamps.
     """
     files = [tmp_path / name for name in ("a.nc", "b.nc")]
 
@@ -289,14 +301,15 @@ def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
     """
     Asserts that a pin's digests match SHA-256 over the bytes the pin
     lays out, built here through `struct` alone, so a digest depends on no
-    release of Polars.
+    release of Polars, with the column of lists sorting `["a", "z"]` ahead
+    of `["a", None]`, which releases of Polars order apart.
     """
     instants = [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(2)]
     readings = DataFrame(
         {
             "time"       : instants,
             "level"      : [0.2, None],
-            "qualifiers" : [[], ["x"]],
+            "qualifiers" : [["a", None], ["a", "z"]],
             "station"    : ["ab", None]
         }
     )
@@ -307,25 +320,42 @@ def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
             *(int(at.timestamp()) * 10**9 for at in instants)
         ),
         "level"      : pack("<B2d", 0b01000000, 0.2, 0.0),
-        "qualifiers" : pack("<B2QBQ", 0, 0, 1, 0, 1) + b"x",
+        "qualifiers" : pack("<B2QB4Q", 0, 2, 2, 0b01000000, 1, 0, 1, 1) + b"aaz",
         "station"    : pack("<B2Q", 0b01000000, 2, 0) + b"ab"
     }
 
-    def hashed(*names: str) -> str:
+    ranked = named | {
+        "qualifiers": pack("<B2QB4Q", 0, 2, 2, 0b00010000, 1, 1, 1, 0) + b"aza"
+    }
+
+    def hashed(laid: dict[str, bytes], *names: str) -> str:
         """
-        Hashes the columns `names` as a pin lays each out after its name.
+        Hashes the columns `names` as a pin lays each out after its name,
+        each as `laid` holds its bytes.
         """
         return sha256(
             b"".join(
-                pack("<Q", len(name)) + name.encode() + named[name] for name in names
+                pack("<Q", len(name)) + name.encode() + laid[name] for name in names
             )
         ).hexdigest()
 
     assert Pinned.read(readings.lazy()) == Pinned(
-        columns = frozendict({name: hashed(name) for name in named}),
-        digest  = hashed(*named),
+        columns = frozendict({name: hashed(ranked, name) for name in named}),
+        digest  = hashed(named, *named),
         rows    = 2,
         through = instants[1]
+    )
+
+
+def test_a_pin_lays_out_only_the_items_a_column_of_lists_holds():
+    """
+    Asserts that a column of lists lays out the items of each list, a null
+    item among them, and no item for a null list or an empty one.
+    """
+    qualifiers = Column([["a", None], None, []], dtype=List(String))
+
+    assert b"".join(bytes(part) for part in Pinned.encoded(qualifiers)) == (
+        pack("<B3QB2Q", 0b01000000, 2, 0, 0, 0b01000000, 1, 0) + b"a"
     )
 
 
@@ -810,14 +840,20 @@ VARIED = DataFrame(
         "flag"       : [1, None, 4],
         "level"      : [0.2, -0.0, None],
         "qualifiers" : [["A", "e"], None, []],
+        "spread"     : [[nan, -0.0], None, []],
         "station"    : ["a", None, ""],
         "time"       : [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(3)]
     },
-    schema_overrides = {"flag": Int32, "qualifiers": List(String)}
+    schema_overrides = {
+        "flag"       : Int32,
+        "qualifiers" : List(String),
+        "spread"     : List(Float64)
+    }
 )
 """
-Three readings of every kind of column a series holds, each holding one null
-and the third an empty string and an empty list, which every case of
+Three readings of every kind of column a series holds, beside a list of
+numbers holding a NaN and `-0.0`, each holding one null and the third an
+empty string and empty lists, which every case of
 `test_readings_of_any_column_pin_alike_wherever_they_hold_the_same_values`
 pins against.
 """
@@ -832,6 +868,23 @@ pins against.
             VARIED.with_columns(level=Column([0.2, 0.0, None])).reverse(),
             True,
             id = "unsigned-zero-reordered"
+        ),
+        param(
+            VARIED.with_columns(
+                spread = Column(
+                    [[unpack("<d", pack("<Q", 0x7FF8000000000001))[0], -0.0], None, []],
+                    dtype = List(Float64)
+                )
+            ),
+            True,
+            id = "nan-payload"
+        ),
+        param(
+            VARIED.with_columns(
+                spread = Column([[nan, 0.0], None, []], dtype=List(Float64))
+            ),
+            True,
+            id = "unsigned-zero-listed"
         ),
         param(
             VARIED.with_columns(
@@ -878,9 +931,10 @@ def test_readings_of_any_column_pin_alike_wherever_they_hold_the_same_values(
 ):
     """
     Asserts that readings pin alike in any row order, through a Parquet
-    round trip, with `-0.0` written as `0.0`, at any integer width or time
-    unit, and with strings held as categories, and that a null turned empty
-    or strings joined across a list pin otherwise.
+    round trip, with `-0.0` written as `0.0` and any NaN as the one NaN, in
+    a column or a list, at any integer width or time unit, and with strings
+    held as categories, and that a null turned empty or strings joined
+    across a list pin otherwise.
     """
     assert (Pinned.read(readings.lazy()) == Pinned.read(VARIED.lazy())) is same
 

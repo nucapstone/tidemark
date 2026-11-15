@@ -28,7 +28,7 @@ from operator           import attrgetter
 from os                 import stat_result
 from pathlib            import Path
 from polars             import Categorical, DataFrame, DataType, Datetime, Enum, Expr, Int64, LazyFrame, List, Series
-from polars             import String, UInt64, col, element, lit, when
+from polars             import String, UInt64, col, concat_str, element, lit, when
 from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
 from shutil             import rmtree
@@ -504,6 +504,12 @@ class Stamp(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     as long as the file stats the same.
     """
 
+    changed: int
+    """
+    The instant the file's inode last changed, in nanoseconds since the
+    epoch, which every write moves whatever modification time it restores.
+    """
+
     digest: str
     """
     The SHA-256 digest of the file, in hexadecimal.
@@ -529,8 +535,8 @@ class Stamp(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Reads whether `stat`, what `os.stat` reads of the file now, matches
         what the stamp recorded.
         """
-        return (self.inode, self.modified, self.size) == (
-            stat.st_ino, stat.st_mtime_ns, stat.st_size
+        return (self.changed, self.inode, self.modified, self.size) == (
+            stat.st_ctime_ns, stat.st_ino, stat.st_mtime_ns, stat.st_size
         )
 
 
@@ -585,6 +591,7 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
         settled = time_ns() - self.settling
         added   = {
             path.name: Stamp(
+                changed  = stat.st_ctime_ns,
                 digest   = digest,
                 inode    = stat.st_ino,
                 modified = stat.st_mtime_ns,
@@ -626,15 +633,17 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     columns: frozendict[str, str]
     """
-    The SHA-256 digest of each column's values, sorted on their own and laid
-    out as `encoded` lays them out, in hexadecimal, under the column's name.
+    The SHA-256 digest of each column's values, sorted on their own by the
+    key `ranked` writes and laid out as `encoded` lays them out, in
+    hexadecimal, under the column's name.
     """
 
     digest: str
     """
-    The SHA-256 digest of every reading, the rows sorted by `time` and then
-    by each other column in the order of their names, and each column laid
-    out under its name as `encoded` lays it out, in hexadecimal.
+    The SHA-256 digest of every reading, the rows sorted by the key `ranked`
+    writes of `time` and then of each other column in the order of their
+    names, and each column laid out under its name as `encoded` lays it out,
+    in hexadecimal.
     """
 
     rows: int
@@ -748,7 +757,7 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         elif isinstance(values.dtype, List):
             yield cls.little(values.list.len().cast(UInt64))
             yield from cls.encoded(
-                values.list.explode(empty_as_null=False, keep_nulls=False)
+                values.filter(values.list.len() > 0).list.explode()
             )
         else:
             yield cls.little(values.to_physical())
@@ -790,6 +799,30 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return held.astype(held.dtype.newbyteorder("<"), copy=False)
 
     @classmethod
+    def ranked(cls, dtype: DataType, values: Expr) -> Expr:
+        """
+        Writes `values`, a column of `dtype`, as the key a pin sorts it by,
+        which is the column itself for anything but a list. A list sorts by
+        one string per row joining the text of each item after its length
+        in bytes and a colon, with a null item written as `N`, since Polars
+        releases order lists differently while ordering strings alike.
+        """
+        if not isinstance(dtype, List):
+            return values
+
+        text = cls.ranked(dtype.inner, element()).cast(String)
+
+        return values.list.eval(
+            (
+                when(text.is_null())
+                .then(lit("N"))
+                .otherwise(
+                    concat_str(text.str.len_bytes().cast(String), lit(":"), text)
+                )
+            )
+        ).list.join("")
+
+    @classmethod
     def read(cls, readings: LazyFrame) -> Self | None:
         """
         Reads the readings `readings` holds, each carrying its instant under
@@ -807,15 +840,23 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             return None
 
         named = sorted(frame.columns, key=lambda name: (name != "time", name))
+        keys  = {name: cls.ranked(frame.schema[name], col(name)) for name in named}
 
         return cls(
             columns = frozendict(
                 {
-                    name: cls.hashed([frame[name].sort(nulls_last=True)])
+                    name: cls.hashed(
+                        frame.select(name).sort(keys[name], nulls_last=True)
+                    )
                     for name in named
                 }
             ),
-            digest  = cls.hashed(frame.sort(named, nulls_last=True).select(named)),
+            digest = cls.hashed(
+                (
+                    frame.sort([keys[name] for name in named], nulls_last=True)
+                         .select(named)
+                )
+            ),
             rows    = frame.height,
             through = frame["time"].max()
         )

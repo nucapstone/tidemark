@@ -9,9 +9,10 @@ naming each, and the file the record is written to and read back from.
 from common.midas    import line
 from common.series   import pinned_through, saved, utc
 from common.services import erddap_readings, taped
+from os              import utime
 from pathlib         import Path
 from polars          import DataFrame, lit
-from pytest          import mark, param
+from pytest          import MonkeyPatch, mark, param
 from typing          import get_args
 
 from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
@@ -205,6 +206,33 @@ def test_a_record_names_each_part_the_store_lacks_or_holds_in_other_bytes(
         if problem is None else
         [(problem, f"mise run data:fetch:swot, then mise run data:{command}")]
     )
+
+
+@mark.parametrize("command", SWOT)
+@mark.usefixtures("data", "recorded")
+def test_a_check_of_a_folder_settled_since_its_record_hashes_no_part(
+    command     : Command,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that comparing a record with a store whose parts stat as they
+    did when the record was kept reads each part's digest from its stamp,
+    hashing no part again.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+
+    for path in paths:
+        utime(path, ns=(0, 10**18))
+
+    kept   = Origins().kept(command, {subset: paths})
+    hashed = []
+    monkeypatch.setattr(
+        Fingerprint,
+        "digest",
+        staticmethod(lambda path: hashed.append(path) or "")
+    )
+
+    assert (kept.lacking(command), hashed) == ({}, [])
 
 
 @mark.parametrize(
