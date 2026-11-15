@@ -113,13 +113,24 @@ def test_surfaced_reads_the_height_above_the_mean_sea_surface(
 
 
 @mark.parametrize("level", list(Level))
-def test_corrections_read_each_sample_once_with_both_heights(level: Level):
+@mark.parametrize(
+    "missing",
+    [
+        param({}, id="every-term"),
+        param({"calibration": None, "height_cor_xover": None}, id="no-correction")
+    ]
+)
+def test_corrections_read_each_sample_once_with_both_heights(
+    level   : Level,
+    missing : dict[str, object]
+):
     """
     Asserts that `corrections` reads a sample as one row holding the height
-    `surfaced` reads without the last correction and then with it, beside
-    every other term as `surfaced` reads it.
+    `surfaced` reads without the last correction and then with it, a null in
+    place of either height whose terms hold none, beside every other term as
+    `surfaced` reads it.
     """
-    sample = DataFrame([TERMS])
+    sample = DataFrame([TERMS | missing], schema=DataFrame([TERMS]).schema)
     row    = sample.select(corrections(Height.SSH_KARIN_2, level)).row(0, named=True)
     either = [
         sample.select(surfaced(level, corrected=each, height=Height.SSH_KARIN_2)).row(
