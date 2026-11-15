@@ -5,16 +5,19 @@ with and without its last correction, the gauge's median taken out of each
 product, the samples the coast setting admits, a gauge holding no sample,
 the good band the spreads pool, the summary `summarized` gives and the
 passes and rows it leaves out, the Expert medians each Level 3 sample takes
-from its pass, and the passes the screen sets aside at a gauge.
+from its pass, the passes the screen sets aside at a gauge, and the memory
+reading every gauge's samples one gauge at a time holds.
 """
 
-from common.matchup import BATH, Measuring, TERMS
+from common.matchup import BATH, Measuring, TERMS, sampled
+from common.peaks   import crowded, growth
 from common.series  import utc
 from datetime       import timedelta
 from functools      import partial
 from numpy.random   import default_rng
-from polars         import DataFrame, Float32, col
-from pytest         import approx, mark, param
+from pathlib        import Path
+from polars         import DataFrame, Float32, lit
+from pytest         import TempPathFactory, approx, mark, param
 from types          import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure, summarized, surfaced
@@ -23,11 +26,15 @@ from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
-from tidemark.sources.swot.samples      import Samples
 
+BOUND = 4_000_000_000
+STORE = 2_534_262_512
 WELLS = "Hohonu_tide_Wells_ME"
 """
-A second gauge a pass crosses beside Bath.
+`BOUND` is the most memory in bytes `tidemark measure` may hold on the full
+store, `STORE` the bytes Polars estimates the samples near every gauge the
+lab keeps there to take, and `WELLS` a second gauge a pass crosses beside
+Bath.
 """
 
 
@@ -35,35 +42,34 @@ def nearby(
     near     : DataFrame,
     rising   : GaugeSeries,
     screened : DataFrame | None = None
-) -> Measure:
+) -> DataFrame:
     """
     Sets the samples `near` beside the readings of `rising` at the Hohonu
     gauge at Bath, rated high, through `Measure.over`, leaving out each pass
     `screened` names, or none where it names nothing.
+
+    Returns:
+        The samples the gauge's `Measure` reads, collected before the folder
+        `Measure.over` writes them to is removed.
     """
-    table = SimpleNamespace(
-        expert     = SimpleNamespace(rows=col("file") == "Expert"),
-        level3     = SimpleNamespace(rows=col("level") == "l3"),
-        near       = lambda *_: near.lazy(),
-        unsmoothed = SimpleNamespace(
-            rows = (col("level") == "l2") & (col("file") == "Unsmoothed")
-        )
-    )
-    table.carrying = partial(Samples.carrying, table)
-    (measure,)     = Measure.over(
+    with Measure.over(
         config  = PipelineConfig(),
         ratings = Ratings(
             ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
         ),
-        samples  = SimpleNamespace(paths=[], record=table),
+        samples = SimpleNamespace(
+            paths  = [],
+            record = sampled(near.lazy().with_columns(lit(BATH).alias(KEY)))
+        ),
         screened = DataFrame(
             schema = {"cycle_number": int, "pass_number": int, KEY: str}
         ) if screened is None else screened,
         series   = [Snapshot.of(rising)],
         stations = DataFrame({KEY: [BATH]})
-    )
+    ) as measures:
+        (measure,) = measures
 
-    return measure
+        return measure.near.collect()
 
 
 @mark.parametrize(
@@ -169,7 +175,7 @@ def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeri
             }
         ]
     )
-    level3 = nearby(near, rising).near.collect().filter(corrected=False, level="l3")
+    level3 = nearby(near, rising).filter(corrected=False, level="l3")
 
     assert level3["waves"].to_list() == [1.5]
     assert level3["above"].to_list() == approx([0.3 + 0.1 + 0.5 + 0.01 - 0.04 - 0.02])
@@ -192,13 +198,13 @@ def test_a_pass_the_screen_sets_aside_leaves_its_samples_out(
     at that gauge, whereas a pass the screen sets aside at another gauge
     keeps its samples at this one.
     """
-    measure = nearby(
+    near = nearby(
         near     = DataFrame([TERMS | {"pass_number": number} for number in (7, 8)]),
         rising   = rising,
         screened = DataFrame({"cycle_number": [1], "pass_number": [7], KEY: [station]})
     )
 
-    assert sorted(set(measure.near.collect()["pass_number"])) == passes
+    assert sorted(set(near["pass_number"])) == passes
 
 
 def test_differences_take_out_each_products_median(measured: Measuring):
@@ -320,3 +326,32 @@ def test_summarized_leaves_out_thin_passes_and_rows():
             "samples" : 8
         }
     ]
+
+
+@mark.slow
+def test_reading_the_samples_holds_within_the_bound_scaled_to_the_store(tmp_path: Path):
+    """
+    Asserts that `Measure.over` reads the samples near 40 gauges holding
+    no more memory than the bound `tidemark measure` holds to on the full
+    store, scaled by the samples here against the samples near every gauge
+    there.
+    """
+    samples, size = crowded(tmp_path, 40)
+
+    assert growth(samples) <= BOUND * size / STORE
+
+
+@mark.slow
+def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
+    tmp_path_factory: TempPathFactory
+):
+    """
+    Asserts that the memory `Measure.over` holds reading the samples near
+    160 gauges exceeds what it holds near 40 of the same size by less than
+    the samples of the 120 added gauges take, so the memory follows the
+    largest gauge rather than the whole store.
+    """
+    few, small  = crowded(tmp_path_factory.mktemp("few"), 40)
+    many, large = crowded(tmp_path_factory.mktemp("many"), 160)
+
+    assert growth(many) - growth(few) < large - small

@@ -545,6 +545,26 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             else f"{held} other than the ones recorded"
         )
 
+    @staticmethod
+    def hashed(frame: DataFrame) -> str:
+        """
+        Hashes `frame` written as newline-delimited JSON, which holds the
+        values alone, whereas Arrow IPC bytes vary with chunking. It writes
+        a slice of rows at a time, holding no more than one slice's text,
+        and each row writes as a line of its own, so the slices hash to the
+        digest of the whole text.
+
+        Returns:
+            The SHA-256 digest, in hexadecimal.
+        """
+        digest = sha256()
+
+        # A slice of 100,000 readings writes about 15 MB and hashes as fast as one text.
+        for rows in frame.iter_slices(100_000):
+            digest.update(rows.write_ndjson().encode())
+
+        return digest.hexdigest()
+
     @classmethod
     def read(cls, readings: LazyFrame) -> Self | None:
         """
@@ -559,23 +579,14 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         if frame.is_empty():
             return None
 
-        # JSON text holds the values alone, whereas Arrow IPC bytes vary with chunking.
-        written = frame.sort(frame.columns).write_ndjson()
-
         return cls(
             columns = frozendict(
                 {
-                    name: sha256(
-                        (
-                            frame.select(frame[name].sort())
-                                 .write_ndjson()
-                                 .encode()
-                        )
-                    ).hexdigest()
+                    name: cls.hashed(frame.select(frame[name].sort()))
                     for name in frame.columns
                 }
             ),
-            digest  = sha256(written.encode()).hexdigest(),
+            digest  = cls.hashed(frame.sort(frame.columns)),
             rows    = frame.height,
             through = frame["time"].max()
         )

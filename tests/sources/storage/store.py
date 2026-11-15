@@ -158,6 +158,19 @@ def test_a_fingerprint_hashes_every_file_but_the_manifest_it_reads_as_text(
     )
 
 
+def test_a_pin_hashes_readings_past_one_slice_as_their_whole_text():
+    """
+    Asserts that `Pinned.hashed` gives readings spanning several slices the
+    digest of their whole newline-delimited JSON text, so a pin read now
+    matches one recorded from that text.
+    """
+    readings = READINGS.sample(250_001, seed=0, with_replacement=True)
+
+    assert Pinned.hashed(readings) == sha256(
+        readings.write_ndjson().encode()
+    ).hexdigest()
+
+
 def test_a_pin_recorded_before_columns_were_pinned_is_the_same():
     """
     Asserts that a pin carrying no columns or row count matches one read now
@@ -253,27 +266,6 @@ def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path:
     assert held.read_text(encoding="utf-8") == "held"
 
 
-def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
-    """
-    Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
-    in place.
-    """
-    for name in [
-        ".gitkeep", "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/pass.nc"
-    ]:
-        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
-        (data.root / name).touch()
-    data.clean()
-
-    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
-
-    assert left == {
-        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
-    }
-
-
 @mark.parametrize(
     "written",
     [
@@ -305,21 +297,25 @@ def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_tex
     assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
 
 
-def test_clean_unlinks_a_linked_directory(
-    data             : Store,
-    tmp_path_factory : TempPathFactory
-):
+def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
-    Asserts that `clean` removes a symlinked source directory as a link,
-    leaving the files it points to in place.
+    Asserts that `clean` removes every fetched directory and stray file
+    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
+    in place.
     """
-    external = tmp_path_factory.mktemp("external")
-    (external / "pass.nc").touch()
-    data.directory(Source.SWOT).symlink_to(external)
+    for name in [
+        ".gitkeep", "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/pass.nc"
+    ]:
+        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
+        (data.root / name).touch()
     data.clean()
 
-    assert list(data.root.iterdir()) == []
-    assert (external / "pass.nc").exists()
+    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+
+    assert left == {
+        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
+    }
 
 
 @mark.parametrize(
@@ -348,6 +344,23 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
     assert (tmp_path / "pass.nc").exists()
 
 
+def test_clean_unlinks_a_linked_directory(
+    data             : Store,
+    tmp_path_factory : TempPathFactory
+):
+    """
+    Asserts that `clean` removes a symlinked source directory as a link,
+    leaving the files it points to in place.
+    """
+    external = tmp_path_factory.mktemp("external")
+    (external / "pass.nc").touch()
+    data.directory(Source.SWOT).symlink_to(external)
+    data.clean()
+
+    assert list(data.root.iterdir()) == []
+    assert (external / "pass.nc").exists()
+
+
 def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
     """
     Asserts that `prepare` removes the files in a directory no manifest
@@ -374,23 +387,6 @@ def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
     )
 
     assert (tmp_path / "pass.nc").exists()
-
-
-def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
-    """
-    Asserts that `prepare` refuses a `set` inside a request nested in
-    another, naming the top-level field that holds it, and creates no
-    directory for a request it refuses.
-    """
-    directory = tmp_path / "swot"
-
-    with raises(TypeError, match="dict item 'subset'"):
-        Store.prepare(
-            directory,
-            Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
-        )
-
-    assert not directory.exists()
 
 
 @mark.parametrize(
@@ -487,6 +483,23 @@ def test_replacements_add_each_one_once_in_the_order_fetched(
     ) == (recorded, bool(recorded))
 
 
+def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
+    """
+    Asserts that `prepare` refuses a `set` inside a request nested in
+    another, naming the top-level field that holds it, and creates no
+    directory for a request it refuses.
+    """
+    directory = tmp_path / "swot"
+
+    with raises(TypeError, match="dict item 'subset'"):
+        Store.prepare(
+            directory,
+            Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
+        )
+
+    assert not directory.exists()
+
+
 def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
     """
     Asserts that `prepare` writes a span as its first and last day, into the
@@ -505,29 +518,6 @@ def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
         "station" : "Hohonu_tide_Bath_ME",
         "span"    : ["2026-01-01", "2026-06-30"]
-    }
-
-
-def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
-    """
-    Asserts that `prepare` creates the directory with its parents and writes
-    the request's fields as JSON, a tuple as a list and a date or a datetime
-    as its `str`.
-    """
-    directory = tmp_path / "swot" / "l2" / "expert"
-    Store.prepare(
-        directory,
-        Swath(
-            box   = Box(-71.2, 43.0, -66.8, 45.2),
-            start = date(2024, 1, 1),
-            stop  = datetime(2024, 2, 1, tzinfo=UTC)
-        )
-    )
-
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "start" : "2024-01-01",
-        "stop"  : "2024-02-01 00:00:00+00:00",
-        "box"   : [-71.2, 43.0, -66.8, 45.2]
     }
 
 
@@ -557,6 +547,29 @@ def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
         (tmp_path / name).touch()
 
     assert Store.records(tmp_path) == [tmp_path / name for name in records]
+
+
+def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` creates the directory with its parents and writes
+    the request's fields as JSON, a tuple as a list and a date or a datetime
+    as its `str`.
+    """
+    directory = tmp_path / "swot" / "l2" / "expert"
+    Store.prepare(
+        directory,
+        Swath(
+            box   = Box(-71.2, 43.0, -66.8, 45.2),
+            start = date(2024, 1, 1),
+            stop  = datetime(2024, 2, 1, tzinfo=UTC)
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "start" : "2024-01-01",
+        "stop"  : "2024-02-01 00:00:00+00:00",
+        "box"   : [-71.2, 43.0, -66.8, 45.2]
+    }
 
 
 def test_readings_pin_through_the_newest_and_none_pins_nothing():

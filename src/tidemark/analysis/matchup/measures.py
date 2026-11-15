@@ -9,11 +9,15 @@ passes sets its outlying passes aside by.
 """
 
 from collections.abc import Iterable, Iterator
+from contextlib      import contextmanager
 from functools       import cached_property, reduce
 from operator        import sub
-from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, corr, cov, lit, struct
+from pathlib         import Path
+from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, corr, cov, lit, scan_parquet
+from polars          import struct
 from pydantic        import BaseModel, InstanceOf
 from statistics      import NormalDist
+from tempfile        import TemporaryDirectory
 from typing          import Self
 
 from tidemark.analysis.matchup.pairing import Pairing
@@ -146,6 +150,55 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @classmethod
+    def at(
+        cls,
+        config   : PipelineConfig,
+        gauge    : GaugeSeries,
+        screened : DataFrame,
+        table    : Samples,
+        written  : LazyFrame
+    ) -> Self:
+        """
+        Sets the samples of `written` near `gauge` beside its series,
+        each sample read at each level, with and without the level's last
+        correction, as `surfaced` reads it, less each pass `screened` sets
+        aside at the gauge.
+        """
+        near   = written.filter(col(KEY) == gauge.station)
+        levels = {
+            Level.L2 : near.filter(table.expert.rows | table.unsmoothed.rows),
+            Level.L3 : table.carrying(
+                ["cycle_number", "pass_number"],
+                near,
+                "load_tide_fes",
+                "swh_karin"
+            )
+        }
+
+        return cls(
+            config = config,
+            near   = concat(
+                [
+                    level.select(
+                        *surfaced(name, corrected=corrected, height=config.height)
+                    )
+                    for name, level in levels.items()
+                    for corrected in (False, True)
+                ]
+            ).join(
+                (
+                    screened.lazy()
+                            .filter(col(KEY) == gauge.station)
+                            .drop(KEY)
+                ),
+                how = "anti",
+                on  = ["cycle_number", "pass_number"]
+            ),
+            series = gauge
+        )
+
+    @classmethod
+    @contextmanager
     def over(
         cls,
         config   : PipelineConfig,
@@ -154,12 +207,18 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         screened : DataFrame,
         series   : Iterable[Snapshot[GaugeSeries]],
         stations : StationFrame
-    ) -> Iterator[Self]:
+    ) -> Iterator[Iterator[Self]]:
         """
         Sets each gauge's samples beside its series, one for each gauge the
         lab keeps whose series `tidemark fetch gauges` has kept, leaving
         out the samples of each pass the screen sets aside at that gauge and
-        reading no sample until a caller reads `differences`.
+        reading no gauge's samples until a caller reads its `differences`.
+
+        One streaming scan of the samples table first writes every sample
+        within `radius_m` of those gauges to one Parquet file, which the
+        block's end removes. Each gauge then reads its own rows of that file
+        on the streaming engine, so a caller reading the gauges one at a
+        time holds one gauge's samples at once.
 
         Args:
             config   : The settings naming the radius and the window.
@@ -171,47 +230,23 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             stations : Every gauge the catalog holds.
         """
         table = samples.record
+        kept  = [
+            snapshot.record
+            for snapshot in series
+            if snapshot.paths and snapshot.record.station not in ratings.dropped
+        ]
+        near = table.near(
+            config.radius_m,
+            stations.filter(col(KEY).is_in([gauge.station for gauge in kept])),
+            samples.paths
+        )
 
-        for snapshot in series:
-            if not snapshot.paths or snapshot.record.station in ratings.dropped:
-                continue
+        with TemporaryDirectory() as folder:
+            spilled = Path(folder) / "near.parquet"
+            near.sink_parquet(spilled)
+            written = scan_parquet(spilled)
 
-            near = table.near(
-                config.radius_m,
-                stations.filter(col(KEY) == snapshot.record.station),
-                samples.paths
-            )
-            levels = {
-                Level.L2 : near.filter(table.expert.rows | table.unsmoothed.rows),
-                Level.L3 : table.carrying(
-                    ["cycle_number", "pass_number"],
-                    near,
-                    "load_tide_fes",
-                    "swh_karin"
-                )
-            }
-
-            yield cls(
-                config = config,
-                near   = concat(
-                    [
-                        level.select(
-                            *surfaced(name, corrected=corrected, height=config.height)
-                        )
-                        for name, level in levels.items()
-                        for corrected in (False, True)
-                    ]
-                ).join(
-                    (
-                        screened.lazy()
-                                .filter(col(KEY) == snapshot.record.station)
-                                .drop(KEY)
-                    ),
-                    how = "anti",
-                    on  = ["cycle_number", "pass_number"]
-                ),
-                series = snapshot.record
-            )
+            yield (cls.at(config, gauge, screened, table, written) for gauge in kept)
 
 
 def deviation(values: Expr) -> Expr:

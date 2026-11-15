@@ -44,12 +44,14 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
         }
     )
 
-    assert Pairing.over(
-        PipelineConfig(),
-        heights,
-        Ratings(ratings=[]),
-        [Snapshot.of(ErddapSeries(station=BATH))]
-    ) == []
+    assert not list(
+        Pairing.over(
+            PipelineConfig(),
+            heights,
+            Ratings(ratings=[]),
+            [Snapshot.of(ErddapSeries(station=BATH))]
+        )
+    )
 
 
 @mark.parametrize(

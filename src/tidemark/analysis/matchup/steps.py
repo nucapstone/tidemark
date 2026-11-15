@@ -47,11 +47,11 @@ def measurements(
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
-    the gauge's level at the sample's instant, several gauges at a time,
-    leaving out each pass the screen sets aside at that gauge, and measures
-    how far each product's height above the mean sea surface departs from
-    that level once the gauge's median comes out, at each gauge and across
-    the gauges under each condition.
+    the gauge's level at the sample's instant, one gauge at a time, leaving
+    out each pass the screen sets aside at that gauge, and measures how far
+    each product's height above the mean sea surface departs from that level
+    once the gauge's median comes out, at each gauge and across the gauges
+    under each condition.
 
     The departures sit beside the spread of the gauge's residuals, one
     height per pass, whether the gauge is an anchor, and the tier the lab
@@ -69,26 +69,19 @@ def measurements(
         series    : The snapshot of each gauge's series.
         stations  : Every gauge the catalog holds.
     """
-    gauges = list(
-        filter(
-            None,
-            gathered(
-                read   = attrgetter("summaries"),
-                gauges = Measure.over(
-                    config   = config,
-                    ratings  = ratings,
-                    samples  = samples,
-                    screened = pairs.filter(screened(config)).select(
-                        KEY,
-                        "cycle_number",
-                        "pass_number"
-                    ),
-                    series   = series,
-                    stations = stations
-                )
-            )
-        )
-    )
+    with Measure.over(
+        config   = config,
+        ratings  = ratings,
+        samples  = samples,
+        screened = pairs.filter(screened(config)).select(
+            KEY,
+            "cycle_number",
+            "pass_number"
+        ),
+        series   = series,
+        stations = stations
+    ) as measures:
+        gauges = list(filter(None, map(attrgetter("summaries"), measures)))
 
     pooled = concat(
         [spread for _, spread in gauges] or [DataFrame()],
