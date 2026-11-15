@@ -14,7 +14,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The [workflows](tasks.md#github-actions) and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/audits/) audits for the security faults a workflow can carry
 - The site, meaning its build and every check on it the [`site:` group](tasks.md#site) runs
 
-Every row runs on GitHub's `ubuntu-26.04` image.
+Every row runs on GitHub's `ubuntu-26.04` image unless the repository variable `RUNNER` names a self-hosted runner's label, which then takes every job in every workflow.
 
 ## The Declarations Agree
 
