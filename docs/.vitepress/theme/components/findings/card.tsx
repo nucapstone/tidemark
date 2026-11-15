@@ -1,4 +1,4 @@
-import { useWindowSize }                   from '@vueuse/core'
+import { useWindowSize }                  from '@vueuse/core'
 import { type Ref, type VNode, computed } from 'vue'
 
 import { whole }       from './directives.ts'

@@ -7,7 +7,7 @@ import { DUE, FATE_TOTALS, FATED, FATES, type Fate, type Fated, ZONE } from '../
 import { namedApart }                                                  from '../../../lib/shared/schedule/reach.ts'
 import { LOOK, sketched, useColumn }                                   from '../../shared/drawn.tsx'
 import { FATED_AS, cardsOf, counted }                                  from './blocks.tsx'
-import { Swap, figureOf, paused, pickOf, tableOf }                             from './figure.tsx'
+import { Swap, figureOf, paused, pickOf, tableOf }                     from './figure.tsx'
 import { PARTS }                                                       from './parts.tsx'
 
 /**
