@@ -128,6 +128,13 @@ describe('the map', () => {
 })
 
 describe('the shore behind the gauges', () => {
+  it('reads each ring back from its steps as a closed ring of points to the ten-thousandth of a degree', () => {
+    const values = coast.COASTLINE.flat(2)
+    expect(coast.COASTLINE.every(ring => ring[0]!.every((value, axis) => value === ring.at(-1)![axis]))).toBe(true)
+    expect(values.every(value => Math.abs(value * 1e4 - Math.round(value * 1e4)) < 1e-6)).toBe(true)
+    expect(coast.COASTLINE[0]![0]).toStrictEqual([-71.8, 42.3])
+  })
+
   it('tones the water and leaves the land as paper, the way a chart does', () => {
     expect(drawing.indexOf(of('coast-sea'))).toBeLessThan(drawing.indexOf(of('coast-land')))
     expect(drawing).toContain(of('ground'))

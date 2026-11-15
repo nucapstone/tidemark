@@ -1,5 +1,6 @@
 import shipped from '../../rendered/jumps.json' with { type: 'json' }
 
+import { rowsOf }                              from '../common/columns.ts'
 import { GAUGES }                              from '../residuals/residuals.ts'
 import { type Product, productOf, productsIn } from './spreads.ts'
 
@@ -34,7 +35,7 @@ export interface Jump {
 /**
  * Every jump `tidemark measure` shipped.
  */
-export const JUMPS = shipped.jumps as readonly Jump[]
+export const JUMPS: readonly Jump[] = rowsOf(shipped.jumps)
 
 /**
  * Every product the jumps file holds a jump of, Level 3 first.

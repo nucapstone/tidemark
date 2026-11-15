@@ -1,5 +1,6 @@
 import shipped from '../../rendered/spreads.json' with { type: 'json' }
 
+import { rowsOf } from '../common/columns.ts'
 import { LEVELS } from '../command/sentences.ts'
 
 /**
@@ -81,7 +82,7 @@ const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
  * Every bin of every condition `tidemark measure` shipped, the processing
  * baseline left out.
  */
-export const SPREADS = shipped.spreads as readonly Spread[]
+export const SPREADS: readonly Spread[] = rowsOf(shipped.spreads)
 /**
  * Every product the spreads file holds a bin of, Level 3 first.
  */

@@ -1,4 +1,4 @@
-import commands                             from '../../../rendered/commands.json' with { type: 'json' }
+import { SUBCOMMANDS }                      from '../../command/commands.ts'
 import { SENTENCES, TABS }                  from '../../command/sentences.ts'
 import { figures }                          from '../../common/listed.ts'
 import * as svg                             from '@tidemark/kit/drawing'
@@ -14,7 +14,7 @@ type Piece = string | { blank?: string, flag?: string, lead?: string, off?: stri
 const FIRST    = TABS[0]!.subcommand
 const SENTENCE = (SENTENCES[FIRST] as readonly Piece[]).map(piece => typeof piece === 'string' ? piece
   : piece.lead ?? (piece.flag ? piece.off ?? '' : piece.blank ?? '')).join('').replaceAll('`', '')
-const TASK     = commands.subcommands.find(one => one.name === FIRST)?.task?.name
+const TASK     = SUBCOMMANDS.find(one => one.name === FIRST)?.task?.name
 /**
  * The panel's padding, its title bar, the row of tabs beneath it, and the foot
  * holding the task.

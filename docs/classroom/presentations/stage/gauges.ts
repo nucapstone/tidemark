@@ -5,10 +5,10 @@
  */
 import * as svg from '@tidemark/kit/drawing'
 
-import schedule       from '../../../.vitepress/lib/rendered/schedule.json' with { type: 'json' }
 import { dot, gapAt } from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
 import { SETTLING }   from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import * as stations  from '../../../.vitepress/lib/shared/gauges/map/stations.ts'
+import { SCHEDULE }   from '../../../.vitepress/lib/shared/schedule/schedule.ts'
 
 /**
  * One gauge as the stage draws it: the catalog's station beside the network it
@@ -34,14 +34,10 @@ type Network = 'lowcost' | 'noaa' | 'usgs'
 
 const MARKS = SETTLING.marks
 /**
- * What the pass schedule holds for each station.
- */
-const SCHEDULED = new Map(schedule.gauges.map(one => [one.station, one]))
-/**
  * Every gauge the catalog carries, beside what the schedule holds for it.
  */
 export const GAUGES: readonly Gauge[] = stations.STATIONS.map(station => {
-  const seen = SCHEDULED.get(station.station)
+  const seen = SCHEDULE.get(station.station)
   return Object.assign({
     network : station.vendor === null ? 'noaa' : station.vendor === 'USGS' ? 'usgs' : 'lowcost',
     numbers : seen?.pass_numbers ?? [],
