@@ -12,14 +12,7 @@ The message checks run adversarially, presuming the draft cites a forbidden path
 
 ## Approval Before Committing
 
-Do not commit without explicit user approval, because the user reviews all work on `tidemark` before it lands in git. Draft the commit message and the list of files to stage, then present the full plan to the user and wait for approval before running `git add` or `git commit`, since staging ahead of approval is itself overreach per `CLAUDE.md` → Agent Authorization.
-
-Two commits are exceptions, and in each the plan still renders as the message while the commit runs without the modal:
-
-- A commit `/build --no-user` invokes, meaning the build's own commit once every round through its Step 13b is complete, and each revision a fresh builder lands under its `--revise`, wherever `.cache/build/<issue>.json` in the worktree names `"mode": "no-user"`, the `<issue>` being the number leading the branch that `git branch --show-current` prints
-- A mechanical merge of `main` into a branch of the user's own, as step 7 of `.claude/docs/git-workflow.md` → Resolving a Mid-Flight Main Merge defines it
-
-A commit the user asks for by typing `/commit` keeps its modal in every mode. A push and every other write to GitHub keep the approval `CLAUDE.md` → Agent Authorization gives them.
+`git add` and `git commit` on an issue or release branch run under the standing approval `CLAUDE.md` → Agent Authorization gives, whereas a commit on `main` waits for the user's go-ahead, since the user reviews a branch's work through its pull request. The skill still shows the drafted message and the files it stages before committing, so the plan renders as a message in every case and raises the approval modal only for a commit on `main`. A push and every other write to GitHub keep the approval `CLAUDE.md` → Agent Authorization gives them.
 
 ## Rules
 
@@ -63,9 +56,9 @@ type(scope): concise description of the change
 
 5. Run a local-path pre-flight, presuming the draft cites a forbidden path until the scan proves otherwise. Scan the drafted message for any path citation, because the commit message becomes the PR description on `main` via squash-merge, which makes it a GitHub-facing asset. Every path referenced in the subject line or body must be returned by `git ls-files`. Run a mental grep against these never-cite prefixes and reject any match: each parent-level tree under `docs/` that `CLAUDE.md` → Hard Rules names (*never the repository's own `docs/`, which is tracked*), `memory/`, `~/Projects/`, `~/Documents/`, `~/.claude/`, and `/Users/`. If a referenced path fails the check, rewrite the bullet to describe the change without the citation, or inline the relevant content.
 
-6. Present the full plan to the user. Show the drafted commit message and the files that will be staged as the turn's final text, then raise the approval modal per `/build` → The Approval Modal, leading with **Run the commit** and carrying **Stop here**. The reply shapes the user types (*"Yes to all"*, *"More bullets than that"*, *"All but #N"*, *"Approved"*) arrive through the modal's auto *"Other"* option, where a reshaping reply redrafts the message and presents it again. Treat message-shape approval and commit-action approval as distinct, so a *"the message looks good"* reply still needs the lead option or an explicit go-ahead before `git commit` runs. Under either exception above, the plan goes out as the message and the procedure continues into step 7 with no modal.
+6. Present the full plan to the user. Show the drafted commit message and the files that will be staged as the turn's final text, then for a commit on `main` alone, raise the approval modal per `/build` → The Approval Modal, leading with **Run the commit** and carrying **Stop here**. The reply shapes the user types (*"Yes to all"*, *"More bullets than that"*, *"All but #N"*, *"Approved"*) arrive through the modal's auto *"Other"* option, where a reshaping reply redrafts the message and presents it again. Treat message-shape approval and commit-action approval as distinct, so a *"the message looks good"* reply still needs the lead option or an explicit go-ahead before `git commit` runs. On an issue or release branch, the plan goes out as the message and the procedure continues into step 7 with no modal.
 
-7. On approval, stage the relevant files with `git add` naming each path rather than `git add -A`, since a scratch file in the working tree is not necessarily gitignored. Then commit:
+7. Stage the relevant files with `git add` naming each path rather than `git add -A`, since a scratch file in the working tree is not necessarily gitignored. Then commit:
 
 ```bash
 git commit -m "$(cat <<'EOF'

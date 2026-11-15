@@ -6,7 +6,7 @@ GitHub's Issue Dependencies feature (*the **Mark as blocked by** UI introduced i
 
 - The feature is exposed through GraphQL, through the [REST endpoints](https://docs.github.com/en/rest/issues/issue-dependencies) under `/repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by`, and through the flags of `gh` itself, [`--blocked-by`](https://cli.github.com/manual/gh_issue_create) on `gh issue create` since `gh` 2.94.0 and [`--add-blocked-by` and `--remove-blocked-by`](https://cli.github.com/manual/gh_issue_edit) on `gh issue edit` in the release `.mise/config.toml` pins, and the recipes below keep to those flags, which name each issue by its number
 - A timeline event an edge leaves is permanent, since only GitHub Support can remove it, so an edge added to the wrong issue marks it for good
-- Every edge below reaches GitHub and waits for explicit approval per `CLAUDE.md` → Agent Authorization, so the edges for a batch of freshly filed specs are presented as one recipe and wired together on the go-ahead
+- An edge on a new issue is passed to its `gh issue create` through `--blocked-by`, which the one `/file` approval covers, whereas an edge added or removed by a lone `gh issue edit` on an issue the user authored or is assigned runs with no ask, per `CLAUDE.md` → Agent Authorization, and an edge on a teammate's issue waits for approval
 - Sub-issues are distinct from blocking, in that `addSubIssue` and `removeSubIssue` exist for parent-child roll-ups, which *Tidemark* does not use, so every prerequisite is a blocking relationship and `addSubIssue` is reached for only if the user explicitly requests roll-up tracking
 
 ## Adding a Blocker

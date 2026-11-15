@@ -1,0 +1,5 @@
+navd88_offset_m: 0.0
+navd88_offset_route: agency
+navd88_offset_mark: None
+vdatum_offset_m: None
+vdatum_uncertainty_m: None

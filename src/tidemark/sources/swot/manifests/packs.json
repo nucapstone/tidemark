@@ -1,5 +1,5 @@
 {
-    "parts"  : "62345a9e614adc6e6eecb5525434b3d9af230bc361627cb2f7221887934fc3fc",
+    "parts"  : "4a6b6335143ae9bc4ef58cc902bf9e7aed981ed039d3436c6d1f4ffa3ea83d87",
     "assets" : {
         "NOTICE.md": {
             "digest" :
@@ -27,8 +27,8 @@
 
         "erddap.tar.zst": {
             "digest" :
-                "sha256:5e87db9e16ed1b52ac9ec376fd610eb10edbcad9ba15f8b8bef428b9d7aa3343",
-            "size"   : 74469722
+                "sha256:f851ef7fc7a95f882c5267d721abf0bfe221ee70afb9fc5701415b2c168852d5",
+            "size"   : 86633116
         },
 
         "geoid.tar.zst": {

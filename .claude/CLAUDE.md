@@ -25,7 +25,6 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
-| The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 | Issue specs staged for the user's review before `/file` files them | The parent-level `docs/unfiled/` | *Never, since `/file` files it as a GitHub issue* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -34,9 +33,9 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 ## Hard Rules
 
-**Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The exceptions are the commits `/commit` → Approval Before Committing names, per Agent Authorization below.
+**Commit freely on an issue or release branch.** `git add` and `git commit` there run under a standing approval, so build, edit, test, commit, and show diffs freely, whereas a commit on `main` waits for the user's go-ahead, since the user reviews a branch's work through its pull request.
 
-**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the push, `gh pr create`, `gh pr ready`, and body replacements Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+**Nothing reaches GitHub without approval, beyond an issue branch's delivery.** Every GitHub write waits for a go-ahead except the steps Agent Authorization exempts, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
 **The user merges every pull request.** No agent runs `gh pr merge` unless the user hands it a specific pull request to merge, because a squash onto `main` is the one step in the flow that no later edit walks back, so an approval to commit or to push never extends to it. A delivery ends at a readiness report instead, per `/deliver` → Step 7.
 
@@ -60,7 +59,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **GitHub is the source of truth for every published asset.** A filed issue's body, a PR's title and body, an issue or PR comment, a release's notes, and a milestone's description all live on GitHub and are read back with `gh` rather than mirrored to a local file. A staged draft is deleted once the asset is filed, leaving the unfiled specs under `docs/unfiled/` as the only local artifacts of this kind, and the retrieval recipes live at `.claude/docs/gh-retrieval.md`.
 
-**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/papers/`, `docs/boards/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
+**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/papers/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
 
 **Never link to GitHub `tree/` or `blob/` URLs.** They break when upstream files move or branches rename. Cite canonical documentation instead (*docs.astral.sh, the SWOT product pages at podaac.jpl.nasa.gov, readthedocs, a library's own docs site*). This rule applies to issue bodies, issue comments, PR bodies, release notes, and any other GitHub-facing prose.
 
@@ -218,7 +217,7 @@ All branches are created from `main` and merge back to `main` as one squash comm
 
 ### Commits on Feature Branches
 
-Every commit on a feature branch takes the conventional `type(scope): description` form that `/commit` → Rules sets out and `.github/CONTRIBUTING.md` → Committing states for a teammate, and it lands on a branch only, once the user has reviewed it. However a commit is made, its message carries no co-author line and no Claude Code attribution, and it travels as a single-quoted HEREDOC even for a title-only commit, because `-m "..."` treats a backtick as command substitution.
+Every commit on a feature branch takes the conventional `type(scope): description` form that `/commit` → Rules sets out and `.github/CONTRIBUTING.md` → Committing states for a teammate, and it lands on an issue or release branch only. However a commit is made, its message carries no co-author line and no Claude Code attribution, and it travels as a single-quoted HEREDOC even for a title-only commit, because `-m "..."` treats a backtick as command substitution.
 
 ### Pull Requests
 
@@ -228,16 +227,17 @@ PRs are linked to GitHub issues, and Claude does not propose branches, PRs, or a
 
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
-1. **Never commit locally without approval.** No agent runs `git commit` here, or stages a file with `git add`, without the user's explicit go-ahead, so it drafts the commit message, prepares the plan, and waits. The exceptions are a `/build --no-user` commit and a mechanical merge of `main`, as `/commit` → Approval Before Committing defines them.
+1. **Commit on an issue or release branch alone.** `git add` and `git commit` run there with no ask, per Hard Rules, whereas a commit on `main` waits for the user's explicit go-ahead.
 2. **Nothing reaches GitHub without approval, beyond an issue branch's delivery.** No agent modifies any GitHub resource without explicit approval, in either mode, beyond the rows the table below marks No.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond a body replacement, `gh release create`, `gh label create`, every other `gh` command or `gh api` call that modifies server-side state, `mise run gha:attach`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `gh issue create/edit/close/comment` and `gh pr edit/close/comment` beyond the edits the rows below exempt, `gh release/label create`, any other `gh` or `gh api` write, and the `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` tasks | Yes, one `/file` answer covering each create and edge its drafts declare |
 | `gh pr merge`, a release, a new issue, a push to `main`, a force push, a merge of `main` into a teammate's branch | The user's own, per Hard Rules |
-| `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
-| `git add` and `git commit` where `/commit` → Approval Before Committing exempts them | No |
-| An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file` | No |
+| A commit on `main`, and `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
+| `git add` and `git commit` on an issue or release branch | No |
+| `gh issue edit` and `gh pr edit` adding or removing a label the repository already carries, on the user's own issue or PR | No, whereas a teammate's waits |
+| An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file`, a lone `gh issue edit` of the body, title, or blockers on an issue the user wrote or is assigned | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
 Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
@@ -246,7 +246,7 @@ A `.claude/` edit a denial stops is neither dropped nor made another way (*a for
 
 ### The Approval Modal
 
-Every gate that waits on the user (*a staged commit plan, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on it is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
+Every gate that waits on the user (*a commit on `main`, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision raises none, since the user's written reply naming one of its takes is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
 
 ### The Decisions Queue
 

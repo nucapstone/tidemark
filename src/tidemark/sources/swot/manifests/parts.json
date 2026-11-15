@@ -116,9 +116,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "ac8f60667aaf8f9bf47a5b901c035ce325216db91368e9662ab8ee2b67848d07",
-                "through" : "2022-07-29T07:30:00Z"
+                "digest":
+                    "52c8fef9685275a1d8ff2cd89502d2a00ace0c76dac5b36ff61aa533d45edbcb",
+
+                "rows"    : 1481942,
+                "through" : "2022-07-29T07:30:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "25403ef4455f2ed3055c70b0a1f0f78a50c193a4b08ebb07c930d455b5cd2b36",
+
+                    "coops_height_limit":
+                        "3665755f77ab3ee7391c18d4c27e0232d564e0ae196f7ab341180b9cdc151f46",
+
+                    "coops_outliers_or_inferred":
+                        "649a594c4f77c1ca2b9e55bbbce29c980dbcbcf3f83338230c0d4b2eecb20c07",
+
+                    "coops_rate_of_change":
+                        "a42db70342f10f9656fc4f7fb2ae46ab9e23aa694b7eb831d3d8e3b85b2a3905",
+
+                    "gage_feet":
+                        "4c09a3aff9500b57db34771da5cfc0dd00c2f2a5da66ea0727f26c2007377539",
+
+                    "mllw_meters":
+                        "3090a1b7343dc1132438dbfa65f7919c18df6b412cb65dba62deb769c92d9efd",
+
+                    "navd88_meters":
+                        "d866383cbf80abcacc49875592dc14275b512029bcfd0a0be8192b8009f22ebd",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "6767ba82f2f533929b58dec4a0edd6ced33157e8f636ae9223d0825e67b0a5db",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "52e7707e458b7619fbdb56640fa7fd383081b914d59b0b3a88afd1f4c9fda5c2",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "f7c2dae7780a058b57e0a3ee15aa87e87d17c104f50849646e94acb6dddf6e64",
+
+                    "navd88_meters_qartod_spike_test":
+                        "e05f2df9ed5d9b1f846063d9b4b676f67351d55284b05398b03eef3dd4139440",
+
+                    "qartod_qc_rollup":
+                        "e4856c8a0b959724407dc2ebe46d974cbf42c17ad07ff4332d1e1890dbd71a3c",
+
+                    "sigma_meters":
+                        "f0a8200964891f53a7a97e9e9849c375520c3bd5a8bc41afc554cf4617e977eb",
+
+                    "stnd_meters":
+                        "79117ceafc14a00fade5011e8cc778b6b5b46684e33bcefbecfe16566087c829",
+
+                    "time":
+                        "2fd6eb155b0546ef6975e623c7705ed39f2b61d70fdd9ac67aa5c8f3912c96b3",
+
+                    "usgs_qualifiers":
+                        "7fc72d193825c4b3cdf507e7f1598bfd914d1ccf43fbf5ce3ab83fb6144e9c86",
+
+                    "verified":
+                        "c91a0ed902e701d3801f0f30550afd17f7ccfc57424d6290df5a4696d546e1cd"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_BKS" : {
@@ -128,9 +183,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "4fc725605a8d2314725bf1af4465e5e2870c73facd4de9935a7f28993bc818cf",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "bb7aaa5ca1a29b9467721585be292490daf8add93cba839fa61eade08f6a18eb",
+
+                "rows"    : 114859,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "e3bca6b400333cd929488693a05408e0f5851ee18f481432b892fdbbe2c454b1",
+
+                    "coops_height_limit":
+                        "5d2e7033012123329ff2b213f9b070ed5e2130ac7dfacb78a577f675f9981a0d",
+
+                    "coops_outliers_or_inferred":
+                        "6ef598f7245fd65461c2c0afbd051044c8dcca1ca95b4a8fa7b7c53ff1dc81a7",
+
+                    "coops_rate_of_change":
+                        "0b014f8619606423c11c177ae3eb43a115b38b54354d5e1012ab0f7885730657",
+
+                    "failed":
+                        "52952e5df2e85e31ac28c55ad36be5060a5d15ece607ef92e130732a7885abbd",
+
+                    "gage_feet":
+                        "d6fa877e6a3b97d14ed620e9f11cb05f25e0985ef4751346ab0eebb2607374f7",
+
+                    "mllw_meters":
+                        "849ba375278afe7bc9f56ae6cc4b3c767cc1eb788edc32d83dda8fb608381f48",
+
+                    "navd88_meters":
+                        "05a73e374df3265ab8ec36337d678378264f59bcf65b2cd2a5915594db9aaff9",
+
+                    "sigma_meters":
+                        "49ae734cd2683345f50cb0753506c6c4cb8903f1b7a3570802529b5d7f0c3740",
+
+                    "stnd_meters":
+                        "b2eb5d306882cc5b280d8a258e5281d0e213fe10db63ab7cb265845aa296d774",
+
+                    "time":
+                        "4c370def39e9b871e82d42e3182f0c41143d7bbb739a2422c84f42bebbe1e1b8",
+
+                    "usgs_qualifiers":
+                        "db0920928c7cff048a0dabad3e18de13ad6a2b09723c5ae34006d297de057024",
+
+                    "verified":
+                        "714864338acaeb2f58099251661fed9a83c52420b20945963e2e07755bfc93e9"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_BRB" : {
@@ -140,9 +238,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "e090037e3c6813437bce0c143c232f51555fa08066ffe8ee6a8ff119affacb00",
-                "through" : "2026-11-13T03:45:00Z"
+                "digest":
+                    "6f3b19b48e3c9a821c9442e6ef23d360c2d4dc9829d742d4f4977844ac078825",
+
+                "rows"    : 24172,
+                "through" : "2026-11-13T03:45:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "c71fb9afafb27e9447a77ec9d4336745923f9ba93394fbd48f7547b73855ec08",
+
+                    "coops_height_limit":
+                        "3dca378077ddfc79c044b54f396d4121aae7516ec06543d5d553cc6798cf1a09",
+
+                    "coops_outliers_or_inferred":
+                        "74a66cc355d906fc6209eac508014955149ebcdc87e98a685db4d42d7a85911c",
+
+                    "coops_rate_of_change":
+                        "78dc7c07e68607b1241107f58ddbb1653ae60461be6ce2c36b84435175b98b2a",
+
+                    "failed":
+                        "2d3fc077e6ee32d8020e170e662088fb0f8af95ae6b94939020243cb43e389a9",
+
+                    "gage_feet":
+                        "8c598a44fc4f04dee3de91f11c012058019296db1ea88e3bef7eaa6de2241c6c",
+
+                    "mllw_meters":
+                        "5e9663a49799e29b200a1e2647c0ce5b8a5c08db4f4a6ee77e9d287b56234d8d",
+
+                    "navd88_meters":
+                        "129a1a169e3cf8f1ee733c161adbaa8990c51ad70f4b2c796f3002e82d2af00c",
+
+                    "sigma_meters":
+                        "6f04f4a3f8b5dbdde8065a823dbfc19c55a44da80efd68eedc0e3cc74a74fcbd",
+
+                    "stnd_meters":
+                        "2539161a8a84b4ec8d50f4208f3a4a2143de72f518c3c967f005f4637d33cf39",
+
+                    "time":
+                        "61f1d270b37ab6cbf6d2b968853befdf3b7e8a52fe1566edb06e1670d957c189",
+
+                    "usgs_qualifiers":
+                        "ede3165590adff7e9acc7fa10d282876eb2368e4239bef73de0461b0f805da08",
+
+                    "verified":
+                        "de2f079b2f506dc46abdd6c99c939a7e57499a9a502f8c7c70f53c5b760cb915"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_BWD" : {
@@ -152,9 +293,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "a40d2e3b2e78d4b1670b733ea3b7f126a466bbd1b31157cd2f23ed607a7bf2ab",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "cafc1764b41295a7c32a8efe55d2c628b05654a82e1ca8d832dd14717eed39cd",
+
+                "rows"    : 47871,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "90de717b69d9e904109d261a43433c68cfe8d345601974dc86ed952ddf528fcd",
+
+                    "coops_height_limit":
+                        "442bd3c10f580f522ca83f76f0e84b45c3560031a8538061cb7482ee84d9635e",
+
+                    "coops_outliers_or_inferred":
+                        "c2302c4005a3b46d57f06993eebb46356d7a768337c9da5cb1a5e30118f794b1",
+
+                    "coops_rate_of_change":
+                        "12ed7e9e562af4b8e8aaf186c2eb8557f7ef1faec0b02a3501c72bc1308f9353",
+
+                    "failed":
+                        "6a7764aa377d3d336e6148ad334c8082d4dd67713a38a01e94cccbe75c219183",
+
+                    "gage_feet":
+                        "145cc8c35a48c07f1cd69ba451a3a6d6fec1da3207ba32e0b1633dc0d54d9eaf",
+
+                    "mllw_meters":
+                        "710ca5643e0cb24eaeecde1b9a442262501ead92fe3efa196ab67ab8daf5193e",
+
+                    "navd88_meters":
+                        "5b9a703b281a1f8488b2094c2a0ccc9646be6217ba269a0c2f9e5735af689450",
+
+                    "sigma_meters":
+                        "ec265614e6d11cfb27d951a110fdbad03a1d863671eff4e4bef96860ddbe4b5e",
+
+                    "stnd_meters":
+                        "e805aac3fd1b1d155a76c4b01bc0db3a12f744d830e20e49508b8b85924cb4dd",
+
+                    "time":
+                        "bf24ac2f53545f3188790fb1a60cc22530dc61d80e5db0cad87f27b46b4b9e88",
+
+                    "usgs_qualifiers":
+                        "7a8b52d1f95afa245068029aa071e8fc50fd0533b0f088cd61ada605e8eb8a57",
+
+                    "verified":
+                        "fac9d2b889d670362749ee34a6872e235da208ec3d4de97db26469fa28879b03"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_FPP" : {
@@ -164,9 +348,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "270b99c3d27eeb3bfd9040d6d4a3925f5c4b1141168fb39d927564f8f26b25cb",
-                "through" : "2026-11-13T03:45:00Z"
+                "digest":
+                    "f74cafe309f19850a3e12870c41de372b93f3ffe54829bcc613925598eb2c021",
+
+                "rows"    : 23699,
+                "through" : "2026-11-13T03:45:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "6593a07016dd0a342977303a9ce5bd6329e1c60e0f60fa263151586bf74a8737",
+
+                    "coops_height_limit":
+                        "c6d11f2fccea5ba4699cab8ba58c39ba3920942214bb4d20ac8beb849144ba10",
+
+                    "coops_outliers_or_inferred":
+                        "2d692043487d4cff36c63cf95a22c50b531b816ed2e1f3c742422cac0ce31aca",
+
+                    "coops_rate_of_change":
+                        "f86c88eb2d3520700b252ad6ffb4e8a13d32470630d2ac8f122bfdf8ee6722e7",
+
+                    "failed":
+                        "04ff948a05633f9053f363dc74ca6035ff42e17fed933c2b784cd41d48e4fb1e",
+
+                    "gage_feet":
+                        "c863c39410154d8b5c46346e4689daec7a4500bffc2bfed92bef60664892a30b",
+
+                    "mllw_meters":
+                        "a9378408b87ed21eec6900da6949dbb8727577beab8f4632a6e38ca4ff309ee5",
+
+                    "navd88_meters":
+                        "87961f85ef2fcee027fa747bd07867f4b0d3c7b328ce90b4609a55a95094e723",
+
+                    "sigma_meters":
+                        "6af10e0126f3f21b2d8e8310c862c6a9a108c19b67c8ea8d1beb491c1eb8c136",
+
+                    "stnd_meters":
+                        "507de4febc5efa46554cdb5c8ce2fc3c1dc4b33fb802edda9f78a12c064ac259",
+
+                    "time":
+                        "c3028efb7dceb5b6dd9ba38b2f2789b3b7ca5ecdb9f10663c667898b4aa16466",
+
+                    "usgs_qualifiers":
+                        "955a0ae4dc330b080ce30bb98a1eef99e1cccaacd19d3114cc29cc59e508384b",
+
+                    "verified":
+                        "d5794d92aa58d4b9e70ee275bdded4872f4c4a7e8ef0498a6da65b3e202c68a2"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_RKL" : {
@@ -176,9 +403,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "210013179c26e67293f552bf195b8063d8bc7ae11efc908673625284f8e7db60",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "e542a6a74138302fb9cc993c5a34cf24ac31ea9e0e37cc440b2dd74ed8397023",
+
+                "rows"    : 67142,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "e64bb3ac5e5ea2cbc434daa7e8888977e2e7939dff7bc0063e04a01ddc34474b",
+
+                    "coops_height_limit":
+                        "16cb61b93f6625dfb1144ea041223bd7d486a1bc732c3a7e2b47f90620d2531e",
+
+                    "coops_outliers_or_inferred":
+                        "270f75b9062dcaa32017dd978bef39640f2cc4b90e50ac1e29d322fcd8152269",
+
+                    "coops_rate_of_change":
+                        "c5d611b18161d76742d00755eceda10e50533d31ede7106f073e01982b681d23",
+
+                    "failed":
+                        "97e8fb06604d329ea3ed90521970379c993103a015122c4af1bc244fb676046f",
+
+                    "gage_feet":
+                        "5b40a89f9534bf0927df73ba952e7c191f833feff1cbc48bd9e01dbea21ded23",
+
+                    "mllw_meters":
+                        "4547cb046e63586c8ff30e53f0e58c8e6ac3651fb12e65867e92328673da0a4d",
+
+                    "navd88_meters":
+                        "8ef32386f5a5f70d901a608790252c93a7cc223064629c78f11adca4743f560f",
+
+                    "sigma_meters":
+                        "562ddb4415af4ff6208092d510540e404aa2fb31a3053c1a6f777f721e083341",
+
+                    "stnd_meters":
+                        "4fdcbd46c062e882be9df578f16dcec9b30e056f53f0c8f11e495b87e15453c0",
+
+                    "time":
+                        "4e4b8c56e20e485245a89b32e2b2c0571f90d04b9d906a1e7d5583d516a8a626",
+
+                    "usgs_qualifiers":
+                        "19e7e0973bc30159044dab9d6b3f449752e74eed8565a423f733bd45ae76d716",
+
+                    "verified":
+                        "fab7fd3f193d27b65bdf9d6e3ee8787912aa5f92ed1970bed5a4b2110b9a38d2"
+                }
             }
         },
         "gauges/Hohonu_tide_Bath_ME"     : {
@@ -188,9 +458,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "2b734c0ab84dc65def7cba76106bf07e800ce7c708153a4b60317277b656ccd3",
-                "through" : "2026-11-13T03:53:38Z"
+                "digest":
+                    "7973018a50881f1ffb908541c85dce8b6aa58baa29ada7129c9af4363a8af866",
+
+                "rows"    : 1501960,
+                "through" : "2026-11-13T03:53:38Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "437a97216d5c202e75dc1c60b7c0b93bb5f846dfd38afc36bb4d6bebfe3d9793",
+
+                    "coops_height_limit":
+                        "3e68229020f2df845cc5abb7ce289cd6cc26eef703dd0fa68bed53bd37858544",
+
+                    "coops_outliers_or_inferred":
+                        "c7f7d576e77f6e6bf4085754cab5e2590e9c67c8560f641fede0875599edbf27",
+
+                    "coops_rate_of_change":
+                        "1e52b1acddb38f794bf728bfcdf2d68db5c65f263e5093a3652876ca9ffca6a8",
+
+                    "failed":
+                        "206a59d412a96c6c83248d2082363e171eb48d3089aae04e6289cd8164ae50e9",
+
+                    "gage_feet":
+                        "185afd0b9f63a2fddb9f0fe38faf496cbf5909751c51fb671338fc67a0968a53",
+
+                    "mllw_meters":
+                        "93a52d6e2f324d3ccf04293f24df7386ab02912fffe4892f37f2ca1d59cce3e0",
+
+                    "navd88_meters":
+                        "bdf06b50a0d7f8c139a5ef5d03806fe6b68243eeaa014a1d02b0fb660313f7f6",
+
+                    "sigma_meters":
+                        "f2268a175caf66e8271d866debf03d5fd2256966796abbc5ccfb04c53f1cfbc8",
+
+                    "stnd_meters":
+                        "ec05260e9edacfa9fd485f5f8c9cbddfb8f2d30f0a55cc0393ddd081f307d3c8",
+
+                    "time":
+                        "53fa800ed2c4b436c7de8ba18561e7af6a495eb7f340d288a88984ecdd551c3d",
+
+                    "usgs_qualifiers":
+                        "1b14be76b3c7efae047372c45ecd8440b1c0eafc835fde524d32f209a6d9d10b",
+
+                    "verified":
+                        "ee9aeee537bdaee428b8e8b5c5375c603222a8db536a80df0e5938c668492325"
+                }
             }
         },
         "gauges/Hohonu_tide_Boothbay_Harbor_ME"         : {
@@ -200,9 +513,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "a3575b2f7813501212083dbf8522c74ab36fba3a82209fd4a58e742d7e30317c",
-                "through" : "2026-11-13T03:48:38Z"
+                "digest":
+                    "b6cc55e163e9c715e43a7824ff79128a214bfc017c6552b05b339c7fae563710",
+
+                "rows"    : 1475832,
+                "through" : "2026-11-13T03:48:38Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "65dbfc25e7415fb666ce4bfa056dc70e0c9417cac1ac770cb0814faae89dabbe",
+
+                    "coops_height_limit":
+                        "30bc9eb3343c01f0412d3a1ec40a8d47b3a165a09dcaaad54003f344140c8a97",
+
+                    "coops_outliers_or_inferred":
+                        "15ac2cf388b02fe999dfcbb551987a816c0d9a27e604d95f8874cc726408332d",
+
+                    "coops_rate_of_change":
+                        "b2ebe5610b7dddb7187d537e069336ae27f38e3d7940936694f3404051d0b7ed",
+
+                    "failed":
+                        "05fbcc8748a5568217baee9436e3c6d1e4de0265b72adb9501478ce9864b1ce4",
+
+                    "gage_feet":
+                        "e7671b79ed0b6199faa46b498a2275b6192d23a069ad64864a16cad5274b61b4",
+
+                    "mllw_meters":
+                        "fccea92eacd88b4acb739bb09f0bdc78642f1a8b9f56c01a9187005b23b9ce54",
+
+                    "navd88_meters":
+                        "125b4542457c45d5cf24efb64ad9c5aa6e4567b6c0e45d5d3a836b7e42b99b3f",
+
+                    "sigma_meters":
+                        "a896e79f5ee41a6a9136e56b62998b47f7abb13e41a824b3ac92ae2f819ab282",
+
+                    "stnd_meters":
+                        "774125fc0d836677e8fa9227e815f46c150f1bc35155e3d785ddd79057685e56",
+
+                    "time":
+                        "fa34cd7c003a02e9c12a6a87ef992e0c961da4cf96f3915451a1c149e1385c58",
+
+                    "usgs_qualifiers":
+                        "11f04e6c070a689c85d2b02c9ca74166ec910761d1915e33609034aba67aea04",
+
+                    "verified":
+                        "0023ff05361b3459bc6f553062348b55c2965461517598f125b44b31f4d8dd43"
+                }
             }
         },
         "gauges/Hohonu_tide_Cape_Neddick_River_York_ME" : {
@@ -212,9 +568,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "a9644c996506cb51ab68e1735deae549cc4b26cfe6e1196b271575c04bf2234c",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "d9028ea13ae06c3818bfd0111d357422a97a5dfd3bf20f3963dbc41a9c0eff97",
+
+                "rows"    : 1263855,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "4f8eba7e6dd83082ce2ea24863c362284b4f437d810acc1f48467d516537593d",
+
+                    "coops_height_limit":
+                        "ad79a3ffbc2cdb630f6a31a09ebc92316430cee3f07d58cc37b8d84f0647c0a9",
+
+                    "coops_outliers_or_inferred":
+                        "39d9c7fb53970fe9a678c6a4160d4e6e806b9fa32bd4b00de31f33511abeb483",
+
+                    "coops_rate_of_change":
+                        "0caedb662953e5660be841e31f57dea1bcdf8d0b4a7cb5cf01ebf36044085c01",
+
+                    "failed":
+                        "4cf1bc85d39ce9cd3bbd9bf6769079048379043894413a9f388de83cdb113323",
+
+                    "gage_feet":
+                        "e4f4073c0c69c59ccdf84f126006fbb1dfb0a78e0f009f614f8846fa941cd409",
+
+                    "mllw_meters":
+                        "42813bd206224ba35203148989f06f000cb5a6fbdf83d999ba365104d0c4abef",
+
+                    "navd88_meters":
+                        "7c292211dcdb153df5efae5b7aefdc4b283b19437fce38d9c9737bbde1d5aea9",
+
+                    "sigma_meters":
+                        "483e756bb1b1b155e5eba6b38777b474f566e486874c21274746b515fa0dcf27",
+
+                    "stnd_meters":
+                        "91c319c9ca13b9ccde4ec9fb4fa6057cc5e96f85a283f3699726d48a36994bc7",
+
+                    "time":
+                        "18ace6325e6608c39a88fc5ca2b414314be609f6fdd48a596dbac6ef8d255acf",
+
+                    "usgs_qualifiers":
+                        "888a57c9a5f82b80fb9d6a17f54f5a69cdecfbdb7b8f44308d13ab09e6edf743",
+
+                    "verified":
+                        "00d0ab9e058eb9f1e8f557fa41c44a8b264686b6f11bda935832f686bf5b0778"
+                }
             }
         },
         "gauges/Hohonu_tide_Chebague_Island_ME"         : {
@@ -224,9 +623,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "ce0e4444fe6aa69eb25aab5fbe7f814ba6d1b3a811c55de3739a1c1d0ea81754",
-                "through" : "2026-11-13T03:54:30Z"
+                "digest":
+                    "9cc96c49fd411367e503f9f8e68f063fdecac9bc1131ba7bd1e6007ca8500075",
+
+                "rows"    : 959640,
+                "through" : "2026-11-13T03:54:30Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "ed9f381ca122f477a5d7c81d9214efad129580c15048b599a8338428456e2189",
+
+                    "coops_height_limit":
+                        "48855146f8073b9b326d2d46aab9c80db93cc400eaf49e45cac0892433cb5869",
+
+                    "coops_outliers_or_inferred":
+                        "49d128db1ec4dd5fdcf0321468295e3906563f181025a68888d7f4dbb90779ce",
+
+                    "coops_rate_of_change":
+                        "b38070f4d75b24b3ec8c35e2abbde888ec28bbf6d1c428864cc5d4aa0ac92dc9",
+
+                    "failed":
+                        "551b36c9c55815cfafb699db4afa4d02c99941bda7a4b8365c8d83d23c49a9d5",
+
+                    "gage_feet":
+                        "78c23d9bfd991aa57af335b925a4ff18f73d7b3594ea97c2e329d254b3f05cf9",
+
+                    "mllw_meters":
+                        "1e0b525a3e97af0d40ee5e1cd19d3eb8650dc50351b561fc9a27110a3ed0f5ee",
+
+                    "navd88_meters":
+                        "57e49839f1c167cc65e05767184f053c76afd9e65297218c3e413ada38d33ae3",
+
+                    "sigma_meters":
+                        "bfc991d58397ed08a28f030e0bab2ee8354fa095869306bf2d31918c284b532e",
+
+                    "stnd_meters":
+                        "259795d050caa6df22add74319cef6ae1f5d22db0a224b3ab018b7faa49d81bf",
+
+                    "time":
+                        "f3a7fe92fb9f119b2b9f6bc70182d65f3d2b1ceecf780d3a2816a987ca3c4f02",
+
+                    "usgs_qualifiers":
+                        "0a9f91e115da0dbad9a838fe3d4d86cdf0b78ea6948502b786f23615129930e6",
+
+                    "verified":
+                        "e1aae79bddc9e778c75b5cc7e96fe2ba5e75d0ba8095d2f13ae330c090db83a1"
+                }
             }
         },
         "gauges/Hohonu_tide_East_Boothbay_ME"           : {
@@ -236,9 +678,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "28d1e2f69244a45c41d83a4923c088c6cb479324cdf447f61c1c26c8a962ac91",
-                "through" : "2026-11-13T03:52:53Z"
+                "digest":
+                    "0ed54c0967cab95531168acc5dac22750e49a9a00b03e061452261e3610753c3",
+
+                "rows"    : 1102139,
+                "through" : "2026-11-13T03:52:53Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "df2e2aa9b011fa98467cd1fb50324de23e4175b23331b68409e77c2a80fd656d",
+
+                    "coops_height_limit":
+                        "8f1c579c765c24063e5ee2d3181dfa4145a6906d5e0bf90636bb22d41778e2bf",
+
+                    "coops_outliers_or_inferred":
+                        "49e4457160e433f68b17bf5035e084692b579cb6a289224ace96642c23a1c96e",
+
+                    "coops_rate_of_change":
+                        "aed99817de3c3ff441abec0a4f1c56c1613421392065c34daf533d44bbf4964d",
+
+                    "failed":
+                        "fe9d0ff3604d637072cf39f347a27a0260b8b40f297e27d112f42723a5ed72d3",
+
+                    "gage_feet":
+                        "6ed90f035eb940365e559057d0b71f6d277cf437452d5085d2a188f07f87ea85",
+
+                    "mllw_meters":
+                        "2cf43083250361c242c9cd4a399f4dce0812f7c9df7b419f946f437c7efd1de7",
+
+                    "navd88_meters":
+                        "a09839a499d32ffe90f8667a9d3473f2cc58bc18efc2c6b73b06c066fb8eb5a4",
+
+                    "sigma_meters":
+                        "194d6c3b59dfa8d0260f3b28bd2329ed583ee138709b9d14cd40c4227d5241c8",
+
+                    "stnd_meters":
+                        "e1d1960a4b942be19fc404ac9c5c394ae8f4dcec231e7199496421bd02dee4a9",
+
+                    "time":
+                        "24a724915cd5e9165139b0f66f8678185be12fcc012aeccb651ee22351781064",
+
+                    "usgs_qualifiers":
+                        "0dd3d82bb766d8859107fae5ee35086c6520cf1591fa3ada29b4991346258b15",
+
+                    "verified":
+                        "4e797d6ee346fe01e22336c0a9f8b2ea2f10da20656882ddae33bc6d0e1b7c42"
+                }
             }
         },
         "gauges/Hohonu_tide_Fore_River_Portland_ME"     : {
@@ -248,9 +733,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "fa368543131360f3d545cc24a0240f8e1a37b0deeb411f8b7136eafdc548b4e3",
-                "through" : "2026-11-13T03:46:04Z"
+                "digest":
+                    "1a8f0cf2038061217f77e0a388a59cd27e2b606664a42cc13286d7ebfa89f88a",
+
+                "rows"    : 1415694,
+                "through" : "2026-11-13T03:46:04Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "2321626e67d465d90c0511c1eeef407274697dd28cce9bb84ee241a76ecb7ef6",
+
+                    "coops_height_limit":
+                        "7096c51baf00842ca6b46f5de3e8f487f615232d6aa88683bf8b52a48cfdfa17",
+
+                    "coops_outliers_or_inferred":
+                        "2ecc364a6a296ca9e3bb6c87ad55013c2289ac63a50587f3fde6fd61932f6a43",
+
+                    "coops_rate_of_change":
+                        "dfaac0e32bf837e4466078d802bb5de422c0ac82298666001f19ad1bec836cf5",
+
+                    "failed":
+                        "8e7fa43dc4c7f214848c0a6eb36f65c919005eb559bed64b6d2b386ddc5e1f11",
+
+                    "gage_feet":
+                        "776ba488280554bb941af1a562e968afefc2ae2902474f7bae6fa969a726a42c",
+
+                    "mllw_meters":
+                        "6bd91a78488df4a3adf898d669db6e69d88449687f444a44e8b7c4e8f2df3462",
+
+                    "navd88_meters":
+                        "62cc23b6fee9c86f7f8ea7ea307b4a853c8a30631802f5d6be2c2f2c5a550f49",
+
+                    "sigma_meters":
+                        "dc14f460ecbd4bc78fcc9ee78d4fb290ea2578e0ee9de4e2c89c69cbdf00fb70",
+
+                    "stnd_meters":
+                        "63af924f0fad3b7662068f31d3b1356d279a2c51f08ac84bd9261cacf483b01b",
+
+                    "time":
+                        "cd620c16532adf24aae78e0539671ab1ece4ef739ac4d98486d1b48dbcc60373",
+
+                    "usgs_qualifiers":
+                        "52df2a873d10b459717d1690fbac65921ae3316be197526c92343045bf13c056",
+
+                    "verified":
+                        "7ed7f8f8a8fbaf3dc3154a6c21e21cf5fb6a4d58dc53ed9270a2d86a86c6543a"
+                }
             }
         },
         "gauges/Hohonu_tide_GMRI_Pier_Portland_ME"      : {
@@ -260,9 +788,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "c4d9f98d0102ce63d57f4ccfd3f084a2fc0683205a932320491dd3b5db837b7f",
-                "through" : "2026-02-27T18:43:17Z"
+                "digest":
+                    "53aa05e087c50f0e0fa4be4edb98113064f6ad5801be6c740623e9906da50bea",
+
+                "rows"    : 337985,
+                "through" : "2026-02-27T18:43:17Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "72a2e36ca551bb8fa2294ef65e398fc63db5a3cceb7f27f304b0c403f980692b",
+
+                    "coops_height_limit":
+                        "0971bac59d0a995eee5524c30486b70ead1228fbaec7e566ddda5bb0513a8805",
+
+                    "coops_outliers_or_inferred":
+                        "8ddadb085b2435e934c7fec5c69286d152051d85e44afc7f2dd368b3d8cc5601",
+
+                    "coops_rate_of_change":
+                        "d3b57c5054822fd57c7ef20434f5cc5ec85438d1958d02f3bc2f746b0cc6f9d3",
+
+                    "failed":
+                        "fc07a53508255a89ece3a32c5f12c034a046dff50bf66e84062730c9bb705123",
+
+                    "gage_feet":
+                        "64b80bb4db8f8c791a29c29c212a553854cb185142390e50a10110019609c485",
+
+                    "mllw_meters":
+                        "8b6f1117da1daadd5350ad48f0d5adc01430f0f287f5c4a8127684083f836290",
+
+                    "navd88_meters":
+                        "06f4950cf64534a9e38eee4f13186d849851315893917ab24b118a177a312331",
+
+                    "sigma_meters":
+                        "a31a5812a4c9362283206b088ad9258627d3748dc00cd449dc9c2430e131830e",
+
+                    "stnd_meters":
+                        "c5fccfadf013ea390e40fde82f7eeb00199b3b02fb7523995223d3e90394fa2a",
+
+                    "time":
+                        "0df470b78965865f7d87acde363426133d78eb51d48d3c0091d58ef66bbbcfc3",
+
+                    "usgs_qualifiers":
+                        "a328f8a30c9121ef2ff654dfea2da61c38f088a6d05a6c50f50474d35c20973e",
+
+                    "verified":
+                        "bf5e1eedff335bd9b96acc171b149bc59385032361dca78dcd334da08dc30a8f"
+                }
             }
         },
         "gauges/Hohonu_tide_Jordans_Pier_ME"            : {
@@ -272,9 +843,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "e4b3f79178b657184d5d4752946af75b8754b641c951717a4bc93ef27f5dcd2a",
-                "through" : "2026-11-13T03:46:23Z"
+                "digest":
+                    "22b124e273b045dada37e81d18217362e87d7a9eb0e745aa5c23ac7bf48a6286",
+
+                "rows"    : 1307662,
+                "through" : "2026-11-13T03:46:23Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "aa96be13f4ffce1a4c8f468bedf60409ff32167b0ea7f776089e05bf7622fe18",
+
+                    "coops_height_limit":
+                        "80f663510a35c8fb456c9df2a7c580fdc9025aabc9ddd5ea134774ab173f3a84",
+
+                    "coops_outliers_or_inferred":
+                        "3407fbefcf5163c3b6bc34f9a2cd3c4ac0be1fd71673ad476e056e9632eb2d06",
+
+                    "coops_rate_of_change":
+                        "1c9cdee06c9762fc37a2ea5c2cba9031415898ee7a0d805ea2c591a5c708d2cf",
+
+                    "failed":
+                        "c9dce0da39b04aee6202b40ca397af886ce8911b1c552368b4c13fb8d77c7a0c",
+
+                    "gage_feet":
+                        "5bf227ed1311404773ee403efc348b8d6d8b16aa6eec7049cd7d76a8e11ec89d",
+
+                    "mllw_meters":
+                        "9e6ffe59d0da7c8cdf09f9b54a0fdd1e2958939e922381da03914d0c113dd0eb",
+
+                    "navd88_meters":
+                        "c964adb4ff64436c3d4c60ded10f06a691e1114638d5ca32190125a15c3b55b8",
+
+                    "sigma_meters":
+                        "12971af77d3ee27ef2413060e6faf8329247e36638442cd9ae187673bbf81621",
+
+                    "stnd_meters":
+                        "81e798bd8f3a3a941e503bf2cce17ee786f822c49e3ffad10132b745a7a504c5",
+
+                    "time":
+                        "b0b5f2cfd7b0028a3360c8d40a8fd4cca82b579909afec85f67ceabf1b4b605c",
+
+                    "usgs_qualifiers":
+                        "5dff2cc065a2d9c0642500b9df5984a9ceb08792e8cf10143921f28bb3e49673",
+
+                    "verified":
+                        "a3bae92fb455cca4cb7e973af54b9337e96fd84736c364a3c5e43e05b45a8141"
+                }
             }
         },
         "gauges/Hohonu_tide_Kennebunkport_ME_KBT"       : {
@@ -284,9 +898,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "1666ce1dbf44aca150f7194f9ab5f5104ec7e2ac59fd8536fcfaa82615e26e08",
-                "through" : "2026-11-13T03:47:11Z"
+                "digest":
+                    "af5cffd2087133af7272b8be967239ab5cc5a9a9dcb13e6d473828a8802c2fec",
+
+                "rows"    : 1406515,
+                "through" : "2026-11-13T03:47:11Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "677de57eabe893796901ac6adbf18d4ddfe647701c3574fb4d83a92d74636a59",
+
+                    "coops_height_limit":
+                        "daa6580f31f4398e1b8d17b10cf053dfca536e71dd36834f23e0e524a95d36c2",
+
+                    "coops_outliers_or_inferred":
+                        "53ee162b0fba4e3160253651981d5c8a88d0ea72352d689216419fad4c9ceb6f",
+
+                    "coops_rate_of_change":
+                        "e76a12ec8011cd0aa02bd2c29cbfb44f3f6884a58831a94047a97289d8df79d9",
+
+                    "failed":
+                        "907c04c2d2ce1ca830a602d2fa4e03727035d7e19b2e11843fe9d41c8b3150bb",
+
+                    "gage_feet":
+                        "07fd512823b39e57c4e9c7d1532c8074c38a076e662be81e092cef59c52268ce",
+
+                    "mllw_meters":
+                        "9c3011e03dcc78bb879ca7dac12352e8b52e80c70b1b0ed4dfdaa2b772e09a32",
+
+                    "navd88_meters":
+                        "5f0dff01d087d2bd5d59c64bccae2862f975c7ad90d3ec33b49e9459faa3a816",
+
+                    "sigma_meters":
+                        "0c806f75fea5d894be2b13b3a83b560f36858f07b8b357106f153fe7be7f5ac5",
+
+                    "stnd_meters":
+                        "61d8f5f0462cb9ae3eb68d6431f2c4c07792f5fb1efb882cec39eaaf3ef48e33",
+
+                    "time":
+                        "a559a4da64fdcac5360fe61ec1ba8e18227e5ec7cc11a9f5f9043834d82cbc76",
+
+                    "usgs_qualifiers":
+                        "81767f226314a0955c50281bc5617190931fae0e55908998e0de55e86d6c8637",
+
+                    "verified":
+                        "18398bc07c26667035f0f9cdfaf093cba2f9cc6906fc7456c93bed1f257ee97b"
+                }
             }
         },
         "gauges/Hohonu_tide_ME_JON"               : {
@@ -296,9 +953,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "0e243fc49d5e209eba71a363589518e6d4caab809ead0ee8aab824a87b99f2ee",
-                "through" : "2026-11-13T03:53:34Z"
+                "digest":
+                    "701eee5c6d3381b332408d6bc2530ad757ca23d38e517f1eeb2c0da959ad32e7",
+
+                "rows"    : 478275,
+                "through" : "2026-11-13T03:53:34Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "6522af9dd132928c3b00cff38b224a917150785d3e3641c08b88a57c3ea0b950",
+
+                    "coops_height_limit":
+                        "808eac8c66d00e7a7263137ff42e838d1c3b7547dea244d3fe956eb4b6ede337",
+
+                    "coops_outliers_or_inferred":
+                        "a2427b3cae37a751880564dc0f59e2911783b4cc7db107a4e5d8ad736bc80ae6",
+
+                    "coops_rate_of_change":
+                        "9f23ec18c38ab7ae6c2d77a6e1283d0a1fa501f304feb89f331cc7d95f6a06a8",
+
+                    "failed":
+                        "4290b677c5745bc0b9569989ff9bc8dc831281c4d7f591cfeaf2ca34c9758c72",
+
+                    "gage_feet":
+                        "53f8ccf7b84c91e309c750ca1c46faeee4d36f4052c978577ec11e4811af1c3c",
+
+                    "mllw_meters":
+                        "0f7b365ee5d56e20e5b6c07b76e6c542d2703967ae33382d58c7456d3c21db20",
+
+                    "navd88_meters":
+                        "3d55c84c9299987d7de5208196c37a4db7f10c6220e413bfcbe9ed48cfeb42dc",
+
+                    "sigma_meters":
+                        "f9c89c383768ffa8b9073fbe6a9a88886134a66d5aac68646c6cc682b6447053",
+
+                    "stnd_meters":
+                        "d6c67d24e86a0f4a834ed5b8cfadf4ebd9e1c9882db4daae9a75a6992befc640",
+
+                    "time":
+                        "68cba0b5274fe026d396a4b09b46037960bde3da4615a54f33bdb92b35ce17c2",
+
+                    "usgs_qualifiers":
+                        "1cd17e5f5639ea0fcab16ec8a24b5736284ed178d418e2cd80d7eb677accf096",
+
+                    "verified":
+                        "a70e5f6b98a09976b6355787e0d53a6900a7db8c86c0b0d598e790c982608123"
+                }
             }
         },
         "gauges/Hohonu_tide_Machias_radar"        : {
@@ -308,9 +1008,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "7546e52ba6d4c97fd2a54d0e8da731b762a30a422869497b26a7ff9cb830eaea",
-                "through" : "2026-11-13T03:54:18Z"
+                "digest":
+                    "5dd4619a08d6c2263d9efa125eb8becd7b6b756293622cce6491b486e2ae1f44",
+
+                "rows"    : 1667676,
+                "through" : "2026-11-13T03:54:18Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "0e92bb8f612a8db3dd380a13fa69ee9336af19d558f38daab3a265ec381529c8",
+
+                    "coops_height_limit":
+                        "e2e5ab40bc13864241499862a6c96562a6cf2a2ef8bbb9ead687873c0a508a9e",
+
+                    "coops_outliers_or_inferred":
+                        "505a8aaf69571fe459c6db60e4f8817303ea35a55bbdaa549bf2026db055bb6f",
+
+                    "coops_rate_of_change":
+                        "38fea594e4fa237c65c1c64b334d8c949d59688faa59bd436272841590de978f",
+
+                    "failed":
+                        "0feeaf3c38004b358c87a5946185310d70c157f17ad999d256a7e0d563c53861",
+
+                    "gage_feet":
+                        "85059f6c606e3f6b61158fd3aca9dda23ef4d64e187448af5a054d8747cb9db0",
+
+                    "mllw_meters":
+                        "9ea50f2f77504a84c99cb922611a33cd51776ba9d0b9ef9869bda69dd2c6207a",
+
+                    "navd88_meters":
+                        "d09bff055870c691bb8ea2c791b577ad994e28b9c198c84a0231f2e3b8489edd",
+
+                    "sigma_meters":
+                        "0ef9c055fa10185f18d42ebaa23b96c50dda60abdd888d965f960f2b2f54d504",
+
+                    "stnd_meters":
+                        "b4066f707c8ce15cfd2cd5e329933c993ec8b26436227cdfda03dfab32a1d40c",
+
+                    "time":
+                        "2a21c9cc7d7c3013387a61a1f278104f56aec0e977789f888c4d36e66a98fb26",
+
+                    "usgs_qualifiers":
+                        "616a8a3dbade5f72349ecd1a4cb4326a8a72947651c200246ef6e62af5356039",
+
+                    "verified":
+                        "0afd6ba654414b94ea37a9660a258afde6a29a9afe8633a3de9162404e0e6200"
+                }
             }
         },
         "gauges/Hohonu_tide_Machias_ultrasonic"   : {
@@ -320,9 +1063,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "43da9e03bf87f39fb19d7cf4726bdf720a1e04b0912bee8d0a1ecdcecffe6108",
-                "through" : "2026-11-13T03:40:26Z"
+                "digest":
+                    "a079d526095402e9b2d58eb96c8387b7a380eba7cfd9a81158d23dbadcc82f83",
+
+                "rows"    : 3114531,
+                "through" : "2026-11-13T03:40:26Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "4418ab972b754b1fac9f4c9e569343b90c3ceb7c755dd84ac9b78dcb6054c393",
+
+                    "coops_height_limit":
+                        "a4adc9a93e2de1bfb1d0f32af198a3cfb39443b3fe1314ae258ca3d362b67172",
+
+                    "coops_outliers_or_inferred":
+                        "42e29d9969f6ecfdf3ad97b61a930b206532e8cbf07bab17d0d3db14e59ecc9c",
+
+                    "coops_rate_of_change":
+                        "c07cc15ceee0a21db7d61766777e35bfbdac2833c71b644f947d11f9cc85f55e",
+
+                    "failed":
+                        "7d4c4b14921ec178a27282650742066371c94b37582c85935ce4ce0324ea2f75",
+
+                    "gage_feet":
+                        "fa5b6d39356a727ef7b95c742a057a666c418f5f6008b5b63514a397141a1c1c",
+
+                    "mllw_meters":
+                        "e0a029e49b0c4a71173f979bbaa84272eb83aa0278ab4e6f1045f2ff4bdaca3b",
+
+                    "navd88_meters":
+                        "5b0f97b20fe39760594d4bca3af2029e2318aa35b6031da3e50adbae467ce03b",
+
+                    "sigma_meters":
+                        "bb9e45fc1100ec733067d9b03df579dca196543402475091935aa7278e48dfcf",
+
+                    "stnd_meters":
+                        "d1e822c382b90750f0b9938ca0ba4e3cb85bcd7e7475165eaf07a543b46df826",
+
+                    "time":
+                        "5b707227fc44f90beea47a59fb05e6e2b2dac0abfaa194e06e3de6dbe85ea2a8",
+
+                    "usgs_qualifiers":
+                        "c99cb7db7303121135eb09c5d711218f501021b00ffbc26df1e5cca07fde2034",
+
+                    "verified":
+                        "0573af406cb47e88b8bc95de72a7c15d3f4ff4d069e52ab62c7889330ee42a13"
+                }
             }
         },
         "gauges/Hohonu_tide_Port_Clyde_ME"        : {
@@ -332,9 +1118,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "7b7b07052e223a9a1de34f2bb0c2d08aa0b8b9a138f0d6d36419889f90704435",
-                "through" : "2026-10-26T21:31:38Z"
+                "digest":
+                    "5f20bf6c3a208573390c59e52697881e03d942f755c5e15cc1ef2b40f7975d94",
+
+                "rows"    : 1365828,
+                "through" : "2026-10-26T21:31:38Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "50cd7f6962aa40772ae98bba9b5ff804fecb2188b22fa4cd3f21c2b06816d8c8",
+
+                    "coops_height_limit":
+                        "4a52cff50159b8ad28d94f16fb0bb9c0f5c6c59350caf29e33cfcb9b3d2c7d38",
+
+                    "coops_outliers_or_inferred":
+                        "b31b3989b854b1bfc7d313a3b1cb626544078e133f76902e513518a5061c3bd9",
+
+                    "coops_rate_of_change":
+                        "51277d0f95fc87528bf74dd8e55f5bb1dcabdf9431b4b102c0563f9b0032b429",
+
+                    "failed":
+                        "d96caa13919ac15f88ce9731ec8a8fa6abb317ee071848d97237bd12b41b939b",
+
+                    "gage_feet":
+                        "a27b7bf2441bd5c7478fe0f69f17ff1c0af338edc9f1c2fed1b6efc98eda7e66",
+
+                    "mllw_meters":
+                        "3d85d1108ec516b88a133e9cae709e1ccf9b104b5220a389a47f50b739e46480",
+
+                    "navd88_meters":
+                        "77810189e8f6ce9a0a52606412cf8c4ade9835c8ad77ae4b71f045581a7655d4",
+
+                    "sigma_meters":
+                        "f4c218e34de215bb895aff760068bc2d75d90eb201aa858d8464fd11f83d652b",
+
+                    "stnd_meters":
+                        "8d8c0c14f801772055870028d1d390d737d56e90e31390827652d3657d79516c",
+
+                    "time":
+                        "2600e35679c4c1422d5bc334182d1aa656ada8825d0229b90bbe726c11053f4d",
+
+                    "usgs_qualifiers":
+                        "78115d7991f0087ae39c75c52dc6026028493c35358aa86dd58edaa71925f025",
+
+                    "verified":
+                        "24cd9f1e177bf58d759e7750b24de2f1ee1d7e61bde9c931d5ad4a497868e410"
+                }
             }
         },
         "gauges/Hohonu_tide_Scarborough_ME"       : {
@@ -344,9 +1173,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "acc3a69b140169e5dca5d1b763ce23228290c8edb006bfffedbba8a9afdbbdb7",
-                "through" : "2026-11-13T03:48:53Z"
+                "digest":
+                    "515b3883719b6b297c81b5bce3cf36a8114fca1031cd9dee9167f59ef6dbc7b2",
+
+                "rows"    : 1368104,
+                "through" : "2026-11-13T03:48:53Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "ec72e405713ec1038fdcd30c681134bbc647a60f484b52289fba901081b54615",
+
+                    "coops_height_limit":
+                        "820dec1dcaed7b1ccd768db2185713da89c8218382d6e332434392a5e214e829",
+
+                    "coops_outliers_or_inferred":
+                        "aa7c9177f5af98efd89875549aef102a97eb51a0429644b253876e938425ba37",
+
+                    "coops_rate_of_change":
+                        "825588fceb12d956ecd2488e25a646238f49059905d7b4ce598e2ed73cebcbff",
+
+                    "failed":
+                        "109f63968d8ff243061733f4716152df03d74b03e9b2c3130f42a9b173c5cfcb",
+
+                    "gage_feet":
+                        "aea98fc46bf407428853f02b11ad6cf2b21118f48ad69336304634a50f8c5693",
+
+                    "mllw_meters":
+                        "c7440c42c5e7ae285768714a651541f2a94b6e0d87a240bd4cbb0d0012a64d24",
+
+                    "navd88_meters":
+                        "1413afce36358926db2440a3470596825cfa856e9b2d16b274c279393941984b",
+
+                    "sigma_meters":
+                        "2ae364fdd74d6521f1f91cbc5185d958f432ede0b8cc6dbbe30a1a62d6b78caf",
+
+                    "stnd_meters":
+                        "988bee7e0fa18fe359382ebf93e9e01e1440962b569a74942f2823ee75a27588",
+
+                    "time":
+                        "f432802efe2d6c4707c6f06d8e4717e908a2d57a4578675edc6ec598c24acd9f",
+
+                    "usgs_qualifiers":
+                        "7065826fbbbbffe02839eac229e6a3217493858fff5109e6270e48ed73bb70df",
+
+                    "verified":
+                        "c681d5c4a33d0b7a50dd4e2c82da2efc6f16dd5c70ac8284ecd4cda69c76f283"
+                }
             }
         },
         "gauges/Hohonu_tide_Stonington_Harbor_ME" : {
@@ -356,9 +1228,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "3ee844107a2ef26cc2b9c87c7291bdf96506315418986539c425eff8d6d9148f",
-                "through" : "2026-11-13T03:47:19Z"
+                "digest":
+                    "b6b6c8331e42ee16af6382e75d380c73444104819cf5f652bb3f7b5a70e10c66",
+
+                "rows"    : 1338621,
+                "through" : "2026-11-13T03:47:19Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "3f550e4278cbb7293edbb06b24ae4e83a7a24e9e5bfc16860448605d213e7a4d",
+
+                    "coops_height_limit":
+                        "fc3e2ee9b3376e04c5b93a012a957c20e60155fca79cbbd064a173d78346ea0b",
+
+                    "coops_outliers_or_inferred":
+                        "584ab2b68c488f2aac3fa3b1edc0fd9b8100f5730d48fe4883077e668e73ca3e",
+
+                    "coops_rate_of_change":
+                        "25d9468226396a7fa7467ac9a96cc9dfc5b887d1baf4f42145a0bf31b95e73be",
+
+                    "failed":
+                        "682bb9123888e10a18f161dff8697aaaf5653874d42a1fa882e0688da8d80a6e",
+
+                    "gage_feet":
+                        "5f167e64acd2348a310380c3c6597a8daa8f77bb50ed1fc00b9d156fb04704ed",
+
+                    "mllw_meters":
+                        "ed042567a65c9f112349e75dc5b163965cb71b6abc94a0eda9d19e35043542e8",
+
+                    "navd88_meters":
+                        "dd9c2af4ad0f75199b805f63d821291041137a74293e80c0da03f1c06b53e654",
+
+                    "sigma_meters":
+                        "b8c68ebcea827291896754b360ce523005566c40c6f5b4f4f5652709f62fdbbc",
+
+                    "stnd_meters":
+                        "9873e96f31f67c20a65c35f97d0bbf43facec0044c21f0d544999a1aff74f290",
+
+                    "time":
+                        "805f3f97223ddfa8aeabc0f5427faaf2242a02b5e804913da269ce504129b569",
+
+                    "usgs_qualifiers":
+                        "3cab129ba3048fde5d71eb4b16783d7b66279673601dbb0e162d60fb26abb81a",
+
+                    "verified":
+                        "314ef0f8772e7558f6eaac26067de3493cda97b47709219ffde9935ec334d066"
+                }
             }
         },
         "gauges/NWLON_8410140"          : {
@@ -368,9 +1283,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "d407ddf42f24a766542d7ab0993918cae6357b8ad97df3894c037af03e67db50",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "ec035d8f7ca71e14eb8b18fd5fa7a74b9e6634461aae235d8c40691bc8cc0f8e",
+
+                "rows"    : 2682981,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "08aa916c9bc700ae4663a14ac4db0bd78675036894ec34fc1c0e7133bb1596b4",
+
+                    "coops_height_limit":
+                        "3b9c0f619a602360baf99c5f0ff94be1eaeda5ad6937a4f7ff323cf733daf4aa",
+
+                    "coops_outliers_or_inferred":
+                        "9b7e8210df29d2b9652b5cc3dd3cb805831d2485a041484834187436ecd1b96d",
+
+                    "coops_rate_of_change":
+                        "9be4e6ac7e816afacd63ffc49832953ed6ca03a1f0063469a9fdbc09a49b55d9",
+
+                    "gage_feet":
+                        "3a6b94caec24f1835903707ad7d4868e56f91cdd57eadfc6f4efbc52048fb9ae",
+
+                    "mllw_meters":
+                        "8d85317a3d3fb5a78d3793ddf35f2a0b76a9ab072faf823e2f75b67f83927d35",
+
+                    "navd88_meters":
+                        "3017f599b18334bd7531a6fc223ed602c25bd48a6bfb63e745eec55a921bb944",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "6e1af46cc0023fb8b2f7e72881979be4e445518f24c721d39d86305f6712992a",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "2a0be8b9771e6b18d87ba1dd810a9bb7eb3ce6cfe705c87bc50e9f87d4f38db8",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "af7ab055328d3f7b6b762b860c8fc62e398472847a2f08d6ffa11b67a3abe021",
+
+                    "navd88_meters_qartod_spike_test":
+                        "89564c09c2a7c9f1522a56bfffa6384f32263c6b0ef7a562e5e3cd5238af6838",
+
+                    "qartod_qc_rollup":
+                        "db3e62a2e713a4c261ee6deaaed3af7a175c3ef37fb3ab07c24911083ce8c28b",
+
+                    "sigma_meters":
+                        "3926e205df7b1df2d0cfd5a434fd714c877b3fa0bea3979d9cea3f649dcd5453",
+
+                    "stnd_meters":
+                        "9a4b4e746d54a549065de5b03293078982c7e25b8896b61deceb5613c682d8b0",
+
+                    "time":
+                        "089d04af50220c1aa01290bc7088570cdb83049e62fcc066b11d24fb1390ef8f",
+
+                    "usgs_qualifiers":
+                        "681f9d6a202e61bfe3772e08ee6889091c74be7473b98350fa10f35bb7d11d52",
+
+                    "verified":
+                        "94088d5190a6b85ff190433e2224a0cc5d1efc8ebebba6a3982a92360cb92c73"
+                }
             }
         },
         "gauges/NWLON_8411060"          : {
@@ -380,9 +1350,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "b112dfdf509fdca1a135db598d0f3b0dff8c294f7d1cb3a7fbd3aa3326793953",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "66ee28ca4b75e2befc5bb137c824b84eee5e2f7e1b6f1d33edded1af37c64a52",
+
+                "rows"    : 1399555,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "aa29e7ab94ce99e034439daf638617568534e4060033caa8e00d259127bf46c1",
+
+                    "coops_height_limit":
+                        "d42750ef90a14c4acedb2d21a3fb3d51d89dde5fd678a5fe5265f4cc190c737f",
+
+                    "coops_outliers_or_inferred":
+                        "baae7607e40d56ce51b41173c82d1db77d6927eb9ab994f7b243fa16c7f97493",
+
+                    "coops_rate_of_change":
+                        "5a140620f2430fda5f83cecf4189ad45d3ac350f223fd470f87b0d40a658d877",
+
+                    "gage_feet":
+                        "c897eda9cc8843e2e424fe74c625e024c54b91400d32841985c25fd659736a7f",
+
+                    "mllw_meters":
+                        "b9c08b8197d0f7b6b34a867af162f07430ebd83aebe68e5d006f6b6bed2b5dcf",
+
+                    "navd88_meters":
+                        "519c9e38e700464a868114117a44e369b9221923a2802688ef144552c8afff40",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "c6c81acf0e4dfd8a45ed2a24814bf9b221aa370c3ca9bf05dfd6b129923d8ceb",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "1764c3619cee9d22835d32e9700db1082092cf17e5d5bd3f7133069347dc1650",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "a7df257d03b57225badf107b339107553d23ff5afe9aa15990143431b2cbab82",
+
+                    "navd88_meters_qartod_spike_test":
+                        "c73ca359586f5541cf446abf1e44a4e97f5d73e43160fccfc48d4cb3f417a999",
+
+                    "qartod_qc_rollup":
+                        "f128cbfa507f309ea655430773cd332cd471994f49ab32aa9894771124929b9a",
+
+                    "sigma_meters":
+                        "912bc800fdfabad2a40b9b6cade03fba01e9d21ba5bf3e53724b2a9fc7248e08",
+
+                    "stnd_meters":
+                        "8922cf8576496787534962f8e6e34421b98d5d3f4ab5f53882efcfb7c93336ef",
+
+                    "time":
+                        "3cb83adf3f16d2182d2f81df8a140b7248951a68e67d83bb50cf103fccd9fbfd",
+
+                    "usgs_qualifiers":
+                        "88ad810b2b88916df1b321f2e7c386f774f13a08413cf5471b9609fc45c08bb8",
+
+                    "verified":
+                        "9d0c31fb24a37f6f52694ae2ebc783d70890b9b4296b0d0a656cc6956e9985f6"
+                }
             }
         },
         "gauges/NWLON_8413320"          : {
@@ -392,9 +1417,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "d15233b78461b20cf9c372b530c385dfd791997359e4631ff4fae15959a38f61",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "a2e25c40f538d5e49de4daa638a0a986deaebe6ac21d74ca74c48cc6898ae57d",
+
+                "rows"    : 2362239,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "8c284a4accd8ec3d86a6453e7adacdeca7065920e4e08f547ea3f9c3dbbfd98c",
+
+                    "coops_height_limit":
+                        "4ea9aacbe7411fff9af1f8570ca2b4748d2ef9796e887c8fbac59f4d8e2eee13",
+
+                    "coops_outliers_or_inferred":
+                        "7373237b2af148dde1ecd36ce521c0c08ed1fad02b7319c5446731240c2ec8db",
+
+                    "coops_rate_of_change":
+                        "5810ca24eefd1337a05ce81e17903c2e11658a8d9e11c664e8cd80498155df88",
+
+                    "gage_feet":
+                        "2ecd3165751c7aa5201d6ad6c5fefb3d64895374fe0529446cb35101f9f443cf",
+
+                    "mllw_meters":
+                        "28240b28aafe158128809dc61482c3fba5926ffb9c10ab92588f66ba59170ad9",
+
+                    "navd88_meters":
+                        "cdf72cc826709832fe56d1b0b2d86f54c614003ec1e03d2afd72f3bc3d239e21",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "f656cad149da97f4332b0c2bac69c07d2f29fde5f96af509364f57a55ffddf64",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "dcf3ca756b43caa4837d615007749406d29e36adf27806b93bcb36f22104d8ec",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "ea3095df516cb4f727db5765bd003943a2caebf1d04841f0848c3ae2b2c8cc29",
+
+                    "navd88_meters_qartod_spike_test":
+                        "711acbd5225c00fd00e20ad0821108486b10ed815dff4a13c697cb54e9429d7d",
+
+                    "qartod_qc_rollup":
+                        "e6b54baf4d86d8e2cf5d2946a770a9a9a2d582a0fee997a4a7051e0592d71bac",
+
+                    "sigma_meters":
+                        "3046da94f02c55aeda0e36579145c996819e0e54e53487a855e4990b26b3120d",
+
+                    "stnd_meters":
+                        "f6eddba55c0c98a13e37af28864079c17bd802299073d7cc3b67aad22c0e6ad7",
+
+                    "time":
+                        "b07aef80350261aabb5612679652ecb331ee00c8d97174f5b1d849563728603f",
+
+                    "usgs_qualifiers":
+                        "f9ed0643d907454c3b15ef8a210547a417c26bf536265cfa8dab3619cc7dfd6e",
+
+                    "verified":
+                        "b16b5e7f23288c11c4683a3cee2599f689c4e20f79f15edeac6977e8a9255aef"
+                }
             }
         },
         "gauges/NWLON_8418150"          : {
@@ -404,9 +1484,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "6720d20514f26e4df095b5787ee8a26c4edc54bf0ef0a8a9f427285cb29900b3",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "fa47cced855d7d84ca320a9fe43674fd0beb7e75ca687d1a4b0d41a38a21432c",
+
+                "rows"    : 2705800,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "9adeee94b978c5fcc505f0e173da94740c2851839511a33d0b9254e231b7b4de",
+
+                    "coops_height_limit":
+                        "2d590f4ec5aafb370d692c7b3892527cf08d6e7386d648258b920a4c4a5b78a1",
+
+                    "coops_outliers_or_inferred":
+                        "988e59bc5eab00f548cd9f5fd5ea05d24a2357c5c4a23f0b4d41efe278e5e657",
+
+                    "coops_rate_of_change":
+                        "2929680fbb9a68b6e2dfe962732aebfeb32f398d3ba2f6b028550db86bb6f901",
+
+                    "gage_feet":
+                        "0490a2b1767ad31a37eec960530c14ec1e1a12c57ed4c0b144b91badeb220744",
+
+                    "mllw_meters":
+                        "5cbd6fa19a08d339df3c3e0c2dbb96bf56555aca9080f8b7542ce6c102b3e410",
+
+                    "navd88_meters":
+                        "b8fdef3fb549ff9b8e63c7364213d027e333df01607b8cf4d38932e08c7b6c4c",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "a0e0f6e6eec43763715272d213fd8fe06647e985ac950ce81509e8b7d53087eb",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "4ca95b4d63bf7460641de4e0e8d51685a918d36ec548444ce459494e3e25e7a3",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "3696229842cfe7583101120b89d75ef1f902fa074fc029e548174c0588e97aa2",
+
+                    "navd88_meters_qartod_spike_test":
+                        "90d17be990a1a9aa342ab3d9a9be45e9375dd8be645e4807fb2ed33d9f0a4c79",
+
+                    "qartod_qc_rollup":
+                        "d3f6b0737ab8d2642707b994aaa48b39eea0f233b423a3c8f77a84e3c50e55b2",
+
+                    "sigma_meters":
+                        "da9fea24fefd3f016db172a2b157e3f60d1b0f7f59a85aec8b5518fd1b6c5836",
+
+                    "stnd_meters":
+                        "f33951dce08eebe6633b510f257025385bb12832805b8b90ce30c4874ec4529f",
+
+                    "time":
+                        "d79cb5e572bbd8ad68062999c7b995fad8d94e987926736d0dd2a5f7d1cb91f8",
+
+                    "usgs_qualifiers":
+                        "33e7acd3f82b357dd62066a1f480594d5f93d2ed3e4607e67eb79d91d3cb6f1f",
+
+                    "verified":
+                        "71a125fece49464418244d9656d23e9557e03bd8f49fb5c8bd0228bd3ba0dd8e"
+                }
             }
         },
         "gauges/NWLON_8419870"          : {
@@ -416,9 +1551,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "b0c4216200b377658fab1f41d66219561fee5d6058c276092c0d863f27faa6bb",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "061bcfb00793dccdff959d7f69c9b5c20a4faa56d73badd3a981b6cee59617d6",
+
+                "rows"    : 725403,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "05c60cc4ff07d8e92f6be22bcd2e2a38cdb4ecdd16509f772529348b9293037b",
+
+                    "coops_height_limit":
+                        "6dae0712844ed892d55ac1efccea08c49d2468ca1ab088f54a6bd4b118bf360b",
+
+                    "coops_outliers_or_inferred":
+                        "fa675acb203c7ba982de710e64c386acb3caf3bea09db6064eab74f8cc9ce603",
+
+                    "coops_rate_of_change":
+                        "1606ce6ff8edd1c0ac6ef3f8887f0e47bdddc2705f43561c731c0e126c1d687d",
+
+                    "gage_feet":
+                        "4daf939818c2055cd6b84cddf1667f18fe76d92b2c0760fbc92ba0e69e7b4221",
+
+                    "mllw_meters":
+                        "330563a5195098866d4f3760ba2ab849579a63184c64d83956bf9001491ef83e",
+
+                    "navd88_meters":
+                        "4c8c8cff3ef04ede1d6d4d8d967ae514f98ed02b524064e263b121ca8b247fc4",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "081ced41c5f8137f12cc1fbe12113865141587555a7792c339aa332b7c5fe51e",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "9603cdf102a5b03af7b80932dfe8ea562c98d37efa9ac37999408f4c294d594d",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "fc260a5be435f745673e5ff36eca0b7ad3fbd4e763f109d1e2c035cc3bac19df",
+
+                    "navd88_meters_qartod_spike_test":
+                        "3bb55f758bf7a6138f7d00400c82c683bc63954b8b00b2c0541701f0377931df",
+
+                    "qartod_qc_rollup":
+                        "fd78df48e1853bcae1967c0b39547e1b638de936cba774da9973c0f09f3eabac",
+
+                    "sigma_meters":
+                        "af63893a9383622cac17e3232619a2708d55b3c45d7b1eeea471001edb4d7305",
+
+                    "stnd_meters":
+                        "4ae3cfcc3a632ca0391734f9cd6fb767b7777f670d347c152eb369f2d133b46e",
+
+                    "time":
+                        "80c952aa14c718fa54e3815eb4835db5d184b5702c845b1faba3bf01cc9e0cd6",
+
+                    "usgs_qualifiers":
+                        "c0ed408ffa0cd06270f5ad7b84c565fa43266c9fc5f75d9c05ef673ea835948e",
+
+                    "verified":
+                        "8f70983f22705d0667b7048ded6dd9fa757d8505f569ab6e80c338aea39b2a46"
+                }
             }
         },
         "gauges/USGS_tide_Augusta_ME"   : {
@@ -428,9 +1618,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "ac0435703f859404c9b7f1b09f37a3f4073234f0e4dc8e15deb2a8d2ee767462",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "3e0999d1bafff0ac24a050d64c471340aaeec951a1a62b1ef1c051158a841db5",
+
+                "rows"    : 1245890,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "ee21125eb7371e844451104b9e162113852ba16431a20837718e39e6df018dd8",
+
+                    "coops_height_limit":
+                        "5243291522965e4a28116ef9bb12d05935de58c9570ff86fd4b9939a19814599",
+
+                    "coops_outliers_or_inferred":
+                        "aab1579b7a044ea5ec7c569a7c7dd0186e8b2235c5dcfb9c55720b94580bd57f",
+
+                    "coops_rate_of_change":
+                        "7f4c2dfa3e039ea23c277619bb85ac4c38e45d2d8432cb31a9309604e47375b5",
+
+                    "gage_feet":
+                        "f0f53d7cca2f161e86446e63ebda97b521d398aeace0f524b964e900a8c29f33",
+
+                    "last_modified":
+                        "a3c0ab26201a05ca6f5dacf7bbf9daa59beaff9246e2ee6ddaceb8305bbbb757",
+
+                    "mllw_meters":
+                        "7044ae0c34d6da9a3bd58a60531c4b96cf1b39057ed4c2acb2f4809c1a54c51b",
+
+                    "navd88_meters":
+                        "e86201c142c6073d2d73845985182059eb4537f6537ac03d0a3ae2381cd656e0",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "cb2e4b5efbb609efb948387461cbe208f31b496db3e0a84a61bff9351cb319e7",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "5128af73708333ceb7e473db266041938daf3d45c8c1733ebc240428d64e4354",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "8672cad48989448de057127ea38d876c4fa14258994bef460043266152b953bc",
+
+                    "navd88_meters_qartod_spike_test":
+                        "efef5b7762c3b880fd3b16b07bbbabc4b4800abf484f231b858f9fc0ad508621",
+
+                    "qartod_qc_rollup":
+                        "1ea034ef4cf40517502fc1179e4ceaad38005eced9728eac899b99247a1f69ef",
+
+                    "sigma_meters":
+                        "1dcd138dae660540893a65cba9f530918527df229fdcfa69c15133f031c3e56b",
+
+                    "stnd_meters":
+                        "85fca29eeb1bb50fd25ff7f69a6b792699a9199ba8d5e5b4ea540e6eea18d9d0",
+
+                    "time":
+                        "c69a9ece62d16cbb9c86971ddb9a2ae6c94e3c2728073516b523515c093b4ba0",
+
+                    "usgs_qualifiers":
+                        "a1bd1c6956fefd95b81b15e024b55e02da159ceb5b02019de7b4b98f1bf9b098",
+
+                    "verified":
+                        "9e6393dcd7a6569db4812d1809b5866990ad389394b7b2d97a5f9f201dfb7d70"
+                }
             }
         },
         "gauges/USGS_tide_Gardiner_ME"  : {
@@ -440,9 +1688,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "7eab92c1b7a4f4cb99c55e91fb111340226786fff5f439dbdb5ea040098e695d",
-                "through" : "2026-11-13T03:00:00Z"
+                "digest":
+                    "1e119df0bc9a7e39b454df75032fad8c34917814ede45e8ea2fce0956c071c52",
+
+                "rows"    : 1025307,
+                "through" : "2026-11-13T03:00:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "8a074c171fa92d25bc945ec5b2e8278b09b10499ea8aacf0d60cc755fc26707c",
+
+                    "coops_height_limit":
+                        "4081ae0e1d5b6a2592db22b1ef4a2f3c1a70dcd99e0e22b25604033cee99db7b",
+
+                    "coops_outliers_or_inferred":
+                        "732bca2b391fe8c0c5bf0dd9515843d91b933d9ae010ee78962e2727182b2e47",
+
+                    "coops_rate_of_change":
+                        "dc556962ba271f352363eb8870d44138e14334c159f77b5a2cf6515d758caa90",
+
+                    "gage_feet":
+                        "e497e0c0e1b029f32334d15c85c837bdacd1e22f42d1ce9dca25d3eeb397220b",
+
+                    "last_modified":
+                        "e532fc7c2850d11d3aa855a5251140ea7a3cc5f82b5a7cbef8fe51a48dd651f2",
+
+                    "mllw_meters":
+                        "81ba496c7bcabfad15ce5c6a734a2a43080f9ed27b190a087c748d2ec45bca91",
+
+                    "navd88_meters":
+                        "c82375e09d73c2a8d28a9a07a84d0edd96f0c308c5fce6a85c8f95ce2652289c",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "9673f826211d9dd3888ec0246a46fcbfe07f1883112ce43214a2df75beae1fa9",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "575017a3c1109040d8788f7142571dc3c4700a5953bec7477102c97d2687b7da",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "510d2a75c8d397c2e8b1332f1247c3853b0cfc1256cb76831679f797dfbac49e",
+
+                    "navd88_meters_qartod_spike_test":
+                        "c1ac313df2607e71f3777f6f802f2f898a62ddb6d2d430c9a57e3ac78de16032",
+
+                    "qartod_qc_rollup":
+                        "94938e645884e142ca7865bec2549bbe1d9fb0e326dab77562a67666dc4a550e",
+
+                    "sigma_meters":
+                        "9ff243c13d25bf4e5eae93a9ece048bcbdb694da088db70483ffccdbc584db4c",
+
+                    "stnd_meters":
+                        "4036253395fa567c6963f1cbf41dc04bbbe5516ddcd8c15b0bc8a57891390582",
+
+                    "time":
+                        "1a758cf19d143817380eb4e296bd983a2a6e29dfab7c29aab84adec0c9d21766",
+
+                    "usgs_qualifiers":
+                        "7223dd43184d93e78e20b19edc92ff87e9e8eae34e1324594ddda4f3f70378f5",
+
+                    "verified":
+                        "0a64551ef42539146a9c7cfc77d1848732d823ad2099d9a7db5105d1d3cd9fab"
+                }
             }
         },
         "gauges/USGS_tide_Hallowell_ME" : {
@@ -452,9 +1758,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "176e51e09b10d291a04a84c7ea061f64eaa96a732ca9bf55da5e7ef19209bdb4",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "29e4db1a62b62fc69b5d01db0103a2acf21313131c83c54aa7a8d10d56778389",
+
+                "rows"    : 794339,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "9bcc6980b6a8eceda42f4bf6b85d9c026a8843cf385f9ec7dd5c0826f4573106",
+
+                    "coops_height_limit":
+                        "935f0fecf1ca313d2f139859b8e97f8e72e863017b0b5595ff872ca5e5f36667",
+
+                    "coops_outliers_or_inferred":
+                        "82f248f08c2de9cb84b83eaf4c012b1bc1d7d08859ec7bf0a6ddb073e2a82f8e",
+
+                    "coops_rate_of_change":
+                        "9751399db4bcef662a7692739598900de35495869bb697a984a1d411d39efbf7",
+
+                    "gage_feet":
+                        "5ed69793ebd282aad8b8ee8befaa8b3d5f889b1a5e51d21c07dd2f082fc7e915",
+
+                    "last_modified":
+                        "b3d3797ad2ebc9028e5364ec018d21c8d860c64aaae1b5f3199430a9652e5be1",
+
+                    "mllw_meters":
+                        "07c79b6a5bdfb505f080cb877ae1aa09551f7a93e98716a324e622cf9260dea6",
+
+                    "navd88_meters":
+                        "eb44b322d84541f1180fc7e11eba40f1fa17ec8fd7cb892afa0cd86a0b58698d",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "0e0cef1a10d2a069a52af8c6c3b2bc7324885b93b927dc0a960c7df968a57f01",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "1b795ad4ee5282fa84508fe1525e505a6431adfe8dcef94b2d500f6037143b41",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "082a34a99268cf2ea4b89951b7db550e1b634786f85e36ffea92e3bcf255bcbf",
+
+                    "navd88_meters_qartod_spike_test":
+                        "8b8f826362197f66ffc841d3700cc0586299bbe0e501027a7e0c8d1f127f743f",
+
+                    "qartod_qc_rollup":
+                        "3e67a5dd76edb856cd9916664dcac57fe856a6c3ff3a8ee370f50d0def365885",
+
+                    "sigma_meters":
+                        "19952c61ed14027dd215a6cd8a3fa903dd567cfac49fdee5704d5a0cfcb4ea44",
+
+                    "stnd_meters":
+                        "1e56a6aa5b0e6129806c3f4a4997660f096278fd2d252bae521ab77b220c7265",
+
+                    "time":
+                        "c0d1d6fb8b920d25200895db37b582d6d4d93e067d127a246fea04267f7d279f",
+
+                    "usgs_qualifiers":
+                        "68e494ed1d92096ffe539106a1f96ab2ad7631b54c7932f18cbf89e9e15ec119",
+
+                    "verified":
+                        "b0bdb20b7f87e1a2b30d4ee3c6a3160cf5b7dabaaa8d1a5d5b7225a39c3874ea"
+                }
             }
         },
         "gauges/USGS_tide_Saco_ME"      : {
@@ -464,9 +1828,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "9618499abde4f8ad57bcfe2ca585e30215a0ff4901c8d3e4ed96f8bc74f98d85",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "9b69f30e9770ebbd3485e6b923157b27a1c8f3f21df2e748d5a5cf092037e4df",
+
+                "rows"    : 925495,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "251e0221c1da9c1c9027c4b697c4b4206cc0bfc44a0699a38000a421e811a23d",
+
+                    "coops_height_limit":
+                        "c2f88e4d7d272c3d74ae4f9e36b3098e2a81949a5b97b5b7997ac9212e64b1dc",
+
+                    "coops_outliers_or_inferred":
+                        "1e836fc234ecf2f05db9ccead7e22d9c0c94bc07c6e08cbe0be88dbaf78da52b",
+
+                    "coops_rate_of_change":
+                        "6a7c93f0fc4f2573eb071c1869830dd7463312786a84dc703dba2b8b1b7d4d78",
+
+                    "gage_feet":
+                        "1b1d33b62ff8d683e062e3bd59cd7333ef4963e431ddb719a27fa8f3733447de",
+
+                    "last_modified":
+                        "7d20fa00d544f392ce0a9f94777d5258a7b9e47c266065a86a101a7e347ad10c",
+
+                    "mllw_meters":
+                        "41b5fc455098712b1e04466dc907e512f0fdd7baa4631f43b74df5e678330aef",
+
+                    "navd88_meters":
+                        "8678bb52b8bb04c1952990faf7233404a9495a3ccc85e0d86ed63ff76d603511",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "11e4c4f8483a26781ce4fad6507f2eb5f914a8d0ef89c5f5a8722e71cbbf7a59",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "c806c3028a1ecd2fb3e840658f8a7e12789ee12c10e1053bf0e6382417682544",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "c7756b31218b3c3346a8af91d3420075f56103b75975c906e7278c8848000cc8",
+
+                    "navd88_meters_qartod_spike_test":
+                        "846adec012ad7750b8fb0c22a18b12e517af5ff820f6da381b4e347d88afcefa",
+
+                    "qartod_qc_rollup":
+                        "8e1bbd929f7daa1b2436347249ec63cdfb96f2d0087c0fa797622f5dd4ee224b",
+
+                    "sigma_meters":
+                        "414561f4c68d622026a09aff81c6ab07c923fce1ef53a822f7c7a6ef0c9725bf",
+
+                    "stnd_meters":
+                        "19c06001fd94cb5e10f77fd410f72146301087d7a723324344fa3746b7064426",
+
+                    "time":
+                        "c3e7586d8f6ca6f38ef91371f11f32ee88ba211f49880423e1d2e998fdffa6ed",
+
+                    "usgs_qualifiers":
+                        "a6d1cc9c9140e0fc5adb77413745136a0b7d26206b5e1fc5b0e759ca0d0c1b5e",
+
+                    "verified":
+                        "53900386e7d500d5226dec2272dacd02aa469e33aa52dc64e9ae289fb229c0e0"
+                }
             }
         },
         "gauges/brown_tide_ME_RLB"      : {
@@ -476,9 +1898,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "61418c4aa515d5a63696e2649896d4952c05e60fcb6d57c13526a71584c4309b",
-                "through" : "2026-11-13T03:33:23Z"
+                "digest":
+                    "c8754ab6a15932074d58298e75c713ae50aee22e36bfe2744e1845f2220b0caa",
+
+                "rows"    : 46893,
+                "through" : "2026-11-13T03:33:23Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "77056609e8055b6497d46653ff0b5f63fc2407fbd53ce35997e98a096b96c701",
+
+                    "coops_height_limit":
+                        "8922df26ceb7b70aebf1ad1024567b72a23f96bbf1c213ab5b3f013a51b85849",
+
+                    "coops_outliers_or_inferred":
+                        "6b3e4435cb90548a485b5c85c1bbeeee85e2ccd7cdda65377b55354fa2e6e33a",
+
+                    "coops_rate_of_change":
+                        "435b65b84fd087d356833c4626b8c12b96398995c6bcb9caa0e0eed1b2fb5742",
+
+                    "failed":
+                        "084dc099669ef66a5d7eaf176a1753d3affd4caec4a3a7eb37caee52a6640266",
+
+                    "gage_feet":
+                        "811e5dbca116a2c03dfb5fd3310b6792bf97afa63cb81b1dfbd272ccab5a4c91",
+
+                    "mllw_meters":
+                        "0a53eef89ade643401ca4b467570e7580975b5e25be982d7461f317726bf69e8",
+
+                    "navd88_meters":
+                        "d333d417892c49bc8949ffa3b2af389890e4b9f98a3cfafc17525aafcfe8dce5",
+
+                    "sigma_meters":
+                        "1e132e27723775cc4a0ecdf309fcd3cf6b2f9e6516ed30a01ffaa705ab6e056a",
+
+                    "stnd_meters":
+                        "125635d97067ee1b949c9311f935adae33e562f89889ec018c8e4982bf680380",
+
+                    "time":
+                        "02ac0f73896c29a4f724ab10c9525508d0a9486cbaf6733ac28e58884491b605",
+
+                    "usgs_qualifiers":
+                        "deae10b296062e30775b3794206cec979a03aea71e9b046ae22fea2b6d8455c2",
+
+                    "verified":
+                        "90c7fc4ccdd849fa760ded5674828e755fb6f6c96b84dfd66861f8b1a27ee123"
+                }
             }
         },
         "gauges/brown_tide_ME_RPL"      : {
@@ -488,9 +1953,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "d75712519f4d845d739d5504b19113da4fb097b79a88231be5e5d4386b5d1cc9",
-                "through" : "2026-11-13T03:34:16Z"
+                "digest":
+                    "2db983ea0502481970c10826e73f20655973ccb3f98c1cc44f1618cbf4098dbf",
+
+                "rows"    : 78568,
+                "through" : "2026-11-13T03:34:16Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "bce22f0619fca87d819ce69cd6554db061f1232a28b6fc82c2abe0385afad1cb",
+
+                    "coops_height_limit":
+                        "34efd0ed5d765fa12e4a705793a18fe50f7bac2849997def84374de99ca31c44",
+
+                    "coops_outliers_or_inferred":
+                        "00f9e4869f17edb8b5bb36918f95afa113bbd330326d93622475d5998c54475d",
+
+                    "coops_rate_of_change":
+                        "1826b0784588b2de368a4233315df1a7f90715f027c6815aa0cab36db79311dc",
+
+                    "failed":
+                        "1294ce84bccd754b8d1eb27caaf95bf634717389b4dc51c338f920c13a50a9d6",
+
+                    "gage_feet":
+                        "b36e8b9f517c782d06be012b9d74a38041af85874a8b6990580c8f3bdc03b831",
+
+                    "mllw_meters":
+                        "5752251d715d315ff5a362f9ee8b218c6ec65d00d45199d9d05dd2233de7efd0",
+
+                    "navd88_meters":
+                        "99ab774be5cd4305e8d273ca729335233bc756acce3ddc6a495ea08a180d4d61",
+
+                    "sigma_meters":
+                        "09d671c50bdf7b98a0c0f8417782e79369286420950f1e0829ea0d1ff0a9138c",
+
+                    "stnd_meters":
+                        "70c367022ccedad4d543484fa9d6a82325e87972829738ea725a2aeb68b7f8d2",
+
+                    "time":
+                        "c0fd4e57285985c5a5f2e789406bb96b38319f96e18cba482b196607fb5bd33c",
+
+                    "usgs_qualifiers":
+                        "9101329937748844ec157c6e67bff9a21758629422a569291d47d5fd2ddca9cc",
+
+                    "verified":
+                        "00308afdb3bf6ec866d75ebd9e3e5af6cda3b8f810c4a443b648a92ca11fec56"
+                }
             }
         },
         "swot/l2/expert"                : {
@@ -5157,9 +6665,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "ac8f60667aaf8f9bf47a5b901c035ce325216db91368e9662ab8ee2b67848d07",
-                "through" : "2022-07-29T07:30:00Z"
+                "digest":
+                    "52c8fef9685275a1d8ff2cd89502d2a00ace0c76dac5b36ff61aa533d45edbcb",
+
+                "rows"    : 1481942,
+                "through" : "2022-07-29T07:30:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "25403ef4455f2ed3055c70b0a1f0f78a50c193a4b08ebb07c930d455b5cd2b36",
+
+                    "coops_height_limit":
+                        "3665755f77ab3ee7391c18d4c27e0232d564e0ae196f7ab341180b9cdc151f46",
+
+                    "coops_outliers_or_inferred":
+                        "649a594c4f77c1ca2b9e55bbbce29c980dbcbcf3f83338230c0d4b2eecb20c07",
+
+                    "coops_rate_of_change":
+                        "a42db70342f10f9656fc4f7fb2ae46ab9e23aa694b7eb831d3d8e3b85b2a3905",
+
+                    "gage_feet":
+                        "4c09a3aff9500b57db34771da5cfc0dd00c2f2a5da66ea0727f26c2007377539",
+
+                    "mllw_meters":
+                        "3090a1b7343dc1132438dbfa65f7919c18df6b412cb65dba62deb769c92d9efd",
+
+                    "navd88_meters":
+                        "d866383cbf80abcacc49875592dc14275b512029bcfd0a0be8192b8009f22ebd",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "6767ba82f2f533929b58dec4a0edd6ced33157e8f636ae9223d0825e67b0a5db",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "52e7707e458b7619fbdb56640fa7fd383081b914d59b0b3a88afd1f4c9fda5c2",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "f7c2dae7780a058b57e0a3ee15aa87e87d17c104f50849646e94acb6dddf6e64",
+
+                    "navd88_meters_qartod_spike_test":
+                        "e05f2df9ed5d9b1f846063d9b4b676f67351d55284b05398b03eef3dd4139440",
+
+                    "qartod_qc_rollup":
+                        "e4856c8a0b959724407dc2ebe46d974cbf42c17ad07ff4332d1e1890dbd71a3c",
+
+                    "sigma_meters":
+                        "f0a8200964891f53a7a97e9e9849c375520c3bd5a8bc41afc554cf4617e977eb",
+
+                    "stnd_meters":
+                        "79117ceafc14a00fade5011e8cc778b6b5b46684e33bcefbecfe16566087c829",
+
+                    "time":
+                        "2fd6eb155b0546ef6975e623c7705ed39f2b61d70fdd9ac67aa5c8f3912c96b3",
+
+                    "usgs_qualifiers":
+                        "7fc72d193825c4b3cdf507e7f1598bfd914d1ccf43fbf5ce3ab83fb6144e9c86",
+
+                    "verified":
+                        "c91a0ed902e701d3801f0f30550afd17f7ccfc57424d6290df5a4696d546e1cd"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_BKS" : {
@@ -5169,9 +6732,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "4fc725605a8d2314725bf1af4465e5e2870c73facd4de9935a7f28993bc818cf",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "bb7aaa5ca1a29b9467721585be292490daf8add93cba839fa61eade08f6a18eb",
+
+                "rows"    : 114859,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "e3bca6b400333cd929488693a05408e0f5851ee18f481432b892fdbbe2c454b1",
+
+                    "coops_height_limit":
+                        "5d2e7033012123329ff2b213f9b070ed5e2130ac7dfacb78a577f675f9981a0d",
+
+                    "coops_outliers_or_inferred":
+                        "6ef598f7245fd65461c2c0afbd051044c8dcca1ca95b4a8fa7b7c53ff1dc81a7",
+
+                    "coops_rate_of_change":
+                        "0b014f8619606423c11c177ae3eb43a115b38b54354d5e1012ab0f7885730657",
+
+                    "failed":
+                        "52952e5df2e85e31ac28c55ad36be5060a5d15ece607ef92e130732a7885abbd",
+
+                    "gage_feet":
+                        "d6fa877e6a3b97d14ed620e9f11cb05f25e0985ef4751346ab0eebb2607374f7",
+
+                    "mllw_meters":
+                        "849ba375278afe7bc9f56ae6cc4b3c767cc1eb788edc32d83dda8fb608381f48",
+
+                    "navd88_meters":
+                        "05a73e374df3265ab8ec36337d678378264f59bcf65b2cd2a5915594db9aaff9",
+
+                    "sigma_meters":
+                        "49ae734cd2683345f50cb0753506c6c4cb8903f1b7a3570802529b5d7f0c3740",
+
+                    "stnd_meters":
+                        "b2eb5d306882cc5b280d8a258e5281d0e213fe10db63ab7cb265845aa296d774",
+
+                    "time":
+                        "4c370def39e9b871e82d42e3182f0c41143d7bbb739a2422c84f42bebbe1e1b8",
+
+                    "usgs_qualifiers":
+                        "db0920928c7cff048a0dabad3e18de13ad6a2b09723c5ae34006d297de057024",
+
+                    "verified":
+                        "714864338acaeb2f58099251661fed9a83c52420b20945963e2e07755bfc93e9"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_BRB" : {
@@ -5181,9 +6787,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "e090037e3c6813437bce0c143c232f51555fa08066ffe8ee6a8ff119affacb00",
-                "through" : "2026-11-13T03:45:00Z"
+                "digest":
+                    "6f3b19b48e3c9a821c9442e6ef23d360c2d4dc9829d742d4f4977844ac078825",
+
+                "rows"    : 24172,
+                "through" : "2026-11-13T03:45:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "c71fb9afafb27e9447a77ec9d4336745923f9ba93394fbd48f7547b73855ec08",
+
+                    "coops_height_limit":
+                        "3dca378077ddfc79c044b54f396d4121aae7516ec06543d5d553cc6798cf1a09",
+
+                    "coops_outliers_or_inferred":
+                        "74a66cc355d906fc6209eac508014955149ebcdc87e98a685db4d42d7a85911c",
+
+                    "coops_rate_of_change":
+                        "78dc7c07e68607b1241107f58ddbb1653ae60461be6ce2c36b84435175b98b2a",
+
+                    "failed":
+                        "2d3fc077e6ee32d8020e170e662088fb0f8af95ae6b94939020243cb43e389a9",
+
+                    "gage_feet":
+                        "8c598a44fc4f04dee3de91f11c012058019296db1ea88e3bef7eaa6de2241c6c",
+
+                    "mllw_meters":
+                        "5e9663a49799e29b200a1e2647c0ce5b8a5c08db4f4a6ee77e9d287b56234d8d",
+
+                    "navd88_meters":
+                        "129a1a169e3cf8f1ee733c161adbaa8990c51ad70f4b2c796f3002e82d2af00c",
+
+                    "sigma_meters":
+                        "6f04f4a3f8b5dbdde8065a823dbfc19c55a44da80efd68eedc0e3cc74a74fcbd",
+
+                    "stnd_meters":
+                        "2539161a8a84b4ec8d50f4208f3a4a2143de72f518c3c967f005f4637d33cf39",
+
+                    "time":
+                        "61f1d270b37ab6cbf6d2b968853befdf3b7e8a52fe1566edb06e1670d957c189",
+
+                    "usgs_qualifiers":
+                        "ede3165590adff7e9acc7fa10d282876eb2368e4239bef73de0461b0f805da08",
+
+                    "verified":
+                        "de2f079b2f506dc46abdd6c99c939a7e57499a9a502f8c7c70f53c5b760cb915"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_BWD" : {
@@ -5193,9 +6842,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "a40d2e3b2e78d4b1670b733ea3b7f126a466bbd1b31157cd2f23ed607a7bf2ab",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "cafc1764b41295a7c32a8efe55d2c628b05654a82e1ca8d832dd14717eed39cd",
+
+                "rows"    : 47871,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "90de717b69d9e904109d261a43433c68cfe8d345601974dc86ed952ddf528fcd",
+
+                    "coops_height_limit":
+                        "442bd3c10f580f522ca83f76f0e84b45c3560031a8538061cb7482ee84d9635e",
+
+                    "coops_outliers_or_inferred":
+                        "c2302c4005a3b46d57f06993eebb46356d7a768337c9da5cb1a5e30118f794b1",
+
+                    "coops_rate_of_change":
+                        "12ed7e9e562af4b8e8aaf186c2eb8557f7ef1faec0b02a3501c72bc1308f9353",
+
+                    "failed":
+                        "6a7764aa377d3d336e6148ad334c8082d4dd67713a38a01e94cccbe75c219183",
+
+                    "gage_feet":
+                        "145cc8c35a48c07f1cd69ba451a3a6d6fec1da3207ba32e0b1633dc0d54d9eaf",
+
+                    "mllw_meters":
+                        "710ca5643e0cb24eaeecde1b9a442262501ead92fe3efa196ab67ab8daf5193e",
+
+                    "navd88_meters":
+                        "5b9a703b281a1f8488b2094c2a0ccc9646be6217ba269a0c2f9e5735af689450",
+
+                    "sigma_meters":
+                        "ec265614e6d11cfb27d951a110fdbad03a1d863671eff4e4bef96860ddbe4b5e",
+
+                    "stnd_meters":
+                        "e805aac3fd1b1d155a76c4b01bc0db3a12f744d830e20e49508b8b85924cb4dd",
+
+                    "time":
+                        "bf24ac2f53545f3188790fb1a60cc22530dc61d80e5db0cad87f27b46b4b9e88",
+
+                    "usgs_qualifiers":
+                        "7a8b52d1f95afa245068029aa071e8fc50fd0533b0f088cd61ada605e8eb8a57",
+
+                    "verified":
+                        "fac9d2b889d670362749ee34a6872e235da208ec3d4de97db26469fa28879b03"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_FPP" : {
@@ -5205,9 +6897,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "270b99c3d27eeb3bfd9040d6d4a3925f5c4b1141168fb39d927564f8f26b25cb",
-                "through" : "2026-11-13T03:45:00Z"
+                "digest":
+                    "f74cafe309f19850a3e12870c41de372b93f3ffe54829bcc613925598eb2c021",
+
+                "rows"    : 23699,
+                "through" : "2026-11-13T03:45:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "6593a07016dd0a342977303a9ce5bd6329e1c60e0f60fa263151586bf74a8737",
+
+                    "coops_height_limit":
+                        "c6d11f2fccea5ba4699cab8ba58c39ba3920942214bb4d20ac8beb849144ba10",
+
+                    "coops_outliers_or_inferred":
+                        "2d692043487d4cff36c63cf95a22c50b531b816ed2e1f3c742422cac0ce31aca",
+
+                    "coops_rate_of_change":
+                        "f86c88eb2d3520700b252ad6ffb4e8a13d32470630d2ac8f122bfdf8ee6722e7",
+
+                    "failed":
+                        "04ff948a05633f9053f363dc74ca6035ff42e17fed933c2b784cd41d48e4fb1e",
+
+                    "gage_feet":
+                        "c863c39410154d8b5c46346e4689daec7a4500bffc2bfed92bef60664892a30b",
+
+                    "mllw_meters":
+                        "a9378408b87ed21eec6900da6949dbb8727577beab8f4632a6e38ca4ff309ee5",
+
+                    "navd88_meters":
+                        "87961f85ef2fcee027fa747bd07867f4b0d3c7b328ce90b4609a55a95094e723",
+
+                    "sigma_meters":
+                        "6af10e0126f3f21b2d8e8310c862c6a9a108c19b67c8ea8d1beb491c1eb8c136",
+
+                    "stnd_meters":
+                        "507de4febc5efa46554cdb5c8ce2fc3c1dc4b33fb802edda9f78a12c064ac259",
+
+                    "time":
+                        "c3028efb7dceb5b6dd9ba38b2f2789b3b7ca5ecdb9f10663c667898b4aa16466",
+
+                    "usgs_qualifiers":
+                        "955a0ae4dc330b080ce30bb98a1eef99e1cccaacd19d3114cc29cc59e508384b",
+
+                    "verified":
+                        "d5794d92aa58d4b9e70ee275bdded4872f4c4a7e8ef0498a6da65b3e202c68a2"
+                }
             }
         },
         "gauges/Greenstream_tide_ME_RKL" : {
@@ -5217,9 +6952,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "210013179c26e67293f552bf195b8063d8bc7ae11efc908673625284f8e7db60",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "e542a6a74138302fb9cc993c5a34cf24ac31ea9e0e37cc440b2dd74ed8397023",
+
+                "rows"    : 67142,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "e64bb3ac5e5ea2cbc434daa7e8888977e2e7939dff7bc0063e04a01ddc34474b",
+
+                    "coops_height_limit":
+                        "16cb61b93f6625dfb1144ea041223bd7d486a1bc732c3a7e2b47f90620d2531e",
+
+                    "coops_outliers_or_inferred":
+                        "270f75b9062dcaa32017dd978bef39640f2cc4b90e50ac1e29d322fcd8152269",
+
+                    "coops_rate_of_change":
+                        "c5d611b18161d76742d00755eceda10e50533d31ede7106f073e01982b681d23",
+
+                    "failed":
+                        "97e8fb06604d329ea3ed90521970379c993103a015122c4af1bc244fb676046f",
+
+                    "gage_feet":
+                        "5b40a89f9534bf0927df73ba952e7c191f833feff1cbc48bd9e01dbea21ded23",
+
+                    "mllw_meters":
+                        "4547cb046e63586c8ff30e53f0e58c8e6ac3651fb12e65867e92328673da0a4d",
+
+                    "navd88_meters":
+                        "8ef32386f5a5f70d901a608790252c93a7cc223064629c78f11adca4743f560f",
+
+                    "sigma_meters":
+                        "562ddb4415af4ff6208092d510540e404aa2fb31a3053c1a6f777f721e083341",
+
+                    "stnd_meters":
+                        "4fdcbd46c062e882be9df578f16dcec9b30e056f53f0c8f11e495b87e15453c0",
+
+                    "time":
+                        "4e4b8c56e20e485245a89b32e2b2c0571f90d04b9d906a1e7d5583d516a8a626",
+
+                    "usgs_qualifiers":
+                        "19e7e0973bc30159044dab9d6b3f449752e74eed8565a423f733bd45ae76d716",
+
+                    "verified":
+                        "fab7fd3f193d27b65bdf9d6e3ee8787912aa5f92ed1970bed5a4b2110b9a38d2"
+                }
             }
         },
         "gauges/Hohonu_tide_Bath_ME"     : {
@@ -5229,9 +7007,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "2b734c0ab84dc65def7cba76106bf07e800ce7c708153a4b60317277b656ccd3",
-                "through" : "2026-11-13T03:53:38Z"
+                "digest":
+                    "7973018a50881f1ffb908541c85dce8b6aa58baa29ada7129c9af4363a8af866",
+
+                "rows"    : 1501960,
+                "through" : "2026-11-13T03:53:38Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "437a97216d5c202e75dc1c60b7c0b93bb5f846dfd38afc36bb4d6bebfe3d9793",
+
+                    "coops_height_limit":
+                        "3e68229020f2df845cc5abb7ce289cd6cc26eef703dd0fa68bed53bd37858544",
+
+                    "coops_outliers_or_inferred":
+                        "c7f7d576e77f6e6bf4085754cab5e2590e9c67c8560f641fede0875599edbf27",
+
+                    "coops_rate_of_change":
+                        "1e52b1acddb38f794bf728bfcdf2d68db5c65f263e5093a3652876ca9ffca6a8",
+
+                    "failed":
+                        "206a59d412a96c6c83248d2082363e171eb48d3089aae04e6289cd8164ae50e9",
+
+                    "gage_feet":
+                        "185afd0b9f63a2fddb9f0fe38faf496cbf5909751c51fb671338fc67a0968a53",
+
+                    "mllw_meters":
+                        "93a52d6e2f324d3ccf04293f24df7386ab02912fffe4892f37f2ca1d59cce3e0",
+
+                    "navd88_meters":
+                        "bdf06b50a0d7f8c139a5ef5d03806fe6b68243eeaa014a1d02b0fb660313f7f6",
+
+                    "sigma_meters":
+                        "f2268a175caf66e8271d866debf03d5fd2256966796abbc5ccfb04c53f1cfbc8",
+
+                    "stnd_meters":
+                        "ec05260e9edacfa9fd485f5f8c9cbddfb8f2d30f0a55cc0393ddd081f307d3c8",
+
+                    "time":
+                        "53fa800ed2c4b436c7de8ba18561e7af6a495eb7f340d288a88984ecdd551c3d",
+
+                    "usgs_qualifiers":
+                        "1b14be76b3c7efae047372c45ecd8440b1c0eafc835fde524d32f209a6d9d10b",
+
+                    "verified":
+                        "ee9aeee537bdaee428b8e8b5c5375c603222a8db536a80df0e5938c668492325"
+                }
             }
         },
         "gauges/Hohonu_tide_Boothbay_Harbor_ME"         : {
@@ -5241,9 +7062,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "a3575b2f7813501212083dbf8522c74ab36fba3a82209fd4a58e742d7e30317c",
-                "through" : "2026-11-13T03:48:38Z"
+                "digest":
+                    "b6cc55e163e9c715e43a7824ff79128a214bfc017c6552b05b339c7fae563710",
+
+                "rows"    : 1475832,
+                "through" : "2026-11-13T03:48:38Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "65dbfc25e7415fb666ce4bfa056dc70e0c9417cac1ac770cb0814faae89dabbe",
+
+                    "coops_height_limit":
+                        "30bc9eb3343c01f0412d3a1ec40a8d47b3a165a09dcaaad54003f344140c8a97",
+
+                    "coops_outliers_or_inferred":
+                        "15ac2cf388b02fe999dfcbb551987a816c0d9a27e604d95f8874cc726408332d",
+
+                    "coops_rate_of_change":
+                        "b2ebe5610b7dddb7187d537e069336ae27f38e3d7940936694f3404051d0b7ed",
+
+                    "failed":
+                        "05fbcc8748a5568217baee9436e3c6d1e4de0265b72adb9501478ce9864b1ce4",
+
+                    "gage_feet":
+                        "e7671b79ed0b6199faa46b498a2275b6192d23a069ad64864a16cad5274b61b4",
+
+                    "mllw_meters":
+                        "fccea92eacd88b4acb739bb09f0bdc78642f1a8b9f56c01a9187005b23b9ce54",
+
+                    "navd88_meters":
+                        "125b4542457c45d5cf24efb64ad9c5aa6e4567b6c0e45d5d3a836b7e42b99b3f",
+
+                    "sigma_meters":
+                        "a896e79f5ee41a6a9136e56b62998b47f7abb13e41a824b3ac92ae2f819ab282",
+
+                    "stnd_meters":
+                        "774125fc0d836677e8fa9227e815f46c150f1bc35155e3d785ddd79057685e56",
+
+                    "time":
+                        "fa34cd7c003a02e9c12a6a87ef992e0c961da4cf96f3915451a1c149e1385c58",
+
+                    "usgs_qualifiers":
+                        "11f04e6c070a689c85d2b02c9ca74166ec910761d1915e33609034aba67aea04",
+
+                    "verified":
+                        "0023ff05361b3459bc6f553062348b55c2965461517598f125b44b31f4d8dd43"
+                }
             }
         },
         "gauges/Hohonu_tide_Cape_Neddick_River_York_ME" : {
@@ -5253,9 +7117,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "a9644c996506cb51ab68e1735deae549cc4b26cfe6e1196b271575c04bf2234c",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "d9028ea13ae06c3818bfd0111d357422a97a5dfd3bf20f3963dbc41a9c0eff97",
+
+                "rows"    : 1263855,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "4f8eba7e6dd83082ce2ea24863c362284b4f437d810acc1f48467d516537593d",
+
+                    "coops_height_limit":
+                        "ad79a3ffbc2cdb630f6a31a09ebc92316430cee3f07d58cc37b8d84f0647c0a9",
+
+                    "coops_outliers_or_inferred":
+                        "39d9c7fb53970fe9a678c6a4160d4e6e806b9fa32bd4b00de31f33511abeb483",
+
+                    "coops_rate_of_change":
+                        "0caedb662953e5660be841e31f57dea1bcdf8d0b4a7cb5cf01ebf36044085c01",
+
+                    "failed":
+                        "4cf1bc85d39ce9cd3bbd9bf6769079048379043894413a9f388de83cdb113323",
+
+                    "gage_feet":
+                        "e4f4073c0c69c59ccdf84f126006fbb1dfb0a78e0f009f614f8846fa941cd409",
+
+                    "mllw_meters":
+                        "42813bd206224ba35203148989f06f000cb5a6fbdf83d999ba365104d0c4abef",
+
+                    "navd88_meters":
+                        "7c292211dcdb153df5efae5b7aefdc4b283b19437fce38d9c9737bbde1d5aea9",
+
+                    "sigma_meters":
+                        "483e756bb1b1b155e5eba6b38777b474f566e486874c21274746b515fa0dcf27",
+
+                    "stnd_meters":
+                        "91c319c9ca13b9ccde4ec9fb4fa6057cc5e96f85a283f3699726d48a36994bc7",
+
+                    "time":
+                        "18ace6325e6608c39a88fc5ca2b414314be609f6fdd48a596dbac6ef8d255acf",
+
+                    "usgs_qualifiers":
+                        "888a57c9a5f82b80fb9d6a17f54f5a69cdecfbdb7b8f44308d13ab09e6edf743",
+
+                    "verified":
+                        "00d0ab9e058eb9f1e8f557fa41c44a8b264686b6f11bda935832f686bf5b0778"
+                }
             }
         },
         "gauges/Hohonu_tide_Chebague_Island_ME"         : {
@@ -5265,9 +7172,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "ce0e4444fe6aa69eb25aab5fbe7f814ba6d1b3a811c55de3739a1c1d0ea81754",
-                "through" : "2026-11-13T03:54:30Z"
+                "digest":
+                    "9cc96c49fd411367e503f9f8e68f063fdecac9bc1131ba7bd1e6007ca8500075",
+
+                "rows"    : 959640,
+                "through" : "2026-11-13T03:54:30Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "ed9f381ca122f477a5d7c81d9214efad129580c15048b599a8338428456e2189",
+
+                    "coops_height_limit":
+                        "48855146f8073b9b326d2d46aab9c80db93cc400eaf49e45cac0892433cb5869",
+
+                    "coops_outliers_or_inferred":
+                        "49d128db1ec4dd5fdcf0321468295e3906563f181025a68888d7f4dbb90779ce",
+
+                    "coops_rate_of_change":
+                        "b38070f4d75b24b3ec8c35e2abbde888ec28bbf6d1c428864cc5d4aa0ac92dc9",
+
+                    "failed":
+                        "551b36c9c55815cfafb699db4afa4d02c99941bda7a4b8365c8d83d23c49a9d5",
+
+                    "gage_feet":
+                        "78c23d9bfd991aa57af335b925a4ff18f73d7b3594ea97c2e329d254b3f05cf9",
+
+                    "mllw_meters":
+                        "1e0b525a3e97af0d40ee5e1cd19d3eb8650dc50351b561fc9a27110a3ed0f5ee",
+
+                    "navd88_meters":
+                        "57e49839f1c167cc65e05767184f053c76afd9e65297218c3e413ada38d33ae3",
+
+                    "sigma_meters":
+                        "bfc991d58397ed08a28f030e0bab2ee8354fa095869306bf2d31918c284b532e",
+
+                    "stnd_meters":
+                        "259795d050caa6df22add74319cef6ae1f5d22db0a224b3ab018b7faa49d81bf",
+
+                    "time":
+                        "f3a7fe92fb9f119b2b9f6bc70182d65f3d2b1ceecf780d3a2816a987ca3c4f02",
+
+                    "usgs_qualifiers":
+                        "0a9f91e115da0dbad9a838fe3d4d86cdf0b78ea6948502b786f23615129930e6",
+
+                    "verified":
+                        "e1aae79bddc9e778c75b5cc7e96fe2ba5e75d0ba8095d2f13ae330c090db83a1"
+                }
             }
         },
         "gauges/Hohonu_tide_East_Boothbay_ME"           : {
@@ -5277,9 +7227,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "28d1e2f69244a45c41d83a4923c088c6cb479324cdf447f61c1c26c8a962ac91",
-                "through" : "2026-11-13T03:52:53Z"
+                "digest":
+                    "0ed54c0967cab95531168acc5dac22750e49a9a00b03e061452261e3610753c3",
+
+                "rows"    : 1102139,
+                "through" : "2026-11-13T03:52:53Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "df2e2aa9b011fa98467cd1fb50324de23e4175b23331b68409e77c2a80fd656d",
+
+                    "coops_height_limit":
+                        "8f1c579c765c24063e5ee2d3181dfa4145a6906d5e0bf90636bb22d41778e2bf",
+
+                    "coops_outliers_or_inferred":
+                        "49e4457160e433f68b17bf5035e084692b579cb6a289224ace96642c23a1c96e",
+
+                    "coops_rate_of_change":
+                        "aed99817de3c3ff441abec0a4f1c56c1613421392065c34daf533d44bbf4964d",
+
+                    "failed":
+                        "fe9d0ff3604d637072cf39f347a27a0260b8b40f297e27d112f42723a5ed72d3",
+
+                    "gage_feet":
+                        "6ed90f035eb940365e559057d0b71f6d277cf437452d5085d2a188f07f87ea85",
+
+                    "mllw_meters":
+                        "2cf43083250361c242c9cd4a399f4dce0812f7c9df7b419f946f437c7efd1de7",
+
+                    "navd88_meters":
+                        "a09839a499d32ffe90f8667a9d3473f2cc58bc18efc2c6b73b06c066fb8eb5a4",
+
+                    "sigma_meters":
+                        "194d6c3b59dfa8d0260f3b28bd2329ed583ee138709b9d14cd40c4227d5241c8",
+
+                    "stnd_meters":
+                        "e1d1960a4b942be19fc404ac9c5c394ae8f4dcec231e7199496421bd02dee4a9",
+
+                    "time":
+                        "24a724915cd5e9165139b0f66f8678185be12fcc012aeccb651ee22351781064",
+
+                    "usgs_qualifiers":
+                        "0dd3d82bb766d8859107fae5ee35086c6520cf1591fa3ada29b4991346258b15",
+
+                    "verified":
+                        "4e797d6ee346fe01e22336c0a9f8b2ea2f10da20656882ddae33bc6d0e1b7c42"
+                }
             }
         },
         "gauges/Hohonu_tide_Fore_River_Portland_ME"     : {
@@ -5289,9 +7282,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "fa368543131360f3d545cc24a0240f8e1a37b0deeb411f8b7136eafdc548b4e3",
-                "through" : "2026-11-13T03:46:04Z"
+                "digest":
+                    "1a8f0cf2038061217f77e0a388a59cd27e2b606664a42cc13286d7ebfa89f88a",
+
+                "rows"    : 1415694,
+                "through" : "2026-11-13T03:46:04Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "2321626e67d465d90c0511c1eeef407274697dd28cce9bb84ee241a76ecb7ef6",
+
+                    "coops_height_limit":
+                        "7096c51baf00842ca6b46f5de3e8f487f615232d6aa88683bf8b52a48cfdfa17",
+
+                    "coops_outliers_or_inferred":
+                        "2ecc364a6a296ca9e3bb6c87ad55013c2289ac63a50587f3fde6fd61932f6a43",
+
+                    "coops_rate_of_change":
+                        "dfaac0e32bf837e4466078d802bb5de422c0ac82298666001f19ad1bec836cf5",
+
+                    "failed":
+                        "8e7fa43dc4c7f214848c0a6eb36f65c919005eb559bed64b6d2b386ddc5e1f11",
+
+                    "gage_feet":
+                        "776ba488280554bb941af1a562e968afefc2ae2902474f7bae6fa969a726a42c",
+
+                    "mllw_meters":
+                        "6bd91a78488df4a3adf898d669db6e69d88449687f444a44e8b7c4e8f2df3462",
+
+                    "navd88_meters":
+                        "62cc23b6fee9c86f7f8ea7ea307b4a853c8a30631802f5d6be2c2f2c5a550f49",
+
+                    "sigma_meters":
+                        "dc14f460ecbd4bc78fcc9ee78d4fb290ea2578e0ee9de4e2c89c69cbdf00fb70",
+
+                    "stnd_meters":
+                        "63af924f0fad3b7662068f31d3b1356d279a2c51f08ac84bd9261cacf483b01b",
+
+                    "time":
+                        "cd620c16532adf24aae78e0539671ab1ece4ef739ac4d98486d1b48dbcc60373",
+
+                    "usgs_qualifiers":
+                        "52df2a873d10b459717d1690fbac65921ae3316be197526c92343045bf13c056",
+
+                    "verified":
+                        "7ed7f8f8a8fbaf3dc3154a6c21e21cf5fb6a4d58dc53ed9270a2d86a86c6543a"
+                }
             }
         },
         "gauges/Hohonu_tide_GMRI_Pier_Portland_ME"      : {
@@ -5301,9 +7337,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "c4d9f98d0102ce63d57f4ccfd3f084a2fc0683205a932320491dd3b5db837b7f",
-                "through" : "2026-02-27T18:43:17Z"
+                "digest":
+                    "53aa05e087c50f0e0fa4be4edb98113064f6ad5801be6c740623e9906da50bea",
+
+                "rows"    : 337985,
+                "through" : "2026-02-27T18:43:17Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "72a2e36ca551bb8fa2294ef65e398fc63db5a3cceb7f27f304b0c403f980692b",
+
+                    "coops_height_limit":
+                        "0971bac59d0a995eee5524c30486b70ead1228fbaec7e566ddda5bb0513a8805",
+
+                    "coops_outliers_or_inferred":
+                        "8ddadb085b2435e934c7fec5c69286d152051d85e44afc7f2dd368b3d8cc5601",
+
+                    "coops_rate_of_change":
+                        "d3b57c5054822fd57c7ef20434f5cc5ec85438d1958d02f3bc2f746b0cc6f9d3",
+
+                    "failed":
+                        "fc07a53508255a89ece3a32c5f12c034a046dff50bf66e84062730c9bb705123",
+
+                    "gage_feet":
+                        "64b80bb4db8f8c791a29c29c212a553854cb185142390e50a10110019609c485",
+
+                    "mllw_meters":
+                        "8b6f1117da1daadd5350ad48f0d5adc01430f0f287f5c4a8127684083f836290",
+
+                    "navd88_meters":
+                        "06f4950cf64534a9e38eee4f13186d849851315893917ab24b118a177a312331",
+
+                    "sigma_meters":
+                        "a31a5812a4c9362283206b088ad9258627d3748dc00cd449dc9c2430e131830e",
+
+                    "stnd_meters":
+                        "c5fccfadf013ea390e40fde82f7eeb00199b3b02fb7523995223d3e90394fa2a",
+
+                    "time":
+                        "0df470b78965865f7d87acde363426133d78eb51d48d3c0091d58ef66bbbcfc3",
+
+                    "usgs_qualifiers":
+                        "a328f8a30c9121ef2ff654dfea2da61c38f088a6d05a6c50f50474d35c20973e",
+
+                    "verified":
+                        "bf5e1eedff335bd9b96acc171b149bc59385032361dca78dcd334da08dc30a8f"
+                }
             }
         },
         "gauges/Hohonu_tide_Jordans_Pier_ME"            : {
@@ -5313,9 +7392,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "e4b3f79178b657184d5d4752946af75b8754b641c951717a4bc93ef27f5dcd2a",
-                "through" : "2026-11-13T03:46:23Z"
+                "digest":
+                    "22b124e273b045dada37e81d18217362e87d7a9eb0e745aa5c23ac7bf48a6286",
+
+                "rows"    : 1307662,
+                "through" : "2026-11-13T03:46:23Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "aa96be13f4ffce1a4c8f468bedf60409ff32167b0ea7f776089e05bf7622fe18",
+
+                    "coops_height_limit":
+                        "80f663510a35c8fb456c9df2a7c580fdc9025aabc9ddd5ea134774ab173f3a84",
+
+                    "coops_outliers_or_inferred":
+                        "3407fbefcf5163c3b6bc34f9a2cd3c4ac0be1fd71673ad476e056e9632eb2d06",
+
+                    "coops_rate_of_change":
+                        "1c9cdee06c9762fc37a2ea5c2cba9031415898ee7a0d805ea2c591a5c708d2cf",
+
+                    "failed":
+                        "c9dce0da39b04aee6202b40ca397af886ce8911b1c552368b4c13fb8d77c7a0c",
+
+                    "gage_feet":
+                        "5bf227ed1311404773ee403efc348b8d6d8b16aa6eec7049cd7d76a8e11ec89d",
+
+                    "mllw_meters":
+                        "9e6ffe59d0da7c8cdf09f9b54a0fdd1e2958939e922381da03914d0c113dd0eb",
+
+                    "navd88_meters":
+                        "c964adb4ff64436c3d4c60ded10f06a691e1114638d5ca32190125a15c3b55b8",
+
+                    "sigma_meters":
+                        "12971af77d3ee27ef2413060e6faf8329247e36638442cd9ae187673bbf81621",
+
+                    "stnd_meters":
+                        "81e798bd8f3a3a941e503bf2cce17ee786f822c49e3ffad10132b745a7a504c5",
+
+                    "time":
+                        "b0b5f2cfd7b0028a3360c8d40a8fd4cca82b579909afec85f67ceabf1b4b605c",
+
+                    "usgs_qualifiers":
+                        "5dff2cc065a2d9c0642500b9df5984a9ceb08792e8cf10143921f28bb3e49673",
+
+                    "verified":
+                        "a3bae92fb455cca4cb7e973af54b9337e96fd84736c364a3c5e43e05b45a8141"
+                }
             }
         },
         "gauges/Hohonu_tide_Kennebunkport_ME_KBT"       : {
@@ -5325,9 +7447,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "1666ce1dbf44aca150f7194f9ab5f5104ec7e2ac59fd8536fcfaa82615e26e08",
-                "through" : "2026-11-13T03:47:11Z"
+                "digest":
+                    "af5cffd2087133af7272b8be967239ab5cc5a9a9dcb13e6d473828a8802c2fec",
+
+                "rows"    : 1406515,
+                "through" : "2026-11-13T03:47:11Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "677de57eabe893796901ac6adbf18d4ddfe647701c3574fb4d83a92d74636a59",
+
+                    "coops_height_limit":
+                        "daa6580f31f4398e1b8d17b10cf053dfca536e71dd36834f23e0e524a95d36c2",
+
+                    "coops_outliers_or_inferred":
+                        "53ee162b0fba4e3160253651981d5c8a88d0ea72352d689216419fad4c9ceb6f",
+
+                    "coops_rate_of_change":
+                        "e76a12ec8011cd0aa02bd2c29cbfb44f3f6884a58831a94047a97289d8df79d9",
+
+                    "failed":
+                        "907c04c2d2ce1ca830a602d2fa4e03727035d7e19b2e11843fe9d41c8b3150bb",
+
+                    "gage_feet":
+                        "07fd512823b39e57c4e9c7d1532c8074c38a076e662be81e092cef59c52268ce",
+
+                    "mllw_meters":
+                        "9c3011e03dcc78bb879ca7dac12352e8b52e80c70b1b0ed4dfdaa2b772e09a32",
+
+                    "navd88_meters":
+                        "5f0dff01d087d2bd5d59c64bccae2862f975c7ad90d3ec33b49e9459faa3a816",
+
+                    "sigma_meters":
+                        "0c806f75fea5d894be2b13b3a83b560f36858f07b8b357106f153fe7be7f5ac5",
+
+                    "stnd_meters":
+                        "61d8f5f0462cb9ae3eb68d6431f2c4c07792f5fb1efb882cec39eaaf3ef48e33",
+
+                    "time":
+                        "a559a4da64fdcac5360fe61ec1ba8e18227e5ec7cc11a9f5f9043834d82cbc76",
+
+                    "usgs_qualifiers":
+                        "81767f226314a0955c50281bc5617190931fae0e55908998e0de55e86d6c8637",
+
+                    "verified":
+                        "18398bc07c26667035f0f9cdfaf093cba2f9cc6906fc7456c93bed1f257ee97b"
+                }
             }
         },
         "gauges/Hohonu_tide_ME_JON"               : {
@@ -5337,9 +7502,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "0e243fc49d5e209eba71a363589518e6d4caab809ead0ee8aab824a87b99f2ee",
-                "through" : "2026-11-13T03:53:34Z"
+                "digest":
+                    "701eee5c6d3381b332408d6bc2530ad757ca23d38e517f1eeb2c0da959ad32e7",
+
+                "rows"    : 478275,
+                "through" : "2026-11-13T03:53:34Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "6522af9dd132928c3b00cff38b224a917150785d3e3641c08b88a57c3ea0b950",
+
+                    "coops_height_limit":
+                        "808eac8c66d00e7a7263137ff42e838d1c3b7547dea244d3fe956eb4b6ede337",
+
+                    "coops_outliers_or_inferred":
+                        "a2427b3cae37a751880564dc0f59e2911783b4cc7db107a4e5d8ad736bc80ae6",
+
+                    "coops_rate_of_change":
+                        "9f23ec18c38ab7ae6c2d77a6e1283d0a1fa501f304feb89f331cc7d95f6a06a8",
+
+                    "failed":
+                        "4290b677c5745bc0b9569989ff9bc8dc831281c4d7f591cfeaf2ca34c9758c72",
+
+                    "gage_feet":
+                        "53f8ccf7b84c91e309c750ca1c46faeee4d36f4052c978577ec11e4811af1c3c",
+
+                    "mllw_meters":
+                        "0f7b365ee5d56e20e5b6c07b76e6c542d2703967ae33382d58c7456d3c21db20",
+
+                    "navd88_meters":
+                        "3d55c84c9299987d7de5208196c37a4db7f10c6220e413bfcbe9ed48cfeb42dc",
+
+                    "sigma_meters":
+                        "f9c89c383768ffa8b9073fbe6a9a88886134a66d5aac68646c6cc682b6447053",
+
+                    "stnd_meters":
+                        "d6c67d24e86a0f4a834ed5b8cfadf4ebd9e1c9882db4daae9a75a6992befc640",
+
+                    "time":
+                        "68cba0b5274fe026d396a4b09b46037960bde3da4615a54f33bdb92b35ce17c2",
+
+                    "usgs_qualifiers":
+                        "1cd17e5f5639ea0fcab16ec8a24b5736284ed178d418e2cd80d7eb677accf096",
+
+                    "verified":
+                        "a70e5f6b98a09976b6355787e0d53a6900a7db8c86c0b0d598e790c982608123"
+                }
             }
         },
         "gauges/Hohonu_tide_Machias_radar"        : {
@@ -5349,9 +7557,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "7546e52ba6d4c97fd2a54d0e8da731b762a30a422869497b26a7ff9cb830eaea",
-                "through" : "2026-11-13T03:54:18Z"
+                "digest":
+                    "5dd4619a08d6c2263d9efa125eb8becd7b6b756293622cce6491b486e2ae1f44",
+
+                "rows"    : 1667676,
+                "through" : "2026-11-13T03:54:18Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "0e92bb8f612a8db3dd380a13fa69ee9336af19d558f38daab3a265ec381529c8",
+
+                    "coops_height_limit":
+                        "e2e5ab40bc13864241499862a6c96562a6cf2a2ef8bbb9ead687873c0a508a9e",
+
+                    "coops_outliers_or_inferred":
+                        "505a8aaf69571fe459c6db60e4f8817303ea35a55bbdaa549bf2026db055bb6f",
+
+                    "coops_rate_of_change":
+                        "38fea594e4fa237c65c1c64b334d8c949d59688faa59bd436272841590de978f",
+
+                    "failed":
+                        "0feeaf3c38004b358c87a5946185310d70c157f17ad999d256a7e0d563c53861",
+
+                    "gage_feet":
+                        "85059f6c606e3f6b61158fd3aca9dda23ef4d64e187448af5a054d8747cb9db0",
+
+                    "mllw_meters":
+                        "9ea50f2f77504a84c99cb922611a33cd51776ba9d0b9ef9869bda69dd2c6207a",
+
+                    "navd88_meters":
+                        "d09bff055870c691bb8ea2c791b577ad994e28b9c198c84a0231f2e3b8489edd",
+
+                    "sigma_meters":
+                        "0ef9c055fa10185f18d42ebaa23b96c50dda60abdd888d965f960f2b2f54d504",
+
+                    "stnd_meters":
+                        "b4066f707c8ce15cfd2cd5e329933c993ec8b26436227cdfda03dfab32a1d40c",
+
+                    "time":
+                        "2a21c9cc7d7c3013387a61a1f278104f56aec0e977789f888c4d36e66a98fb26",
+
+                    "usgs_qualifiers":
+                        "616a8a3dbade5f72349ecd1a4cb4326a8a72947651c200246ef6e62af5356039",
+
+                    "verified":
+                        "0afd6ba654414b94ea37a9660a258afde6a29a9afe8633a3de9162404e0e6200"
+                }
             }
         },
         "gauges/Hohonu_tide_Machias_ultrasonic"   : {
@@ -5361,9 +7612,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "43da9e03bf87f39fb19d7cf4726bdf720a1e04b0912bee8d0a1ecdcecffe6108",
-                "through" : "2026-11-13T03:40:26Z"
+                "digest":
+                    "a079d526095402e9b2d58eb96c8387b7a380eba7cfd9a81158d23dbadcc82f83",
+
+                "rows"    : 3114531,
+                "through" : "2026-11-13T03:40:26Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "4418ab972b754b1fac9f4c9e569343b90c3ceb7c755dd84ac9b78dcb6054c393",
+
+                    "coops_height_limit":
+                        "a4adc9a93e2de1bfb1d0f32af198a3cfb39443b3fe1314ae258ca3d362b67172",
+
+                    "coops_outliers_or_inferred":
+                        "42e29d9969f6ecfdf3ad97b61a930b206532e8cbf07bab17d0d3db14e59ecc9c",
+
+                    "coops_rate_of_change":
+                        "c07cc15ceee0a21db7d61766777e35bfbdac2833c71b644f947d11f9cc85f55e",
+
+                    "failed":
+                        "7d4c4b14921ec178a27282650742066371c94b37582c85935ce4ce0324ea2f75",
+
+                    "gage_feet":
+                        "fa5b6d39356a727ef7b95c742a057a666c418f5f6008b5b63514a397141a1c1c",
+
+                    "mllw_meters":
+                        "e0a029e49b0c4a71173f979bbaa84272eb83aa0278ab4e6f1045f2ff4bdaca3b",
+
+                    "navd88_meters":
+                        "5b0f97b20fe39760594d4bca3af2029e2318aa35b6031da3e50adbae467ce03b",
+
+                    "sigma_meters":
+                        "bb9e45fc1100ec733067d9b03df579dca196543402475091935aa7278e48dfcf",
+
+                    "stnd_meters":
+                        "d1e822c382b90750f0b9938ca0ba4e3cb85bcd7e7475165eaf07a543b46df826",
+
+                    "time":
+                        "5b707227fc44f90beea47a59fb05e6e2b2dac0abfaa194e06e3de6dbe85ea2a8",
+
+                    "usgs_qualifiers":
+                        "c99cb7db7303121135eb09c5d711218f501021b00ffbc26df1e5cca07fde2034",
+
+                    "verified":
+                        "0573af406cb47e88b8bc95de72a7c15d3f4ff4d069e52ab62c7889330ee42a13"
+                }
             }
         },
         "gauges/Hohonu_tide_Port_Clyde_ME"        : {
@@ -5373,9 +7667,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "7b7b07052e223a9a1de34f2bb0c2d08aa0b8b9a138f0d6d36419889f90704435",
-                "through" : "2026-10-26T21:31:38Z"
+                "digest":
+                    "5f20bf6c3a208573390c59e52697881e03d942f755c5e15cc1ef2b40f7975d94",
+
+                "rows"    : 1365828,
+                "through" : "2026-10-26T21:31:38Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "50cd7f6962aa40772ae98bba9b5ff804fecb2188b22fa4cd3f21c2b06816d8c8",
+
+                    "coops_height_limit":
+                        "4a52cff50159b8ad28d94f16fb0bb9c0f5c6c59350caf29e33cfcb9b3d2c7d38",
+
+                    "coops_outliers_or_inferred":
+                        "b31b3989b854b1bfc7d313a3b1cb626544078e133f76902e513518a5061c3bd9",
+
+                    "coops_rate_of_change":
+                        "51277d0f95fc87528bf74dd8e55f5bb1dcabdf9431b4b102c0563f9b0032b429",
+
+                    "failed":
+                        "d96caa13919ac15f88ce9731ec8a8fa6abb317ee071848d97237bd12b41b939b",
+
+                    "gage_feet":
+                        "a27b7bf2441bd5c7478fe0f69f17ff1c0af338edc9f1c2fed1b6efc98eda7e66",
+
+                    "mllw_meters":
+                        "3d85d1108ec516b88a133e9cae709e1ccf9b104b5220a389a47f50b739e46480",
+
+                    "navd88_meters":
+                        "77810189e8f6ce9a0a52606412cf8c4ade9835c8ad77ae4b71f045581a7655d4",
+
+                    "sigma_meters":
+                        "f4c218e34de215bb895aff760068bc2d75d90eb201aa858d8464fd11f83d652b",
+
+                    "stnd_meters":
+                        "8d8c0c14f801772055870028d1d390d737d56e90e31390827652d3657d79516c",
+
+                    "time":
+                        "2600e35679c4c1422d5bc334182d1aa656ada8825d0229b90bbe726c11053f4d",
+
+                    "usgs_qualifiers":
+                        "78115d7991f0087ae39c75c52dc6026028493c35358aa86dd58edaa71925f025",
+
+                    "verified":
+                        "24cd9f1e177bf58d759e7750b24de2f1ee1d7e61bde9c931d5ad4a497868e410"
+                }
             }
         },
         "gauges/Hohonu_tide_Scarborough_ME"       : {
@@ -5385,9 +7722,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "acc3a69b140169e5dca5d1b763ce23228290c8edb006bfffedbba8a9afdbbdb7",
-                "through" : "2026-11-13T03:48:53Z"
+                "digest":
+                    "515b3883719b6b297c81b5bce3cf36a8114fca1031cd9dee9167f59ef6dbc7b2",
+
+                "rows"    : 1368104,
+                "through" : "2026-11-13T03:48:53Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "ec72e405713ec1038fdcd30c681134bbc647a60f484b52289fba901081b54615",
+
+                    "coops_height_limit":
+                        "820dec1dcaed7b1ccd768db2185713da89c8218382d6e332434392a5e214e829",
+
+                    "coops_outliers_or_inferred":
+                        "aa7c9177f5af98efd89875549aef102a97eb51a0429644b253876e938425ba37",
+
+                    "coops_rate_of_change":
+                        "825588fceb12d956ecd2488e25a646238f49059905d7b4ce598e2ed73cebcbff",
+
+                    "failed":
+                        "109f63968d8ff243061733f4716152df03d74b03e9b2c3130f42a9b173c5cfcb",
+
+                    "gage_feet":
+                        "aea98fc46bf407428853f02b11ad6cf2b21118f48ad69336304634a50f8c5693",
+
+                    "mllw_meters":
+                        "c7440c42c5e7ae285768714a651541f2a94b6e0d87a240bd4cbb0d0012a64d24",
+
+                    "navd88_meters":
+                        "1413afce36358926db2440a3470596825cfa856e9b2d16b274c279393941984b",
+
+                    "sigma_meters":
+                        "2ae364fdd74d6521f1f91cbc5185d958f432ede0b8cc6dbbe30a1a62d6b78caf",
+
+                    "stnd_meters":
+                        "988bee7e0fa18fe359382ebf93e9e01e1440962b569a74942f2823ee75a27588",
+
+                    "time":
+                        "f432802efe2d6c4707c6f06d8e4717e908a2d57a4578675edc6ec598c24acd9f",
+
+                    "usgs_qualifiers":
+                        "7065826fbbbbffe02839eac229e6a3217493858fff5109e6270e48ed73bb70df",
+
+                    "verified":
+                        "c681d5c4a33d0b7a50dd4e2c82da2efc6f16dd5c70ac8284ecd4cda69c76f283"
+                }
             }
         },
         "gauges/Hohonu_tide_Stonington_Harbor_ME" : {
@@ -5397,9 +7777,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "3ee844107a2ef26cc2b9c87c7291bdf96506315418986539c425eff8d6d9148f",
-                "through" : "2026-11-13T03:47:19Z"
+                "digest":
+                    "b6b6c8331e42ee16af6382e75d380c73444104819cf5f652bb3f7b5a70e10c66",
+
+                "rows"    : 1338621,
+                "through" : "2026-11-13T03:47:19Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "3f550e4278cbb7293edbb06b24ae4e83a7a24e9e5bfc16860448605d213e7a4d",
+
+                    "coops_height_limit":
+                        "fc3e2ee9b3376e04c5b93a012a957c20e60155fca79cbbd064a173d78346ea0b",
+
+                    "coops_outliers_or_inferred":
+                        "584ab2b68c488f2aac3fa3b1edc0fd9b8100f5730d48fe4883077e668e73ca3e",
+
+                    "coops_rate_of_change":
+                        "25d9468226396a7fa7467ac9a96cc9dfc5b887d1baf4f42145a0bf31b95e73be",
+
+                    "failed":
+                        "682bb9123888e10a18f161dff8697aaaf5653874d42a1fa882e0688da8d80a6e",
+
+                    "gage_feet":
+                        "5f167e64acd2348a310380c3c6597a8daa8f77bb50ed1fc00b9d156fb04704ed",
+
+                    "mllw_meters":
+                        "ed042567a65c9f112349e75dc5b163965cb71b6abc94a0eda9d19e35043542e8",
+
+                    "navd88_meters":
+                        "dd9c2af4ad0f75199b805f63d821291041137a74293e80c0da03f1c06b53e654",
+
+                    "sigma_meters":
+                        "b8c68ebcea827291896754b360ce523005566c40c6f5b4f4f5652709f62fdbbc",
+
+                    "stnd_meters":
+                        "9873e96f31f67c20a65c35f97d0bbf43facec0044c21f0d544999a1aff74f290",
+
+                    "time":
+                        "805f3f97223ddfa8aeabc0f5427faaf2242a02b5e804913da269ce504129b569",
+
+                    "usgs_qualifiers":
+                        "3cab129ba3048fde5d71eb4b16783d7b66279673601dbb0e162d60fb26abb81a",
+
+                    "verified":
+                        "314ef0f8772e7558f6eaac26067de3493cda97b47709219ffde9935ec334d066"
+                }
             }
         },
         "gauges/NWLON_8410140"          : {
@@ -5409,9 +7832,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "d407ddf42f24a766542d7ab0993918cae6357b8ad97df3894c037af03e67db50",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "ec035d8f7ca71e14eb8b18fd5fa7a74b9e6634461aae235d8c40691bc8cc0f8e",
+
+                "rows"    : 2682981,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "08aa916c9bc700ae4663a14ac4db0bd78675036894ec34fc1c0e7133bb1596b4",
+
+                    "coops_height_limit":
+                        "3b9c0f619a602360baf99c5f0ff94be1eaeda5ad6937a4f7ff323cf733daf4aa",
+
+                    "coops_outliers_or_inferred":
+                        "9b7e8210df29d2b9652b5cc3dd3cb805831d2485a041484834187436ecd1b96d",
+
+                    "coops_rate_of_change":
+                        "9be4e6ac7e816afacd63ffc49832953ed6ca03a1f0063469a9fdbc09a49b55d9",
+
+                    "gage_feet":
+                        "3a6b94caec24f1835903707ad7d4868e56f91cdd57eadfc6f4efbc52048fb9ae",
+
+                    "mllw_meters":
+                        "8d85317a3d3fb5a78d3793ddf35f2a0b76a9ab072faf823e2f75b67f83927d35",
+
+                    "navd88_meters":
+                        "3017f599b18334bd7531a6fc223ed602c25bd48a6bfb63e745eec55a921bb944",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "6e1af46cc0023fb8b2f7e72881979be4e445518f24c721d39d86305f6712992a",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "2a0be8b9771e6b18d87ba1dd810a9bb7eb3ce6cfe705c87bc50e9f87d4f38db8",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "af7ab055328d3f7b6b762b860c8fc62e398472847a2f08d6ffa11b67a3abe021",
+
+                    "navd88_meters_qartod_spike_test":
+                        "89564c09c2a7c9f1522a56bfffa6384f32263c6b0ef7a562e5e3cd5238af6838",
+
+                    "qartod_qc_rollup":
+                        "db3e62a2e713a4c261ee6deaaed3af7a175c3ef37fb3ab07c24911083ce8c28b",
+
+                    "sigma_meters":
+                        "3926e205df7b1df2d0cfd5a434fd714c877b3fa0bea3979d9cea3f649dcd5453",
+
+                    "stnd_meters":
+                        "9a4b4e746d54a549065de5b03293078982c7e25b8896b61deceb5613c682d8b0",
+
+                    "time":
+                        "089d04af50220c1aa01290bc7088570cdb83049e62fcc066b11d24fb1390ef8f",
+
+                    "usgs_qualifiers":
+                        "681f9d6a202e61bfe3772e08ee6889091c74be7473b98350fa10f35bb7d11d52",
+
+                    "verified":
+                        "94088d5190a6b85ff190433e2224a0cc5d1efc8ebebba6a3982a92360cb92c73"
+                }
             }
         },
         "gauges/NWLON_8411060"          : {
@@ -5421,9 +7899,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "b112dfdf509fdca1a135db598d0f3b0dff8c294f7d1cb3a7fbd3aa3326793953",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "66ee28ca4b75e2befc5bb137c824b84eee5e2f7e1b6f1d33edded1af37c64a52",
+
+                "rows"    : 1399555,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "aa29e7ab94ce99e034439daf638617568534e4060033caa8e00d259127bf46c1",
+
+                    "coops_height_limit":
+                        "d42750ef90a14c4acedb2d21a3fb3d51d89dde5fd678a5fe5265f4cc190c737f",
+
+                    "coops_outliers_or_inferred":
+                        "baae7607e40d56ce51b41173c82d1db77d6927eb9ab994f7b243fa16c7f97493",
+
+                    "coops_rate_of_change":
+                        "5a140620f2430fda5f83cecf4189ad45d3ac350f223fd470f87b0d40a658d877",
+
+                    "gage_feet":
+                        "c897eda9cc8843e2e424fe74c625e024c54b91400d32841985c25fd659736a7f",
+
+                    "mllw_meters":
+                        "b9c08b8197d0f7b6b34a867af162f07430ebd83aebe68e5d006f6b6bed2b5dcf",
+
+                    "navd88_meters":
+                        "519c9e38e700464a868114117a44e369b9221923a2802688ef144552c8afff40",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "c6c81acf0e4dfd8a45ed2a24814bf9b221aa370c3ca9bf05dfd6b129923d8ceb",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "1764c3619cee9d22835d32e9700db1082092cf17e5d5bd3f7133069347dc1650",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "a7df257d03b57225badf107b339107553d23ff5afe9aa15990143431b2cbab82",
+
+                    "navd88_meters_qartod_spike_test":
+                        "c73ca359586f5541cf446abf1e44a4e97f5d73e43160fccfc48d4cb3f417a999",
+
+                    "qartod_qc_rollup":
+                        "f128cbfa507f309ea655430773cd332cd471994f49ab32aa9894771124929b9a",
+
+                    "sigma_meters":
+                        "912bc800fdfabad2a40b9b6cade03fba01e9d21ba5bf3e53724b2a9fc7248e08",
+
+                    "stnd_meters":
+                        "8922cf8576496787534962f8e6e34421b98d5d3f4ab5f53882efcfb7c93336ef",
+
+                    "time":
+                        "3cb83adf3f16d2182d2f81df8a140b7248951a68e67d83bb50cf103fccd9fbfd",
+
+                    "usgs_qualifiers":
+                        "88ad810b2b88916df1b321f2e7c386f774f13a08413cf5471b9609fc45c08bb8",
+
+                    "verified":
+                        "9d0c31fb24a37f6f52694ae2ebc783d70890b9b4296b0d0a656cc6956e9985f6"
+                }
             }
         },
         "gauges/NWLON_8413320"          : {
@@ -5433,9 +7966,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "d15233b78461b20cf9c372b530c385dfd791997359e4631ff4fae15959a38f61",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "a2e25c40f538d5e49de4daa638a0a986deaebe6ac21d74ca74c48cc6898ae57d",
+
+                "rows"    : 2362239,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "8c284a4accd8ec3d86a6453e7adacdeca7065920e4e08f547ea3f9c3dbbfd98c",
+
+                    "coops_height_limit":
+                        "4ea9aacbe7411fff9af1f8570ca2b4748d2ef9796e887c8fbac59f4d8e2eee13",
+
+                    "coops_outliers_or_inferred":
+                        "7373237b2af148dde1ecd36ce521c0c08ed1fad02b7319c5446731240c2ec8db",
+
+                    "coops_rate_of_change":
+                        "5810ca24eefd1337a05ce81e17903c2e11658a8d9e11c664e8cd80498155df88",
+
+                    "gage_feet":
+                        "2ecd3165751c7aa5201d6ad6c5fefb3d64895374fe0529446cb35101f9f443cf",
+
+                    "mllw_meters":
+                        "28240b28aafe158128809dc61482c3fba5926ffb9c10ab92588f66ba59170ad9",
+
+                    "navd88_meters":
+                        "cdf72cc826709832fe56d1b0b2d86f54c614003ec1e03d2afd72f3bc3d239e21",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "f656cad149da97f4332b0c2bac69c07d2f29fde5f96af509364f57a55ffddf64",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "dcf3ca756b43caa4837d615007749406d29e36adf27806b93bcb36f22104d8ec",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "ea3095df516cb4f727db5765bd003943a2caebf1d04841f0848c3ae2b2c8cc29",
+
+                    "navd88_meters_qartod_spike_test":
+                        "711acbd5225c00fd00e20ad0821108486b10ed815dff4a13c697cb54e9429d7d",
+
+                    "qartod_qc_rollup":
+                        "e6b54baf4d86d8e2cf5d2946a770a9a9a2d582a0fee997a4a7051e0592d71bac",
+
+                    "sigma_meters":
+                        "3046da94f02c55aeda0e36579145c996819e0e54e53487a855e4990b26b3120d",
+
+                    "stnd_meters":
+                        "f6eddba55c0c98a13e37af28864079c17bd802299073d7cc3b67aad22c0e6ad7",
+
+                    "time":
+                        "b07aef80350261aabb5612679652ecb331ee00c8d97174f5b1d849563728603f",
+
+                    "usgs_qualifiers":
+                        "f9ed0643d907454c3b15ef8a210547a417c26bf536265cfa8dab3619cc7dfd6e",
+
+                    "verified":
+                        "b16b5e7f23288c11c4683a3cee2599f689c4e20f79f15edeac6977e8a9255aef"
+                }
             }
         },
         "gauges/NWLON_8418150"          : {
@@ -5445,9 +8033,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "6720d20514f26e4df095b5787ee8a26c4edc54bf0ef0a8a9f427285cb29900b3",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "fa47cced855d7d84ca320a9fe43674fd0beb7e75ca687d1a4b0d41a38a21432c",
+
+                "rows"    : 2705800,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "9adeee94b978c5fcc505f0e173da94740c2851839511a33d0b9254e231b7b4de",
+
+                    "coops_height_limit":
+                        "2d590f4ec5aafb370d692c7b3892527cf08d6e7386d648258b920a4c4a5b78a1",
+
+                    "coops_outliers_or_inferred":
+                        "988e59bc5eab00f548cd9f5fd5ea05d24a2357c5c4a23f0b4d41efe278e5e657",
+
+                    "coops_rate_of_change":
+                        "2929680fbb9a68b6e2dfe962732aebfeb32f398d3ba2f6b028550db86bb6f901",
+
+                    "gage_feet":
+                        "0490a2b1767ad31a37eec960530c14ec1e1a12c57ed4c0b144b91badeb220744",
+
+                    "mllw_meters":
+                        "5cbd6fa19a08d339df3c3e0c2dbb96bf56555aca9080f8b7542ce6c102b3e410",
+
+                    "navd88_meters":
+                        "b8fdef3fb549ff9b8e63c7364213d027e333df01607b8cf4d38932e08c7b6c4c",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "a0e0f6e6eec43763715272d213fd8fe06647e985ac950ce81509e8b7d53087eb",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "4ca95b4d63bf7460641de4e0e8d51685a918d36ec548444ce459494e3e25e7a3",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "3696229842cfe7583101120b89d75ef1f902fa074fc029e548174c0588e97aa2",
+
+                    "navd88_meters_qartod_spike_test":
+                        "90d17be990a1a9aa342ab3d9a9be45e9375dd8be645e4807fb2ed33d9f0a4c79",
+
+                    "qartod_qc_rollup":
+                        "d3f6b0737ab8d2642707b994aaa48b39eea0f233b423a3c8f77a84e3c50e55b2",
+
+                    "sigma_meters":
+                        "da9fea24fefd3f016db172a2b157e3f60d1b0f7f59a85aec8b5518fd1b6c5836",
+
+                    "stnd_meters":
+                        "f33951dce08eebe6633b510f257025385bb12832805b8b90ce30c4874ec4529f",
+
+                    "time":
+                        "d79cb5e572bbd8ad68062999c7b995fad8d94e987926736d0dd2a5f7d1cb91f8",
+
+                    "usgs_qualifiers":
+                        "33e7acd3f82b357dd62066a1f480594d5f93d2ed3e4607e67eb79d91d3cb6f1f",
+
+                    "verified":
+                        "71a125fece49464418244d9656d23e9557e03bd8f49fb5c8bd0228bd3ba0dd8e"
+                }
             }
         },
         "gauges/NWLON_8419870"          : {
@@ -5457,9 +8100,64 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "b0c4216200b377658fab1f41d66219561fee5d6058c276092c0d863f27faa6bb",
-                "through" : "2026-11-13T03:54:00Z"
+                "digest":
+                    "061bcfb00793dccdff959d7f69c9b5c20a4faa56d73badd3a981b6cee59617d6",
+
+                "rows"    : 725403,
+                "through" : "2026-11-13T03:54:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "05c60cc4ff07d8e92f6be22bcd2e2a38cdb4ecdd16509f772529348b9293037b",
+
+                    "coops_height_limit":
+                        "6dae0712844ed892d55ac1efccea08c49d2468ca1ab088f54a6bd4b118bf360b",
+
+                    "coops_outliers_or_inferred":
+                        "fa675acb203c7ba982de710e64c386acb3caf3bea09db6064eab74f8cc9ce603",
+
+                    "coops_rate_of_change":
+                        "1606ce6ff8edd1c0ac6ef3f8887f0e47bdddc2705f43561c731c0e126c1d687d",
+
+                    "gage_feet":
+                        "4daf939818c2055cd6b84cddf1667f18fe76d92b2c0760fbc92ba0e69e7b4221",
+
+                    "mllw_meters":
+                        "330563a5195098866d4f3760ba2ab849579a63184c64d83956bf9001491ef83e",
+
+                    "navd88_meters":
+                        "4c8c8cff3ef04ede1d6d4d8d967ae514f98ed02b524064e263b121ca8b247fc4",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "081ced41c5f8137f12cc1fbe12113865141587555a7792c339aa332b7c5fe51e",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "9603cdf102a5b03af7b80932dfe8ea562c98d37efa9ac37999408f4c294d594d",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "fc260a5be435f745673e5ff36eca0b7ad3fbd4e763f109d1e2c035cc3bac19df",
+
+                    "navd88_meters_qartod_spike_test":
+                        "3bb55f758bf7a6138f7d00400c82c683bc63954b8b00b2c0541701f0377931df",
+
+                    "qartod_qc_rollup":
+                        "fd78df48e1853bcae1967c0b39547e1b638de936cba774da9973c0f09f3eabac",
+
+                    "sigma_meters":
+                        "af63893a9383622cac17e3232619a2708d55b3c45d7b1eeea471001edb4d7305",
+
+                    "stnd_meters":
+                        "4ae3cfcc3a632ca0391734f9cd6fb767b7777f670d347c152eb369f2d133b46e",
+
+                    "time":
+                        "80c952aa14c718fa54e3815eb4835db5d184b5702c845b1faba3bf01cc9e0cd6",
+
+                    "usgs_qualifiers":
+                        "c0ed408ffa0cd06270f5ad7b84c565fa43266c9fc5f75d9c05ef673ea835948e",
+
+                    "verified":
+                        "8f70983f22705d0667b7048ded6dd9fa757d8505f569ab6e80c338aea39b2a46"
+                }
             }
         },
         "gauges/USGS_tide_Augusta_ME"   : {
@@ -5469,9 +8167,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "ac0435703f859404c9b7f1b09f37a3f4073234f0e4dc8e15deb2a8d2ee767462",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "3e0999d1bafff0ac24a050d64c471340aaeec951a1a62b1ef1c051158a841db5",
+
+                "rows"    : 1245890,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "ee21125eb7371e844451104b9e162113852ba16431a20837718e39e6df018dd8",
+
+                    "coops_height_limit":
+                        "5243291522965e4a28116ef9bb12d05935de58c9570ff86fd4b9939a19814599",
+
+                    "coops_outliers_or_inferred":
+                        "aab1579b7a044ea5ec7c569a7c7dd0186e8b2235c5dcfb9c55720b94580bd57f",
+
+                    "coops_rate_of_change":
+                        "7f4c2dfa3e039ea23c277619bb85ac4c38e45d2d8432cb31a9309604e47375b5",
+
+                    "gage_feet":
+                        "f0f53d7cca2f161e86446e63ebda97b521d398aeace0f524b964e900a8c29f33",
+
+                    "last_modified":
+                        "a3c0ab26201a05ca6f5dacf7bbf9daa59beaff9246e2ee6ddaceb8305bbbb757",
+
+                    "mllw_meters":
+                        "7044ae0c34d6da9a3bd58a60531c4b96cf1b39057ed4c2acb2f4809c1a54c51b",
+
+                    "navd88_meters":
+                        "e86201c142c6073d2d73845985182059eb4537f6537ac03d0a3ae2381cd656e0",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "cb2e4b5efbb609efb948387461cbe208f31b496db3e0a84a61bff9351cb319e7",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "5128af73708333ceb7e473db266041938daf3d45c8c1733ebc240428d64e4354",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "8672cad48989448de057127ea38d876c4fa14258994bef460043266152b953bc",
+
+                    "navd88_meters_qartod_spike_test":
+                        "efef5b7762c3b880fd3b16b07bbbabc4b4800abf484f231b858f9fc0ad508621",
+
+                    "qartod_qc_rollup":
+                        "1ea034ef4cf40517502fc1179e4ceaad38005eced9728eac899b99247a1f69ef",
+
+                    "sigma_meters":
+                        "1dcd138dae660540893a65cba9f530918527df229fdcfa69c15133f031c3e56b",
+
+                    "stnd_meters":
+                        "85fca29eeb1bb50fd25ff7f69a6b792699a9199ba8d5e5b4ea540e6eea18d9d0",
+
+                    "time":
+                        "c69a9ece62d16cbb9c86971ddb9a2ae6c94e3c2728073516b523515c093b4ba0",
+
+                    "usgs_qualifiers":
+                        "a1bd1c6956fefd95b81b15e024b55e02da159ceb5b02019de7b4b98f1bf9b098",
+
+                    "verified":
+                        "9e6393dcd7a6569db4812d1809b5866990ad389394b7b2d97a5f9f201dfb7d70"
+                }
             }
         },
         "gauges/USGS_tide_Gardiner_ME"  : {
@@ -5481,9 +8237,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "7eab92c1b7a4f4cb99c55e91fb111340226786fff5f439dbdb5ea040098e695d",
-                "through" : "2026-11-13T03:00:00Z"
+                "digest":
+                    "1e119df0bc9a7e39b454df75032fad8c34917814ede45e8ea2fce0956c071c52",
+
+                "rows"    : 1025307,
+                "through" : "2026-11-13T03:00:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "8a074c171fa92d25bc945ec5b2e8278b09b10499ea8aacf0d60cc755fc26707c",
+
+                    "coops_height_limit":
+                        "4081ae0e1d5b6a2592db22b1ef4a2f3c1a70dcd99e0e22b25604033cee99db7b",
+
+                    "coops_outliers_or_inferred":
+                        "732bca2b391fe8c0c5bf0dd9515843d91b933d9ae010ee78962e2727182b2e47",
+
+                    "coops_rate_of_change":
+                        "dc556962ba271f352363eb8870d44138e14334c159f77b5a2cf6515d758caa90",
+
+                    "gage_feet":
+                        "e497e0c0e1b029f32334d15c85c837bdacd1e22f42d1ce9dca25d3eeb397220b",
+
+                    "last_modified":
+                        "e532fc7c2850d11d3aa855a5251140ea7a3cc5f82b5a7cbef8fe51a48dd651f2",
+
+                    "mllw_meters":
+                        "81ba496c7bcabfad15ce5c6a734a2a43080f9ed27b190a087c748d2ec45bca91",
+
+                    "navd88_meters":
+                        "c82375e09d73c2a8d28a9a07a84d0edd96f0c308c5fce6a85c8f95ce2652289c",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "9673f826211d9dd3888ec0246a46fcbfe07f1883112ce43214a2df75beae1fa9",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "575017a3c1109040d8788f7142571dc3c4700a5953bec7477102c97d2687b7da",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "510d2a75c8d397c2e8b1332f1247c3853b0cfc1256cb76831679f797dfbac49e",
+
+                    "navd88_meters_qartod_spike_test":
+                        "c1ac313df2607e71f3777f6f802f2f898a62ddb6d2d430c9a57e3ac78de16032",
+
+                    "qartod_qc_rollup":
+                        "94938e645884e142ca7865bec2549bbe1d9fb0e326dab77562a67666dc4a550e",
+
+                    "sigma_meters":
+                        "9ff243c13d25bf4e5eae93a9ece048bcbdb694da088db70483ffccdbc584db4c",
+
+                    "stnd_meters":
+                        "4036253395fa567c6963f1cbf41dc04bbbe5516ddcd8c15b0bc8a57891390582",
+
+                    "time":
+                        "1a758cf19d143817380eb4e296bd983a2a6e29dfab7c29aab84adec0c9d21766",
+
+                    "usgs_qualifiers":
+                        "7223dd43184d93e78e20b19edc92ff87e9e8eae34e1324594ddda4f3f70378f5",
+
+                    "verified":
+                        "0a64551ef42539146a9c7cfc77d1848732d823ad2099d9a7db5105d1d3cd9fab"
+                }
             }
         },
         "gauges/USGS_tide_Hallowell_ME" : {
@@ -5493,9 +8307,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "176e51e09b10d291a04a84c7ea061f64eaa96a732ca9bf55da5e7ef19209bdb4",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "29e4db1a62b62fc69b5d01db0103a2acf21313131c83c54aa7a8d10d56778389",
+
+                "rows"    : 794339,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "9bcc6980b6a8eceda42f4bf6b85d9c026a8843cf385f9ec7dd5c0826f4573106",
+
+                    "coops_height_limit":
+                        "935f0fecf1ca313d2f139859b8e97f8e72e863017b0b5595ff872ca5e5f36667",
+
+                    "coops_outliers_or_inferred":
+                        "82f248f08c2de9cb84b83eaf4c012b1bc1d7d08859ec7bf0a6ddb073e2a82f8e",
+
+                    "coops_rate_of_change":
+                        "9751399db4bcef662a7692739598900de35495869bb697a984a1d411d39efbf7",
+
+                    "gage_feet":
+                        "5ed69793ebd282aad8b8ee8befaa8b3d5f889b1a5e51d21c07dd2f082fc7e915",
+
+                    "last_modified":
+                        "b3d3797ad2ebc9028e5364ec018d21c8d860c64aaae1b5f3199430a9652e5be1",
+
+                    "mllw_meters":
+                        "07c79b6a5bdfb505f080cb877ae1aa09551f7a93e98716a324e622cf9260dea6",
+
+                    "navd88_meters":
+                        "eb44b322d84541f1180fc7e11eba40f1fa17ec8fd7cb892afa0cd86a0b58698d",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "0e0cef1a10d2a069a52af8c6c3b2bc7324885b93b927dc0a960c7df968a57f01",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "1b795ad4ee5282fa84508fe1525e505a6431adfe8dcef94b2d500f6037143b41",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "082a34a99268cf2ea4b89951b7db550e1b634786f85e36ffea92e3bcf255bcbf",
+
+                    "navd88_meters_qartod_spike_test":
+                        "8b8f826362197f66ffc841d3700cc0586299bbe0e501027a7e0c8d1f127f743f",
+
+                    "qartod_qc_rollup":
+                        "3e67a5dd76edb856cd9916664dcac57fe856a6c3ff3a8ee370f50d0def365885",
+
+                    "sigma_meters":
+                        "19952c61ed14027dd215a6cd8a3fa903dd567cfac49fdee5704d5a0cfcb4ea44",
+
+                    "stnd_meters":
+                        "1e56a6aa5b0e6129806c3f4a4997660f096278fd2d252bae521ab77b220c7265",
+
+                    "time":
+                        "c0d1d6fb8b920d25200895db37b582d6d4d93e067d127a246fea04267f7d279f",
+
+                    "usgs_qualifiers":
+                        "68e494ed1d92096ffe539106a1f96ab2ad7631b54c7932f18cbf89e9e15ec119",
+
+                    "verified":
+                        "b0bdb20b7f87e1a2b30d4ee3c6a3160cf5b7dabaaa8d1a5d5b7225a39c3874ea"
+                }
             }
         },
         "gauges/USGS_tide_Saco_ME"      : {
@@ -5505,9 +8377,67 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "9618499abde4f8ad57bcfe2ca585e30215a0ff4901c8d3e4ed96f8bc74f98d85",
-                "through" : "2026-11-13T03:48:00Z"
+                "digest":
+                    "9b69f30e9770ebbd3485e6b923157b27a1c8f3f21df2e748d5a5cf092037e4df",
+
+                "rows"    : 925495,
+                "through" : "2026-11-13T03:48:00Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "251e0221c1da9c1c9027c4b697c4b4206cc0bfc44a0699a38000a421e811a23d",
+
+                    "coops_height_limit":
+                        "c2f88e4d7d272c3d74ae4f9e36b3098e2a81949a5b97b5b7997ac9212e64b1dc",
+
+                    "coops_outliers_or_inferred":
+                        "1e836fc234ecf2f05db9ccead7e22d9c0c94bc07c6e08cbe0be88dbaf78da52b",
+
+                    "coops_rate_of_change":
+                        "6a7c93f0fc4f2573eb071c1869830dd7463312786a84dc703dba2b8b1b7d4d78",
+
+                    "gage_feet":
+                        "1b1d33b62ff8d683e062e3bd59cd7333ef4963e431ddb719a27fa8f3733447de",
+
+                    "last_modified":
+                        "7d20fa00d544f392ce0a9f94777d5258a7b9e47c266065a86a101a7e347ad10c",
+
+                    "mllw_meters":
+                        "41b5fc455098712b1e04466dc907e512f0fdd7baa4631f43b74df5e678330aef",
+
+                    "navd88_meters":
+                        "8678bb52b8bb04c1952990faf7233404a9495a3ccc85e0d86ed63ff76d603511",
+
+                    "navd88_meters_qartod_flat_line_test":
+                        "11e4c4f8483a26781ce4fad6507f2eb5f914a8d0ef89c5f5a8722e71cbbf7a59",
+
+                    "navd88_meters_qartod_gross_range_test":
+                        "c806c3028a1ecd2fb3e840658f8a7e12789ee12c10e1053bf0e6382417682544",
+
+                    "navd88_meters_qartod_rate_of_change_test":
+                        "c7756b31218b3c3346a8af91d3420075f56103b75975c906e7278c8848000cc8",
+
+                    "navd88_meters_qartod_spike_test":
+                        "846adec012ad7750b8fb0c22a18b12e517af5ff820f6da381b4e347d88afcefa",
+
+                    "qartod_qc_rollup":
+                        "8e1bbd929f7daa1b2436347249ec63cdfb96f2d0087c0fa797622f5dd4ee224b",
+
+                    "sigma_meters":
+                        "414561f4c68d622026a09aff81c6ab07c923fce1ef53a822f7c7a6ef0c9725bf",
+
+                    "stnd_meters":
+                        "19c06001fd94cb5e10f77fd410f72146301087d7a723324344fa3746b7064426",
+
+                    "time":
+                        "c3e7586d8f6ca6f38ef91371f11f32ee88ba211f49880423e1d2e998fdffa6ed",
+
+                    "usgs_qualifiers":
+                        "a6d1cc9c9140e0fc5adb77413745136a0b7d26206b5e1fc5b0e759ca0d0c1b5e",
+
+                    "verified":
+                        "53900386e7d500d5226dec2272dacd02aa469e33aa52dc64e9ae289fb229c0e0"
+                }
             }
         },
         "gauges/brown_tide_ME_RLB"      : {
@@ -5517,9 +8447,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "61418c4aa515d5a63696e2649896d4952c05e60fcb6d57c13526a71584c4309b",
-                "through" : "2026-11-13T03:33:23Z"
+                "digest":
+                    "c8754ab6a15932074d58298e75c713ae50aee22e36bfe2744e1845f2220b0caa",
+
+                "rows"    : 46893,
+                "through" : "2026-11-13T03:33:23Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "77056609e8055b6497d46653ff0b5f63fc2407fbd53ce35997e98a096b96c701",
+
+                    "coops_height_limit":
+                        "8922df26ceb7b70aebf1ad1024567b72a23f96bbf1c213ab5b3f013a51b85849",
+
+                    "coops_outliers_or_inferred":
+                        "6b3e4435cb90548a485b5c85c1bbeeee85e2ccd7cdda65377b55354fa2e6e33a",
+
+                    "coops_rate_of_change":
+                        "435b65b84fd087d356833c4626b8c12b96398995c6bcb9caa0e0eed1b2fb5742",
+
+                    "failed":
+                        "084dc099669ef66a5d7eaf176a1753d3affd4caec4a3a7eb37caee52a6640266",
+
+                    "gage_feet":
+                        "811e5dbca116a2c03dfb5fd3310b6792bf97afa63cb81b1dfbd272ccab5a4c91",
+
+                    "mllw_meters":
+                        "0a53eef89ade643401ca4b467570e7580975b5e25be982d7461f317726bf69e8",
+
+                    "navd88_meters":
+                        "d333d417892c49bc8949ffa3b2af389890e4b9f98a3cfafc17525aafcfe8dce5",
+
+                    "sigma_meters":
+                        "1e132e27723775cc4a0ecdf309fcd3cf6b2f9e6516ed30a01ffaa705ab6e056a",
+
+                    "stnd_meters":
+                        "125635d97067ee1b949c9311f935adae33e562f89889ec018c8e4982bf680380",
+
+                    "time":
+                        "02ac0f73896c29a4f724ab10c9525508d0a9486cbaf6733ac28e58884491b605",
+
+                    "usgs_qualifiers":
+                        "deae10b296062e30775b3794206cec979a03aea71e9b046ae22fea2b6d8455c2",
+
+                    "verified":
+                        "90c7fc4ccdd849fa760ded5674828e755fb6f6c96b84dfd66861f8b1a27ee123"
+                }
             }
         },
         "gauges/brown_tide_ME_RPL"      : {
@@ -5529,9 +8502,52 @@
             "digests": {},
 
             "readings": {
-                "digest"  :
-                    "d75712519f4d845d739d5504b19113da4fb097b79a88231be5e5d4386b5d1cc9",
-                "through" : "2026-11-13T03:34:16Z"
+                "digest":
+                    "2db983ea0502481970c10826e73f20655973ccb3f98c1cc44f1618cbf4098dbf",
+
+                "rows"    : 78568,
+                "through" : "2026-11-13T03:34:16Z",
+
+                "columns": {
+                    "coops_flat_tolerance":
+                        "bce22f0619fca87d819ce69cd6554db061f1232a28b6fc82c2abe0385afad1cb",
+
+                    "coops_height_limit":
+                        "34efd0ed5d765fa12e4a705793a18fe50f7bac2849997def84374de99ca31c44",
+
+                    "coops_outliers_or_inferred":
+                        "00f9e4869f17edb8b5bb36918f95afa113bbd330326d93622475d5998c54475d",
+
+                    "coops_rate_of_change":
+                        "1826b0784588b2de368a4233315df1a7f90715f027c6815aa0cab36db79311dc",
+
+                    "failed":
+                        "1294ce84bccd754b8d1eb27caaf95bf634717389b4dc51c338f920c13a50a9d6",
+
+                    "gage_feet":
+                        "b36e8b9f517c782d06be012b9d74a38041af85874a8b6990580c8f3bdc03b831",
+
+                    "mllw_meters":
+                        "5752251d715d315ff5a362f9ee8b218c6ec65d00d45199d9d05dd2233de7efd0",
+
+                    "navd88_meters":
+                        "99ab774be5cd4305e8d273ca729335233bc756acce3ddc6a495ea08a180d4d61",
+
+                    "sigma_meters":
+                        "09d671c50bdf7b98a0c0f8417782e79369286420950f1e0829ea0d1ff0a9138c",
+
+                    "stnd_meters":
+                        "70c367022ccedad4d543484fa9d6a82325e87972829738ea725a2aeb68b7f8d2",
+
+                    "time":
+                        "c0fd4e57285985c5a5f2e789406bb96b38319f96e18cba482b196607fb5bd33c",
+
+                    "usgs_qualifiers":
+                        "9101329937748844ec157c6e67bff9a21758629422a569291d47d5fd2ddca9cc",
+
+                    "verified":
+                        "00308afdb3bf6ec866d75ebd9e3e5af6cda3b8f810c4a443b648a92ca11fec56"
+                }
             }
         },
         "swot/l2/expert"                : {

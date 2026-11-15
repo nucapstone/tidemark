@@ -1,9 +1,10 @@
 """
 Holds the helpers a test posing part of a gauge's series calls, `utc` and
-`whole_month` for the instants and the months a case names, `fresh` for
-the months a NOAA fetch asks for that a station holds none of, `saved` for
-a range the NERACOOS ERDDAP answered with, and `saved_levels` for a month
-NOAA's CO-OPS Data API answered with.
+`whole_month` for the instants and the months a case names, `fresh` for the
+months a NOAA fetch asks for that a station holds none of, `saved` for a
+range the NERACOOS ERDDAP answered with, `saved_levels` for a month NOAA's
+CO-OPS Data API answered with, and `pinned_through` for the pin a record
+keeps of a series.
 """
 
 from collections.abc import Sequence
@@ -14,7 +15,7 @@ from polars          import DataFrame
 from tidemark.sources.gauges.ranges  import Range
 from tidemark.sources.gauges.schemas import CoopsLevels
 from tidemark.sources.gauges.series  import CoopsSeries, ErddapRequest, Month, Series
-from tidemark.sources.storage.store  import Store
+from tidemark.sources.storage.store  import Pinned, Store
 
 
 def fresh(*covered: Range) -> list[Month]:
@@ -23,6 +24,19 @@ def fresh(*covered: Range) -> list[Month]:
     by no range of the station and revised by nothing.
     """
     return [Month(covered=each) for each in covered]
+
+
+def pinned_through(*parts: int) -> Pinned:
+    """
+    Builds a pin standing in for one a record keeps, whose newest reading
+    falls at the UTC instant `parts` names and whose digests match none.
+    """
+    return Pinned(
+        columns = frozendict(),
+        digest  = "0" * 64,
+        rows    = 0,
+        through = utc(*parts)
+    )
 
 
 def saved_levels(

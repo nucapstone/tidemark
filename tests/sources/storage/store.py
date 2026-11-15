@@ -6,19 +6,25 @@ snapshot of a directory lists, which readings pin alike, and what `clean`
 leaves in place.
 """
 
-from datetime      import UTC, date, datetime
-from hashlib       import sha256
-from pathlib       import Path
-from polars        import DataFrame, LazyFrame, concat
-from pydantic      import BaseModel, ValidationError
-from pydantic_core import from_json
-from pytest        import Config, MonkeyPatch, TempPathFactory, mark, param, raises
-from types         import SimpleNamespace
+from collections.abc import Callable
+from datetime        import UTC, date, datetime
+from hashlib         import sha256
+from io              import BytesIO
+from math            import nan
+from os              import utime
+from pathlib         import Path
+from polars          import Categorical, DataFrame, Float64, Int32, Int64, LazyFrame, List, Series as Column, String
+from polars          import col, concat, read_parquet
+from pydantic        import BaseModel, ValidationError
+from pydantic_core   import from_json
+from pytest          import Config, MonkeyPatch, TempPathFactory, mark, param, raises
+from struct          import pack, unpack
+from types           import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import Box, Span
 from tidemark.sources.storage          import store
 from tidemark.sources.storage.store    import Evidence, Fingerprint, Pinned, Replacement, Replacements, Request
-from tidemark.sources.storage.store    import Snapshot, Source, Store
+from tidemark.sources.storage.store    import Snapshot, Source, Stamps, Store
 
 # `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
 # one revising an earlier range of the series.
@@ -158,36 +164,198 @@ def test_a_fingerprint_hashes_every_file_but_the_manifest_it_reads_as_text(
     )
 
 
-def test_a_pin_hashes_readings_past_one_slice_as_their_whole_text():
+def kept(path: Path):
     """
-    Asserts that `Pinned.hashed` gives readings spanning several slices the
-    digest of their whole newline-delimited JSON text, so a pin read now
-    matches one recorded from that text.
+    Leaves the file at `path` as it stands.
     """
-    readings = READINGS.sample(250_001, seed=0, with_replacement=True)
-
-    assert Pinned.hashed(readings) == sha256(
-        readings.write_ndjson().encode()
-    ).hexdigest()
 
 
-def test_a_pin_recorded_before_columns_were_pinned_is_the_same():
+def replaced(path: Path):
     """
-    Asserts that a pin carrying no columns or row count matches one read now
-    from the same readings, and names the readings alone where they differ.
+    Replaces the file at `path` through a rename with another holding other
+    bytes of the same length, modified at the same instant.
     """
-    pinned = Pinned.read(READINGS.lazy())
+    beside = path.with_suffix(".partial")
+    beside.write_bytes(path.read_bytes().upper())
+    utime(beside, ns=(0, path.stat().st_mtime_ns))
+    beside.replace(path)
 
-    assert pinned is not None
 
-    older = Pinned(digest=pinned.digest, through=pinned.through)
+def restored(path: Path):
+    """
+    Writes other bytes of the same length into the file at `path` in place
+    and moves its modification time back to the one it held.
+    """
+    held = path.stat()
+    path.write_bytes(path.read_bytes().upper())
+    utime(path, ns=(held.st_atime_ns, held.st_mtime_ns))
 
-    assert (
-        older.same(pinned),
-        older.against(Pinned.read(READINGS.head(2).lazy()))
-    ) == (
-        True,
-        "holds 2 readings up to 2025-06-01 02:00:00 UTC other than the ones recorded"
+
+def retimed(path: Path):
+    """
+    Moves the modification time of the file at `path` a second later.
+    """
+    utime(path, ns=(0, path.stat().st_mtime_ns + 10**9))
+
+
+def rewritten(path: Path):
+    """
+    Writes other bytes of the same length into the file at `path`.
+    """
+    path.write_bytes(path.read_bytes().upper())
+
+
+@mark.parametrize(
+    "touched, hashed",
+    [
+        param(kept, [], id="unchanged"),
+        param(rewritten, ["b.nc"], id="rewritten"),
+        param(replaced, ["b.nc"], id="replaced"),
+        param(restored, ["b.nc"], id="restored"),
+        param(retimed, ["b.nc"], id="retimed")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path,
+    touched     : Callable[[Path], None],
+    hashed      : list[str]
+):
+    """
+    Asserts that a second read of a folder hashes only the files whose size,
+    inode, modification time, or inode change time changed since the first
+    read stamped them, reading the rest from their stamps.
+    """
+    files = [tmp_path / name for name in ("a.nc", "b.nc")]
+
+    for path in files:
+        path.write_bytes(path.name.encode())
+        utime(path, ns=(0, 10**18))
+
+    Fingerprint.read(tmp_path, files)
+    touched(files[1])
+    read   = []
+    digest = Fingerprint.digest
+    monkeypatch.setattr(
+        Fingerprint,
+        "digest",
+        staticmethod(lambda path: read.append(path.name) or digest(path))
+    )
+
+    assert (Fingerprint.read(tmp_path, files).digests, read) == (
+        {path.name: sha256(path.read_bytes()).hexdigest() for path in files},
+        hashed
+    )
+
+
+@mark.usefixtures("data")
+def test_a_fingerprint_leaves_a_file_modified_within_the_settling_time_unstamped(
+    tmp_path: Path
+):
+    """
+    Asserts that a file modified within `Stamps.settling` of a read carries
+    no stamp, since a second change within the same tick of the clock would
+    stat the same.
+    """
+    path = tmp_path / "a.nc"
+    path.write_bytes(b"a")
+
+    Fingerprint.read(tmp_path, [path])
+
+    assert Stamps.read(tmp_path) == Stamps(frozendict())
+
+
+@mark.usefixtures("data")
+def test_a_fingerprint_drops_the_stamp_of_a_file_gone_from_its_directory(
+    tmp_path: Path
+):
+    """
+    Asserts that stamping a folder again keeps no stamp for a file that has
+    left it, such as a gauge range renamed for a later end.
+    """
+    earlier, later = tmp_path / "a.parquet", tmp_path / "b.parquet"
+
+    for path in (earlier, later):
+        path.write_bytes(path.name.encode())
+        utime(path, ns=(0, 10**18))
+
+    Fingerprint.read(tmp_path, [earlier])
+    earlier.replace(tmp_path / "a.junk")
+    Fingerprint.read(tmp_path, [later])
+
+    assert list(Stamps.read(tmp_path).root) == ["b.parquet"]
+
+
+def stored(readings: DataFrame) -> DataFrame:
+    """
+    Writes `readings` to Parquet and reads them back.
+    """
+    buffer = BytesIO()
+    readings.write_parquet(buffer)
+
+    return read_parquet(buffer.getvalue())
+
+
+def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
+    """
+    Asserts that a pin's digests match SHA-256 over the bytes the pin
+    lays out, built here through `struct` alone, so a digest depends on no
+    release of Polars, with the column of lists sorting `["a", "z"]` ahead
+    of `["a", None]`, which releases of Polars order apart.
+    """
+    instants = [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(2)]
+    readings = DataFrame(
+        {
+            "time"       : instants,
+            "level"      : [0.2, None],
+            "qualifiers" : [["a", None], ["a", "z"]],
+            "station"    : ["ab", None]
+        }
+    )
+    named = {
+        "time"       : pack(
+            "<B2q",
+            0,
+            *(int(at.timestamp()) * 10**9 for at in instants)
+        ),
+        "level"      : pack("<B2d", 0b01000000, 0.2, 0.0),
+        "qualifiers" : pack("<B2QB4Q", 0, 2, 2, 0b01000000, 1, 0, 1, 1) + b"aaz",
+        "station"    : pack("<B2Q", 0b01000000, 2, 0) + b"ab"
+    }
+
+    ranked = named | {
+        "qualifiers": pack("<B2QB4Q", 0, 2, 2, 0b00010000, 1, 1, 1, 0) + b"aza"
+    }
+
+    def hashed(laid: dict[str, bytes], *names: str) -> str:
+        """
+        Hashes the columns `names` as a pin lays each out after its name,
+        each as `laid` holds its bytes.
+        """
+        return sha256(
+            b"".join(
+                pack("<Q", len(name)) + name.encode() + laid[name] for name in names
+            )
+        ).hexdigest()
+
+    assert Pinned.read(readings.lazy()) == Pinned(
+        columns = frozendict({name: hashed(ranked, name) for name in named}),
+        digest  = hashed(named, *named),
+        rows    = 2,
+        through = instants[1]
+    )
+
+
+def test_a_pin_lays_out_only_the_items_a_column_of_lists_holds():
+    """
+    Asserts that a column of lists lays out the items of each list, a null
+    item among them, and no item for a null list or an empty one.
+    """
+    qualifiers = Column([["a", None], None, []], dtype=List(String))
+
+    assert b"".join(bytes(part) for part in Pinned.encoded(qualifiers)) == (
+        pack("<B3QB2Q", 0b01000000, 2, 0, 0, 0b01000000, 1, 0) + b"a"
     )
 
 
@@ -251,21 +419,6 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     assert snapshot.record is record
 
 
-def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
-    """
-    Asserts that a block writing a file under its temporary name that stops
-    on an error renames nothing over the file, which keeps its bytes.
-    """
-    held = tmp_path / "revisions.json"
-    held.write_text("held", encoding="utf-8")
-
-    with raises(OSError), Store.replacing(held) as partial:
-        partial.write_text("half", encoding="utf-8")
-        raise OSError("stopped")
-
-    assert held.read_text(encoding="utf-8") == "held"
-
-
 @mark.parametrize(
     "written",
     [
@@ -297,25 +450,19 @@ def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_tex
     assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
 
 
-def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
+def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
     """
-    Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
-    in place.
+    Asserts that a block writing a file under its temporary name that stops
+    on an error renames nothing over the file, which keeps its bytes.
     """
-    for name in [
-        ".gitkeep", "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/pass.nc"
-    ]:
-        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
-        (data.root / name).touch()
-    data.clean()
+    held = tmp_path / "revisions.json"
+    held.write_text("held", encoding="utf-8")
 
-    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+    with raises(OSError), Store.replacing(held) as partial:
+        partial.write_text("half", encoding="utf-8")
+        raise OSError("stopped")
 
-    assert left == {
-        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
-    }
+    assert held.read_text(encoding="utf-8") == "held"
 
 
 @mark.parametrize(
@@ -344,6 +491,27 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
     assert (tmp_path / "pass.nc").exists()
 
 
+def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
+    """
+    Asserts that `clean` removes every fetched directory and stray file
+    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
+    in place.
+    """
+    for name in [
+        ".gitkeep", "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/pass.nc"
+    ]:
+        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
+        (data.root / name).touch()
+    data.clean()
+
+    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+
+    assert left == {
+        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
+    }
+
+
 def test_clean_unlinks_a_linked_directory(
     data             : Store,
     tmp_path_factory : TempPathFactory
@@ -370,23 +538,6 @@ def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
     Store.prepare(tmp_path, Gauge(station="8418150"))
 
     assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
-
-
-def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
-    """
-    Asserts that `prepare` treats a request whose mapping holds its keys in
-    another order as the same request, keeping the files an earlier fetch
-    wrote.
-    """
-    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
-    (tmp_path / "pass.nc").touch()
-    Store.prepare(
-        tmp_path,
-        Window(station="8418150", temporal=dict(reversed(temporal.items())))
-    )
-
-    assert (tmp_path / "pass.nc").exists()
 
 
 @mark.parametrize(
@@ -483,6 +634,23 @@ def test_replacements_add_each_one_once_in_the_order_fetched(
     ) == (recorded, bool(recorded))
 
 
+def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
+    """
+    Asserts that `prepare` treats a request whose mapping holds its keys in
+    another order as the same request, keeping the files an earlier fetch
+    wrote.
+    """
+    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
+    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
+    (tmp_path / "pass.nc").touch()
+    Store.prepare(
+        tmp_path,
+        Window(station="8418150", temporal=dict(reversed(temporal.items())))
+    )
+
+    assert (tmp_path / "pass.nc").exists()
+
+
 def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
     """
     Asserts that `prepare` refuses a `set` inside a request nested in
@@ -498,27 +666,6 @@ def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
         )
 
     assert not directory.exists()
-
-
-def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
-    """
-    Asserts that `prepare` writes a span as its first and last day, into the
-    directory it prepares.
-    """
-    directory = tmp_path / "series"
-
-    Store.prepare(
-        directory,
-        Series(
-            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
-            station = "Hohonu_tide_Bath_ME"
-        )
-    )
-
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "station" : "Hohonu_tide_Bath_ME",
-        "span"    : ["2026-01-01", "2026-06-30"]
-    }
 
 
 @mark.parametrize(
@@ -549,40 +696,25 @@ def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
     assert Store.records(tmp_path) == [tmp_path / name for name in records]
 
 
-def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
     """
-    Asserts that `prepare` creates the directory with its parents and writes
-    the request's fields as JSON, a tuple as a list and a date or a datetime
-    as its `str`.
+    Asserts that `prepare` writes a span as its first and last day, into the
+    directory it prepares.
     """
-    directory = tmp_path / "swot" / "l2" / "expert"
+    directory = tmp_path / "series"
+
     Store.prepare(
         directory,
-        Swath(
-            box   = Box(-71.2, 43.0, -66.8, 45.2),
-            start = date(2024, 1, 1),
-            stop  = datetime(2024, 2, 1, tzinfo=UTC)
+        Series(
+            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
+            station = "Hohonu_tide_Bath_ME"
         )
     )
 
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "start" : "2024-01-01",
-        "stop"  : "2024-02-01 00:00:00+00:00",
-        "box"   : [-71.2, 43.0, -66.8, 45.2]
+        "station" : "Hohonu_tide_Bath_ME",
+        "span"    : ["2026-01-01", "2026-06-30"]
     }
-
-
-def test_readings_pin_through_the_newest_and_none_pins_nothing():
-    """
-    Asserts that a pin runs through the instant of the newest reading, and
-    that a series holding none pins nothing.
-    """
-    pinned = Pinned.read(READINGS.lazy())
-
-    assert (pinned and pinned.through, Pinned.read(READINGS.clear().lazy())) == (
-        datetime(2025, 6, 1, 2, tzinfo=UTC),
-        None
-    )
 
 
 @mark.parametrize(
@@ -677,6 +809,147 @@ def test_readings_pin_alike_wherever_they_hold_the_same_values(
     repeated pins otherwise.
     """
     assert (Pinned.read(readings) == Pinned.read(READINGS.lazy())) is same
+
+
+def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` creates the directory with its parents and writes
+    the request's fields as JSON, a tuple as a list and a date or a datetime
+    as its `str`.
+    """
+    directory = tmp_path / "swot" / "l2" / "expert"
+    Store.prepare(
+        directory,
+        Swath(
+            box   = Box(-71.2, 43.0, -66.8, 45.2),
+            start = date(2024, 1, 1),
+            stop  = datetime(2024, 2, 1, tzinfo=UTC)
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "start" : "2024-01-01",
+        "stop"  : "2024-02-01 00:00:00+00:00",
+        "box"   : [-71.2, 43.0, -66.8, 45.2]
+    }
+
+
+VARIED = DataFrame(
+    {
+        "failed"     : [False, None, True],
+        "flag"       : [1, None, 4],
+        "level"      : [0.2, -0.0, None],
+        "qualifiers" : [["A", "e"], None, []],
+        "spread"     : [[nan, -0.0], None, []],
+        "station"    : ["a", None, ""],
+        "time"       : [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(3)]
+    },
+    schema_overrides = {
+        "flag"       : Int32,
+        "qualifiers" : List(String),
+        "spread"     : List(Float64)
+    }
+)
+"""
+Three readings of every kind of column a series holds, beside a list of
+numbers holding a NaN and `-0.0`, each holding one null and the third an
+empty string and empty lists, which every case of
+`test_readings_of_any_column_pin_alike_wherever_they_hold_the_same_values`
+pins against.
+"""
+
+
+@mark.parametrize(
+    "readings, same",
+    [
+        param(VARIED.reverse(), True, id="reordered"),
+        param(stored(VARIED), True, id="stored"),
+        param(
+            VARIED.with_columns(level=Column([0.2, 0.0, None])).reverse(),
+            True,
+            id = "unsigned-zero-reordered"
+        ),
+        param(
+            VARIED.with_columns(
+                spread = Column(
+                    [[unpack("<d", pack("<Q", 0x7FF8000000000001))[0], -0.0], None, []],
+                    dtype = List(Float64)
+                )
+            ),
+            True,
+            id = "nan-payload"
+        ),
+        param(
+            VARIED.with_columns(
+                spread = Column([[nan, 0.0], None, []], dtype=List(Float64))
+            ),
+            True,
+            id = "unsigned-zero-listed"
+        ),
+        param(
+            VARIED.with_columns(
+                flag = col("flag").cast(Int64),
+                time = col("time").dt.cast_time_unit("ms")
+            ),
+            True,
+            id = "widened"
+        ),
+        param(
+            VARIED.with_columns(station=col("station").cast(Categorical)),
+            True,
+            id = "categorical"
+        ),
+        param(
+            VARIED.with_columns(station=Column(["a", "", ""])),
+            False,
+            id = "null-string-emptied"
+        ),
+        param(
+            VARIED.with_columns(
+                qualifiers = Column([["Ae"], None, []], dtype=List(String))
+            ),
+            False,
+            id = "strings-joined"
+        ),
+        param(
+            VARIED.with_columns(
+                qualifiers = Column([["A", "e"], [], []], dtype=List(String))
+            ),
+            False,
+            id = "null-list-emptied"
+        ),
+        param(
+            VARIED.with_columns(failed=Column([False, False, True])),
+            False,
+            id = "null-flag-filled"
+        )
+    ]
+)
+def test_readings_of_any_column_pin_alike_wherever_they_hold_the_same_values(
+    readings : DataFrame,
+    same     : bool
+):
+    """
+    Asserts that readings pin alike in any row order, through a Parquet
+    round trip, with `-0.0` written as `0.0` and any NaN as the one NaN, in
+    a column or a list, at any integer width or time unit, and with strings
+    held as categories, and that a null turned empty or strings joined
+    across a list pin otherwise.
+    """
+    assert (Pinned.read(readings.lazy()) == Pinned.read(VARIED.lazy())) is same
+
+
+def test_readings_pin_through_the_newest_and_none_pins_nothing():
+    """
+    Asserts that a pin runs through the instant of the newest reading, and
+    that a series holding none pins nothing.
+    """
+    pinned = Pinned.read(READINGS.lazy())
+
+    assert (pinned and pinned.through, Pinned.read(READINGS.clear().lazy())) == (
+        datetime(2025, 6, 1, 2, tzinfo=UTC),
+        None
+    )
 
 
 @mark.parametrize(
