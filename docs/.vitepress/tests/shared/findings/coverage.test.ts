@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import shipped            from '../../../lib/rendered/schedule.json' with { type: 'json' }
-import { rowsOf, summed } from '../../../lib/shared/common/columns.ts'
-import * as coverage      from '../../../lib/shared/findings/coverage.ts'
-import * as schedule      from '../../../lib/shared/schedule/schedule.ts'
-import * as found         from '../../../lib/shared/findings/traces.ts'
-import { SITE_OF }        from '../../../lib/shared/gauges/map/stations.ts'
+import shipped           from '../../../lib/rendered/schedule.json' with { type: 'json' }
+import { summed }        from '../../../lib/shared/common/columns.ts'
+import * as coverage     from '../../../lib/shared/findings/coverage.ts'
+import * as schedule     from '../../../lib/shared/schedule/schedule.ts'
+import * as found        from '../../../lib/shared/findings/traces.ts'
+import { SITE_OF }       from '../../../lib/shared/gauges/map/stations.ts'
 
 /**
  * Every place beside each pass whose nadir track the schedule measures it
@@ -80,7 +80,7 @@ describe('the cycles of the orbit', () => {
 /**
  * Every look the shipped schedule dates, under the station it is due at.
  */
-const LOOKED = rowsOf({ ...shipped.looks, time: summed(shipped.looks.time) })
+const LOOKED = schedule.LOOKS
 /**
  * Every pass the screen keeps, under its station, its cycle, and its pass.
  */

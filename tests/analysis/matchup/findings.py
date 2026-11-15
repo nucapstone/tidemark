@@ -179,7 +179,7 @@ def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     held   = kept.filter(condition="all", corrected=True).row(0, named=True)
 
     assert rows.height == kept.height
-    assert set(rows["condition"]) == set(kept["condition"])
+    assert set(findings.document["spreads"]["condition"]) == set(kept["condition"])
     assert [pooled["mad"], pooled["beyond"]] == [
         round(held["mad"] * 100, 1),
         round(held["beyond"] * 100, 1)
