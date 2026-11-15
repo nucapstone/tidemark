@@ -9,7 +9,7 @@ test open a network connection only when it carries the `network` mark, and
 the worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Callable, Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.coast       import coasted
@@ -229,18 +229,34 @@ def authenticate() -> Iterator[MagicMock]:
 
 
 @fixture
-def clone(data: Store, pytestconfig: Config) -> Store:
+def clone(committed: Path, data: Store) -> Store:
     """
-    Makes the directory above `data` a git clone through `cloned`, beside
-    the repository's own `.gitignore`, so a recorded run reads its revision
-    from a clone of its own.
+    Makes the directory above `data` a git clone by copying in each file of
+    the clone `committed` made of the same layout that `data` did not lay
+    out, so a recorded run reads its revision from a clone of its own.
 
     Returns:
         `data`, whose repository is now that clone.
     """
-    cloned(data.root.parent, pytestconfig.rootpath / ".gitignore")
+    for path in committed.iterdir():
+        if not (data.root.parent / path.name).exists():
+            path.copy_into(data.root.parent)
 
     return data
+
+
+@fixture(scope="session")
+def committed(pytestconfig: Config, tmp_path_factory: TempPathFactory) -> Path:
+    """
+    Lays out the files `data` gives each test and makes them a git clone
+    through `cloned`, once for the session, which `clone` copies into each
+    test's own directory.
+    """
+    root = tmp_path_factory.mktemp("committed")
+    rooted(pytestconfig.rootpath, root)
+    cloned(root, pytestconfig.rootpath / ".gitignore")
+
+    return root
 
 
 @fixture
@@ -254,17 +270,7 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     Returns:
         That store, with `Store.repository` pointed at the same place.
     """
-    (tmp_path / "data").mkdir()
-    (tmp_path / Bibliography.file).parent.mkdir()
-    fonts = Path("src/tidemark/site/identity/fonts")
-    texts = Path("docs/public/licenses")
-
-    for path in (fonts, texts):
-        (tmp_path / path).parent.mkdir(parents=True)
-
-    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
-        (tmp_path / path).symlink_to(pytestconfig.rootpath / path)
-
+    rooted(pytestconfig.rootpath, tmp_path)
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
@@ -583,6 +589,59 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     return copy
 
 
+@fixture(scope="session")
+def shelf() -> dict[tuple[Path, int, int], BaseModel]:
+    """
+    Holds the record `shelved` read from each file during the run, under the
+    path the file resolves to beside its modification time and size.
+    """
+    return {}
+
+
+@fixture
+def shelved(monkeypatch: MonkeyPatch, shelf: dict[tuple[Path, int, int], BaseModel]):
+    """
+    Reads the station table `Catalog.shipped` reads and each BibTeX file
+    `Bibliography.read` reads once for the run, whereas a file a case writes
+    again, as a rebuild through `shipped` does, reads again under its new
+    modification time.
+    """
+
+    def shelving(
+        located : Callable[..., Path],
+        read    : Callable[..., BaseModel]
+    ) -> classmethod:
+        """
+        Wraps `read` to return what it read before from the file `located`
+        names for the same arguments, where that file has not changed since.
+        """
+
+        def kept(cls: type, *given: Path) -> BaseModel:
+            """
+            Reads the file `located` names once for each state it stands in.
+            """
+            held = (path := located(cls, *given).resolve()).stat()
+            key  = (path, held.st_mtime_ns, held.st_size)
+
+            if key not in shelf:
+                shelf[key] = read(cls, *given)
+
+            return shelf[key]
+
+        return classmethod(kept)
+
+    monkeypatch.setattr(
+        Bibliography,
+        "read",
+        shelving(lambda cls, path: path, Bibliography.read.__func__)
+    )
+    monkeypatch.setattr(
+        Catalog,
+        "shipped",
+        shelving(lambda cls: cls.destination(), Catalog.shipped.__func__)
+    )
+
+
 @fixture
 def shore(data: Store) -> Coastline:
     """
@@ -626,6 +685,24 @@ def stale(tmp_path: Path) -> StaleRegion:
         page     = page,
         rendered = lambda: rendered
     )
+
+
+def rooted(repository: Path, root: Path):
+    """
+    Lays out under `root` an empty `data` folder beside a link to each file
+    of `repository` a tar's credits read, meaning `docs/references.bib`,
+    `docs/licenses.toml`, `LICENSE.md`, the fonts, and the license texts.
+    """
+    (root / "data").mkdir()
+    (root / Bibliography.file).parent.mkdir()
+    fonts = Path("src/tidemark/site/identity/fonts")
+    texts = Path("docs/public/licenses")
+
+    for path in (fonts, texts):
+        (root / path).parent.mkdir(parents=True)
+
+    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
+        (root / path).symlink_to(repository / path)
 
 
 def shipping(monkeypatch: MonkeyPatch, record: type[Tables], tmp_path: Path) -> Path:

@@ -10,6 +10,8 @@ from pytest          import CaptureFixture, MonkeyPatch, mark, param
 
 from tidemark.site.citations.schemas import Bibliography
 
+pytestmark = mark.usefixtures("shelved")
+
 
 def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(
     capsys: CaptureFixture
