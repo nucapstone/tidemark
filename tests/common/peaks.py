@@ -1,13 +1,19 @@
 """
 Holds `crowded`, which writes a samples file of many gauges, `read`, which
 reads the samples of every gauge such a file holds through `Measure.over`
-one gauge at a time, as the measurements step reads them, and `growth`,
-which runs it in a fresh interpreter, so the tests bounding the memory the
-step holds read the growth of that interpreter alone.
+one gauge at a time, as the measurements step reads them, `gauged`, which
+saves the series of many gauges, `matched`, which pairs the passes over
+such gauges through the pairings step, and `growth`, which runs either in a
+fresh interpreter, so the tests bounding the memory each step holds read the
+growth of that interpreter alone.
 """
 
+from collections.abc     import Callable
 from common.interpreters import started
-from common.matchup      import TERMS, sampled
+from common.matchup      import GOOD, TERMS, UNSCREENED, flagged, sampled
+from common.series       import utc
+from datetime            import date, timedelta
+from numpy.random        import default_rng
 from os       import environ
 from pathlib  import Path
 from polars   import DataFrame, concat, lit, scan_parquet
@@ -16,10 +22,18 @@ from sys      import platform
 from types    import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure
-from tidemark.analysis.pipeline.config  import PipelineConfig
+from tidemark.analysis.matchup.steps    import pairings
+from tidemark.analysis.pipeline.config  import PipelineConfig, Span
 from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Ratings
 from tidemark.sources.gauges.series     import ErddapSeries
+from tidemark.sources.storage.store     import Snapshot, Store
+
+DAYS = 14
+"""
+The days each series `gauged` saves spans, from 2025-06-01, which the two
+passes `matched` sets over each gauge span too.
+"""
 
 
 def crowded(folder: Path, gauges: int) -> tuple[Path, int]:
@@ -44,24 +58,75 @@ def crowded(folder: Path, gauges: int) -> tuple[Path, int]:
     return samples, gauges * gauge.estimated_size()
 
 
-def growth(samples: Path) -> int:
+def gauged(gauges: int) -> int:
     """
-    Runs `read` over `samples` in a fresh interpreter of the environment,
-    whose largest resident set no earlier test has raised.
+    Saves the series of `gauges` gauges under the store's root, each gauge
+    holding one good reading a minute over `DAYS` days.
+
+    Returns:
+        The bytes Polars estimates one gauge's series to take once read.
+    """
+    minutes = range(DAYS * 24 * 60)
+    levels  = default_rng(0).normal(size=len(minutes)).tolist()
+
+    for each in range(gauges):
+        flagged([GOOD] * len(minutes), levels, minutes, f"Gauge_{each}")
+
+    return ErddapSeries(station="Gauge_0").frame(
+        Span(date(2025, 6, 1), date(2025, 6, DAYS))
+    ).estimated_size()
+
+
+def growth(program: Callable[..., None], *args: object) -> int:
+    """
+    Runs `program` of this module over `args` in a fresh interpreter of the
+    environment, whose largest resident set no earlier test has raised.
 
     Returns:
         How many bytes that interpreter's largest resident set grew by while
-        reading the samples.
+        the program ran.
     """
     before, after = map(
         int,
         started(
-            f"from common.peaks import read; read({str(samples)!r})",
+            f"from common.peaks import {program.__name__}; "
+            f"{program.__name__}(*{args!r})",
             env = environ | {"PYTHONPATH": str(Path(__file__).parents[1])}
         ).stdout.split()
     )
 
     return after - before
+
+
+def matched(gauges: int, root: str):
+    """
+    Pairs two passes over each of the first `gauges` gauges whose series
+    `gauged` saved under the store rooted at `root` through the pairings
+    step, and prints the largest resident set before and after.
+    """
+    Store.repository = classmethod(lambda _: Path(root))
+    stations         = [f"Gauge_{each}" for each in range(gauges)]
+    first            = utc(2025, 6, 1, 6)
+    last             = first + timedelta(days=DAYS - 1)
+    heights          = DataFrame(
+        {
+            "cycle_number"       : 1,
+            "height_navd88_2010" : 0.0,
+            "pass_number"        : [1] * gauges + [2] * gauges,
+            "time"               : [first] * gauges + [last] * gauges,
+            KEY: stations * 2
+        }
+    )
+    print(peak())
+
+    pairings(
+        config  = PipelineConfig(),
+        heights = heights,
+        ratings = Ratings(ratings=[]),
+        series  = [Snapshot.of(ErddapSeries(station=station)) for station in stations]
+    )
+
+    print(peak())
 
 
 def peak() -> int:
@@ -95,10 +160,8 @@ def read(samples: str):
             paths  = [samples],
             record = sampled(scan_parquet(samples))
         ),
-        screened = DataFrame(
-            schema = {"cycle_number": int, "pass_number": int, KEY: str}
-        ),
-        series = [
+        screened = UNSCREENED,
+        series   = [
             SimpleNamespace(paths=[samples], record=ErddapSeries(station=station))
             for station in stations[KEY]
         ],

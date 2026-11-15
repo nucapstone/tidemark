@@ -9,22 +9,23 @@ from its pass, the passes the screen sets aside at a gauge, and the memory
 reading every gauge's samples one gauge at a time holds.
 """
 
-from common.matchup import BATH, Measuring, TERMS, sampled
-from common.peaks   import crowded, growth
+from common.matchup import BATH, Measuring, TERMS, UNSCREENED, sampled
+from common.peaks   import crowded, growth, read
 from common.series  import utc
 from datetime       import timedelta
 from functools      import partial
 from numpy.random   import default_rng
 from pathlib        import Path
 from polars         import DataFrame, Float32, lit
-from pytest         import TempPathFactory, approx, mark, param
+from pytest         import MonkeyPatch, TempPathFactory, approx, mark, param
+from tempfile       import TemporaryDirectory
 from types          import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure, summarized, surfaced
 from tidemark.analysis.pipeline.config  import Height, Level, PipelineConfig
 from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
-from tidemark.sources.gauges.series     import GaugeSeries
+from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
 
 BOUND = 4_000_000_000
@@ -61,9 +62,7 @@ def nearby(
             paths  = [],
             record = sampled(near.lazy().with_columns(lit(BATH).alias(KEY)))
         ),
-        screened = DataFrame(
-            schema = {"cycle_number": int, "pass_number": int, KEY: str}
-        ) if screened is None else screened,
+        screened = UNSCREENED if screened is None else screened,
         series   = [Snapshot.of(rising)],
         stations = DataFrame({KEY: [BATH]})
     ) as measures:
@@ -225,25 +224,43 @@ def test_differences_take_out_each_products_median(measured: Measuring):
     assert set(differences["station"]) == {BATH}
 
 
-def test_summaries_hold_the_same_bits_in_any_sample_order(measured: Measuring):
+def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
     """
-    Asserts that the summary of samples read in one order holds exactly the
-    floats of the same samples read in another, many of them measured at one
-    instant as the pixels of one line are.
+    Asserts that `Measure.over` sets beside each gauge the lab keeps only
+    the samples near it, read at each level with and without its last
+    correction, and sets no gauge the lab drops beside any.
     """
-    rng      = default_rng(0)
-    instants = rng.uniform(0, 360, 20)
-    rows     = [
-        {
-            "pass_number" : 1 + index % 4,
-            "ssh_karin_2" : height,
-            "time"        : utc(2025, 6, 1) + timedelta(seconds=instants[index % 20])
-        }
-        for index, height in enumerate(rng.normal(-27.0, 0.1, 4000))
-    ]
-    summary = partial(measured, config=PipelineConfig(min_passes=4))
+    dropped = "NWLON_8418150"
+    gauges  = (BATH, WELLS, dropped)
 
-    assert summary(rows).summaries[0].equals(summary(rows[::-1]).summaries[0])
+    with Measure.over(
+        config  = PipelineConfig(),
+        ratings = Ratings(
+            ratings = [Rating(reason="A case", station=dropped, tier=Tier.DROPPED)]
+        ),
+        samples = SimpleNamespace(
+            paths  = [],
+            record = sampled(
+                DataFrame(
+                    [TERMS | {
+                        KEY: station
+                    } for station in (BATH, WELLS, WELLS, dropped)]
+                ).lazy()
+            )
+        ),
+        screened = UNSCREENED,
+        series   = [
+            SimpleNamespace(paths=[Path(station)], record=ErddapSeries(station=station))
+            for station in gauges
+        ],
+        stations = DataFrame({KEY: list(gauges)})
+    ) as measures:
+        heights = {
+            measure.series.station: measure.near.collect().height
+            for measure in measures
+        }
+
+    assert heights == {BATH: 2, WELLS: 4}
 
 
 @mark.parametrize(
@@ -275,6 +292,27 @@ def test_summaries_pool_the_good_band_about_its_own_median(
     ).summaries
 
     assert pooled["difference"].to_list() == approx([0.05, -0.05], abs=1e-6)
+
+
+def test_summaries_hold_the_same_bits_in_any_sample_order(measured: Measuring):
+    """
+    Asserts that the summary of samples read in one order holds exactly the
+    floats of the same samples read in another, many of them measured at one
+    instant as the pixels of one line are.
+    """
+    rng      = default_rng(0)
+    instants = rng.uniform(0, 360, 20)
+    rows     = [
+        {
+            "pass_number" : 1 + index % 4,
+            "ssh_karin_2" : height,
+            "time"        : utc(2025, 6, 1) + timedelta(seconds=instants[index % 20])
+        }
+        for index, height in enumerate(rng.normal(-27.0, 0.1, 4000))
+    ]
+    summary = partial(measured, config=PipelineConfig(min_passes=4))
+
+    assert summary(rows).summaries[0].equals(summary(rows[::-1]).summaries[0])
 
 
 def test_summarized_leaves_out_thin_passes_and_rows():
@@ -328,17 +366,50 @@ def test_summarized_leaves_out_thin_passes_and_rows():
     ]
 
 
+def test_the_block_removes_the_samples_it_writes_aside(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the folder `Measure.over` writes the samples near the
+    gauges to holds them while the block runs and is gone once it ends.
+    """
+    monkeypatch.setattr(
+        "tidemark.analysis.matchup.measures.TemporaryDirectory",
+        partial(TemporaryDirectory, dir=tmp_path)
+    )
+
+    with Measure.over(
+        config  = PipelineConfig(),
+        ratings = Ratings(ratings=[]),
+        samples = SimpleNamespace(
+            paths  = [],
+            record = sampled(DataFrame([TERMS | {KEY: BATH}]).lazy())
+        ),
+        screened = UNSCREENED,
+        series   = [
+            SimpleNamespace(paths=[Path(BATH)], record=ErddapSeries(station=BATH))
+        ],
+        stations = DataFrame({KEY: [BATH]})
+    ):
+        assert [path.name for path in tmp_path.glob("*/*")] == ["near.parquet"]
+
+    assert not any(tmp_path.iterdir())
+
+
 @mark.slow
 def test_reading_the_samples_holds_within_the_bound_scaled_to_the_store(tmp_path: Path):
     """
     Asserts that `Measure.over` reads the samples near 40 gauges holding
     no more memory than the bound `tidemark measure` holds to on the full
     store, scaled by the samples here against the samples near every gauge
-    there.
+    there. It reads the gauges one after another as `read` does, so it does
+    not cover the measurements step itself reading them in that order rather
+    than on a thread pool.
     """
     samples, size = crowded(tmp_path, 40)
 
-    assert growth(samples) <= BOUND * size / STORE
+    assert growth(read, str(samples)) <= BOUND * size / STORE
 
 
 @mark.slow
@@ -354,4 +425,4 @@ def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
     few, small  = crowded(tmp_path_factory.mktemp("few"), 40)
     many, large = crowded(tmp_path_factory.mktemp("many"), 160)
 
-    assert growth(many) - growth(few) < large - small
+    assert growth(read, str(many)) - growth(read, str(few)) < large - small
