@@ -157,7 +157,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise verify` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend, with `🦈 Audit` in both. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` workflow run, and one touching nothing the site reads starts no `🌊 Site` workflow run, while every pull request still fires one of the two.
+`mise verify` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend, with `🦈 Audit` in both, whereas `🪼 Clone`, which installs everything from nothing, runs in CI alone. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` workflow run, and one touching nothing the site reads starts no `🌊 Site` workflow run, while every pull request still fires one of the two.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
@@ -166,6 +166,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
+| `🪼 Clone` | | The commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives install every tool and the environment from the runner's checkout with no cache, and `tidemark` prints its help |
 | `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere or on a `docs/bundled.json` differing from the packages the bundle's modules and assets name, with their licenses and copyright lines |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript or in the Tailwind classes it sets, and Stylelint reports no problem in the site's stylesheets beyond the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds where the branch leaves `main`, which shrinks as the sheets do and never grows |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
@@ -183,7 +184,7 @@ Moving a pin to its newest release starts from `mise lift`, which prints every p
 
 The site's tools install only from `docs/bun.lock`. Every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task with an error, rather than being downloaded at its newest release, and the `🦈 Audit` row fails a task that runs `bunx` instead.
 
-Every row above begins by installing the pinned tools and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between workflow runs, but a workflow run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
+Every row above but `🪼 Clone` begins by installing the pinned tools and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between workflow runs, but a workflow run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
 
 The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, or `docs/bun.lock`. Each workflow run installs the tools and the site's packages, and then saves them, beside one smaller copy of the tools for the package's rows and one for the site's. The Python packages are not cached, because uv downloads pre-built wheels about as fast as a cache restores them. Every later pull request restores only the copies its rows read, without saving anything of its own.
 
@@ -235,7 +236,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<group>/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, `tests/project/layout.py` pinning how the package lays its files out, and `tests/project/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
 | Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<group>/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, and the USGS Water Data API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
-| End-to-end | The pipeline tasks from a fresh clone | *The data tasks **[The Tasks](https://tidemark.fyi/reproduce/tasks#data)** names and `tidemark run`, before a release* |
+| End-to-end | The install from a fresh clone, and the pipeline tasks after it | *The `🪼 Clone` row on every pull request `🌊 CI` runs on, and the data tasks **[The Tasks](https://tidemark.fyi/reproduce/tasks#data)** names and `tidemark run`, before a release* |
 | Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws, and `mise draw` rewrites* |
 
 | **Piece** | **Purpose** |
