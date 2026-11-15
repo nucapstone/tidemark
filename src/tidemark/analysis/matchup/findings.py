@@ -46,21 +46,21 @@ class Findings(Tables):
     @property
     def document(self) -> dict[str, object]:
         """
-        Writes what the site's spread figure draws, one entry for each
+        Writes what the site's spread figure draws, one row for each
         product, correction, condition, and bin but the processing baseline,
         with the median absolute deviation in centimeters and the share
         beyond three of them as a percentage, beside the gauges, the passes,
         and the samples behind it.
 
         Returns:
-            The entries under `spreads`, ordered by product, correction,
-            condition, and bin.
+            One list per column under `spreads`, its rows ordered by
+            product, correction, condition, and bin.
         """
         spreads = (
             self.spreads.filter(col("condition") != Condition.BASELINE)
                 .with_columns((col("mad", "beyond") * 100).round(1))
                 .sort("level", "file", "corrected", "condition", "bin")
-                .to_dicts()
+                .to_dict(as_series=False)
         )
 
         return {"spreads": spreads}
@@ -68,22 +68,23 @@ class Findings(Tables):
     @property
     def jumped(self) -> dict[str, object]:
         """
-        Writes what the site's jumps figure draws, one entry for each
-        change, product, and correction at each gauge and across the gauges,
-        the jump and its interval in centimeters and the days the change
-        spans as dates.
+        Writes what the site's jumps figure draws, one row for each change,
+        product, and correction at each gauge and across the gauges, the
+        jump and its interval in centimeters and the days the change spans
+        as dates.
 
         Returns:
-            The entries under `jumps`, in the order the table keeps, by the
-            change's first day, the change, the level, and the gauge, the row
-            across the gauges first, then the file and the correction.
+            One list per column under `jumps`, its rows in the order the
+            table keeps, by the change's first day, the change, the level,
+            and the gauge, the row across the gauges first, then the file
+            and the correction.
         """
         jumps = (
             self.jumps.with_columns(
                 (col("jump", "low", "high") * 100).round(1),
                 col("start", "end").dt.to_string()
             )
-            .to_dicts()
+            .to_dict(as_series=False)
         )
 
         return {"jumps": jumps}

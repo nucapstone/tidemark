@@ -2,14 +2,14 @@ import fs from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURES }                               from '../../lib/config/figures.ts'
-import { PLACED }                                from '../../lib/config/placements.ts'
-import { provenance, publishedOf, stampedOnce }  from '../../lib/config/visuals.ts'
-import { OPENINGS, SANDBOX }                     from '../../lib/shared/site/content-schemas.ts'
-import { projectFacts }                          from '../../lib/shared/site/manifest.ts'
-import { repoRoot }                              from '../../lib/shared/site/paths.ts'
-import { sidebar }                               from '../common/front/front.ts'
-import { built }                                 from '../common/sandbox/built.ts'
+import { FIGURES }                  from '../../lib/config/figures.ts'
+import { PLACED }                   from '../../lib/config/placements.ts'
+import { publishedOf, stampedOnce } from '../../lib/config/visuals.ts'
+import { OPENINGS, SANDBOX }        from '../../lib/shared/site/content-schemas.ts'
+import { projectFacts }             from '../../lib/shared/site/manifest.ts'
+import { repoRoot }                 from '../../lib/shared/site/paths.ts'
+import { sidebar }                  from '../common/front/front.ts'
+import { built }                    from '../common/sandbox/built.ts'
 
 /**
  * Every drawing a widget draws in its place, which stands as no visual of its own.
@@ -97,8 +97,17 @@ describe('whether a build records its version as published', () => {
 
 describe('the deploy a published release starts', () => {
   it('records the release as published once PUBLISHED names the version the commit records', async () => {
+    vi.doMock('../../lib/config/lineage.ts', async original => ({
+      ...await original<object>(),
+      scanned: () => Promise.resolve({ carded: {}, graph: new Map(), reached: {} })
+    }))
+    vi.doMock('../../lib/config/rendering.ts', () => ({ rendering: () => Promise.resolve([]) }))
+    vi.resetModules()
     vi.stubEnv('PUBLISHED', projectFacts(import.meta.url).version)
+    const { provenance } = await import('../../lib/config/visuals.ts')
     expect((await provenance(import.meta.url, sidebar)).built.published).toBe(true)
+    vi.doUnmock('../../lib/config/lineage.ts')
+    vi.doUnmock('../../lib/config/rendering.ts')
   })
 
   it('runs from gha:roll through the input the build reads', () => {

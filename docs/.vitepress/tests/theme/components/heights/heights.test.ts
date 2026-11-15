@@ -11,23 +11,36 @@ import { optionsIn, pick, pickedIn, stateOf }       from '../../../common/harnes
 import { test }                                     from '../../../common/harness/mounting.ts'
 import { describedOf, meters, readOf, reducing, stepped } from '../../../common/heights/reading.ts'
 
-describe('the pass heights widget', () => {
-  test('opens on the default settings, reading out the height of the usable samples and its bootstrap', () => {
-    const widget = mount(PassHeights)
+describe('the pass heights widget on opening', () => {
+  test('reads out the height of the usable samples and its bootstrap', () => {
     const usable = pass.selected(pass.DEFAULTS).usable
-    expect(readOf(widget)).toStrictEqual([
+    expect(readOf(mount(PassHeights))).toStrictEqual([
       meters(median(usable.map(sample => sample.height))),
       `±${pass.centimeters(pass.reductionOf(pass.DEFAULTS).bootstrap)}`
     ])
-    expect(describedOf(widget)).toContain('within 5.00 km')
-    expect(pickedIn(widget).text()).toBe('Median')
-    expect(widget.findAll('[data-switch-root]').map(one => [one.text(), one.attributes('data-state')])).toStrictEqual(
-      Object.entries(SURFACE).map(([surface, { named }]) => [named, stateOf(pass.DEFAULTS.surfaces.includes(surface))]))
   })
 
-  test('draws one drawing, each bead the clipping drops falling out of its bin once the clipped reduction is picked', async () => {
+  test('describes the default radius', () => {
+    expect(describedOf(mount(PassHeights))).toContain('within 5.00 km')
+  })
+
+  test('picks the median', () => {
+    expect(pickedIn(mount(PassHeights)).text()).toBe('Median')
+  })
+
+  test('switches each surface as the defaults hold it', () => {
+    expect(mount(PassHeights).findAll('[data-switch-root]').map(one => [one.text(), one.attributes('data-state')])).toStrictEqual(
+      Object.entries(SURFACE).map(([surface, { named }]) => [named, stateOf(pass.DEFAULTS.surfaces.includes(surface))]))
+  })
+})
+
+describe('the pass heights widget', () => {
+  test('draws one drawing', () => {
+    expect(mount(PassHeights).findAll('svg[aria-label]')).toHaveLength(1)
+  })
+
+  test('drops each bead the clipping drops out of its bin once the clipped reduction is picked', async () => {
     const widget = mount(PassHeights)
-    expect(widget.findAll('svg[aria-label]')).toHaveLength(1)
     expect(widget.findAll('circle[data-state=out]')).toHaveLength(0)
     expect(widget.get('g.opacity-0').attributes('data-shown')).toBeUndefined()
     await pick(optionsIn(widget)[1]!)
