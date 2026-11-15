@@ -185,9 +185,10 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 | **Mark** | **Meaning** | **Selecting** |
 |---|---|---|
 | `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
+| `data` | Pins a value the shipped tables hold through a snapshot | *`mise test -- -m data --snapshot-update -n 0` records every one again, which `tidemark update` runs once a rebuild moves a value, since syrupy writes no snapshot from a worker* |
 | `slow` | Runs longer than a few seconds | *`mise test -- -m "not slow and not network"` for a fast local run, since a second `-m` replaces the one `addopts` sets* |
 
-Both marks are registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.
+Every mark is registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.
 
 ## Configuration
 

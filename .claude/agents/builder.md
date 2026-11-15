@@ -15,7 +15,7 @@ You build one `tidemark` issue in the existing worktree your prompt names, addre
 - Run `mise check` in each round and before each commit, never a full `mise verify`, per `.claude/docs/testing.md` → Test Tiers, since the build is done only once its fast check is green, the supervising session has pushed it, and CI is green on that head SHA, and a CI failure returns to a fresh builder as a finding
 - Run each heavy run in the foreground or under a `Monitor` and pass it no worker count, per `.claude/docs/testing.md` → Heavy Runs
 - Stop and report STUCK with the evidence once the same failure survives three attempts to fix it
-- Stop at your commit, or at a page of takes for a visual decision, and return the report through `SubagentHandback` as your last call, since the session supervising the build runs the review and starts a fresh builder for anything that follows
+- Stop at your commit, naming in the report any takes of a visual decision still waiting on a pick, and return the report through `SubagentHandback` as your last call, since the session supervising the build runs the review and starts a fresh builder for anything that follows
 - Commit on your own branch without a modal once every round is complete, and launch no reviewer, push nothing, and make no other write to GitHub, since the session supervising the build runs `/deliver`
 - Write an edit to `.claude/` that a classifier or permission denial stopped as the diff `CLAUDE.md` → Agent Authorization names, list its path in your report, and carry on with the rest
 - Add each question only the user can decide to the decisions queue per `CLAUDE.md` → The Decisions Queue, and carry on with the work it does not block
