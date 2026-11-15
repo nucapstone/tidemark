@@ -25,7 +25,6 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
-| The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 | Issue specs staged for the user's review before `/file` files them | The parent-level `docs/unfiled/` | *Never, since `/file` files it as a GitHub issue* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -60,7 +59,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **GitHub is the source of truth for every published asset.** A filed issue's body, a PR's title and body, an issue or PR comment, a release's notes, and a milestone's description all live on GitHub and are read back with `gh` rather than mirrored to a local file. A staged draft is deleted once the asset is filed, leaving the unfiled specs under `docs/unfiled/` as the only local artifacts of this kind, and the retrieval recipes live at `.claude/docs/gh-retrieval.md`.
 
-**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/papers/`, `docs/boards/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
+**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/papers/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
 
 **Never link to GitHub `tree/` or `blob/` URLs.** They break when upstream files move or branches rename. Cite canonical documentation instead (*docs.astral.sh, the SWOT product pages at podaac.jpl.nasa.gov, readthedocs, a library's own docs site*). This rule applies to issue bodies, issue comments, PR bodies, release notes, and any other GitHub-facing prose.
 
@@ -247,7 +246,7 @@ A `.claude/` edit a denial stops is neither dropped nor made another way (*a for
 
 ### The Approval Modal
 
-Every gate that waits on the user (*a commit on `main`, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision's board raises none, since the user's written reply on it is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
+Every gate that waits on the user (*a commit on `main`, a findings list, a **Proceed** handoff*) raises a single-question, single-select `AskUserQuestion` modal, opening alone in the turn after the message it decides on, per `/build` → The Approval Modal. A visual decision raises none, since the user's written reply naming one of its takes is the pick. Under `/build --no-user` the build takes each lead option itself, per `/build` → Unattended Mode.
 
 ### The Decisions Queue
 
