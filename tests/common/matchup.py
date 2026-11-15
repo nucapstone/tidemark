@@ -4,18 +4,24 @@ Holds `flagged`, which saves a gauge's readings under their QARTOD flags,
 `measured` fixtures return, which the matchup tests annotate them with,
 beside the gauge the fixture saves readings of, the aggregate QARTOD flags
 those readings take, the gauges the `stepped` fixture lays samples out at
-and the instant their processing switches, and `TERMS`, one SWOT sample
-holding every term `surfaced` reads at either level.
+and the instant their processing switches, `TERMS`, one SWOT sample holding
+every term `surfaced` reads at either level, `UNSCREENED`, the screen
+setting aside no pass, and `sampled`, which stands in for the samples table
+`Measure.over` reads.
 """
 
 from collections.abc import Callable, Sequence
 from common.series   import saved, utc
 from common.services import erddap_readings
+from functools       import partial
+from polars          import DataFrame, LazyFrame, col
+from types           import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure
 from tidemark.analysis.matchup.pairing  import Pairing
-from tidemark.sources.gauges.frames     import QartodFlag
+from tidemark.sources.gauges.frames     import KEY, QartodFlag
 from tidemark.sources.gauges.series     import ErddapSeries
+from tidemark.sources.swot.samples      import Samples
 
 type Measuring = Callable[..., Measure]
 type Paired    = Callable[..., Pairing]
@@ -55,6 +61,10 @@ TERMS          = {
 """
 One SWOT sample holding every term `surfaced` reads at either level.
 """
+UNSCREENED = DataFrame(schema={"cycle_number": int, "pass_number": int, KEY: str})
+"""
+The screen setting aside no pass at any gauge, as `Measure.over` reads it.
+"""
 
 
 def flagged(
@@ -75,3 +85,23 @@ def flagged(
     )
 
     return series
+
+
+def sampled(near: LazyFrame) -> SimpleNamespace:
+    """
+    Builds a stand-in for the samples table whose `near` reads `near`
+    whatever the gauges and the files, and which tells each level and file
+    apart and sets each Level 3 sample beside the Expert medians of its pass
+    as `Samples` does.
+    """
+    table = SimpleNamespace(
+        expert     = SimpleNamespace(rows=col("file") == "Expert"),
+        level3     = SimpleNamespace(rows=col("level") == "l3"),
+        near       = lambda *_: near,
+        unsmoothed = SimpleNamespace(
+            rows = (col("level") == "l2") & (col("file") == "Unsmoothed")
+        )
+    )
+    table.carrying = partial(Samples.carrying, table)
+
+    return table

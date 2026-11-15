@@ -28,7 +28,8 @@ from operator           import attrgetter
 from os                 import stat_result
 from pathlib            import Path
 from polars             import Categorical, DataFrame, DataType, Datetime, Enum, Expr, Int64, LazyFrame, List, Series
-from polars             import String, UInt64, col, concat_str, element, lit, when
+from polars             import String, UInt32, UInt64, arg_sort_by, col, concat_str, element, int_range, lit, when
+from polars             import zeros
 from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
 from shutil             import rmtree
@@ -826,7 +827,8 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def read(cls, readings: LazyFrame) -> Self | None:
         """
         Reads the readings `readings` holds, each carrying its instant under
-        `time`.
+        `time`, ordering them for `digest` by `time` and sorting on every
+        other column only the readings sharing an instant.
 
         Returns:
             Their pin, or `None` where `readings` holds none.
@@ -841,6 +843,22 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         named = sorted(frame.columns, key=lambda name: (name != "time", name))
         keys  = {name: cls.ranked(frame.schema[name], col(name)) for name in named}
+        tied  = (
+            frame.with_row_index("row")
+                 .filter(col("time").is_duplicated())
+                 .sort([keys[name] for name in named], nulls_last=True)
+                 .get_column("row")
+        )
+        order = frame.select(
+            arg_sort_by(
+                "time",
+                zeros(frame.height, UInt32, eager=True).scatter(
+                    tied,
+                    int_range(tied.len(), dtype=UInt32, eager=True)
+                ),
+                nulls_last = True
+            )
+        ).to_series()
 
         return cls(
             columns = frozendict(
@@ -851,12 +869,7 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     for name in named
                 }
             ),
-            digest = cls.hashed(
-                (
-                    frame.sort([keys[name] for name in named], nulls_last=True)
-                         .select(named)
-                )
-            ),
+            digest = cls.hashed(frame.get_column(name).gather(order) for name in named),
             rows    = frame.height,
             through = frame["time"].max()
         )

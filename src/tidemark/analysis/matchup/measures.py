@@ -9,11 +9,15 @@ passes sets its outlying passes aside by.
 """
 
 from collections.abc import Iterable, Iterator
+from contextlib      import contextmanager
 from functools       import cached_property, reduce
 from operator        import sub
-from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, corr, cov, lit, struct
+from pathlib         import Path
+from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, concat_list, corr, cov, lit
+from polars          import scan_parquet, struct
 from pydantic        import BaseModel, InstanceOf
 from statistics      import NormalDist
+from tempfile        import TemporaryDirectory
 from typing          import Self
 
 from tidemark.analysis.matchup.pairing import Pairing
@@ -49,9 +53,9 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     near: InstanceOf[LazyFrame]
     """
-    Every sample within `radius_m` of the gauge, each holding its height
-    above the mean sea surface twice, with its product's last correction
-    and without it, as `surfaced` reads each level.
+    Every sample within `radius_m` of the gauge, one row each, holding its
+    height above the mean sea surface twice, without its product's last
+    correction and with it, as `corrections` reads each level.
     """
 
     series: GaugeSeries
@@ -86,7 +90,8 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 series         = self.series,
                 window_minutes = self.config.window_minutes
             )
-            .leveled.with_columns(difference=col("above") - col("level_navd88"))
+            .leveled.explode("corrected", "above")
+            .with_columns(difference=col("above") - col("level_navd88"))
             .drop_nulls("difference")
             .filter(self.config.seaward(col("coast")))
         )
@@ -146,6 +151,52 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @classmethod
+    def at(
+        cls,
+        config   : PipelineConfig,
+        gauge    : GaugeSeries,
+        screened : DataFrame,
+        table    : Samples,
+        written  : LazyFrame
+    ) -> Self:
+        """
+        Sets the samples of `written` near `gauge` beside its series, each
+        sample read once at each level, without the level's last correction
+        and with it, as `corrections` reads it, less each pass `screened`
+        sets aside at the gauge.
+        """
+        near   = written.filter(col(KEY) == gauge.station)
+        levels = {
+            Level.L2 : near.filter(table.expert.rows | table.unsmoothed.rows),
+            Level.L3 : table.carrying(
+                ["cycle_number", "pass_number"],
+                near,
+                "load_tide_fes",
+                "swh_karin"
+            )
+        }
+
+        return cls(
+            config = config,
+            near   = concat(
+                [
+                    level.select(corrections(config.height, name))
+                    for name, level in levels.items()
+                ]
+            ).join(
+                (
+                    screened.lazy()
+                            .filter(col(KEY) == gauge.station)
+                            .drop(KEY)
+                ),
+                how = "anti",
+                on  = ["cycle_number", "pass_number"]
+            ),
+            series = gauge
+        )
+
+    @classmethod
+    @contextmanager
     def over(
         cls,
         config   : PipelineConfig,
@@ -154,12 +205,19 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         screened : DataFrame,
         series   : Iterable[Snapshot[GaugeSeries]],
         stations : StationFrame
-    ) -> Iterator[Self]:
+    ) -> Iterator[Iterator[Self]]:
         """
         Sets each gauge's samples beside its series, one for each gauge the
         lab keeps whose series `tidemark fetch gauges` has kept, leaving
         out the samples of each pass the screen sets aside at that gauge and
-        reading no sample until a caller reads `differences`.
+        reading no gauge's samples until a caller reads its `differences`.
+
+        One streaming scan of the samples table first writes every sample
+        within `radius_m` of those gauges to one Parquet file, holding each
+        gauge's key and the columns `corrections` reads, which the block's
+        end removes. Each gauge then reads its own rows of that file on the
+        streaming engine, so a caller reading the gauges one at a time holds
+        one gauge's samples at once.
 
         Args:
             config   : The settings naming the radius and the window.
@@ -171,47 +229,48 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             stations : Every gauge the catalog holds.
         """
         table = samples.record
+        kept  = [
+            snapshot.record
+            for snapshot in series
+            if snapshot.paths and snapshot.record.station not in ratings.dropped
+        ]
+        near = table.near(
+            config.radius_m,
+            stations.filter(col(KEY).is_in([gauge.station for gauge in kept])),
+            samples.paths
+        )
 
-        for snapshot in series:
-            if not snapshot.paths or snapshot.record.station in ratings.dropped:
-                continue
+        terms = {KEY} | {
+            name
+            for level in Level
+            for term in corrections(config.height, level)
+            for name in term.meta.root_names()
+        }
 
-            near = table.near(
-                config.radius_m,
-                stations.filter(col(KEY) == snapshot.record.station),
-                samples.paths
-            )
-            levels = {
-                Level.L2 : near.filter(table.expert.rows | table.unsmoothed.rows),
-                Level.L3 : table.carrying(
-                    ["cycle_number", "pass_number"],
-                    near,
-                    "load_tide_fes",
-                    "swh_karin"
-                )
-            }
+        with TemporaryDirectory() as folder:
+            spilled = Path(folder) / "near.parquet"
+            near.drop(near.collect_schema().keys() - terms).sink_parquet(spilled)
+            written = scan_parquet(spilled)
 
-            yield cls(
-                config = config,
-                near   = concat(
-                    [
-                        level.select(
-                            *surfaced(name, corrected=corrected, height=config.height)
-                        )
-                        for name, level in levels.items()
-                        for corrected in (False, True)
-                    ]
-                ).join(
-                    (
-                        screened.lazy()
-                                .filter(col(KEY) == snapshot.record.station)
-                                .drop(KEY)
-                    ),
-                    how = "anti",
-                    on  = ["cycle_number", "pass_number"]
-                ),
-                series = snapshot.record
-            )
+            yield (cls.at(config, gauge, screened, table, written) for gauge in kept)
+
+
+def corrections(height: Height, level: Level) -> list[Expr]:
+    """
+    Reads each sample of `level` once, as `surfaced` reads it, holding
+    under `corrected` and `above` a list of two, the sample read without
+    the level's last correction and then with it, beside every other term
+    `surfaced` reads alike either way.
+    """
+    return [
+        without
+        if without.meta.eq(corrected)
+        else concat_list(without, corrected).alias(without.meta.output_name())
+        for without, corrected in zip(
+            *(surfaced(level, corrected=each, height=height) for each in (False, True)),
+            strict = True
+        )
+    ]
 
 
 def deviation(values: Expr) -> Expr:
@@ -242,7 +301,7 @@ def screened(config: PipelineConfig) -> Expr:
 
 def summarized(
     config : PipelineConfig,
-    frame  : DataFrame,
+    frame  : DataFrame | LazyFrame,
     keys   : list[str],
     **more : Expr
 ) -> DataFrame:
@@ -257,14 +316,16 @@ def summarized(
 
     Args:
         config : The settings naming the fewest samples and passes.
-        frame  : The differences, one row per sample.
+        frame  : The differences, one row per sample, of which a lazy frame
+                 reads only the columns the summary reads.
         keys   : The columns each row of the summary stands for.
         more   : Each further summary, under its column's name.
     """
     deviations = deviation(col("difference"))
 
     return (
-        frame.filter(
+        frame.lazy()
+        .filter(
             col("difference").len().over(*keys, KEY, "cycle_number", "pass_number")
             >= config.min_samples
         )
@@ -277,6 +338,8 @@ def summarized(
             **more
         )
         .filter(col("passes") >= config.min_passes)
+        # The in-memory engine keeps each group's rows in the order `corr` sums in.
+        .collect(engine="in-memory")
     )
 
 
@@ -325,10 +388,13 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
             temporality    = col("temporality")
 
     return [
-        "level", "file",
+        col("level"),
+        col("file"),
         lit(corrected).alias("corrected"),
         band.alias("band"),
-        "cycle_number", "pass_number", "time",
+        col("cycle_number"),
+        col("pass_number"),
+        col("time"),
         above.alias("above"),
         (col("cross_track_distance").abs() / 1000).cast(Float32).alias("cross_track"),
         col("coastline_distance").cast(Float32).alias("coast"),

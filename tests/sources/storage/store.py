@@ -13,8 +13,8 @@ from io              import BytesIO
 from math            import nan
 from os              import utime
 from pathlib         import Path
-from polars          import Categorical, DataFrame, Float64, Int32, Int64, LazyFrame, List, Series as Column, String
-from polars          import col, concat, read_parquet
+from polars          import Categorical, DataFrame, Datetime, Float64, Int32, Int64, LazyFrame, List, Series as Column
+from polars          import String, col, concat, read_parquet
 from pydantic        import BaseModel, ValidationError
 from pydantic_core   import from_json
 from pytest          import Config, MonkeyPatch, TempPathFactory, mark, param, raises
@@ -344,6 +344,50 @@ def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
         digest  = hashed(named, *named),
         rows    = 2,
         through = instants[1]
+    )
+
+
+SHARED = DataFrame(
+    {
+        "failed"     : [False, False, None, False, False, False],
+        "level"      : [0.3, 0.1, None, 0.3, 0.3, 0.2],
+        "qualifiers" : [["a", None], [], ["a"], ["a", "z"], ["a", None, "b"], None],
+        "time"       : [
+            None if hour is None else datetime(2025, 6, 1, hour, tzinfo=UTC)
+            for hour in (1, 0, 1, 1, 1, None)
+        ]
+    },
+    schema_overrides = {"qualifiers": List(String), "time": Datetime("us", "UTC")}
+)
+"""
+Six readings, four of them at one instant, three of those holding the same
+flag and level and told apart by their lists alone, and one holding no
+instant, which `test_readings_sharing_an_instant_pin_ordered_by_every_column`
+pins.
+"""
+
+
+@mark.parametrize(
+    "readings",
+    [param(SHARED, id="as-read"), param(SHARED.reverse(), id="reordered")]
+)
+def test_readings_sharing_an_instant_pin_ordered_by_every_column(readings: DataFrame):
+    """
+    Asserts that readings sharing an instant pin in the order a sort on
+    every column lays them out, each column ranked as `Pinned.ranked` ranks
+    it and a null last, in whichever order they come.
+    """
+    canonical = SHARED.select(
+        Pinned.canonical(dtype, col(name)).alias(name)
+        for name, dtype in SHARED.schema.items()
+    )
+    named = sorted(canonical.columns, key=lambda name: (name != "time", name))
+
+    assert Pinned.read(readings.lazy()).digest == Pinned.hashed(
+        canonical.sort(
+            [Pinned.ranked(canonical.schema[name], col(name)) for name in named],
+            nulls_last = True
+        ).select(named)
     )
 
 

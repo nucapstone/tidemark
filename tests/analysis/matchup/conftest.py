@@ -14,11 +14,11 @@ from common.matchup  import BATH, GOOD, Measuring, Paired, STEPPED, SWITCHED, TE
 from common.series   import utc
 from datetime        import timedelta
 from numpy.random    import default_rng
-from polars          import DataFrame, concat
+from polars          import DataFrame, col
 from pytest          import fixture
 
 from tidemark.analysis.matchup.comparison import Comparison
-from tidemark.analysis.matchup.measures   import Measure, surfaced
+from tidemark.analysis.matchup.measures   import Measure, corrections
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.matchup.pairing    import Pairing
 from tidemark.analysis.pipeline.config    import Height, Level, PipelineConfig
@@ -179,14 +179,11 @@ def measured(rising: GaugeSeries) -> Measuring:
 
         return Measure(
             config = config,
-            near   = concat(
-                [
-                    samples.select(
-                        surfaced(level, corrected=each, height=Height.SSH_KARIN_2)
-                    )
-                    for each in corrected
-                ]
-            ).lazy(),
+            near   = samples.lazy()
+            .select(corrections(Height.SSH_KARIN_2, level))
+            .with_columns(
+                col("corrected", "above").list.gather([int(each) for each in corrected])
+            ),
             series = rising
         )
 
