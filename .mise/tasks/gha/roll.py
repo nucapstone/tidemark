@@ -26,6 +26,8 @@ release.
 
 from cyclopts          import App, Parameter
 from datetime          import date, datetime, timedelta
+from itertools         import takewhile
+from markdown_it       import MarkdownIt
 from operator          import attrgetter
 from packaging.version import Version
 from pathlib           import Path
@@ -79,6 +81,12 @@ class Description(BaseModel, extra="forbid", frozen=True):
     The description a milestone takes, beside the file it was read from.
     """
 
+    bounds: ClassVar[range] = range(5, 7)
+    """
+    The number of bullets a description's Tidings header carries, each a
+    theme merging related changes.
+    """
+
     path : Path
     text : str
 
@@ -89,6 +97,26 @@ class Description(BaseModel, extra="forbid", frozen=True):
         the line naming its file.
         """
         return indent(self.text.rstrip("\n"), "  ")
+
+    @property
+    def themes(self) -> int:
+        """
+        Counts the top-level list items under the header `Tidings.header`
+        names, up to the next header, as CommonMark parses `text`, and none
+        where `text` carries no such header.
+        """
+        title  = Tidings.header.partition(" ")[2]
+        tokens = iter(MarkdownIt("commonmark").parse(self.text))
+        # The `any` reads `tokens` up to the header, so the count starts below it.
+        if not any(
+            token.type == "inline" and token.content == title for token in tokens
+        ):
+            return 0
+
+        return sum(
+            token.type == "list_item_open" and token.level == 1
+            for token in takewhile(lambda token: token.type != "heading_open", tokens)
+        )
 
     @staticmethod
     def drafted(path: Path, text: str) -> bool:
@@ -107,14 +135,18 @@ class Description(BaseModel, extra="forbid", frozen=True):
         return True
 
     @classmethod
-    def read(cls, path: Path) -> Self:
+    def read(cls, path: Path, told: int | None) -> Self:
         """
         Reads the file at `path`, printing each finding `drafts:lint` fails
-        it on.
+        it on, for a milestone of `told` changes that take a tiding, or
+        a draft this run wrote where `told` is `None`, whose bullets the
+        bounds leave unchecked until it is rewritten.
 
         Raises:
-            SystemExit: Where the lint fails the file or the file holds no
-                        text, before anything is sent.
+            SystemExit: Where the lint fails the file, the file holds no
+                        text, or its Tidings header carries more bullets
+                        than `bounds` holds, or fewer where `told` reaches
+                        its lower bound, before anything is sent.
         """
         failing = [
             violation
@@ -130,7 +162,23 @@ class Description(BaseModel, extra="forbid", frozen=True):
                 "sent nothing."
             )
 
-        return cls(path=path, text=text)
+        description = cls(path=path, text=text)
+        if told is not None and (
+            (themes := description.themes) > max(cls.bounds)
+            or themes < min(cls.bounds) <= told
+        ):
+            raise SystemExit(
+                f"{path} carries {themes} bullets under its Tidings header, "
+                + (
+                    f"more than the {max(cls.bounds)} themes a description takes"
+                    if themes > max(cls.bounds)
+                    else f"fewer than the {min(cls.bounds)} themes a milestone of "
+                    f"{told} changes that take a tiding takes"
+                )
+                + ", so mise run gha:roll sent nothing."
+            )
+
+        return description
 
 
 class Label(BaseModel, extra="ignore", frozen=True):
@@ -793,7 +841,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         keeps for the released milestone. A file that does not exist yet is
         drafted first, as `Tidings.written` drafts it, the closing one from
         the pull requests merged into the released milestone and the opening
-        one from every open issue.
+        one from every open issue. A file this run did not draft is read
+        against the number of those changes `Tidings.told` keeps.
 
         Raises:
             SystemExit: Where `successor` takes a form other than a major
@@ -847,21 +896,29 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         ).entries(Item.model_validate)
         folder  = Store.cache("roll") / released.title
         tidings = Tidings.read()
-        written = {
-            closing or folder / "closing.md" : tidings.written(
+        changes = {
+            closing or folder / "closing.md" : (
                 [item for item in merged if item.merged],
                 released.title
             ),
-            opening or folder / "opening.md" : tidings.written(
+            opening or folder / "opening.md" : (
                 [item for item in items if item.issue],
                 title
             )
         }
         drafted = tuple(
-            path for path, text in written.items() if Description.drafted(path, text)
+            path
+            for path, (listed, named) in changes.items()
+            if Description.drafted(path, tidings.written(listed, named))
         )
         head          = Shipment.head() if shipment.draft else None
-        closed, opens = map(Description.read, written)
+        closed, opens = (
+            Description.read(
+                path,
+                None if path in drafted else len(tidings.told(listed))
+            )
+            for path, (listed, _) in changes.items()
+        )
 
         return cls(
             closing   = closed,
@@ -882,7 +939,13 @@ class Tidings(BaseModel, extra="forbid", frozen=True):
     """
     The labels whose pull requests and issues take no tiding in a drafted
     milestone description, read off the categories of `.github/release.yml`
-    that `untold` names.
+    that `untold` names, beside the header the description sets over the
+    bullets of the rest.
+    """
+
+    header: ClassVar[str] = f"{'#' * 3} 🌊 Tidings"
+    """
+    The header a description sets over its bullets.
     """
 
     numbered: ClassVar[Pattern[str]] = compile(r"\[\d+\]\s*")
@@ -916,23 +979,33 @@ class Tidings(BaseModel, extra="forbid", frozen=True):
             )
         )
 
+    def told(self, items: list[Item]) -> list[Item]:
+        """
+        Keeps each of `items` carrying no label `left` holds, as the changes
+        that take a tiding.
+        """
+        return [
+            item
+            for item in items
+            if not {label.name for label in item.labels} & self.left
+        ]
+
     def written(self, items: list[Item], title: str) -> str:
         """
         Drafts the description of milestone `title`, a line naming its
-        release above a Tidings header over one bullet for each of `items`
-        carrying no label `left` holds, its title without the issue number a
-        pull request's opens on, leaving the header out where none is left.
+        release above the header `header` names over one bullet for each of
+        `items` that `told` keeps, its title without the issue number a pull
+        request's opens on, leaving the header out where none is kept.
         """
         bullets = [
             f"- {self.numbered.sub('', item.title, count=1)}"
-            for item in items
-            if not {label.name for label in item.labels} & self.left
+            for item in self.told(items)
         ]
 
         return "\n\n".join(
             [
                 f"The {title} release of *Tidemark*.",
-                *([f"{'#' * 3} 🌊 Tidings", "\n".join(bullets)] if bullets else [])
+                *([self.header, "\n".join(bullets)] if bullets else [])
             ]
         ) + "\n"
 

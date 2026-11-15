@@ -138,14 +138,14 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
         )
     ]
 )
-def test_each_tar_names_the_fetch_that_fills_it(commands: list[str], refresh: bool):
+def test_each_tar_names_the_command_that_fills_it(commands: list[str], refresh: bool):
     """
-    Asserts that the tars name each fetch once, in their order, asking NGL
-    for its newest table on every update and every other source for every
-    file again under `refresh` alone, the catalog's check asking no source
-    at all.
+    Asserts that the tars name each command filling them, in their order,
+    asking NGL for its newest table on every update and every other source
+    for every file again under `refresh` alone, the catalog's check asking
+    no source at all.
     """
-    assert Pack.fetches(refresh=refresh) == commands
+    assert list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack)) == commands
 
 
 @mark.parametrize("pack", Pack)
@@ -1107,6 +1107,63 @@ PINS = Packs(
 """
 A record pinning the NOAA stations' tar in two pieces beside the notice.
 """
+
+
+@mark.parametrize(
+    ("packs", "assets"),
+    [
+        param(
+            [Pack.COOPS],
+            {
+                "coops.tar.zst.1" : Pin(digest="sha256:aa", size=4),
+                "coops.tar.zst.2" : Pin(digest="sha256:bb", size=2),
+                "geoid.tar.zst"   : Pin(digest="sha256:gg", size=3),
+                Release.notice    : Pin(digest="sha256:mm", size=7)
+            },
+            id = "held"
+        ),
+        param(
+            [Pack.GEOID],
+            {
+                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
+                Release.notice  : Pin(digest="sha256:mm", size=7)
+            },
+            id = "pinned by neither"
+        ),
+        param(
+            [],
+            {
+                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
+                "geoid.tar.zst" : Pin(digest="sha256:gg", size=3),
+                Release.notice  : Pin(digest="sha256:mm", size=7)
+            },
+            id = "none held"
+        )
+    ]
+)
+def test_keeping_restores_the_earlier_pins_of_the_tars_held(
+    assets : dict[str, Pin],
+    packs  : list[Pack]
+):
+    """
+    Asserts that a record keeping the pins an earlier one holds for `packs`
+    takes each of those tars' files from the earlier record, whole or in
+    pieces, and every other tar's and the notice from its own, in the order
+    of the packs.
+    """
+    later = Packs(
+        assets = frozendict(
+            {
+                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
+                "geoid.tar.zst" : Pin(digest="sha256:gg", size=3),
+                Release.notice  : Pin(digest="sha256:mm", size=7)
+            }
+        ),
+        parts = "qq"
+    )
+    kept = later.keeping(PINS, packs)
+
+    assert (list(kept.assets.items()), kept.parts) == (list(assets.items()), "qq")
 
 
 @mark.parametrize(

@@ -11,7 +11,7 @@
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more steps over small committed fixtures, such as one clipped SWOT granule and one week of a gauge's series | pytest with `tests/<group>/<subpackage>/fixtures/` | *Lands with the first data issue* |
 | Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
-| End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/deliver` rather than in the suite* |
+| End-to-end | The install from a fresh clone through to the first `tidemark`, and each data task a change adds | The six-month rule at `reproducibility.md` → The Six-Month Rule | *The install runs as the `🪼 Clone` row on every push `🌊 CI` runs on, and a change's data tasks run once in `/deliver`* |
 | Live | A fetch against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
 
 A research repository leans on the snapshot and regression kinds more than a service does, because the question is whether a number is right and stays right rather than whether a request succeeds.
@@ -160,14 +160,13 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 
 | **Piece** | **Where** | **What It Does** |
 |---|---|---|
-| Vitest | `docs/.vitepress/config/vitest.config.ts` | Collects `docs/.vitepress/tests/**/*.test.ts`, runs the files on one worker thread per CPU rather than in forked processes, each worker keeping one environment for every file it runs rather than building one per file, which is why `tests/common/harness/fresh.ts` has each file load every module outside the installed packages afresh and `tests/common/site/renderer.ts` releases the one Markdown renderer VitePress keeps per process before building its own, shuffles their order the way `pytest-randomly` shuffles the package's, fails a case that makes no assertion, registers the suite's own matchers after that reset, restores every mock and stubbed variable after each case, writes a snapshot beside its test file rather than under a directory named for the tool, and under GitHub Actions adds the reporter that annotates a failing line |
+| Vitest | `docs/.vitepress/config/vitest.config.ts` | Collects `docs/.vitepress/tests/**/*.test.ts`, runs each file in a worker thread of its own rather than a forked process, so every file starts on a fresh environment and loads every module afresh whatever file ran before it, while `tests/common/site/renderer.ts` releases the one Markdown renderer VitePress keeps per process before building its own, shuffles their order the way `pytest-randomly` shuffles the package's, fails a case that makes no assertion, registers the suite's own matchers, restores every mock and stubbed variable before each case, writes a snapshot beside its test file rather than under a directory named for the tool, logs the error a worker thread ends on through the reporter in `lib/config/workers.ts`, since Vitest's pool reports only the exit code and the test file, and under GitHub Actions adds the reporter that annotates a failing line |
 | Coverage | The same file | Vitest's v8 provider over `docs/.vitepress/lib/`, `docs/.vitepress/theme/`, and every module of the talks under `docs/classroom/presentations/`, failing below **95%** on statements, branches, functions, or lines, with the JSON summary `repo:tally` pools and the HTML report under `.cache/coverage/site`, written whether or not a test failed, and titled and colored by the reporter in `lib/config/coverage.ts` |
 | `tests/common/harness/checkout.ts` | The suite's shared helpers | The `checkout` fixture, a scratch repository a case fills with the files it names, which a module under `lib/` then reads through the `import.meta.url` it is handed |
 | `tests/common/harness/mounting.ts` | The same helpers | `test`, the empty page on a stopped clock every component test starts from, beside `after` and `frames`, which move that clock, `holding`, which holds the site's drawings, and `scoped`, which builds a reading or a run outside any component and stops its watchers once the case ends |
 | `tests/common/site/pages.ts` | The same helpers | Every page the site builds, listed through Node's own `fs.globSync`, beside `SIDEBAR`, the sidebar the configuration builds from each page's heading, with `markdownOf` reading a page's Markdown |
 | `tests/common/preview/preview.ts` | The same helpers | `KIT`, the faces, the marks, and the edition every preview card is drawn from, read from the repository, beside `SECOND`, the second section as its card shows it, and `laid`, `worded`, `setting`, and `decoded`, which read a card's elements, its words, and the drawing an image carries |
 | `tests/common/browser/fixtures.ts` | The same helpers | `test`, Playwright Test's own extended with the browser context each worker holds, and `built`, every page the site build writes, which each browser check under `tests/browser/` imports, `axe.spec.ts` checking each page in both schemes and `width.spec.ts` checking each runs no wider than the viewport at 390 and 768 px, the reporter and `violationLine` beside it printing each violation `axe.spec.ts` finds |
-| `tests/common/harness/fresh.ts` | The same helpers | The reset `vitest.config.ts` runs first through `setupFiles`, so each file loads every module outside the installed packages afresh whatever files the worker ran before it |
 | `tests/common/harness/matchers.ts` | The same helpers | The `toBeHouseSentence` and `toLeadToAPage` matchers, which `vitest.config.ts` registers through `setupFiles` |
 | `tests/common/harness/measure.ts` | The same helpers | `spread`, how far apart the largest and the smallest of a set of values stand |
 | `tests/common/front/front.ts` | The same helpers | `built`, the front page's frontmatter and the site's sidebar as the configuration's own functions build them, which a test hands a component through a mocked `useData` |
@@ -186,9 +185,10 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 | **Mark** | **Meaning** | **Selecting** |
 |---|---|---|
 | `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
+| `data` | Pins a value the shipped tables hold through a snapshot | *`mise test -- -m data --snapshot-update -n 0` records every one again, which `tidemark update` runs once a rebuild moves a value, since syrupy writes no snapshot from a worker* |
 | `slow` | Runs longer than a few seconds | *`mise test -- -m "not slow and not network"` for a fast local run, since a second `-m` replaces the one `addopts` sets* |
 
-Both marks are registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.
+Every mark is registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.
 
 ## Configuration
 
@@ -235,14 +235,14 @@ A change meets the tests at two tiers, the fast check locally and the full suite
 | **Tier** | **Command** | **Runs** |
 |---|---|---|
 | Fast check | `mise check`, covering `gha:lint`, `lock:check`, `py:lint`, `site:lint`, `site:typecheck`, `py:affected`, and `site:affected` | *In each build round and before every commit* |
-| Full suite | Every row of `🌊 CI` and `🌊 Site`, which `mise verify` runs locally | *On every push to a pull request, for each workflow whose paths the change reaches, and locally only where a skill names a full run, such as the clone `/deliver` proves through `mise stamp`* |
+| Full suite | Every row of `🌊 CI` and `🌊 Site`, which `mise verify` runs locally | *On every push to a pull request, for each workflow whose paths the change reaches, and locally only where a skill names a full run* |
 
 - `py:affected` runs the tests `pytest-testmon` records as executing the Python changed since its last passing run, through `--testmon-forceselect` because `addopts` passes `-m`, which otherwise switches selection off. `TESTMON_DATAFILE` in the `[env]` block of `.mise/config.toml` keeps the record under `.cache/testmon/`
 - Testmon traces only the Python a test process runs, whereas a Python test also reads files no trace records (*the fixtures and snapshots, the tables, `pyproject.toml`, `uv.lock`, `.mise/`, `docs/package.json`, `bun.lock`, the pages under `docs/`*), so the task keys every tracked file but the Python under `src/`, `tests/`, and `.claude/` and runs every test once through `--testmon-noselect` whenever that key moves, which also refreshes the record
 - `site:affected` runs `vitest --changed` against the commit the branch left `main` at, since a bare `--changed` reads only uncommitted files, and `forceRerunTriggers` in `docs/.vitepress/config/vitest.config.ts` runs every site test once a file outside Vite's module graph changes (*the suite's config and plugins, `bun.lock`, a stylesheet, a snapshot, a page, `pyproject.toml`, `.mise/`, the tables*)
 - Neither selected run measures coverage, builds the site, runs `repo:audit`, or exercises the orderings a full shuffled run reaches, which CI covers on every push
 - A pull request is ready only once CI is green on its head SHA, and a failing row goes back to a fresh builder as a finding, per `/build` → Step 14a
-- `mise stamp` runs `mise verify` unless a passing run already holds the same tree on disk, tool versions, platform, and day, which `/deliver` reads to skip a second full sweep of a commit it already proved
+- `mise stamp` runs `mise verify` unless a passing run already holds the same tree on disk, tool versions, platform, and day, so a second full local sweep of an unchanged tree is skipped
 
 ## Heavy Runs
 

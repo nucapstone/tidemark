@@ -8,10 +8,11 @@ snapshot under `fixtures/roll/`, so a change to what the task sends GitHub
 reads as a diff.
 """
 
-from collections.abc   import Callable, Mapping, Sequence
+from collections.abc   import Callable, Iterable, Mapping, Sequence
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
+from contextlib        import AbstractContextManager, nullcontext
 from datetime          import timedelta
 from json              import dumps, loads
 from pathlib           import Path
@@ -295,21 +296,20 @@ def sent(answered: Answerer, request: FixtureRequest) -> list[str]:
     return answered(**getattr(request, "param", {}))
 
 
-def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller
-):
+def opened(numbers: Iterable[int]) -> tuple[dict, ...]:
     """
-    Asserts that the rollover moves no item and closes nothing where GitHub
-    reads the opened milestone's due date as a day other than the one sent.
+    Lists an open issue in the released milestone for each of `numbers`,
+    titled for its number.
     """
-    answered(due_on="2026-10-21T00:00:00Z")
-
-    with raises(SystemExit, match="as 2026-10-21 rather than 2026-10-22"):
-        rolled()
-
-    assert not any("PATCH" in command for command in fp.calls)
+    return tuple(
+        {
+            "milestone" : RELEASED,
+            "number"    : number,
+            "title"     : f"Open {number}",
+            "labels"    : []
+        }
+        for number in numbers
+    )
 
 
 @mark.parametrize(
@@ -352,24 +352,33 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     assert transcribed(fp.calls, sent) == snapshot
 
 
-def test_a_milestone_github_refuses_to_open_moves_nothing(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller
+def test_a_change_fixes_or_tooling_files_takes_no_theme(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    rolled       : Roller
 ):
     """
-    Asserts that a milestone GitHub refuses to open, as one already opened
-    by hand, stops the rollover before it moves an item or closes the
-    released milestone. The refusal is registered before the defaults, so it
-    is the first answer the task reads.
+    Asserts that an open issue carrying a label `.github/release.yml` files
+    under `🦞 Fixes` or `⛵ Tooling` leaves the count of changes that take a
+    tiding, so four themes stand for four such changes beside two that take
+    none, where six would need five themes.
     """
-    fp.register(GhCall.api("milestones", body={}, method="POST").argv, returncode=1)
-    answered()
+    answered(
+        items = opened(range(70, 73)) + tuple(
+            issue | {"labels": [{"name": label}]}
+            for issue, label in zip(opened((73, 74)), ["🦞 bug", "⛵ tooling"])
+        )
+    )
+    descriptions["opening"].write_text(
+        f"The release that opens.\n\n{TIDINGS}\n\n"
+        + "".join(f"- The theme numbered {theme}\n" for theme in range(4)),
+        encoding = "utf-8"
+    )
 
-    with raises(CalledProcessError):
-        rolled()
+    rolled("--dry-run")
 
-    assert not any("PATCH" in command for command in fp.calls)
+    assert not writes(fp.calls)
 
 
 @mark.parametrize(
@@ -507,27 +516,30 @@ def test_each_condition_a_later_step_needs_refuses_before_any_wait(
     ) == (True, [], [])
 
 
-def test_a_refused_run_names_the_descriptions_it_drafted(
+def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run(
     answered     : Answerer,
+    capsys       : CaptureFixture[str],
     descriptions : dict[str, Path],
+    fp           : FakeProcess,
     rolled       : Roller
 ):
     """
-    Asserts that a run a condition refuses still names each description it
-    drafted, so the run it points at never sends them unread.
+    Asserts that the dry run drafting an opening description of seven
+    bullets prints it beneath the plan, and that the run after it, reading
+    the file unchanged, stops before it writes to GitHub. `fp` keeps each
+    answer past its first read, so the second run reads the same ones.
     """
-    answered(pinned_at=())
-    for path in descriptions.values():
-        path.unlink()
-
-    with raises(SystemExit) as refusal:
-        rolled()
-
-    assert (
-        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
-            "above, to review before running again."
-        in str(refusal.value)
+    fp.keep_last_process(True)
+    answered(
+        items = opened(range(70, 76))
     )
+    descriptions["opening"].unlink()
+    rolled("--dry-run")
+
+    with raises(SystemExit, match="7 bullets .*, more than the 6 themes"):
+        rolled("--dry-run")
+
+    assert ("  - Open 75" in capsys.readouterr().out, writes(fp.calls)) == (True, [])
 
 
 @mark.usefixtures("sent")
@@ -573,6 +585,146 @@ def test_a_description_the_lint_fails_or_that_holds_nothing_sends_nothing(
         rolled()
 
     assert not writes(fp.calls)
+
+
+@mark.parametrize(
+    "themes, told, expectation",
+    [
+        param(4, 4, nullcontext(), id="four-of-four"),
+        param(
+            4,
+            5,
+            raises(SystemExit, match="4 bullets .*, fewer than the 5 themes a mile"),
+            id = "four-of-five"
+        ),
+        param(5, 5, nullcontext(), id="five"),
+        param(6, 5, nullcontext(), id="six"),
+        param(
+            7,
+            5,
+            raises(SystemExit, match="7 bullets .*, more than the 6 themes"),
+            id = "seven"
+        )
+    ]
+)
+def test_a_description_holds_five_or_six_themes_or_fewer_below_five_changes(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    expectation  : AbstractContextManager,
+    fp           : FakeProcess,
+    rolled       : Roller,
+    themes       : int,
+    told         : int
+):
+    """
+    Asserts that the opening description's Tidings header carries five or
+    six bullets where the open issues hold five or more changes that take a
+    tiding, and six or fewer otherwise, and that a description past either
+    bound stops the rollover before it writes to GitHub. The open issues are
+    issue 99 beside one more for each change `told` counts past it.
+    """
+    answered(
+        items = opened(range(70, 69 + told))
+    )
+    descriptions["opening"].write_text(
+        f"The release that opens.\n\n{TIDINGS}\n\n"
+        + "".join(f"- The theme numbered {theme}\n" for theme in range(themes)),
+        encoding = "utf-8"
+    )
+
+    with expectation:
+        rolled("--dry-run")
+
+    assert not writes(fp.calls)
+
+
+def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller
+):
+    """
+    Asserts that the rollover moves no item and closes nothing where GitHub
+    reads the opened milestone's due date as a day other than the one sent.
+    """
+    answered(due_on="2026-10-21T00:00:00Z")
+
+    with raises(SystemExit, match="as 2026-10-21 rather than 2026-10-22"):
+        rolled()
+
+    assert not any("PATCH" in command for command in fp.calls)
+
+
+@mark.parametrize(
+    "tidings",
+    [
+        param(
+            f"{TIDINGS}\n\n* One\n* Two\n* Three\n\n+ Four\n+ Five\n",
+            id = "asterisk-and-plus"
+        ),
+        param(
+            f"{TIDINGS} \n\n" + "".join(f"- Theme {n}\n" for n in range(5)),
+            id = "header-trailing-space"
+        ),
+        param(
+            f"{TIDINGS}\n\n- One\n- Two\n\n```text\n# A hash line\n```\n\n"
+            "- Three\n- Four\n- Five\n",
+            id = "hash-in-fence"
+        ),
+        param(
+            f"{TIDINGS}\n\n"
+            + "".join(f"- Theme {n}\n" for n in range(6))
+            + "  - A detail of the last theme\n\n"
+            + f"{'#' * 3} 🦞 Fixes\n\n- A fix\n",
+            id = "nested-and-next-header"
+        )
+    ]
+)
+def test_only_the_top_level_bullets_under_the_tidings_header_count_as_themes(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    rolled       : Roller,
+    tidings      : str
+):
+    """
+    Asserts that the themes of a description are the top-level list items
+    CommonMark reads under its Tidings header, whatever bullet marks them
+    or space follows the header, up to the next header, and that neither a
+    nested item nor a hash line inside a fenced block changes the count, so
+    each description stands for the five changes the open issues hold.
+    """
+    answered(
+        items = opened(range(70, 74))
+    )
+    descriptions["opening"].write_text(
+        f"The release that opens.\n\n{tidings}",
+        encoding = "utf-8"
+    )
+
+    rolled("--dry-run")
+
+    assert not writes(fp.calls)
+
+
+def test_a_milestone_github_refuses_to_open_moves_nothing(
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller
+):
+    """
+    Asserts that a milestone GitHub refuses to open, as one already opened
+    by hand, stops the rollover before it moves an item or closes the
+    released milestone. The refusal is registered before the defaults, so it
+    is the first answer the task reads.
+    """
+    fp.register(GhCall.api("milestones", body={}, method="POST").argv, returncode=1)
+    answered()
+
+    with raises(CalledProcessError):
+        rolled()
+
+    assert not any("PATCH" in command for command in fp.calls)
 
 
 @mark.parametrize(
@@ -804,15 +956,7 @@ def test_open_issues_in_the_released_milestone_pass_and_the_plan_moves_each(
     """
     answered(
         **state,
-        items = tuple(
-            {
-                "milestone" : RELEASED,
-                "number"    : number,
-                "title"     : f"Open {number}",
-                "labels"    : []
-            }
-            for number in numbers
-        )
+        items = opened(numbers)
     )
     rolled("--dry-run")
 
@@ -1158,6 +1302,29 @@ def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_fil
         f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 again"
     ) in str(stopped.value)
     assert not writes(fp.calls)
+
+
+def test_a_refused_run_names_the_descriptions_it_drafted(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a run a condition refuses still names each description it
+    drafted, so the run it points at never sends them unread.
+    """
+    answered(pinned_at=())
+    for path in descriptions.values():
+        path.unlink()
+
+    with raises(SystemExit) as refusal:
+        rolled()
+
+    assert (
+        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
+            "above, to review before running again."
+        in str(refusal.value)
+    )
 
 
 def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
