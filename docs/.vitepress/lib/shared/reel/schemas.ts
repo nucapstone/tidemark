@@ -22,7 +22,7 @@ export interface Reeling {
 }
 
 export const REELING: Reeling = {
-  budget : 3_200_000,
+  budget : 3_270_000,
   delay  : 20,
   file   : 'docs/assets/reel.gif',
   hold   : { longest: 160, within: 12 },

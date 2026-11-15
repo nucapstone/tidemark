@@ -155,4 +155,10 @@ describe('encoding a sheet', () => {
     const gif = sheetOf([50, 50], [50, 90]).gif(20)
     expect(gif[10]! & 0x70).toBe(0)
   })
+
+  it('writes every frame after the first transparent where it leaves a pixel standing', () => {
+    const gif      = sheetOf([50, 90], [50, 50]).gif(20)
+    const controls = [...gif.subarray(1).keys()].filter(at => gif.readUInt16BE(at) === 0x21_f9)
+    expect(controls.map(at => gif[at + 3]! & 1)).toStrictEqual([0, 1])
+  })
 })

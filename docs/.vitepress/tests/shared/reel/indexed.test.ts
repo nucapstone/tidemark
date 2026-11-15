@@ -26,4 +26,9 @@ describe('indexing a frame', () => {
   it.each([[1, 1], [2, 1], [3, 2], [4, 2], [5, 3], [256, 8]])('takes %i colors in %i bits', (colors, depth) => {
     expect(Indexed.of(grays(0, colors)).depth).toBe(depth)
   })
+
+  it('gives the index 0 to each pixel standing as the frame before showed it', () => {
+    const frame = Indexed.of(Buffer.from([0, 0, 0, 7, 7, 7, 2, 2, 2]), Buffer.from([0, 0, 0, 1, 1, 1, 2, 2, 2]))
+    expect([[...frame.index], frame.palette]).toStrictEqual([[0, 1, 0], [[0, 0, 0], [7, 7, 7]]])
+  })
 })
