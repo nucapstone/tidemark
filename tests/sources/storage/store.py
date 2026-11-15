@@ -13,8 +13,8 @@ from io              import BytesIO
 from math            import nan
 from os              import utime
 from pathlib         import Path
-from polars          import Categorical, DataFrame, Float64, Int32, Int64, LazyFrame, List, Series as Column, String
-from polars          import col, concat, read_parquet
+from polars          import Categorical, DataFrame, Datetime, Float64, Int32, Int64, LazyFrame, List, Series as Column
+from polars          import String, col, concat, read_parquet
 from pydantic        import BaseModel, ValidationError
 from pydantic_core   import from_json
 from pytest          import Config, MonkeyPatch, TempPathFactory, mark, param, raises
@@ -344,6 +344,36 @@ def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
         digest  = hashed(named, *named),
         rows    = 2,
         through = instants[1]
+    )
+
+
+SHARED = DataFrame(
+    {
+        "level" : [0.3, 0.1, None, 0.2],
+        "time"  : [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in (1, 0, 1, 1)]
+    }
+)
+"""
+Four readings, three of them at one instant, which
+`test_readings_sharing_an_instant_pin_ordered_by_every_column` pins.
+"""
+
+
+@mark.parametrize(
+    "readings",
+    [param(SHARED, id="as-read"), param(SHARED.reverse(), id="reordered")]
+)
+def test_readings_sharing_an_instant_pin_ordered_by_every_column(readings: DataFrame):
+    """
+    Asserts that readings sharing an instant pin in the order of each other
+    column after `time`, a null last, in whichever order they come, as a
+    sort on every column lays them out.
+    """
+    assert Pinned.read(readings.lazy()).digest == Pinned.hashed(
+        SHARED.sort("time", "level", nulls_last=True).select(
+            col("time").cast(Datetime("ns", "UTC")),
+            "level"
+        )
     )
 
 
