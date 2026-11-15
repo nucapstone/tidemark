@@ -66,7 +66,7 @@ Each returned disagreement then faces one further judgment this skill owns. A di
 
 ## Step 3: Run the Change's Data Tasks
 
-The `🪼 Clone` row of `🌊 CI` proves the six-month rule on every push, running the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives from the runner's checkout with no tool or package cache, per `.claude/docs/reproducibility.md` → The Six-Month Rule, so this step clones nothing and runs no full local sweep, and Step 7 reads that row's result on the pushed head commit instead.
+The `🪼 Clone` row of `🌊 CI` proves the six-month rule on every push `🌊 CI` runs on, running the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives from the runner's checkout with no tool or package cache, per `.claude/docs/reproducibility.md` → The Six-Month Rule. This step therefore clones nothing and runs no full local sweep, since Step 7 reads that row's result on the pushed head commit.
 
 The row reaches no credential, so it fetches no data. Before a single word of the body is drafted, run each data task and subcommand the branch adds once in the worktree, in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs, and where one writes a figure under `docs/pages/figures/`, diff the regenerated figure against the committed one. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. A branch adding no data task or subcommand passes this step with nothing to run.
 
@@ -187,7 +187,7 @@ The delivery then ends on a readiness report rather than on a merge, because the
 4. The approvals `.github/rulesets/main.json` requires, beside `reviewDecision`
 5. Each issue the closing issue's `blockedBy` lists, with its state, per `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies
 6. The issues `closingIssuesReferences` resolves to
-7. Whether the pull request is ready, which it is only once no open row in `.cache/decisions/pending.md` holds it, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`, and every check row passed on the head commit of line 1, the `🪼 Clone` row proving the six-month rule among them, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
+7. Whether the pull request is ready, which it is only once no open row in `.cache/decisions/pending.md` holds it, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`, and every check row passed on the head commit of line 1, the `🪼 Clone` row proving the six-month rule among them wherever `🌊 CI` ran on that commit, a row still running leaving it not ready and a failing row going back to a fresh builder as a finding, per `/build` → Step 14a
 
 ```bash
 gh pr view <N> --repo nucapstone/tidemark \

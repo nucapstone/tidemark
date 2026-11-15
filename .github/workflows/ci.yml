@@ -84,8 +84,9 @@ jobs:
     steps:
       - *checkout
 
-      - name : Install mise through its installer for bash
-        run  : curl -fsSL https://mise.run/bash | sh
+      - name  : Install mise through its installer for bash
+        run   : curl -fsSL https://mise.run/bash | sh
+        shell : bash
 
       - name              : Install the clone and run tidemark in a shell reading the activation
         env               : { MISE_GITHUB_TOKEN: "${{ github.token }}" }

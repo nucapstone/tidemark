@@ -123,7 +123,7 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 
 ## Provisioning Runs Through One Composite
 
-Every matrix row installs its tools through `.github/actions/provision`, which reads the `min_version` floor from `.mise/config.toml`, installs that mise, and runs `mise install` against the pins and the checksums in `.mise/mise.lock`, so a version moves in one file and every row follows. A job restores only what its commands read, because the full toolchain and both package caches run to several hundred megabytes and a restore is time every row spends before its command starts:
+Every matrix row installs its tools through `.github/actions/provision`, which reads the `min_version` floor from `.mise/config.toml`, installs that mise, and runs `mise install` against the pins and the checksums in `.mise/mise.lock`, so a version moves in one file and every row follows. `🪼 Clone` is the one job that installs mise through its installer rather than the composite, taking the newest release a reader following **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gets rather than the `min_version` floor, so the row fails once a new mise breaks the commands that page gives. A job restores only what its commands read, because the full toolchain and both package caches run to several hundred megabytes and a restore is time every row spends before its command starts:
 
 | **Job** | **`tools`** | **`caches`** |
 |---|---|---|

@@ -190,11 +190,12 @@ A large file committed by accident is removed from history rather than merely de
 
 ## The Six-Month Rule
 
-The `🪼 Clone` job of `🌊 CI` proves on every pull request that the repository reproduces from nothing, and a pull request is ready only once that job passes on its head commit. The job keeps no tool or package cache, so every tool, every wheel, and `.venv` arrive the way they arrive on a reader's machine:
+The `🪼 Clone` job of `🌊 CI` proves that the repository reproduces from nothing on every pull request `🌊 CI` runs on, and such a pull request is ready only once that job passes on its head commit. A pull request touching only the site's pages starts no `🌊 CI` run, since its path filter leaves those pages to `🌊 Site`, and no change to them alters whether the clone installs. The job keeps no tool or package cache, so every tool, every wheel, and `.venv` arrive the way they arrive on a reader's machine:
 
 1. It runs mise's installer for bash, `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and appends the line running `mise activate bash` to `~/.bashrc`
 2. It opens a shell through `bash -i`, which reads `~/.bashrc` as a new terminal does, so the activation reaches every command after it
-3. The runner checks the repository out into a folder named `tidemark`, so from the folder above that one, the job runs the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after `git clone`, meaning `mise trust tidemark`, `mise -C tidemark install`, `cd tidemark`, and `tidemark`, and fails where any of them fails
+3. The runner checks the repository out into a folder named `tidemark`, so the job runs from the folder above it the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after `git clone`, meaning `mise trust tidemark`, `mise -C tidemark install`, `cd tidemark`, and `tidemark`
+4. The commands run joined on `&&`, so the job fails where any of them fails
 
 The job reaches no credential, so it fetches no data. A data task or subcommand a change adds therefore runs once locally before the push, in the worktree, and where it writes a figure under `docs/pages/figures/`, the regenerated figure is diffed against the committed one. A figure that differs only in typeface passes, whereas one that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before the push.
 
