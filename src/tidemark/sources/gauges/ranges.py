@@ -561,6 +561,31 @@ class ErddapRanges(Ranges):
 
         return Range.runs(days)
 
+    @staticmethod
+    def codecs(path: Path) -> set[str]:
+        """
+        Reads the codec of every column chunk the Parquet file at `path`
+        holds, as its footer names each, such as `ZSTD` or `SNAPPY`.
+        """
+        footer = read_metadata(path)
+
+        return {
+            footer.row_group(group).column(column).compression
+            for group in range(footer.num_row_groups)
+            for column in range(footer.num_columns)
+        }
+
+    def compress(self, request: ErddapRequest):
+        """
+        Writes again, through `write`, each range the directory holds whose
+        footer names a codec other than zstd for any column, such as the
+        Snappy the NERACOOS ERDDAP answers with, reading the readings back
+        from the range itself and asking the ERDDAP for nothing.
+        """
+        for covered in self.held:
+            if self.codecs(path := self.directory / covered.name) - {"ZSTD"}:
+                self.write(covered, scan_parquet(path), request)
+
     def differ(
         self,
         every   : Tally,

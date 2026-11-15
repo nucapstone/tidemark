@@ -828,6 +828,25 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             parts = Fingerprint.digest(parts)
         )
 
+    def prune(self):
+        """
+        Removes from `Release.cache` each file the record does not pin, such
+        as a tar an earlier `packs.json` pinned, once a download or a roll
+        finishes, leaving a cache that a clone links to another checkout's
+        as it stands, since that checkout's own `packs.json` decides what
+        it keeps.
+        """
+        cache = Release.cache()
+
+        if cache.is_symlink() or not cache.is_dir():
+            return
+
+        pinned = {pin.kept for pin in self.assets.values()}
+
+        for path in cache.iterdir():
+            if path.is_file() and path not in pinned:
+                path.unlink()
+
     @classmethod
     def shipped(cls) -> Self | None:
         """
@@ -1160,8 +1179,10 @@ class Release(BaseModel, extra="ignore", frozen=True):
         never joined on disk, where each file is taken from the download
         cache or downloaded into it and checked as `downloaded` sets out,
         and each file the tar holds is unpacked through tar's `data` filter.
-        It reads the tar's zstd frame to the end and removes the directory
-        once the block ends, however it ends.
+        Once the tar is read whole, the cache keeps only the files the
+        package's `packs.json` pins, as `Packs.prune` leaves it. It reads
+        the tar's zstd frame to the end and removes the directory once the
+        block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tar under its
@@ -1192,6 +1213,9 @@ class Release(BaseModel, extra="ignore", frozen=True):
                 raise Unseeded(
                     f"{self.named}, carries no whole {pack.asset}"
                 ) from error
+
+            if (pins := Packs.shipped()) is not None:
+                pins.prune()
 
             yield staged
 

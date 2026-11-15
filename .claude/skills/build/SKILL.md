@@ -57,7 +57,7 @@ These rules supersede the procedure below wherever the two conflict.
 
 3. Present tightening findings before applying them, because every tightening round ends with a numbered list of findings rendered in the response body, and approval comes before any edit. Raise that approval through an `AskUserQuestion` modal rather than waiting for typed text, following the shape in **The Approval Modal** below, so the common case clears on a single Enter and the freeform replies the user has always used (*"All but #3", "Yes to both"*) arrive through the modal's auto *"Other"* option. Never apply a finding before the findings list has rendered and the modal has returned a selection. Under `--no-user` the list still renders in the response body before the first edit, and the round takes **Approve all** in the modal's place, raising neither `AskUserQuestion` nor its nudge, per **Mode Selection** → Unattended Mode.
 
-4. No autonomous staging or commits, whereas routine local work (*editing files, running tests, `uv sync`, `mise check`, a fetch task*) proceeds without approval. `git add`, `git commit`, and anything that touches GitHub state require explicit approval per `CLAUDE.md` → Agent Authorization. The one exception is `--no-user`, where `/commit` stages and commits locally without its modal once every round through Step 13b is complete, and again for each revision a fresh builder lands under `--revise`, whereas every write to GitHub keeps the approval `CLAUDE.md` → Agent Authorization gives it in either mode.
+4. Commit on the issue's own branch alone. Routine local work (*editing files, running tests, `uv sync`, `mise check`, a fetch task*) proceeds without approval, and `git add` and `git commit` on an issue or release branch run under the standing approval `CLAUDE.md` → Agent Authorization gives, while a build still lands its commit through `/commit`, which shows its plan as a message before committing. Under `--no-user`, `/commit` lands the commit once every round through Step 13b is complete, and again for each revision a fresh builder lands under `--revise`, whereas every write to GitHub keeps the approval `CLAUDE.md` → Agent Authorization gives it in either mode.
 
 5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/rules/code-comments.md`, and `.claude/rules/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a safety net rather than the first line of defense.
 
@@ -223,7 +223,7 @@ If `git -C ~/Projects/tidemark/.bare worktree list` has no entry whose branch st
 
 Read in parallel:
 
-1. The issue spec, read once with `gh issue view $issue --repo nucapstone/tidemark --json title,body`. Its prerequisites come from the `blockedBy` GraphQL query at `.claude/docs/gh-retrieval.md`, which reports each one's state. If any depended-on issue is not yet merged, stop and surface that to the user.
+1. The issue spec, read once with `gh issue view $issue --repo nucapstone/tidemark --json title,body`. Its prerequisites come from the `blockedBy` GraphQL query at `.claude/docs/gh-retrieval.md`, which reports each one's state. If any depended-on issue is not yet merged, stop and surface that to the user, unless the brief names the build as working ahead of that blocker, in which case the build runs until the first step that needs the blocker's merged code and stops there with a report opening on NOT-READY that names that step.
 
 2. Every issue it depends on, so the implementation is written against the contract of every function it relies on.
 
@@ -335,7 +335,7 @@ The question names the round or round (*"Apply Round 2's findings?", "Apply the 
 
 The modal's auto *"Other"* option carries the open-ended response for partial selection (*"All but #3"*), a redirect, or any direction the baked options miss, leaving the typed path the user has always used open underneath the one-key default. A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape (*"More bullets than that"*), the message is redrafted and presented again.
 
-A gate outside a findings round, such as a staged commit plan or a **Proceed** handoff, follows the same sequence, its lead option being that gate's own approval (*Run the commit, Proceed to `/commit`*) and **Stop here** filling the two-option minimum.
+A gate outside a findings round, such as a commit plan on `main` or a **Proceed** handoff, follows the same sequence, its lead option being that gate's own approval (*Run the commit, Proceed to `/commit`*) and **Stop here** filling the two-option minimum.
 
 Cap the baked options at the fork count plus the Approve-all lead, never padding to four. A round with no fork shows exactly Approve all and Apply none. A judgment-shaped round shows Approve all plus the one or two forks that genuinely divide.
 
@@ -448,6 +448,7 @@ This step runs under `--no-user` alone, after `/commit` lands the build's commit
    - Write each *in-branch fix* into the log's `findings`
    - Record each *decision for the user* in `decisions`, leaving the branch as it stands
    - Record each *merge note* in `merges`
+   - Stage each *follow-up* as a spec under the parent-level `docs/unfiled/` for `/file`, leaving the branch as it stands
    - Record in `contradictions` any two findings that ask for opposite edits, leaving both out of `findings`
 
 6. Where `findings` holds a fix, it starts a fresh builder under `--revise`, per Revision Mode, which lands the revision and stops. A pick among a visual decision's takes or a direction arriving after the stop enters `directions` and starts a fresh builder the same way
