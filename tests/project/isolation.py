@@ -2,17 +2,36 @@
 Pins the isolation the suite keeps from the machine running it, covering
 the shell variables each test starts without, the home directory it reads,
 the block that stops a test without the `network` mark from opening a
-connection, and the mark that lets a `network` test open one.
+connection, the mark that lets a `network` test open one, and the record
+`shelved` reads again for a file a case rewrites and copies for each case.
 """
 
 from collections.abc import Iterator
-from os              import environ
+from os              import environ, utime
 from pathlib         import Path
 from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, param, raises, warns
 from pytest_socket   import SocketBlockedError
 from socket          import create_connection
 from sys             import modules
 from tests.conftest  import Withheld, pytest_collection_modifyitems
+
+from tidemark.site.citations.schemas import Bibliography
+
+
+def cited(key: str) -> str:
+    """
+    Writes one data product under `key` as a whole BibTeX file.
+    """
+    fields = {
+        "author"    : "{NOAA CO-OPS}",
+        "shorthand" : "NOAA",
+        "title"     : "Levels",
+        "url"       : "https://example.org/api",
+        "year"      : "2026"
+    }
+    lines = "".join(f"    {name} = {{{value}}},\n" for name, value in fields.items())
+
+    return f"@dataset{{{key},\n{lines}}}\n"
 
 
 def test_a_network_test_gets_the_mark_that_opens_the_socket(request: FixtureRequest):
@@ -112,3 +131,36 @@ def test_the_terminal_reports_as_dumb():
     real terminal from choosing a color system.
     """
     assert environ["TERM"] == "dumb"
+
+
+@mark.usefixtures("shelved")
+def test_a_file_rewritten_to_its_old_size_and_time_reads_afresh_through_shelved(
+    tmp_path: Path
+):
+    """
+    Asserts that `shelved` reads a file again once its bytes change, even
+    where the rewrite keeps the size and the modification time the first
+    read saw, as a copy keeping metadata or a coarse clock leaves them.
+    """
+    path = tmp_path / "references.bib"
+    path.write_text(cited("noaa2024"), encoding="utf-8")
+    Bibliography.read(path)
+    held = path.stat()
+    path.write_text(cited("noaa2025"), encoding="utf-8")
+    utime(path, ns=(held.st_atime_ns, held.st_mtime_ns))
+
+    assert list(Bibliography.read(path).datasets) == ["noaa2025"]
+
+
+@mark.usefixtures("shelved")
+def test_each_read_through_shelved_returns_a_record_of_its_own(tmp_path: Path):
+    """
+    Asserts that `shelved` returns an equal but distinct record on each read
+    of an unchanged file, so no case changes the record another reads.
+    """
+    path = tmp_path / "references.bib"
+    path.write_text(cited("noaa2024"), encoding="utf-8")
+    first, second = Bibliography.read(path), Bibliography.read(path)
+
+    assert first == second
+    assert first is not second

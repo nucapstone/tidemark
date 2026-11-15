@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from hashlib            import sha256
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -590,21 +591,21 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 
 
 @fixture(scope="session")
-def shelf() -> dict[tuple[Path, int, int], BaseModel]:
+def shelf() -> dict[tuple[Path, bytes], BaseModel]:
     """
     Holds the record `shelved` read from each file during the run, under the
-    path the file resolves to beside its modification time and size.
+    path the file resolves to beside the SHA-256 digest of its bytes.
     """
     return {}
 
 
 @fixture
-def shelved(monkeypatch: MonkeyPatch, shelf: dict[tuple[Path, int, int], BaseModel]):
+def shelved(monkeypatch: MonkeyPatch, shelf: dict[tuple[Path, bytes], BaseModel]):
     """
     Reads the station table `Catalog.shipped` reads and each BibTeX file
-    `Bibliography.read` reads once for the run, whereas a file a case writes
-    again, as a rebuild through `shipped` does, reads again under its new
-    modification time.
+    `Bibliography.read` reads once for each content it holds during the
+    run, so a file a case writes again, as a rebuild through `shipped` does,
+    reads again, and hands each case a deep copy of the record it shelved.
     """
 
     def shelving(
@@ -612,21 +613,22 @@ def shelved(monkeypatch: MonkeyPatch, shelf: dict[tuple[Path, int, int], BaseMod
         read    : Callable[..., BaseModel]
     ) -> classmethod:
         """
-        Wraps `read` to return what it read before from the file `located`
-        names for the same arguments, where that file has not changed since.
+        Wraps `read` to return a copy of what it read before from the file
+        `located` names, where that file holds the same bytes as it did
+        then.
         """
 
         def kept(cls: type, *given: Path) -> BaseModel:
             """
-            Reads the file `located` names once for each state it stands in.
+            Reads the file `located` names once for each content it holds.
             """
-            held = (path := located(cls, *given).resolve()).stat()
-            key  = (path, held.st_mtime_ns, held.st_size)
+            path = located(cls, *given).resolve()
+            key  = (path, sha256(path.read_bytes()).digest())
 
             if key not in shelf:
                 shelf[key] = read(cls, *given)
 
-            return shelf[key]
+            return shelf[key].model_copy(deep=True)
 
         return classmethod(kept)
 
