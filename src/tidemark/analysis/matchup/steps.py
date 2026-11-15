@@ -105,8 +105,10 @@ def measurements(
                 *(
                     summarized(
                         config = config,
-                        frame  = pooled.with_columns(bin=condition.binned).drop_nulls(
-                            "bin"
+                        frame  = (
+                            pooled.lazy()
+                                  .with_columns(bin=condition.binned)
+                                  .drop_nulls("bin")
                         ),
                         gauges = col(KEY).n_unique(),
                         keys   = ["level", "file", "corrected", "bin"]
