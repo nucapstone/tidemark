@@ -15,7 +15,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The site, meaning its build and every check on it the [`site:` group](tasks.md#site) runs
 - A fresh install, which runs the commands [From a Fresh Clone](clone.md) gives on a runner holding no cached tool or package and ends on `tidemark`, the one row `mise verify` leaves to the pull request
 
-Every row runs on GitHub's `ubuntu-26.04` image.
+Every row runs on GitHub's `ubuntu-26.04` image unless the repository variable `RUNNER` names a self-hosted runner's label, which then takes every job in every workflow.
 
 ## The Declarations Agree
 
