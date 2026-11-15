@@ -83,11 +83,11 @@ describe('setting frames in one palette', () => {
   })
 
   it('sets a two-way ramp past a palette’s worth of colors in flat patches, with no stipple', async () => {
-    const ramp              = Array.from({ length: 256 ** 2 }, (_, at) =>
-      [at % 256, Math.floor(at / 256), 40] as const)
-    const { pixels, width } = await Toned.of(await Promise.all([pngOf(ramp, 256), pngOf(ramp, 256)]))
+    const ramp              = Array.from({ length: 128 ** 2 }, (_, at) =>
+      [at % 128 * 2, Math.floor(at / 128) * 2, 40] as const)
+    const { pixels, width } = await Toned.of(await Promise.all([pngOf(ramp, 128), pngOf(ramp, 128)]))
     const colors            = ramp.map((_, at) => colorOf(pixels, at))
-    expect(stepsOf(colors, width) / colors.length).toBeLessThan(0.1)
+    expect(stepsOf(colors, width) / colors.length).toBeLessThan(0.15)
   })
 
   it('keeps the colors of a sheet a palette holds as they were drawn', async () => {

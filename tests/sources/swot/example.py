@@ -13,6 +13,8 @@ from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.swot.example     import Example
 from tidemark.sources.swot.frames      import ExampleSchema
 
+pytestmark = mark.usefixtures("shelved")
+
 
 def fetched(
     cross_track_distance : float = 57_900.0,

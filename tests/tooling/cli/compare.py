@@ -15,6 +15,8 @@ from tidemark.site.identity.terminal      import relative
 from tidemark.sources.storage.store       import Fingerprint
 from tidemark.sources.swot.origins        import Origins
 
+pytestmark = mark.usefixtures("shelved")
+
 ABSENT = Fingerprint(digests=frozendict({"absent": "0" * 64}), manifest=None)
 """
 A record of one file the store holds none of.

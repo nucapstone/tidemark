@@ -19,7 +19,7 @@ describe('the monogram the navigation bar sets', () => {
     const [height = '']                 = Sheet.read(TOKENS).declaredFor()['--vp-nav-logo-height']!.reads
     const { across, down }              = drawnIn(logo)
     const scale                         = Number(values.properties[height.replace(/^--tm-/u, '') as keyof typeof values.properties].replace(/px$/u, '')) / down
-    const { height: tall, width, x, y } = new Resvg(logo).getBBox()!
+    const { height: tall, width, x, y } = new Resvg(logo, { font: { loadSystemFonts: false } }).getBBox()!
     expect([tall, x + width / 2, y + tall / 2].map(length => length * scale)).toStrictEqual([
       expect.closeTo(18.7, 1),
       expect.closeTo(across * scale / 2, 0),

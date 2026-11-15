@@ -28,6 +28,8 @@ from tidemark.sources.storage.store    import Fingerprint, Pinned, Store
 from tidemark.sources.swot.origins     import Command, Origins
 from tidemark.sources.swot.schemas     import Subset
 
+pytestmark = mark.usefixtures("shelved")
+
 SWOT = tuple(command for command in get_args(Command.__value__) if command != "catalog")
 """
 Each command reading SWOT parts, which `parts` writes the parts of.

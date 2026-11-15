@@ -3,7 +3,7 @@ import { describe, expect, vi } from 'vitest'
 
 import { SLIDES }                        from '../../../../../classroom/presentations/1.0/slides/slides.ts'
 import type { Scene }                    from '../../../../../classroom/presentations/beats/scene.ts'
-import { after }                         from '../../../common/harness/mounting.ts'
+import { FRAME, after }                  from '../../../common/harness/mounting.ts'
 import { broken, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -24,14 +24,24 @@ const MOVING: Readonly<Record<string, readonly number[]>> = {
  */
 const RESTING = 6
 /**
- * Each slide of the talk beside whether its drawing moves on its own on each
- * of its beats.
+ * Each beat of each slide of the talk beside whether the slide's drawing
+ * stands still once the beat's motion ends.
  */
-const CASES = SLIDES.map(({ slide }) => ({
-  moving : slide.beats.map((_, beat) => (MOVING[slide.name] ?? []).includes(beat)),
-  name   : slide.name,
-  slide  : slide
-}))
+const BEATS = SLIDES.flatMap(({ slide }) => slide.beats.map((_, beat) => ({
+  beat  : beat,
+  name  : slide.name,
+  slide : slide,
+  still : !(MOVING[slide.name] ?? []).includes(beat)
+})))
+/**
+ * The first beat of each slide, which the slide steps to from no beat at all.
+ */
+const FIRSTS = BEATS.filter(({ beat }) => beat === 0)
+/**
+ * Every beat of each slide past its first, which the slide steps to from the
+ * beat before.
+ */
+const LATER = BEATS.filter(({ beat }) => beat > 0)
 
 /**
  * Whether `scene` comes to rest within `RESTING` frames of an instant step to
@@ -51,39 +61,36 @@ function rests(scene: Scene, beat: number): boolean {
   return quiet === 2
 }
 
-/**
- * What `scene` shows after it steps to each of its beats in turn and `waits`,
- * as `read` reads it.
- */
-const stepped = <Read>(
-  scene : Scene,
-  read  : () => Read,
-  waits : (beat: number) => Promise<void>
-): Promise<Read[]> =>
-  scene.slide.beats.reduce(async (done, _, beat) => {
-    const seen = await done
-    await waits(beat)
-    return [...seen, read()]
-  }, Promise.resolve([] as Read[]))
-
 describe('each slide of the talk', () => {
-  test.for(CASES)('draws every beat of $name with every number a number', async ({ slide }) => {
+  test.for(FIRSTS)('draws the first beat of $name with every number a number', async ({ slide }) => {
     staging()
     const scene = staged(slide)
-    const odd   = await stepped(scene, () => broken(scene.svg), async beat => {
-      scene.go(beat)
-      await after(1500)
-    })
-    expect(odd.flat()).toStrictEqual([])
+    scene.go(0)
+    await after(1500)
+    expect(broken(scene.svg)).toStrictEqual([])
   })
 
-  test.for(CASES)('stands still on each beat of $name once its motion ends, unless it moves on its own', async ({
-    moving,
-    slide
+  test.for(LATER)(
+    'draws beat $beat of $name, stepped to from the beat before, with every number a number',
+    async ({ beat, slide }) => {
+      staging()
+      const scene = staged(slide)
+      scene.go(beat - 1, true)
+      await after(2 * FRAME)
+      scene.go(beat)
+      await after(1500)
+      expect(broken(scene.svg)).toStrictEqual([])
+    }
+  )
+
+  test.for(BEATS)('stands still on beat $beat of $name once its motion ends: $still', async ({
+    beat,
+    slide,
+    still
   }) => {
     staging()
     const scene = staged(slide)
     await document.fonts.ready
-    expect(slide.beats.map((_, beat) => !rests(scene, beat))).toStrictEqual(moving)
+    expect(rests(scene, beat)).toBe(still)
   })
 })

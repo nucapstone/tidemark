@@ -32,6 +32,8 @@ from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.samples     import Footer, Samples, Sampling
 from tidemark.sources.swot.schemas     import Granule, Reach, Subset
 
+pytestmark = mark.usefixtures("shelved")
+
 
 class Refusing(Executor):
     """
