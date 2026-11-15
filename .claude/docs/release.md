@@ -97,13 +97,13 @@ Every refusal stops the run before the write it guards and names the command to 
 A new SWOT cycle, a gauge's new readings, or a revised pass reach a release only once `packs.json` on `main` pins the tars holding them, and can move the shipped tables as well. `tidemark update`, which `mise run data:update` runs, takes that whole path from a clean checkout on a machine holding The One-Time Logins below, and it is the check that the data and the tables a commit holds match what the sources serve, so a release follows an update run on the commit it publishes:
 
 1. Confirms each login and that the checkout holds nothing uncommitted, naming the login task for one that is missing
-2. Runs every fetch, from the `Pack.fetches` list, every one at once but the SWOT fetches, which `Pack.fetch_all` runs after them one at a time so two worker pools never hold memory together
-3. Runs the check of each record `Rebuild` names, and rebuilds each record whose check fails
-4. Packs again each tar whose files changed and pins every file a release carries in `packs.json` through `mise run data:pack`, as Packing the Tars below sets out
-5. Where a record was rebuilt, renders the page regions through `mise run docs:render`, and runs `mise run py:affected` and `mise run site:affected` over the tables that changed
-6. Offers to commit what changed to a new branch for a pull request, or, where nothing changed and the checkout is `main`'s head, offers the roll below the plan its dry run prints
+2. Runs every fetch in the waves `Pack.fetch_all` writes, every one at once but the SWOT fetches, which run after them one at a time so two worker pools never hold memory together, and a fetch that fails leaves the rest to finish
+3. Runs the check of each record `Rebuild` names in turn, the station catalog first, and rebuilds each record whose check fails before checking the next
+4. Packs again each tar whose files changed and pins every file a release carries in `packs.json` through `mise run data:pack`, as Packing the Tars below sets out, then restores through `Packs.keeping` the pin the starting commit holds for each tar a failed fetch fills
+5. Where a record was rebuilt, renders the page regions through `mise run docs:render`, and runs `mise run py:affected` and `mise run site:affected` over the tables that changed, and where a test fails, records again the values the tests marked `data` pin, then stops where a test still fails
+6. Commits what changed and pushes it to a draft pull request in the open milestone, on a new `update/` branch, or as a merge onto the branch of the pull request an earlier update left open, commenting there, or, where nothing changed, every fetch passed, and the checkout is `main`'s head, offers the roll below the plan its dry run prints
 
-Each question offers a default, which `--yes` takes without asking, and under `--yes` the roll is never offered, so a session runs `mise run data:update -- --yes` and opens the pull request from what it lists. The run ends on one report, exiting 0 where nothing changed, 3 where it lists the files that changed, and 1 where it names the step that stopped it beside the command that runs that step again.
+Each question offers a default, which `--yes` takes without asking, and under `--yes` the roll is never offered, so `mise run data:update -- --yes` carries every change to the pull request unattended. The run records each step it finishes under `.cache/update/`, so a rerun from the same commit after an interruption carries on past them over the files the stopped run left uncommitted. It ends on one report, exiting 0 where nothing changed, 3 where it lists the files that changed, and 1 where it names a fetch that failed or the step that stopped it, each beside the command that runs it again. The pull request lists each fetch that failed and the diff of each value the data tests recorded again.
 
 ### The One-Time Logins
 

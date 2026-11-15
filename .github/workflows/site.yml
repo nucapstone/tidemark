@@ -28,7 +28,7 @@ jobs:
   build:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, TOOLS: &tools "aqua:lycheeverse/lychee bun node" }
-    runs-on         : &runner ubuntu-26.04
+    runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     strategy:
