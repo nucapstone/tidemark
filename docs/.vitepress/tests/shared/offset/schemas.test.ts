@@ -4,26 +4,24 @@ import * as schemas from '../../../lib/shared/offset/schemas.ts'
 import stations     from '../../../lib/rendered/stations.json' with { type: 'json' }
 
 describe('the gauge the catalog measures an offset for from a bench mark', () => {
-  it('reads the first gauge the catalog reaches from a mark', () => {
-    expect(schemas.MARKED.name).toBe(stations.find(row => row.navd88_offset_route === 'mark')!.name)
-  })
+  const row = stations.find(station => station.navd88_offset_route === 'mark')!
 
-  it('reads Bar Harbor’s mark and both offsets', () => {
+  it('reads the first gauge’s mark and both offsets from its row of the catalog', () => {
     const { mark, name, offset, vdatum } = schemas.MARKED
     expect({ mark, name, offset, vdatum }).toStrictEqual({
-      mark   : 'PE0281',
-      name   : 'Bar Harbor',
-      offset : { meters: -1.821, sigma: 0.018 },
-      vdatum : { meters: -1.812, sigma: 0.117 }
+      mark   : row.navd88_offset_mark,
+      name   : row.name,
+      offset : { meters: row.navd88_offset_m, sigma: row.navd88_offset_uncertainty_m },
+      vdatum : { meters: row.vdatum_offset_m, sigma: row.vdatum_uncertainty_m }
     })
   })
 
   it('reads the epoch its tidal datums average over, set with an en dash', () => {
-    expect(schemas.MARKED.epoch).toBe('1983–2001')
+    expect(schemas.MARKED.epoch).toBe(row.datum_epoch!.replace('-', '–'))
   })
 
   it('takes the offset less VDatum’s', () => {
-    expect(schemas.MARKED.less).toBeCloseTo(-0.009, 6)
+    expect(schemas.MARKED.less).toBeCloseTo(row.navd88_offset_m! - row.vdatum_offset_m!, 6)
   })
 
   it.each([

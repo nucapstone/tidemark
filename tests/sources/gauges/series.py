@@ -422,9 +422,11 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     """
     Asserts that a gauge holding no range asks the ERDDAP for the time, the
     water surface elevation, and the flag column the dataset publishes from
-    1970-01-01 to now, writes the bytes the server answered with under the
-    name of that range, counted as one range new to the gauge, and records
-    the request in `manifest.json`, leaving no temporary file behind.
+    1970-01-01 to now, writes the readings the server answered with under
+    the name of that range compressed with zstd alone, holding every value
+    and column type it answered with, counted as one range new to the gauge,
+    and records the request in `manifest.json`, leaving no temporary file
+    behind.
     """
     answer = erddap_series([0.259, 0.204], [0, 6], qartod_qc_rollup=[1, 1])
     answering(ErddapRecord, erddap_info(flagged=True), answer)
@@ -432,7 +434,11 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     covered = Range.whole(frozen)
 
     assert (fetched.new, fetched.revised) == (1, 0)
-    assert (bath.directory / covered.name).read_bytes() == answer.content
+    assert bath.ranges.codecs(bath.directory / covered.name) == {"ZSTD"}
+    assert_frame_equal(
+        read_parquet(bath.directory / covered.name),
+        read_parquet(answer.content)
+    )
     assert from_json((bath.directory / "manifest.json").read_text()) == {
         "dataset"   : "Hohonu_tide_Bath_ME",
         "variables" : ["navd88_meters", "qartod_qc_rollup", "time"]
@@ -636,6 +642,32 @@ def test_a_fetch_saves_the_days_past_the_newest_reading_once_across_a_silent_day
     ]
 
 
+def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch asking for the range the gauge's newest one already
+    covers, as a second fetch in the same second does once the ERDDAP has
+    revised that day's reading, saves its answer under that range's name
+    rather than removing the file as a range it replaced.
+    """
+    covered = Range(end=frozen, start=utc(2025, 6, 1))
+    saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
+    answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.25], [0])),
+        erddap_series([0.25], [0])
+    )
+    bath.fetch()
+
+    assert bath.ranges.held == [covered]
+    assert bath.frame(
+        Span(date(2025, 6, 1), date(2025, 6, 1))
+    )["navd88_meters"].to_list() == [0.25]
+
+
 @mark.usefixtures("frozen")
 def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_ranges(
     answering : Answering,
@@ -689,30 +721,26 @@ def test_a_fetch_refused_after_a_join_asks_which_columns_the_dataset_publishes_o
     assert bath.ranges.held == [scattered]
 
 
-def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
+def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
     answering : Answering,
     bath      : ErddapSeries,
-    frozen    : datetime
+    june      : Span,
+    stocked   : Range
 ):
     """
-    Asserts that a fetch asking for the range the gauge's newest one already
-    covers, as a second fetch in the same second does once the ERDDAP has
-    revised that day's reading, saves its answer under that range's name
-    rather than removing the file as a range it replaced.
+    Asserts that a fetch of a gauge whose directory holds only its
+    `manifest.json` and the temporary file an interrupted fetch left asks
+    for the whole series, since only a renamed file counts as a range the
+    gauge holds.
     """
-    covered = Range(end=frozen, start=utc(2025, 6, 1))
-    saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
-    answering(
-        ErddapRecord,
-        *tallied(erddap_readings([0.25], [0])),
-        erddap_series([0.25], [0])
-    )
+    interrupted = bath.directory / stocked.name
+    interrupted.rename(interrupted.with_name(f"{interrupted.name}.part"))
+    answering(ErddapRecord, erddap_info(), erddap_series())
     bath.fetch()
 
-    assert bath.ranges.held == [covered]
-    assert bath.frame(
-        Span(date(2025, 6, 1), date(2025, 6, 1))
-    )["navd88_meters"].to_list() == [0.25]
+    assert answering.calls(ErddapRecord)[1]["url"].endswith("&time>=0.0")
+    assert not any(bath.directory.glob("*.part"))
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
 
 
 @mark.usefixtures("frozen")
@@ -772,28 +800,6 @@ def test_a_dataset_publishing_other_columns_is_fetched_whole_on_a_join_or_refres
     ]
 
 
-def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
-    answering : Answering,
-    bath      : ErddapSeries,
-    june      : Span,
-    stocked   : Range
-):
-    """
-    Asserts that a fetch of a gauge whose directory holds only its
-    `manifest.json` and the temporary file an interrupted fetch left asks
-    for the whole series, since only a renamed file counts as a range the
-    gauge holds.
-    """
-    interrupted = bath.directory / stocked.name
-    interrupted.rename(interrupted.with_name(f"{interrupted.name}.part"))
-    answering(ErddapRecord, erddap_info(), erddap_series())
-    bath.fetch()
-
-    assert answering.calls(ErddapRecord)[1]["url"].endswith("&time>=0.0")
-    assert not any(bath.directory.glob("*.part"))
-    assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
-
-
 def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_again(
     answering : Answering,
     bath      : ErddapSeries,
@@ -822,6 +828,33 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
     assert bath.ranges.held == [Range.whole(frozen)]
     assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
         "navd88_meters", "time"
+    ]
+
+
+def test_a_fetch_writes_a_range_held_with_snappy_again_with_zstd_asking_for_no_reading(
+    answering : Answering,
+    bath      : ErddapSeries
+):
+    """
+    Asserts that a fetch of a gauge holding a range compressed with Snappy,
+    as the NERACOOS ERDDAP answers, with no day due, writes that range again
+    with zstd alone, holding the same readings, and asks the ERDDAP for its
+    tallies and for no reading.
+    """
+    readings = erddap_readings([0.2], [-60 * 24 * 40])
+    path     = bath.directory / Range.whole(utc(2025, 6, 3)).name
+    saved(bath, readings=readings)
+    readings.write_parquet(path, compression="snappy")
+    answering(ErddapRecord, *erddap_tally(readings))
+    bath.fetch()
+
+    assert bath.ranges.codecs(path) == {"ZSTD"}
+    assert_frame_equal(read_parquet(path), readings)
+    assert [call["url"].rsplit("&", 1)[-1] for call in answering.calls(
+        ErddapRecord
+    )] == [
+        Tally.MONTH.filter("orderByCount"),
+        Tally.MONTH.filter("orderByMean")
     ]
 
 

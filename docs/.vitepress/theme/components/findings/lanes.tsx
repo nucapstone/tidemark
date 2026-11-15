@@ -6,8 +6,8 @@ import { type Cell, LANES, type Lane, NUMBERS, type Zone } from '../../../lib/sh
 import { SEARCHED, SWATH }                    from '../../../lib/shared/schedule/schedule.ts'
 import { cardOf, figureOf, useFigure }        from '../../shared/cards.tsx'
 import { LOOK }                               from '../../shared/drawn.tsx'
+import { STATION, pickOf }                    from '../../shared/picks.ts'
 import { tableOf }                            from './figure.tsx'
-import { STATION, pickOf }                    from './page.ts'
 import { PARTS }                              from './parts.tsx'
 
 /**
@@ -170,7 +170,6 @@ const dotOf = (dot: Dot, mine: string, reach: Reach<string>): VNode => (
   <g
     {...reach.marks(dot.key)}
     {...pickOf(dot.lane.place.station, `${dot.lane.place.title}, pass ${dot.cell.number}, ${Math.abs(dot.cell.km).toFixed(1)} km off the track, ${ZONED[dot.cell.zone].said}`)}
-    class='cursor-pointer outline-none focus-visible:[&>circle:first-child]:stroke-link'
   >
     <circle class='fill-transparent stroke-transparent stroke-2' cx={svg.fmt(dot.x)} cy={svg.fmt(dot.y)} r={svg.fmt(Math.max(dot.r + 3, 8))} />
     <circle

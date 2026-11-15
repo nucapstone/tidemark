@@ -19,7 +19,7 @@ jobs:
   build:
     name            : 🪸 Build
     permissions     : { actions: read, contents: read, pull-requests: read }
-    runs-on         : &runner ubuntu-26.04
+    runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     outputs:

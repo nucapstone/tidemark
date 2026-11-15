@@ -7,7 +7,7 @@ import { centimeters }      from '../../../lib/shared/common/lengths.ts'
 import * as jumps           from '../../../lib/shared/findings/jumps.ts'
 import { GLIDE, type Figure, cardOf, figureOf, footOf, litAt, pressOf, useFigure } from '../../shared/cards.tsx'
 import { LOOK, sketched }   from '../../shared/drawn.tsx'
-import { STATION, pickOf }  from './page.ts'
+import { STATION, pickOf }  from '../../shared/picks.ts'
 import { PARTS }            from './parts.tsx'
 
 /**

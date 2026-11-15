@@ -7,7 +7,7 @@ import { nextTick }                         from 'vue'
 import * as gauges                              from '../../../../lib/shared/findings/gauges.ts'
 import * as found                               from '../../../../lib/shared/findings/traces.ts'
 import { PageFilter }                           from '../../../../theme/components/findings/filter.tsx'
-import { PASS, STATION }                        from '../../../../theme/components/findings/page.ts'
+import { PASS, STATION }                        from '../../../../theme/shared/picks.ts'
 import { mounted, test }                        from '../../../common/findings/page.ts'
 import { FRAME, after, asking, facing, observing } from '../../../common/harness/mounting.ts'
 
@@ -76,16 +76,11 @@ describe('the page filter key', () => {
   test('keeps its words to the widest detail whatever the gauge, cutting a longer name short', async () => {
     const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
-    // The measure keeps its canvas and every width it takes while its module stands, so the filter loads afresh.
-    vi.resetModules()
-    const [page, held] = await Promise.all([
-      import('../../../common/findings/page.ts'), import('../../../../theme/components/findings/page.ts')
-    ])
-    const widget  = await page.mounted()
+    const widget  = await mounted()
     const words   = (): string | undefined => widget.get('[data-filter=key] [style*=width]').attributes('style')
     const opened  = words()
     const longest = greatest(gauges.TRACED, one => one.name.length)!
-    held.STATION.value = longest.station
+    STATION.value = longest.station
     await nextTick()
     expect([opened, words(), longest.name.length > found.dayOf(found.OPENS).length])
       .toStrictEqual([`width: ${9 * found.dayOf(found.OPENS).length}px;`, opened, true])

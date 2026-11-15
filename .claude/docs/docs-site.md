@@ -310,7 +310,7 @@ The catalog page, **[The Kit](https://tidemark.fyi/identity/kit)** at `docs/page
 
 - A page is published prose and takes the full conventions at `.claude/rules/writing-style.md`, with title-case headings per `.claude/rules/writing-style.md` → Headings, and those headings carry no emoji, unlike the README's
 - A page runs substantive prose under short headings, reaching for a table only where the content is a genuine lookup a reader compares row by row, a numbered list for a procedure, and a bullet list for an enumeration, and it states no fact twice in different words
-- A page carries a widget wherever one shows its content more clearly than prose or a table, so `/build` → Step 13a hunts each page a change touches for one and puts each candidate on a board, per A Board of Takes below
+- A page carries a widget wherever one shows its content more clearly than prose or a table, so `/build` → Step 13a hunts each page a change touches for one and offers each candidate as takes, per A Board of Takes below
 - A table spans the column it sits in, which the theme gives it by laying every table out as a table at full width instead of the default's content-sized block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `.claude/rules/writing-style.md` → Tables
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
 - The sentence before a figure carrying a measured result names the task that regenerates it, so a reader can go from the picture to the command in one line, whereas a schematic says plainly that it is illustrative, not measured
@@ -321,11 +321,11 @@ The catalog page, **[The Kit](https://tidemark.fyi/identity/kit)** at `docs/page
 
 ## A Board of Takes
 
-A visual decision, as `/build` → Step 5 defines it, reaches the user as a board, one [claude.ai artifact](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) holding each option as a working take, so the user picks from what each take does on screen rather than from a description of it.
+A visual decision, as `/build` → Step 5 defines it, is settled by choosing among takes, each a working version of the change built on the real component, so a reviewer picks from what each take does on screen rather than from a description of it.
 
-- The board opens on the widget or the page as it ships, then sets each take beside it with a letter, a name, and one sentence, under one control that sets every take to the same state, and carries no ballot, so the takes are compared by looking across them
-- Its source lives in the parent-level `docs/boards/` rather than in a scratch directory, and a session iterates on the real component and that local board, publishing to the board's one address only when someone else needs to see it, for a phone view, or as a decision record, once per decision rather than per round. Each decision is a section of its own, so the user keeps one address however many rounds a decision takes, and a decision's section comes off the board once its pick is built, so the board holds only the takes still under review
-- A round of takes run as a subagent launches with `subagent_type: "board"`, whose definition removes the artifact tools, so the session that launched it does the publishing
+- The widget or the page as it ships comes first, with each take beside it under a letter in order from A and one sentence on what it changes, all under one control that sets every take to the same state and with no ballot, so the takes are compared by looking across them
+- The shipped widget and every take draw only the part the takes replace, so the comparison shows only what the decision changes
+- A round of takes run as a subagent launches with `subagent_type: "board"`, the agent that builds each take on the real component and views each render
 
 ## Citing a Study
 

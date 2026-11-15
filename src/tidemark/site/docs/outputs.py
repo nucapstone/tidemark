@@ -13,14 +13,14 @@ list of items a region names.
 """
 
 from abc             import abstractmethod
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from difflib         import unified_diff
 from json            import dumps
 from pathlib         import Path
 from pydantic        import BaseModel
 from subprocess      import CalledProcessError, check_output, run
 from sysconfig       import get_path
-from typing          import Self
+from typing          import Any, Self
 
 from tidemark.site.citations.pages   import Page
 from tidemark.site.citations.schemas import Bibliography
@@ -424,6 +424,24 @@ class Document(Region):
     Each table the package ships or the store holds that the document is
     written from.
     """
+
+    @staticmethod
+    def columned(document: Mapping[str, Any], *keys: str) -> dict[str, Any]:
+        """
+        Writes the rows `document` holds under each of `keys` as one list
+        per field, the fields in the order the first row names them and none
+        where it holds no row, and keeps every other entry as it stands.
+        """
+        return {
+            **document,
+            **{
+                key: {
+                    field: [row[field] for row in document[key]]
+                    for field in next(iter(document[key]), {})
+                }
+                for key in keys
+            }
+        }
 
     @classmethod
     def json(

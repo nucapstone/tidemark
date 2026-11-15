@@ -5,8 +5,8 @@ import { type VNode, computed, defineComponent } from 'vue'
 
 import { cardOf, figureOf, useFigure }                                       from '../../shared/cards.tsx'
 import { LOOK }                                                              from '../../shared/drawn.tsx'
+import { STATION, pickOf }                                                   from '../../shared/picks.ts'
 import { Swap, at }                                                          from './figure.tsx'
-import { STATION, pickOf }                                                   from './page.ts'
 import { PARTS }                                                             from './parts.tsx'
 import { HEADLINE, type Ringed, SLOTS, labelOf, nearestOf, ringsOf, tabled, verdictOf } from './ringed.tsx'
 
@@ -69,8 +69,8 @@ const readoutOf = (one: Ringed, narrow: boolean): VNode => (
  * bar picks for every figure, and which the focus lights.
  */
 const gaugeOf = (one: Ringed, faint: boolean, reach: Reach<string>): VNode => (
-  <g {...pickOf(one.moved.station, labelOf(one))} class={['outline-none', FADING, faint ? 'opacity-35' : '']} data-part='gauge'
-    onBlur={reach.release} onFocus={() => { reach.hold(one.moved.station) }}>
+  <g {...pickOf(one.moved.station, labelOf(one))} class={[FADING, faint ? 'opacity-35' : '']}
+    data-part='gauge' onBlur={reach.release} onFocus={() => { reach.hold(one.moved.station) }}>
     <circle class={DRAWN.ring} cx={fmt(one.spot.x)} cy={fmt(one.spot.y)} r={fmt(one.ring)} />
     <circle class={one.still ? DRAWN.none : DRAWN.move} cx={fmt(one.spot.x)} cy={fmt(one.spot.y)} r={fmt(one.dot)} />
   </g>

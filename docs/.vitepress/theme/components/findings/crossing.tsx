@@ -7,7 +7,7 @@ import * as gauges                from '../../../lib/shared/findings/gauges.ts'
 import * as found                 from '../../../lib/shared/findings/traces.ts'
 import * as drawn                 from './figure.tsx'
 import { HUES, type Hue }         from './marks.tsx'
-import { type Family, pickOf, useFamily } from './page.ts'
+import { type Family, useFamily } from './page.ts'
 import { hueOf, timelineOf }      from './timeline.tsx'
 
 /**
@@ -152,8 +152,8 @@ function barOf(trace: found.Trace, reach: Reach<string>, place: Place): VNode {
   const label = `${shown}, ${signed(away)} from usual${aside}${shown === name ? '' : `, ${name}`}`
   const hue   = trace.screened ? { dot: 'fill-quiet', label: 'fill-quiet' } : HUES[hueOf(away)]
   return (
-    <g {...pickOf(trace.station, label)}
-      class={['cursor-pointer', drawn.MOVE]} data-part='bar' key={trace.station}
+    <g {...drawn.pickOf(trace.station, label)}
+      class={drawn.MOVE} data-part='bar' key={trace.station}
       style={{ transform: drawn.at(0, y) }}
       onPointerenter={() => { reach.hold(trace.station) }} onPointerleave={reach.release}>
       <rect class={on ? 'veil-ink/6' : 'fill-transparent'} height={ROW - 2} width={width} />
@@ -201,8 +201,8 @@ function barsOf(family: Family, crossing: found.Crossing, reach: Reach<string>, 
  * its gauges sit from their usual residual, over every such pass along time
  * as a stem of how its gauges lean, the pass shown in the ink, and over its
  * gauges sorted from below their usual to above under the tally of each
- * side, a press on a gauge picking it for the page, with every gauge's
- * numbers folded shut as a table.
+ * side, a press on a stem picking its pass and a press on a gauge picking
+ * the gauge for the page, with every gauge's numbers folded shut as a table.
  */
 export const PassAcross = defineComponent({
   name  : 'PassAcross',

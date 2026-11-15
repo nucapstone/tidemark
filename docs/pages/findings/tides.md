@@ -158,3 +158,5 @@ A pass whose readings on either side sit further apart than the window pairs wit
 The window between two readings leaves 89 passes unpaired, and the tide reads the gauge at 89 of them. Of those, 24 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.7 cm, whereas each of the rest spans a longer gap and takes no error.
 
 <!-- /tidemark-tides-unpaired -->
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.

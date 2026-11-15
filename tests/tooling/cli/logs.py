@@ -6,6 +6,8 @@ write reach with the flag and without it, for each command that declares it.
 from common.cli import invoke
 from pytest     import CaptureFixture, mark, param
 
+pytestmark = mark.usefixtures("shelved")
+
 
 @mark.parametrize(
     "argv, code",

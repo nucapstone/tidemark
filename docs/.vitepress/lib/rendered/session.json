@@ -1,10 +1,15 @@
 {
     "installer" : "curl -fsSL https://mise.run/zsh | sh",
-    "steps"     : [
-        {
-            "command" : "git clone https://github.com/nucapstone/tidemark.git",
-            "seconds" : null,
-            "printed" : [
+    "steps"     : {
+        "command" : [
+            "git clone https://github.com/nucapstone/tidemark.git",
+            "mise trust tidemark",
+            "mise -C tidemark install",
+            "cd tidemark",
+            "tidemark"
+        ],
+        "printed" : [
+            [
                 [{"text": "Cloning into 'tidemark'...", "styles": []}],
                 [{"text": "remote: Enumerating objects: 7734, done.", "styles": []}],
                 [{
@@ -26,17 +31,9 @@
                     "styles" : []
                 }],
                 [{"text": "Resolving deltas: 100% (5173/5173), done.", "styles": []}]
-            ]
-        },
-        {
-            "command" : "mise trust tidemark",
-            "seconds" : 0.02,
-            "printed" : [[{"text": "mise trusted /Users/you/tidemark", "styles": []}]]
-        },
-        {
-            "command" : "mise -C tidemark install",
-            "seconds" : 7.75,
-            "printed" : [[
+            ],
+            [[{"text": "mise trusted /Users/you/tidemark", "styles": []}]],
+            [[
                 {"text": "✓", "styles": ["bright-green"]},
                 {"text": " installed 7 tools in 7.6s: ", "styles": []},
                 {"text": "aqua:lycheeverse/lychee", "styles": ["blue"]},
@@ -53,13 +50,9 @@
                 {"text": "@0.13.7, ", "styles": []},
                 {"text": "zizmor", "styles": ["blue"]},
                 {"text": "@1.32.0", "styles": []}
-            ]]
-        },
-        {"command": "cd tidemark", "seconds": null, "printed": []},
-        {
-            "command" : "tidemark",
-            "seconds" : 33.69,
-            "printed" : [
+            ]],
+            [],
+            [
                 [
                     {"text": "Using CPython 3.15.2 interpreter at: ", "styles": []},
                     {
@@ -702,6 +695,7 @@
                     "styles" : []
                 }]
             ]
-        }
-    ]
+        ],
+        "seconds" : [null, 0.02, 7.75, null, 33.69]
+    }
 }

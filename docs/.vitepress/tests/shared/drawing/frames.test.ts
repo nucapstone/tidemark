@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { range }                               from '@tidemark/kit/drawing'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope }                         from 'vue'
+import { range }                    from '@tidemark/kit/drawing'
+import { describe, expect, it, vi } from 'vitest'
+import { effectScope }              from 'vue'
 
 import { driving, ticking } from '../../../lib/shared/drawing/frames.ts'
 import { SEA, TIMING }      from '../../../lib/shared/front/strip/schemas.ts'
@@ -49,8 +49,6 @@ function stepping(): (now: number) => void {
     run(now)
   }
 }
-
-afterEach(() => { vi.restoreAllMocks() })
 
 describe('driving the strip', () => {
   it('asks for a frame when it starts, and draws one for every frame it is given', () => {

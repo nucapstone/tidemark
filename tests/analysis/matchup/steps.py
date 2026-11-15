@@ -9,6 +9,7 @@ ships.
 
 from common.matchup import BATH, FAIL, GOOD, Measuring, Paired, flagged
 from common.series  import utc
+from contextlib     import nullcontext
 from datetime       import timedelta
 from math           import inf, nextafter
 from polars         import DataFrame, col, lit
@@ -354,7 +355,7 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
         corrected = (False, True)
     )
 
-    with patch.object(steps.Measure, "over", return_value=[measure]):
+    with patch.object(steps.Measure, "over", return_value=nullcontext([measure])):
         spreads = steps.measurements(
             config = config,
             pairs  = paired_at([0.0], [0.0]).with_columns(

@@ -17,6 +17,8 @@ from tidemark.analysis.pipeline.runs  import Recorder, Revision, Run
 from tidemark.site.identity.terminal  import relative
 from tidemark.sources.storage.store   import Store
 
+pytestmark = mark.usefixtures("shelved")
+
 
 def records(store: Store) -> list[RunMetadata]:
     """

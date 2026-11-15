@@ -5,7 +5,7 @@ the steps in `tidemark.analysis.matchup.steps` to gather across every gauge
 through `gathered`, several gauges at a time on a thread pool.
 """
 
-from collections.abc    import Callable, Iterable
+from collections.abc    import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from functools          import cached_property
 from polars             import DataFrame, Expr, col, lit, min_horizontal
@@ -190,11 +190,13 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         heights : PassHeightFrame,
         ratings : Ratings,
         series  : Iterable[Snapshot[GaugeSeries]]
-    ) -> list[Self]:
+    ) -> Iterator[Self]:
         """
         Sets each gauge's series beside the passes over it, one for each
         gauge the heights table holds a pass at whose series `tidemark fetch
         gauges` has kept, so a gauge with no series fetched pairs no pass.
+        Each is built as a caller reaches it, and a caller done with one
+        lets go of the readings it read.
 
         Args:
             config  : The settings naming the window between two readings.
@@ -210,7 +212,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             "height_navd88_2010"
         ).partition_by(KEY, as_dict=True, include_key=False)
 
-        return [
+        return (
             cls(
                 dropped        = snapshot.record.station in ratings.dropped,
                 passes         = passes[(snapshot.record.station,)],
@@ -219,7 +221,7 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
             for snapshot in series
             if snapshot.paths and (snapshot.record.station,) in passes
-        ]
+        )
 
 
 def gathered[T](gauges: Iterable[object], read: Callable[[object], T]) -> list[T]:

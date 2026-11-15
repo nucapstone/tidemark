@@ -36,7 +36,7 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ### The Ranges on Disk
 
-Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Release](index.md#the-release) sets out.
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends and compressed with `zstd` in place of the Snappy the ERDDAP answers with, keeping every value and column type of its answer, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Release](index.md#the-release) sets out.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|

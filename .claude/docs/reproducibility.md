@@ -111,7 +111,8 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
-| Each release file a seed or a replay downloads, under its SHA-256 | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| The digest of each file a check of a folder hashed, beside the size, inode, and modification time it held, one file per folder | `.cache/stamps/` | `Stamps.path` in `tidemark.sources.storage.store` |
 | The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
@@ -190,23 +191,15 @@ A large file committed by accident is removed from history rather than merely de
 
 ## The Six-Month Rule
 
-Before a release is called ready, prove it reproduces from nothing:
+The `🪼 Clone` job of `🌊 CI` proves that the repository reproduces from nothing on every pull request `🌊 CI` runs on, and such a pull request is ready only once that job passes on its head commit. A pull request touching only the site's pages starts no `🌊 CI` run, since its path filter leaves those pages to `🌊 Site`, and no change to them alters whether the clone installs. The job keeps no tool or package cache, so every tool, every wheel, and `.venv` arrive the way they arrive on a reader's machine:
 
-1. Clone the repository into a fresh temporary directory outside the workspace
-2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
-3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
-4. Run the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
-5. Run each data task and subcommand the change adds
+1. It runs mise's installer for bash, `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and appends the line running `mise activate bash` to `~/.bashrc`
+2. It opens a shell through `bash -i`, which reads `~/.bashrc` as a new terminal does, so the activation reaches every command after it
+3. The runner checks the repository out into a folder named `tidemark`, so the job runs from the folder above it the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after `git clone`, meaning `mise trust tidemark`, `mise -C tidemark install`, `cd tidemark`, and `tidemark`
+4. The commands run joined on `&&`, so the job fails where any of them fails
 
-```bash
-scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
-git clone https://github.com/nucapstone/tidemark.git "$scratch/repo"
-cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
-mise trust && mise install && mise x -- tidemark && mise verify
-```
+The job reaches no credential, so it fetches no data. A data task or subcommand a change adds therefore runs once locally before the push, in the worktree, and where it writes a figure under `docs/pages/figures/`, the regenerated figure is diffed against the committed one. A figure that differs only in typeface passes, whereas one that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before the push.
 
-The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell. The clone is a full install of both toolchains, so `mv "$scratch" "$scratch.junk"` runs once its result is reported, and the sweep removes it when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch.
+`mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the job on purpose, because the Earthdata check finds no credential on the runner and would fail every pull request. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
 
-`mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
-
-The site suite holds each drawing under `docs/pages/figures/` against the one `mise draw` writes, so a drawing that differs fails `mise verify`. This check runs once in `/deliver`, before the push, because a clone that reproduces is what the instructor and the stakeholder both read.
+The site suite holds each drawing under `docs/pages/figures/` against the one `mise draw` writes, so a drawing that differs fails `mise verify` locally and the site's suite on a pull request.

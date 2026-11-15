@@ -10,8 +10,10 @@ from.
 """
 
 from collections.abc     import Iterable, Mapping
+from concurrent.futures  import ThreadPoolExecutor
 from importlib.resources import files
 from json                import dumps
+from operator            import attrgetter
 from pathlib             import Path
 from pydantic            import BaseModel
 from typing              import ClassVar, Literal, Self, get_args
@@ -24,7 +26,7 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import GaugeSeries, Series
 from tidemark.sources.services.tapes   import Tape
-from tidemark.sources.storage.store    import Fingerprint, Source, Store
+from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
 from tidemark.sources.swot.schemas     import Parts
 
 type Command = Literal["catalog", "compare", "measure", "schedule"]
@@ -154,6 +156,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         before, or none where `velocities` is none, leaving every other
         command's as it stands.
         """
+        pinned = self.pinned(parts for parts in read if isinstance(parts, Series))
+
         return self.model_copy(
             update = {
                 command      : frozendict(
@@ -162,7 +166,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                             Fingerprint.read(
                                 parts.directory,
                                 [Store.manifest(parts.directory)]
-                            ).model_copy(update={"readings": parts.pinned})
+                            ).model_copy(update={"readings": pinned[parts]})
                             if isinstance(parts, Series)
                             else Fingerprint.read(
                                 parts.directory,
@@ -203,7 +207,19 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         root     = self.root(command)
         recorded = getattr(self, command)
         pinned   = {
-            self.folder(command, each): each.pinned for each in self.series(command)
+            self.folder(command, each): pin
+            for each, pin in self.pinned(self.series(command)).items()
+        }
+        held = {
+            folder: Fingerprint.read(
+                root / folder,
+                [
+                    path
+                    for name in kept.digests
+                    if (path := root / folder / name).is_file()
+                ]
+            ).digests
+            for folder, kept in recorded.items()
         }
         velocities = self.velocities.get(command, {})
         missing    = sorted(
@@ -212,11 +228,11 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ) if velocities else []
 
         return {
-            path: "differs from the part recorded" if path.is_file() else "is missing"
+            (path := root / folder / name):
+                "differs from the part recorded" if path.is_file() else "is missing"
             for folder, kept in recorded.items()
             for name, digest in kept.digests.items()
-            if not (path := root / folder / name).is_file()
-            or Fingerprint.digest(path) != digest
+            if held[folder].get(name) != digest
         } | {
             root / folder: (
                 kept.readings.against(pinned.get(folder))
@@ -266,6 +282,23 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for folder, recorded in getattr(self, command).items()
             if (root / folder).is_relative_to(swot)
         }
+
+    @staticmethod
+    def pinned(series: Iterable[Series]) -> dict[Series, Pinned | None]:
+        """
+        Pins the readings of each of `series`, as `Series.pinned` reads
+        them, on a pool of threads, which Polars and `hashlib` release the
+        GIL to while they read and hash.
+
+        Returns:
+            Each series beside its pin.
+        """
+        listed = list(series)
+
+        with ThreadPoolExecutor() as threads:
+            return dict(
+                zip(listed, threads.map(attrgetter("pinned"), listed), strict=True)
+            )
 
     def responses(self, command: str) -> int:
         """

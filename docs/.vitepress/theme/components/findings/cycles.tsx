@@ -6,6 +6,7 @@ import { CYCLES, type Cycle, SCHEDULED, type State } from '../../../lib/shared/f
 import { REPEAT, ZONE }                from '../../../lib/shared/schedule/schedule.ts'
 import { cardOf, figureOf, useFigure } from '../../shared/cards.tsx'
 import { LOOK }                        from '../../shared/drawn.tsx'
+import { pickOf }                      from '../../shared/picks.ts'
 import { Swap, tableOf }               from './figure.tsx'
 
 /**
@@ -197,7 +198,8 @@ const numbersOf = (one: Cycle): VNode => (
 
 /**
  * Sets every gauge west to east as a dot of its state in the cycle, the
- * gauge a pointer rests on named above the strip.
+ * gauge a pointer rests on named above the strip, and a press on a dot
+ * picking its place's gauge for every figure.
  */
 function gaugesOf(one: Cycle, inner: number, gauge: { value: number | null }): VNode {
   const step  = inner / one.gauges.length
@@ -211,7 +213,7 @@ function gaugesOf(one: Cycle, inner: number, gauge: { value: number | null }): V
         onPointerleave={() => { gauge.value = null }}>
         <path class='stroke-rule stroke-1' d={`M0 11H${fmt(inner)}`} />
         {one.gauges.map((each, at) => (
-          <g aria-label={`${each.name}, ${STATED[each.state].said}`} role='img' onPointerenter={() => { gauge.value = at }}>
+          <g {...pickOf(each.place, `${each.name}, ${STATED[each.state].said}`)} onPointerenter={() => { gauge.value = at }}>
             <rect class='fill-transparent' height={22} width={fmt(step)} x={fmt(at * step)} y={0} />
             {gauge.value === at ? <circle class='fill-none stroke-ink stroke-1.5' cx={fmt((at + 0.5) * step)} cy={11} r={7} /> : null}
             <circle class={STATED[each.state].dot} cx={fmt((at + 0.5) * step)} cy={11} r={STATED[each.state].r} />

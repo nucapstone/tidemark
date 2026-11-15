@@ -25,6 +25,7 @@ from pathlib             import Path
 from polars              import DataFrame, List, String, col, concat, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, approx, fixture, mark, param
+from syrupy.assertion    import SnapshotAssertion
 from threading           import Barrier
 
 from tidemark.analysis.geodesy.datums  import Datum
@@ -1132,40 +1133,30 @@ def test_unsurveyed_filters_the_gauges_that_carry_an_elevation(catalog: Catalog)
     assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
 
 
-@mark.parametrize(
-    "station, offset",
-    [
-        param(
-            "NWLON_8413320",
-            (-1.821, Route.MARK, "PE0281", -1.812, 0.117),
-            id = "bar harbor"
-        ),
-        param(
-            "USGS_tide_Saco_ME",
-            (0.0, Route.AGENCY, None, None, None),
-            id = "camp ellis"
-        )
-    ]
-)
+@mark.data
+@mark.parametrize("station", ["NWLON_8413320", "USGS_tide_Saco_ME"])
 def test_the_shipped_table_carries_each_anchors_measured_navd_88_offset(
-    catalog : Catalog,
-    offset  : tuple[object, ...],
-    station : str
+    catalog  : Catalog,
+    snapshot : SnapshotAssertion,
+    station  : str
 ):
     """
-    Asserts that the shipped table places Bar Harbor's mean lower low water
-    1.821 m below NAVD 88 from `K 22`, PID `PE0281`, at 16.305 m on NAVD
-    88 and 18.126 m above that datum, beside VDatum's 1.812 m give or take
-    0.117 m, and carries Camp Ellis's gage datum at the 0.0 ft USGS records
-    for it.
+    Pins the NAVD 88 offset the shipped table carries for Bar Harbor,
+    whose mean lower low water sits 1.821 m below NAVD 88 from `K 22`, PID
+    `PE0281`, beside VDatum's 1.812 m give or take 0.117 m, and for Camp
+    Ellis, whose gage datum USGS records at 0.0 ft.
     """
-    assert catalog.stations.filter(col(KEY) == station).select(
+    offset = catalog.stations.filter(col(KEY) == station).select(
         "navd88_offset_m",
         "navd88_offset_route",
         "navd88_offset_mark",
         "vdatum_offset_m",
         "vdatum_uncertainty_m"
-    ).rows() == [offset]
+    )
+
+    assert "\n".join(
+        f"{name}: {value}" for name, value in offset.row(0, named=True).items()
+    ) == snapshot
 
 
 @mark.usefixtures("clone")

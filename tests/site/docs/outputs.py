@@ -365,6 +365,31 @@ def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(
     ]
 
 
+@mark.parametrize(
+    ("rows", "columns"),
+    [
+        param(
+            [{"b": 1, "a": [2]}, {"b": 3, "a": []}],
+            {"a": [[2], []], "b": [1, 3]},
+            id = "rows"
+        ),
+        param([], {}, id="empty")
+    ]
+)
+def test_a_document_writes_the_rows_under_each_key_as_one_list_per_field(
+    rows    : list[dict[str, object]],
+    columns : dict[str, list[object]]
+):
+    """
+    Asserts each key named takes one list per field the rows name, each list
+    holding that field of every row in order, and none where the key holds
+    no row, while every other entry stays as it stands.
+    """
+    document = {"radius": 2, "rows": rows, "kept": [{"c": 1}]}
+
+    assert Document.columned(document, "rows") == {**document, "rows": columns}
+
+
 def test_json_is_laid_out_as_prose_lays_out_a_dictionary():
     """
     Asserts an object's plain values come first in alphabetical order with

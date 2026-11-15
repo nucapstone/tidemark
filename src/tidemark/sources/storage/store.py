@@ -3,16 +3,17 @@ Resolves each source's directory under the repository's `data/` from any
 working directory, records in each fetched directory the `Request` that
 filled it beside the `Replacements` its fetches made once the source revised
 what the directory held, and reads the `Fingerprint` of what a fetch keeps
-there, which an analysis step reads the directory through as a `Snapshot`,
-beside the `Pinned` readings of a series a table records it read. A fetch
-whose request differs from the recorded one, the two compared as parsed
-JSON, empties the directory first. `tidemark clean`, which the `data:clean`
-task runs, removes everything under `data/` except the stakeholder's files
-and the record of each run.
+there, hashing only the files whose `Stamps` no longer match them, which
+an analysis step reads the directory through as a `Snapshot`, beside the
+`Pinned` readings of a series a table records it read. A fetch whose request
+differs from the recorded one, the two compared as parsed JSON, empties the
+directory first. `tidemark clean`, which the `data:clean` task runs, removes
+everything under `data/` except the stakeholder's files and the record of
+each run.
 """
 
 from abc                import abstractmethod
-from collections.abc    import Iterable, Iterator
+from collections.abc    import Buffer, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from datetime           import date
@@ -21,14 +22,20 @@ from functools          import cached_property
 from hashlib            import file_digest, sha256
 from importlib.metadata import distribution
 from json               import dumps
+from math               import nan
+from numpy              import ndarray, packbits
 from operator           import attrgetter
+from os                 import stat_result
 from pathlib            import Path
-from polars             import DataFrame, LazyFrame
+from polars             import Categorical, DataFrame, DataType, Datetime, Enum, Expr, Int64, LazyFrame, List, Series
+from polars             import String, UInt32, UInt64, arg_sort_by, col, concat_str, element, int_range, lit, when
+from polars             import zeros
 from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
 from sys                import platform
+from time               import time_ns
 from typing             import ClassVar, Self
 
 from tidemark.site.identity.terminal   import Item, Sheet
@@ -456,27 +463,161 @@ class Fingerprint(
     def read(cls, directory: Path, files: Iterable[Path]) -> Self:
         """
         Reads the fingerprint of `files`, each sitting in `directory`,
-        hashing every one but the directory's `manifest.json` on a pool of
-        threads, which `hashlib` releases the GIL to while it hashes.
+        taking each file's digest from the `Stamps` of `directory` wherever
+        the file stats as its stamp records, and hashing every other one
+        but the directory's `manifest.json` on a pool of threads, which
+        `hashlib` releases the GIL to while it hashes, then stamping those.
 
         Returns:
             The fingerprint, holding no digest where `files` names only the
             manifest or nothing at all.
         """
         written = Store.manifest(directory)
-        hashed  = [path for path in files if path != written]
+        stamps  = Stamps.read(directory)
+        stats   = {path: path.stat() for path in files if path != written}
+        hashed  = [path for path, stat in stats.items() if not stamps.holds(path, stat)]
 
         with ThreadPoolExecutor() as threads:
-            digests = threads.map(cls.digest, hashed)
+            digests = dict(zip(hashed, threads.map(cls.digest, hashed), strict=True))
+
+        stamps.stamped(
+            directory,
+            {path: (digests[path], stats[path]) for path in hashed}
+        )
 
         return cls(
             digests = frozendict(
-                zip((path.name for path in hashed), digests, strict=True)
+                {
+                    path.name: digests.get(path) or stamps.root[path.name].digest
+                    for path in stats
+                }
             ),
             manifest = written.read_text(
                 encoding = "utf-8"
             ) if written.is_file() else None
         )
+
+
+class Stamp(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The SHA-256 of one file beside what `os.stat` read of it before it was
+    hashed, which a later read takes in place of hashing the file again for
+    as long as the file stats the same.
+    """
+
+    changed: int
+    """
+    The instant the file's inode last changed, in nanoseconds since the
+    epoch, which every write moves whatever modification time it restores.
+    """
+
+    digest: str
+    """
+    The SHA-256 digest of the file, in hexadecimal.
+    """
+
+    inode: int
+    """
+    The file's inode number, which a write through a rename changes.
+    """
+
+    modified: int
+    """
+    The instant the file was last modified, in nanoseconds since the epoch.
+    """
+
+    size: int
+    """
+    How many bytes the file holds.
+    """
+
+    def holds(self, stat: stat_result) -> bool:
+        """
+        Reads whether `stat`, what `os.stat` reads of the file now, matches
+        what the stamp recorded.
+        """
+        return (self.changed, self.inode, self.modified, self.size) == (
+            stat.st_ctime_ns, stat.st_ino, stat.st_mtime_ns, stat.st_size
+        )
+
+
+class Stamps(RootModel[frozendict[str, Stamp]]):
+    """
+    The `Stamp` of each file of one directory `Fingerprint.read` hashed,
+    under the file's name, kept under `.cache/stamps/` outside the directory
+    and every tar a release packs from it.
+    """
+
+    # A filesystem keeps a file's modification time to within 2 seconds at worst.
+    settling: ClassVar[int] = 2 * 10**9
+
+    def holds(self, path: Path, stat: stat_result) -> bool:
+        """
+        Reads whether the stamp of the file at `path` matches `stat`, what
+        `os.stat` reads of it now.
+        """
+        return (stamp := self.root.get(path.name)) is not None and stamp.holds(stat)
+
+    @staticmethod
+    def path(directory: Path) -> Path:
+        """
+        Locates the file keeping the stamps of `directory`, named for the
+        SHA-256 of its resolved path under `Store.cache`.
+        """
+        return Store.cache(
+            "stamps"
+        ) / f"{sha256(str(directory.resolve()).encode()).hexdigest()}.json"
+
+    @classmethod
+    def read(cls, directory: Path) -> Self:
+        """
+        Reads the stamps of `directory`, none where none were kept or the
+        file holding them no longer reads as stamps.
+        """
+        try:
+            return cls.model_validate_json(cls.path(directory).read_bytes())
+        except FileNotFoundError, ValidationError:
+            return cls(frozendict())
+
+    def stamped(self, directory: Path, hashed: Mapping[Path, tuple[str, stat_result]]):
+        """
+        Writes the stamps of `directory` again, adding each file of
+        `hashed` beside its digest and what `os.stat` read of it before it
+        was hashed, as `Store.replacing` writes a file, and dropping the
+        stamp of each file no longer in `directory`. A file modified within
+        `settling` of the write is left unstamped, since a change to it
+        within the same tick of the filesystem's clock would stat the same,
+        and nothing is written where no file is stamped.
+        """
+        settled = time_ns() - self.settling
+        added   = {
+            path.name: Stamp(
+                changed  = stat.st_ctime_ns,
+                digest   = digest,
+                inode    = stat.st_ino,
+                modified = stat.st_mtime_ns,
+                size     = stat.st_size
+            )
+            for path, (digest, stat) in hashed.items()
+            if stat.st_mtime_ns < settled
+        }
+
+        if not added:
+            return
+
+        kept = self.path(directory)
+        kept.parent.mkdir(exist_ok=True, parents=True)
+        held = {
+            name: stamp
+            for name, stamp in self.root.items()
+            if (directory / name).is_file()
+        }
+
+        with Store.replacing(kept) as partial:
+            partial.write_text(
+                type(self)(held | added).model_dump_json(),
+                encoding = "utf-8"
+            )
 
 
 class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -485,30 +626,35 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     newest beside the SHA-256 of every reading up to it, which a fetch that
     only adds readings after that instant leaves as it stands, whichever
     files hold them.
+
+    Each digest reads the values alone, whatever order the rows come in,
+    however the frame is chunked, and whichever Parquet file held them,
+    through the bytes `encoded` lays out, which no Polars release changes.
+    """
+
+    columns: frozendict[str, str]
+    """
+    The SHA-256 digest of each column's values, sorted on their own by the
+    key `ranked` writes and laid out as `encoded` lays them out, in
+    hexadecimal, under the column's name.
     """
 
     digest: str
     """
-    The SHA-256 digest of the readings written as newline-delimited JSON,
-    ordered by every column in turn, in hexadecimal.
+    The SHA-256 digest of every reading, the rows sorted by the key `ranked`
+    writes of `time` and then of each other column in the order of their
+    names, and each column laid out under its name as `encoded` lays it out,
+    in hexadecimal.
+    """
+
+    rows: int
+    """
+    How many readings the pin covers.
     """
 
     through: AwareDatetime
     """
     The `time` of the newest reading.
-    """
-
-    columns: frozendict[str, str] = frozendict()
-    """
-    The SHA-256 digest of each column's values, sorted and written as
-    newline-delimited JSON, in hexadecimal, under the column's name, which
-    a pin recorded before columns were pinned holds none of.
-    """
-
-    rows: int | None = None
-    """
-    How many readings the pin covers, which a pin recorded before rows were
-    counted holds none of.
     """
 
     def against(self, now: Self | None) -> str:
@@ -530,7 +676,7 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         held = f"holds {now.rows:,} readings up to {through}"
 
-        if self.rows is not None and self.rows != now.rows:
+        if self.rows != now.rows:
             return f"{held} where {self.rows:,} were recorded"
 
         differing = [
@@ -541,41 +687,189 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         return (
             f"{held} differing in {', '.join(differing)}"
-            if self.columns and differing
+            if differing
             else f"{held} other than the ones recorded"
         )
+
+    @classmethod
+    def canonical(cls, dtype: DataType, values: Expr) -> Expr:
+        """
+        Writes `values`, a column of `dtype`, as the values a digest reads,
+        so each sorts and lays out as the value it equals:
+
+        - Every NaN as the one NaN Python writes, and `-0.0` as `0.0`
+        - An integer as a 64-bit one, signed where `dtype` is
+        - An instant in nanoseconds, in the time zone `dtype` names
+        - A categorical or an enum as its strings
+        - Each list's items the same way
+        """
+        if dtype.is_float():
+            return (
+                when(values.is_nan())
+                .then(lit(nan, dtype))
+                .when(values == 0)
+                .then(lit(0.0, dtype))
+                .otherwise(values)
+            )
+
+        if dtype.is_integer():
+            return values.cast(Int64 if dtype.is_signed_integer() else UInt64)
+
+        if isinstance(dtype, Datetime):
+            return values.cast(Datetime("ns", dtype.time_zone))
+
+        if isinstance(dtype, Categorical | Enum):
+            return values.cast(String)
+
+        if isinstance(dtype, List):
+            return values.list.eval(cls.canonical(dtype.inner, element()))
+
+        return values
+
+    @classmethod
+    def encoded(cls, values: Series) -> Iterator[Buffer]:
+        """
+        Lays out `values` as the bytes a digest reads, which depend on the
+        values and their order alone:
+
+        - The null of each row as one bit, through `numpy.packbits`
+        - For a string, the length in bytes of each as a little-endian
+          unsigned 64-bit integer, then every string's UTF-8 in turn
+        - For a list, the length of each the same way, then the items of
+          every list in turn, laid out as a column of their own
+        - For any other column, each value's physical form in little-endian
+          order, such as nanoseconds since the epoch for an instant
+          or one byte for a boolean
+
+        A null holds zero for its length or its value.
+
+        Yields:
+            Each part, in order.
+        """
+        yield packbits(values.is_null().to_numpy())
+
+        if values.dtype == String:
+            yield cls.little(values.str.len_bytes().cast(UInt64))
+            yield (
+                values.str.join("")
+                      .item()
+                      .encode()
+            )
+        elif isinstance(values.dtype, List):
+            yield cls.little(values.list.len().cast(UInt64))
+            yield from cls.encoded(
+                values.filter(values.list.len() > 0).list.explode()
+            )
+        else:
+            yield cls.little(values.to_physical())
+
+    @classmethod
+    def hashed(cls, columns: Iterable[Series]) -> str:
+        """
+        Hashes `columns` through SHA-256, each as the length in bytes of its
+        name as a little-endian unsigned 64-bit integer, the name's UTF-8,
+        and the bytes `encoded` lays out.
+
+        Returns:
+            The digest, in hexadecimal.
+        """
+        digest = sha256()
+
+        for values in columns:
+            name = values.name.encode()
+            digest.update(len(name).to_bytes(8, "little"))
+            digest.update(name)
+
+            for part in cls.encoded(values):
+                digest.update(part)
+
+        return digest.hexdigest()
+
+    @staticmethod
+    def little(values: Series) -> ndarray:
+        """
+        Lays out `values`, a column of numbers, booleans, or instants, in
+        their physical form and little-endian order, each null as zero.
+        """
+        held = (
+            values.to_physical()
+                  .fill_null(strategy="zero")
+                  .to_numpy()
+        )
+
+        return held.astype(held.dtype.newbyteorder("<"), copy=False)
+
+    @classmethod
+    def ranked(cls, dtype: DataType, values: Expr) -> Expr:
+        """
+        Writes `values`, a column of `dtype`, as the key a pin sorts it by,
+        which is the column itself for anything but a list. A list sorts by
+        one string per row joining the text of each item after its length
+        in bytes and a colon, with a null item written as `N`, since Polars
+        releases order lists differently while ordering strings alike.
+        """
+        if not isinstance(dtype, List):
+            return values
+
+        text = cls.ranked(dtype.inner, element()).cast(String)
+
+        return values.list.eval(
+            (
+                when(text.is_null())
+                .then(lit("N"))
+                .otherwise(
+                    concat_str(text.str.len_bytes().cast(String), lit(":"), text)
+                )
+            )
+        ).list.join("")
 
     @classmethod
     def read(cls, readings: LazyFrame) -> Self | None:
         """
         Reads the readings `readings` holds, each carrying its instant under
-        `time`.
+        `time`, ordering them for `digest` by `time` and sorting on every
+        other column only the readings sharing an instant.
 
         Returns:
             Their pin, or `None` where `readings` holds none.
         """
-        frame = readings.collect()
+        frame = readings.select(
+            cls.canonical(dtype, col(name)).alias(name)
+            for name, dtype in readings.collect_schema().items()
+        ).collect()
 
         if frame.is_empty():
             return None
 
-        # JSON text holds the values alone, whereas Arrow IPC bytes vary with chunking.
-        written = frame.sort(frame.columns).write_ndjson()
+        named = sorted(frame.columns, key=lambda name: (name != "time", name))
+        keys  = {name: cls.ranked(frame.schema[name], col(name)) for name in named}
+        tied  = (
+            frame.with_row_index("row")
+                 .filter(col("time").is_duplicated())
+                 .sort([keys[name] for name in named], nulls_last=True)
+                 .get_column("row")
+        )
+        order = frame.select(
+            arg_sort_by(
+                "time",
+                zeros(frame.height, UInt32, eager=True).scatter(
+                    tied,
+                    int_range(tied.len(), dtype=UInt32, eager=True)
+                ),
+                nulls_last = True
+            )
+        ).to_series()
 
         return cls(
             columns = frozendict(
                 {
-                    name: sha256(
-                        (
-                            frame.select(frame[name].sort())
-                                 .write_ndjson()
-                                 .encode()
-                        )
-                    ).hexdigest()
-                    for name in frame.columns
+                    name: cls.hashed(
+                        frame.select(name).sort(keys[name], nulls_last=True)
+                    )
+                    for name in named
                 }
             ),
-            digest  = sha256(written.encode()).hexdigest(),
+            digest = cls.hashed(frame.get_column(name).gather(order) for name in named),
             rows    = frame.height,
             through = frame["time"].max()
         )
@@ -583,8 +877,7 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def same(self, other: Self | None) -> bool:
         """
         Reads whether `other` pins the same readings up to the same instant,
-        comparing the digest of every reading and the instant alone, so a
-        pin recorded before columns were pinned matches one read now.
+        comparing the digest of every reading and the instant alone.
         """
         return (
             other             is not None

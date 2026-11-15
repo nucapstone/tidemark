@@ -115,13 +115,13 @@ const floorsOf = (floors: readonly Floor[], shown: boolean): VNode[] => floors.m
  * appear.
  */
 export function pileChart(charting: marks.Charting, width: number, tall: number): VNode {
-  const { family, grouping, keeps, one } = charting
+  const { grouping, one } = charting
   const all   = (['none', 'year', 'way'] as const)
     .map(key => ({ key, placed: laid(charting, marks.groupingOf(one, key), width, tall) }))
   const now   = all.find(each => each.key === grouping.key)!.placed
   const first = now.floors[0]!
   return (
-    <svg aria-label={`Every pass at ${one.name} piled by its residual`}
+    <svg {...marks.steppedOf(charting)} aria-label={`Every pass at ${one.name} piled by its residual`}
       class='block h-auto w-full select-none' role='group' viewBox={`0 0 ${width} ${tall}`}>
       {all.map(each => floorsOf(each.placed.floors, each.placed === now))}
       <text class={['caps fill-celadon-text', figured.MOVE, grouping.key === 'none' ? 'opacity-100' : 'opacity-0']}
@@ -129,10 +129,9 @@ export function pileChart(charting: marks.Charting, width: number, tall: number)
         y={svg.fmt(first.base - first.room + 28)}>
         Gauge 0
       </text>
-      {one.passes.map((trace, index) => marks.markOf(
-        family.pass,
-        trace,
-        keeps[index]!,
+      {one.passes.map((_, index) => marks.markOf(
+        charting,
+        index,
         now.spots[index]!,
         grouping.hues[grouping.at[index]!]!,
         now.r

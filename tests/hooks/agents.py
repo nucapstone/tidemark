@@ -55,8 +55,8 @@ def withheld(name: str) -> set[str]:
 def test_no_definition_offers_the_artifact_or_worktree_tools(name: str):
     """
     Pins that no agent is offered a tool no agent of its type calls, since
-    the session supervising a build publishes each board and every build
-    addresses its worktree by absolute path.
+    no agent here writes an artifact and every build addresses its worktree
+    by absolute path.
     """
     assert withheld(name) >= HELD
 

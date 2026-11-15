@@ -10,6 +10,7 @@ import {
 } from 'd3-geo'
 
 import { closure }                     from '../../common/closure.ts'
+import { summed }                      from '../../common/columns.ts'
 import coastline                       from '../../../data/coastline.json' with { type: 'json' }
 import { of }                          from '../../drawing/paint.ts'
 import * as recorder                   from '../../drawing/recorder.ts'
@@ -44,14 +45,22 @@ interface Placed {
  * place every gauge inland of it. Points nearer than about sixty meters to the
  * line between their neighbors are dropped, which is under a pixel at the scale
  * the maps are drawn to, and a rock too small to read at that scale is left
- * out.
+ * out. The file writes each ring's longitudes and latitudes in turn as whole
+ * ten-thousandths of a degree, each the difference from the point before.
  */
-export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown as svg.Point[][]
+export const COASTLINE: readonly (readonly svg.Point[])[] = coastline.map(ring => {
+  const longitudes = summed(ring.filter((_, index) => index % 2 === 0))
+  const latitudes  = summed(ring.filter((_, index) => index % 2 === 1))
+  return longitudes.map((longitude, index) => [longitude / 1e4, latitudes[index]! / 1e4] as const)
+})
 const PLATE = 'tm-coast-plate'
 /**
  * The shore as one shape the projection can trace or test a gauge against.
  */
-export const SHORE: GeoGeometryObjects = { coordinates: coastline.map(ring => [ring]), type: 'MultiPolygon' }
+export const SHORE: GeoGeometryObjects = {
+  coordinates : COASTLINE.map(ring => [ring.map(point => [...point])]),
+  type        : 'MultiPolygon'
+}
 
 /**
  * A transform passing each ring of the coast on with every point nearer than

@@ -56,10 +56,9 @@ anything.
 │ --gap-hours FLOAT...         The length in hours of each stretch of readings │
 │                              the anchors hide to measure how far the tide's  │
 │                              reading misses across a gap that long, from     │
-│                              half an hour, which the window between two      │
-│                              readings already pairs across, to two weeks.    │
-│                              [default: [0.5, 1, 2, 3, 6, 12, 24, 48, 96,     │
-│                              168, 336]]                                      │
+│                              half an hour, about as long as the window       │
+│                              between two readings, to two weeks. [default:   │
+│                              [0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]]    │
 │ --gap-trials INT             The stretches of each length in gap_hours       │
 │                              hidden at each anchor. [default: 500]           │
 │ --gnss-radius-m INT          The distance in meters from a gauge within      │
