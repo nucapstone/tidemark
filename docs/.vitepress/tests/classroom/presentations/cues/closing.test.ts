@@ -52,22 +52,52 @@ const showing = (svg: SVGSVGElement): string[] =>
   [...svg.querySelectorAll<SVGGElement>('[filter] > [filter] > g > g')].map(wrap =>
     wrap.querySelector('text')?.style.fillOpacity ?? wrap.style.opacity)
 
+/**
+ * The closing cue played over the last slide, beside the page it plays on,
+ * what the slide draws on, and what stops the cue.
+ */
+async function played(): Promise<{ corner: Corner, frame: HTMLElement, scene: Scene, stop: () => void }> {
+  const { corner, frame, scene } = await closing()
+  return { corner, frame, scene, stop: CLOSING_CUE.play(scene.svg, corner) }
+}
+
+/**
+ * How many veils `frame` holds beside whether the slide's drawing holds the
+ * speaker's corner.
+ */
+const flooded = (corner: Corner, frame: HTMLElement, scene: Scene): [number, boolean] =>
+  [frame.querySelectorAll('.tk-veil').length, scene.svg.contains(corner.svg)]
+
 describe('the closing cue, played', () => {
-  // Drawing each of the cue’s 356 frames under coverage can outlast the default 5 s.
-  test('floods the last slide with its sound, the corner going under, every word melting away', async () => {
-    const audio                    = hearing({ sounds: SOUNDS })
-    const { corner, frame, scene } = await closing()
-    const stop                     = CLOSING_CUE.play(scene.svg, corner)
-    await after(1500)
-    const flooding = [frame.querySelectorAll('.tk-veil').length, scene.svg.contains(corner.svg)]
-    await after(1000 * CUE.length)
-    const melted   = showing(scene.svg)
+  test('sounds its voice as it starts', async () => {
+    const audio    = hearing({ sounds: SOUNDS })
+    const { stop } = await played()
     stop()
-    const drained  = [frame.querySelectorAll('.tk-veil').length, scene.svg.contains(corner.svg)]
-    expect([flooding, melted.length > 20, new Set(melted), drained, audio.tones()]).toStrictEqual([
-      [1, true], true, new Set(['0']), [0, false], tonesOf(SOUNDS.cues[CLOSING_CUE.voice]!)
-    ])
-  }, 15_000)
+    expect(audio.tones()).toBe(tonesOf(SOUNDS.cues[CLOSING_CUE.voice]!))
+  })
+
+  test('floods the last slide, the corner going under', async () => {
+    const { corner, frame, scene, stop } = await played()
+    await after(1500)
+    const flooding                       = flooded(corner, frame, scene)
+    stop()
+    expect(flooding).toStrictEqual([1, true])
+  })
+
+  test('drains the flood and lifts the corner out of the slide once stopped', async () => {
+    const { corner, frame, scene, stop } = await played()
+    await after(1500)
+    stop()
+    expect(flooded(corner, frame, scene)).toStrictEqual([0, false])
+  })
+
+  test('melts every word away by its end', async () => {
+    const { scene, stop } = await played()
+    await after(1500 + 1000 * CUE.length)
+    const melted          = showing(scene.svg)
+    stop()
+    expect([melted.length > 20, new Set(melted)]).toStrictEqual([true, new Set(['0'])])
+  })
 
   test('drains at once to its last frame while the site’s drawings hold', async () => {
     const { corner, scene } = await closing()
