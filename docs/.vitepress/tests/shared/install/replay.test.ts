@@ -31,7 +31,7 @@ const starts = (laid: replay.Laid): number[] => [...laid.beats.keys()]
 describe('the commands the replay types', () => {
   it('types the installer a Mac takes ahead of each command the page’s block gives', () => {
     expect(replay.COMMANDS.map(one => one.command)).toStrictEqual([
-      session.installer, ...session.steps.map(step => step.command)
+      session.installer, ...session.steps.command
     ])
   })
 
@@ -61,7 +61,7 @@ describe('the replay from the installer', () => {
     expect(first.map(line => line.kind)).toStrictEqual(['command', 'note'])
     expect(first[1]).toStrictEqual({ kind: 'note', text: NOTE })
     expect(second.filter(line => line.kind === 'command').map(line => line.text))
-      .toStrictEqual(session.steps.map(step => step.command))
+      .toStrictEqual(session.steps.command)
   })
 
   it('opens the new window once the installer has finished, and types in it from then on', () => {
@@ -73,7 +73,7 @@ describe('the replay from the installer', () => {
   it('prints every line each command printed under it, in the window it ran in', () => {
     const printed = laid.windows[1].filter(line => line.kind === 'out')
     expect(printed.map(line => line.runs))
-      .toStrictEqual(session.steps.flatMap(step => step.printed))
+      .toStrictEqual(session.steps.printed.flat())
   })
 
   it('names each command’s time beside it, and none for a command whose time it never took', () => {
@@ -124,6 +124,6 @@ describe('the replay from the clone', () => {
   })
 
   it('runs each command of the page’s block alone', () => {
-    expect(runs(laid)).toStrictEqual(session.steps.map(step => step.command))
+    expect(runs(laid)).toStrictEqual(session.steps.command)
   })
 })

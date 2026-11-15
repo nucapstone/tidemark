@@ -6,13 +6,13 @@ its rebuild, and the status each mode exits with.
 
 from common.cli    import Rebuilding, invoke
 from common.midas  import MEASURED
-from common.series import utc
+from common.series import pinned_through
 from pathlib       import Path
 from pytest        import MonkeyPatch, fixture, mark, param
 
 from tidemark.analysis.matchup.findings import Findings
 from tidemark.site.identity.terminal    import relative
-from tidemark.sources.storage.store     import Fingerprint, Pinned
+from tidemark.sources.storage.store     import Fingerprint
 from tidemark.sources.swot.origins      import Origins
 
 pytestmark = mark.usefixtures("shelved")
@@ -25,7 +25,7 @@ A record of one file the store holds none of.
 PINNED = Fingerprint(
     digests  = frozendict(),
     manifest = None,
-    readings = Pinned(digest="0" * 64, through=utc(2025, 6, 1))
+    readings = pinned_through(2025, 6, 1)
 )
 """
 A record of a gauge's readings, whose directory the store holds none of.

@@ -2,6 +2,8 @@ import { DURATIONS, clamp } from '@tidemark/kit/drawing'
 
 import session from '../../rendered/session.json' with { type: 'json' }
 
+import { rowsOf } from '../common/columns.ts'
+
 /**
  * Every moment of the replay, laid out once, meaning the lines each window
  * holds in the order it prints them, and each beat with the wait before it
@@ -59,7 +61,7 @@ export interface Pace {
  * One command of the session, as the page writes it, with each line it prints
  * and how long it took, where the session names the time.
  */
-export type Command = (typeof session.steps)[number]
+export type Command = (typeof STEPS)[number]
 
 /**
  * One line a window holds: a command at its prompt, beside the folder the
@@ -83,14 +85,6 @@ export type Run = Command['printed'][number][number]
  */
 export const CLONE = 'tidemark'
 /**
- * The commands the replay types, the installer a Mac takes ahead of the block
- * that clones the repository, each with what it prints.
- */
-export const COMMANDS: readonly Command[] = [
-  { command: session.installer, printed: [], seconds: null },
-  ...session.steps
-]
-/**
  * How the replay paces itself, each step waiting before its first line as
  * long as it took on the Mac it was captured on, held to at least 0.12 s and
  * cut to 3.2 s, so the run that builds the environment does not hold the
@@ -105,6 +99,19 @@ export const PACE: Pace = {
   opens  : 900,
   start  : 380
 }
+/**
+ * The commands of the session's block, each with what it prints and how long
+ * it took.
+ */
+const STEPS = rowsOf(session.steps)
+/**
+ * The commands the replay types, the installer a Mac takes ahead of the block
+ * that clones the repository, each with what it prints.
+ */
+export const COMMANDS: readonly Command[] = [
+  { command: session.installer, printed: [], seconds: null },
+  ...STEPS
+]
 
 /**
  * The folder the shell stands in once the first `done` commands have run.

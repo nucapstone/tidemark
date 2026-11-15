@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as gauges    from '../../../lib/shared/gauges/map/stations.ts'
 import * as schedule  from '../../../lib/shared/schedule/schedule.ts'
+import shipped        from '../../../lib/rendered/schedule.json' with { type: 'json' }
 
 const MACHIAS = 'Hohonu_tide_Machias_radar'
 
@@ -18,6 +19,30 @@ const posed = (...halves: (string | null)[]): schedule.Place => ({
   ...schedule.placeOf(MACHIAS),
   name  : 'Posed',
   sides : halves.map((half, at) => ({ cross_track_distance: 20_000, half_swath: half, pass_number: at + 1 }))
+})
+
+describe('what the schedule holds for each gauge', () => {
+  const held = [...schedule.SCHEDULE.values()]
+
+  it('gives every gauge the counts hold its own looks in the order they fall, and every look to one gauge', () => {
+    expect(held.flatMap(gauge => gauge.looks)).toHaveLength(schedule.LOOKS.length)
+    for (const gauge of held) {
+      const times = gauge.looks.map(look => look.time)
+      expect(times).toStrictEqual(times.toSorted((one, other) => one - other))
+      expect(gauge.looks).toStrictEqual(schedule.LOOKS.filter(row => row.station === gauge.station))
+    }
+  })
+
+  it('gives a gauge with no look in the file an empty list of looks', () => {
+    const looked = new Set(shipped.looks.station)
+    const unseen = held.filter(gauge => !looked.has(gauge.station))
+    expect([unseen.length > 0, unseen.every(gauge => gauge.looks.length === 0)]).toStrictEqual([true, true])
+  })
+
+  it('keeps every gauge the counts hold, in their order, with every side of every pass near it', () => {
+    expect(held.map(gauge => gauge.station)).toStrictEqual(shipped.counts.station)
+    expect(held.flatMap(gauge => gauge.distances)).toHaveLength(shipped.distances.station.length)
+  })
 })
 
 describe('the half swaths the schedule outlines', () => {

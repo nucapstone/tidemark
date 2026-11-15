@@ -111,7 +111,8 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
-| Each release file a seed or a replay downloads, under its SHA-256 | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| The digest of each file a check of a folder hashed, beside the size, inode, and modification time it held, one file per folder | `.cache/stamps/` | `Stamps.path` in `tidemark.sources.storage.store` |
 | The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |

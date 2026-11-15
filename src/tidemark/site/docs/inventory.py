@@ -155,7 +155,7 @@ class Outputs(RootModel[list[Output]]):
             Document.json(
                 name  = "kept",
                 page  = RENDERED / "holdings.json",
-                value = lambda: holdings.document
+                value = lambda: Document.columned(holdings.document, "holdings")
             ),
             *(
                 drawn(
@@ -297,7 +297,10 @@ class Outputs(RootModel[list[Output]]):
             Document.json(
                 name  = "session",
                 page  = RENDERED / "session.json",
-                value = lambda: Session.shipped(pins=pins).model_dump()
+                value = lambda: Document.columned(
+                    Session.shipped(pins=pins).model_dump(),
+                    "steps"
+                )
             ),
             Document.json(
                 name  = "studies",
@@ -307,7 +310,10 @@ class Outputs(RootModel[list[Output]]):
             Document.json(
                 name  = "subcommands",
                 page  = RENDERED / "commands.json",
-                value = lambda: commands().model_dump()
+                value = lambda: Document.columned(
+                    commands().model_dump(),
+                    "subcommands"
+                )
             ),
             Document.json(
                 name  = "talks",

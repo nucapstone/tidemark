@@ -512,6 +512,73 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
     ] == [path.name for path in written]
 
 
+def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that the files of a tar in pieces are downloaded through `gh
+    release download` one for each file the reader takes, none before the
+    first is taken, each once it reads as its listed digest.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    release = Release.carrying(Pack.COOPS)
+    files   = release.downloaded([path.name for path in written])
+
+    def downloads() -> int:
+        """
+        Counts the downloads `gh` has been asked for.
+        """
+        return sum(call[:3] == ["gh", "release", "download"] for call in released.calls)
+
+    taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
+
+    assert taken == [
+        0,
+        release.carried[written[0].name].hexdigest,
+        1,
+        release.carried[written[1].name].hexdigest,
+        2
+    ]
+
+
+@mark.parametrize("shared", [param(False, id="own"), param(True, id="shared")])
+def test_pruning_keeps_only_the_pinned_files_of_a_cache_no_clone_shares(
+    pinned   : Packs,
+    shared   : bool,
+    tmp_path : Path
+):
+    """
+    Asserts that pruning removes from the download cache each file the
+    record does not pin, leaving each pinned file and each download still
+    landing, and leaves a cache that is a link to another checkout's as
+    it stands.
+    """
+    held = tmp_path / ("shared" if shared else "downloads")
+    held.mkdir()
+
+    if shared:
+        Release.cache().symlink_to(held, target_is_directory=True)
+
+    pinned.cache(tmp_path / "packs")
+    (held / ("0" * 64)).write_bytes(b"earlier")
+    (held / ".download-x").mkdir()
+
+    pinned.prune()
+
+    assert sorted(path.name for path in held.iterdir()) == sorted(
+        [
+            ".download-x",
+            *(pin.hexdigest for pin in pinned.assets.values()),
+            *(["0" * 64] if shared else [])
+        ]
+    )
+
+
 @mark.parametrize(
     "carried, digest, kept, largest, refusal",
     [
@@ -584,40 +651,6 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
     assert not any(root.iterdir())
 
 
-def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that the files of a tar in pieces are downloaded through `gh
-    release download` one for each file the reader takes, none before the
-    first is taken, each once it reads as its listed digest.
-    """
-    monkeypatch.setattr(Release, "largest", 64)
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    released(carried={Pack.COOPS: written})
-    release = Release.carrying(Pack.COOPS)
-    files   = release.downloaded([path.name for path in written])
-
-    def downloads() -> int:
-        """
-        Counts the downloads `gh` has been asked for.
-        """
-        return sum(call[:3] == ["gh", "release", "download"] for call in released.calls)
-
-    taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
-
-    assert taken == [
-        0,
-        release.carried[written[0].name].hexdigest,
-        1,
-        release.carried[written[1].name].hexdigest,
-        2
-    ]
-
-
 def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_records(
     released : Releasing,
     tmp_path : Path
@@ -664,6 +697,26 @@ def test_a_release_whose_tag_reads_as_no_version_is_passed_over(
     assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
+def test_a_seed_from_a_chosen_release_lacking_the_tar_seeds_nothing(
+    coops : Path,
+    fp    : FakeProcess
+):
+    """
+    Asserts that a seed from a chosen release carrying no tar of its pack,
+    whole or in pieces, moves nothing and names the release and the tar.
+    """
+    fp.register(
+        ["gh", "release", "view", "0.4.0", fp.any()],
+        stdout = viewed({Pack.COOPS: [coops]}, days=2)
+    )
+
+    assert Pack.ERDDAP.seed(
+        lagging = lambda instant: [instant],
+        release = Release.chosen("0.4.0"),
+        take    = lambda lacking, staged: len(lacking)
+    ) == Seeded(pack=Pack.ERDDAP, why=f"release 0.4.0 carries no {Pack.ERDDAP.asset}")
+
+
 @mark.parametrize(
     "skipped",
     [param((), id="newest"), param(("0.6.0", "0.5.0"), id="older")]
@@ -706,24 +759,15 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
     )
 
 
-def test_a_seed_from_a_chosen_release_lacking_the_tar_seeds_nothing(
-    coops : Path,
-    fp    : FakeProcess
-):
+def test_a_seed_where_gh_cannot_run_names_why(monkeypatch: MonkeyPatch, tmp_path: Path):
     """
-    Asserts that a seed from a chosen release carrying no tar of its pack,
-    whole or in pieces, moves nothing and names the release and the tar.
+    Asserts that a machine whose path holds no `gh` stops the seed naming
+    why `gh` could not run.
     """
-    fp.register(
-        ["gh", "release", "view", "0.4.0", fp.any()],
-        stdout = viewed({Pack.COOPS: [coops]}, days=2)
-    )
+    monkeypatch.setenv("PATH", str(tmp_path))
 
-    assert Pack.ERDDAP.seed(
-        lagging = lambda instant: [instant],
-        release = Release.chosen("0.4.0"),
-        take    = lambda lacking, staged: len(lacking)
-    ) == Seeded(pack=Pack.ERDDAP, why=f"release 0.4.0 carries no {Pack.ERDDAP.asset}")
+    with raises(Unseeded, match=r"^gh could not run \("):
+        Release.carrying(Pack.COOPS)
 
 
 @mark.parametrize(
@@ -751,57 +795,6 @@ def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
     a name that only starts like one of the tar's.
     """
     assert Pack.COOPS.matching(names) == matching
-
-
-def test_a_seed_where_gh_cannot_run_names_why(monkeypatch: MonkeyPatch, tmp_path: Path):
-    """
-    Asserts that a machine whose path holds no `gh` stops the seed naming
-    why `gh` could not run.
-    """
-    monkeypatch.setenv("PATH", str(tmp_path))
-
-    with raises(Unseeded, match=r"^gh could not run \("):
-        Release.carrying(Pack.COOPS)
-
-
-@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
-def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    spoiled     : bool,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that a second read of a tar in pieces downloads nothing, taking
-    each piece from the cache under the SHA-256 GitHub lists for it, and
-    that a piece in the cache no longer reading as its digest is downloaded
-    again.
-    """
-    monkeypatch.setattr(Release, "largest", 64)
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    asked   = []
-    gh      = Release.gh
-    released(carried={Pack.COOPS: written})
-    released(carried={Pack.COOPS: written})
-    monkeypatch.setattr(
-        Release,
-        "gh",
-        classmethod(
-            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
-        )
-    )
-    names     = [path.name for path in written]
-    release   = Release.carrying(Pack.COOPS)
-    first, *_ = release.downloaded(names)
-
-    if spoiled:
-        first.write_bytes(b"spoiled")
-
-    assert [path.name for path in release.downloaded(names)] == [
-        release.carried[name].hexdigest for name in names
-    ]
-    assert asked.count("download") == len(written) + spoiled
 
 
 def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_time(
@@ -845,6 +838,46 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
     assert first.read_bytes() == again.read_bytes()
 
 
+@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
+def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    spoiled     : bool,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a second read of a tar in pieces downloads nothing, taking
+    each piece from the cache under the SHA-256 GitHub lists for it, and
+    that a piece in the cache no longer reading as its digest is downloaded
+    again.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    asked   = []
+    gh      = Release.gh
+    released(carried={Pack.COOPS: written})
+    released(carried={Pack.COOPS: written})
+    monkeypatch.setattr(
+        Release,
+        "gh",
+        classmethod(
+            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
+        )
+    )
+    names     = [path.name for path in written]
+    release   = Release.carrying(Pack.COOPS)
+    first, *_ = release.downloaded(names)
+
+    if spoiled:
+        first.write_bytes(b"spoiled")
+
+    assert [path.name for path in release.downloaded(names)] == [
+        release.carried[name].hexdigest for name in names
+    ]
+    assert asked.count("download") == len(written) + spoiled
+
+
 def test_a_tar_is_read_by_version_rather_than_by_when_it_was_published(
     coops    : Path,
     released : Releasing
@@ -860,6 +893,26 @@ def test_a_tar_is_read_by_version_rather_than_by_when_it_was_published(
     )
 
     assert Release.carrying(Pack.COOPS).tag == "0.4.0"
+
+
+def test_a_tar_is_written_with_long_distance_matching_over_a_2_27_byte_window(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Pack.write` opens its tar with long-distance matching
+    over a 2^27-byte window, which leave no mark in the frame a reader could
+    check.
+    """
+    monkeypatch.setattr(releases, "opened", spy := Mock(wraps=releases.opened))
+    tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    options = spy.call_args.kwargs["options"]
+
+    assert (
+        options[CompressionParameter.enable_long_distance_matching],
+        options[CompressionParameter.window_log]
+    ) == (True, 27)
 
 
 @mark.parametrize(
@@ -970,35 +1023,6 @@ def test_a_named_release_is_read_by_its_tag_or_the_newest_published_by_a_day(
         assert Release.chosen(named).tag == chosen
 
 
-def test_a_tar_is_written_with_long_distance_matching_over_a_2_27_byte_window(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that `Pack.write` opens its tar with long-distance matching
-    over a 2^27-byte window, which leave no mark in the frame a reader could
-    check.
-    """
-    monkeypatch.setattr(releases, "opened", spy := Mock(wraps=releases.opened))
-    tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    options = spy.call_args.kwargs["options"]
-
-    assert (
-        options[CompressionParameter.enable_long_distance_matching],
-        options[CompressionParameter.window_log]
-    ) == (True, 27)
-
-
-@mark.usefixtures("data")
-def test_a_release_keeps_its_downloads_in_the_repository_s_cache():
-    """
-    Asserts that a seed keeps each file it downloads under the repository's
-    `.cache/releases/`.
-    """
-    assert Release.cache() == Store.repository() / ".cache" / "releases"
-
-
 def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
     tmp_path: Path
 ):
@@ -1022,6 +1046,30 @@ def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
     )
 
     assert tar.stat().st_size < 7_000_000
+
+
+@mark.usefixtures("data")
+def test_a_release_keeps_its_downloads_in_the_repository_s_cache():
+    """
+    Asserts that a seed keeps each file it downloads under the repository's
+    `.cache/releases/`.
+    """
+    assert Release.cache() == Store.repository() / ".cache" / "releases"
+
+
+def test_a_tar_no_published_release_carries_is_named(released: Releasing):
+    """
+    Asserts that a tar no release the repository has published carries
+    stops the seed naming it, whether no release is published or each one
+    published carries no tar.
+    """
+    released(skipped=("0.5.0",))
+
+    with raises(
+        Unseeded,
+        match = "^no release the repository has published carries geoid"
+    ):
+        Release.carrying(Pack.GEOID)
 
 
 @mark.parametrize(
@@ -1168,19 +1216,27 @@ def test_a_draft_differs_by_each_pinned_file_it_lacks_whole_under_its_digest(
     ) == list(differing)
 
 
-def test_a_tar_no_published_release_carries_is_named(released: Releasing):
+def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
     """
-    Asserts that a tar no release the repository has published carries
-    stops the seed naming it, whether no release is published or each one
-    published carries no tar.
+    Asserts that the largest file written is one byte under the 2 GiB GitHub
+    allows a release file, and that a tar of exactly that size is written
+    whole under its own name.
     """
-    released(skipped=("0.5.0",))
+    assert Release.largest == 2 * 1024**3 - 1
 
-    with raises(
-        Unseeded,
-        match = "^no release the repository has published carries geoid"
-    ):
-        Release.carrying(Pack.GEOID)
+    (written,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", written.stat().st_size)
+
+    assert tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "again",
+        root      = tmp_path / "data"
+    ) == [tmp_path / "again" / "coops.tar.zst"]
 
 
 @fixture
@@ -1210,29 +1266,6 @@ def pinned(pins: Path, tmp_path: Path) -> Packs:
     (tmp_path / "parts.json").write_bytes(b"parts")
 
     return Packs.pinned(packs, tmp_path / "parts.json")
-
-
-def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that the largest file written is one byte under the 2 GiB GitHub
-    allows a release file, and that a tar of exactly that size is written
-    whole under its own name.
-    """
-    assert Release.largest == 2 * 1024**3 - 1
-
-    (written,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    monkeypatch.setattr(Release, "largest", written.stat().st_size)
-
-    assert tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "again",
-        root      = tmp_path / "data"
-    ) == [tmp_path / "again" / "coops.tar.zst"]
 
 
 def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
@@ -1276,6 +1309,15 @@ def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
     )
 
 
+def test_the_record_of_a_release_s_files_sits_beside_the_parts_it_was_packed_with():
+    """
+    Asserts that the package's `packs.json` sits beside its `parts.json`,
+    so a commit pins its release files beside the parts its tars were packed
+    from.
+    """
+    assert Packs.destination() == Origins.destination().with_name("packs.json")
+
+
 @mark.usefixtures("data")
 def test_a_commit_reads_as_the_record_it_holds_or_none(pinned: Packs):
     """
@@ -1293,13 +1335,52 @@ def test_a_commit_reads_as_the_record_it_holds_or_none(pinned: Packs):
     assert (Packs.at("0.0.1"), Packs.at("0.0.2")) == (None, pinned)
 
 
-def test_the_record_of_a_release_s_files_sits_beside_the_parts_it_was_packed_with():
+@mark.parametrize(
+    "recorded",
+    [param(True, id="recorded"), param(False, id="unrecorded")]
+)
+def test_unpacking_a_release_leaves_the_cache_holding_only_what_the_record_pins(
+    pins     : Path,
+    recorded : bool,
+    released : Releasing,
+    station  : Path,
+    tmp_path : Path
+):
     """
-    Asserts that the package's `packs.json` sits beside its `parts.json`,
-    so a commit pins its release files beside the parts its tars were packed
-    from.
+    Asserts that once a tar is read whole, the download cache holds each
+    file `packs.json` pins and no other, such as a tar an earlier record
+    pinned, and keeps every file where the package ships no `packs.json`.
     """
-    assert Packs.destination() == Origins.destination().with_name("packs.json")
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    record = Packs(
+        assets = frozendict(
+            {
+                path.name: Pin(
+                    digest = f"sha256:{Fingerprint.digest(path)}",
+                    size   = path.stat().st_size
+                )
+                for path in written
+            }
+        ),
+        parts = "0" * 64
+    )
+
+    if recorded:
+        record.write()
+
+    Release.cache().mkdir(parents=True)
+    (Release.cache() / ("0" * 64)).write_bytes(b"earlier")
+
+    with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
+        pass
+
+    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
+        [
+            *(pin.hexdigest for pin in record.assets.values()),
+            *([] if recorded else ["0" * 64])
+        ]
+    )
 
 
 @fixture

@@ -47,7 +47,7 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
-- A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
+- A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal for a new issue while an existing issue's body, title, or blockers change with no modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -266,7 +266,7 @@ The sweep keeps an entry changed in the last 90 minutes, and one a spec under th
 |---|---|
 | A session's own scratch under `/tmp/tidemark-<issue>-*`, whether a directory holding a study clone or a staged corpus, or a PR body draft | Renamed to end in `.junk` once its work is done, and otherwise left for the sweep once three days pass with nothing in it changed |
 | A stray file a session left in a worktree | Moves into a fresh scratch directory with `mv` |
-| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it, and staging waits for the user's approval |
+| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it ahead of the commit plan `/commit` presents |
 | A measurement arm | Nothing is left to clear, because an arm runs in the issue's worktree against the dependencies already installed there, whereas a fresh clone would need a second full install of `node_modules` and `.venv` |
 | A worktree's `.venv/`, `.cache/`, `docs/node_modules/`, and `docs/.vitepress/dist/` | With the worktree, through `/cleanup` once its PR merges |
 

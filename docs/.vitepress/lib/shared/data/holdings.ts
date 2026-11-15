@@ -1,4 +1,5 @@
 import rendered        from '../../rendered/holdings.json' with { type: 'json' }
+import { rowsOf }      from '../common/columns.ts'
 import type { Length } from '../drawing/paint.ts'
 import { addressOf }   from '../site/routes.ts'
 
@@ -100,7 +101,7 @@ export interface Table {
  * Every kind of data the project keeps, the gauge's side first, as
  * `Holdings.shipped` in `tidemark.site.docs.holdings` declares them.
  */
-export const HOLDINGS: readonly Holding[] = rendered.holdings
+export const HOLDINGS: readonly Holding[] = rowsOf(rendered.holdings)
 /**
  * Every service a kind of data is built from.
  */
