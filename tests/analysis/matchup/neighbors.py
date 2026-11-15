@@ -5,12 +5,13 @@ test failed left out of an hour, the side of a stepped level each row falls
 on, and the entries the package ships.
 """
 
-from common.matchup import BATH, FAIL, GOOD, flagged
-from common.series  import utc
-from datetime       import datetime, timedelta
-from polars         import DataFrame
-from pydantic       import ValidationError
-from pytest         import approx, mark, param, raises
+from common.matchup   import BATH, FAIL, GOOD, flagged
+from common.series    import utc
+from datetime         import datetime, timedelta
+from polars           import DataFrame
+from pydantic         import ValidationError
+from pytest           import approx, mark, param, raises
+from syrupy.assertion import SnapshotAssertion
 
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig
@@ -157,12 +158,16 @@ def test_the_frame_holds_one_row_per_gauge_and_its_step():
     ]
 
 
-def test_the_shipped_neighbors_draw_every_hour_of_the_brook_alone(neighbors: Neighbors):
+@mark.data
+def test_the_shipped_neighbors_draw_every_hour_of_the_brook_alone(
+    neighbors : Neighbors,
+    snapshot  : SnapshotAssertion
+):
     """
-    Asserts that the site draws every hour of Lindsey Brook's level, and of
-    no other gauge's.
+    Pins the gauges whose every hour of level the site draws, Lindsey Brook
+    alone.
     """
-    assert neighbors.drawn == ["brown_tide_ME_RLB"]
+    assert "\n".join(neighbors.drawn) == snapshot
 
 
 def test_the_shipped_neighbors_name_catalogued_gauges(
@@ -180,14 +185,14 @@ def test_the_shipped_neighbors_name_catalogued_gauges(
     )
 
 
+@mark.data
 def test_the_shipped_neighbors_split_the_steady_gauges_from_the_stepped(
-    neighbors: Neighbors
+    neighbors : Neighbors,
+    snapshot  : SnapshotAssertion
 ):
     """
-    Asserts that Jordan's Pier and Stonington Harbor sit beside their
-    neighbor at one height, and that Jonesport's level alone stepped.
+    Pins the gauges sitting beside their neighbor at one height, Jordan's
+    Pier and Stonington Harbor, and those whose level stepped, Jonesport's
+    alone.
     """
-    assert (neighbors.steady, neighbors.stepped) == (
-        ["Hohonu_tide_Jordans_Pier_ME", "Hohonu_tide_Stonington_Harbor_ME"],
-        ["Hohonu_tide_ME_JON"]
-    )
+    assert f"steady: {neighbors.steady}\nstepped: {neighbors.stepped}" == snapshot

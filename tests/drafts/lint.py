@@ -83,7 +83,7 @@ FINDINGS = [
         id = "paper-pdf"
     ),
     param(
-        "The takes at docs/boards/128.html",
+        "The page at docs/boards/128.html",
         "local-only path",
         "docs/boards/",
         id = "board-page"
