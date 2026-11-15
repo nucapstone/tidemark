@@ -1127,13 +1127,19 @@ def test_the_rollover_publishes_the_draft_at_the_commit_it_read_in_one_step(
     leaves it carrying every file the `packs.json` there pins under its
     digest, whole or in pieces, and the site, beside a file of no tar, and
     `main` heads the same commit after the run as before it, then runs `🌊
-    Pages` on `main` for the release it published.
+    Pages` on `main` for the release it published, leaving the release cache
+    holding no file that `packs.json` leaves out.
     """
     answered(**state)
+    earlier = Release.cache() / ("0" * 64)
+    earlier.write_bytes(b"earlier")
 
     rolled()
 
-    assert fp.calls.index(REDEPLOY) == fp.calls.index(PUBLISH) + 1
+    assert (fp.calls.index(REDEPLOY), earlier.exists()) == (
+        fp.calls.index(PUBLISH) + 1,
+        False
+    )
 
 
 @mark.parametrize(

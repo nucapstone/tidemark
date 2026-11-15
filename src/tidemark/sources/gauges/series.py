@@ -203,26 +203,32 @@ class ErddapRequest(Request):
     def save(self, covered: Range, path: Path):
         """
         Asks the NERACOOS ERDDAP for every reading taken inside `covered`
-        and writes the Parquet file it answers with to `path`, writing
+        and writes the readings of the Parquet file it answers with to
+        `path` as Parquet compressed with zstd, as Polars writes it, in
+        place of the Snappy the ERDDAP compresses its answer with, writing
         an empty series carrying the requested columns where no reading
         matches.
 
         Raises:
-            HTTPError: When the server refuses the query for any reason
-                       but an empty range, such as a dataset id it does
-                       not carry, or still refuses once `Fetched.patience`
-                       stops, as `Fetched.answered` sets out.
+            ArrowInvalid : When the answer is not Parquet.
+            HTTPError    : When the server refuses the query for any
+                           reason but an empty range, such as a dataset
+                           id it does not carry, or still refuses once
+                           `Fetched.patience` stops, as `Fetched.answered`
+                           sets out.
         """
         try:
-            path.write_bytes(ErddapRecord.answered(self.url(covered)).content)
+            # pyarrow raises `ArrowInvalid` on an answer that is not Parquet.
+            readings = read_parquet(
+                ErddapRecord.answered(self.url(covered)).content,
+                use_pyarrow = True
+            )
         except HTTPError as refused:
             if self.nothing not in refused.response.text:
                 raise
-            (
-                SeriesSchema.empty()
-                            .select(self.variables)
-                            .write_parquet(path)
-            )
+            readings = SeriesSchema.empty().select(self.variables)
+
+        readings.write_parquet(path)
 
     def tally(self, covered: Range, every: Tally) -> DataFrame:
         """
@@ -893,8 +899,10 @@ class ErddapSeries(Series):
         `manifest.json` records. The first run of days reaching past the
         newest reading held is asked for up to now, from no later than the
         newest range held ends, and saved as a range of its own, whereas
-        an earlier one is written into the files already holding it. A join
-        or a refused query asks the information table, once for each series
+        an earlier one is written into the files already holding it. Before
+        any of that, each range held compressed otherwise than with zstd
+        is written again, as `ErddapRanges.compress` sets out. A join or
+        a refused query asks the information table, once for each series
         as `published` reads it, which columns the dataset publishes, and
         where it names other columns than `manifest.json` records, the fetch
         empties the directory and asks for the whole series with those in
@@ -924,6 +932,8 @@ class ErddapSeries(Series):
 
         if refresh:
             return self.refreshed(last, now, recorded)
+
+        self.ranges.compress(recorded)
 
         if (due := self.ranges.due) is not None:
             if recorded != self.published:

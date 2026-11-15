@@ -677,10 +677,14 @@ def erddap_series(
 
     Returns:
         That response, carrying the readings `erddap_readings` builds from
-        the same arguments as the bytes of a Parquet file.
+        the same arguments as the bytes of a Parquet file compressed with
+        Snappy, as the server compresses it.
     """
     written = BytesIO()
-    erddap_readings(levels, minutes, **columns).write_parquet(written)
+    erddap_readings(levels, minutes, **columns).write_parquet(
+        written,
+        compression = "snappy"
+    )
 
     return Answered(content=written.getvalue())
 
