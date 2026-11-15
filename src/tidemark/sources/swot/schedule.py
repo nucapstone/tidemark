@@ -12,6 +12,7 @@ looks held that the Findings page on coverage sets out.
 from numpy               import ndarray, radians
 from polars              import (
     DataFrame,
+    Expr,
     Series,
     col,
     concat_list,
@@ -67,38 +68,31 @@ class Schedule(Tables):
         """
         Gathers the schedule the way the site's schedule page reads it, each
         instant in milliseconds since the Unix epoch, the time a browser
-        counts in.
+        counts in, written as its difference from the instant before.
 
         Returns:
-            The start of every cycle, then each gauge with where it sits
-            across every pass near it, every look due there, and its
-            counts, then the radius of the sphere every distance is
-            measured on, then the bounds of a half swath, and last the
-            reach a fetch keeps samples within by default, the spacing of
-            the 2 km grid, and the `Reach.WIDEST` a window search widens
-            the reach by, all in meters.
+            The counts of each gauge, where it sits across every pass near
+            it, and every look due at it in the order the looks fall, each
+            as one list per column beside the gauge's key, and the start of
+            every cycle as one list per column, then the radius of the
+            sphere every distance is measured on, then the bounds of a half
+            swath, and last the reach a fetch keeps samples within by
+            default, the spacing of the 2 km grid, and the `Reach.WIDEST` a
+            window search widens the reach by, all in meters.
         """
-        distances = self.distances.drop(KEY).pipe(partitioned, self.distances[KEY])
-        looks     = self.looks.select(
-            "pass_number",
-            "seen",
-            col("time").dt.epoch("ms")
-        ).pipe(partitioned, self.looks[KEY])
-
         return {
-            "cycles": self.cycles.select(
-                "cycle_number",
-                col("start").dt.epoch("ms")
-            ).to_dicts(),
+            "counts"    : self.counts.to_dict(as_series=False),
+            "cycles"    : self.cycles.select("cycle_number", stepped("start")).to_dict(
+                as_series = False
+            ),
+            "distances" : self.distances.to_dict(as_series=False),
 
-            "gauges": [
-                {
-                    **gauge,
-                    "distances" : distances.get(gauge[KEY], []),
-                    "looks"     : looks.get(gauge[KEY], [])
-                }
-                for gauge in self.counts.to_dicts()
-            ],
+            "looks": self.looks.sort("time", maintain_order=True).select(
+                KEY,
+                "pass_number",
+                "seen",
+                stepped("time")
+            ).to_dict(as_series=False),
 
             "radius" : Reach.RADIUS,
             "search" : {
@@ -152,8 +146,8 @@ class Schedule(Tables):
         Returns:
             Each pass's ground track as longitude and latitude pairs beside
             the direction it flew at the middle line of that track, then the
-            outline of each half swath `swaths` gives, to a hundred-thousandth
-            of a degree, about a meter on the ground.
+            outline of each half swath `swaths` gives under its side, to a
+            hundred-thousandth of a degree, about a meter on the ground.
         """
         return {
             "passes": self.ground_tracks.group_by(
@@ -164,9 +158,12 @@ class Schedule(Tables):
                     col("velocity_heading").len() // 2
                 ),
                 track = concat_list("longitude", "latitude")
-            ).to_dicts(),
+            ).to_dict(as_series=False),
 
-            "swaths": [outline.round(5).tolist() for outline in self.swaths]
+            "swaths": {
+                half: [outline.round(5).tolist() for outline in self.swaths[index::2]]
+                for index, half in enumerate(Half)
+            }
         }
 
     @property
@@ -346,24 +343,11 @@ class Schedule(Tables):
         )
 
 
-def partitioned(
-    frame    : DataFrame,
-    stations : object
-) -> dict[str, list[dict[str, object]]]:
+def stepped(column: str) -> Expr:
     """
-    Splits the rows of `frame` by the gauge `stations` names beside each,
-    keeping their order.
-
-    Returns:
-        The rows of each gauge, under its key.
+    Writes each instant in `column` in milliseconds since the Unix epoch as
+    its difference from the instant before, the first as it stands.
     """
-    return {
-        station: rows.drop(KEY).to_dicts()
-        for (station,), rows in frame.with_columns(stations).partition_by(
-            KEY,
-            as_dict        = True,
-            maintain_order = True
-        ).items()
-    }
+    epoch = col(column).dt.epoch("ms")
 
-
+    return epoch.diff().fill_null(epoch.first())

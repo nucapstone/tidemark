@@ -174,12 +174,12 @@ def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     share beyond three spreads as a percentage, both to a tenth.
     """
     kept   = findings.spreads.filter(col("condition") != "baseline")
-    rows   = findings.document["spreads"]
-    pooled = next(row for row in rows if row["condition"] == "all" and row["corrected"])
+    rows   = DataFrame(findings.document["spreads"])
+    pooled = rows.filter(condition="all", corrected=True).row(0, named=True)
     held   = kept.filter(condition="all", corrected=True).row(0, named=True)
 
-    assert len(rows) == kept.height
-    assert {row["condition"] for row in rows} == set(kept["condition"])
+    assert rows.height == kept.height
+    assert set(rows["condition"]) == set(kept["condition"])
     assert [pooled["mad"], pooled["beyond"]] == [
         round(held["mad"] * 100, 1),
         round(held["beyond"] * 100, 1)
@@ -192,11 +192,11 @@ def test_the_jumps_document_writes_each_jump_in_centimeters(findings: Findings):
     table, each jump and its interval in centimeters to a tenth and the days
     its change spans as dates.
     """
-    rows  = findings.jumped["jumps"]
+    jumps = findings.jumped["jumps"]
     first = findings.jumps.row(0, named=True)
 
-    assert len(rows) == findings.jumps.height
-    assert [rows[0]["jump"], rows[0]["low"], rows[0]["start"]] == [
+    assert len(jumps["jump"]) == findings.jumps.height
+    assert [jumps["jump"][0], jumps["low"][0], jumps["start"][0]] == [
         round(first["jump"] * 100, 1),
         round(first["low"] * 100, 1),
         first["start"].isoformat()

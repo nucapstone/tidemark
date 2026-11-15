@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from common.clones   import RecordedRun
 from math            import pi, radians
 from numpy           import array
-from polars          import col, concat, read_parquet
+from polars          import DataFrame, col, concat, read_parquet
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, approx, fixture, mark, raises
 
@@ -358,53 +358,29 @@ def test_schemas_names_the_schema_each_shipped_table_is_checked_against(table: s
     assert Schedule.schemas()[table].validate(shipped).equals(shipped)
 
 
-def test_the_document_draws_every_gauge_the_counts_hold():
+def test_the_document_writes_each_table_beside_each_instant_as_a_step():
     """
-    Asserts that the site's schedule holds one entry for each gauge the
-    counts hold, with where it sits across each pass near it and every look
-    due there, each instant in milliseconds since the Unix epoch, beside the
-    distances a window search reads.
+    Asserts that the site's schedule holds the counts in their own order
+    and the looks in the order they fall, each instant in milliseconds since
+    the Unix epoch written as its difference from the instant before, so a
+    running sum reads back every start and every time, beside the distances
+    a window search reads.
     """
-    shipped  = Schedule.shipped()
-    document = shipped.document
-    (first,) = shipped.looks.head(1).to_dicts()
-    gauge    = next(one for one in document["gauges"] if one[KEY] == first[KEY])
+    shipped       = Schedule.shipped()
+    document      = shipped.document
+    cycles, looks = (DataFrame(document[name]) for name in ("cycles", "looks"))
 
-    assert [one[KEY] for one in document["gauges"]] == shipped.counts[KEY].to_list()
-    assert gauge["looks"][0] == {
-        "pass_number" : first["pass_number"],
-        "seen"        : first["seen"],
-        "time"        : int(first["time"].timestamp() * 1000)
-    }
+    assert document["counts"][KEY] == shipped.counts[KEY].to_list()
+    assert len(document["distances"][KEY]) == shipped.distances.height
+    assert looks["time"].cum_sum().equals(shipped.looks["time"].dt.epoch("ms").sort())
+    assert cycles["start"].cum_sum().equals(shipped.cycles["start"].dt.epoch("ms"))
     assert document["radius"] == Reach.RADIUS
-    assert document["cycles"][0]["start"] == int(
-        shipped.cycles["start"][0].timestamp() * 1000
-    )
     assert document["swath"] == {"inner": Half.INNER, "outer": Half.OUTER}
     assert document["search"] == {
         "reach"   : PipelineConfig().reach_m,
         "spacing" : Variant.SPACING,
         "widest"  : Reach.WIDEST
     }
-
-
-def test_the_document_gives_a_gauge_no_pass_is_near_empty_lists():
-    """
-    Asserts that a gauge no pass runs near takes an empty list of distances
-    and of looks rather than none, so the site reads every gauge alike.
-    """
-    shipped = Schedule.shipped()
-    distant = shipped.model_copy(
-        update = {
-            "distances" : shipped.distances.clear(),
-            "looks"     : shipped.looks.clear()
-        }
-    )
-
-    assert {
-        (len(gauge["distances"]), len(gauge["looks"]))
-        for gauge in distant.document["gauges"]
-    } == {(0, 0)}
 
 
 def test_the_held_sentence_counts_the_looks_due_and_those_held(schedule: Schedule):
@@ -456,12 +432,15 @@ def test_the_passes_outline_each_half_swath_to_a_hundred_thousandth_of_a_degree(
     """
     shipped = Schedule.shipped()
     written = shipped.passes["swaths"]
+    pairs   = [
+        (one, outline)
+        for index, half in enumerate(Half)
+        for one, outline in zip(written[half], shipped.swaths[index::2], strict=True)
+    ]
 
-    assert all(
-        array(one) == approx(outline, abs=5e-6)
-        for one, outline in zip(written, shipped.swaths, strict=True)
-    )
-    assert all((array(one).round(5) == array(one)).all() for one in written)
+    assert len(pairs) == len(shipped.swaths)
+    assert all(array(one) == approx(outline, abs=5e-6) for one, outline in pairs)
+    assert all((array(one).round(5) == array(one)).all() for one, _ in pairs)
 
 
 @mark.usefixtures("scheduled")
@@ -487,7 +466,7 @@ def test_the_passes_run_as_longitude_and_latitude_pairs_in_the_order_flown():
     shipped  = Schedule.shipped()
     number   = shipped.looks["pass_number"][0]
     tracks   = shipped.ground_tracks.filter(col("pass_number") == number)
-    (drawn,) = [one for one in shipped.passes["passes"] if one["pass_number"] == number]
+    (drawn,) = DataFrame(shipped.passes["passes"]).filter(pass_number=number).to_dicts()
 
     assert drawn["track"][0] == [tracks["longitude"][0], tracks["latitude"][0]]
     assert len(drawn["track"]) == tracks.height
