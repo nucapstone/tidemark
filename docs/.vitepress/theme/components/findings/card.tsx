@@ -1,5 +1,5 @@
-import { useWindowSize }        from '@vueuse/core'
-import { type VNode, computed } from 'vue'
+import { useWindowSize }                   from '@vueuse/core'
+import { type Ref, type VNode, computed } from 'vue'
 
 import { whole }       from './directives.ts'
 import { GaugePicker } from './map.tsx'
@@ -53,12 +53,17 @@ export function useCard() {
 }
 
 /**
- * Sets the gauges' map under its small capital tag, the gauge `picked`
- * ringed among those `roster` holds, writing a press back through `pick`.
+ * Sets the gauges' map under its small capital tag, the gauge `picked` holds
+ * ringed among those `roster` holds, a press writing its gauge to `picked`.
  */
-export const mapOf = (roster: Roster, picked: string, width: number, pick: (station: string) => void): VNode => (
+export const mapOf = (roster: Roster, picked: Ref<string>, width: number): VNode => (
   <section aria-label='Gauge' class='relative'>
-    <GaugePicker picked={picked} roster={roster} width={width} onUpdate:picked={pick} />
+    <GaugePicker
+      picked={picked.value}
+      roster={roster}
+      width={width}
+      onUpdate:picked={(station: string) => { picked.value = station }}
+    />
     {whole(
       <span
         class={

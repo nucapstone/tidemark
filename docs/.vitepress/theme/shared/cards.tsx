@@ -1,4 +1,5 @@
-import { everyValue } from '@tidemark/kit/chrome'
+import { everyValue }      from '@tidemark/kit/chrome'
+import { noop }            from '@vueuse/core'
 import type { Ref, VNode } from 'vue'
 
 import { LOOK, useColumn } from './drawn.tsx'
@@ -50,10 +51,18 @@ export const pressing = (pressed: boolean, label: string, act: (event: Event) =>
 
 /**
  * What a mark a reader presses to show it alone takes, so a press or Enter or
- * the space bar shows it and a second one shows every mark again.
+ * the space bar shows it and a second one shows every mark again, each press
+ * also running `also` on the event that pressed it.
  */
-export const pressOf = (on: Ref<number | null>, at: number, label: string): Record<string, unknown> =>
-  pressing(on.value === at, label, () => { on.value = on.value === at ? null : at })
+export const pressOf = (
+  on    : Ref<number | null>,
+  at    : number,
+  label : string,
+  also  : (event: Event) => void = noop
+): Record<string, unknown> => pressing(on.value === at, label, (event: Event) => {
+  on.value = on.value === at ? null : at
+  also(event)
+})
 
 /**
  * Whether the mark at `at` stands at full strength, as every mark does while

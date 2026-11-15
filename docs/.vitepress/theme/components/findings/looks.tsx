@@ -7,7 +7,7 @@ import { DUE, FATE_TOTALS, FATED, FATES, type Fate, type Fated, ZONE } from '../
 import { namedApart }                                                  from '../../../lib/shared/schedule/reach.ts'
 import { LOOK, sketched, useColumn }                                   from '../../shared/drawn.tsx'
 import { FATED_AS, cardsOf, counted }                                  from './blocks.tsx'
-import { Swap, figureOf, paused, tableOf }                             from './figure.tsx'
+import { Swap, figureOf, paused, pickOf, tableOf }                             from './figure.tsx'
 import { PARTS }                                                       from './parts.tsx'
 
 /**
@@ -51,7 +51,8 @@ const SETTLE  = 'duration-settle ease-glide motion-safe:transition-transform'
  * own, a stem in the fate's hue out to the dot and the count beside it, the
  * names flush against the lines' start and, for the looks before a first
  * pair, the month of each first pair at their end, the rows settling top to
- * bottom one deal apart.
+ * bottom one deal apart, and a press on a row picking its place's gauge for
+ * every figure.
  */
 function listOf(fate: Fate, width: number, narrow: boolean): VNode {
   const sources = sourcesOf(fate)
@@ -83,6 +84,11 @@ function listOf(fate: Fate, width: number, narrow: boolean): VNode {
               <circle class={one ? [FATED_AS[fate].fill, 'stroke-raised stroke-2'] : 'fill-transparent'} cx={names} cy={mid} r={7} />
               <text class={NUMERAL} x={names + 14} y={mid + 6}>{one ? counted(one.fates[fate]) : ''}</text>
             </g>
+            {one
+              ? <g {...pickOf(one.place.station, `${one.place.title}, ${counted(one.fates[fate])} looks`)}>
+                  <rect class='fill-transparent' height={row} width={width} x={0} y={y} />
+                </g>
+              : null}
           </g>
         )
       })}

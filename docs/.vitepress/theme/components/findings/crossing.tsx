@@ -7,7 +7,7 @@ import * as gauges                from '../../../lib/shared/findings/gauges.ts'
 import * as found                 from '../../../lib/shared/findings/traces.ts'
 import * as drawn                 from './figure.tsx'
 import { HUES, type Hue }         from './marks.tsx'
-import { type Family, pickOf, useFamily } from './page.ts'
+import { type Family, useFamily } from './page.ts'
 import { hueOf, timelineOf }      from './timeline.tsx'
 
 /**
@@ -152,7 +152,7 @@ function barOf(trace: found.Trace, reach: Reach<string>, place: Place): VNode {
   const label = `${shown}, ${signed(away)} from usual${aside}${shown === name ? '' : `, ${name}`}`
   const hue   = trace.screened ? { dot: 'fill-quiet', label: 'fill-quiet' } : HUES[hueOf(away)]
   return (
-    <g {...pickOf(trace.station, label)}
+    <g {...drawn.pickOf(trace.station, label)}
       class={drawn.MOVE} data-part='bar' key={trace.station}
       style={{ transform: drawn.at(0, y) }}
       onPointerenter={() => { reach.hold(trace.station) }} onPointerleave={reach.release}>

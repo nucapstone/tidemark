@@ -2,12 +2,13 @@ import type * as svg  from '@tidemark/kit/drawing'
 import { quantile }   from 'd3-array'
 import type { VNode } from 'vue'
 
-import { centimeters }                           from '../../../lib/shared/common/lengths.ts'
-import type { Traced }                           from '../../../lib/shared/findings/gauges.ts'
-import * as found                                from '../../../lib/shared/findings/traces.ts'
-import { screenedAt }                            from '../../shared/drawn.tsx'
-import * as figured                              from './figure.tsx'
-import { type Family, PASS, passOf, steppingOf } from './page.ts'
+import { centimeters }             from '../../../lib/shared/common/lengths.ts'
+import type { Traced }             from '../../../lib/shared/findings/gauges.ts'
+import * as found                  from '../../../lib/shared/findings/traces.ts'
+import { screenedAt }              from '../../shared/drawn.tsx'
+import { PASS, passOf }            from '../../shared/picks.ts'
+import * as figured                from './figure.tsx'
+import { type Family, steppingOf } from './page.ts'
 
 /**
  * Each hue a group of passes is drawn in, as the utilities paint it: its
@@ -209,7 +210,7 @@ export function markOf(
   const aside = trace.screened ? ', set aside by the screen' : ''
   const label = `${found.passNamed(trace)}, ${centimeters(trace.residual, { signed: true })}${aside}`
   return (
-    <g {...passOf(key, label, look === 'ring' || !kept ? '' : stop)}
+    <g {...passOf(key, label, look === 'ring' ? '' : stop)}
       class={[figured.MOVE, kept ? 'opacity-100' : 'pointer-events-none opacity-12']}
       style={{ transform: figured.at(x, y) }}>
       <circle class='fill-transparent' r={5} />

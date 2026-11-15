@@ -6,6 +6,7 @@ import { type VNode, defineComponent, ref } from 'vue'
 import { centimeters }                from '../../../lib/shared/common/lengths.ts'
 import * as residuals                 from '../../../lib/shared/residuals/residuals.ts'
 import { LOOK, sketched, useColumn, useLayout } from '../../shared/drawn.tsx'
+import { pickOf }                     from '../../shared/picks.ts'
 import { PARTS }                      from './parts.ts'
 
 /**
@@ -70,7 +71,8 @@ function bracketed(gauge: residuals.Gauge, scale: residuals.Scale, tuning: resid
  * otherwise, or an arrow where the median falls past the axis. The name sits
  * wrapped beside the plot, the plot midway down the row, or on one line
  * above it where the layout stacks them, with the words beside it on a line
- * of their own beneath the name either way.
+ * of their own beneath the name either way. A press on the row picks its
+ * gauge for every figure.
  */
 function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.Tuning, y: number): VNode {
   const { inset, lined, middle: down, named, point, stacked, width, worded } = tuning
@@ -79,10 +81,10 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
   const middle = stacked ? y + down + tall - tuning.row : y + tall / 2
   const side   = residuals.besideOf(gauge)
   const off    = scale.past(gauge.median)
-  return (
-    <g aria-label={described(gauge)} class={PARTS.row()} data-part='row' role='listitem' tabindex={0}>
-      <title>{described(gauge)}</title>
+  const mark   = (
+    <g class={PARTS.row()} data-part='row' {...pickOf(gauge.station, described(gauge))}>
       <rect class={PARTS.hit()} height={tall} width={width} x={0} y={y} />
+      <title>{described(gauge)}</title>
       {stacked
         ? <text class={PARTS.name()} x={inset} y={y + named}>{gauge.label}</text>
         : lines.map((line, index) => (
@@ -118,6 +120,7 @@ function row(gauge: residuals.Gauge, scale: residuals.Scale, tuning: residuals.T
         ]}
     </g>
   )
+  return <g role='listitem'>{mark}</g>
 }
 
 /**

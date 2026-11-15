@@ -2,9 +2,11 @@ import * as svg from '@tidemark/kit/drawing'
 import { type Ref, type VNode, defineComponent, ref } from 'vue'
 
 import { figure }                                 from '../../../lib/shared/common/lengths.ts'
+import { keyOf }                                  from '../../../lib/shared/findings/traces.ts'
 import { AXES, type Crossed, HOURLY, HOURLY_CROSSED, HOURLY_SIDE, HOURS, type Side } from '../../../lib/shared/neighbors/neighbors.ts'
 import { LOOK }                                   from '../../shared/drawn.tsx'
 import { GLIDE, type Figure, cardOf, figureOf, footOf, litAt, pressOf, useFigure } from '../../shared/cards.tsx'
+import { PASS, PICKING, pick }                    from '../../shared/picks.ts'
 import { cm, correlationOf, paintOf, readoutOf, swatched } from './parts.tsx'
 
 /**
@@ -55,10 +57,10 @@ const passesTable = (crossed: readonly Crossed[]): VNode[] => [
 ]
 
 /**
- * Each pass of `crossed` as a mark a press shows alone, its line from the
- * brook's level to SWOT's height at the harbor's level across, set by `x` and
- * `y`, and the band a press lands in, reaching halfway to the pass beside it
- * on either side and never past 9 pixels.
+ * Each pass of `crossed` as a mark a press shows alone and picks for every
+ * figure, its line from the brook's level to SWOT's height at the harbor's
+ * level across, set by `x` and `y`, and the band a press lands in, reaching
+ * halfway to the pass beside it on either side and never past 9 pixels.
  */
 function passesOf(on: Ref<number | null>, paint: string, x: (value: number) => number, y: (value: number) => number, crossed: readonly Crossed[]): VNode[] {
   const spans = svg.reaches(crossed.map(({ harbor }) => x(harbor)), 9)
@@ -67,13 +69,14 @@ function passesOf(on: Ref<number | null>, paint: string, x: (value: number) => n
     const [from, to]      = [x(harbor) - before, x(harbor) + after]
     const [top, bottom]   = [Math.min(y(trace.height), y(trace.level)) - 10, Math.max(y(trace.height), y(trace.level)) + 10]
     return (
-      <g class={['cursor-pointer outline-none', GLIDE, litAt(on, at) ? 'opacity-100' : 'opacity-35']} data-part='pass' {...pressOf(on, at, `Pass of ${trace.time.slice(0, 10)}`)}>
+      <g class={[PICKING, GLIDE, litAt(on, at) ? 'opacity-100' : 'opacity-35']} data-part='pass' data-pass={keyOf(trace)}
+        {...pressOf(on, at, `Pass of ${trace.time.slice(0, 10)}`, event => { pick(PASS, keyOf(trace), event) })}>
+        <path class='fill-transparent' d={svg.polygon([[from, top], [to, top], [to, bottom], [from, bottom]])} data-part='hit' />
         <g class='pointer-events-none'>
           <path class='stroke-ink stroke-1' d={svg.plumb(x(harbor), y(trace.height), y(trace.level))} />
           <circle class={['stroke-ink stroke-1.5', paint]} cx={svg.fmt(x(harbor))} cy={svg.fmt(y(trace.level))} r={4} />
           <circle class='fill-apricot-shown stroke-raised stroke-1.5' cx={svg.fmt(x(harbor))} cy={svg.fmt(y(trace.height))} r={5} />
         </g>
-        <path class='fill-transparent' d={svg.polygon([[from, top], [to, top], [to, bottom], [from, bottom]])} data-part='hit' />
       </g>
     )
   })
@@ -83,7 +86,8 @@ function passesOf(on: Ref<number | null>, paint: string, x: (value: number) => n
  * The brook's level hour by hour against the harbor's, a scatter whose points
  * would lie on the diagonal were the two the same water, with SWOT's height
  * and the brook's level at each pass the screen keeps joined by a line, a
- * press on a pass naming the hour and the two heights.
+ * press on a pass naming the hour and the two heights and picking the pass
+ * for every figure.
  */
 export const BrookAgainstHarbor = defineComponent({
   name: 'BrookAgainstHarbor',

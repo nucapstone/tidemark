@@ -8,12 +8,12 @@ import { GaugeGrouped }  from '../../../../theme/components/findings/gauge.tsx'
 import { ChangeJumps }   from '../../../../theme/components/findings/jumps.tsx'
 import { PassLanes }     from '../../../../theme/components/findings/lanes.tsx'
 import { SpreadRings }   from '../../../../theme/components/findings/rings.tsx'
-import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
+import { PASS, STATION } from '../../../../theme/shared/picks.ts'
 import { test }          from '../../../common/findings/page.ts'
 
 /**
- * Every Findings figure drawing gauges a reader presses, under the marks
- * naming them, and each figure beside each way a press reaches a mark.
+ * Every figure on the offsets page drawing gauges a reader presses, under the
+ * marks naming them, and each figure beside each way a press reaches a mark.
  */
 const FIGURES = [
   { figure: PassAcross, marks: '[data-part=bar]', name: 'a bar across the gauges' },

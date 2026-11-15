@@ -3,6 +3,7 @@ import { type DOMWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import { centimeters }               from '../../../../lib/shared/common/lengths.ts'
+import { TRACED }                    from '../../../../lib/shared/findings/gauges.ts'
 import { WIDGETS }                   from '../../../../lib/shared/identity/schemas.ts'
 import * as residuals                from '../../../../lib/shared/residuals/residuals.ts'
 import { GaugeResiduals }            from '../../../../theme/components/residuals/residuals.tsx'
@@ -157,5 +158,13 @@ describe('the residuals figure at the column\'s width', () => {
       plot   : to! - from!,
       x      : Number(label.attributes('x'))
     }).toStrictEqual({ ...words, plot })
+  })
+})
+
+describe('the gauges the residuals figure names', () => {
+  test('names on its rows only the gauges a pass crosses, the gauges the page’s filter draws', () => {
+    const named = mount(GaugeResiduals).findAll('[data-part=row]').map(row => row.attributes('data-station')!)
+    expect([named.length > 0, named.filter(one => !TRACED.some(traced => traced.station === one))])
+      .toStrictEqual([true, []])
   })
 })

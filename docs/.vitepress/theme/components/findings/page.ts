@@ -1,24 +1,12 @@
-import { landing }                                                         from '@tidemark/kit/controls'
-import { type Point }                                                      from '@tidemark/kit/drawing'
-import { useEventListener }                                                from '@vueuse/core'
-import { type Ref, computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { landing }                              from '@tidemark/kit/controls'
+import { useEventListener }                     from '@vueuse/core'
+import { computed, nextTick, onMounted, watch } from 'vue'
 
-import * as gauges      from '../../../lib/shared/findings/gauges.ts'
-import * as found       from '../../../lib/shared/findings/traces.ts'
-import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
-import { pressing }     from '../../shared/cards.tsx'
-import { useColumn }    from '../../shared/drawn.tsx'
-
-/**
- * The gauge every Findings figure shows, held once for the site, so the
- * page's filter and a press on a gauge in any figure move every figure at
- * once.
- */
-export const STATION = ref(found.OPENS_AT)
-/**
- * The pass every figure on the offsets page shows, under its cycle and pass.
- */
-export const PASS = ref(found.OPENS.key)
+import * as gauges       from '../../../lib/shared/findings/gauges.ts'
+import * as found        from '../../../lib/shared/findings/traces.ts'
+import type { Opening }  from '../../../lib/shared/site/content-schemas.ts'
+import { useColumn }     from '../../shared/drawn.tsx'
+import { PASS, STATION } from '../../shared/picks.ts'
 
 /**
  * Moves the pass, where the gauge `station` holds a pass but not this one,
@@ -45,55 +33,10 @@ export function home(): void {
 }
 
 /**
- * The middle of the last mark a reader pressed in a Findings figure, in the
- * window's pixels, which the page's filter reads to send a dot from it into
- * its key.
- */
-export const LAUNCH = shallowRef<Point | null>(null)
-
-/**
  * The figures on any Findings page that follow the page's pick, by the
  * opening each is placed as, which the page's filter counts.
  */
 export const FOLLOWING: readonly Opening[] = ['traced', 'telescope', 'crossing', 'spread-rings', 'pass-lanes', 'jumps']
-
-/**
- * The classes every mark a press picks the page's gauge or pass by takes, the
- * pointer over it and, while the keyboard's focus stands on it, a stroke in
- * the link's color about its first part, the area a press lands in.
- */
-const PICKING = 'cursor-pointer outline-none focus-visible:[&>:first-child]:stroke-link '
-              + 'focus-visible:[&>:first-child]:stroke-2'
-
-/**
- * What a mark setting `held` to `value` takes in any Findings figure, read
- * out as `label` and pressed while `held` stands on `value`, so a press or
- * Enter or the space bar sets it for every figure and sets `LAUNCH` at the
- * mark's middle.
- */
-const picking = (held: Ref<string>, value: string, label: string): Record<string, unknown> => ({
-  ...pressing(held.value === value, label, (event: Event) => {
-    const box    = (event.currentTarget as Element).getBoundingClientRect()
-    LAUNCH.value = [box.left + box.width / 2, box.top + box.height / 2]
-    held.value   = value
-  }),
-  class: PICKING
-})
-
-/**
- * What a mark naming the pass `key`, its cycle and pass, takes, read out as
- * `label`, so a press picks the pass for every figure, the Tab key stopping on
- * it where it is the pass `stop` of its run of pass marks.
- */
-export const passOf = (key: string, label: string, stop: string): Record<string, unknown> =>
-  ({ ...picking(PASS, key, label), 'data-pass': key, 'tabindex': key === stop ? 0 : -1 })
-
-/**
- * What a mark naming the gauge `station` takes, read out as `label`, so a
- * press picks the gauge for every figure.
- */
-export const pickOf = (station: string, label: string): Record<string, unknown> =>
-  ({ ...picking(STATION, station, label), 'data-station': station })
 
 /**
  * Binds the arrow keys on a run of pass marks, the passes `keys` in the order
@@ -166,9 +109,8 @@ function askedOf(stations: readonly string[]): { gauge?: string, pass?: string }
 function readAddress(stations: readonly string[]): boolean {
   const was = [STATION.value, PASS.value]
   const { gauge, pass } = askedOf(stations)
-  if (pass) PASS.value = pass
   if (gauge) STATION.value = gauge
-  follow(STATION.value)
+  if (pass) PASS.value = pass
   return STATION.value !== was[0] || PASS.value !== was[1]
 }
 
@@ -176,8 +118,10 @@ function readAddress(stations: readonly string[]): boolean {
  * Reads the gauge, one of `stations`, and the pass from the page's address
  * once the filter mounts and again as the browser steps back or forward, and
  * writes each pick to a new entry of the browser's history, so its back button
- * returns to the pick before. Each entry holds no state, which the site's
- * router reads as a step it has no page to load for.
+ * returns to the pick before. Each new entry holds no state, which the site's
+ * router reads as a step it has no page to load for, whereas the entry the
+ * page opened on keeps the router's state and the scroll it stood at, so a
+ * step forward to it from another page loads the page.
  */
 export function useAddress(stations: readonly string[]): void {
   onMounted(() => {
@@ -187,7 +131,8 @@ export function useAddress(stations: readonly string[]): void {
   watch([STATION, PASS], ([gauge, key], [was, held]) => {
     const asked = askedOf(stations)
     if (asked.gauge === gauge && asked.pass === key) return
-    history.replaceState(null, '', addressOf(was, held))
+    const state = history.state === null ? null : { ...history.state, scrollPosition: window.scrollY }
+    history.replaceState(state, '', addressOf(was, held))
     history.pushState(null, '', addressOf(gauge, key))
   })
 }

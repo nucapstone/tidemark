@@ -116,12 +116,13 @@ export type State = 'blank' | 'held' | 'missing' | 'paired'
  * One cycle of the orbit, meaning its number and start in milliseconds since
  * the Unix epoch, the passes paired in it and those the screen keeps, the
  * gauges they pair at, the looks due and those missing, each pass number's
- * part in it, and each gauge's state in it west to east.
+ * part in it, and each gauge's state in it west to east beside its place's
+ * title and the station the place is filed under.
  */
 export interface Cycle {
   cycle   : number
   due     : number
-  gauges  : readonly { name: string, state: State }[]
+  gauges  : readonly { name: string, place: string, state: State }[]
   kept    : number
   missing : number
   numbers : readonly { lost: boolean, number: number, paired: boolean }[]
@@ -138,9 +139,10 @@ const LOOKS = shipped.gauges.flatMap(gauge => gauge.looks.map(look =>
 
 /**
  * Every station a look is due at or a pass pairs at, west to east, beside the
- * place's title.
+ * place's title and the station the place is filed under.
  */
-const GAUGES = schedule.PLACES.flatMap(place => stationsAt(place).map(station => ({ name: place.title, station })))
+const GAUGES = schedule.PLACES.flatMap(place =>
+  stationsAt(place).map(station => ({ name: place.title, place: place.station, station })))
 
 /**
  * The cycles the schedule dates, whose looks it counts.
@@ -174,7 +176,7 @@ export const CYCLES: readonly Cycle[] = Array.from(
     return {
       cycle,
       due      : looks.length,
-      gauges   : GAUGES.map(({ name, station }) => ({ name, state: stateOf(station, cycle) })),
+      gauges   : GAUGES.map(({ name, place, station }) => ({ name, place, state: stateOf(station, cycle) })),
       kept     : traces.filter(trace => !trace.screened).length,
       missing  : looks.filter(look => !look.seen).length,
       numbers  : NUMBERS.map(number => ({ lost: lost.has(number), number, paired: paired.has(number) })),

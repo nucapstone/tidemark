@@ -4,6 +4,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import { GaugePicker }         from '../../../../theme/components/findings/map.tsx'
+import { TRACING }             from '../../../../theme/components/findings/plate.tsx'
 import { platedOf }            from '../../../../theme/components/findings/spots.ts'
 import { after, facing, test } from '../../../common/harness/mounting.ts'
 
@@ -20,6 +21,11 @@ function mounted(): VueWrapper {
   void facing()
   return mount(GaugePicker, { attachTo: document.body, props: { picked: spots[0]!.station, width: WIDTH } })
 }
+
+/**
+ * Reads the name the gauge map gives the gauge `station`.
+ */
+const nameOf = (station: string): string => TRACING.gauges.find(one => one.station === station)!.name
 
 /**
  * Reads the stations the map emitted as picked, in order.
@@ -60,5 +66,16 @@ describe('the gauge map under a pointer', () => {
     const map    = widget.get('[data-map]')
     await map.trigger('pointermove', { clientX: spots[0]!.x, clientY: spots[0]!.y })
     expect(widget.find('[data-name=ghost]').exists()).toBe(false)
+  })
+})
+
+describe('the gauge map’s accessible name', () => {
+  test('names the picked gauge, and the next one once the pick moves', async () => {
+    const widget = mounted()
+    const label  = (): string => widget.get('[data-map]').attributes('aria-label')!
+    const first  = label()
+    await widget.setProps({ picked: spots.at(-1)!.station })
+    expect([first.includes(nameOf(spots[0]!.station)), label().includes(nameOf(spots.at(-1)!.station))])
+      .toStrictEqual([true, true])
   })
 })

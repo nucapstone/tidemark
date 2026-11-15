@@ -20,8 +20,9 @@ import {
   watch
 } from 'vue'
 
-import { FOLLOWING, type Family, LAUNCH } from './page.ts'
-import { portGlyph }                      from './port.tsx'
+import { LAUNCH }                 from '../../shared/picks.ts'
+import { FOLLOWING, type Family } from './page.ts'
+import { portGlyph }              from './port.tsx'
 
 /**
  * The canvas a detail of the filter is measured on, made at the first measure.

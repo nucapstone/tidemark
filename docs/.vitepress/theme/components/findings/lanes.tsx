@@ -6,8 +6,8 @@ import { type Cell, LANES, type Lane, NUMBERS, type Zone } from '../../../lib/sh
 import { SEARCHED, SWATH }                    from '../../../lib/shared/schedule/schedule.ts'
 import { cardOf, figureOf, useFigure }        from '../../shared/cards.tsx'
 import { LOOK }                               from '../../shared/drawn.tsx'
+import { STATION, pickOf }                    from '../../shared/picks.ts'
 import { tableOf }                            from './figure.tsx'
-import { STATION, pickOf }                    from './page.ts'
 import { PARTS }                              from './parts.tsx'
 
 /**

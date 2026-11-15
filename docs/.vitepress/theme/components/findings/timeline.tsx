@@ -1,12 +1,13 @@
 import * as svg       from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
-import { centimeters }        from '../../../lib/shared/common/lengths.ts'
-import * as gauges            from '../../../lib/shared/findings/gauges.ts'
-import * as found             from '../../../lib/shared/findings/traces.ts'
-import * as drawn             from './figure.tsx'
-import { HUES, type Hue }     from './marks.tsx'
-import { passOf, steppingOf } from './page.ts'
+import { centimeters }    from '../../../lib/shared/common/lengths.ts'
+import * as gauges        from '../../../lib/shared/findings/gauges.ts'
+import * as found         from '../../../lib/shared/findings/traces.ts'
+import { passOf }         from '../../shared/picks.ts'
+import * as drawn         from './figure.tsx'
+import { HUES, type Hue } from './marks.tsx'
+import { steppingOf }     from './page.ts'
 
 /**
  * How far either side of zero the timeline draws a pass's lean before

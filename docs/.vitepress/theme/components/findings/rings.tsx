@@ -5,8 +5,8 @@ import { type VNode, computed, defineComponent } from 'vue'
 
 import { cardOf, figureOf, useFigure }                                       from '../../shared/cards.tsx'
 import { LOOK }                                                              from '../../shared/drawn.tsx'
+import { STATION, pickOf }                                                   from '../../shared/picks.ts'
 import { Swap, at }                                                          from './figure.tsx'
-import { STATION, pickOf }                                                   from './page.ts'
 import { PARTS }                                                             from './parts.tsx'
 import { HEADLINE, type Ringed, SLOTS, labelOf, nearestOf, ringsOf, tabled, verdictOf } from './ringed.tsx'
 
