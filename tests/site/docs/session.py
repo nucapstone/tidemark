@@ -12,6 +12,7 @@ from rich.text  import Text
 
 from tidemark.site.docs.repository import Pins
 from tidemark.site.docs.session    import Run, Session
+from tidemark.tooling.repo.tree    import Tree
 
 # A page opening on a Mac's installer, ahead of Linux's and then the clone's block.
 PAGE = """# From a Fresh Clone
@@ -96,20 +97,23 @@ def test_mise_install_names_every_pinned_tool_in_its_order_beside_its_version(
     )] == [["bright-green"], ["blue"]]
 
 
-def test_the_session_stops_on_a_command_it_captured_nothing_for(tmp_path: Path):
+def test_the_clone_row_runs_the_commands_the_page_gives():
     """
-    Asserts a command the page adds to its block stops the render with the
-    command named, since the terminal would otherwise replay a line it has
-    no output for.
+    Pins that the `🪼 Clone` job of `🌊 CI` runs the Linux installer the
+    page gives, then every command of the block opening on `git clone` but
+    the clone itself, joined on `&&` so the first one failing fails the
+    step.
     """
-    with raises(KeyError, match="mise run data:fetch:gauges"):
-        shipped(
-            tmp_path = tmp_path,
-            text     = PAGE.replace(
-                "tidemark\n```",
-                "tidemark\nmise run data:fetch:gauges\n```"
-            )
-        )
+    page              = Path("docs/pages/reproduce/clone.md")
+    install, commands = (
+        step["run"]
+        for step in Tree().jobs[Path(".github/workflows/ci.yml")]["clone"].steps[1:]
+    )
+
+    assert f"```bash\n{install}\n```" in page.read_text(encoding="utf-8")
+    assert commands == " && ".join(
+        step.command for step in Session.shipped(page).steps[1:]
+    )
 
 
 @mark.parametrize(
@@ -133,6 +137,22 @@ def test_each_command_names_the_time_it_took_on_the_install_replayed(
     assert next(
         step for step in shipped(tmp_path).steps if step.command == command
     ).seconds == seconds
+
+
+def test_the_session_stops_on_a_command_it_captured_nothing_for(tmp_path: Path):
+    """
+    Asserts a command the page adds to its block stops the render with the
+    command named, since the terminal would otherwise replay a line it has
+    no output for.
+    """
+    with raises(KeyError, match="mise run data:fetch:gauges"):
+        shipped(
+            tmp_path = tmp_path,
+            text     = PAGE.replace(
+                "tidemark\n```",
+                "tidemark\nmise run data:fetch:gauges\n```"
+            )
+        )
 
 
 def test_the_session_types_the_installer_ahead_of_each_command_of_the_clone_block(
