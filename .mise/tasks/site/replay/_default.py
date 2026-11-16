@@ -47,7 +47,8 @@ def replay(
     and then serves the rebuild beside the release's site, where a release
     carries one, unless `--no-serve` is given.
 
-    Exits 1 where a step fails or a check failed.
+    Exits 1 where a step fails, a check failed, or another process holds a
+    port the replay serves on.
     """
     replayed = Replay(tag=tag)
     replayed.prepare()
@@ -67,8 +68,8 @@ def replay(
         else f"Replay of {named} passed every check",
         flush = True
     )
-    if serve:
-        replayed.serve()
+    if serve and not replayed.serve():
+        return 1
 
     return int(bool(failed))
 

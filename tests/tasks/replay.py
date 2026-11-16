@@ -19,29 +19,44 @@ from types             import ModuleType
 
 from tidemark.tooling.repo.replays import Replay
 
-STEPS = ("seed", "check", "build", "compare")
+SERVED = ["http://127.0.0.1:4173/", "http://127.0.0.1:4174/"]
+STEPS  = ("seed", "check", "build", "compare")
 
 
 @fixture
-def asked(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[str]:
+def asked(
+    failed      : list[str],
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest
+) -> list[str]:
     """
-    Stands in for `Replay.prepare` and `Replay.serve`, and for
-    `Replay.failed`, which reads the checks a case names through an indirect
-    parameter as failing, or none.
+    Stands in for `Replay.prepare`, for `Replay.serve`, serving the
+    addresses a case names through an indirect parameter, or `SERVED`, and
+    none where a port is taken, and for `Replay.failed`, which reads the
+    checks `failed` names as failing.
 
     Returns:
         What the stand-ins were asked to do, in order.
     """
     asked = []
     monkeypatch.setattr(Replay, "prepare", lambda replayed: asked.append("prepare"))
-    monkeypatch.setattr(Replay, "serve", lambda replayed: asked.append("serve"))
     monkeypatch.setattr(
         Replay,
-        "failed",
-        property(lambda replayed: getattr(request, "param", []))
+        "serve",
+        lambda replayed: asked.append("serve") or getattr(request, "param", SERVED)
     )
+    monkeypatch.setattr(Replay, "failed", property(lambda replayed: failed))
 
     return asked
+
+
+@fixture
+def failed(request: FixtureRequest) -> list[str]:
+    """
+    Reads the checks a case names as failing through an indirect parameter,
+    or none.
+    """
+    return getattr(request, "param", [])
 
 
 @fixture
@@ -76,12 +91,14 @@ def stepping(
 
 
 @mark.parametrize(
-    "tag, failing, ran",
+    "tag, failing, asked, ran, status",
     [
-        param("1.1.0", None, STEPS, id="every step"),
-        param("1.1.0", "check", STEPS[:2], id="check failing"),
-        param(None, None, STEPS, id="working tree")
-    ]
+        param("1.1.0", None, SERVED, STEPS, 0, id="every step"),
+        param("1.1.0", "check", SERVED, STEPS[:2], 1, id="check failing"),
+        param("1.1.0", None, [], STEPS, 1, id="port taken"),
+        param(None, None, SERVED, STEPS, 0, id="working tree")
+    ],
+    indirect = ["asked"]
 )
 def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     asked   : list[str],
@@ -89,20 +106,22 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     fp      : FakeProcess,
     ran     : tuple[str, ...],
     replay  : ModuleType,
+    status  : int,
     tag     : str | None
 ):
     """
     Asserts that the task prepares the clone, runs each step in turn under
     the variables naming the replay's directory and tag, stops at the first
-    step that fails exiting 1, and serves both sites once every step passes.
+    step that fails exiting 1, and serves both sites once every step passes,
+    exiting 1 where a port taken leaves it serving neither.
     """
     named = []
     stepping(fp, failing, named)
-    status = replay.replay(tag)
+    exited = replay.replay(tag)
     steps  = [call for call in fp.calls if call[:2] == ["mise", "run"]]
 
-    assert (status, [call[2].removeprefix("site:replay:") for call in steps]) == (
-        int(failing is not None),
+    assert (exited, [call[2].removeprefix("site:replay:") for call in steps]) == (
+        status,
         list(ran)
     )
     assert asked == ["prepare", *(["serve"] if failing is None else [])]
@@ -110,7 +129,7 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
 
 
 @mark.parametrize(
-    "asked, tag, status, verdict",
+    "failed, tag, status, verdict",
     [
         param([], "1.1.0", 0, "Replay of 1.1.0 passed every check", id="passing"),
         param(
@@ -128,11 +147,12 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
             id = "working tree"
         )
     ],
-    indirect = ["asked"]
+    indirect = ["failed"]
 )
 def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_check(
     asked   : list[str],
     capsys  : CaptureFixture[str],
+    failed  : list[str],
     fp      : FakeProcess,
     replay  : ModuleType,
     status  : int,
