@@ -59,6 +59,7 @@ chipped() {
 }
 
 cleaned() {
+  [ -z "$saved" ] || stty "$saved" < /dev/tty 2> /dev/null || true
   [ -z "$spinner" ] || kill "$spinner" 2> /dev/null || true
   printf '%s[?25h' "$e"
   rm -f "$log"
@@ -222,6 +223,7 @@ logged() {
   say ''
   gh auth login --git-protocol https --web < /dev/tty ||
     fail 'the GitHub login did not finish, so run this command again to retry it'
+  [ -z "$fancy" ] || printf '%s[?25l' "$e"
   say ''
   drawn
 }
@@ -341,7 +343,7 @@ opened() {
 painted() {
   e=$(printf '\033')
   cr=$(printf '\r')
-  at=0 cols=80 doing= fancy= log= region=0 spinner= sweep= ticks=0
+  at=0 cols=80 doing= fancy= log= region=0 saved= spinner= sweep= ticks=0
   indent='              '
   b= chip= guide= headb= link= quiet= ready= timed= z=
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
@@ -586,6 +588,7 @@ toned() {
     printf '%s]11;?%s\\' "$e" "$e" > /dev/tty
     reply=$(dd bs=64 count=1 2> /dev/null < /dev/tty || true)
     stty "$saved" < /dev/tty
+    saved=
     case $reply in
       *rgb:*/*/*)
         rgb=${reply#*rgb:}

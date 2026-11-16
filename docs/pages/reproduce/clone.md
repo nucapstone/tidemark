@@ -41,7 +41,7 @@ curl -fsSL https://tidemark.fyi/start | sh
 
 A second run changes nothing it finds in place. With `sh -s -- --replay <tag>` after the `sh`, the script goes on to run `mise test` and then `mise replay --no-serve <tag>`, the `site:replay` task stopping once it prints whether every check passed, and ends on a line stating whether the replay passed, exiting 1 where it or the tests failed. `mise replay <tag>` without `--no-serve` then serves the release's site beside its rebuild.
 
-On a terminal the script prints a row for each step it finishes above a strip of its steps, which it redraws in place with the command running beneath it, and shows a command's own output only where that command fails. Where its output reaches no terminal, `NO_COLOR` is set, or `TERM` is `dumb`, it prints the same rows as plain text, each command and its output between them, and the strip once at the end.
+On a terminal the script prints a row for each step it finishes above a strip of its steps, which it redraws in place with the command running beneath it, and shows a command's own output only where that command fails, the GitHub login's excepted, since its code and prompt print as it runs. Where its output reaches no terminal, `NO_COLOR` is set, or `TERM` is `dumb`, it prints the same rows as plain text, each command and its output between them, and the strip once at the end.
 
 ### Clone and Install
 

@@ -12,12 +12,14 @@ reaches GitHub or installs anything.
 
 from common.hooks import MISE, ROOT
 from common.tasks import Placer
+from fcntl        import ioctl
 from os           import close, openpty, read
 from pathlib      import Path
 from pytest       import fixture, mark, param
 from re           import search
 from shutil       import which
 from subprocess   import CompletedProcess, DEVNULL, Popen, run
+from termios      import TIOCSCTTY
 from tomllib      import loads
 from typing       import Protocol
 
@@ -95,7 +97,8 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
     ) -> CompletedProcess[str]:
         """
         Runs the script with `argv` under the variables `posed` names, its
-        output going to a terminal where `terminal` is set.
+        output going to a terminal where `terminal` is set, that terminal
+        being the one `/dev/tty` opens.
         """
         calls.write_text("", encoding="utf-8")
         command = ["/bin/sh", str(ROOT / "docs/public/start"), *argv]
@@ -121,6 +124,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
         with Popen(
             command,
             env               = env,
+            preexec_fn        = lambda: ioctl(1, TIOCSCTTY, 0),
             start_new_session = True,
             stderr            = follower,
             stdin             = DEVNULL,
@@ -236,18 +240,17 @@ def test_a_clone_over_ssh_is_kept(
     assert called(tmp_path, "git clone") == []
 
 
-def test_a_login_without_a_terminal_names_the_terminal_it_needs(started: Starting):
+def test_a_command_failing_on_a_terminal_shows_its_output(started: Starting):
     """
-    Asserts that where `gh` holds no login and no terminal is attached, the
-    script exits 1 saying the login needs one.
+    Asserts that on a color terminal, where a command fails, the output the
+    script held back while it ran reaches the terminal.
     """
-    ran = started(STATUS="1")
-
-    assert (ran.returncode, ran.stderr) == (
-        1,
-        "tidemark: logging in to GitHub needs a terminal, so run this command "
-        "from one\n"
+    ran = started(
+        "--replay", "1.3.0", TERM="xterm-256color", TESTS="1", terminal=True
     )
+
+    assert ran.returncode == 1
+    assert "FAILED tests/sources/gauges.py" in ran.stdout
 
 
 @mark.parametrize(
@@ -392,16 +395,20 @@ def test_a_replay_runs_after_the_tests_and_ends_on_its_verdict(
     ) == replayed
 
 
-def test_a_run_ends_on_the_next_commands_naming_the_newest_release(started: Starting):
+def test_a_login_on_a_terminal_names_what_to_do_and_hides_the_cursor_again(
+    started: Starting
+):
     """
-    Asserts that a run without `--replay` ends on the commands that test the
-    clone and replay the newest published release.
+    Asserts that on a color terminal, where `gh` holds no login, the script
+    prints the NEXT row naming the code to copy before the login runs, and
+    hides the cursor again once the login has shown it.
     """
-    assert started().stdout.splitlines()[-3:] == [
-        "  NEXT        cd ~/tidemark",
-        f"{INDENT}mise test",
-        f"{INDENT}mise replay 1.3.0"
-    ]
+    ran = started(STATUS="1", TERM="xterm-256color", terminal=True)
+
+    assert ran.returncode == 0, ran.stdout
+    assert "\x1b[?25l" in ran.stdout.partition(
+        "copy the code gh prints, then press Enter"
+    )[2]
 
 
 @mark.parametrize(
@@ -439,6 +446,32 @@ def test_a_home_holding_something_else_at_tidemark_stops_before_the_clone(
     assert called(tmp_path, "git clone") == []
 
 
+def test_a_login_without_a_terminal_names_the_terminal_it_needs(started: Starting):
+    """
+    Asserts that where `gh` holds no login and no terminal is attached, the
+    script exits 1 saying the login needs one.
+    """
+    ran = started(STATUS="1")
+
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "tidemark: logging in to GitHub needs a terminal, so run this command "
+        "from one\n"
+    )
+
+
+def test_a_run_ends_on_the_next_commands_naming_the_newest_release(started: Starting):
+    """
+    Asserts that a run without `--replay` ends on the commands that test the
+    clone and replay the newest published release.
+    """
+    assert started().stdout.splitlines()[-3:] == [
+        "  NEXT        cd ~/tidemark",
+        f"{INDENT}mise test",
+        f"{INDENT}mise replay 1.3.0"
+    ]
+
+
 def test_a_run_off_a_terminal_prints_its_ledger_strip_and_close_as_plain_text(
     started: Starting
 ):
@@ -446,9 +479,11 @@ def test_a_run_off_a_terminal_prints_its_ledger_strip_and_close_as_plain_text(
     Asserts that a replay run whose output reaches no terminal prints the
     header, a ledger row per finished step with its time against the 80th
     column, the strip once with every step's label, and the Ready block,
-    holding no escape code.
+    holding no escape code even where `TERM` names a color terminal.
     """
-    ran  = started("--replay", "1.3.0", TICK="13", UNAME="Darwin")
+    ran = started(
+        "--replay", "1.3.0", TERM="xterm-256color", TICK="13", UNAME="Darwin"
+    )
     rows = [row for row in ran.stdout.splitlines() if not row.startswith("+")]
 
     assert ran.returncode == 0, ran.stderr
@@ -511,9 +546,10 @@ def test_a_run_on_a_terminal_draws_in_color_and_redraws_the_strip_in_place(
     started: Starting
 ):
     """
-    Asserts that on a color terminal the script hides the cursor, draws
-    in 24-bit color, moves up over the strip to redraw it, leaves each
-    command's own output off the terminal, and shows the cursor again.
+    Asserts that on a color terminal the script hides the cursor, draws in
+    24-bit color, moves up over the strip to redraw it, sweeps the crest
+    across the first cell once every step finishes, leaves each command's
+    own output off the terminal, and shows the cursor again.
     """
     ran = started("--replay", "1.3.0", TERM="xterm-256color", terminal=True)
 
@@ -522,7 +558,37 @@ def test_a_run_on_a_terminal_draws_in_color_and_redraws_the_strip_in_place(
     assert ran.stdout.endswith("\x1b[?25h")
     assert "\x1b[38;2;" in ran.stdout
     assert "\x1b[1A\x1b[2K" in ran.stdout
+    assert "\x1b[38;2;206;213;249m▄" in ran.stdout
     assert "+ mise" not in ran.stdout
+
+
+@mark.parametrize(
+    "posed, header, chip",
+    [
+        param({}, "155;171;211", "26;26;26;48;2;120;162;165", id="dark"),
+        param(
+            {"COLORFGBG": "0;15"},
+            "55;73;123",
+            "248;248;246;48;2;59;105;108",
+            id = "light"
+        )
+    ]
+)
+def test_a_terminal_draws_in_the_palette_of_its_ground(
+    chip    : str,
+    header  : str,
+    posed   : dict[str, str],
+    started : Starting
+):
+    """
+    Asserts that the script draws its header and its FOUND chip in the light
+    palette where `COLORFGBG` names a light ground, and in the dark palette
+    otherwise.
+    """
+    ran = started(TERM="xterm-256color", terminal=True, **posed)
+
+    assert f"\x1b[1;38;2;{header}m" in ran.stdout
+    assert f"\x1b[1;38;2;{chip}m FOUND" in ran.stdout
 
 
 @mark.parametrize(
