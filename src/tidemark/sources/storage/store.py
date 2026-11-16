@@ -1066,6 +1066,20 @@ class Store(BaseModel, extra="forbid"):
         return self.root / source
 
     @staticmethod
+    def generation(directory: Path, manifest: str) -> Path:
+        """
+        Places the folder holding what one request filled `directory` with,
+        beside it, under the name of `directory` and the SHA-256 of the
+        `manifest` text that request writes, in hexadecimal.
+
+        Returns:
+            That folder, whether or not `rebuilding` has created it yet.
+        """
+        return directory.with_name(
+            f"{directory.name}.{sha256(manifest.encode()).hexdigest()}"
+        )
+
+    @staticmethod
     def manifest(directory: Path) -> Path:
         """
         Locates the file recording the request that filled `directory`.
@@ -1131,6 +1145,71 @@ class Store(BaseModel, extra="forbid"):
             directory.mkdir(parents=True)
 
         Store.manifest(directory).write_text(request.manifest, encoding="utf-8")
+
+    @staticmethod
+    @contextmanager
+    def rebuilding(directory: Path, request: Request) -> Iterator[Path]:
+        """
+        Opens a block filling the folder `generation` places beside
+        `directory` for `request`, and points `directory`, a symlink, at
+        that folder once the block ends without an error.
+
+        The folder is readied through `prepare` before the block opens, and
+        every other folder `generation` placed for `directory` is removed
+        once the link points at the new one. The link is written under
+        its name with a `.part` suffix and renamed over `directory`, which
+        replaces it in one step, so a read through `directory` finds either
+        the old folder or the new one whole. A block stopped partway leaves
+        `directory` pointing at the folder an earlier block filled, beside
+        the files this one wrote, which the next block for the same request
+        finds. A `directory` that is a folder rather than a link first moves
+        to the name `generation` gives what its `manifest.json` records,
+        with a link written in its place, which is written under its `.part`
+        name before the move. A missing `directory` beside a `.part` link to
+        a folder, which a move or a swap stopped before its rename leaves,
+        is first replaced by that link, whereas a folder no link points at,
+        as a first block stopped partway leaves, is never linked.
+
+        Yields:
+            The folder to fill.
+
+        Raises:
+            TypeError: When `request` holds a value `Request.manifest`
+                       refuses, before anything in `directory` is moved.
+        """
+        built = Store.generation(directory, request.manifest)
+        link  = directory.with_suffix(Store.incomplete)
+
+        if (
+            not directory.exists(follow_symlinks=False)
+            and link.is_symlink()
+            and link.is_dir()
+        ):
+            link.replace(directory)
+
+        if directory.is_dir(follow_symlinks=False):
+            written = Store.manifest(directory)
+            moved   = Store.generation(
+                directory,
+                written.read_text(encoding="utf-8") if written.is_file() else ""
+            )
+            link.unlink(missing_ok=True)
+            link.symlink_to(moved.name)
+            directory.rename(moved)
+            link.replace(directory)
+
+        Store.prepare(built, request)
+
+        yield built
+
+        if directory.resolve() != built.resolve():
+            link.unlink(missing_ok=True)
+            link.symlink_to(built.name)
+            link.replace(directory)
+
+        for folder in directory.parent.glob(f"{directory.name}.*"):
+            if folder != built and folder.is_dir(follow_symlinks=False):
+                rmtree(folder)
 
     @staticmethod
     def records(directory: Path) -> list[Path]:
