@@ -97,23 +97,17 @@ def test_mise_install_names_every_pinned_tool_in_its_order_beside_its_version(
     )] == [["bright-green"], ["blue"]]
 
 
-def test_the_clone_row_runs_the_commands_the_page_gives():
+def test_the_clone_row_runs_the_setup_script_the_page_gives():
     """
-    Pins that the `🪼 Clone` job of `🌊 CI` runs the Linux installer the
-    page gives, then every command of the block opening on `git clone` but
-    the clone itself, joined on `&&` so the first one failing fails the
-    step.
+    Pins that the `🪼 Clone` job of `🌊 CI` runs the checkout's copy of
+    the setup script the page's block fetches from `/start`, which the site
+    serves from `docs/public/`.
     """
-    page              = Path("docs/pages/reproduce/clone.md")
-    install, commands = (
-        step["run"]
-        for step in Tree().jobs[Path(".github/workflows/ci.yml")]["clone"].steps[1:]
-    )
+    page    = Path("docs/pages/reproduce/clone.md").read_text(encoding="utf-8")
+    (step,) = Tree().jobs[Path(".github/workflows/ci.yml")]["clone"].steps[1:]
 
-    assert f"```bash\n{install}\n```" in page.read_text(encoding="utf-8")
-    assert commands == " && ".join(
-        step.command for step in Session.shipped(page).steps[1:]
-    )
+    assert "```bash\ncurl -fsSL https://tidemark.fyi/start | sh\n```" in page
+    assert "sh docs/public/start" in step["run"].splitlines()
 
 
 @mark.parametrize(
