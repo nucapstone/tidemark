@@ -2,6 +2,7 @@
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
+import { figure }        from '../../../../lib/shared/common/lengths.ts'
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
 import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
@@ -46,6 +47,14 @@ const barOf = (widget: VueWrapper, station: string): DOMWrapper<Element> => widg
 const LONE = found.CROSSINGS
   .find(each => each.traces.length < 3 && each.traces.some(trace => trace.station === found.OPENS_AT))!
 
+/**
+ * The words of `text` as axe's check of a label against its name splits
+ * them, every run of characters that are neither letters nor digits a
+ * break, set between spaces so one word never matches inside another.
+ */
+const wordsOf = (text: string): string =>
+  ` ${text.toLowerCase().normalize('NFKD').replaceAll(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+
 describe('one pass across the gauges, its readout and its bars', () => {
   test('reads out the median of how far the gauges the screen keeps sit from their usual, '
      + 'and how many of them sit on its side', () => {
@@ -88,6 +97,14 @@ describe('one pass across the gauges, its readout and its bars', () => {
     for (const bar of bars) expect(bar.attributes('aria-label')!.startsWith(bar.find('text').text())).toBe(true)
     const names = found.OPENS.traces.map(trace => found.namedOf(trace.station))
     for (const bar of cut) expect(names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`))).toBe(true)
+  })
+})
+
+describe('one pass across the gauges, as a screen reader check reads its bars', () => {
+  test('keeps the words each bar draws, its text joined with nothing between, within its name', () => {
+    const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
+    expect(found.OPENS.traces.some(trace => figure(gauges.departureOf(trace)) === '0.0')).toBe(true)
+    for (const bar of bars) expect(wordsOf(bar.attributes('aria-label')!)).toContain(wordsOf(bar.element.textContent!))
   })
 })
 

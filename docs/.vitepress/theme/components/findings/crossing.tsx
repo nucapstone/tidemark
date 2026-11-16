@@ -147,7 +147,8 @@ function barOf(trace: found.Trace, reach: Reach<string>, place: Place): VNode {
   const past  = Math.abs(away) > REACH ? (above ? '› ' : '‹ ') : ''
   const name  = found.namedOf(trace.station)
   const shown = cut(name, names)
-  // The label opens on the words the bar draws, then names a cut gauge in full.
+  // The label opens on the words the bar draws, then names a cut gauge in full, and the figure's text
+  // opens on a space SVG never draws, so a figure with no sign stays a word apart from the name.
   const aside = trace.screened ? ', set aside by the screen' : ''
   const label = `${shown}, ${signed(away)} from usual${aside}${shown === name ? '' : `, ${name}`}`
   const hue   = trace.screened ? { dot: 'fill-quiet', label: 'fill-quiet' } : HUES[hueOf(away)]
@@ -166,7 +167,7 @@ function barOf(trace: found.Trace, reach: Reach<string>, place: Place): VNode {
       <text class={['font-numerals text-11 tabular-nums', hue.label]}
         text-anchor={above ? 'start' : 'end'}
         x={svg.fmt(above ? Math.max(end, zero) + 6 : Math.min(end, zero) - 6)} y={17}>
-        {`${past}${figure(away, { signed: true })}`}
+        {` ${past}${figure(away, { signed: true })}`}
       </text>
     </g>
   )
