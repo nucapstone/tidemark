@@ -1,8 +1,10 @@
 printf '%s\n' "${0##*/} $*" >> "$CALLS"
 case ${0##*/} in
   curl)
-    echo "mkdir -p \"\$HOME/.local/bin\" && cp '${0%/*}/git' \"\$HOME/.local/bin/mise\""
+    [ "${INSTALLS-1}" = 0 ] ||
+      echo "mkdir -p \"\$HOME/.local/bin\" && cp '${0%/*}/git' \"\$HOME/.local/bin/mise\""
     ;;
+  date) echo $(($(grep -c '' "$CALLS") * ${TICK:-0})) ;;
   dpkg-query)
     [ "${LACKING-}" = build-essential ] && echo not-installed || echo installed
     ;;
