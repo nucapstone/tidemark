@@ -39,8 +39,8 @@
         "name"     : "checks",
         "promises" : null,
         "says"     :
-            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, several stations at a time",
-        "reads"    : ["harmonics", "heights", "series", "stations"]
+            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, for each gauge the lab keeps, several stations at a time",
+        "reads"    : ["harmonics", "heights", "ratings", "series", "stations"]
     },
     {
         "kind" : "table",

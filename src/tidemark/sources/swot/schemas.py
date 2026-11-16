@@ -32,7 +32,7 @@ from xarray             import DataTree, Dataset, concat as combined, decode_cf,
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.analysis.geodesy.coast   import Coastline
-from tidemark.analysis.geodesy.sphere  import Position, wrapped
+from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig
 from tidemark.analysis.pipeline.config import Quality, Variant
 from tidemark.site.identity.terminal   import Item, Sheet
@@ -717,7 +717,7 @@ class Reach(Request):
         -180 to 180 a gauge's takes, leaving one already written that way as
         it was.
         """
-        return wrapped(longitude)
+        return (longitude + 180) % 360 - 180
 
     def covers(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """

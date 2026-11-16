@@ -174,17 +174,18 @@ def test_the_drawing_reads_the_numbers_the_tables_set_out(
 def test_the_unpaired_passes_count_those_the_tide_reads(errored: bool, tides: Tides):
     """
     Asserts that the paragraph on the passes the window leaves unpaired
-    counts them, those the tide reads, and those taking an error beside the
-    median error, and names no median where none takes one.
+    counts them, those the tide reads, and those among them taking an error
+    beside the median error, and names no median where none takes one.
     """
     outages = (
         tides.outages if errored
         else tides.outages.with_columns(tide_error=lit(None, float))
     )
     said = tides.model_copy(update={"outages": outages}).unpaired
+    read = outages.filter(col("tide_level_navd88").is_not_null())
 
     assert f"leaves {len(outages):,} passes unpaired" in said
-    assert f"Of those, {outages['tide_error'].count():,} span" in said
+    assert f"Of those, {read['tide_error'].count():,} span" in said
     assert ("median error" in said) == errored
 
 

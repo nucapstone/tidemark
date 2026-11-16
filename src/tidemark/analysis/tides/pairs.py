@@ -6,13 +6,12 @@ across gaps of each length at the anchors, for the `pairings` step in
 """
 
 from collections.abc import Iterable, Mapping
-from functools       import partial
 from numpy.random    import default_rng
 from polars          import DataFrame, Float64, col, concat, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import NamedTuple, Self
 
-from tidemark.analysis.matchup.pairing import Pairing, gathered
+from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.tides.frames    import ConstituentSchema, OutageSchema, READ
 from tidemark.analysis.tides.gaps      import Gaps
@@ -150,25 +149,4 @@ class TidePairs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                      )
                      .select(OutageSchema.columns())
                      .sort(KEY, "time")
-        )
-
-    @classmethod
-    def over(
-        cls,
-        config   : PipelineConfig,
-        pairings : Iterable[Pairing],
-        placed   : Mapping[str, Placement]
-    ) -> Self:
-        """
-        Fits the tide of each of `pairings` through `fitted`, several gauges
-        at a time, and joins the fits through `joined`.
-
-        Args:
-            config   : The settings `fitted` reads.
-            pairings : Each gauge's series beside the passes over it.
-            placed   : Whether each gauge is an anchor and its latitude,
-                       under its key, as `Placement.placed` gives them.
-        """
-        return cls.joined(
-            gathered(read=partial(cls.fitted, config, placed=placed), gauges=pairings)
         )

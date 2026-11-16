@@ -6,7 +6,7 @@ The pages in this section set out which passes cover each gauge and what ***Tide
 
 [Offsets and Spreads](offsets.md) opens on every gauge's offset beside the median offset at the agency anchors, follows one gauge and then one pass from the satellite's height to the residual, and closes on how widely the errors spread with distance from the ground track, distance to the coast, the time to the nearer gauge reading, and the wave height.
 
-[Statistics and Biases](statistics.md) gives each gauge's statistics, the anchors apart from the targets, beside what the screens remove and how certain the NAVD 88 offsets the catalog measures at Bar Harbor and Camp Ellis are, and sets each target whose bias sits far below zero against a neighboring gauge's published level.
+[Statistics and Biases](statistics.md) gives each gauge's statistics, the anchors apart from the targets, beside what the screens remove and how certain the NAVD 88 offsets the catalog measures at Bar Harbor and Camp Ellis are, and traces each target whose bias sits far below zero to the gauge's own published level, or at Lindsey Brook to a gauge that reads the brook rather than the harbor.
 
 [Jumps at Known Changes](jumps.md) measures how far SWOT less the gauge moves across each switch in how SWOT's passes were processed and each change to a gauge's sensor, with an interval from resampling whole passes.
 

@@ -78,6 +78,26 @@ def moved(
     )
 
 
+@mark.parametrize(
+    ("value", "digits", "written"),
+    [
+        param(-0.004, 2, "0.00", id="rounds to zero"),
+        param(-0.006, 2, "\N{MINUS SIGN}0.01", id="rounds below zero"),
+        param(0.25, 1, "0.2", id="rounds half to even")
+    ]
+)
+def test_a_figure_that_rounds_to_zero_carries_no_sign(
+    value   : float,
+    digits  : int,
+    written : str
+):
+    """
+    Asserts that `said` writes a small negative value that rounds to zero
+    with no minus sign, and keeps a true minus sign on one that does not.
+    """
+    assert ComparedTables.said(value, digits) == written
+
+
 def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     catalog    : Catalog,
     comparison : Comparison,

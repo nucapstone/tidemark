@@ -140,8 +140,8 @@ class TideReadSchema(PassSchema):
         description = (
             "The gauge's water surface elevation in meters above NAVD 88 at the "
             "pass's instant, the predicted tide plus the residual interpolated "
-            "across the gap, empty where the tide reaches no higher than a dry "
-            "bed's floor"
+            "across the gap, empty where the tide or either reading beside the "
+            "pass reaches no higher than a dry bed's floor"
         ),
         nullable = True
     )

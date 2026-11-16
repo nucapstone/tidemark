@@ -29,24 +29,48 @@ def read(config: PipelineConfig, series: ErddapSeries, *times: datetime) -> Tide
     """
     instants = [*times, utc(2025, 6, 1, 1), utc(2025, 6, 30, 23)]
 
-    return TidePairs.over(
-        config   = config,
-        pairings = [
-            Pairing(
-                passes = DataFrame(
-                    {
-                        "cycle_number"       : 1,
-                        "height_navd88_2010" : 0.5,
-                        "pass_number"        : range(len(instants)),
-                        "time"               : instants
-                    }
+    return TidePairs.joined(
+        [
+            TidePairs.fitted(
+                config  = config,
+                pairing = Pairing(
+                    passes = DataFrame(
+                        {
+                            "cycle_number"       : 1,
+                            "height_navd88_2010" : 0.5,
+                            "pass_number"        : range(len(instants)),
+                            "time"               : instants
+                        }
+                    ),
+                    series         = series,
+                    window_minutes = 30
                 ),
-                series         = series,
-                window_minutes = 30
+                placed = {TIDED: Placement(anchor=True, latitude=43.9)}
             )
-        ],
-        placed = {TIDED: Placement(anchor=True, latitude=43.9)}
+        ]
     )
+
+
+def test_a_dry_bed_takes_no_reading_where_a_reading_beside_the_pass_sits_on_it(
+    data: object
+):
+    """
+    Asserts that a gauge the settings name as reading a dry bed takes no
+    reading from its tide at a pass where the tide clears the floor but the
+    reading before the pass sits on the bed, the bed lying dry through 15:12
+    on 2025-06-10 and the readings from then until 17:54 hidden.
+    """
+    series, _ = tidal(floor=-1.0, hidden=[range(13878, 14034)])
+    rising    = utc(2025, 6, 10, 16, 54)
+    tides     = read(
+        PipelineConfig(dry_beds=[TIDED], gap_hours=[1], gap_trials=5),
+        series,
+        rising
+    )
+    passed = tides.read.filter(col("time") == rising)
+
+    assert passed["tide_navd88"].item() > -1.0
+    assert passed["tide_level_navd88"].to_list() == [None]
 
 
 def test_a_dry_bed_the_settings_name_takes_no_reading_below_its_floor(data: object):

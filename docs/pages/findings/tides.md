@@ -77,14 +77,11 @@ A low-cost gauge's record runs from weeks to a few years, whereas NOAA's analysi
 | Rockland Public Landing, Rockland | 58 | 31 | 30.7 | 21.4 | 54.4 | 7.9 | 49.1 |
 | Fort Popham, Phippsburg | 246 | 7 | 4.1 | 12.1 | 11.3 | 2.9 | 12.2 |
 | Apprenticeshop, Rockland | 280 | 6 | 3.6 | 12.4 | 11.0 | 2.6 | 8.3 |
-| Back River Bridge, Arrowsic | 281 | 6 | 3.5 | 12.5 | 10.9 | 2.7 | 8.1 |
 | Damariscotta River, East Boothbay | 384 | 4 | 2.7 | 10.7 | 10.6 | 2.0 | 2.8 |
 | Kennebunkport | 494 | 3 | 2.4 | 10.8 | 10.2 | 2.1 | 3.2 |
 | Jordan's Pier, Milbridge | 531 | 3 | 2.7 | 9.3 | 10.5 | 2.1 | 2.6 |
 | Stonington Harbor | 531 | 3 | 2.7 | 9.3 | 10.5 | 2.1 | 2.6 |
 | Town Pier, Jonesport | 581 | 3 | 2.3 | 8.7 | 10.6 | 1.8 | 2.6 |
-| Scarborough River | 872 | 2 | 1.3 | 6.6 | 9.9 | 1.3 | 1.7 |
-| GMRI Pier, Portland | 944 | 1 | 1.3 | 6.2 | 9.3 | 1.2 | 1.8 |
 | Port Clyde, St. George | 1,084 | 1 | 1.2 | 3.8 | 8.0 | 1.3 | 2.1 |
 | Machias, radar | 1,111 | 1 | 1.2 | 3.3 | 7.6 | 1.1 | 1.6 |
 | Machias, ultrasonic | 1,111 | 1 | 1.2 | 3.3 | 7.6 | 1.1 | 1.6 |
@@ -104,14 +101,11 @@ A low-cost gauge's record runs from weeks to a few years, whereas NOAA's analysi
 | Rockland Public Landing, Rockland | 58 | 31 | 13.2 | 0.9 | 8.6 | 3.7 | 10.2 |
 | Fort Popham, Phippsburg | 246 | 7 | 1.7 | 0.4 | 1.3 | 1.7 | 1.1 |
 | Apprenticeshop, Rockland | 280 | 6 | 1.4 | 0.3 | 1.3 | 1.6 | 1.1 |
-| Back River Bridge, Arrowsic | 281 | 6 | 1.3 | 0.3 | 1.3 | 1.5 | 1.2 |
 | Damariscotta River, East Boothbay | 384 | 4 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
 | Kennebunkport | 494 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
 | Jordan's Pier, Milbridge | 531 | 3 | 1.1 | 0.2 | 1.2 | 1.0 | 0.5 |
 | Stonington Harbor | 531 | 3 | 1.1 | 0.2 | 1.2 | 1.0 | 0.5 |
 | Town Pier, Jonesport | 581 | 3 | 1.0 | 0.1 | 1.0 | 1.1 | 0.6 |
-| Scarborough River | 872 | 2 | 0.8 | 0.1 | 0.9 | 0.8 | 0.5 |
-| GMRI Pier, Portland | 944 | 1 | 0.8 | 0.1 | 0.9 | 0.8 | 0.4 |
 | Port Clyde, St. George | 1,084 | 1 | 0.7 | 0.1 | 0.9 | 0.8 | 0.4 |
 | Machias, radar | 1,111 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.4 |
 | Machias, ultrasonic | 1,111 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.4 |
@@ -155,7 +149,7 @@ A pass whose readings on either side sit further apart than the window pairs wit
 
 <!-- tidemark-tides-unpaired -->
 
-The window between two readings leaves 90 passes unpaired, and the tide reads the gauge at 90 of them. Of those, 25 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.6 cm, whereas each of the rest spans a longer gap and takes no error.
+The window between two readings leaves 90 passes unpaired, and the tide reads the gauge at 88 of them. Of those, 23 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.8 cm, whereas each of the rest spans a longer gap and takes no error.
 
 <!-- /tidemark-tides-unpaired -->
 

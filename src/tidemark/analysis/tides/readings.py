@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from functools       import cached_property
 from numpy           import concatenate, flatnonzero, full, inf, searchsorted
 from numpy.random    import Generator
-from polars          import DataFrame, Float64, col, lit, when
+from polars          import DataFrame, Float64, col, lit, min_horizontal, when
 from pydantic        import BaseModel
 from typing          import ClassVar
 
@@ -84,9 +84,9 @@ class TidePair(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             Each pass holding a reading on both sides, under its keys and
             instant, beside the gap between the readings, the tide, the
             reading from it, and the minutes from the nearest predicted
-            high water, the reading left empty where the tide reaches no
-            higher than `floor`, and none of the last three where no tide
-            was fit.
+            high water, the reading left empty where the tide or either
+            reading beside the pass reaches no higher than `floor`, and none
+            of the last three where no tide was fit.
         """
         bracketed = self.pairing.bracketed
 
@@ -106,7 +106,13 @@ class TidePair(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             residual_before = col("level_before") - tide.predicted(bracketed["before"]),
             tide_navd88     = tide.predicted(bracketed["time"])
         ).with_columns(
-            tide_level_navd88 = when(col("tide_navd88") > self.floor).then(level)
+            tide_level_navd88 = when(
+                min_horizontal(
+                    "level_after",
+                    "level_before",
+                    "tide_navd88"
+                ) > self.floor
+            ).then(level)
         )
 
     @cached_property

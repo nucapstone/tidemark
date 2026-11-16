@@ -21,6 +21,7 @@ from tidemark.analysis.tides.frames     import Referenced, ShortenedFrame, Short
 from tidemark.analysis.tides.references import ReferenceCheck
 from tidemark.sources.gauges.frames     import KEY, Placement, StationFrame
 from tidemark.sources.gauges.harmonics  import Harmonics
+from tidemark.sources.gauges.ratings    import Ratings
 from tidemark.sources.gauges.series     import CoopsSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame
@@ -76,6 +77,7 @@ def harmonics() -> Harmonics:
 def checks(
     harmonics : Harmonics,
     heights   : PassHeightFrame,
+    ratings   : Ratings,
     series    : list[Snapshot[GaugeSeries]],
     stations  : StationFrame
 ) -> Referenced:
@@ -85,12 +87,14 @@ def checks(
     calendar years NOAA's analysis spans, and over stretches of those years
     as long as the record each low-cost gauge's own fit reads, the days its
     series holds between its first pass and its last, both ends included,
-    several stations at a time.
+    for each gauge the lab keeps, several stations at a time.
 
     Args:
         harmonics : The constants NOAA publishes for each NOAA station.
         heights   : The height each pass gives at each gauge, whose first
                     and last instants bound the days each gauge's fit reads.
+        ratings   : The lab's rating of each gauge, whose dropped gauges are
+                    fit no tide and so set no record length.
         series    : The snapshot of each gauge's series.
         stations  : Every gauge the catalog holds, its latitude and whether
                     it is an anchor.
@@ -109,6 +113,7 @@ def checks(
         station: days
         for station, first, last in spans.iter_rows()
         if station in fetched and not placed[station].anchor
+        and station not in ratings.dropped
         and (extent := fetched[station].ranges.extent).first is not None
         and (days := (min(last, extent.last.date()) - max(
             first,

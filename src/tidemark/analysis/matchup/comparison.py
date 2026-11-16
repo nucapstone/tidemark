@@ -104,9 +104,10 @@ class ComparedTables(Tables):
     @staticmethod
     def said(value: float, digits: int = 1) -> str:
         """
-        Writes `value` to `digits` places, with a true minus sign.
+        Writes `value` to `digits` places, with a true minus sign, and with
+        no sign where it rounds to zero.
         """
-        return f"{value:.{digits}f}".replace("-", "\N{MINUS SIGN}")
+        return f"{round(value, digits) + 0.0:.{digits}f}".replace("-", "\N{MINUS SIGN}")
 
 
 class Comparison(ComparedTables):

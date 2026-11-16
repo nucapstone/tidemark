@@ -837,7 +837,7 @@ def test_the_shipped_graph_draws_its_own_steps():
     assert {step.name: step.reads for step in Graph.over().shape} == {
         "anchors"       : ("catalog",),
         "catalog"       : (),
-        "checks"        : ("harmonics", "heights", "series", "stations"),
+        "checks"        : ("harmonics", "heights", "ratings", "series", "stations"),
         "coasts"        : ("samples", "stations"),
         "constituents"  : ("pairings",),
         "counts"        : ("crossings", "stations"),
