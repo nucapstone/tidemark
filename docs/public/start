@@ -7,7 +7,11 @@ repo=nucapstone/tidemark
 
 ahead() {
   say ''
-  [ -z "$fresh" ] || say 'Open a new terminal first, so the shell activates mise.' ''
+  case $fresh in
+    activated) say 'Open a new terminal first, so the shell activates mise.' '' ;;
+    plain) say "Add ${installed%/*} to PATH in your shell's startup file first," \
+      'so a new terminal finds mise.' '' ;;
+  esac
   say "$@"
 }
 
@@ -48,7 +52,7 @@ cloned() {
   if [ -d "$dest/.git" ]; then
     origin=$(git -C "$dest" remote get-url origin 2> /dev/null || true)
     case $origin in
-      *github.com/"$repo" | *github.com/"$repo".git) say "Keeping the clone at $dest" ;;
+      *github.com[:/]"$repo" | *github.com[:/]"$repo".git) say "Keeping the clone at $dest" ;;
       *) fail "$dest holds another repository ($origin), so move it aside and run this command again" ;;
     esac
   elif [ -e "$dest" ]; then
@@ -148,18 +152,19 @@ mised() {
   fresh=
   installed=${MISE_INSTALL_PATH:-$HOME/.local/bin/mise}
   mise=$(command -v mise || true)
-  [ -n "$mise" ] || [ ! -x "$installed" ] || mise=$installed
   [ -z "$mise" ] || return 0
-  shell=${SHELL:-}
-  case ${shell##*/} in
-    bash | fish | zsh) installer=https://mise.run/${shell##*/} ;;
-    *) installer=https://mise.run ;;
-  esac
-  show curl -fsSL "$installer" '|' sh
-  curl -fsSL "$installer" | sh
+  if [ ! -x "$installed" ]; then
+    shell=${SHELL:-}
+    case ${shell##*/} in
+      bash | fish | zsh) installer=https://mise.run/${shell##*/} fresh=activated ;;
+      *) installer=https://mise.run fresh=plain ;;
+    esac
+    show curl -fsSL "$installer" '|' sh
+    curl -fsSL "$installer" | sh
+    [ -x "$installed" ] || fail "the mise installer at $installer did not install mise"
+  fi
   mise=$installed
-  [ -x "$mise" ] || fail "the mise installer at $installer did not install mise"
-  fresh=1
+  PATH=${installed%/*}:$PATH
 }
 
 probed() {

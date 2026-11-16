@@ -2,10 +2,11 @@
 Pins `docs/public/start`, the script the site serves at `/start`, covering a
 second run that changes nothing, an account that cannot read the repository,
 a missing prerequisite, a home path holding a space, a `~/tidemark` holding
-something else, an option it does not take, the verdict a replay ends
-on, and the `gh` it runs beside the one `.mise/config.toml` pins, with
-every command it runs answered by a stand-in, so no test reaches GitHub or
-installs anything.
+something else or a clone over SSH, an option it does not take, the verdict
+a replay ends on, a `mise` it installs, and the `gh` it runs beside the one
+`.mise/config.toml` pins, with every command it runs answered by a stand-in
+or a system tool linked beside them, so no test reaches GitHub or installs
+anything.
 """
 
 from common.hooks import MISE, ROOT
@@ -53,8 +54,9 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
 
     Returns:
         A function running the script under `/bin/sh` with no terminal and
-        no variable but the path, the home directory, and those a case
-        poses, and emptying the record of calls before each run.
+        no variable but the home directory, those a case poses, and a path
+        holding the stand-ins and the system tools they and the script run,
+        and emptying the record of calls before each run.
     """
     folder = placed(
         (Path(__file__).parent / "fixtures/stand-in.sh").read_text(encoding="utf-8"),
@@ -66,7 +68,11 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
         "uname",
         "xcode-select"
     )
-    calls = tmp_path / "calls"
+    calls, tools = tmp_path / "calls", tmp_path / "tools"
+    tools.mkdir()
+
+    for tool in ("cat", "cp", "grep", "mkdir", "sh"):
+        (tools / tool).symlink_to(which(tool))
 
     def start(*argv: str, **posed: str) -> CompletedProcess[str]:
         """
@@ -82,7 +88,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
                 "CALLS" : str(calls),
                 "GH_AT" : str(home / "gh bin/gh"),
                 "HOME"  : str(home),
-                "PATH"  : f"{folder}:/usr/bin:/bin"
+                "PATH"  : f"{folder}:{tools}"
             } | posed,
             start_new_session = True,
             stdin             = DEVNULL
@@ -175,17 +181,19 @@ def test_a_second_run_changes_nothing(
     tmp_path : Path
 ):
     """
-    Asserts that a first run clones the repository into `~/tidemark` and
-    points git at the `gh` it runs, quoting the path only where it holds
-    a character `gh` quotes, whereas a second run keeps both and writes
-    nothing.
+    Asserts that a first run clones the repository into `~/tidemark`, trusts
+    and installs its tools, and points git at the `gh` it runs, quoting the
+    path only where it holds a character `gh` quotes, whereas a second run
+    keeps both and writes nothing.
     """
     first = started(GH_AT=gh_at)
 
     assert first.returncode == 0, first.stderr
     assert {
         "gh auth setup-git --hostname github.com",
-        f"git clone https://github.com/nucapstone/tidemark.git {home}/tidemark"
+        f"git clone https://github.com/nucapstone/tidemark.git {home}/tidemark",
+        f"mise -C {home}/tidemark install",
+        f"mise trust {home}/tidemark"
     } <= set(called(tmp_path))
 
     before, second = held(home), started(GH_AT=gh_at)
@@ -209,6 +217,8 @@ def test_a_second_run_changes_nothing(
             "the Xcode Command Line Tools, which xcode-select --install installs",
             id = "xcode"
         ),
+        param({"UNLINK": "curl"}, "sudo apt install -y curl", id="curl"),
+        param({"UNLINK": "git"}, "sudo apt install -y git", id="git"),
         param(
             {"UNAME": "FreeBSD"},
             "this script runs on macOS and on Linux, Ubuntu under WSL 2 included",
@@ -226,6 +236,9 @@ def test_a_missing_prerequisite_is_named_before_anything_runs(
     Asserts that a missing prerequisite stops the script, exiting 1 and
     naming what is missing and how to install it, before it runs `mise`.
     """
+    if "UNLINK" in posed:
+        Path(which(posed.pop("UNLINK"))).unlink()
+
     ran = started(**posed)
 
     assert ran.returncode == 1
@@ -346,6 +359,33 @@ def test_a_home_holding_something_else_at_tidemark_stops_before_the_clone(
     assert called(tmp_path, "git clone") == []
 
 
+@mark.parametrize(
+    "origin",
+    [
+        param("git@github.com:nucapstone/tidemark.git", id="suffixed"),
+        param("git@github.com:nucapstone/tidemark", id="bare")
+    ]
+)
+def test_a_clone_over_ssh_is_kept(
+    home     : Path,
+    origin   : str,
+    started  : Starting,
+    tmp_path : Path
+):
+    """
+    Asserts that a `~/tidemark` cloned over SSH, its origin written in the
+    scp form, is kept as the clone and not cloned again.
+    """
+    (home / "tidemark" / ".git").mkdir(parents=True)
+    (home / "tidemark" / ".git" / "origin").write_text(origin, encoding="utf-8")
+
+    ran = started()
+
+    assert ran.returncode == 0, ran.stderr
+    assert f"Keeping the clone at {home}/tidemark" in ran.stdout
+    assert called(tmp_path, "git clone") == []
+
+
 def test_an_unknown_option_prints_the_usage_and_exits_2(started: Starting):
     """
     Asserts that an option the script does not take prints its usage to
@@ -359,13 +399,27 @@ def test_an_unknown_option_prints_the_usage_and_exits_2(started: Starting):
 
 
 @mark.parametrize(
-    "posed, installer",
+    "posed, installer, ahead",
     [
-        param({"SHELL": "/bin/zsh"}, "https://mise.run/zsh", id="zsh"),
-        param({"SHELL": "/bin/dash"}, "https://mise.run", id="another shell")
+        param(
+            {"SHELL": "/bin/zsh"},
+            "https://mise.run/zsh",
+            ["Open a new terminal first, so the shell activates mise."],
+            id = "zsh"
+        ),
+        param(
+            {"SHELL": "/bin/dash"},
+            "https://mise.run",
+            [
+                "Add {home}/.local/bin to PATH in your shell's startup file first,",
+                "so a new terminal finds mise."
+            ],
+            id = "another shell"
+        )
     ]
 )
 def test_a_machine_without_mise_installs_it_for_its_shell(
+    ahead     : list[str],
     home      : Path,
     installer : str,
     posed     : dict[str, str],
@@ -375,8 +429,10 @@ def test_a_machine_without_mise_installs_it_for_its_shell(
     """
     Asserts that where no `mise` is on the path or at `~/.local/bin/mise`,
     the script installs it through the installer for the shell `SHELL`
-    names, or the plain one for a shell with none, runs the one it
-    installed, and asks for a new terminal before the next commands.
+    names, or the plain one for a shell with none, and says what a new
+    terminal needs before the next commands, whereas a second run before
+    that terminal opens installs nothing and puts the `mise` it installed on
+    the path the tests run under.
     """
     Path(which("mise")).unlink()
 
@@ -385,6 +441,13 @@ def test_a_machine_without_mise_installs_it_for_its_shell(
     assert ran.returncode == 0, ran.stderr
     assert called(tmp_path, "curl") == [f"curl -fsSL {installer}"]
     assert (home / ".local/bin/mise").is_file()
-    assert ran.stdout.splitlines()[-6:-4] == [
-        "Open a new terminal first, so the shell activates mise.", ""
+    assert ran.stdout.splitlines()[-5 - len(ahead):-4] == [
+        *(line.format(home=home) for line in ahead),
+        ""
     ]
+
+    again = started("--replay", "1.3.0", **posed)
+
+    assert again.returncode == 0, again.stderr
+    assert called(tmp_path, "curl") == []
+    assert f"mise -C {home}/tidemark test" in called(tmp_path)

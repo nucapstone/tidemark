@@ -30,7 +30,7 @@ case ${0##*/} in
   mise)
     case $1 in
       -C)
-        [ "$3" != test ] || exit "${TESTS:-0}"
+        [ "$3" != test ] || { command -v mise > /dev/null || exit 127; exit "${TESTS:-0}"; }
         [ "$3" != replay ] || exit "${REPLAYS:-0}"
         ;;
       x) shift 3; [ "$1" = gh ] || { echo "$GH_AT"; exit; }; shift; exec gh "$@" ;;

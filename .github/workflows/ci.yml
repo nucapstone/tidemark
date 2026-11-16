@@ -118,7 +118,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"
           sh docs/public/start
-          "$HOME/.local/bin/mise" -C "$HOME/tidemark" test
+          PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" test
 
   gate:
     name            : ⚓ All Clear
