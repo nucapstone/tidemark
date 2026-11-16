@@ -421,24 +421,19 @@ def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
         assert (link / "kept.parquet").read_bytes() == b"kept"
 
 
-def test_a_rebuild_links_the_folder_a_move_stopped_before_its_link_left(tmp_path: Path):
+def test_a_rebuild_refusing_its_request_moves_nothing(tmp_path: Path):
     """
-    Asserts that a rebuild finding no link, beside the `.part` link a move
-    stopped before its rename left, links that folder before it fills its
-    own, so a read through the link finds the old files until the rebuild
-    ends.
+    Asserts that a rebuild whose request holds a value JSON has no type for
+    raises before it moves the folder standing where its link belongs.
     """
     link = tmp_path / "samples"
-    Store.prepare(link, Gauge(station="8413320"))
-    (link / "held.parquet").write_bytes(b"held")
-    moved = Store.generation(link, Store.manifest(link).read_text(encoding="utf-8"))
-    link.with_suffix(Store.incomplete).symlink_to(moved.name)
-    link.rename(moved)
+    Store.prepare(link, Gauge(station="8418150"))
 
-    with Store.rebuilding(link, Gauge(station="8418150")):
-        assert (link / "held.parquet").read_bytes() == b"held"
+    with raises(TypeError), Store.rebuilding(link, Loose(variables={"time"})):
+        pass
 
-    assert not (link / "held.parquet").exists()
+    assert link.is_dir(follow_symlinks=False)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["samples"]
 
 
 @mark.parametrize(
@@ -465,19 +460,45 @@ def test_a_rebuild_never_links_the_folder_a_stopped_first_rebuild_left(
         assert not link.exists(follow_symlinks=False)
 
 
-def test_a_rebuild_refusing_its_request_moves_nothing(tmp_path: Path):
+@mark.parametrize(
+    "step",
+    [param("symlink_to", id="before its link"), param("rename", id="before its rename")]
+)
+def test_a_move_stopped_before_its_rename_leaves_the_folder_for_the_next_rebuild(
+    monkeypatch : MonkeyPatch,
+    step        : str,
+    tmp_path    : Path
+):
     """
-    Asserts that a rebuild whose request holds a value JSON has no type for
-    raises before it moves the folder standing where its link belongs.
+    Asserts that a rebuild stopped while moving a folder out from under its
+    link, before the folder is renamed, leaves the folder's files readable
+    under its own name, and that the next rebuild moves it behind a link, so
+    a read finds the old files until that rebuild ends.
     """
-    link = tmp_path / "samples"
-    Store.prepare(link, Gauge(station="8418150"))
+    link  = tmp_path / "samples"
+    gauge = Gauge(station="8418150")
+    Store.prepare(link, Gauge(station="8413320"))
+    (link / "held.parquet").write_bytes(b"held")
 
-    with raises(TypeError), Store.rebuilding(link, Loose(variables={"time"})):
+    def stopped(*_: object):
+        """
+        Stops the move at `step`, as a kill does.
+        """
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, step, stopped)
+
+    with raises(KeyboardInterrupt), Store.rebuilding(link, gauge):
         pass
 
-    assert link.is_dir(follow_symlinks=False)
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["samples"]
+    monkeypatch.undo()
+
+    assert (link / "held.parquet").read_bytes() == b"held"
+
+    with Store.rebuilding(link, gauge):
+        assert (link / "held.parquet").read_bytes() == b"held"
+
+    assert not (link / "held.parquet").exists()
 
 
 def test_a_rebuild_replaces_a_link_a_swap_stopped_before_its_rename_left(
@@ -497,6 +518,28 @@ def test_a_rebuild_replaces_a_link_a_swap_stopped_before_its_rename_left(
     assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
         ["samples", built.name]
     )
+
+
+def test_a_rebuild_restores_the_link_a_move_stopped_before_its_rename_left(
+    tmp_path: Path
+):
+    """
+    Asserts that a rebuild finding no link, beside the `.part` link a move
+    stopped before its rename left, renames that link into place before it
+    fills its own folder, so a read through the link finds the old files
+    until the rebuild ends.
+    """
+    link = tmp_path / "samples"
+    Store.prepare(link, Gauge(station="8413320"))
+    (link / "held.parquet").write_bytes(b"held")
+    moved = Store.generation(link, Store.manifest(link).read_text(encoding="utf-8"))
+    link.with_suffix(Store.incomplete).symlink_to(moved.name)
+    link.rename(moved)
+
+    with Store.rebuilding(link, Gauge(station="8418150")):
+        assert (link / "held.parquet").read_bytes() == b"held"
+
+    assert not (link / "held.parquet").exists()
 
 
 @mark.parametrize(
