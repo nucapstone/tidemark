@@ -577,18 +577,18 @@ def test_a_part_rewritten_under_its_name_with_other_bytes_is_staged_again(
 
 
 @mark.usefixtures("unstrided")
-def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
+def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
     reach  : Reach,
     served : dict[str, DatasetType],
     shore  : Coastline
 ):
     """
-    Asserts that `Sampling.modules` names exactly the `tidemark` modules
-    whose code staging a part of each file runs, a Level 2 Expert part, a
-    Level 2 Unsmoothed part joining the Expert part of its pass, and a Level
-    3 part, beside each module declaring a class the samples schema or a
-    fetch record inherits, so an edit to any of them stages every part again
-    and an edit to any other module stages none.
+    Asserts that `Sampling.definitions` names exactly the `tidemark`
+    functions staging a part of each file calls, a Level 2 Expert part,
+    a Level 2 Unsmoothed part joining the Expert part of its pass, and a
+    Level 3 part, beside the class holding each method among them and each
+    class the samples schema or a fetch record inherits, so a read calling a
+    function the list leaves out fails here.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.63, 43.65, 43.67])
@@ -624,21 +624,25 @@ def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
         )
     ]
 
-    declared = {
-        record.__module__
-        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__)
-        if record.__module__.startswith("tidemark.")
-    }
-
-    assert set().union(
-        declared,
+    called = set().union(
         *(
             traced(
                 lambda: parts.staged(shore, part, {}, folder / f"{part.stem}.parquet")
             )
             for parts, part in staged
         )
-    ) == set(Sampling.modules)
+    )
+    declared = {
+        f"{record.__module__}:{record.__qualname__}"
+        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__, *Subset.__mro__)
+        if record.__module__.startswith("tidemark.")
+    }
+
+    assert {
+        *called,
+        *declared,
+        *(name.rpartition(".")[0] for name in called if "." in name.partition(":")[2])
+    } == set(Sampling.definitions)
 
 
 @mark.usefixtures("saved")

@@ -6,18 +6,18 @@ file's footer reads, the one scan the table is read through, and the samples
 it reads near each gauge.
 """
 
+from ast                import parse
 from collections.abc    import Callable
 from common.granules    import listed, parted, rewritten
 from common.samples     import kept, sample
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from importlib.metadata import version
-from importlib.util     import find_spec
 from json               import dumps
 from pathlib            import Path
 from polars             import DataFrame, col, lit, read_parquet, scan_parquet
 from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
-from pytest             import MonkeyPatch, approx, fixture, mark, param
+from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
 from unittest.mock      import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -48,6 +48,40 @@ class Refusing(Executor):
         raise AssertionError(
             f"{fn.__name__} was sent to a pool that must start no worker"
         )
+
+
+class Stopping(Executor):
+    """
+    Stands in for a pool stopped partway, running the first call it is sent
+    and raising `KeyboardInterrupt` on the next, as a reader stopping a
+    fetch does.
+    """
+
+    sent: list[Path]
+    """
+    The file of each part the pool staged before it stopped.
+    """
+
+    def __init__(self):
+        """
+        Opens the pool holding no staged part.
+        """
+        self.sent = []
+
+    def submit(self, fn: Callable, /, *args: object, **kwargs: object) -> Future:
+        """
+        Runs the first call, recording the file it was sent to write, and
+        raises `KeyboardInterrupt` on every later one.
+        """
+        if self.sent:
+            raise KeyboardInterrupt
+
+        *_, table = args
+        self.sent.append(table)
+        done = Future()
+        done.set_result(fn(*args, **kwargs))
+
+        return done
 
 
 @fixture
@@ -330,9 +364,10 @@ def test_the_folder_sits_apart_from_every_directory_a_tar_packs():
 def test_the_samples_manifest_records_what_every_part_is_read_with(shore: Coastline):
     """
     Asserts that the manifest of the folder records each fetch's own
-    manifest, the digest of the coastline each sample is measured from,
-    the position of every gauge, the digest of each module the read runs or
-    takes a record from, and the version of each library it reads with.
+    manifest, the digest of the coastline each sample is measured from, the
+    position of every gauge, the digest of each definition the read runs or
+    takes a record from and of each module holding one, and the version of
+    each library it reads with.
     """
     table    = Samples.over()
     sampling = table.sampling
@@ -345,9 +380,9 @@ def test_the_samples_manifest_records_what_every_part_is_read_with(shore: Coastl
     assert list(sampling.manifests) == [
         from_json(fetch.manifest) for fetch in table.fetches
     ]
-    assert sampling.sources == {
-        name: Fingerprint.digest(Path(find_spec(name).origin))
-        for name in Sampling.modules
+    assert sampling.sources.keys() == {
+        *Sampling.definitions,
+        *(name.partition(":")[0] for name in Sampling.definitions)
     }
     assert sampling.versions == {
         name: version(name) for name in (
@@ -555,3 +590,146 @@ def test_a_file_that_does_not_read_as_parquet_has_no_footer(
     path.write_bytes(held)
 
     assert Footer.read(path) is None
+
+
+@mark.usefixtures("archive")
+def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_staged(
+    cores       : ThreadPoolExecutor,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset,
+    table       : Samples
+):
+    """
+    Asserts that an update staging every part again under what they are now
+    read with, stopped after its first part, leaves each file of the table
+    and its `manifest.json` as they were, and that the next update keeps the
+    part the stopped one staged and swaps the whole new table in.
+    """
+    parts = [parted(granule, subset) for granule in granules[:2]]
+    table.update(cores)
+    held = {path.name: path.read_bytes() for path in Samples.folder().iterdir()}
+    monkeypatch.setattr(Sampling, "libraries", Sampling.libraries[1:])
+    stopping = Stopping()
+
+    with raises(KeyboardInterrupt):
+        table.update(stopping)
+
+    assert {path.name: path.read_bytes() for path in Samples.folder().iterdir()} == held
+
+    staged = {path: path.stat().st_mtime_ns for path in stopping.sent}
+
+    assert table.update(cores) == dict.fromkeys(parts, 6)
+    assert {path: path.stat().st_mtime_ns for path in stopping.sent} == staged
+    assert {path.parent for path in staged} == {Samples.folder().resolve()}
+    assert Store.matches(Samples.folder(), table.sampling)
+
+
+@mark.parametrize(
+    ("edited", "kept"),
+    [
+        param(
+            (
+                '"""\nThe module, described anew.\n"""\n\nLIMIT = 2\n\n\n'
+                'def read(value: int) -> int:\n    """\n    Reads anew.\n    """\n'
+                "    # A comment.\n    return min(value,\n               LIMIT)\n\n\n"
+                "def other() -> int:\n    return 3\n"
+            ),
+            True,
+            id = "docstrings, a comment, the layout, and another function"
+        ),
+        param(
+            (
+                "LIMIT = 2\n\n\n"
+                "def read(value: int) -> int:\n    return max(value, LIMIT)\n"
+            ),
+            False,
+            id = "the function's code"
+        ),
+        param(
+            (
+                "LIMIT = 3\n\n\n"
+                "def read(value: int) -> int:\n    return min(value, LIMIT)\n"
+            ),
+            False,
+            id = "a statement outside every definition"
+        )
+    ]
+)
+def test_the_sources_a_read_runs_change_only_with_the_code_it_runs(
+    edited      : str,
+    kept        : bool,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the digests `Sampling.sourced` reads stay the same
+    across an edit to a docstring, a comment, the layout, or a function no
+    read calls, and change with the code of a function a read calls or a
+    statement outside every definition of its module.
+    """
+    (tmp_path / "before.py").write_text(
+        (
+            'LIMIT = 2\n\n\ndef read(value: int) -> int:\n    """\n    Reads.\n'
+            '    """\n    return min(value, LIMIT)\n\n\n'
+            "def other() -> int:\n    return 1\n"
+        ),
+        encoding = "utf-8"
+    )
+    (tmp_path / "after.py").write_text(edited, encoding="utf-8")
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setattr(Sampling, "definitions", ("after:read", "before:read"))
+    digests = Sampling.sourced()
+
+    assert (
+        (digests["before"], digests["before:read"])
+        == (digests["after"], digests["after:read"])
+    ) is kept
+
+
+@mark.parametrize(
+    ("changed", "kept"),
+    [
+        param({"value": 2.5}, True, id="a method"),
+        param({"member": "level3"}, False, id="a class body outside its methods"),
+        param({"imported": "ceil"}, False, id="an import")
+    ]
+)
+def test_a_module_digest_changes_with_its_classes_and_imports(
+    changed : dict[str, object],
+    kept    : bool
+):
+    """
+    Asserts that the digest of a module stays the same across an edit to a
+    method of a class it defines, whose code is its own, and changes with
+    what the class defines outside its methods and with what it imports.
+    """
+    module = (
+        "from enum import StrEnum\nfrom math import {imported} as rounding\n\n\n"
+        'class Level(StrEnum):\n    L3 = "{member}"\n\n'
+        "    def read(self) -> int:\n        return rounding({value})\n"
+    ).format
+    held = {"imported": "floor", "member": "l3", "value": 1.5}
+
+    assert (
+        Sampling.digest(parse(module(**held)))
+        == Sampling.digest(parse(module(**held | changed)))
+    ) is kept
+
+
+def test_the_sources_refuse_a_definition_its_module_does_not_hold(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Sampling.sourced` raises on a definition its module does
+    not hold, naming it, rather than leaving its code out of the manifest.
+    """
+    (
+        tmp_path / "held.py"
+    ).write_text("def read() -> int:\n    return 1\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setattr(Sampling, "definitions", ("held:gone",))
+
+    with raises(KeyError, match="held:gone"):
+        Sampling.sourced()
