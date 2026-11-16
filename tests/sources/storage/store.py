@@ -423,22 +423,46 @@ def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
 
 def test_a_rebuild_links_the_folder_a_move_stopped_before_its_link_left(tmp_path: Path):
     """
-    Asserts that a rebuild finding no link, beside the one folder a move
-    stopped before writing the link left, links that folder before it
-    fills its own, so a read through the link finds the old files until the
-    rebuild ends.
+    Asserts that a rebuild finding no link, beside the `.part` link a move
+    stopped before its rename left, links that folder before it fills its
+    own, so a read through the link finds the old files until the rebuild
+    ends.
     """
     link = tmp_path / "samples"
     Store.prepare(link, Gauge(station="8413320"))
     (link / "held.parquet").write_bytes(b"held")
-    link.rename(
-        Store.generation(link, Store.manifest(link).read_text(encoding="utf-8"))
-    )
+    moved = Store.generation(link, Store.manifest(link).read_text(encoding="utf-8"))
+    link.with_suffix(Store.incomplete).symlink_to(moved.name)
+    link.rename(moved)
 
     with Store.rebuilding(link, Gauge(station="8418150")):
         assert (link / "held.parquet").read_bytes() == b"held"
 
     assert not (link / "held.parquet").exists()
+
+
+@mark.parametrize(
+    "station",
+    [param("8413320", id="the same request"), param("8418150", id="another request")]
+)
+def test_a_rebuild_never_links_the_folder_a_stopped_first_rebuild_left(
+    tmp_path : Path,
+    station  : str
+):
+    """
+    Asserts that a rebuild finding no link beside the one folder a first
+    rebuild stopped partway left writes no link to that folder, so a read
+    through the link finds no table rather than a partial one.
+    """
+    link  = tmp_path / "samples"
+    first = Gauge(station="8413320")
+
+    with raises(KeyboardInterrupt), Store.rebuilding(link, first) as built:
+        (built / "staged.parquet").write_bytes(b"staged")
+        raise KeyboardInterrupt
+
+    with Store.rebuilding(link, Gauge(station=station)):
+        assert not link.exists(follow_symlinks=False)
 
 
 def test_a_rebuild_refusing_its_request_moves_nothing(tmp_path: Path):

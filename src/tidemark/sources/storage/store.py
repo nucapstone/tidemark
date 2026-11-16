@@ -1164,9 +1164,11 @@ class Store(BaseModel, extra="forbid"):
         the files this one wrote, which the next block for the same request
         finds. A `directory` that is a folder rather than a link first moves
         to the name `generation` gives what its `manifest.json` records,
-        with a link written in its place. A missing `directory` beside one
-        folder `generation` placed holding a `manifest.json`, which a move
-        stopped before its link leaves, is first linked to that folder.
+        with a link written in its place, which is written under its `.part`
+        name before the move. A missing `directory` beside a `.part` link to
+        a folder, which a move or a swap stopped before its rename leaves,
+        is first replaced by that link, whereas a folder no link points at,
+        as a first block stopped partway leaves, is never linked.
 
         Yields:
             The folder to fill.
@@ -1176,32 +1178,31 @@ class Store(BaseModel, extra="forbid"):
                        refuses, before anything in `directory` is moved.
         """
         built = Store.generation(directory, request.manifest)
+        link  = directory.with_suffix(Store.incomplete)
 
-        held = [
-            folder
-            for folder in directory.parent.glob(f"{directory.name}.*")
-            if folder.is_dir(follow_symlinks=False) and Store.manifest(folder).is_file()
-        ]
-
-        if not directory.exists(follow_symlinks=False) and len(held) == 1:
-            directory.symlink_to(held[0].name)
+        if (
+            not directory.exists(follow_symlinks=False)
+            and link.is_symlink()
+            and link.is_dir()
+        ):
+            link.replace(directory)
 
         if directory.is_dir(follow_symlinks=False):
             written = Store.manifest(directory)
-            moved   = directory.rename(
-                Store.generation(
-                    directory,
-                    written.read_text(encoding="utf-8") if written.is_file() else ""
-                )
+            moved   = Store.generation(
+                directory,
+                written.read_text(encoding="utf-8") if written.is_file() else ""
             )
-            directory.symlink_to(moved.name)
+            link.unlink(missing_ok=True)
+            link.symlink_to(moved.name)
+            directory.rename(moved)
+            link.replace(directory)
 
         Store.prepare(built, request)
 
         yield built
 
         if directory.resolve() != built.resolve():
-            link = directory.with_suffix(Store.incomplete)
             link.unlink(missing_ok=True)
             link.symlink_to(built.name)
             link.replace(directory)
