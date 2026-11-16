@@ -48,7 +48,7 @@ const PARTS = tv({
 
     chip: [
       'mx-1 inline-flex rounded-pill bg-sunken px-6 font-numerals text-11.52/1.3 font-500 text-ink uppercase',
-      'tabular-nums inset-ring tinged-deep/55'
+      'tabular-nums inset-ring-1 tinged-deep/55'
     ],
 
     doi: [
