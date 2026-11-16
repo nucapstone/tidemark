@@ -25,6 +25,7 @@ from netrc           import NetrcParseError
 from operator        import call
 from polars          import DataFrame, Float64, List, String, col, concat, datetime_ranges, read_csv
 from pydantic        import AliasPath, AwareDatetime, BeforeValidator, Field, field_validator
+from re              import search
 from requests        import HTTPError, RequestException, Response, Session
 from tenacity        import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 from turbohtml       import parse
@@ -89,6 +90,35 @@ class CoopsBenchmark(Retrieved):
         by its stamping, or by its designation where it carries none.
         """
         return self.stamping or self.designation
+
+
+class CoopsConstituent(Retrieved):
+    """
+    One harmonic constituent the CO-OPS metadata API publishes for a NOAA
+    station.
+    """
+
+    amplitude: float
+    """
+    The constituent's amplitude, in the unit the request sets.
+    """
+
+    name: str
+    """
+    The constituent's standard name, such as `M2`.
+    """
+
+    comments: str = ""
+    """
+    How NOAA computed the constant, such as `Vector Average of 5 years
+    (2015-2019).`, empty where the listing names nothing.
+    """
+
+    phase: float = Field(validation_alias="phase_GMT")
+    """
+    The constituent's Greenwich phase lag in degrees, which the listing
+    spells `phase_GMT`.
+    """
 
 
 class CoopsEntry(Retrieved):
@@ -1227,6 +1257,58 @@ class UsgsTimeSeries(UsgsFetched):
             skipGeometry           = "true",
             statistic_id           = "00011"
         )
+
+
+class CoopsHarmonics(CoopsRecord):
+    """
+    The harmonic constituents the CO-OPS metadata API publishes for one NOAA
+    station, from the analysis NOAA's comment on each one names, such as a
+    vector average of five yearly analyses.
+    """
+
+    units: Literal["meters"]
+    """
+    The unit every amplitude is given in, which the request sets to meters.
+    """
+
+    constituents: list[CoopsConstituent] = Field(
+        validation_alias = "HarmonicConstituents"
+    )
+    """
+    Every constituent the listing names, which it spells
+    `HarmonicConstituents`.
+    """
+
+    @property
+    def years(self) -> list[int]:
+        """
+        Reads the calendar years NOAA's analysis spans from the first range
+        of years, such as `2015-2019`, that the comment on M2 names.
+
+        Returns:
+            Each year of that range, both ends included, or an empty list
+            where the comment names none.
+        """
+        comment = next(
+            (each.comments for each in self.constituents if each.name == "M2"),
+            ""
+        )
+
+        if found := search(r"(\d{4})\s*-\s*(\d{4})", comment):
+            return list(range(int(found[1]), int(found[2]) + 1))
+
+        return []
+
+    @classmethod
+    def from_station(cls, identifier: str) -> Self:
+        """
+        Asks CO-OPS for the harmonic constituents of the station
+        `identifier` names, with every amplitude in meters.
+
+        Returns:
+            The record holding the station's constituents.
+        """
+        return cls.fetched(f"/stations/{identifier}/harcon.json", units="metric")
 
 
 class CoopsRoster(CoopsRecord):

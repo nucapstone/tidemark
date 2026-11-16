@@ -1623,6 +1623,7 @@ dependencies = [
     { name = "tenacity" },
     { name = "turbohtml" },
     { name = "urllib3" },
+    { name = "utide" },
     { name = "xarray" },
 ]
 
@@ -1680,6 +1681,7 @@ requires-dist = [
     { name = "tenacity" },
     { name = "turbohtml" },
     { name = "urllib3" },
+    { name = "utide" },
     { name = "xarray" },
 ]
 
@@ -1893,6 +1895,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
+]
+
+[[package]]
+name = "utide"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0c/4c/9ae7928fa16818363e1f25d720c1699a2310c6d0dc2862e653e86d238969/utide-0.4.0.tar.gz", hash = "sha256:5293fc10d52b37ff8092a2b99c20dbdd84b6a3e30dc8c013e28610491882ce55", size = 74946, upload-time = "2026-09-03T12:39:44.064Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/22/8e/59d4a03b5f647a00604d08e68c6d89ac7551228cc23fa7a80ee5adfedc15/utide-0.4.0-py3-none-any.whl", hash = "sha256:537949945f4ea54a0409f1de19b8af55d5105c2bbdb08b0d879f6dcdb82b1517", size = 75232, upload-time = "2026-09-03T12:39:42.365Z" },
 ]
 
 [[package]]
