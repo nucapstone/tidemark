@@ -42,7 +42,7 @@ describe('a stack', () => {
   test('holds no layer inert and sets out every layer where the page runs no script', async () => {
     const written = await renderToString(h(Stack, { shown: 'literata' }, () =>
       ['literata', 'young-serif'].map(face => h('p', { key: face }, face))))
-    expect([written.includes('inert'), written.match(/noscript:visible noscript:row-start-auto/gu)?.length])
+    expect([written.includes('inert'), written.match(/noscript:visible noscript:row-start-auto noscript:opacity-100/gu)?.length])
       .toStrictEqual([false, 2])
   })
 })

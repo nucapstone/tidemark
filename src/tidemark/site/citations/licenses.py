@@ -11,7 +11,7 @@ entry in the Credits widget, the README's list of licenses, and the site's
 
 from collections.abc import Collection, Iterable, Mapping
 from pathlib         import Path, PurePosixPath
-from pydantic        import BaseModel, model_validator
+from pydantic        import BaseModel, Field, model_validator
 from tomllib         import loads
 from typing          import ClassVar, Literal, Self, get_args
 
@@ -134,10 +134,15 @@ class Seal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The term of the license requiring the credit.
     """
 
+    doi: str | None = Field(default=None, pattern=r"^10\.[0-9]{4,9}/\S+$")
+    """
+    The DOI of the data, where the entry's DOI names an article about them.
+    """
+
     publisher: str | None = None
     """
-    Who published the data, as the DOI's registry records it, where the
-    entry names no publisher of its own.
+    Who published the data, as DataCite records it for the data's DOI,
+    where the entry names no publisher of its own.
     """
 
     rim: str | None = None
@@ -333,8 +338,9 @@ class DataSource(Covering):
         """
         Writes the source's badge under `key`, its rim reading the producers
         and year of `entry` over the license, and its record linking the
-        data's title to its DOI or address and the license to `address` or
-        the terms, beside the term requiring the credit and what changed.
+        data's title to the seal's DOI, the entry's, or its address, and
+        the license to `address` or the terms, beside the term requiring the
+        credit and what changed.
 
         Raises:
             ValueError: Where the source takes no seal.
@@ -342,13 +348,15 @@ class DataSource(Covering):
         if self.seal is None:
             raise ValueError(f"{self.name} takes no seal")
 
+        doi = self.seal.doi or entry.doi
+
         return {
             "changed"   : self.seal.changed,
             "creators"  : Check.serial(entry.names),
-            "doi"       : entry.doi,
+            "doi"       : doi,
             "key"       : key,
             "license"   : self.seal.license,
-            "link"      : f"https://doi.org/{entry.doi}" if entry.doi else entry.url,
+            "link"      : f"https://doi.org/{doi}" if doi else entry.url,
             "over"      : entry.authors,
             "publisher" : self.seal.publisher or entry.publisher or entry.authors,
             "short"     : self.short,

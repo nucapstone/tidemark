@@ -339,6 +339,7 @@ terms          = "https://www.aviso.altimetry.fr/fileadmin/documents/data/Licens
 changed = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part."
 license = "AVISO License"
 term    = "§3.1 Attribution"
+version = "Issue 20"
 
 [sources.ngs2026]
 assets         = ["catalog.tar.zst", "site.tar"]
@@ -516,7 +517,8 @@ terms          = "https://www.gmrt.org/about/terms_of_use.php"
 
 [sources.ryan2009.seal]
 changed   = "Tidemark modified them, tracing closed steps of depth and height from the grid as lines."
+doi       = "10.1594/IEDA/100001"
 license   = "CC BY"
-publisher = "American Geophysical Union (AGU)"
+publisher = "Integrated Earth Data Applications (IEDA)"
 term      = "§3(a) Attribution"
 version   = "4.0"

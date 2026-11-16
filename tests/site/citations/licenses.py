@@ -359,6 +359,24 @@ def test_a_license_over_font_families_closes_on_each_package_it_holds(tmp_path: 
     ]
 
 
+def test_a_seal_naming_its_doi_as_an_address_is_refused(tmp_path: Path):
+    """
+    Asserts that a seal whose DOI is written as a `doi.org` address rather
+    than as the DOI alone fails the declaration's validation.
+    """
+    (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
+    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).write_text(
+        TEXT.replace(
+            'rim     = "AVISO"',
+            'doi     = "https://doi.org/10.1594/IEDA/100001"\nrim     = "AVISO"'
+        )
+    )
+
+    with raises(ValidationError, match="seal.doi"):
+        Licensing.read(tmp_path)
+
+
 def test_a_seal_quoting_a_change_its_notice_never_states_is_refused(tmp_path: Path):
     """
     Asserts that a seal whose change neither the acknowledgment nor the
@@ -375,6 +393,23 @@ def test_a_seal_quoting_a_change_its_notice_never_states_is_refused(tmp_path: Pa
         match = "AVISO's seal quotes a change its notice never states"
     ):
         Licensing.read(tmp_path)
+
+
+def test_a_seal_reads_its_license_s_name_where_it_names_no_shorter_rim(
+    declared: Licensing
+):
+    """
+    Asserts that a seal's foot reads its license's name beside its version
+    where it declares no shorter rim, and its rim alone where it does.
+    """
+    seal = declared.sources["aviso2024"].seal
+    assert seal is not None
+    assert [
+        seal.under,
+        seal.model_copy(update={"rim": None, "version": None}).under
+    ] == [
+        "AVISO 1.0", "AVISO License"
+    ]
 
 
 @mark.parametrize(
@@ -417,23 +452,6 @@ def test_a_source_s_notice_keeps_each_paragraph_its_terms_ask(
     assert declared.sources[source].notice("The citation.") == expected
 
 
-def test_a_seal_reads_its_license_s_name_where_it_names_no_shorter_rim(
-    declared: Licensing
-):
-    """
-    Asserts that a seal's foot reads its license's name beside its version
-    where it declares no shorter rim, and its rim alone where it does.
-    """
-    seal = declared.sources["aviso2024"].seal
-    assert seal is not None
-    assert [
-        seal.under,
-        seal.model_copy(update={"rim": None, "version": None}).under
-    ] == [
-        "AVISO 1.0", "AVISO License"
-    ]
-
-
 def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Path):
     """
     Asserts that a source naming no entry of the declaration as its license
@@ -446,6 +464,22 @@ def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Pa
 
     with raises(ValidationError, match="aviso2024 names NOPE, which no license holds"):
         Licensing.read(tmp_path)
+
+
+def test_a_source_without_a_seal_writes_no_badge(
+    declared   : Licensing,
+    references : Bibliography
+):
+    """
+    Asserts that asking a source no seal is declared for to write its badge
+    raises, naming the source.
+    """
+    with raises(ValueError, match="USGS takes no seal"):
+        declared.sources["usgs1994"].sealed(
+            None,
+            references.datasets["usgs1994"],
+            "usgs1994"
+        )
 
 
 @mark.parametrize(
@@ -467,20 +501,13 @@ def test_each_source_s_acknowledgment_stands_in_the_data_page_s_credits(
     assert shipped.sources[key].acknowledgment in shipped.credits
 
 
-def test_a_source_without_a_seal_writes_no_badge(
-    declared   : Licensing,
-    references : Bibliography
-):
+def test_an_asset_holding_a_source_with_no_terms_is_refused(declared: Licensing):
     """
-    Asserts that asking a source no seal is declared for to write its badge
-    raises, naming the source.
+    Asserts that `refused` names a source with no terms under an asset, and
+    none under an asset holding established sources alone.
     """
-    with raises(ValueError, match="USGS takes no seal"):
-        declared.sources["usgs1994"].sealed(
-            None,
-            references.datasets["usgs1994"],
-            "usgs1994"
-        )
+    assert declared.refused("site.tar") == ["Unknown"]
+    assert declared.refused("a.tar") == []
 
 
 @mark.parametrize("pack", [*Pack])
@@ -490,15 +517,6 @@ def test_each_tar_falls_under_a_source(pack: Pack, shipped: Licensing):
     `tidemark pack` refuses a tar for lacking.
     """
     assert shipped.holding(pack.asset)
-
-
-def test_an_asset_holding_a_source_with_no_terms_is_refused(declared: Licensing):
-    """
-    Asserts that `refused` names a source with no terms under an asset, and
-    none under an asset holding established sources alone.
-    """
-    assert declared.refused("site.tar") == ["Unknown"]
-    assert declared.refused("a.tar") == []
 
 
 def test_each_page_reading_the_coastline_links_the_command_making_it(
@@ -520,6 +538,24 @@ def test_each_page_reading_the_coastline_links_the_command_making_it(
     assert offer in (
         pytestconfig.rootpath / "docs/pages/reproduce/sandbox/index.md"
     ).read_text()
+
+
+def test_gmrt_s_seal_links_the_grid_s_doi_while_its_entry_keeps_the_article_s(
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that GMRT's seal links its record to the grid's DOI beside the
+    publisher DataCite records for it, while the entry its citation reads
+    keeps the DOI of the article describing the grid.
+    """
+    entry  = references.datasets["ryan2009"]
+    record = shipped.sources["ryan2009"].sealed(None, entry, "ryan2009")
+
+    assert [record["doi"], record["link"], record["publisher"], entry.doi] == [
+        "10.1594/IEDA/100001", "https://doi.org/10.1594/IEDA/100001",
+        "Integrated Earth Data Applications (IEDA)", "10.1029/2008GC002332"
+    ]
 
 
 def test_the_attribution_names_each_license_above_the_sources_by_what_each_provides(

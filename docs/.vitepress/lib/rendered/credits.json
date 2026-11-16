@@ -18,8 +18,8 @@
             "terms"     :
                 "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf",
             "title"     : "SWOT Level-3 SSH Unsmoothed",
-            "under"     : "AVISO License",
-            "version"   : null,
+            "under"     : "AVISO License Issue 20",
+            "version"   : "Issue 20",
             "year"      : "2024"
         },
         {
@@ -45,12 +45,12 @@
                 "Tidemark modified them, tracing closed steps of depth and height from the grid as lines.",
             "creators"  :
                 "Ryan, Carbotte, Coplan, O'Hara, Melkonian, Arko, Weissel, Ferrini, Goodwillie, Nitsche, Bonczkowski, and Zemsky",
-            "doi"       : "10.1029/2008GC002332",
+            "doi"       : "10.1594/IEDA/100001",
             "key"       : "ryan2009",
             "license"   : "CC BY",
-            "link"      : "https://doi.org/10.1029/2008GC002332",
+            "link"      : "https://doi.org/10.1594/IEDA/100001",
             "over"      : "Ryan et al.",
-            "publisher" : "American Geophysical Union (AGU)",
+            "publisher" : "Integrated Earth Data Applications (IEDA)",
             "short"     : "GMRT",
             "term"      : "§3(a) Attribution",
             "terms"     : "https://creativecommons.org/licenses/by/4.0/",

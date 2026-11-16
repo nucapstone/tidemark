@@ -60,6 +60,15 @@ describe('the strip', () => {
     ]))
   })
 
+  test('stands two abreast where the strip runs narrow, each seal widening, and fills the core of the seal pressed', () => {
+    const widget = placed()
+    expect([
+      widget.get('[role="group"]').classes('@max-520:grid-cols-2'),
+      widget.get('button svg').classes('@max-520:size-132'),
+      widget.get('button svg circle:nth-of-type(3)').classes('group-aria-pressed/seal:fill-deep')
+    ]).toStrictEqual([true, true, true])
+  })
+
   test('writes no coordinate past the places a drawing rounds to', () => {
     expect(overfineOn(placed())).toStrictEqual([])
   })
@@ -75,6 +84,8 @@ describe('the record', () => {
       .toStrictEqual(['true', source.short, ...expected(source)])
     expect([shown.querySelectorAll('dt')[4]!.textContent, shown.querySelectorAll('dd')[4]!.innerHTML])
       .toStrictEqual(['Changed', source.changed])
+    expect([...shown.querySelectorAll('.rounded-pill')].map(chip => chip.textContent))
+      .toStrictEqual([source.year, source.version].filter(Boolean))
   })
 
   test('opens the record of the seal the address’s hash names, as a caption links to it', async () => {
