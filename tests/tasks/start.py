@@ -15,10 +15,11 @@ from common.tasks import Placer
 from fcntl        import ioctl
 from os           import close, openpty, read
 from pathlib      import Path
+from pydantic     import BaseModel
 from pytest       import fixture, mark, param
 from re           import search, sub
 from shutil       import which
-from subprocess   import CompletedProcess, DEVNULL, Popen, run
+from subprocess   import DEVNULL, Popen, run
 from termios      import ECHO, ICANON, TIOCSCTTY, tcgetattr
 from tomllib      import loads
 from typing       import Protocol
@@ -29,13 +30,16 @@ The indent that each ledger, Ready, and Next row after a block's first opens on.
 """
 
 
-class Started(CompletedProcess[str]):
+class Started(BaseModel, extra="forbid", frozen=True):
     """
     A finished run of the script, holding the local modes of the terminal it
     ran on as the run left them, or zero where it ran on none.
     """
 
-    modes = 0
+    returncode : int
+    stderr     : str
+    stdout     : str
+    modes      : int = 0
 
 
 class Starting(Protocol):
@@ -125,7 +129,11 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
                 stdin             = DEVNULL
             )
 
-            return Started(command, ran.returncode, ran.stdout, ran.stderr)
+            return Started(
+                returncode = ran.returncode,
+                stderr     = ran.stderr,
+                stdout     = ran.stdout
+            )
 
         lead, follower = openpty()
 
@@ -147,8 +155,12 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
             except OSError:
                 pass
 
-        finished       = Started(command, ran.returncode, printed.decode("utf-8"), "")
-        finished.modes = tcgetattr(lead)[3]
+        finished = Started(
+            modes      = tcgetattr(lead)[3],
+            returncode = ran.returncode,
+            stderr     = "",
+            stdout     = printed.decode("utf-8")
+        )
         close(lead)
 
         return finished
@@ -554,8 +566,10 @@ def test_a_port_the_replay_finds_taken_stands_in_place_of_ready(
         [f"Port 4173 is taken by {holder}, so stop it and run the replay again"]
         if shown else []
     )
-    assert lines[lines.index(f"  FAILED      {rows[0]}") + 1 :][: len(rows) - 1] == [
-        f"{INDENT}{row}" for row in rows[1:]
+    assert lines[lines.index(f"  FAILED      {rows[0]}") :][: len(rows) + 1] == [
+        f"  FAILED      {rows[0]}",
+        *(f"{INDENT}{row}" for row in rows[1:]),
+        "  NEXT        Serve the release's site beside its rebuild with:"
     ]
     assert "READY" not in ran.stdout
 
@@ -624,6 +638,7 @@ def test_a_run_off_a_terminal_prints_its_ledger_strip_and_close_as_plain_text(
             took   = "26s",
             word   = "PASSED"
         ),
+        "Replay of 1.3.0 passed every check",
         ledger(
             detail = "the release and its rebuild",
             name   = "Replay 1.3.0",

@@ -41,7 +41,7 @@ case ${0##*/} in
         [ "$3" != replay ] || {
           if [ -n "${FAILING-}" ]; then
             echo "Replay of $5 failed: $FAILING"
-          elif [ -n "${HOLDER-}" ]; then
+          else
             echo "Replay of $5 passed every check"
           fi
           for port in 4173 4174; do
