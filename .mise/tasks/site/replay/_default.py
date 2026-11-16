@@ -1,4 +1,5 @@
 #!/usr/bin/env -S uv run --exact --locked
+# MISE alias       = "replay"
 # MISE description = "Replay a release's data and site, or the working tree's"
 """
 Replays the release a tag names, as the `site:replay` task, through
@@ -6,14 +7,16 @@ Replays the release a tag names, as the `site:replay` task, through
 under `.cache/replay/`, or the working tree's changes in a clone over
 the local store where no tag is given. It prepares the clone, runs the
 steps `site:replay:seed`, `site:replay:check`, `site:replay:build`, and
-`site:replay:compare`, each skipped where its outputs are current, then
-serves the rebuild beside the release's site, where a release carries one.
+`site:replay:compare`, each skipped where its outputs are current, prints
+whether every check passed, then serves the rebuild beside the release's
+site, where a release carries one, unless `--no-serve` is given.
 """
 
 from cyclopts   import App, Parameter
 from os         import environ
 from subprocess import run
 from sys        import exit
+from typing     import Annotated
 
 from tidemark.tooling.repo.replays import Replay
 
@@ -25,16 +28,26 @@ app = App(
 
 
 @app.default
-def replay(tag: str | None = None) -> int:
+def replay(
+    tag   : Annotated[str | None, Parameter(
+        help = "The release to replay, by its tag."
+    )] = None,
+    *,
+    serve : Annotated[
+        bool,
+        Parameter(
+            help = "Serve the rebuild once the verdict prints, until it is stopped.",
+            negative = "--no-serve"
+        )
+    ] = True
+) -> int:
     """
     Replays the release `tag` names, or the working tree's changes where it
-    names none, and serves the rebuild beside the release's site, where a
-    release carries one.
+    names none, prints whether every check passed, naming each that failed,
+    and then serves the rebuild beside the release's site, where a release
+    carries one, unless `--no-serve` is given.
 
-    Exits 1 where a step fails.
-
-    Args:
-        tag: The release to replay, by its tag.
+    Exits 1 where a step fails or a check failed.
     """
     replayed = Replay(tag=tag)
     replayed.prepare()
@@ -47,8 +60,17 @@ def replay(tag: str | None = None) -> int:
         if run(["mise", "run", f"site:replay:{step}"], env=stepping).returncode:
             return 1
 
-    replayed.serve()
-    return 0
+    named  = tag or "the working tree"
+    failed = replayed.failed
+    print(
+        f"Replay of {named} failed: {', '.join(failed)}" if failed
+        else f"Replay of {named} passed every check",
+        flush = True
+    )
+    if serve:
+        replayed.serve()
+
+    return int(bool(failed))
 
 
 if __name__ == "__main__":

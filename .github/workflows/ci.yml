@@ -94,10 +94,36 @@ jobs:
         working-directory : ..
         run               : mise trust tidemark && mise -C tidemark install && cd tidemark && tidemark
 
+  start:
+    name            : 🦞 Start · ${{ matrix.image }}
+    container       : ${{ matrix.image }}
+    runs-on         : *runner
+    timeout-minutes : 30
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        image: [debian:12, ubuntu:22.04, ubuntu:24.04]
+
+    steps:
+      - name : Install the prerequisites the setup script checks for
+        run  : apt-get update && apt-get install --yes build-essential ca-certificates curl git
+
+      - *checkout
+
+      - name : Run the checkout's setup script on the checkout, then its tests
+        env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}" }
+        run  : |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"
+          sh docs/public/start
+          "$HOME/.local/bin/mise" -C "$HOME/tidemark" test
+
   gate:
     name            : ⚓ All Clear
     if              : always()
-    needs           : [check, clone]
+    needs           : [check, clone, start]
     runs-on         : *runner
     timeout-minutes : *timeout
 

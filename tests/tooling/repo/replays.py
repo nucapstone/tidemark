@@ -307,6 +307,36 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
     }
 
 
+@mark.parametrize(
+    "failing",
+    [
+        param((), id="every check passing"),
+        param(("render", "schedule"), id="two failing")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
+    failing: tuple[str, ...]
+):
+    """
+    Asserts that a replay reads each check `checks.json` records as failing,
+    in the order the checks run, and none where every check passed.
+    """
+    replay = Replay(tag="1.1.0")
+    replay.directory.mkdir(parents=True)
+    replay.results.write_text(
+        dumps(
+            {
+                name: {"command": "", "passed": name not in failing, "lines": []}
+                for name in reversed(Replay.checks)
+            }
+        ),
+        encoding = "utf-8"
+    )
+
+    assert replay.failed == list(failing)
+
+
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],

@@ -1,0 +1,41 @@
+printf '%s\n' "${0##*/} $*" >> "$CALLS"
+case ${0##*/} in
+  curl)
+    echo "mkdir -p \"\$HOME/.local/bin\" && cp '${0%/*}/git' \"\$HOME/.local/bin/mise\""
+    ;;
+  dpkg-query)
+    [ "${LACKING-}" = build-essential ] && echo not-installed || echo installed
+    ;;
+  gh)
+    case "$1 $2" in
+      'api user') echo octocat ;;
+      'auth setup-git')
+        case $GH_AT in
+          *[' $\']*) echo "!'$GH_AT' auth git-credential" > "$HOME/.helper" ;;
+          *) echo "!$GH_AT auth git-credential" > "$HOME/.helper" ;;
+        esac
+        ;;
+      'auth status') exit "${STATUS:-0}" ;;
+      'release view') echo 1.3.0 ;;
+      'repo view') exit "${READABLE:-0}" ;;
+    esac
+    ;;
+  git)
+    case $1 in
+      -C) cat "$2/.git/origin" ;;
+      clone) mkdir -p "$3/.git" && echo "$2" > "$3/.git/origin" ;;
+      config) cat "$HOME/.helper" 2> /dev/null ;;
+    esac
+    ;;
+  mise)
+    case $1 in
+      -C)
+        [ "$3" != test ] || exit "${TESTS:-0}"
+        [ "$3" != replay ] || exit "${REPLAYS:-0}"
+        ;;
+      x) shift 3; [ "$1" = gh ] || { echo "$GH_AT"; exit; }; shift; exec gh "$@" ;;
+    esac
+    ;;
+  uname) echo "${UNAME:-Linux}" ;;
+  xcode-select) [ "${LACKING-}" != xcode ] ;;
+esac

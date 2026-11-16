@@ -1,0 +1,225 @@
+#!/bin/sh
+set -eu
+
+dest=$HOME/tidemark
+gh_version=2.103.3
+repo=nucapstone/tidemark
+
+ahead() {
+  say ''
+  [ -z "$fresh" ] || say 'Open a new terminal first, so the shell activates mise.' ''
+  say "$@"
+}
+
+checked() {
+  missing=
+  packages=
+  system=$(uname -s)
+  case $system in
+    Darwin)
+      xcode-select -p > /dev/null 2>&1 ||
+        lacking 'the Xcode Command Line Tools, which xcode-select --install installs'
+      ;;
+    Linux)
+      if command -v dpkg-query > /dev/null 2>&1; then
+        state=$(dpkg-query -W -f='${db:Status-Status}' build-essential 2> /dev/null || true)
+        [ "$state" = installed ] || lacking build-essential build-essential
+      else
+        for tool in cc make; do
+          command -v "$tool" > /dev/null 2>&1 || lacking "$tool"
+        done
+      fi
+      for tool in git curl; do
+        command -v "$tool" > /dev/null 2>&1 || lacking "$tool" "$tool"
+      done
+      ;;
+    *)
+      fail 'this script runs on macOS and on Linux, Ubuntu under WSL 2 included'
+      ;;
+  esac
+  [ -z "$missing" ] && return
+  say "Missing:$missing" >&2
+  [ -z "$packages" ] || [ "$system" != Linux ] ||
+    say "On Ubuntu, install them with: sudo apt install -y$packages" >&2
+  fail 'install what is missing, then run this command again'
+}
+
+cloned() {
+  if [ -d "$dest/.git" ]; then
+    origin=$(git -C "$dest" remote get-url origin 2> /dev/null || true)
+    case $origin in
+      *github.com/"$repo" | *github.com/"$repo".git) say "Keeping the clone at $dest" ;;
+      *) fail "$dest holds another repository ($origin), so move it aside and run this command again" ;;
+    esac
+  elif [ -e "$dest" ]; then
+    fail "$dest exists but is not a clone of $repo, so move it aside and run this command again"
+  else
+    run git clone "https://github.com/$repo.git" "$dest"
+  fi
+}
+
+fail() {
+  printf 'tidemark: %s\n' "$*" >&2
+  exit 1
+}
+
+gh() {
+  "$mise" x "gh@$gh_version" -- gh "$@"
+}
+
+helped() {
+  helper=$("$mise" x "gh@$gh_version" -- sh -c 'command -v gh')
+  case $helper in
+    *[' $\']*) helper="!'$helper' auth git-credential" ;;
+    *) helper="!$helper auth git-credential" ;;
+  esac
+  key=credential.https://github.com.helper
+  show git config --get-all --global "$key"
+  git config --get-all --global "$key" 2> /dev/null |
+    grep -qxF "$helper" ||
+    run_gh auth setup-git --hostname github.com
+}
+
+lacking() {
+  missing="$missing
+  - $1"
+  packages="$packages${2:+ $2}"
+}
+
+logged() {
+  if probed auth status; then
+    say 'Logged in to GitHub'
+    return
+  fi
+  (: < /dev/tty) 2> /dev/null ||
+    fail 'logging in to GitHub needs a terminal, so run this command from one'
+  run_gh auth login --git-protocol https --web < /dev/tty ||
+    fail 'the GitHub login did not finish, so run this command again to retry it'
+}
+
+main() {
+  replay=
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --replay)
+        [ $# -ge 2 ] || { usage >&2; exit 2; }
+        replay=$2
+        shift 2
+        ;;
+      --replay=*)
+        replay=${1#--replay=}
+        shift
+        ;;
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+  done
+
+  checked
+  mised
+  cd "$HOME"
+  run_gh --version
+  logged
+  helped
+  readable
+  cloned
+  run "$mise" trust "$dest"
+  run "$mise" -C "$dest" install
+
+  if [ -n "$replay" ]; then
+    replayed
+    return
+  fi
+
+  show_gh release view --jq .tagName --json tagName --repo "$repo"
+  tag=$(gh release view --jq .tagName --json tagName --repo "$repo" 2> /dev/null ||
+    true)
+  say '' "Ready: $dest"
+  ahead 'Next:' '  cd ~/tidemark' '  mise test' "  mise replay ${tag:-TAG}"
+}
+
+mised() {
+  fresh=
+  installed=${MISE_INSTALL_PATH:-$HOME/.local/bin/mise}
+  mise=$(command -v mise || true)
+  [ -n "$mise" ] || [ ! -x "$installed" ] || mise=$installed
+  [ -z "$mise" ] || return 0
+  shell=${SHELL:-}
+  case ${shell##*/} in
+    bash | fish | zsh) installer=https://mise.run/${shell##*/} ;;
+    *) installer=https://mise.run ;;
+  esac
+  show curl -fsSL "$installer" '|' sh
+  curl -fsSL "$installer" | sh
+  mise=$installed
+  [ -x "$mise" ] || fail "the mise installer at $installer did not install mise"
+  fresh=1
+}
+
+probed() {
+  show_gh "$@"
+  gh "$@" > /dev/null 2>&1
+}
+
+readable() {
+  probed repo view --json name "$repo" && return
+  account=$(gh api user --jq .login 2> /dev/null || true)
+  fail "the GitHub account ${account:-you logged in with} cannot read $repo." \
+    'Ask the project for access, or log in to another account with:' \
+    "mise x gh@$gh_version -- gh auth login --git-protocol https --web"
+}
+
+replayed() {
+  run "$mise" -C "$dest" test ||
+    fail "the tests failed, so the replay of $replay did not run"
+  status=0
+  run "$mise" -C "$dest" replay --no-serve "$replay" || status=$?
+  ahead "Serve the release's site beside its rebuild with: mise -C ~/tidemark replay $replay"
+  if [ "$status" -ne 0 ]; then
+    say "Replay of $replay failed" >&2
+    exit 1
+  fi
+  say "Replay of $replay passed"
+}
+
+run() {
+  show "$@"
+  "$@"
+}
+
+run_gh() {
+  show_gh "$@"
+  gh "$@"
+}
+
+say() {
+  printf '%s\n' "$@"
+}
+
+show() {
+  printf '+'
+  for word in "$@"; do
+    case $word in
+      '' | *[!A-Za-z0-9_./:@=+-]*) printf " '%s'" "$word" ;;
+      *) printf ' %s' "$word" ;;
+    esac
+  done
+  printf '\n'
+}
+
+show_gh() {
+  show mise x "gh@$gh_version" -- gh "$@"
+}
+
+usage() {
+  say 'usage: curl -fsSL https://tidemark.fyi/start | sh' \
+    '       curl -fsSL https://tidemark.fyi/start | sh -s -- --replay TAG'
+}
+
+main "$@"

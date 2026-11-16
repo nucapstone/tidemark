@@ -141,7 +141,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, the built sheet and every style a page sets for a length, a time, an opacity, a curve, a color, a scale, or a stacking order no declared value supplies, every opacity a page writes flat, and every coordinate written past the places a drawing rounds to* |
 | `mise reel` | `site:reel` | *Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it* |
-| `mise run site:replay` | `site:replay` | *Replay a release's data and site, or the working tree's* |
+| `mise replay` | `site:replay` | *Replay a release's data and site, or the working tree's* |
 | `mise run site:replay:build` | `site:replay:build` | *Build a replay's site inside its clone* |
 | `mise run site:replay:check` | `site:replay:check` | *Run a replay's checks inside its clone* |
 | `mise run site:replay:compare` | `site:replay:compare` | *Compare a replay's rebuild with its release's site file by file* |

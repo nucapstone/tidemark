@@ -262,6 +262,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return Store.cache("replay") / (self.tag or "working")
 
     @property
+    def failed(self) -> list[Checked]:
+        """
+        Reads each check `checks.json` records as failing, in the order
+        `checks` runs them.
+        """
+        checked = loads(self.results.read_text(encoding="utf-8"))
+
+        return [name for name in self.checks if not checked[name]["passed"]]
+
+    @property
     def found(self) -> Path:
         """
         Locates `replay.json` beside the rebuild, which the sandbox reads.
