@@ -311,6 +311,22 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return self.directory / "checks.json"
 
+    @property
+    def sites(self) -> dict[int, Path]:
+        """
+        Pairs each port of `ports` with the site `serve` serves there, the
+        release's site and then the rebuild, leaving out each not on disk.
+        """
+        return {
+            port: site
+            for site, port in zip(
+                (self.released, self.rebuilt),
+                self.ports,
+                strict = True
+            )
+            if site.is_dir()
+        }
+
     def check(self) -> dict[Checked, Check]:
         """
         Runs each of `checks` inside the clone, one after another whatever
@@ -506,24 +522,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             The address of each site served, the release's first, or none
             where a port is taken.
         """
-        sites = {
-            port: site
-            for site, port in zip(
-                (self.released, self.rebuilt),
-                self.ports,
-                strict = True
-            )
-            if site.is_dir()
-        }
+        sites = self.sites
 
-        if held := {port: holder for port in sites if (holder := self.holding(port))}:
-            for port, holder in held.items():
-                print(
-                    f"Port {port} is taken by {holder}, so stop it and run the replay "
-                    "again",
-                    flush = True
-                )
-
+        if not self.vacant():
             return []
 
         addresses = [f"http://{self.host}:{port}/" for port in sites]
@@ -580,3 +581,22 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         for part in (self.clone.path / "data" / "swot").rglob("SWOT_L2_*.nc"):
             if Parts.started(part) > last:
                 part.unlink()
+
+    def vacant(self) -> bool:
+        """
+        Prints a line naming each port of `sites` another process holds and
+        the process holding it.
+
+        Returns:
+            Whether every port `serve` would serve on is free.
+        """
+        held = {port: holder for port in self.sites if (holder := self.holding(port))}
+
+        for port, holder in held.items():
+            print(
+                f"Port {port} is taken by {holder}, so stop it and run the replay "
+                "again",
+                flush = True
+            )
+
+        return not held

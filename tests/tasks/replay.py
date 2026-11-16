@@ -32,8 +32,9 @@ def asked(
     """
     Stands in for `Replay.prepare`, for `Replay.serve`, serving the
     addresses a case names through an indirect parameter, or `SERVED`, and
-    none where a port is taken, and for `Replay.failed`, which reads the
-    checks `failed` names as failing.
+    none where a port is taken, for `Replay.vacant`, finding every port free
+    where `serve` would serve on some, and for `Replay.failed`, which reads
+    the checks `failed` names as failing.
 
     Returns:
         What the stand-ins were asked to do, in order.
@@ -46,6 +47,13 @@ def asked(
         lambda replayed: asked.append("serve") or getattr(request, "param", SERVED)
     )
     monkeypatch.setattr(Replay, "failed", property(lambda replayed: failed))
+    monkeypatch.setattr(
+        Replay,
+        "vacant",
+        lambda replayed: asked.append("vacant") or bool(
+            getattr(request, "param", SERVED)
+        )
+    )
 
     return asked
 
@@ -236,16 +244,23 @@ def test_the_replay_answers_to_its_alias(pytestconfig: Config):
     assert parsed(listed)["name"] == "site:replay"
 
 
+@mark.parametrize(
+    "asked, status",
+    [param(SERVED, 0, id="ports free"), param([], 1, id="port taken")],
+    indirect = ["asked"]
+)
 def test_the_replay_stops_at_its_verdict_under_no_serve(
     asked  : list[str],
     fp     : FakeProcess,
-    replay : ModuleType
+    replay : ModuleType,
+    status : int
 ):
     """
-    Asserts that under `--no-serve` the task exits once it prints its
-    verdict, serving nothing.
+    Asserts that under `--no-serve` the task checks the ports it would serve
+    on once it prints its verdict and exits, serving nothing and exiting 1
+    where another process holds a port.
     """
     stepping(fp)
 
-    assert replay.app(["1.1.0", "--no-serve"], result_action="return_value") == 0
-    assert asked == ["prepare"]
+    assert replay.app(["1.1.0", "--no-serve"], result_action="return_value") == status
+    assert asked == ["prepare", "vacant"]

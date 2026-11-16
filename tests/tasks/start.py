@@ -16,7 +16,7 @@ from fcntl        import ioctl
 from os           import close, openpty, read
 from pathlib      import Path
 from pytest       import fixture, mark, param
-from re           import search
+from re           import search, sub
 from shutil       import which
 from subprocess   import CompletedProcess, DEVNULL, Popen, run
 from termios      import TIOCSCTTY
@@ -87,7 +87,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
     calls, tools = tmp_path / "calls", tmp_path / "tools"
     tools.mkdir()
 
-    for tool in ("cat", "cp", "grep", "mkdir", "mktemp", "rm", "sh", "sleep"):
+    for tool in ("cat", "cp", "grep", "mkdir", "mktemp", "rm", "sh", "sleep", "tee"):
         (tools / tool).symlink_to(which(tool))
 
     def start(
@@ -458,6 +458,38 @@ def test_a_login_without_a_terminal_names_the_terminal_it_needs(started: Startin
         "tidemark: logging in to GitHub needs a terminal, so run this command "
         "from one\n"
     )
+
+
+@mark.parametrize("terminal", [param(False, id="plain"), param(True, id="terminal")])
+def test_a_port_the_replay_finds_taken_stands_in_place_of_ready(
+    started  : Starting,
+    terminal : bool
+):
+    """
+    Asserts that where the replay prints that another process holds a port
+    it serves on, the script prints that line as it stands beside a FAILED
+    chip in place of the Ready block, a terminal holding back the replay's
+    own output, and exits 1 on the failed verdict, read with every escape
+    code dropped.
+    """
+    taken = "Port 4174 is taken by node (PID 4821), so stop it and run the replay again"
+    ran   = started(
+        "--replay",
+        "1.3.0",
+        HOLDER   = "node (PID 4821)",
+        REPLAYS  = "1",
+        TERM     = "xterm-256color",
+        terminal = terminal
+    )
+    lines = sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", ran.stdout + ran.stderr).splitlines()
+
+    assert ran.returncode == 1
+    assert lines[-1] == "Replay of 1.3.0 failed"
+    assert [line for line in lines if line.endswith(taken)] == [
+        *([] if terminal else [taken]),
+        f"  FAILED      {taken}"
+    ]
+    assert "READY" not in ran.stdout
 
 
 def test_a_run_ends_on_the_next_commands_naming_the_newest_release(started: Starting):

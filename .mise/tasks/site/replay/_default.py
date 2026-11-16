@@ -45,7 +45,8 @@ def replay(
     Replays the release `tag` names, or the working tree's changes where it
     names none, prints whether every check passed, naming each that failed,
     and then serves the rebuild beside the release's site, where a release
-    carries one, unless `--no-serve` is given.
+    carries one, or under `--no-serve` checks only that no other process
+    holds a port the replay serves on.
 
     Exits 1 where a step fails, a check failed, or another process holds a
     port the replay serves on.
@@ -68,7 +69,7 @@ def replay(
         else f"Replay of {named} passed every check",
         flush = True
     )
-    if serve and not replayed.serve():
+    if not (replayed.serve() if serve else replayed.vacant()):
         return 1
 
     return int(bool(failed))

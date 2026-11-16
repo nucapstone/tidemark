@@ -3,6 +3,7 @@ set -eu
 
 dest=$HOME/tidemark
 gh_version=2.103.3
+held='^Port [0-9]* is taken by .*, so stop it and run the replay again$'
 repo=nucapstone/tidemark
 
 addressed() {
@@ -61,7 +62,7 @@ chipped() {
 cleaned() {
   [ -z "$saved" ] || stty "$saved" < /dev/tty 2> /dev/null || true
   [ -z "$spinner" ] || kill "$spinner" 2> /dev/null || true
-  printf '%s[?25h' "$e"
+  [ -z "$fancy" ] || printf '%s[?25h' "$e"
   rm -f "$log"
 }
 
@@ -176,6 +177,17 @@ helped() {
   git config --get-all --global "$key" 2> /dev/null |
     grep -qxF "$helper" ||
     run_gh auth setup-git --hostname github.com
+}
+
+kept() {
+  if [ -n "$fancy" ]; then
+    quiet "$@"
+    return
+  fi
+  exec 4>&1
+  code=$({ { ran=0; "$@" 2>&1 || ran=$?; echo "$ran" >&3; } | tee "$log" >&4; } 3>&1)
+  exec 4>&-
+  return "$code"
 }
 
 labeled() {
@@ -356,10 +368,10 @@ painted() {
   fi
   span=$(((cols - steps) / steps))
   total=$((span * steps))
+  log=$(mktemp)
+  trap cleaned EXIT
+  trap 'exit 130' INT TERM
   if [ -n "$fancy" ]; then
-    log=$(mktemp)
-    trap cleaned EXIT
-    trap 'exit 130' INT TERM
     toned
     printf '%s[?25l' "$e"
   fi
@@ -432,7 +444,7 @@ quiet() {
   ticks=$((ticks + 1))
   if [ "$code" -ne 0 ]; then
     cleared
-    cat "$log" >&2
+    taken || cat "$log" >&2
   fi
   return "$code"
 }
@@ -455,8 +467,9 @@ replayed() {
     fail "the tests failed, so the replay of $replay did not run"
   ledgered PASSED 'Run the tests' 'mise test'
   opened 6
+  show "$mise" -C "$dest" replay --no-serve "$replay"
   status=0
-  run "$mise" -C "$dest" replay --no-serve "$replay" || status=$?
+  kept "$mise" -C "$dest" replay --no-serve "$replay" || status=$?
   word=PASSED
   [ "$status" -eq 0 ] || word=FAILED
   ledgered "$word" "Replay $replay" 'the release and its rebuild'
@@ -465,6 +478,12 @@ replayed() {
     readied 'Set up and replayed'
     addressed Release http://127.0.0.1:4173/
     addressed Rebuild http://127.0.0.1:4174/
+  elif taken; then
+    lead=" $(chipped FAILED "$chip")  "
+    grep "$held" "$log" | while IFS= read -r line; do
+      say "$lead$line"
+      lead=$indent
+    done
   fi
   ahead "Serve the release's site beside its rebuild with:" \
     "mise -C ~/tidemark replay $replay"
@@ -569,6 +588,10 @@ striped() {
   else
     labels=" $timed✓ $steps of $steps$z"
   fi
+}
+
+taken() {
+  grep -q "$held" "$log"
 }
 
 tilde() {

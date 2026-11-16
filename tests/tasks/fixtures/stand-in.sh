@@ -37,7 +37,11 @@ case ${0##*/} in
           [ "${TESTS:-0}" = 0 ] || echo 'FAILED tests/sources/gauges.py'
           exit "${TESTS:-0}"
         }
-        [ "$3" != replay ] || exit "${REPLAYS:-0}"
+        [ "$3" != replay ] || {
+          [ -z "${HOLDER-}" ] || printf '%s\n' "Replay of $5 passed every check" \
+            "Port 4174 is taken by $HOLDER, so stop it and run the replay again"
+          exit "${REPLAYS:-0}"
+        }
         ;;
       x) shift 3; [ "$1" = gh ] || { echo "$GH_AT"; exit; }; shift; exec gh "$@" ;;
     esac
