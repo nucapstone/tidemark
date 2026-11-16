@@ -16,18 +16,21 @@ from datetime          import UTC, datetime
 from errno             import EACCES, EADDRINUSE
 from io                import BytesIO
 from json              import dumps, loads
-from os                import strerror
+from os                import getpid, strerror
 from pathlib           import Path
 from polars            import DataFrame
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shlex             import join
+from socket            import create_server
 from subprocess        import run
 from tarfile           import ReadError, open as opened
+from tempfile          import TemporaryDirectory
 
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.origins     import Origins
+from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Compared, Replay
 
@@ -144,7 +147,7 @@ def test_a_bind_refused_for_another_reason_raises(monkeypatch: MonkeyPatch):
     def binding(*_: object):
         raise OSError(EACCES, strerror(EACCES))
 
-    monkeypatch.setattr("tidemark.tooling.repo.replays.create_server", binding)
+    monkeypatch.setattr(replays, "create_server", binding)
 
     with raises(OSError, match=strerror(EACCES)):
         Replay.holding(4173)
@@ -690,6 +693,12 @@ def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
         cut.write_bytes(tar.read_bytes()[: packed.getmembers()[1].offset_data + 2])
 
     releasing(fp, monkeypatch, cut, tar)
+    landed = []
+    monkeypatch.setattr(
+        replays,
+        "TemporaryDirectory",
+        lambda **kwargs: landed.append(kwargs["dir"]) or TemporaryDirectory(**kwargs)
+    )
 
     with raises(ReadError):
         replay.compare()
@@ -697,7 +706,12 @@ def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
     left     = sorted(path.name for path in replay.directory.iterdir())
     compared = replay.compare()
 
-    assert (left, compared.same, compared.differ) == (["checks.json", "repo"], 2, [])
+    assert (left, compared.same, compared.differ, landed) == (
+        ["checks.json", "repo"],
+        2,
+        [],
+        [replay.directory] * 2
+    )
 
 
 @mark.parametrize(
@@ -712,7 +726,7 @@ def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
             id = "shared"
         ),
         param("", True, "a process `lsof` cannot name", id="unlisted"),
-        param("", False, "a process `lsof` cannot name", id="no lsof")
+        param("", False, "a process that installing `lsof` would name", id="no lsof")
     ]
 )
 def test_a_port_taken_names_each_process_listening_on_it(
@@ -725,8 +739,8 @@ def test_a_port_taken_names_each_process_listening_on_it(
     """
     Asserts that a port a server can bind on 127.0.0.1 names no holder,
     whereas a taken one names each process `lsof` lists listening on it by
-    its command and PID, or a process `lsof` cannot name where it lists none
-    or is not installed.
+    its command and PID, a process `lsof` cannot name where it lists none,
+    or a process installing `lsof` would name where it is not installed.
     """
     def binding(*_: object) -> nullcontext[None]:
 
@@ -735,18 +749,43 @@ def test_a_port_taken_names_each_process_listening_on_it(
 
         return nullcontext()
 
-    monkeypatch.setattr("tidemark.tooling.repo.replays.create_server", binding)
+    monkeypatch.setattr(replays, "create_server", binding)
     monkeypatch.setattr(
-        "tidemark.tooling.repo.replays.which",
+        replays,
+        "which",
         lambda name: f"/usr/sbin/{name}" if found else None
     )
-    fp.register(
-        ["lsof", "-nP", "-iTCP:4173", "-sTCP:LISTEN", "-Fc"],
-        returncode = int(not listed),
-        stdout     = listed or ""
-    )
+
+    if found:
+        fp.register(
+            ["lsof", "-nP", "-iTCP:4173", "-sTCP:LISTEN", "-Fc"],
+            returncode = int(not listed),
+            stdout     = listed or ""
+        )
 
     assert Replay.holding(4173) == holder
+
+
+@mark.enable_socket
+def test_a_port_a_socket_listens_on_reads_as_taken_until_it_closes(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a port a socket listens on at 127.0.0.1 reads as taken by
+    the process `lsof` lists for it, and as free once that socket closes.
+    """
+    monkeypatch.setattr(replays, "which", lambda name: name)
+
+    with create_server((Replay.host, 0)) as listening:
+        port = listening.getsockname()[1]
+        fp.register(
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fc"],
+            stdout = f"p{getpid()}\ncpython\nf3\n"
+        )
+        held = Replay.holding(port)
+
+    assert (held, Replay.holding(port)) == (f"python (PID {getpid()})", None)
 
 
 @mark.parametrize(
@@ -915,7 +954,8 @@ def test_a_replay_serves_neither_site_where_a_port_is_taken(
     replay.released.mkdir(parents=True)
     replay.rebuilt.mkdir(parents=True)
     monkeypatch.setattr(
-        "tidemark.tooling.repo.replays.Popen",
+        replays,
+        "Popen",
         lambda argv, **kwargs: started.append(argv)
     )
     monkeypatch.setattr(Replay, "holding", staticmethod(held.get))

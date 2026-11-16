@@ -388,7 +388,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         it taken.
 
         Returns:
-            Each process by its command and PID, or `None` where the port is
+            Each process by its command and PID, a phrase naming `lsof` where
+            it names none or is not installed, or `None` where the port is
             free.
 
         Raises:
@@ -402,14 +403,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             if refused.errno != EADDRINUSE:
                 raise
 
-            listed = (
-                run(
-                    ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fc"],
-                    capture_output = True,
-                    encoding       = "utf-8"
-                ).stdout
-                if which("lsof") else ""
-            )
+            if not which("lsof"):
+                return "a process that installing `lsof` would name"
+
+            listed = run(
+                ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fc"],
+                capture_output = True,
+                encoding       = "utf-8"
+            ).stdout
 
         return " and ".join(
             f"{command} (PID {pid})"
