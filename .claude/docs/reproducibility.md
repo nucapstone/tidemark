@@ -175,7 +175,7 @@ The README carries the opening a reader needs and the places on the site to star
 2. **Where to Start**, three panes on one waterline for understanding, checking, and running the project, then one bullet per place to start, each a bold link to the page beside what it holds, ending on a link to `.github/CONTRIBUTING.md` for the workflow
 3. **Attribution**, citing every data source, the stakeholder, and the instructor
 
-The README carries no install step, since **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives the commands a reader pastes and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names each task. A link from the README into the site takes the deployed address (*`https://tidemark.fyi/reproduce/clone`*), because GitHub shows a relative link to a page's Markdown as that file's source rather than as the page. No row checks such a link, since `site:linkcheck` runs with no network, so renaming a page takes a search of the README for its old address.
+The README carries the one line running the setup script and no other install step, since **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives the commands a reader pastes and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names each task. A link from the README into the site takes the deployed address (*`https://tidemark.fyi/reproduce/clone`*), because GitHub shows a relative link to a page's Markdown as that file's source rather than as the page. No row checks such a link, since `site:linkcheck` runs with no network, so renaming a page takes a search of the README for its old address.
 
 ## Never in the Repository
 
@@ -193,7 +193,7 @@ A large file committed by accident is removed from history rather than merely de
 
 The `🪼 Clone` job of `🌊 CI` proves that the repository reproduces from nothing on every pull request `🌊 CI` runs on, and such a pull request is ready only once that job passes on its head commit. A pull request touching only the site's pages starts no `🌊 CI` run, since its path filter leaves those pages to `🌊 Site`, and no change to them alters whether the clone installs. The job keeps no tool or package cache, so every tool, every wheel, and `.venv` arrive the way they arrive on a reader's machine:
 
-1. It prints the runner's `/etc/os-release`, so each run records the system it proved the install on, and fails where a `mise` is already on the path, so a broken install never passes on a `mise` the runner carried
+1. It prints the runner's `/etc/os-release`, so each run records the system it proved the install on, and fails where a `mise` is already on the path or at `~/.local/bin/mise`, so a broken install never passes on a `mise` the runner carried
 2. It links the checkout at `~/tidemark`, where the setup script `docs/public/start` keeps a clone already in place, and runs the checkout's copy of that script under the workflow token in place of a login, which installs `mise` through its installer and then runs `mise trust` and `mise install` on the clone, as **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-setup-script)** sets out
 3. It runs `mise test` on the clone through the `mise` the script installed, in the same step, so the job fails where the script or the suite fails
 

@@ -63,7 +63,7 @@ cleaned() {
   [ -z "$saved" ] || stty "$saved" < /dev/tty 2> /dev/null || true
   [ -z "$spinner" ] || kill "$spinner" 2> /dev/null || true
   [ -z "$fancy" ] || printf '%s[?25h' "$e"
-  rm -f "$log"
+  rm -f "$log" "$log.spin"
 }
 
 cleared() {
@@ -434,11 +434,12 @@ quiet() {
     "$@"
     return
   fi
+  : > "$log.spin"
   spinning &
   spinner=$!
   code=0
   "$@" > "$log" 2>&1 || code=$?
-  kill "$spinner"
+  rm -f "$log.spin"
   wait "$spinner" || true
   spinner=
   ticks=$((ticks + 1))
@@ -535,9 +536,7 @@ shown() {
 }
 
 spinning() {
-  stop=
-  trap 'stop=1' TERM
-  while [ -z "$stop" ]; do
+  while [ -e "$log.spin" ]; do
     sleep 0.1
     ticks=$((ticks + 1))
     drawn

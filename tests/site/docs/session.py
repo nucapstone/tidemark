@@ -99,15 +99,21 @@ def test_mise_install_names_every_pinned_tool_in_its_order_beside_its_version(
 
 def test_the_clone_row_runs_the_setup_script_the_page_gives():
     """
-    Pins that the `🪼 Clone` job of `🌊 CI` runs the checkout's copy of
-    the setup script the page's block fetches from `/start`, which the site
-    serves from `docs/public/`.
+    Pins that the `🪼 Clone` job of `🌊 CI` stops where a `mise` is already
+    installed, links the checkout at `~/tidemark`, runs the checkout's copy
+    of the setup script the page's block fetches from `/start`, which the
+    site serves from `docs/public/`, and then runs `mise test` there.
     """
     page    = Path("docs/pages/reproduce/clone.md").read_text(encoding="utf-8")
     (step,) = Tree().jobs[Path(".github/workflows/ci.yml")]["clone"].steps[1:]
 
     assert "```bash\ncurl -fsSL https://tidemark.fyi/start | sh\n```" in page
-    assert "sh docs/public/start" in step["run"].splitlines()
+    assert {
+        "sh docs/public/start",
+        'PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" test',
+        'if command -v mise || [ -e "$HOME/.local/bin/mise" ]; then',
+        'ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"'
+    } <= set(step["run"].splitlines())
 
 
 @mark.parametrize(

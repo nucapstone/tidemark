@@ -88,7 +88,7 @@ jobs:
         env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}" }
         run  : |
           cat /etc/os-release
-          if command -v mise; then
+          if command -v mise || [ -e "$HOME/.local/bin/mise" ]; then
             echo "::error::mise is already installed, so the setup script would not install it"
             exit 1
           fi

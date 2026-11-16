@@ -16,7 +16,7 @@ from fcntl        import ioctl
 from os           import close, openpty, read
 from pathlib      import Path
 from pydantic     import BaseModel
-from pytest       import fixture, mark, param
+from pytest       import FixtureRequest, fixture, mark, param
 from re           import search, sub
 from shutil       import which
 from subprocess   import DEVNULL, Popen, run
@@ -71,8 +71,31 @@ def home(tmp_path: Path) -> Path:
     return home
 
 
+@fixture(
+    params = [
+        param("/bin/sh", id="sh"),
+        param(
+            "/bin/dash",
+            id    = "dash",
+            marks = mark.skipif(not which("/bin/dash"), reason="dash is not installed")
+        )
+    ]
+)
+def shell(request: FixtureRequest) -> str:
+    """
+    Names the shell each run reads the script with, the system `/bin/sh` and
+    dash, which is `/bin/sh` on Ubuntu.
+    """
+    return request.param
+
+
 @fixture
-def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
+def started(
+    home     : Path,
+    placed   : Placer,
+    shell    : str,
+    tmp_path : Path
+) -> Starting:
     """
     Puts the stand-in `fixtures/stand-in.sh` in place of every command
     the script runs, which records each call in the file `CALLS` names
@@ -81,7 +104,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
     configuration.
 
     Returns:
-        A function running the script under `/bin/sh` with no terminal and
+        A function running the script under `shell` with no terminal and
         no variable but the home directory, those a case poses, and a path
         holding the stand-ins and the system tools they and the script run,
         and emptying the record of calls before each run.
@@ -111,7 +134,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
         being the one `/dev/tty` opens.
         """
         calls.write_text("", encoding="utf-8")
-        command = ["/bin/sh", str(ROOT / "docs/public/start"), *argv]
+        command = [shell, str(ROOT / "docs/public/start"), *argv]
         env     = {
             "CALLS" : str(calls),
             "GH_AT" : str(home / "gh bin/gh"),
@@ -364,8 +387,8 @@ def test_a_missing_prerequisite_is_named_before_anything_runs(
     Asserts that a missing prerequisite stops the script, exiting 1 and
     naming what is missing and how to install it, before it runs `mise`.
     """
-    if "UNLINK" in posed:
-        Path(which(posed.pop("UNLINK"))).unlink()
+    if tool := posed.get("UNLINK"):
+        Path(which(tool)).unlink()
 
     ran = started(**posed)
 
