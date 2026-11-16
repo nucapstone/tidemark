@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
+import { nextTick }               from 'vue'
 
 import * as faces                                      from '../../../../../lib/shared/identity/faces.ts'
 import { Faces, SAMPLE }                               from '../../../../../theme/components/identity/faces/faces.tsx'
@@ -27,8 +28,9 @@ describe('the faces widget', () => {
       .toStrictEqual(faces.ORDER.map(kind => `font-family: ${faces.familyOf(kind)};`))
   })
 
-  test('opens on the face of the words a reader is reading, setting the tagline in it', () => {
+  test('opens on the face of the words a reader is reading, setting the tagline in it', async () => {
     const widget = placed()
+    await nextTick()
     const sample = widget.find<HTMLParagraphElement>('.tm-stack-layer:not([inert]) p')
     expect(pickedIn(widget).text()).toContain(faces.FACES.text.family)
     expect([sample.text(), sample.element.style.fontFamily]).toStrictEqual([SAMPLE, faces.familyOf('text')])

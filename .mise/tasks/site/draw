@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "draw"
 #MISE depends     = ["site:install"]
-#MISE description = "Write each drawing a page embeds to docs/pages/figures/ and the terrain's levels to docs/public/terrain/ from the modules that draw them"
+#MISE description = "Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, and the README's seals to docs/assets/seals/ from the modules that draw them"
 #MISE dir         = "docs"
 
 node_modules/.bin/vitest run \

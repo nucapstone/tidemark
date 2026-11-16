@@ -56,6 +56,13 @@ redistribution = "Permitted."
 short          = "AVISO"
 terms          = "https://example.org/aviso"
 
+[sources.aviso2024.seal]
+changed = "AVISO."
+license = "AVISO License"
+rim     = "AVISO"
+term    = "§3.1 Attribution"
+version = "1.0"
+
 [sources.coops2026]
 assets         = ["site.tar"]
 files          = ["table.parquet"]
@@ -352,17 +359,21 @@ def test_a_license_over_font_families_closes_on_each_package_it_holds(tmp_path: 
     ]
 
 
-def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Path):
+def test_a_seal_quoting_a_change_its_notice_never_states_is_refused(tmp_path: Path):
     """
-    Asserts that a source naming no entry of the declaration as its license
-    fails to validate.
+    Asserts that a seal whose change neither the acknowledgment nor the
+    modifications state word for word fails the declaration's validation.
     """
+    (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
     (tmp_path / Licensing.file).parent.mkdir()
-    (tmp_path / Licensing.file).write_text(
-        TEXT.replace('name           = "AVISO"', 'license = "NOPE"\nname = "AVISO"')
-    )
+    (
+        tmp_path / Licensing.file
+    ).write_text(TEXT.replace('changed = "AVISO."', 'changed = "Reworded."'))
 
-    with raises(ValidationError, match="aviso2024 names NOPE, which no license holds"):
+    with raises(
+        ValidationError,
+        match = "AVISO's seal quotes a change its notice never states"
+    ):
         Licensing.read(tmp_path)
 
 
@@ -406,6 +417,81 @@ def test_a_source_s_notice_keeps_each_paragraph_its_terms_ask(
     assert declared.sources[source].notice("The citation.") == expected
 
 
+def test_a_seal_reads_its_license_s_name_where_it_names_no_shorter_rim(
+    declared: Licensing
+):
+    """
+    Asserts that a seal's foot reads its license's name beside its version
+    where it declares no shorter rim, and its rim alone where it does.
+    """
+    seal = declared.sources["aviso2024"].seal
+    assert seal is not None
+    assert [
+        seal.under,
+        seal.model_copy(update={"rim": None, "version": None}).under
+    ] == [
+        "AVISO 1.0", "AVISO License"
+    ]
+
+
+def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Path):
+    """
+    Asserts that a source naming no entry of the declaration as its license
+    fails to validate.
+    """
+    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).write_text(
+        TEXT.replace('name           = "AVISO"', 'license = "NOPE"\nname = "AVISO"')
+    )
+
+    with raises(ValidationError, match="aviso2024 names NOPE, which no license holds"):
+        Licensing.read(tmp_path)
+
+
+@mark.parametrize(
+    "key",
+    [
+        key
+        for key, source in Licensing.shipped().sources.items()
+        if source.acknowledgment
+    ]
+)
+def test_each_source_s_acknowledgment_stands_in_the_data_page_s_credits(
+    key     : str,
+    shipped : Licensing
+):
+    """
+    Asserts that the data page's credits carry the acknowledgment of each
+    source whose terms ask one.
+    """
+    assert shipped.sources[key].acknowledgment in shipped.credits
+
+
+def test_a_source_without_a_seal_writes_no_badge(
+    declared   : Licensing,
+    references : Bibliography
+):
+    """
+    Asserts that asking a source no seal is declared for to write its badge
+    raises, naming the source.
+    """
+    with raises(ValueError, match="USGS takes no seal"):
+        declared.sources["usgs1994"].sealed(
+            None,
+            references.datasets["usgs1994"],
+            "usgs1994"
+        )
+
+
+@mark.parametrize("pack", [*Pack])
+def test_each_tar_falls_under_a_source(pack: Pack, shipped: Licensing):
+    """
+    Asserts that the declaration lists a source under each tar, which
+    `tidemark pack` refuses a tar for lacking.
+    """
+    assert shipped.holding(pack.asset)
+
+
 def test_an_asset_holding_a_source_with_no_terms_is_refused(declared: Licensing):
     """
     Asserts that `refused` names a source with no terms under an asset, and
@@ -436,25 +522,6 @@ def test_each_page_reading_the_coastline_links_the_command_making_it(
     ).read_text()
 
 
-@mark.parametrize(
-    "key",
-    [
-        key
-        for key, source in Licensing.shipped().sources.items()
-        if source.acknowledgment
-    ]
-)
-def test_each_source_s_acknowledgment_stands_in_the_data_page_s_credits(
-    key     : str,
-    shipped : Licensing
-):
-    """
-    Asserts that the data page's credits carry the acknowledgment of each
-    source whose terms ask one.
-    """
-    assert shipped.sources[key].acknowledgment in shipped.credits
-
-
 def test_the_attribution_names_each_license_above_the_sources_by_what_each_provides(
     declared: Licensing
 ):
@@ -468,15 +535,6 @@ def test_the_attribution_names_each_license_above_the_sources_by_what_each_provi
         "- Water levels come from [USGS](https://example.org/usgs) and Unknown.",
         "- Heights come from [AVISO](https://example.org/aviso)."
     ]
-
-
-@mark.parametrize("pack", [*Pack])
-def test_each_tar_falls_under_a_source(pack: Pack, shipped: Licensing):
-    """
-    Asserts that the declaration lists a source under each tar, which
-    `tidemark pack` refuses a tar for lacking.
-    """
-    assert shipped.holding(pack.asset)
 
 
 def test_the_catalog_tar_falls_under_each_service_whose_answers_it_holds(
@@ -502,9 +560,29 @@ def test_the_credited_document_lists_each_kind_and_each_source_by_its_key(
     and the source's acknowledgment and producer.
     """
     credited = declared.credited(references)
+    entry    = references.datasets["aviso2024"]
 
     assert credited["kinds"] == [
         "Gauges", "Satellites", "Datums", "Survey Marks", "Coastlines", "Seafloor"
+    ]
+    assert credited["seals"] == [
+        {
+            "changed"   : "AVISO.",
+            "creators"  : "AVISO/DUACS",
+            "doi"       : entry.doi,
+            "key"       : "aviso2024",
+            "license"   : "AVISO License",
+            "link"      : f"https://doi.org/{entry.doi}",
+            "over"      : entry.authors,
+            "publisher" : entry.publisher,
+            "short"     : "AVISO",
+            "term"      : "§3.1 Attribution",
+            "terms"     : "https://example.org/aviso",
+            "title"     : entry.title,
+            "under"     : "AVISO 1.0",
+            "version"   : "1.0",
+            "year"      : entry.year
+        }
     ]
     assert credited["sources"] == [
         {
@@ -517,10 +595,6 @@ def test_the_credited_document_lists_each_kind_and_each_source_by_its_key(
             "year"           : references.entries[key].year
         }
         for key, kind, short, acknowledgment, producer in [
-            (
-                "aviso2024", "Satellites", "AVISO",
-                "Credit: AVISO.", "AVISO makes them."
-            ),
             ("coops2026", "Gauges", "Unknown", None, "Someone makes them."),
             (
                 "usgs1994", "Gauges", "USGS", "Credit: USGS.", "USGS makes them."
@@ -650,6 +724,17 @@ def test_the_release_notice_holds_every_established_source_and_every_license(
     assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice
     assert "`vitepress`: Copyright (c) 2026 Lucide Icons and Contributors" in notice
     assert "`vitepress`: Copyright (c) 2013-present Cole Bemis" in notice
+
+
+def test_the_shipped_seals_are_the_sources_whose_licenses_require_their_credit(
+    shipped: Licensing
+):
+    """
+    Asserts that the shipped declaration seals AVISO's product, the
+    OpenStreetMap coastline, GMRT, and Statistics Canada's boundary file, in
+    the order of their keys.
+    """
+    assert shipped.seals == ["aviso2024", "osm2026", "ryan2009", "statcan2021"]
 
 
 @mark.parametrize(

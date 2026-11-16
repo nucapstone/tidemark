@@ -15,7 +15,7 @@ from pydantic        import BaseModel, model_validator
 from tomllib         import loads
 from typing          import ClassVar, Literal, Self, get_args
 
-from tidemark.site.citations.schemas import Bibliography, Cited
+from tidemark.site.citations.schemas import Bibliography, Cited, Dataset
 from tidemark.sources.storage.store  import Store
 from tidemark.tooling.repo.checks    import Check
 
@@ -112,6 +112,54 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return f"- {names}: {' '.join(self.copyrights)}".removesuffix(": ")
 
 
+class Seal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The badge a source whose license requires a visible credit takes on the
+    data page, holding what its entry in `docs/references.bib` lacks.
+    """
+
+    changed: str
+    """
+    What the project changed in the data, as the source's acknowledgment or
+    its modifications word it.
+    """
+
+    license: str
+    """
+    The license's name, without its version.
+    """
+
+    term: str
+    """
+    The term of the license requiring the credit.
+    """
+
+    publisher: str | None = None
+    """
+    Who published the data, as the DOI's registry records it, where the
+    entry names no publisher of its own.
+    """
+
+    rim: str | None = None
+    """
+    The license as the seal's rim reads it, where it is shorter than
+    `license`.
+    """
+
+    version: str | None = None
+    """
+    The license's version, where it carries one.
+    """
+
+    @property
+    def under(self) -> str:
+        """
+        Writes the license the rim reads along its foot, with its version
+        where it carries one.
+        """
+        return " ".join(filter(None, [self.rim or self.license, self.version]))
+
+
 class DataSource(Covering):
     """
     One data source, under the key of the entry in `docs/references.bib`
@@ -172,6 +220,12 @@ class DataSource(Covering):
     """
     Each passage of the terms a copy shared onward keeps, quoted as the terms
     state it.
+    """
+
+    seal: Seal | None = None
+    """
+    The badge the data page credits the source with, where its license
+    requires a visible credit.
     """
 
     terms: str | None = None
@@ -252,6 +306,59 @@ class DataSource(Covering):
             *([located] if self.established else []),
             *(f"> {passage}" for passage in self.quoted)
         ]
+
+    @model_validator(mode="after")
+    def quotes_its_change(self) -> Self:
+        """
+        Holds what a seal says changed to a passage the source's
+        acknowledgment or its modifications state word for word.
+
+        Raises:
+            ValueError: Where neither holds it.
+        """
+        stated = [self.acknowledgment or "", self.modified or ""]
+        if self.seal and not any(self.seal.changed in each for each in stated):
+            raise ValueError(
+                f"{self.name}'s seal quotes a change its notice never states"
+            )
+
+        return self
+
+    def sealed(
+        self,
+        address : str | None,
+        entry   : Dataset,
+        key     : str
+    ) -> dict[str, object]:
+        """
+        Writes the source's badge under `key`, its rim reading the producers
+        and year of `entry` over the license, and its record linking the
+        data's title to its DOI or address and the license to `address` or
+        the terms, beside the term requiring the credit and what changed.
+
+        Raises:
+            ValueError: Where the source takes no seal.
+        """
+        if self.seal is None:
+            raise ValueError(f"{self.name} takes no seal")
+
+        return {
+            "changed"   : self.seal.changed,
+            "creators"  : Check.serial(entry.names),
+            "doi"       : entry.doi,
+            "key"       : key,
+            "license"   : self.seal.license,
+            "link"      : f"https://doi.org/{entry.doi}" if entry.doi else entry.url,
+            "over"      : entry.authors,
+            "publisher" : self.seal.publisher or entry.publisher or entry.authors,
+            "short"     : self.short,
+            "term"      : self.seal.term,
+            "terms"     : address or self.terms,
+            "title"     : entry.title,
+            "under"     : self.seal.under,
+            "version"   : self.seal.version,
+            "year"      : entry.year
+        }
 
 
 class License(Covering):
@@ -493,18 +600,37 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
             for package in holder.packages
         }
 
+    @property
+    def seals(self) -> list[str]:
+        """
+        Lists the key of each source whose terms require its credit, which
+        the Credits set out as a seal, in the order of their keys.
+        """
+        return sorted(key for key, source in self.sources.items() if source.seal)
+
     def credited(self, bibliography: Bibliography) -> dict[str, object]:
         """
-        Writes what the Credits widget sets, each kind in its order and each
-        source's entry, as `DataSource.credit` writes it, in the order of
-        their keys.
+        Writes what the Credits widget sets, each kind in its order, each
+        sealed source's badge, as `DataSource.sealed` writes it, and every
+        other source's entry, as `DataSource.credit` writes it, each in the
+        order of their keys.
         """
         entries = bibliography.entries
         return {
             "kinds"   : list(get_args(Kind.__value__)),
+            "seals"   : [
+                self.sources[key].sealed(
+                    self.licenses[license].address
+                    if (license := self.sources[key].license) else None,
+                    bibliography.datasets[key],
+                    key
+                )
+                for key in self.seals
+            ],
             "sources" : [
                 source.credit(entries[key], key)
                 for key, source in sorted(self.sources.items())
+                if not source.seal
             ]
         }
 

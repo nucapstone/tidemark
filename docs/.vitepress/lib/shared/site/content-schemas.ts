@@ -70,12 +70,14 @@ export interface Credit {
 
 /**
  * What the Credits of the Data overview read from the repository as the site
- * builds, meaning each kind of data in the order the widget sets them out and
- * every source under its key, which the configuration sets on the overview's
+ * builds, meaning each kind of data in the order the widget sets them out,
+ * the badge of each source whose license requires a visible credit, and every
+ * other source under its key, which the configuration sets on the overview's
  * frontmatter under `CREDITS_KEY`.
  */
 export interface Credited {
   kinds   : readonly Kind[]
+  seals   : readonly Sealed[]
   sources : readonly Credit[]
 }
 
@@ -126,6 +128,30 @@ interface Regioned {
   opens?  : never
   rests?  : string
   wraps?  : never
+}
+
+/**
+ * One source whose license requires a visible credit, as its badge sets it
+ * out, meaning its key and short name, the producers and the license its
+ * seal's rim reads `over` the top and `under` the foot beside the year, and
+ * its record: the data's title linked to its DOI where it has one or else to
+ * its address, the producers, the publisher, the license linked to its
+ * `terms` with its version where it carries one, the `term` requiring the
+ * credit, and what Tidemark `changed`, rendered as the site renders a page.
+ */
+export interface Sealed extends Pick<Credit, 'key' | 'short' | 'year'> {
+  changed   : string
+  creators  : string
+  doi       : string | null
+  license   : string
+  link      : string
+  over      : string
+  publisher : string
+  term      : string
+  terms     : string
+  title     : string
+  under     : string
+  version   : string | null
 }
 
 /**

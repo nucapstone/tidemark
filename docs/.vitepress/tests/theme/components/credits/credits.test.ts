@@ -40,7 +40,7 @@ const ordered = credited.kinds.flatMap(kind => grouped.get(kind) ?? [])
 /**
  * The poster of the kind at `at` on the wall.
  */
-const posterAt = (widget: VueWrapper, at: number) => widget.findAll('[aria-hidden="true"][style*="grid-area"]')[at]!
+const posterAt = (widget: VueWrapper, at: number) => widget.findAll('section > [aria-hidden="true"]')[at]!
 
 /**
  * The run of one poster's motion, whose `finished` the test settles, and
@@ -89,14 +89,14 @@ describe('the wall', () => {
 
 describe('the note', () => {
   test('sets out the first source at rest', () => {
-    expect(placed().get('[aria-live] .tm-stack-now').text()).toContain(`${ordered[0]!.short} ${ordered[0]!.year}`)
+    expect(placed().get('figure [aria-live]').text()).toContain(`${ordered[0]!.short} ${ordered[0]!.year}`)
   })
 
   test.each(ordered.map(source => [source.key, source] as const))('sets out the citation and acknowledgment of %s once pressed', async (_, source) => {
     const widget = placed()
     const button = widget.findAll('li button')[ordered.indexOf(source)]!
     await button.trigger('click')
-    const shown = widget.get('[aria-live] .tm-stack-now')
+    const shown = widget.get('figure [aria-live]')
     expect([button.attributes('aria-pressed'), shown.findAll('p').map(part => part.element.innerHTML).slice(1)])
       .toStrictEqual(['true', [`${source.short} ${source.year}`, asShown(source.citation), asShown(source.acknowledgment)]])
   })
@@ -176,7 +176,7 @@ describe('holding a kind by touch or by the keyboard', () => {
 describe('letting a kind go', () => {
   test.each([
     { gone: 'focusout', held: 'focusin', on: 'li button' },
-    { gone: 'pointercancel', held: 'pointerdown', on: '[aria-hidden="true"][style*="grid-area"]' }
+    { gone: 'pointercancel', held: 'pointerdown', on: 'section > [aria-hidden="true"]' }
   ])('lets the poster end its run at rest once a $gone ends the hold', async ({ gone, held, on }) => {
     const { settle } = running()
     const widget = placed()

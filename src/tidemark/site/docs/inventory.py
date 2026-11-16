@@ -457,7 +457,10 @@ class Outputs(RootModel[list[Output]]):
                 }
             ),
             *tasks.regions(),
-            *(*caption.regions(bibliography) for caption in Caption.committed())
+            *(
+                *caption.regions(bibliography, licensing().seals)
+                for caption in Caption.committed()
+            )
         ]
         lineage = Document.json(
             name  = "lineage",

@@ -3,6 +3,7 @@ import { Stack }            from '@tidemark/kit/controls'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { h, nextTick, ref } from 'vue'
+import { renderToString }   from 'vue/server-renderer'
 
 import { test } from '../../common/harness/mounting.ts'
 
@@ -22,6 +23,7 @@ describe('a stack', () => {
     })
     const states  = () => stacked.findAll('.tm-stack-layer').map(layer =>
       [layer.text(), layer.classes('tm-stack-now'), layer.attributes('inert') !== undefined])
+    await nextTick()
     expect(states()).toStrictEqual([['literata', true, false], ['young-serif', false, true]])
     shown.value = 'young-serif'
     await nextTick()
@@ -35,5 +37,12 @@ describe('a stack', () => {
     const layers = stackOf(cut).findAll('.tm-stack-layer')
     expect([layers.map(layer => layer.classes('invisible')), layers.flatMap(layer => layer.classes()
       .filter(name => name.startsWith('motion-safe:')))]).toStrictEqual([[false, true], fades])
+  })
+
+  test('holds no layer inert and sets out every layer where the page runs no script', async () => {
+    const written = await renderToString(h(Stack, { shown: 'literata' }, () =>
+      ['literata', 'young-serif'].map(face => h('p', { key: face }, face))))
+    expect([written.includes('inert'), written.match(/noscript:visible noscript:row-start-auto/gu)?.length])
+      .toStrictEqual([false, 2])
   })
 })

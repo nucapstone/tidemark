@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
+import { nextTick }         from 'vue'
 
 import * as analysis                  from '../../../../lib/shared/analysis/graph.ts'
 import { TablePromises, promiseCard } from '../../../../theme/components/analysis/promises.tsx'
@@ -33,8 +34,9 @@ describe('the card the promises widget shows', () => {
     expect(named(promises())).toBe(first)
   })
 
-  test('shows one card at a time, every other one inert', () => {
+  test('shows one card at a time, every other one inert once the page’s script runs', async () => {
     const widget = promises()
+    await nextTick()
     expect(widget.shown()).toHaveLength(1)
     expect(widget.wrap.findAll('.tm-stack-layer[inert]')).toHaveLength(ORDER.length - 1)
   })
