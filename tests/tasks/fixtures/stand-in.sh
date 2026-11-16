@@ -4,6 +4,7 @@ case ${0##*/} in
     [ "${INSTALLS-1}" = 0 ] ||
       echo "mkdir -p \"\$HOME/.local/bin\" && cp '${0%/*}/git' \"\$HOME/.local/bin/mise\""
     ;;
+  dd) [ -z "${INTERRUPT-}" ] || kill -INT 0 ;;
   date) echo $(($(grep -c '' "$CALLS") * ${TICK:-0})) ;;
   dpkg-query)
     [ "${LACKING-}" = build-essential ] && echo not-installed || echo installed
@@ -38,8 +39,15 @@ case ${0##*/} in
           exit "${TESTS:-0}"
         }
         [ "$3" != replay ] || {
-          [ -z "${HOLDER-}" ] || printf '%s\n' "Replay of $5 passed every check" \
-            "Port 4174 is taken by $HOLDER, so stop it and run the replay again"
+          if [ -n "${FAILING-}" ]; then
+            echo "Replay of $5 failed: $FAILING"
+          elif [ -n "${HOLDER-}" ]; then
+            echo "Replay of $5 passed every check"
+          fi
+          for port in 4173 4174; do
+            [ -z "${HOLDER-}" ] ||
+              echo "Port $port is taken by $HOLDER, so stop it and run the replay again"
+          done
           exit "${REPLAYS:-0}"
         }
         ;;

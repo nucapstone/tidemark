@@ -122,7 +122,7 @@ ended() {
   at=$steps doing=
   if [ -n "$fancy" ]; then
     sweep=-2
-    while [ "$sweep" -le $((total + 2)) ]; do
+    while [ "${1:-0}" -eq 0 ] && [ "$sweep" -le $((total + 2)) ]; do
       drawn
       sleep 0.04
       sweep=$((sweep + 2))
@@ -444,7 +444,7 @@ quiet() {
   ticks=$((ticks + 1))
   if [ "$code" -ne 0 ]; then
     cleared
-    taken || cat "$log" >&2
+    verified || cat "$log" >&2
   fi
   return "$code"
 }
@@ -473,7 +473,7 @@ replayed() {
   word=PASSED
   [ "$status" -eq 0 ] || word=FAILED
   ledgered "$word" "Replay $replay" 'the release and its rebuild'
-  ended
+  ended "$status"
   if [ "$status" -eq 0 ]; then
     readied 'Set up and replayed'
     addressed Release http://127.0.0.1:4173/
@@ -481,13 +481,16 @@ replayed() {
   elif taken; then
     lead=" $(chipped FAILED "$chip")  "
     grep "$held" "$log" | while IFS= read -r line; do
-      say "$lead$line"
+      rowed "$lead" 14 "$line" ''
       lead=$indent
     done
   fi
   ahead "Serve the release's site beside its rebuild with:" \
     "mise -C ~/tidemark replay $replay"
-  if [ "$status" -ne 0 ]; then
+  if verified; then
+    say "Replay of $replay passed every check, but a port it serves on is taken" >&2
+    exit 1
+  elif [ "$status" -ne 0 ]; then
     say "Replay of $replay failed" >&2
     exit 1
   fi
@@ -672,6 +675,10 @@ $(((blue + lit_blue) / 2))m'"
 usage() {
   say 'usage: curl -fsSL https://tidemark.fyi/start | sh' \
     '       curl -fsSL https://tidemark.fyi/start | sh -s -- --replay TAG'
+}
+
+verified() {
+  taken && grep -qxF "Replay of $replay passed every check" "$log"
 }
 
 main "$@"

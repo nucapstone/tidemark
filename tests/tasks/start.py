@@ -19,7 +19,7 @@ from pytest       import fixture, mark, param
 from re           import search, sub
 from shutil       import which
 from subprocess   import CompletedProcess, DEVNULL, Popen, run
-from termios      import TIOCSCTTY
+from termios      import ECHO, ICANON, TIOCSCTTY, tcgetattr
 from tomllib      import loads
 from typing       import Protocol
 
@@ -27,6 +27,15 @@ INDENT = " " * 14
 """
 The indent that each ledger, Ready, and Next row after a block's first opens on.
 """
+
+
+class Started(CompletedProcess[str]):
+    """
+    A finished run of the script, holding the local modes of the terminal it
+    ran on as the run left them, or zero where it ran on none.
+    """
+
+    modes = 0
 
 
 class Starting(Protocol):
@@ -39,7 +48,7 @@ class Starting(Protocol):
         *argv    : str,
         terminal : bool = False,
         **posed  : str
-    ) -> CompletedProcess[str]:
+    ) -> Started:
         """
         Runs the script with `argv` under the variables `posed` names, its
         output going to a terminal where `terminal` is set.
@@ -77,6 +86,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
         (Path(__file__).parent / "fixtures/stand-in.sh").read_text(encoding="utf-8"),
         "curl",
         "date",
+        "dd",
         "dpkg-query",
         "gh",
         "git",
@@ -90,11 +100,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
     for tool in ("cat", "cp", "grep", "mkdir", "mktemp", "rm", "sh", "sleep", "tee"):
         (tools / tool).symlink_to(which(tool))
 
-    def start(
-        *argv    : str,
-        terminal : bool = False,
-        **posed  : str
-    ) -> CompletedProcess[str]:
+    def start(*argv: str, terminal: bool = False, **posed: str) -> Started:
         """
         Runs the script with `argv` under the variables `posed` names, its
         output going to a terminal where `terminal` is set, that terminal
@@ -110,7 +116,7 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
         } | posed
 
         if not terminal:
-            return run(
+            ran = run(
                 command,
                 capture_output    = True,
                 encoding          = "utf-8",
@@ -118,6 +124,8 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
                 start_new_session = True,
                 stdin             = DEVNULL
             )
+
+            return Started(command, ran.returncode, ran.stdout, ran.stderr)
 
         lead, follower = openpty()
 
@@ -139,9 +147,11 @@ def started(home: Path, placed: Placer, tmp_path: Path) -> Starting:
             except OSError:
                 pass
 
+        finished       = Started(command, ran.returncode, printed.decode("utf-8"), "")
+        finished.modes = tcgetattr(lead)[3]
         close(lead)
 
-        return CompletedProcess(command, ran.returncode, printed.decode("utf-8"), "")
+        return finished
 
     return start
 
@@ -251,6 +261,24 @@ def test_a_command_failing_on_a_terminal_shows_its_output(started: Starting):
 
     assert ran.returncode == 1
     assert "FAILED tests/sources/gauges.py" in ran.stdout
+
+
+def test_a_failed_replay_on_a_terminal_skips_the_closing_sweep(started: Starting):
+    """
+    Asserts that on a color terminal a failed replay ends on the strip as
+    it stands, with no crest swept across the first cell as a passing run
+    draws.
+    """
+    ran = started(
+        "--replay",
+        "1.3.0",
+        REPLAYS  = "1",
+        TERM     = "xterm-256color",
+        terminal = True
+    )
+
+    assert ran.returncode == 1
+    assert "\x1b[38;2;206;213;249m▄" not in ran.stdout
 
 
 @mark.parametrize(
@@ -461,33 +489,73 @@ def test_a_login_without_a_terminal_names_the_terminal_it_needs(started: Startin
 
 
 @mark.parametrize("terminal", [param(False, id="plain"), param(True, id="terminal")])
+@mark.parametrize(
+    "failing, holder, verdict, rows",
+    [
+        param(
+            "",
+            "node (PID 4821)",
+            "Replay of 1.3.0 passed every check, but a port it serves on is taken",
+            [
+                "Port 4173 is taken by node (PID 4821), so stop it and run the",
+                "replay again",
+                "Port 4174 is taken by node (PID 4821), so stop it and run the",
+                "replay again"
+            ],
+            id = "checks passed"
+        ),
+        param(
+            "compare",
+            "vite",
+            "Replay of 1.3.0 failed",
+            [
+                "Port 4173 is taken by vite, so stop it and run the replay again",
+                "Port 4174 is taken by vite, so stop it and run the replay again"
+            ],
+            id = "check failed"
+        )
+    ]
+)
 def test_a_port_the_replay_finds_taken_stands_in_place_of_ready(
+    failing  : str,
+    holder   : str,
+    rows     : list[str],
     started  : Starting,
-    terminal : bool
+    terminal : bool,
+    verdict  : str
 ):
     """
     Asserts that where the replay prints that another process holds a port
-    it serves on, the script prints that line as it stands beside a FAILED
-    chip in place of the Ready block, a terminal holding back the replay's
-    own output, and exits 1 on the failed verdict, read with every escape
-    code dropped.
+    it serves on, the script prints each such line beside a FAILED chip in
+    place of the Ready block, each row after the first opening under the
+    chip, ends on a verdict naming whether every check passed, and exits 1,
+    a terminal holding back the replay's own output only where every check
+    passed, read with every escape code dropped.
     """
-    taken = "Port 4174 is taken by node (PID 4821), so stop it and run the replay again"
-    ran   = started(
+    ran = started(
         "--replay",
         "1.3.0",
-        HOLDER   = "node (PID 4821)",
+        FAILING  = failing,
+        HOLDER   = holder,
         REPLAYS  = "1",
         TERM     = "xterm-256color",
         terminal = terminal
     )
     lines = sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", ran.stdout + ran.stderr).splitlines()
+    shown = not terminal or bool(failing)
 
     assert ran.returncode == 1
-    assert lines[-1] == "Replay of 1.3.0 failed"
-    assert [line for line in lines if line.endswith(taken)] == [
-        *([] if terminal else [taken]),
-        f"  FAILED      {taken}"
+    assert lines[-1] == verdict
+    assert (
+        "Replay of 1.3.0 failed: compare"       in lines
+        or "Replay of 1.3.0 passed every check" in lines
+    ) == shown
+    assert [line for line in lines if line.startswith("Port 4173")] == (
+        [f"Port 4173 is taken by {holder}, so stop it and run the replay again"]
+        if shown else []
+    )
+    assert lines[lines.index(f"  FAILED      {rows[0]}") + 1 :][: len(rows) - 1] == [
+        f"{INDENT}{row}" for row in rows[1:]
     ]
     assert "READY" not in ran.stdout
 
@@ -729,6 +797,23 @@ def test_a_terminal_that_takes_no_color_gets_plain_text(
     assert ran.returncode == 0, ran.stdout
     assert "\x1b" not in ran.stdout
     assert "  READY       Set up and replayed  in 0s" in ran.stdout
+
+
+def test_an_interrupt_while_the_terminal_answers_restores_its_modes(
+    started  : Starting,
+    tmp_path : Path
+):
+    """
+    Asserts that an interrupt arriving while the script reads the terminal's
+    answer to its background query, with echo and line editing off, exits
+    130 and leaves the terminal echoing and editing lines again.
+    """
+    (tmp_path / "tools" / "stty").symlink_to(which("stty"))
+
+    ran = started(INTERRUPT="1", TERM="xterm-256color", terminal=True)
+
+    assert ran.returncode == 130
+    assert ran.modes & (ECHO | ICANON) == ECHO | ICANON
 
 
 def test_an_unknown_option_prints_the_usage_and_exits_2(started: Starting):
